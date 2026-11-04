@@ -23,9 +23,11 @@ export const BLOCKED_SEO_CRAWLERS = [
 
 export default function robots(): MetadataRoute.Robots {
   return {
+    // The blocked group goes FIRST: RFC 9309 says order does not matter, but a
+    // home-made parser that stops at the first matching group still gets it right.
     rules: [
-      { userAgent: "*", allow: "/" },
       { userAgent: [...BLOCKED_SEO_CRAWLERS], disallow: "/" },
+      { userAgent: "*", allow: "/" },
     ],
     sitemap: `${SITE}/sitemap.xml`,
     host: SITE,

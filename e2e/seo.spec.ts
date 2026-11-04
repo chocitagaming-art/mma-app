@@ -334,8 +334,9 @@ test("la analítica se inserta y navegar por enlaces no genera violaciones de CS
   csp.expectCero("la navegación blanda de / a /eventos");
 });
 
-// robots.txt as SERVED (not the robots() object): Next turns the list of SEO
-// crawlers into one group per user-agent. AhrefsBot was 32.4 % of our CDN
+// robots.txt as SERVED (not the robots() object): Next writes the list of SEO
+// crawlers as ONE group with several User-Agent lines (resolve-route-data.js;
+// its docs show separate groups, the code does not). AhrefsBot was 32.4 % of our CDN
 // requests on 31-oct-2026 (shared 1 M/month cap on Vercel Pro); search engines
 // must keep full access through "*".
 test("robots.txt aparta a los robots de SEO y deja pasar a los buscadores", async ({ request }) => {

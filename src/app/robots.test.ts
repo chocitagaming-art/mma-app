@@ -64,11 +64,21 @@ describe("robots.txt", () => {
     expect(asList(star[0].allow)).toEqual(["/"]);
   });
 
-  it("never blocks a search engine by accident", () => {
-    const engines = ["googlebot", "bingbot", "duckduckbot", "applebot", "yandex", "baiduspider"];
+  it("never blocks a search engine or a link-preview bot by accident", () => {
+    // Search engines plus the bots that draw link previews when someone shares
+    // a page (WhatsApp, Telegram, X…). Checked both ways: a crawler matches its
+    // token as a case-insensitive substring of its own user-agent.
+    const friends = [
+      "googlebot", "googlebot-image", "storebot-google", "adsbot-google", "bingbot", "bingpreview",
+      "duckduckbot", "applebot", "yandexbot", "baiduspider",
+      "facebookexternalhit", "twitterbot", "slackbot", "whatsapp", "telegrambot", "linkedinbot",
+      "discordbot", "pinterestbot", "chrome-lighthouse",
+    ];
     for (const blocked of BLOCKED_SEO_CRAWLERS) {
-      for (const engine of engines) {
-        expect(engine.includes(blocked.toLowerCase()), `${blocked} would also match ${engine}`).toBe(false);
+      const token = blocked.toLowerCase();
+      for (const friend of friends) {
+        expect(friend.includes(token), `${blocked} would also match ${friend}`).toBe(false);
+        expect(token.includes(friend), `${friend} would also match ${blocked}`).toBe(false);
       }
     }
   });
