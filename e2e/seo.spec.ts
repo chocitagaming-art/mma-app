@@ -333,3 +333,29 @@ test("la analítica se inserta y navegar por enlaces no genera violaciones de CS
 
   csp.expectCero("la navegación blanda de / a /eventos");
 });
+
+// robots.txt as SERVED (not the robots() object): Next writes the list of SEO
+// crawlers as ONE group with several User-Agent lines (resolve-route-data.js;
+// its docs show separate groups, the code does not). AhrefsBot was 32.4 % of our CDN
+// requests on 31-oct-2026 (shared 1 M/month cap on Vercel Pro); search engines
+// must keep full access through "*".
+test("robots.txt aparta a los robots de SEO y deja pasar a los buscadores", async ({ request }) => {
+  const res = await request.get("/robots.txt");
+  expect(res.status()).toBe(200);
+  const txt = (await res.text()).replace(/\r\n/g, "\n");
+  const grupos = txt.split(/\n\s*\n/).map((g) => g.trim()).filter(Boolean);
+  const grupoDe = (ua: string) =>
+    grupos.find((g) => g.split("\n").some((l) => l.toLowerCase() === `user-agent: ${ua.toLowerCase()}`));
+
+  for (const bot of ["AhrefsBot", "SemrushBot", "MJ12bot", "Bytespider"]) {
+    const g = grupoDe(bot);
+    expect(g, `${bot} no tiene grupo en robots.txt:\n${txt}`).toBeTruthy();
+    expect(g!, `${bot} no está apartado:\n${g}`).toMatch(/^Disallow: \/$/m);
+  }
+  const todos = grupoDe("*");
+  expect(todos, `falta el grupo de "*":\n${txt}`).toBeTruthy();
+  expect(todos!).toMatch(/^Allow: \/$/m);
+  expect(todos!).not.toMatch(/^Disallow:/m);
+  expect(txt).not.toMatch(/user-agent: (googlebot|bingbot)/i);
+  expect(txt).toMatch(/^Sitemap: https?:\/\/\S+\/sitemap\.xml$/m);
+});
