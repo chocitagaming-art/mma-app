@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { FighterFullBody } from "@/components/fighter/fighter-full-body";
 import { VsGlove } from "@/components/vs-glove";
@@ -130,11 +130,13 @@ function Corner({
 
 /** The one «tale of the tape»: red square = left fighter, blue square = right. */
 export function TaleTape({ rows, label }: { rows: TapeRow[]; label: string }) {
-  // Up to 7 cells in one line, as drawn; 8-9 (the fight's tape) in two even
-  // lines, so no cell gets too narrow for its two values (§20).
-  const cols = rows.length <= 7 ? rows.length : Math.ceil(rows.length / 2);
+  // The CSS picks the columns from the width the tape has (§20, container
+  // query): «wide» = every cell in one line (8, the fight's tape: two even
+  // lines); «mid» = two even lines; narrower than that, a list.
+  const wide = rows.length <= 7 ? rows.length : Math.ceil(rows.length / 2);
+  const mid = Math.max(2, Math.ceil(rows.length / 2));
   return (
-    <div className="ctape ctape--fit" role="group" aria-label={label} style={{ "--cols": cols } as CSSProperties}>
+    <div className="ctape ctape--fit" role="group" aria-label={label} data-wide={wide} data-mid={mid}>
       {rows.map((row) => (
         <div className="ctape__c" key={row.key}>
           <span className="k lbl">{row.label}</span>

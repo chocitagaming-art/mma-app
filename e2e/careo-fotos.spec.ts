@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { expect, test as base, type Browser, type Page } from "@playwright/test";
 
+import { combateAnunciado } from "./combate-anunciado";
 import { esperarHidratacion, fakeYouTubeEmbeds } from "./helpers";
 
 // ── Cara a cara: las dos fotos empiezan SIEMPRE a la misma altura ──────────
@@ -712,17 +713,18 @@ for (const motor of ["chromium", "webkit"] as const) {
     }
 
     // s22 (tanda 4): the fighter page now draws its next bout with the same
-    // face-off. Adesanya's next bout (5-dic, Magomedov) until it is fought;
-    // after that the case skips saying so.
-    test("ficha /fighters/7090: el próximo combate (Adesanya contra Magomedov)", async ({ pagina }) => {
-      await pagina.goto("/fighters/7090");
+    // face-off. Which fighter: the red corner of the first announced bout, read
+    // from the database (combate-anunciado.ts). Until 29-nov it was Adesanya
+    // (7090) by id, and the day after his bout (5-dic) this case would have
+    // SKIPPED: a hole dressed as green. Now a fighter page without its face-off
+    // fails.
+    test("ficha del primer combate anunciado: el próximo combate", async ({ pagina }) => {
+      const { redId } = await combateAnunciado();
+      await pagina.goto(`/fighters/${redId}`);
       await expect(pagina.locator("h1")).toBeVisible();
-      test.skip(
-        (await pagina.locator('[data-face-off="ficha"]').count()) === 0,
-        "Adesanya ya no tiene combate anunciado: la ficha no pinta cara a cara",
-      );
+      await expect(pagina.locator('[data-face-off="ficha"]'), "la ficha no pinta su próximo combate").toHaveCount(1);
       await esperarFotos(pagina, "ficha");
-      await recorrerTamanos(pagina, "ficha", `[${motor}] /fighters/7090`);
+      await recorrerTamanos(pagina, "ficha", `[${motor}] /fighters/${redId}`);
     });
 
     // ── Filas de cartelera: los dos headshots de cada fila a la misma altura.

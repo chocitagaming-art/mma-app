@@ -223,7 +223,7 @@ async function getFightDetailUncached(
       fi.id,
       fi.event_id,
       e.name as event_name,
-      e.event_date,
+      e.event_date::text as event_date,
       e.location,
       fi.weight_class,
       fi.scheduled_rounds,

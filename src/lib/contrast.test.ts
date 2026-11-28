@@ -495,17 +495,42 @@ describe("distintivos de esquina y botón: el texto encima cumple 4,5:1", () => 
   // s22 (tanda 4, «cara-a-cara-unico»): BEFORE it read tale-of-the-tape.tsx and
   // demanded the «Ganador» badge consume --corner-*-foreground. That file is
   // gone: the one face-off (broadcast/face-off.tsx) marks the winner with the
-  // ink seal «Gana …» of the system (.plate--win, --air-ink on --air-bg, 18:1),
-  // never a corner colour: under the blue corner a red «Gana» read as the red
-  // corner winning (DESIGN.md, pelea). NOW it checks that, and that no white is
-  // written by hand on a corner fill (the trap of 15-ago).
-  it("el ganador del cara a cara lleva el sello de tinta, sin blanco a pelo sobre el color de esquina", () => {
+  // ink seal «Gana …» of the system (.plate--win), never a corner colour: under
+  // the blue corner a red «Gana» read as the red corner winning (DESIGN.md,
+  // pelea). NOW (29-nov) it reads the .plate--win rule from retransmision.css,
+  // resolves its two tokens and measures them, as the old one measured the
+  // badge: change the seal's colours and this goes red. (The 28-nov version
+  // only looked for the class name, and for a white-on-corner class face-off.tsx
+  // never had: it could not fail.)
+  it("el sello «Gana …» del cara a cara (.plate--win) cumple 4,5:1", () => {
     const cara = readFileSync(
       fileURLToPath(new URL("../components/broadcast/face-off.tsx", import.meta.url)),
       "utf8",
     );
-    expect(cara).toContain("plate--win");
-    expect(cara).not.toMatch(/bg-corner-(red|blue)[^"]*text-white/);
+    expect(cara, "face-off.tsx ya no marca al ganador con el sello").toContain("plate plate--win");
+
+    const sistema = readFileSync(fileURLToPath(new URL("../app/retransmision.css", import.meta.url)), "utf8");
+    const regla = extractBlock(sistema, ".plate--win");
+    expect(regla, "retransmision.css no define .plate--win").not.toBeNull();
+    const raiz: Record<string, string> = {};
+    for (const m of (extractBlock(sistema, ":root") ?? "").matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)) {
+      raiz[m[1]] = m[2].trim();
+    }
+    const color = (prop: string) => {
+      // `(?:^|;)` so «color» does not match the end of «background-color».
+      let v = new RegExp(String.raw`(?:^|;)\s*${prop}\s*:\s*([^;}]+)`).exec(regla as string)?.[1]?.trim() ?? "";
+      for (let i = 0; i < 10; i += 1) {
+        const ref = /^var\((--[a-z0-9-]+)\)$/.exec(v);
+        if (!ref) break;
+        v = raiz[ref[1]] ?? "";
+      }
+      return v;
+    };
+    const fondo = color("background");
+    const tinta = color("color");
+    const ratio = contrastRatio(tinta, fondo);
+    expect(ratio, `no se pudo medir .plate--win: color=${tinta} background=${fondo}`).not.toBeNull();
+    expect(ratio as number).toBeGreaterThanOrEqual(4.5);
   });
 
   it("el punto del directo NO cuelga de --primary-foreground", () => {

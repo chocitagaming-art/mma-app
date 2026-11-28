@@ -26,6 +26,7 @@
   --air-bg-2:#111115;    /* alternate strip, ticker */
   --air-plate:#1a1a20;   /* plates and panels */
   --air-plate-2:#24242b; /* raised plate, hover */
+  --air-panel:#0c0c0f;   /* the face-off's centre panel, over the photo (--air-ink 17.6:1, --air-ink-3 6.7:1) */
   --air-rule:#33333c;    /* hairlines */
   --air-ink:#f5f3ef;     /* text 18.1:1 on --air-bg */
   --air-ink-2:#c2beb7;   /* secondary 10.8:1 */
@@ -39,6 +40,8 @@
   --blue-fill:#0a5fc2;   /* blue fill, white on top 6.1:1 */
   --blue-hot:#5aa6f5;    /* blue as text/line on black 7.8:1 */
   --gold:#f4b740;        /* titles and belts only (#1c1300 on top 10.2:1) */
+  --win-hot:#4ade80;     /* a win as text on black: the tape's «Última pelea» 11.5:1 (8.8:1 on --air-plate-2) */
+  --nc-hot:#f0a868;      /* a no contest as text on black 10.0:1 (7.7:1 on --air-plate-2) */
 
   /* themed tokens: dark is the default signal */
   --bg:var(--air-bg); --bg-2:var(--air-bg-2); --plate:var(--air-plate); --plate-2:var(--air-plate-2);
@@ -1086,7 +1089,7 @@ textarea.inp{min-height:216px;resize:vertical}
 /* Solid surfaces under the text that sits over the cage photo: the panel and the foot (the velo
    already darkens the foot to 92 %, so the seam does not show). A contrast checker cannot compose
    a photo; on a solid colour it measures (e2e/accesibilidad.spec.ts, «degradados sin resolver»). */
-.cara__grid--io .panel{background:#0c0c0f}
+.cara__grid--io .panel{background:var(--air-panel)}
 .cara__base{background:var(--air-bg)}
 .cara__foot{padding-top:var(--s5);padding-bottom:var(--s7);background:var(--air-bg)}
 .cara__acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s4) var(--s5);margin-top:var(--s5)}
@@ -1110,15 +1113,41 @@ textarea.inp{min-height:216px;resize:vertical}
 .panel .rotulo--major .rotulo__t{font-size:clamp(1.3rem,1.9vw,1.75rem)}
 /* the tape: words (guardia, última pelea) a size smaller so they fit; the last fight keeps its colour */
 .ctape__c .v.txt{font:600 .95rem/1.15 var(--f-text);white-space:normal;overflow-wrap:break-word}
-.ctape__c .v[data-tone="win"]{color:#4ade80}
+.ctape__c .v[data-tone="win"]{color:var(--win-hot)}
 .ctape__c .v[data-tone="loss"]{color:var(--tally-hot)}
-.ctape__c .v[data-tone="nc"]{color:#f0a868}
+.ctape__c .v[data-tone="nc"]{color:var(--nc-hot)}
 .ctape__c .v[data-tone="draw"]{color:var(--ink-2)}
-@media (min-width:1101px){
-  /* up to seven rows in one line (the mock-ups); eight or nine go in two even lines (--cols, set by TaleTape) */
-  .ctape--fit{grid-template-columns:repeat(var(--cols,7),minmax(0,1fr));overflow:hidden}
-  .ctape--fit .ctape__c,.ctape--fit .ctape__c:first-child{margin:-1px 0 0 -1px;border-left:1px solid var(--rule);border-top:1px solid var(--rule)}
+/* The face-off's tape takes its columns from ITS width (the container), not the window's: on
+   29-nov /enfrentamiento sat in a narrower box and seven columns of minmax(0,1fr) clipped every
+   value from 1101 to 1440 px. A cell needs ~210 px for its two values (the widest measured,
+   «Cambiante / Ortodoxa», 202). TaleTape sets data-wide (all in one line, or two for 8) and
+   data-mid (two even lines); below data-mid × 210 px the tape is a list, one row per figure. */
+.cara__foot{container:cara-foot/inline-size}
+.ctape.ctape--fit{grid-template-columns:1fr;overflow:hidden}
+.ctape--fit .ctape__c{grid-template-columns:1fr 112px 1fr;grid-template-areas:"l k r";align-items:center;padding:10px 0;margin:-1px 0 0;border-left:0;border-top:1px solid var(--rule)}
+.ctape--fit .ctape__c .v.l{justify-content:flex-end}.ctape--fit .ctape__c .v.r{justify-content:flex-start}
+.ctape--fit .ctape__c .v.l::before{order:2}.ctape--fit .ctape__c .v.r::after{order:-1}
+@container cara-foot (min-width:420px){
+  .ctape--fit:is([data-mid="2"],[data-wide="2"]){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ctape--fit[data-mid="2"] .ctape__c{grid-template-columns:1fr 1fr;grid-template-areas:"k k" "l r";align-items:stretch;padding:var(--s4) var(--s3);margin:-1px 0 0 -1px;border-left:1px solid var(--rule)}
+  .ctape--fit[data-mid="2"] .ctape__c .v.l{justify-content:flex-start}.ctape--fit[data-mid="2"] .ctape__c .v.r{justify-content:flex-end}
+  .ctape--fit[data-mid="2"] .ctape__c .v.l::before,.ctape--fit[data-mid="2"] .ctape__c .v.r::after{order:0}
 }
+@container cara-foot (min-width:630px){
+  .ctape--fit:is([data-mid="3"],[data-wide="3"]){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ctape--fit[data-mid="3"] .ctape__c{grid-template-columns:1fr 1fr;grid-template-areas:"k k" "l r";align-items:stretch;padding:var(--s4) var(--s3);margin:-1px 0 0 -1px;border-left:1px solid var(--rule)}
+  .ctape--fit[data-mid="3"] .ctape__c .v.l{justify-content:flex-start}.ctape--fit[data-mid="3"] .ctape__c .v.r{justify-content:flex-end}
+  .ctape--fit[data-mid="3"] .ctape__c .v.l::before,.ctape--fit[data-mid="3"] .ctape__c .v.r::after{order:0}
+}
+@container cara-foot (min-width:840px){
+  .ctape--fit:is([data-mid="4"],[data-wide="4"]){grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ctape--fit[data-mid="4"] .ctape__c{grid-template-columns:1fr 1fr;grid-template-areas:"k k" "l r";align-items:stretch;padding:var(--s4) var(--s3);margin:-1px 0 0 -1px;border-left:1px solid var(--rule)}
+  .ctape--fit[data-mid="4"] .ctape__c .v.l{justify-content:flex-start}.ctape--fit[data-mid="4"] .ctape__c .v.r{justify-content:flex-end}
+  .ctape--fit[data-mid="4"] .ctape__c .v.l::before,.ctape--fit[data-mid="4"] .ctape__c .v.r::after{order:0}
+}
+@container cara-foot (min-width:1050px){.ctape--fit[data-wide="5"]{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@container cara-foot (min-width:1260px){.ctape--fit[data-wide="6"]{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@container cara-foot (min-width:1470px){.ctape--fit[data-wide="7"]{grid-template-columns:repeat(7,minmax(0,1fr))}}
 @media (max-width:900px){
   /* photos on top and level: the lower thirds go under them and may differ in height */
   .cara__grid--io{grid-template-columns:1fr 1fr;gap:0 var(--s3);align-items:start}

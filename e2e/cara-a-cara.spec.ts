@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { combateAnunciado, type CombateAnunciado } from "./combate-anunciado";
 import { expectNoHorizontalOverflow } from "./helpers";
 
 // s22, tanda 4 · «cara-a-cara-unico»: ONE face-off for the fighter page (next
@@ -14,26 +15,36 @@ import { expectNoHorizontalOverflow } from "./helpers";
 //   · the result (method, round and time) sits in the centre panel, the winner
 //     wears the ink seal «Gana …» (never red) and the loser is dimmed;
 //   · the radar notice for a side without data (skillRadarNotice) still shows.
-// Fixed ids (checked in the database on 28-nov):
+// Fixed ids (checked in the database on 28-nov), for what does not change:
 //   14232 Sousa vs Miranda (finished, U-DEC; the three blocks)
-//   21245 Adesanya vs Magomedov (UFC Fight Night, 5-dic: upcoming)
-//   19932 cancelled · 7090 Israel Adesanya (that bout is his next one)
+//   19932 cancelled · 21245 Adesanya vs Magomedov (radar: both have data, before
+//   and after it is fought) · 7090 vs 6914 for /enfrentamiento.
+// What does change, an announced bout and the fighter page that shows it as his
+// next one, is read from the database at run time (combate-anunciado.ts): until
+// 29-nov it was 21245 and 7090 by id, which would rot on 5-dic.
 
 type Caso = {
-  url: string;
+  url: string | ((a: CombateAnunciado) => string);
   variante: "fight" | "matchup" | "ficha";
   que: string;
 };
 
 const CASOS: Caso[] = [
   { url: "/fights/14232", variante: "fight", que: "pelea terminada" },
-  { url: "/fights/21245", variante: "fight", que: "pelea por disputar" },
+  { url: (a) => `/fights/${a.fightId}`, variante: "fight", que: "pelea por disputar" },
   { url: "/fights/19932", variante: "fight", que: "pelea cancelada" },
   { url: "/enfrentamiento?red=7090&blue=6914", variante: "matchup", que: "enfrentamiento" },
-  { url: "/fighters/7090", variante: "ficha", que: "ficha con próximo combate" },
+  { url: (a) => `/fighters/${a.redId}`, variante: "ficha", que: "ficha con próximo combate" },
 ];
 
+async function urlDe(caso: Caso): Promise<string> {
+  return typeof caso.url === "string" ? caso.url : caso.url(await combateAnunciado());
+}
+
 const ANCHOS = [390, 768, 1024, 1440] as const;
+// The tape changes its columns at 1100 and 900 (and with its container since
+// 29-nov): 1180 and 1280 are the widths where it was tightest.
+const TAPE_WIDTHS = [390, 768, 1024, 1180, 1280, 1440] as const;
 
 // Cutting third parties keeps the run off ufc.com and espncdn; the photos
 // fall back to their headshot or silhouette, which is enough for structure.
@@ -57,8 +68,10 @@ test.beforeEach(({}, testInfo) => {
 });
 
 for (const caso of CASOS) {
-  test(`${caso.que} (${caso.url}): un solo cara a cara, con su tira y sus dos esquinas`, async ({ page }) => {
-    await abrir(page, caso.url);
+  const titulo = typeof caso.url === "string" ? caso.url : "el primer combate anunciado";
+  test(`${caso.que} (${titulo}): un solo cara a cara, con su tira y sus dos esquinas`, async ({ page }) => {
+    const url = await urlDe(caso);
+    await abrir(page, url);
 
     const cara = page.locator("section.cara");
     await expect(cara, "un solo cara a cara en la página").toHaveCount(1);
@@ -78,7 +91,47 @@ for (const caso of CASOS) {
 
     for (const width of ANCHOS) {
       await page.setViewportSize({ width, height: 900 });
-      await expectNoHorizontalOverflow(page, `${caso.url} a ${width}`);
+      await expectNoHorizontalOverflow(page, `${url} a ${width}`);
+    }
+
+    // Every value of the tape fits its cell. The document can be free of any
+    // horizontal overflow and the tape still unreadable: on 29-nov, from 1101
+    // to 1440 the cells of /enfrentamiento were narrower than their values
+    // (overflow:hidden + nowrap), «193 cm188 cm» and «Cambiante» on top of
+    // «Ortodoxa». What is measured is the painted text (a Range), not the box.
+    for (const width of TAPE_WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      const malas = await page.locator(".cara .ctape .ctape__c").evaluateAll((celdas) => {
+        const ink = (el: Element) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return range.getBoundingClientRect();
+        };
+        const out: string[] = [];
+        for (const celda of celdas) {
+          const k = (celda.querySelector(".k")?.textContent ?? "?").trim();
+          const caja = celda.getBoundingClientRect();
+          const [l, r] = [celda.querySelector(".v.l"), celda.querySelector(".v.r")];
+          if (!l || !r) {
+            out.push(`${k}: faltan sus dos valores`);
+            continue;
+          }
+          for (const v of [l, r]) {
+            const t = ink(v);
+            if ((v as HTMLElement).scrollWidth > (v as HTMLElement).clientWidth + 1) {
+              out.push(`${k}: «${v.textContent}» no cabe en su caja`);
+            }
+            if (t.left < caja.left - 1 || t.right > caja.right + 1) {
+              out.push(`${k}: «${v.textContent}» se sale de la celda`);
+            }
+          }
+          const [a, b] = [ink(l), ink(r)];
+          const pisan = a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+          if (pisan) out.push(`${k}: «${l.textContent}» y «${r.textContent}» se pisan`);
+        }
+        return out;
+      });
+      expect(malas, `${url} a ${width}: valores de la tira recortados o pisados`).toEqual([]);
     }
 
     // Tappable: every link and button in the face-off ≥ 32 px tall at 768.
@@ -125,7 +178,7 @@ test("pelea terminada: el resultado va en el panel, «Gana …» en tinta y el p
 });
 
 test("pelea por disputar: previa en el panel, sin ganador ni perdedor", async ({ page }) => {
-  await abrir(page, "/fights/21245");
+  await abrir(page, `/fights/${(await combateAnunciado()).fightId}`);
   const cara = page.locator("section.cara");
   await expect(cara.locator(".cara__mid .plate--tally"), "sin placa «Final»").toHaveCount(0);
   await expect(cara.locator(".cara__mid .fin__dl")).toHaveCount(0);
@@ -154,17 +207,21 @@ test("radar: con datos de los dos, el gráfico y sus cinco ejes en espejo, sin a
 test("enfrentamiento: la comparativa por pelea va en filas en espejo", async ({ page }) => {
   await abrir(page, "/enfrentamiento?red=7090&blue=6914");
   await expect(page.locator("#comparativa .mir__r")).toHaveCount(7);
+  // One h1 (29-nov): before, the page had none (SectionHeading drew an h2).
+  await expect(page.locator("h1")).toHaveCount(1);
+  await expect(page.locator("h1")).toHaveText(/Arma tu enfrentamiento/);
   await expect(page.locator("#comparativa")).toContainText("Golpes sig.");
 });
 
 test("ficha: el próximo combate es el cara a cara, con «Predecir esta pelea» y «Ver la velada»", async ({ page }) => {
-  await abrir(page, "/fighters/7090");
+  const a = await combateAnunciado();
+  await abrir(page, `/fighters/${a.redId}`);
   const cara = page.locator("section.cara#proximo");
   await expect(cara).toHaveCount(1);
-  await expect(cara.locator('[data-face-off-corner="red"] .l3__name')).toContainText(/Adesanya/i);
+  await expect(cara.locator('[data-face-off-corner="red"] .l3__name')).toContainText(a.redName, { ignoreCase: true });
   await expect(cara.getByRole("link", { name: /Predecir esta pelea/ })).toHaveAttribute(
     "href",
-    "/enfrentamiento?red=7090&blue=6914",
+    `/enfrentamiento?red=${a.redId}&blue=${a.blueId}`,
   );
   await expect(cara.getByRole("link", { name: /Ver la velada/ })).toHaveAttribute("href", /^\/eventos\/\d+$/);
 });

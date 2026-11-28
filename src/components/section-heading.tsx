@@ -8,6 +8,8 @@ type SectionHeadingProps = {
   // para una lectura cómoda; pásalo (p.ej. "max-w-none") cuando la descripción
   // deba ocupar todo el contenedor y quepa en una sola línea.
   descriptionClassName?: string;
+  // The page's one h1 when the heading opens the page (/enfrentamiento).
+  as?: "h1" | "h2";
 };
 
 export function SectionHeading({
@@ -15,6 +17,7 @@ export function SectionHeading({
   title,
   description,
   descriptionClassName = "max-w-2xl",
+  as: Tag = "h2",
 }: SectionHeadingProps) {
   return (
     <div className="space-y-1.5">
@@ -23,9 +26,9 @@ export function SectionHeading({
           {eyebrow}
         </p>
       ) : null}
-      <h2 className="font-display text-3xl font-bold uppercase leading-none tracking-tight text-foreground sm:text-4xl">
+      <Tag className="font-display text-3xl font-bold uppercase leading-none tracking-tight text-foreground sm:text-4xl">
         {title}
-      </h2>
+      </Tag>
       {description ? (
         <p
           className={cn(

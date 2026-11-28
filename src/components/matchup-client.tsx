@@ -12,7 +12,12 @@ import { VsGlove } from "@/components/vs-glove";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { formatDate, formatMethod, formatRecord, formatWeightClass } from "@/lib/format";
+import {
+  formatDate,
+  formatMethod,
+  formatRecord,
+  formatWeightClass,
+} from "@/lib/format";
 import {
   classifyDirectMatchup,
   describeMatchupTies,
@@ -21,10 +26,7 @@ import {
   summarizeDirectMatchups,
 } from "@/lib/matchup-history";
 import type { PredictionResponse } from "@/lib/prediction";
-import type {
-  FighterComparisonDetail,
-  FighterSearchResult,
-} from "@/lib/types";
+import type { FighterComparisonDetail, FighterSearchResult } from "@/lib/types";
 
 import { FaceOff, type FaceOffFighter } from "@/components/broadcast/face-off";
 import { MirrorTable } from "@/components/broadcast/mirror-table";
@@ -32,6 +34,11 @@ import { Rotulo } from "@/components/broadcast/rotulo";
 import { PredictionSection } from "@/components/matchup/prediction-section";
 import { buildAverageRows, buildTapeRows } from "@/lib/tale-tape";
 import type { FighterComparisonProfile } from "@/lib/types";
+
+// The page's text column. The face-off and the comparison band are NOT in it:
+// they run edge to edge with their own .wrap, as on /fights and the mock-up
+// (final/enfrentamiento.html); in a 1280 box the tape ran out of room (29-nov).
+const BOX = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
 
 // A corner of /enfrentamiento in the one face-off (broadcast/face-off.tsx).
 function profileToFaceOff(f: FighterComparisonProfile): FaceOffFighter {
@@ -130,7 +137,10 @@ export function MatchupClient({
   const averageRows = useMemo(
     () =>
       detail
-        ? buildAverageRows(detail.fighterA.aggregateStats, detail.fighterB.aggregateStats)
+        ? buildAverageRows(
+            detail.fighterA.aggregateStats,
+            detail.fighterB.aggregateStats,
+          )
         : [],
     [detail],
   );
@@ -217,8 +227,7 @@ export function MatchupClient({
       }
 
       const data = (await response.json()) as
-        | PredictionResponse
-        | { error: string };
+        PredictionResponse | { error: string };
 
       if (!response.ok || "error" in data) {
         throw new Error("error" in data ? data.error : "La predicción falló.");
@@ -239,52 +248,60 @@ export function MatchupClient({
 
   const showPrediction = Boolean(
     prediction &&
-      redFighter &&
-      blueFighter &&
-      prediction.fighters.red.id === redFighter.id &&
-      prediction.fighters.blue.id === blueFighter.id,
+    redFighter &&
+    blueFighter &&
+    prediction.fighters.red.id === redFighter.id &&
+    prediction.fighters.blue.id === blueFighter.id,
   );
 
   return (
     <div className="space-y-10">
-      <Card className="overflow-visible border-border bg-card">
-        <CardContent className="space-y-8 p-6 sm:p-8">
-          <SectionHeading
-            eyebrow="Cara a cara"
-            title="Arma tu enfrentamiento UFC"
-            description="Fija las esquinas roja y azul para ver al instante el cara a cara con récords, físico, golpeo y grappling. Después dispara la predicción de IA."
-          />
-          <div className="grid gap-4 lg:grid-cols-[1fr_auto_1fr] lg:items-end">
-            <FighterSearchCombobox
-              label="Esquina roja"
-              value={redFighter}
-              onSelect={handleSelectRed}
-              excludeId={blueFighter?.id}
+      <div className={BOX}>
+        <Card className="overflow-visible border-border bg-card">
+          <CardContent className="space-y-8 p-6 sm:p-8">
+            <SectionHeading
+              as="h1"
+              eyebrow="Cara a cara"
+              title="Arma tu enfrentamiento UFC"
+              description="Fija las esquinas roja y azul para ver al instante el cara a cara con récords, físico, golpeo y grappling. Después dispara la predicción de IA."
             />
-            <div className="flex justify-center pb-2">
-              <VsGlove size={48} className="size-12" />
+            <div className="grid gap-4 lg:grid-cols-[1fr_auto_1fr] lg:items-end">
+              <FighterSearchCombobox
+                label="Esquina roja"
+                value={redFighter}
+                onSelect={handleSelectRed}
+                excludeId={blueFighter?.id}
+              />
+              <div className="flex justify-center pb-2">
+                <VsGlove size={48} className="size-12" />
+              </div>
+              <FighterSearchCombobox
+                label="Esquina azul"
+                value={blueFighter}
+                onSelect={handleSelectBlue}
+                excludeId={redFighter?.id}
+              />
             </div>
-            <FighterSearchCombobox
-              label="Esquina azul"
-              value={blueFighter}
-              onSelect={handleSelectBlue}
-              excludeId={redFighter?.id}
-            />
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </div>
 
       {canMatchup && detail ? (
         <>
           {hypothetical ? (
-            <div className="flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-foreground">
-              <Info className="mt-0.5 size-4 shrink-0 text-amber-500" />
-              <span>
-                <span className="font-semibold">Enfrentamiento hipotético:</span>{" "}
-                {formatWeightClass(detail.fighterA.latestWeightClass ?? "")} contra{" "}
-                {formatWeightClass(detail.fighterB.latestWeightClass ?? "")} — por
-                peso y división, esta pelea no se daría en la realidad.
-              </span>
+            <div className={BOX}>
+              <div className="flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-foreground">
+                <Info className="mt-0.5 size-4 shrink-0 text-amber-500" />
+                <span>
+                  <span className="font-semibold">
+                    Enfrentamiento hipotético:
+                  </span>{" "}
+                  {formatWeightClass(detail.fighterA.latestWeightClass ?? "")}{" "}
+                  contra{" "}
+                  {formatWeightClass(detail.fighterB.latestWeightClass ?? "")} —
+                  por peso y división, esta pelea no se daría en la realidad.
+                </span>
+              </div>
             </div>
           ) : null}
           {/* The one face-off (s22, tanda 4): shown instantly once both
@@ -304,13 +321,26 @@ export function MatchupClient({
                 meta={
                   hypothetical ? (
                     <>
-                      <b>{formatWeightClass(detail.fighterA.latestWeightClass ?? "")}</b> contra{" "}
-                      <b>{formatWeightClass(detail.fighterB.latestWeightClass ?? "")}</b>
+                      <b>
+                        {formatWeightClass(
+                          detail.fighterA.latestWeightClass ?? "",
+                        )}
+                      </b>{" "}
+                      contra{" "}
+                      <b>
+                        {formatWeightClass(
+                          detail.fighterB.latestWeightClass ?? "",
+                        )}
+                      </b>
                     </>
                   ) : (
                     <>
-                      <b>{formatWeightClass(detail.fighterA.latestWeightClass || "Open Weight")}</b> · los dos en
-                      la misma división
+                      <b>
+                        {formatWeightClass(
+                          detail.fighterA.latestWeightClass || "Open Weight",
+                        )}
+                      </b>{" "}
+                      · los dos en la misma división
                     </>
                   )
                 }
@@ -334,12 +364,19 @@ export function MatchupClient({
                     </p>
                   </>
                 ) : (
-                  <p className="fin__r fin__t">Nunca se han cruzado en la jaula</p>
+                  <p className="fin__r fin__t">
+                    Nunca se han cruzado en la jaula
+                  </p>
                 )}
                 {directHistory.scheduled[0] ? (
                   <p className="fin__p">
-                    <b>Combate programado</b> · {formatDate(directHistory.scheduled[0].eventDate)} ·{" "}
-                    <Link href={`/fights/${directHistory.scheduled[0].fightId}`}>Ver la previa</Link>
+                    <b>Combate programado</b> ·{" "}
+                    {formatDate(directHistory.scheduled[0].eventDate)} ·{" "}
+                    <Link
+                      href={`/fights/${directHistory.scheduled[0].fightId}`}
+                    >
+                      Ver la previa
+                    </Link>
                   </p>
                 ) : null}
               </div>
@@ -348,7 +385,11 @@ export function MatchupClient({
           />
 
           {/* Averages per UFC fight with stats, mirrored (7.6). */}
-          <section className="band band--2" id="comparativa" aria-labelledby="cp-t">
+          <section
+            className="band band--2"
+            id="comparativa"
+            aria-labelledby="cp-t"
+          >
             <div className="wrap">
               <Rotulo
                 id="cp-t"
@@ -367,14 +408,17 @@ export function MatchupClient({
                 label={`Promedios por pelea: ${detail.fighterA.name} a la izquierda, ${detail.fighterB.name} a la derecha`}
               />
               <p className="mir__cap">
-                <span>La barra más llena y la cifra en tinta marcan quién va por delante en cada dato.</span>
+                <span>
+                  La barra más llena y la cifra en tinta marcan quién va por
+                  delante en cada dato.
+                </span>
                 <span>Peleas UFC con estadísticas.</span>
               </p>
             </div>
           </section>
 
           {/* Strike silhouettes — instant, no prediction needed */}
-          <section className="space-y-6">
+          <section className={`${BOX} space-y-6`}>
             <SectionHeading
               eyebrow="Golpeo"
               title="Silueta de golpes"
@@ -403,7 +447,7 @@ export function MatchupClient({
           </section>
 
           {/* Direct matchup history */}
-          <section className="space-y-6">
+          <section className={`${BOX} space-y-6`}>
             <SectionHeading
               eyebrow="Historial directo"
               title="Enfrentamientos previos"
@@ -539,11 +583,14 @@ export function MatchupClient({
                               // el badge afirma "hubo ganador", que es cierto, y
                               // QUIEN gano lo dice su texto.
                               const ESTILO: Record<typeof desenlace, string> = {
-                                redWin: "border-transparent bg-win text-win-foreground",
-                                blueWin: "border-transparent bg-win text-win-foreground",
+                                redWin:
+                                  "border-transparent bg-win text-win-foreground",
+                                blueWin:
+                                  "border-transparent bg-win text-win-foreground",
                                 draw: "border-border bg-transparent text-foreground",
                                 nc: "border-transparent bg-nc text-nc-foreground",
-                                scheduled: "border-border bg-transparent text-foreground",
+                                scheduled:
+                                  "border-border bg-transparent text-foreground",
                               };
                               const TEXTO: Record<typeof desenlace, string> = {
                                 redWin: `Ganó ${detail.fighterA.name}`,
@@ -564,8 +611,11 @@ export function MatchupClient({
                           </p>
                           <p className="text-sm text-muted-foreground">
                             {formatDate(fight.eventDate)} ·{" "}
-                            {fight.method ? formatMethod(fight.method) : "Método no disponible"} · Asalto{" "}
-                            {fight.endRound ?? "—"} · {fight.endTime ?? "—"}
+                            {fight.method
+                              ? formatMethod(fight.method)
+                              : "Método no disponible"}{" "}
+                            · Asalto {fight.endRound ?? "—"} ·{" "}
+                            {fight.endTime ?? "—"}
                           </p>
                         </div>
                         <p className="text-sm font-medium text-primary">
@@ -597,40 +647,44 @@ export function MatchupClient({
           </section>
 
           {/* AI prediction — triggered on demand (slow Python model) */}
-          <PredictionSection
-            loading={loading}
-            unavailable={unavailable}
-            error={error}
-            prediction={prediction}
-            favorite={favorite}
-            showPrediction={showPrediction}
-            handlePredict={handlePredict}
-            hypothetical={hypothetical}
-          />
+          <div className={BOX}>
+            <PredictionSection
+              loading={loading}
+              unavailable={unavailable}
+              error={error}
+              prediction={prediction}
+              favorite={favorite}
+              showPrediction={showPrediction}
+              handlePredict={handlePredict}
+              hypothetical={hypothetical}
+            />
+          </div>
         </>
       ) : (
-        <Card className="border-dashed border-border bg-card">
-          <CardContent className="flex flex-col items-center gap-5 px-6 py-20 text-center">
-            <div className="flex size-16 items-center justify-center rounded-3xl border border-primary/20 bg-primary/10 text-primary">
-              <Swords className="size-7" />
-            </div>
-            <div className="space-y-2">
-              <p className="font-display text-3xl font-bold text-foreground">
-                Construye tu enfrentamiento
-              </p>
-              <p className="max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-                Elige dos luchadores para desbloquear el cara a cara con récords,
-                herramientas físicas, golpeo y grappling, además del historial
-                directo y la predicción de IA.
-              </p>
-            </div>
-            <Link href="/fighters">
-              <Button className="bg-primary text-primary-foreground hover:ring-3 hover:ring-primary/40">
-                Ver la plantilla
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
+        <div className={BOX}>
+          <Card className="border-dashed border-border bg-card">
+            <CardContent className="flex flex-col items-center gap-5 px-6 py-20 text-center">
+              <div className="flex size-16 items-center justify-center rounded-3xl border border-primary/20 bg-primary/10 text-primary">
+                <Swords className="size-7" />
+              </div>
+              <div className="space-y-2">
+                <p className="font-display text-3xl font-bold text-foreground">
+                  Construye tu enfrentamiento
+                </p>
+                <p className="max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
+                  Elige dos luchadores para desbloquear el cara a cara con
+                  récords, herramientas físicas, golpeo y grappling, además del
+                  historial directo y la predicción de IA.
+                </p>
+              </div>
+              <Link href="/fighters">
+                <Button className="bg-primary text-primary-foreground hover:ring-3 hover:ring-primary/40">
+                  Ver la plantilla
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+        </div>
       )}
     </div>
   );
