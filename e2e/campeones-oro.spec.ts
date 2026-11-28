@@ -388,10 +388,13 @@ test("la ficha de cada campeona dice «Campeona» (insignia, frase y trayectoria
     const otra = esperada === "Campeona" ? "Campeón" : "Campeona";
     const donde = `${b.href} (${b.categoria})`;
     await page.goto(b.href!);
-    // La insignia roja de la cabecera: una sola, y en su género.
-    const insignia = page.locator('main [data-slot="badge"]').filter({ hasText: /^Campe(ón|ona)$/ });
+    // La placa de la presentación: una sola, y en su género. s22 (tanda 4):
+    // era una insignia roja de shadcn (data-slot="badge"); ahora es la placa
+    // DORADA del sistema (oro solo para campeones), data-testid="fighter-champion".
+    const insignia = page.locator('main [data-testid="fighter-champion"]');
     await expect(insignia, `${donde}: insignias de campeón`).toHaveCount(1);
     await expect(insignia, `${donde}: la insignia`).toHaveText(esperada);
+    await expect(insignia, `${donde}: la placa es la dorada`).toHaveClass(/(^|\s)plate--gold(\s|$)/);
     // La frase de «Trayectoria de ranking».
     const articulo = esperada === "Campeona" ? "la campeona" : "el campeón";
     await expect(page.locator("main"), `${donde}: la frase de la trayectoria`).toContainText(

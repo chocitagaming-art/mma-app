@@ -1,43 +1,42 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
-import {
-  ArrowRightLeft,
-  CalendarDays,
-  ChevronDown,
-  ExternalLink,
-  History,
-  Play,
-  Trophy,
-} from "lucide-react";
+import { Suspense, type CSSProperties, type ReactNode } from "react";
+import { ChevronDown, ExternalLink, Play } from "lucide-react";
 
-import { BackLink } from "@/components/back-link";
+import { ArrowIcon } from "@/components/broadcast/arrow-icon";
+import { BroadcastLink } from "@/components/broadcast/broadcast-link";
+import { Racha, ResultMark } from "@/components/broadcast/result-mark";
+import { ResultsTicker } from "@/components/broadcast/results-ticker";
+import { Rotulo } from "@/components/broadcast/rotulo";
+import { TickerShorts } from "@/components/broadcast/ticker-shorts";
 import { CountryFlag } from "@/components/country-flag";
 import { FavoriteToggle } from "@/components/favorites/favorite-toggle";
-import { DefenseMeter } from "@/components/fighter/defense-meter";
 import { FighterFullBody } from "@/components/fighter/fighter-full-body";
 import { FighterSocialLinks } from "@/components/fighter/fighter-social-links";
-import { PerFightBars } from "@/components/fighter/per-fight-bars";
-import { PREMIUM_TILE } from "@/components/fighter/premium-tile";
 import { RankingTrajectory } from "@/components/fighter/ranking-trajectory";
-import { StatDonut } from "@/components/fighter/stat-donut";
 import { StrikeSilhouette } from "@/components/fighter/strike-silhouette";
 import { UpcomingBouts } from "@/components/fighter/upcoming-bouts";
-import { WinMethodChart } from "@/components/fighter/win-method-chart";
 import { FighterHeadshot } from "@/components/fighter-headshot";
-import { SectionHeading } from "@/components/section-heading";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { computeDivisionHistory, formatDivisionStint } from "@/lib/division-history";
+import { fighterExternalLinks } from "@/lib/external-links";
+import { mergeFightHistories } from "@/lib/fight-history";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  buildRacha,
+  fighterPercentiles,
+  finishHeadline,
+  historyHeadline,
+  performanceHeadline,
+} from "@/lib/ficha-view";
+import { inferFighterGender } from "@/lib/fighter-silhouette";
+import {
+  computeAge,
+  countCareerFinishes,
+  formatUfcDebut,
+  latestFight,
+  resolveFinishHighlights,
+  resolveUfcDebut,
+} from "@/lib/fighter-highlights";
 import {
   cleanNationality,
   formatControlTime,
@@ -52,24 +51,8 @@ import {
   formatWeight,
   formatWeightClass,
 } from "@/lib/format";
-import {
-  computeDivisionHistory,
-  formatDivisionStint,
-} from "@/lib/division-history";
-import { fighterExternalLinks } from "@/lib/external-links";
-import { mergeFightHistories } from "@/lib/fight-history";
-import { computeRecentForm } from "@/lib/fighter-form";
-import { inferFighterGender } from "@/lib/fighter-silhouette";
-import {
-  computeAge,
-  countCareerFinishes,
-  formatUfcDebut,
-  latestFight,
-  resolveFinishHighlights,
-  resolveUfcDebut,
-} from "@/lib/fighter-highlights";
 import { promotionBadge } from "@/lib/promotion-badge";
-import { resolveFightVideoUrl } from "@/lib/video";
+import { getLastEventResults } from "@/lib/queries/events";
 import {
   controlTileNote,
   getFighterDetail,
@@ -77,9 +60,32 @@ import {
   getFighterUpcomingBouts,
 } from "@/lib/queries/fighters";
 import { getFighterRankingHistory } from "@/lib/queries/rankings";
+import { getSkillRadarEntries } from "@/lib/queries/skill-radar";
+import { buildResultsTicker } from "@/lib/results-ticker";
 import { parseId } from "@/lib/route-params";
 import { buildFighterSocialLinks } from "@/lib/social-links";
 import { buildFighterJsonLd, serializeJsonLd } from "@/lib/structured-data";
+import type { FighterHistoryItem } from "@/lib/types";
+import { getUfcShorts, type UfcShortsList } from "@/lib/ufc-shorts";
+import { resolveFightVideoUrl } from "@/lib/video";
+
+import "./ficha.css";
+
+// /fighters/[id] in the Retransmisión design (s22, tanda 4, «ficha-orden»;
+// final/ficha.html, DESIGN.md §12), top to bottom:
+//   0. The results ticker with its «▶ Shorts» (owner decision 2, 27-nov).
+//   1. Presentation over the cage (.fh): «Luchadores» to go back, the plates,
+//      the name (the page's one h1), the record «Carrera» / «En la UFC», the
+//      actions; the fighter at full height in the middle; on the right the
+//      streak in squares (newest on the LEFT) with the page's one XL figure,
+//      the last fight and the way to the next one; the data strip at the foot.
+//      A debutant with no fight gets the empty state, never a row of zeros.
+//   2. Next bouts. 3. Performance (UFC only) with the percentiles against his
+//      division. 4. How he wins: CAREER against UFC only, labelled (i7).
+//   5. Strike silhouette. 6. Ranking trajectory. 7. The whole history, UFC and
+//      outside it, with event and video per fight. 8. «Conoce a…». 9. News.
+// Red only for «Comparar luchador» and the next-bout plate; gold only for a
+// champion and a title fight.
 
 type FighterDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -113,6 +119,76 @@ export async function generateMetadata({
   };
 }
 
+/** The «▶ Shorts» of the ticker: it waits for YouTube on its own, inside a Suspense. */
+async function ShortsSlot({ shorts }: { shorts: Promise<UfcShortsList> }) {
+  const list = await shorts;
+  return (
+    <TickerShorts
+      shorts={list.shorts.slice(0, 8).map(({ id, title, thumbnail }) => ({ id, title, thumbnail }))}
+    />
+  );
+}
+
+function resultWord(result: FighterHistoryItem["result"]): string {
+  return result === "win"
+    ? "Victoria"
+    : result === "loss"
+      ? "Derrota"
+      : result === "draw"
+        ? "Empate"
+        : "Sin resultado";
+}
+
+const widthVar = (value: string) => ({ "--w": value }) as CSSProperties;
+
+/** A meter with the 50 % mark (final/ficha.html «Precisión y defensa»). */
+function Meter({ label, value, helper }: { label: string; value: number; helper: string }) {
+  const percent = Math.round(Math.min(Math.max(value, 0), 1) * 100);
+  return (
+    <div className="meter">
+      <div className="meter__h">
+        <b>{label}</b>
+        <span className="num num-m">{percent} %</span>
+      </div>
+      <div className="meter__track" role="img" aria-label={`${label}: ${percent} %`}>
+        <span className="meter__fill" style={widthVar(`${percent}%`)} />
+      </div>
+      <small>{helper}</small>
+    </div>
+  );
+}
+
+type WinSegment = { kind: "ko" | "sub" | "dec" | "oth"; value: number; text: string };
+
+/** One bar of «Cómo gana»: ink = KO, hatched = submission, plate = decision. */
+function WinBar({ label, segments }: { label: string; segments: WinSegment[] }) {
+  const total = segments.reduce((sum, segment) => sum + segment.value, 0);
+  const shown = segments.filter((segment) => segment.value > 0);
+  return (
+    <div
+      className="wbar__bar"
+      role="img"
+      aria-label={`${label}: ${segments.map((segment) => `${segment.value} ${segment.text}`).join(", ")}`}
+    >
+      {shown.map((segment) => (
+        <span
+          key={segment.kind}
+          className={`seg seg--${segment.kind}`}
+          style={widthVar(`${((segment.value / total) * 100).toFixed(2)}%`)}
+        >
+          <b>
+            {segment.value} {segment.text}
+          </b>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+const es1 = (value: number) => value.toFixed(1).replace(".", ",");
+const es2 = (value: number) => value.toFixed(2).replace(".", ",");
+const share = (part: number, whole: number) => `${((part / whole) * 100).toFixed(2)}%`;
+
 export default async function FighterDetailPage({
   params,
 }: FighterDetailPageProps) {
@@ -123,12 +199,17 @@ export default async function FighterDetailPage({
     notFound();
   }
 
-  const [detail, strikeProfile, upcomingBouts, rankingHistory] =
+  // YouTube can take up to 5 s cold: the shorts go in their own Suspense and
+  // nothing else waits for them (same pattern as the home's hero).
+  const shortsPromise = getUfcShorts();
+  const [detail, strikeProfile, upcomingBouts, rankingHistory, lastEvent, radarEntries] =
     await Promise.all([
       getFighterDetail(fighterId),
       getFighterStrikeProfile(fighterId),
       getFighterUpcomingBouts(fighterId),
       getFighterRankingHistory(fighterId),
+      getLastEventResults(),
+      getSkillRadarEntries(),
     ]);
 
   if (!detail) {
@@ -146,75 +227,32 @@ export default async function FighterDetailPage({
     ufcRecord,
   } = detail;
 
-  // S3-G: la TABLA del historial muestra la carrera completa (UFC +
-  // Bellator/regionales vía ESPN), y el tile "Última pelea" del hero cae al
-  // historial espn cuando el luchador aún no tiene combate UFC disputado
-  // (fichaje nuevo). Todo lo demás (racha, forma, divisiones, finalizaciones)
-  // sigue calculándose SOLO sobre `history` (peleas UFC): las espn no tienen
-  // stats y mezclarían promociones.
+  // S3-G: the history list shows the WHOLE career (UFC + Bellator/regionals via
+  // ESPN). The streak, divisions, stats and «Debut en UFC» stay on the UFC
+  // history (`history`): the ESPN rows have no stats and mix promotions.
   const fullHistory = mergeFightHistories(history, detail.espnHistory);
-
-  const recentForm = computeRecentForm(history);
-  const streakLabel =
-    recentForm.streakType === "win"
-      ? `${recentForm.streakCount}V`
-      : recentForm.streakType === "loss"
-        ? `${recentForm.streakCount}D`
-        : "—";
-  const streakHelper =
-    recentForm.streakType === "win"
-      ? `${recentForm.streakCount} ${recentForm.streakCount === 1 ? "victoria seguida" : "victorias seguidas"}`
-      : recentForm.streakType === "loss"
-        ? `${recentForm.streakCount} ${recentForm.streakCount === 1 ? "derrota seguida" : "derrotas seguidas"}`
-        : "Sin racha activa";
-  // Incluye empates/NC en la etiqueta solo si los hay (p.ej. "3-1-1").
-  const formOther = recentForm.lastFive.draws + recentForm.lastFive.nc;
-  const formLabel =
-    `${recentForm.lastFive.wins}-${recentForm.lastFive.losses}` +
-    (formOther > 0 ? `-${formOther}` : "");
-
-  // Destacados del hero estilo ufc.com (fase 3). "Última pelea" con fallback
-  // regional (S3-G): sin combate UFC disputado, la fila más reciente de espn.
+  const racha = buildRacha(history);
   const age = computeAge(fighter.birthDate);
-  // i7: the MOST RECENT fight, UFC or not (latestFight).
+  // i7: the most recent fight, UFC or not.
   const lastFight = latestFight(history, detail.espnHistory);
   const isRegionalLastFight = lastFight?.origin === "espn";
+  const lastFightBadge = lastFight && isRegionalLastFight ? promotionBadge(lastFight) : null;
   const nextBout = upcomingBouts[0] ?? null;
-  const division = detail.latestWeightClass
-    ? formatWeightClass(detail.latestWeightClass)
-    : null;
-  // «Campeona» / «la campeona» on a woman's page (owner, 30-oct-2026): the rule
-  // of the /fighters and pound-for-pound cards (champion-badge.tsx), with the
-  // category this page already gives the photos for their silhouette.
+  const division = detail.latestWeightClass ? formatWeightClass(detail.latestWeightClass) : null;
+  // «Campeona» / «la campeona» on a woman's page (owner, 30-oct-2026).
   const isFemale = inferFighterGender(fighter.name, detail.latestWeightClass) === "female";
 
-  // Récord DENTRO de los combates registrados (BE9a). Se oculta si coincide
-  // con el récord total (carrera entera ya en la BD): sería redundante.
-  const ufcRecordLabel = formatRecord(
-    ufcRecord.wins,
-    ufcRecord.losses,
-    ufcRecord.draws,
-  );
-  const showUfcRecord =
-    ufcRecord.wins + ufcRecord.losses + ufcRecord.draws > 0 &&
-    ufcRecordLabel !==
-      formatRecord(fighter.wins, fighter.losses, fighter.draws);
+  const careerRecord = formatRecord(fighter.wins, fighter.losses, fighter.draws);
+  const ufcRecordLabel = formatRecord(ufcRecord.wins, ufcRecord.losses, ufcRecord.draws);
+  const ufcFights = ufcRecord.wins + ufcRecord.losses + ufcRecord.draws;
+  const fightsLabel = `${fullHistory.length} ${fullHistory.length === 1 ? "pelea registrada" : "peleas registradas"}`;
 
-  // Divisiones históricas (BE10): solo se pintan si hay más de una (con una
-  // única división sería ruido repetido con el badge de categoría).
   const divisionStints = computeDivisionHistory(history);
-
-  // Enlaces externos (FE9): perfiles reales del luchador en la fuente de origen.
   const externalLinks = fighterExternalLinks(fighter);
-
-  // R6: Instagram and X as ufc.com lists them (mma-ingesta migration 032).
-  // Empty for whoever has none, and then nothing is drawn.
   const socialLinks = buildFighterSocialLinks(detail.socialProfiles, fighter.name);
 
-  // i7 «ficha honesta»: the CAREER figures, next to the career record. The
-  // stored ufc.com totals or the merged history (UFC + ESPN), whichever says
-  // more; null when unknown or impossible (resolveFinishHighlights).
-  const finishHighlights = resolveFinishHighlights(
+  // i7 «ficha honesta»: the CAREER figures, null when unknown or impossible.
+  const finish = resolveFinishHighlights(
     {
       winsByKo: fighter.winsByKo,
       winsBySubmission: fighter.winsBySubmission,
@@ -223,94 +261,65 @@ export default async function FighterDetailPage({
     countCareerFinishes(fullHistory),
     fighter.wins,
   );
+  const finishTitle = finishHeadline(finish, fighter.wins);
+  const careerBreakdown =
+    finish.winsByKo != null && finish.winsBySubmission != null && fighter.wins > 0
+      ? {
+          ko: finish.winsByKo,
+          sub: finish.winsBySubmission,
+          dec: Math.max(fighter.wins - finish.winsByKo - finish.winsBySubmission, 0),
+        }
+      : null;
 
-  const heroHighlights = [
-    // Sin "por": los labels contiguos se amontonaban visualmente (dueño, 11-jul).
-    { value: finishHighlights.winsByKo ?? "—", label: "Victorias KO" },
-    { value: finishHighlights.winsBySubmission ?? "—", label: "Victorias sumisión" },
-    { value: finishHighlights.firstRoundFinishes ?? "—", label: "Finalizaciones en 1er asalto" },
-  ];
+  const perfTitle = performanceHeadline(rateStats);
+  const hasUfcStats = aggregateStats.totalFightStats > 0;
+  const percentiles = fighterPercentiles(radarEntries, fighter.id);
+  const histTitle = historyHeadline(fullHistory);
+  const ticker = buildResultsTicker(lastEvent);
 
-  const lastFightResultLabel =
-    lastFight?.result === "win"
-      ? "Victoria"
-      : lastFight?.result === "loss"
-        ? "Derrota"
-        : lastFight?.result === "draw"
-          ? "Empate"
-          : "Sin resultado";
-  const lastFightResultClass =
-    lastFight?.result === "win"
-      ? "bg-win/10 text-win"
-      : lastFight?.result === "loss"
-        ? "bg-loss/10 text-loss"
-        : lastFight?.result === "nc"
-          ? "bg-nc/10 text-nc"
-          : "bg-muted text-muted-foreground";
-  // Badge de promoción del tile, solo en modo regional (una pelea UFC no lo
-  // necesita: toda la ficha ya es contexto UFC). Mismo mapping que la tabla.
-  const lastFightPromotion =
-    isRegionalLastFight && lastFight ? promotionBadge(lastFight) : null;
-
-  // «Debut en UFC» (owner, 21-oct-2026): the first UFC fight fought, ufc.com's
-  // date only for UFC 1-4, a booking «(programado)», or no row. Built from the
-  // history and the bookings this page already loads: no query of its own.
   const ufcDebut = resolveUfcDebut({
     history,
     upcomingBouts,
     octagonDebut: fighter.octagonDebut,
   });
 
-  // Fila bio "sin huecos": los campos opcionales (alcance de pierna, edad,
-  // gimnasio) se ocultan cuando faltan en vez de mostrar un guion.
+  // The data strip (.ttape): optional fields are left out when missing, no gaps.
   const bioItems: { label: string; content: ReactNode }[] = [
     { label: "Altura", content: formatHeight(fighter.heightCm) },
     { label: "Alcance", content: formatReach(fighter.reachCm) },
     ...(fighter.legReachCm != null
-      ? [
-          {
-            label: "Alcance de pierna",
-            content: formatReach(fighter.legReachCm),
-          },
-        ]
+      ? [{ label: "Alcance de pierna", content: formatReach(fighter.legReachCm) }]
       : []),
     { label: "Peso", content: formatWeight(fighter.weightGrams) },
     ...(age != null ? [{ label: "Edad", content: `${age} años` }] : []),
-    // BE5 (bio extendida): lugar de nacimiento y debut en UFC, solo si la BD
-    // los tiene (mismo criterio "sin huecos" que el resto de opcionales).
-    ...(fighter.birthPlace
-      ? [{ label: "Lugar de nacimiento", content: fighter.birthPlace }]
-      : []),
-    ...(fighter.trainsAt
-      ? [{ label: "Gimnasio", content: fighter.trainsAt }]
-      : []),
+    ...(fighter.birthPlace ? [{ label: "Lugar de nacimiento", content: fighter.birthPlace }] : []),
+    ...(fighter.trainsAt ? [{ label: "Gimnasio", content: fighter.trainsAt }] : []),
     // From our own fights, not ufc.com's octagon_debut: see resolveUfcDebut.
     ...(ufcDebut ? [{ label: "Debut en UFC", content: formatUfcDebut(ufcDebut) }] : []),
     ...(divisionStints.length > 1
       ? [
           {
             label: "Divisiones",
-            content: divisionStints.map(formatDivisionStint).join(" · "),
+            content: (
+              <span className="dvs">
+                {divisionStints.map((stint, index) => (
+                  <span key={index}>{formatDivisionStint(stint)}</span>
+                ))}
+              </span>
+            ),
           },
         ]
       : []),
-    // FE9: enlaces externos reales (UFCStats/ESPN) reconstruidos desde
-    // source/source_id. Sin fuente reconocible, la fila no aparece.
+    // FE9: real external profiles (UFCStats/ESPN). With no known source, no row.
     ...(externalLinks.length > 0
       ? [
           {
             label: "Enlaces",
             content: (
-              <span className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
+              <span className="ttape__links">
                 {externalLinks.map((link) => (
-                  <a
-                    key={link.url}
-                    href={link.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
-                  >
-                    <ExternalLink className="size-3.5" />
+                  <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="ico" aria-hidden />
                     {link.label}
                   </a>
                 ))}
@@ -321,12 +330,6 @@ export default async function FighterDetailPage({
       : []),
   ];
 
-  // Cuando no hay noticias, el hueco se rellena con los próximos combates (#48).
-  const showUpcoming = news.length === 0 && upcomingBouts.length > 0;
-
-  // Datos estructurados: describe la ficha como una PERSONA con récord,
-  // nacionalidad y equipo, en vez de como texto suelto. Va sin nonce a
-  // propósito (ver el encabezado de structured-data.ts).
   const jsonLd = serializeJsonLd(
     buildFighterJsonLd({
       id: fighter.id,
@@ -346,809 +349,825 @@ export default async function FighterDetailPage({
     }),
   );
 
+  // 🪤 The control time is NOT always the fighter's total: `sum()` ignores
+  // NULLs, so on 38 pages it is the sum of SOME of his sheets. The note says so
+  // (controlTileNote), and its two kinds exclude each other.
+  const controlNote = controlTileNote(
+    rateStats.controlShare,
+    aggregateStats.controlTimeSeconds,
+    aggregateStats.fightsWithControl,
+    aggregateStats.totalFightStats,
+  );
+  const perFightMax = Math.max(rateStats.sigStrikesLandedPerFight, rateStats.sigStrikesAbsorbedPerFight, 0.0001);
+
+  const renderHistoryRow = (fight: FighterHistoryItem) => {
+    const badge = promotionBadge(fight);
+    const isUfcRow = fight.origin !== "espn";
+    return (
+      <li
+        key={`${fight.origin ?? "ufc"}-${fight.fightId}`}
+        className={fight.result === "loss" ? "hr hr--loss" : "hr"}
+        data-origin={fight.origin ?? "ufc"}
+      >
+        <ResultMark result={fight.result} />
+        <div className="hr__who">
+          <b>
+            {fight.opponentId ? (
+              <Link href={`/fighters/${fight.opponentId}`}>
+                {fight.opponentName ?? "Oponente desconocido"}
+              </Link>
+            ) : (
+              (fight.opponentName ?? "Oponente desconocido")
+            )}
+            {fight.isTitleFight ? (
+              <span className="plate plate--gold" aria-label="Pelea por el título">
+                Título
+              </span>
+            ) : null}
+          </b>
+          <span className="hr__ev">
+            {/* UFC rows: an ink outline, not the red tint (red only means
+              action, live or result; and 3.95:1 on the light band). The
+              other promotions keep their colours (promotion-badge.ts). */}
+          <span title={badge.label} className={`org ${isUfcRow ? "org--ufc" : badge.className}`}>
+              <span>{badge.label}</span>
+            </span>
+            {fight.eventId ? (
+              <Link href={`/eventos/${fight.eventId}`}>{fight.eventName ?? "Evento desconocido"}</Link>
+            ) : (
+              <span>{fight.eventName ?? "Evento desconocido"}</span>
+            )}
+          </span>
+        </div>
+        <span className="hr__info">
+          <span className="hr__m">{formatMethod(fight.method)}</span>
+          <span className="hr__t">
+            {fight.endRound != null ? `R${fight.endRound}` : "—"}
+            {fight.endTime ? ` · ${fight.endTime}` : ""}
+          </span>
+          <span className="hr__d">{formatDate(fight.eventDate)}</span>
+        </span>
+        <span className="hr__acts">
+          <a
+            className="hr__video"
+            href={resolveFightVideoUrl(
+              fight.videoUrl,
+              fighter.name,
+              fight.opponentName ?? "",
+              fight.eventName ?? undefined,
+            )}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`Ver el combate ${fighter.name} vs ${fight.opponentName ?? "oponente"}`}
+          >
+            <Play className="ico" aria-hidden />
+            Vídeo
+          </a>
+          {isUfcRow ? (
+            <Link
+              className="hr__go"
+              href={`/fights/${fight.fightId}`}
+              aria-label={`Ver la pelea contra ${fight.opponentName ?? "su rival"} del ${formatDate(fight.eventDate)}`}
+            >
+              <ArrowIcon />
+            </Link>
+          ) : null}
+        </span>
+      </li>
+    );
+  };
+
   return (
-    <div className="mx-auto max-w-7xl space-y-10 px-4 py-12 sm:px-6 lg:px-8">
-      <BackLink href="/fighters" label="Luchadores" />
+    <div className="ficha">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
-      {/* HERO estilo ufc.com/athlete: 3 zonas en escritorio (identidad+tiles /
-          atleta de cuerpo entero / última pelea y próximo combate); en móvil
-          apila badges+nombre → foto → tiles → tarjetas. */}
-      <section className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-b from-card via-card to-primary/[0.05] px-5 py-8 sm:px-8 lg:px-10 dark:to-muted/40">
-        {/* Haz rojo tras el atleta: en light necesita más alpha y más radio
-            para leerse sobre blanco; en dark conserva su tamaño/intensidad. */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute left-1/2 top-1/2 hidden h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/20 blur-3xl lg:block dark:h-[440px] dark:w-[440px] dark:bg-primary/10"
+      {ticker ? (
+        <ResultsTicker
+          label={ticker.label}
+          detail={ticker.detail}
+          items={ticker.items}
+          slot={
+            <Suspense fallback={null}>
+              <ShortsSlot shorts={shortsPromise} />
+            </Suspense>
+          }
         />
-        <div className="relative grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(300px,400px)_minmax(0,1fr)] lg:grid-rows-[auto_auto] lg:gap-x-10">
-          {/* IZQUIERDA: identidad */}
-          <div className="space-y-5 lg:col-start-1 lg:row-start-1">
-            <div className="flex flex-wrap gap-3">
+      ) : null}
+
+      {/* 1 · Presentation: the fighter at full height, under the spotlight. */}
+      <section className="band jaula air encendida fh" aria-labelledby="h1">
+        <div className="jaula__fondo" aria-hidden="true">
+          <div className="jaula__luz"></div>
+          <div className="jaula__cono"></div>
+        </div>
+        <div className="wrap fh__in">
+          <div className="fh__id">
+            <Link className="back" href="/fighters" aria-label="Volver a Luchadores">
+              <ArrowIcon />
+              Luchadores
+            </Link>
+            <div className="tags">
               {detail.ranking ? (
                 detail.ranking.isChampion ? (
-                  <Badge className="bg-primary text-primary-foreground">
-                    <Trophy />
+                  <span className="plate plate--gold" data-testid="fighter-champion">
                     {isFemale ? "Campeona" : "Campeón"}
-                  </Badge>
+                  </span>
                 ) : (
-                  <Badge className="border-primary/30 bg-primary/10 text-primary">
-                    <Trophy />
-                    {`#${detail.ranking.position} ${formatDivision(detail.ranking.division)}`}
-                  </Badge>
+                  <span className="plate">{`#${detail.ranking.position} ${formatDivision(detail.ranking.division)}`}</span>
                 )
               ) : null}
-              <Badge className="border-primary/20 bg-primary/10 text-primary">
-                {division ?? "Categoría no disponible"}
-              </Badge>
-              <Badge variant="secondary" className="bg-muted text-muted-foreground">
-                {fighter.stance ? formatStance(fighter.stance) : "Guardia desconocida"}
-              </Badge>
-              {/* Nacionalidad con presencia: sustituye a la antigua celda de la
-                  fila bio (bandera grande + país en texto destacado). */}
-              <Badge
-                variant="secondary"
-                className="h-auto gap-2 bg-muted px-3 py-1.5 text-sm font-semibold text-foreground"
-              >
-                <CountryFlag nationality={fighter.nationality} className="h-5 w-7" />
+              <span className="plate plate--dim">{division ?? "Categoría no disponible"}</span>
+              <span className="plate plate--dim">
+                <CountryFlag nationality={fighter.nationality} className="h-3 w-4" />
                 {cleanNationality(fighter.nationality) ?? "Nacionalidad no disponible"}
-              </Badge>
+              </span>
+              <span className="plate plate--dim">
+                {fighter.stance && /[a-z]/i.test(fighter.stance) ? `Guardia ${formatStance(fighter.stance).toLowerCase()}` : "Guardia desconocida"}
+              </span>
             </div>
-            <div className="space-y-2">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-                Perfil del luchador
-              </p>
-              <div className="flex items-start justify-between gap-3">
-                <h1 className="font-display text-4xl font-bold uppercase tracking-tight text-foreground sm:text-5xl xl:text-6xl">
-                  {fighter.name}
-                </h1>
-                {/* Estrella de favoritos (client): solo recibe props serializables. */}
-                <FavoriteToggle
-                  fighter={{
-                    id: fighter.id,
-                    name: fighter.name,
-                    headshotUrl: fighter.headshotUrl ?? null,
-                  }}
-                />
-              </div>
-              {fighter.nickname ? (
-                <p className="text-lg text-muted-foreground">
-                  “{fighter.nickname}”
-                </p>
-              ) : null}
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pt-1">
-                <span className="tabular font-display text-3xl font-bold text-foreground">
-                  {formatRecord(fighter.wins, fighter.losses, fighter.draws)}
-                </span>
-                {/* Mismo criterio que la tabla del historial: combates YA
-                    disputados (UFC + otras promociones). Los programados van
-                    aparte en la tarjeta "Próximo combate". */}
-                <span className="font-mono text-xs uppercase tracking-[0.16em] text-muted-foreground">
-                  V-D-E · {fullHistory.length} peleas registradas
-                </span>
-              </div>
-              {/* Récord solo-UFC (BE9a), discreto bajo el récord total. */}
-              {showUfcRecord ? (
-                <p className="font-mono text-xs uppercase tracking-[0.16em] text-muted-foreground">
-                  En UFC: <span className="tabular">{ufcRecordLabel}</span>
-                </p>
-              ) : null}
-              {/* R6: Instagram and X, under the nickname and the record. */}
+            <h1 className="fh__name" id="h1">
+              {fighter.name}
+            </h1>
+            {fighter.nickname ? <p className="fh__nick">«{fighter.nickname}»</p> : null}
+          </div>
+
+          <div className="rec">
+            <span className="num num-l rec__big">{careerRecord}</span>
+            <div className="rec__lbl">
+              <span className="lbl">Carrera · V-D-E</span>
+              <span className="lbl" data-testid="ufc-record">
+                {ufcFights > 0 ? (
+                  <>
+                    En la UFC <b>{ufcRecordLabel}</b> · {fightsLabel}
+                  </>
+                ) : (
+                  `Sin peleas en la UFC · ${fightsLabel}`
+                )}
+              </span>
+            </div>
+          </div>
+
+          <div className="fh__acts">
+            <div>
+              <BroadcastLink href={`/enfrentamiento?red=${fighter.id}`} variant="go">
+                Comparar luchador
+              </BroadcastLink>
+              <FavoriteToggle
+                fighter={{ id: fighter.id, name: fighter.name, headshotUrl: fighter.headshotUrl ?? null }}
+              />
+            </div>
+            <div>
+              <a className="btn btn--line" href="#historial">
+                Ver historial
+                <ArrowIcon />
+              </a>
               <FighterSocialLinks name={fighter.name} links={socialLinks} />
             </div>
           </div>
 
-          {/* CENTRO: atleta de cuerpo entero (PNG transparente, sin marco) */}
-          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-end">
+          <figure className="fh__photo">
             <FighterFullBody
               name={fighter.name}
               fullBodyUrl={fighter.fullBodyUrl ?? null}
               standingBodyUrl={fighter.standingBodyUrl ?? null}
               headshotUrl={fighter.headshotUrl}
               division={detail.latestWeightClass}
-              variant="hero"
+              variant="stage"
             />
-          </div>
+          </figure>
 
-          {/* IZQUIERDA (abajo): tiles de destacados estilo ufc.com */}
-          <div className="grid grid-cols-3 gap-4 lg:col-start-1 lg:row-start-2 lg:self-end">
-            {heroHighlights.map((highlight) => (
-              <div key={highlight.label}>
-                <p className="tabular font-display text-3xl font-extrabold leading-none text-foreground sm:text-4xl xl:text-5xl">
-                  {highlight.value}
+          <div className="fh__side">
+            {racha ? (
+              <>
+                {racha.kind ? (
+                  <h2 className="titular racha-t" aria-label={`${racha.count} ${racha.words}`}>
+                    <b className="num num-xl">{racha.count}</b>
+                    <span>{racha.words}</span>
+                  </h2>
+                ) : (
+                  <h2 className="titular racha-t racha-t--none">Sin racha activa</h2>
+                )}
+                <ol className="racha" aria-label="Últimas peleas en la UFC, de la más reciente a la más antigua">
+                  {racha.squares.map((square, index) => (
+                    <li key={index} title={square.label}>
+                      <span className="sr">{square.label}</span>
+                      <span aria-hidden="true" className="racha__sq">
+                        <ResultMark result={square.result} />
+                      </span>
+                      <small aria-hidden="true">{square.short}</small>
+                    </li>
+                  ))}
+                </ol>
+                <p className="racha__dir">
+                  <ArrowIcon />
+                  La más reciente a la izquierda
                 </p>
-                <div className="mt-2.5 h-1 w-10 rounded-full bg-primary" />
-                <p className="mt-2 font-mono text-[10px] uppercase leading-snug tracking-[0.12em] text-muted-foreground">
-                  {highlight.label}
+                {racha.text ? <p className="racha__txt">{racha.text}</p> : null}
+              </>
+            ) : (
+              <div className="fh__empty" data-testid="fighter-debutant">
+                <h2 className="titular racha-t racha-t--none">Aún sin peleas en la UFC</h2>
+                <p className="racha__txt">
+                  {fullHistory.length > 0
+                    ? "Su carrera fuera de la UFC está en el historial, más abajo. La racha y las estadísticas llegarán con su primera pelea en el octógono."
+                    : "Todavía no hay peleas registradas. La racha y las estadísticas llegarán con su primera pelea en el octógono."}
                 </p>
               </div>
-            ))}
-          </div>
+            )}
 
-          {/* DERECHA: última pelea, próximo combate y accesos */}
-          <div className="flex flex-col gap-4 lg:col-start-3 lg:row-span-2 lg:row-start-1">
             {lastFight ? (
-              <div className={`${PREMIUM_TILE} p-5`}>
-                <div className="flex items-center justify-between gap-3">
-                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                    Última pelea
-                  </p>
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    {lastFightPromotion ? (
-                      // Modo regional: promoción junto al resultado (mismas
-                      // clases que el badge de la tabla del historial).
-                      <span
-                        title={lastFightPromotion.label}
-                        className={`inline-flex max-w-36 items-center rounded-sm px-2 py-0.5 font-display text-xs font-semibold uppercase tracking-wide whitespace-nowrap ${lastFightPromotion.className}`}
-                      >
-                        <span className="truncate">{lastFightPromotion.label}</span>
-                      </span>
-                    ) : null}
-                    <span
-                      className={`inline-flex items-center rounded-sm px-2 py-0.5 font-display text-xs font-semibold uppercase tracking-wide ${lastFightResultClass}`}
-                    >
-                      {lastFightResultLabel}
-                    </span>
-                  </span>
-                </div>
-                <div className="mt-3 flex items-center gap-3">
+              <div className="lastf" data-testid="last-fight">
+                <p className="lbl lastf__k">Última pelea</p>
+                <div className="lastf__row">
+                  <ResultMark result={lastFight.result} />
                   <FighterHeadshot
                     name={lastFight.opponentName ?? "Oponente desconocido"}
                     headshotUrl={lastFight.opponentHeadshotUrl ?? null}
-                    // El rival de la última pelea comparte división (y por tanto
-                    // género para la silueta de fallback) con el luchador.
                     division={detail.latestWeightClass}
                     size="sm"
                   />
-                  <p className="min-w-0 font-display text-xl font-bold uppercase leading-tight tracking-tight text-foreground">
-                    {lastFight.opponentId ? (
-                      <Link
-                        href={`/fighters/${lastFight.opponentId}`}
-                        className="transition-colors hover:text-primary"
-                      >
-                        {lastFight.opponentName ?? "Oponente desconocido"}
-                      </Link>
-                    ) : (
-                      (lastFight.opponentName ?? "Oponente desconocido")
-                    )}
-                  </p>
+                  <div className="lastf__who">
+                    <b>
+                      {lastFight.opponentId ? (
+                        <Link href={`/fighters/${lastFight.opponentId}`}>
+                          {lastFight.opponentName ?? "Oponente desconocido"}
+                        </Link>
+                      ) : (
+                        (lastFight.opponentName ?? "Oponente desconocido")
+                      )}
+                    </b>
+                    <span>
+                      {resultWord(lastFight.result)} · {formatMethod(lastFight.method)}
+                      {lastFight.endRound != null ? ` · R${lastFight.endRound}` : ""}
+                      {lastFight.endTime ? ` ${lastFight.endTime}` : ""}
+                    </span>
+                  </div>
                 </div>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {formatMethod(lastFight.method)}
-                  {lastFight.endRound != null ? ` · R${lastFight.endRound}` : ""}
-                  {lastFight.endTime ? ` (${lastFight.endTime})` : ""}
-                </p>
-                <p className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
-                  <CalendarDays className="size-3.5 shrink-0" />
+                <p className="lastf__ev">
+                  {/* On air (always dark): the system's dim plate, not the
+                      themed colours of the history's promotion badge. */}
+                  {lastFightBadge ? (
+                    <span title={lastFightBadge.label} className="plate plate--dim lastf__org">
+                      {lastFightBadge.label}
+                    </span>
+                  ) : null}
                   {lastFight.eventId ? (
-                    <Link
-                      href={`/eventos/${lastFight.eventId}`}
-                      className="font-display font-bold uppercase tracking-tight transition-colors hover:text-primary"
-                    >
-                      {lastFight.eventName ?? "Evento desconocido"}
-                    </Link>
+                    <Link href={`/eventos/${lastFight.eventId}`}>{lastFight.eventName ?? "Evento desconocido"}</Link>
                   ) : (
-                    (lastFight.eventName ?? "Evento desconocido")
+                    <span>{lastFight.eventName ?? "Evento desconocido"}</span>
                   )}
-                  <span aria-hidden>·</span>
-                  {formatDate(lastFight.eventDate)}
+                  <span aria-hidden="true">·</span>
+                  <span>{formatDate(lastFight.eventDate)}</span>
                 </p>
-                <div className="mt-4 border-t border-border pt-3">
-                  {isRegionalLastFight ? (
-                    // El fightId de las filas espn es el id de
-                    // fight_history_espn, NO de `fights`: /fights/{id} abriría
-                    // una pelea equivocada. Ancla a la tabla del historial,
-                    // donde la fila sí aparece con su badge de promoción.
-                    <Link
-                      href="#historial"
-                      className="text-sm font-medium text-primary transition-colors hover:text-primary/80"
-                    >
-                      Ver en historial →
-                    </Link>
-                  ) : (
-                    <Link
-                      href={`/fights/${lastFight.fightId}`}
-                      className="text-sm font-medium text-primary transition-colors hover:text-primary/80"
-                    >
-                      Ver detalles de la pelea →
-                    </Link>
-                  )}
-                </div>
+                {/* The fightId of an ESPN row is fight_history_espn's, not
+                    `fights`': /fights/{id} would open another fight. */}
+                {isRegionalLastFight ? (
+                  <a className="lastf__go" href="#historial">
+                    Ver en historial
+                    <ArrowIcon />
+                  </a>
+                ) : (
+                  <Link className="lastf__go" href={`/fights/${lastFight.fightId}`}>
+                    Ver detalles de la pelea
+                    <ArrowIcon />
+                  </Link>
+                )}
               </div>
             ) : null}
 
             {nextBout ? (
-              <div className={`${PREMIUM_TILE} p-5`}>
-                <div className="flex items-center justify-between gap-3">
-                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                    Próximo combate
-                  </p>
-                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <CalendarDays className="size-3.5" />
-                    {formatDate(nextBout.eventDate)}
-                  </span>
-                </div>
-                <div className="mt-3 flex items-center gap-3">
-                  <FighterHeadshot
-                    name={nextBout.opponentName ?? "Oponente por confirmar"}
-                    headshotUrl={nextBout.opponentHeadshotUrl}
-                    // El rival comparte combate (y por tanto género de división)
-                    // con el luchador de la ficha.
-                    division={detail.latestWeightClass}
-                    size="sm"
-                  />
-                  <div className="min-w-0">
-                    {nextBout.opponentId ? (
-                      <Link
-                        href={`/fighters/${nextBout.opponentId}`}
-                        className="font-display text-lg font-bold uppercase leading-tight tracking-tight text-foreground transition-colors hover:text-primary"
-                      >
-                        {nextBout.opponentName ?? "Oponente por confirmar"}
-                      </Link>
-                    ) : (
-                      <p className="font-display text-lg font-bold uppercase leading-tight tracking-tight text-foreground">
-                        {nextBout.opponentName ?? "Oponente por confirmar"}
-                      </p>
-                    )}
-                    {nextBout.opponentWins != null &&
-                    nextBout.opponentLosses != null &&
-                    nextBout.opponentDraws != null ? (
-                      <p className="tabular font-mono text-sm text-muted-foreground">
-                        {formatRecord(
-                          nextBout.opponentWins,
-                          nextBout.opponentLosses,
-                          nextBout.opponentDraws,
-                        )}
-                      </p>
-                    ) : null}
-                  </div>
-                </div>
-                <p className="mt-3 text-sm text-muted-foreground">
-                  {nextBout.eventId ? (
-                    <Link
-                      href={`/eventos/${nextBout.eventId}`}
-                      className="font-display text-sm font-bold uppercase tracking-tight text-foreground transition-colors hover:text-primary"
-                    >
-                      {nextBout.eventName ?? "Evento por confirmar"}
-                    </Link>
-                  ) : (
-                    (nextBout.eventName ?? "Evento por confirmar")
-                  )}
-                </p>
-              </div>
+              <a className="nx" href="#proximo">
+                <span>
+                  <span className="plate plate--tally">Próximo combate · {formatDate(nextBout.eventDate)}</span>
+                  <b>vs. {nextBout.opponentName ?? "oponente por confirmar"}</b>
+                  <small>{nextBout.eventName ?? "Evento por confirmar"}</small>
+                </span>
+                <ArrowIcon />
+              </a>
             ) : null}
-
-            {/* CTAs en rojo UFC (dueño, 11-jul): "Comparar" sólido y
-                "Historial" outline — ambos visibles, con jerarquía. */}
-            <div className="flex flex-col gap-2 sm:flex-row lg:flex-col">
-              <Link href="#historial" className="flex-1">
-                <Button
-                  variant="outline"
-                  // Overrides también con prefijo dark:: la variante outline trae
-                  // dark:border-input/dark:bg-input que ganan a las clases sin
-                  // prefijo en modo oscuro (revisión adversarial 11-jul).
-                  className="w-full border-primary/60 font-semibold text-primary hover:border-primary hover:bg-primary/10 hover:text-primary dark:border-primary/60 dark:bg-transparent dark:hover:border-primary dark:hover:bg-primary/10 dark:hover:text-primary"
-                >
-                  <History />
-                  Ver historial completo
-                </Button>
-              </Link>
-              <Link href={`/enfrentamiento?red=${fighter.id}`} className="flex-1">
-                <Button className="w-full font-semibold shadow-[0_0_16px_-4px_var(--primary)]">
-                  <ArrowRightLeft />
-                  Comparar luchador
-                </Button>
-              </Link>
-            </div>
           </div>
         </div>
-
-        {/* Fila bio completa (los campos sin dato se ocultan, sin huecos) */}
-        <div className="relative mt-8 flex flex-wrap gap-x-10 gap-y-6 border-t border-border pt-6 lg:gap-x-14">
-          {bioItems.map((item) => (
-            <div key={item.label} className="min-w-32">
-              <p className="font-mono text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                {item.label}
-              </p>
-              <p className="tabular mt-2 text-lg font-semibold text-foreground">
-                {item.content}
-              </p>
-            </div>
-          ))}
+        <div className="wrap">
+          <dl className="ttape">
+            {bioItems.map((item) => (
+              <div key={item.label}>
+                <dt className="lbl">{item.label}</dt>
+                <dd className="num num-m">{item.content}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 
-      {/* Estadísticas inmediatamente tras el hero/bio: dos columnas equilibradas
-          (resumen + silueta arriba; volumen + métodos de victoria debajo) para
-          que el lateral derecho nunca quede vacío ni las stats enterradas. */}
-      <section className="space-y-6">
-        <SectionHeading
-          eyebrow="Estadísticas"
-          title="Perfil de rendimiento"
-          description="Racha, precisión, defensa y desglose de victorias, calculado sobre las peleas registradas."
-        />
-        <div className="grid items-start gap-6 lg:grid-cols-2">
-          <Card className="border-border bg-card">
-            <CardHeader>
-              <CardTitle className="text-foreground">Resumen de rendimiento</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              <div className="grid grid-cols-2 gap-3">
-                <div className={`${PREMIUM_TILE} p-4`}>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
-                    Racha actual
-                  </p>
-                  <p
-                    className={`tabular mt-2 text-2xl font-bold ${
-                      recentForm.streakType === "win"
-                        ? "text-win"
-                        : recentForm.streakType === "loss"
-                          ? "text-loss"
-                          : "text-foreground"
-                    }`}
-                  >
-                    {streakLabel}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">{streakHelper}</p>
-                </div>
-                <div className={`${PREMIUM_TILE} p-4`}>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
-                    Forma (últ. 5)
-                  </p>
-                  <p className="tabular mt-2 text-2xl font-bold text-foreground">
-                    {formLabel}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {recentForm.lastFive.total} combate
-                    {recentForm.lastFive.total === 1 ? "" : "s"} · V-D
-                  </p>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <StatDonut
-                  label="Precisión de golpeo"
-                  value={aggregateStats.sigStrikeAccuracy}
-                  helper={`${aggregateStats.sigStrikesLanded}/${aggregateStats.sigStrikesAttempted}`}
-                  colorVar="var(--chart-1)"
-                />
-                <StatDonut
-                  label="Precisión de derribo"
-                  value={aggregateStats.takedownAccuracy}
-                  helper={`${aggregateStats.takedownsLanded}/${aggregateStats.takedownsAttempted}`}
-                  colorVar="var(--chart-2)"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className={`${PREMIUM_TILE} p-4 text-center`}>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
-                    Knockdowns
-                  </p>
-                  <p className="tabular mt-2 text-2xl font-bold text-foreground">
-                    {aggregateStats.knockdowns}
-                  </p>
-                </div>
-                <div className={`${PREMIUM_TILE} p-4 text-center`}>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
-                    Int. sumisión
-                  </p>
-                  <p className="tabular mt-2 text-2xl font-bold text-foreground">
-                    {aggregateStats.submissionAttempts}
-                  </p>
-                </div>
-                <div className={`${PREMIUM_TILE} p-4 text-center`}>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
-                    Derribos
-                  </p>
-                  <p className="tabular mt-2 text-2xl font-bold text-foreground">
-                    {aggregateStats.takedownsLanded}
-                  </p>
-                </div>
-                {/* 🪤 EL TIEMPO NO SIEMPRE ES EL TOTAL DEL LUCHADOR, y este
-                    comentario afirmaba que sí. `sum()` de Postgres ignora los
-                    NULL, así que en 38 fichas la cifra es la suma de UNAS
-                    CUANTAS actas con rótulo de total: David Abbott enseñaba
-                    «T. control 2:03», que salía de 3 de sus 18. No se veía
-                    porque el guard de `computeControlShare` ya tapaba la cuota
-                    en esos mismos casos — o sea que lo que ocultaba el error
-                    era el arreglo de OTRO error.
+      {/* 2 · Next bouts (function 3.38: always, with or without news). */}
+      {upcomingBouts.length > 0 ? (
+        <section className="band band--2" id="proximo" aria-labelledby="px-t">
+          <div className="wrap">
+            <Rotulo
+              id="px-t"
+              title="Próximos combates"
+              meta={
+                <>
+                  <b>
+                    {upcomingBouts.length} {upcomingBouts.length === 1 ? "anunciado" : "anunciados"}
+                  </b>{" "}
+                  · según el calendario actual
+                </>
+              }
+            />
+            {/* Older card components keep the card surface they were
+                measured on (contrast.test.ts, axe) until the face-off part. */}
+            <div className="legacy">
+              <UpcomingBouts bouts={upcomingBouts} division={detail.latestWeightClass} />
+            </div>
+          </div>
+        </section>
+      ) : null}
 
-                    Las tres ramas son EXCLUYENTES a propósito y van en una
-                    sola expresión, no en dos bloques `? :` independientes: el
-                    tile tiene sitio para una línea y los cuatro de la rejilla
-                    están alineados, así que dos líneas a la vez rompen la
-                    maqueta. Hoy ninguna ficha las pinta las dos, y por eso un
-                    test de altura pasaría igual: la exclusión tiene que ser
-                    estructural, no una coincidencia de los datos. */}
-                <div className={`${PREMIUM_TILE} p-4 text-center`}>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
-                    T. control
-                  </p>
-                  <p className="tabular mt-2 text-2xl font-bold text-foreground">
-                    {formatControlTime(aggregateStats.controlTimeSeconds)}
-                  </p>
-                  {(() => {
-                    const nota = controlTileNote(
-                      rateStats.controlShare,
-                      aggregateStats.controlTimeSeconds,
-                      aggregateStats.fightsWithControl,
-                      aggregateStats.totalFightStats,
-                    );
-                    if (nota === null) return null;
-                    return (
-                      <p className="mt-1 text-[11px] text-muted-foreground">
-                        {nota.kind === "share"
-                          ? `${nota.percent}% del combate`
-                          : `solo de ${nota.of} de sus ${nota.total} actas`}
+      {/* 3 · Performance: UFC only (fight_stats). */}
+      <section className="band" aria-labelledby="pf-t">
+        <div className="wrap">
+          <Rotulo
+            id="pf-t"
+            title="Perfil de rendimiento"
+            meta={
+              <>
+                <b>Solo peleas UFC</b>
+                {hasUfcStats
+                  ? ` · ${aggregateStats.totalFightStats} ${aggregateStats.totalFightStats === 1 ? "pelea con estadísticas" : "peleas con estadísticas"}`
+                  : ""}
+                {rateStats.timedFightsCount > 0
+                  ? ` · media de ${formatControlTime(Math.round(rateStats.avgFightSeconds))} por pelea`
+                  : ""}
+              </>
+            }
+          />
+          {hasUfcStats ? (
+            <>
+              {perfTitle ? (
+                <p className="titular titular--b">
+                  {perfTitle.pre} <b>{perfTitle.figure}</b> {perfTitle.text}
+                </p>
+              ) : null}
+              <div className="perf">
+                <div>
+                  <h3 className="sub">Duelo de golpeo</h3>
+                  <div className="duel__row">
+                    <div className="duel__v">
+                      <span className="num num-l">{es1(rateStats.sigStrikesLandedPerFight)}</span>
+                      <p>
+                        golpes significativos <b>conectados</b> por pelea
                       </p>
-                    );
-                  })()}
+                    </div>
+                    <span className="lbl duel__k">vs</span>
+                    <div className="duel__v duel__v--r">
+                      <span className="num num-l">{es1(rateStats.sigStrikesAbsorbedPerFight)}</span>
+                      <p>
+                        <b>recibidos</b> por pelea
+                      </p>
+                    </div>
+                  </div>
+                  <div
+                    className="dbar"
+                    role="img"
+                    aria-label={`Por pelea conecta ${es1(rateStats.sigStrikesLandedPerFight)} y recibe ${es1(rateStats.sigStrikesAbsorbedPerFight)} golpes significativos`}
+                  >
+                    <span className="a" style={widthVar(share(rateStats.sigStrikesLandedPerFight, perFightMax))} />
+                    <span className="b" style={widthVar(share(rateStats.sigStrikesAbsorbedPerFight, perFightMax))} />
+                  </div>
+                  <div className="dbar-cap">
+                    <span>Conecta (lleno)</span>
+                    <span>Recibe (hueco)</span>
+                  </div>
+                  <dl className="minis">
+                    <div>
+                      <dt>knockdowns</dt>
+                      <dd className="num num-m">{aggregateStats.knockdowns}</dd>
+                    </div>
+                    <div>
+                      <dt>intentos de sumisión</dt>
+                      <dd className="num num-m">{aggregateStats.submissionAttempts}</dd>
+                    </div>
+                    <div>
+                      <dt>derribos conseguidos</dt>
+                      <dd className="num num-m">{aggregateStats.takedownsLanded}</dd>
+                    </div>
+                    <div>
+                      <dt>
+                        tiempo de control
+                        {controlNote === null
+                          ? ""
+                          : controlNote.kind === "share"
+                            ? ` (${controlNote.percent} % del combate)`
+                            : ` (solo de ${controlNote.of} de sus ${controlNote.total} actas)`}
+                      </dt>
+                      <dd className="num num-m">{formatControlTime(aggregateStats.controlTimeSeconds)}</dd>
+                    </div>
+                    {rateStats.timedFightsCount > 0 ? (
+                      <>
+                        <div>
+                          <dt>golpes conectados por minuto (SLpM)</dt>
+                          <dd className="num num-m">{es2(rateStats.slpm)}</dd>
+                        </div>
+                        <div>
+                          <dt>golpes recibidos por minuto (SApM)</dt>
+                          <dd className="num num-m">{es2(rateStats.sapm)}</dd>
+                        </div>
+                        <div>
+                          <dt>derribos cada 15 min</dt>
+                          <dd className="num num-m">{es2(rateStats.takedownsPer15Min)}</dd>
+                        </div>
+                        <div>
+                          <dt>sumisiones cada 15 min</dt>
+                          <dd className="num num-m">{es2(rateStats.submissionAttemptsPer15Min)}</dd>
+                        </div>
+                      </>
+                    ) : null}
+                  </dl>
                 </div>
-              </div>
-              {/* Un medidor sin denominador no se pinta: decir "0 %" cuando
-                  nadie lo intentó es afirmar lo contrario de lo que pasó. Mismo
-                  criterio que el gráfico de métodos y el historial de ranking,
-                  que se ocultan sin datos (más abajo). */}
-              {defenseStats.strikingDefense !== null ||
-              defenseStats.takedownDefense !== null ||
-              defenseStats.submissionDefense !== null ? (
-                <div className="grid gap-3">
+                <div>
+                  <h3 className="sub">Precisión y defensa</h3>
+                  {aggregateStats.sigStrikesAttempted > 0 ? (
+                    <Meter
+                      label="Precisión de golpeo"
+                      value={aggregateStats.sigStrikeAccuracy}
+                      helper={`${aggregateStats.sigStrikesLanded} conectados de ${aggregateStats.sigStrikesAttempted} intentados`}
+                    />
+                  ) : null}
+                  {/* A meter with no denominator is not drawn: «0 %» when
+                      nobody tried says the opposite of what happened. */}
                   {defenseStats.strikingDefense !== null ? (
-                    <DefenseMeter
+                    <Meter
                       label="Defensa de golpeo"
                       value={defenseStats.strikingDefense}
-                      helper={`${defenseStats.oppSigStrikesLanded} de ${defenseStats.oppSigStrikesAttempted} permitidos`}
+                      helper={`le conectaron ${defenseStats.oppSigStrikesLanded} de ${defenseStats.oppSigStrikesAttempted}`}
                     />
                   ) : null}
                   {defenseStats.takedownDefense !== null ? (
-                    <DefenseMeter
+                    <Meter
                       label="Defensa de derribo"
                       value={defenseStats.takedownDefense}
-                      helper={`${defenseStats.oppTakedownsLanded} de ${defenseStats.oppTakedownsAttempted} permitidos`}
+                      helper={`le derribaron ${defenseStats.oppTakedownsLanded} de ${defenseStats.oppTakedownsAttempted} intentos`}
                     />
                   ) : null}
-                  {/* 🪤 "en UFC" no es un adorno: los intentos de sumisión solo
-                      existen en `fight_stats`, que es UFC, mientras la tabla de
-                      abajo fusiona el historial de PRIDE, Bellator y WSOF. Sin
-                      declarar el alcance, 385 fichas afirmaban un 100 % encima
-                      de una tabla que lista las sumisiones que sí encajaron
-                      fuera — Jon Fitch entre ellas. */}
+                  {aggregateStats.takedownsAttempted > 0 ? (
+                    <Meter
+                      label="Precisión de derribo"
+                      value={aggregateStats.takedownAccuracy}
+                      helper={`${aggregateStats.takedownsLanded} conseguidos de ${aggregateStats.takedownsAttempted} intentos`}
+                    />
+                  ) : null}
+                  {/* 🪤 «en UFC» is not decoration: submission attempts only
+                      exist in fight_stats (UFC), and the history below merges
+                      PRIDE, Bellator and WSOF. */}
                   {defenseStats.submissionDefense !== null ? (
-                    <DefenseMeter
+                    <Meter
                       label="Defensa de sumisión"
                       value={defenseStats.submissionDefense}
                       helper={`${defenseStats.oppSubmissionAttempts - defenseStats.submissionsLost} de ${defenseStats.oppSubmissionAttempts} superados en UFC`}
                     />
                   ) : null}
+                  <p className="note">La marca del centro de cada barra es el 50 %.</p>
                 </div>
-              ) : null}
-            </CardContent>
-          </Card>
+              </div>
 
-          <StrikeSilhouette profile={strikeProfile} />
-
-          <div className={winMethods.total > 0 ? undefined : "lg:col-span-2"}>
-            <PerFightBars
-              landedPerFight={rateStats.sigStrikesLandedPerFight}
-              absorbedPerFight={rateStats.sigStrikesAbsorbedPerFight}
-              rateStats={rateStats}
-            />
-          </div>
-          {winMethods.total > 0 ? <WinMethodChart methods={winMethods} /> : null}
+              <div className="pctl" data-testid="fighter-percentiles">
+                <h3 className="sub">
+                  Percentiles{" "}
+                  {percentiles ? <small>frente a su división · {percentiles.divisionLabel}</small> : null}
+                </h3>
+                {percentiles ? (
+                  <>
+                    <ol className="pctl__list">
+                      {percentiles.axes.map((axis) => (
+                        <li key={axis.key}>
+                          <span className="pctl__k">{axis.label}</span>
+                          <span className="meter__track" aria-hidden="true">
+                            <span className="meter__fill" style={widthVar(`${axis.value}%`)} />
+                          </span>
+                          <span className="num num-m">{axis.value}</span>
+                        </li>
+                      ))}
+                    </ol>
+                    <p className="note">
+                      Percentil de 0 a 100 entre los luchadores de su categoría con 3 o más peleas UFC con estadísticas:
+                      un {percentiles.axes[0].value} en golpeo quiere decir que supera al {percentiles.axes[0].value} % de
+                      ellos.
+                    </p>
+                  </>
+                ) : (
+                  <p className="empty">
+                    Aún no tiene tres peleas en la UFC con estadísticas: sin percentiles frente a su división todavía.
+                  </p>
+                )}
+              </div>
+            </>
+          ) : (
+            <p className="empty" data-testid="perf-empty">
+              Todavía no hay estadísticas de la UFC de {fighter.name}. Llegarán con su primera pelea en el octógono.
+            </p>
+          )}
         </div>
       </section>
 
-      {rankingHistory.length > 0 ? (
-        <section className="space-y-6">
-          <SectionHeading
-            eyebrow="Ranking"
-            title="Trayectoria de ranking"
-            description={`Evolución de la posición de ${fighter.name} en el ranking oficial a lo largo del tiempo. El #1 (y ${isFemale ? "la campeona" : "el campeón"}) aparecen arriba.`}
-            descriptionClassName="max-w-none"
+      {/* 4 · How he wins: CAREER against UFC only, labelled (i7). */}
+      <section className="band band--2" aria-labelledby="w-t">
+        <div className="wrap">
+          <Rotulo
+            id="w-t"
+            title="Cómo gana"
+            meta={
+              <>
+                Victorias por método · <b>carrera</b> frente a <b>solo UFC</b>
+              </>
+            }
           />
-          <RankingTrajectory history={rankingHistory} />
-        </section>
-      ) : null}
-
-      <section id="historial" className="scroll-mt-24 space-y-6">
-        <SectionHeading
-          eyebrow="Historial de peleas"
-          title="Cada enfrentamiento registrado"
-          description="La carrera completa: UFC y también Bellator u otras promociones (vía ESPN). Las estadísticas de la ficha solo cuentan peleas UFC."
-        />
-        {fullHistory.length ? (
-          <div className="overflow-hidden rounded-lg border border-border bg-card">
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                      Fecha
-                    </TableHead>
-                    <TableHead className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                      Oponente
-                    </TableHead>
-                    <TableHead className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                      Resultado
-                    </TableHead>
-                    <TableHead className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                      Método
-                    </TableHead>
-                    <TableHead className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                      Rnd
-                    </TableHead>
-                    <TableHead className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                      Tiempo
-                    </TableHead>
-                    <TableHead className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                      Org.
-                    </TableHead>
-                    <TableHead className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                      Evento
-                    </TableHead>
-                    <TableHead className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                      Vídeo
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {fullHistory.map((fight) => {
-                    const resultLabel =
-                      fight.result === "win"
-                        ? "Victoria"
-                        : fight.result === "loss"
-                          ? "Derrota"
-                          : fight.result === "draw"
-                            ? "Empate"
-                            : "Sin resultado";
-                    const resultClass =
-                      fight.result === "win"
-                        ? "bg-win/10 text-win"
-                        : fight.result === "loss"
-                          ? "bg-loss/10 text-loss"
-                          : fight.result === "nc"
-                            ? "bg-nc/10 text-nc"
-                            : "bg-muted text-muted-foreground";
-                    // Badge de promoción (S3-G): UFC rojo, Bellator ámbar,
-                    // Contender Series violeta, resto (regionales) gris con
-                    // su nombre corto. Mapping (promotion-badge.ts)
-                    // compartido con el tile "Última pelea" del hero.
-                    const { label: promotionLabel, className: promotionClass } =
-                      promotionBadge(fight);
-
-                    return (
-                      <TableRow
-                        key={`${fight.origin ?? "ufc"}-${fight.fightId}`}
-                        className="hover:bg-muted"
-                      >
-                        <TableCell className="tabular text-muted-foreground">
-                          {formatDate(fight.eventDate)}
-                        </TableCell>
-                        <TableCell className="font-display text-sm font-bold uppercase tracking-tight text-foreground">
-                          {fight.opponentId ? (
-                            <Link
-                              href={`/fighters/${fight.opponentId}`}
-                              className="transition-colors hover:text-primary"
-                            >
-                              {fight.opponentName ?? "Oponente desconocido"}
-                            </Link>
-                          ) : (
-                            (fight.opponentName ?? "Oponente desconocido")
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <span
-                            className={`inline-flex items-center rounded-sm px-2 py-0.5 font-display text-xs font-semibold uppercase tracking-wide ${resultClass}`}
-                          >
-                            {resultLabel}
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {formatMethod(fight.method)}
-                        </TableCell>
-                        <TableCell className="tabular text-muted-foreground">
-                          {fight.endRound ?? "—"}
-                        </TableCell>
-                        <TableCell className="tabular text-muted-foreground">
-                          {fight.endTime ?? "—"}
-                        </TableCell>
-                        <TableCell>
-                          <span
-                            title={promotionLabel}
-                            className={`inline-flex max-w-36 items-center rounded-sm px-2 py-0.5 font-display text-xs font-semibold uppercase tracking-wide whitespace-nowrap ${promotionClass}`}
-                          >
-                            <span className="truncate">{promotionLabel}</span>
-                          </span>
-                        </TableCell>
-                        <TableCell className="font-display text-sm font-bold uppercase tracking-tight text-muted-foreground">
-                          <span className="inline-flex items-center gap-1.5">
-                            {fight.isTitleFight ? (
-                              <Trophy
-                                aria-label="Pelea por el título"
-                                className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400"
-                              />
-                            ) : null}
-                            {fight.eventId ? (
-                              <Link
-                                href={`/eventos/${fight.eventId}`}
-                                className="transition-colors hover:text-primary"
-                              >
-                                {fight.eventName ?? "Evento desconocido"}
-                              </Link>
-                            ) : (
-                              (fight.eventName ?? "Evento desconocido")
-                            )}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          {/* El historial solo contiene combates disputados
-                              (la query excluye los programados), así que
-                              siempre hay pelea que ver. */}
-                          <a
-                            href={resolveFightVideoUrl(
-                              fight.videoUrl,
-                              fighter.name,
-                              fight.opponentName ?? "",
-                              fight.eventName ?? undefined,
-                            )}
-                            target="_blank"
-                            rel="noreferrer"
-                            aria-label={`Ver el combate ${fighter.name} vs ${fight.opponentName ?? "oponente"}`}
-                            className="inline-flex items-center gap-1.5 font-medium text-primary transition-colors hover:text-primary/80"
-                          >
-                            <Play className="size-3.5" />
-                            Ver
-                          </a>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+          {finishTitle ? (
+            <p className="titular titular--b">
+              <b>{finishTitle.figure}</b> {finishTitle.text}
+              {finishTitle.tail ? `. ${finishTitle.tail}` : ""}
+            </p>
+          ) : null}
+          {careerBreakdown || winMethods.total > 0 || fighter.wins > 0 ? (
+            <div className="wins">
+              <div>
+                {careerBreakdown ? (
+                  <div className="wbar" data-testid="wins-career">
+                    <h3 className="sub">
+                      Carrera <small>{fighter.wins} victorias</small>
+                    </h3>
+                    <WinBar
+                      label="Carrera"
+                      segments={[
+                        { kind: "ko", value: careerBreakdown.ko, text: "KO" },
+                        { kind: "sub", value: careerBreakdown.sub, text: "sum." },
+                        { kind: "dec", value: careerBreakdown.dec, text: "dec." },
+                      ]}
+                    />
+                  </div>
+                ) : (
+                  <p className="empty" data-testid="wins-career-unknown">
+                    {fighter.wins === 1
+                      ? "Sin desglose fiable de su victoria de carrera: preferimos no inventar ceros."
+                      : `Sin desglose fiable de sus ${fighter.wins} victorias de carrera: preferimos no inventar ceros.`}
+                  </p>
+                )}
+                {winMethods.total > 0 ? (
+                  <div className="wbar" data-testid="wins-ufc">
+                    <h3 className="sub">
+                      Solo UFC <small>{winMethods.total} victorias</small>
+                    </h3>
+                    <WinBar
+                      label="Solo UFC"
+                      segments={[
+                        { kind: "ko", value: winMethods.koTko, text: "KO/TKO" },
+                        { kind: "sub", value: winMethods.submission, text: "sum." },
+                        { kind: "dec", value: winMethods.decision, text: "dec." },
+                        { kind: "oth", value: winMethods.other, text: "otras" },
+                      ]}
+                    />
+                  </div>
+                ) : null}
+                {careerBreakdown || winMethods.total > 0 ? (
+                  <div className="wbar__legend">
+                    <span>
+                      <i className="k"></i>KO / TKO
+                    </span>
+                    <span>
+                      <i className="s"></i>Sumisión
+                    </span>
+                    <span>
+                      <i className="d"></i>Decisión
+                    </span>
+                    {winMethods.other > 0 ? (
+                      <span>
+                        <i className="o"></i>Otras (descalificación…)
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
+                {careerBreakdown ? (
+                  <p className="note">Decisiones de la carrera = victorias − KO − sumisiones.</p>
+                ) : null}
+              </div>
+              <div className="fact" data-testid="first-round">
+                {finish.firstRoundFinishes != null ? (
+                  <>
+                    <span className="num num-l">{finish.firstRoundFinishes}</span>
+                    <p>
+                      <b>finalizaciones en el primer asalto</b> en su carrera profesional
+                      {careerBreakdown ? `, de sus ${careerBreakdown.ko + careerBreakdown.sub} finalizaciones` : ""}.
+                    </p>
+                  </>
+                ) : (
+                  <p>
+                    <b>Finalizaciones en el primer asalto:</b> sin dato fiable de su carrera.
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
-        ) : (
-          <Card className="border-dashed border-border bg-card">
-            <CardContent className="px-6 py-16 text-center text-muted-foreground">
-              Sin peleas registradas.
-            </CardContent>
-          </Card>
-        )}
+          ) : (
+            <p className="empty">Aún no tiene victorias registradas.</p>
+          )}
+        </div>
       </section>
 
-      {detail.fighterFacts.length > 0 || detail.fighterQa.length > 0 ? (
-        <section id="info" className="scroll-mt-24 space-y-6">
-          <SectionHeading
-            eyebrow="Info"
-            title={`Conoce a ${fighter.name}`}
-            description="Datos y respuestas del propio luchador, publicados por la UFC y traducidos al español."
-          />
-          <div
-            className={`grid gap-4 ${
-              detail.fighterFacts.length > 0 && detail.fighterQa.length > 0
-                ? "lg:grid-cols-[1fr_1.4fr]"
-                : ""
-            }`}
-          >
-            {detail.fighterFacts.length > 0 ? (
-              <div className="self-start overflow-hidden rounded-lg border border-border bg-card">
-                <div className="border-b border-border px-5 py-3">
-                  <h3 className="font-display text-sm font-bold uppercase tracking-wide text-foreground">
-                    Datos del luchador
-                  </h3>
-                </div>
-                <ul className="space-y-3 p-5">
-                  {detail.fighterFacts.map((fact, index) => (
-                    <li
-                      key={index}
-                      className="flex gap-3 text-sm leading-6 text-muted-foreground"
-                    >
-                      <span
-                        aria-hidden
-                        className="mt-2.5 size-1.5 shrink-0 rounded-full bg-primary"
-                      />
-                      {fact}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-            {detail.fighterQa.length > 0 ? (
-              <div className="self-start overflow-hidden rounded-lg border border-border bg-card">
-                <div className="border-b border-border px-5 py-3">
-                  <h3 className="font-display text-sm font-bold uppercase tracking-wide text-foreground">
-                    Preguntas y respuestas
-                  </h3>
-                </div>
-                <div className="divide-y divide-border">
-                  {detail.fighterQa.map((item, index) => (
-                    <details key={index} className="group px-5 py-3.5">
-                      <summary className="flex cursor-pointer list-none items-start justify-between gap-3 font-display text-sm font-bold uppercase tracking-tight text-foreground transition-colors hover:text-primary [&::-webkit-details-marker]:hidden">
-                        {item.q}
-                        <ChevronDown
-                          aria-hidden
-                          className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
-                        />
-                      </summary>
-                      <p className="pt-2.5 text-sm leading-6 text-muted-foreground">{item.a}</p>
-                    </details>
-                  ))}
-                </div>
-              </div>
-            ) : null}
+      {/* 5 · Strike silhouette (UFC). */}
+      {hasUfcStats ? (
+        <section className="band" aria-labelledby="sl-t">
+          <div className="wrap">
+            <Rotulo id="sl-t" title="Silueta de golpes" meta="Dónde golpea y dónde le golpean · golpes significativos UFC" />
+            <div className="legacy">
+              <StrikeSilhouette profile={strikeProfile} />
+            </div>
           </div>
         </section>
       ) : null}
 
-      <section className="space-y-6">
-        <SectionHeading
-          eyebrow={showUpcoming ? "Calendario" : "Noticias"}
-          title={
-            showUpcoming
-              ? `Próximos combates de ${fighter.name}`
-              : `Cobertura más reciente sobre ${fighter.name}`
-          }
-          description={
-            showUpcoming
-              ? "Peleas programadas en eventos próximos según el calendario actual."
-              : "Artículos vinculados a este luchador o que lo mencionan por nombre, ordenados por fecha de publicación."
-          }
-        />
-        <div className="grid gap-4">
-          {news.length ? (
-            news.map((article) => (
-              <Card
-                key={article.id}
-                className="border-border bg-card transition hover:border-primary/30 hover:bg-accent"
-              >
-                <CardContent className="space-y-4 p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap gap-2">
-                        <Badge className="border-primary/20 bg-primary/10 text-primary">
-                          {formatNewsCategory(article.category)}
-                        </Badge>
-                        <Badge variant="secondary" className="bg-muted text-muted-foreground">
-                          {article.source ?? "Fuente desconocida"}
-                        </Badge>
-                      </div>
-                      <a
-                        href={article.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-xl font-semibold text-foreground transition hover:text-primary"
-                      >
-                        {article.headline}
-                      </a>
-                    </div>
-                    <p className="text-sm text-muted-foreground">{formatDate(article.publishedAt)}</p>
+      {/* 6 · Ranking trajectory. */}
+      {rankingHistory.length > 0 ? (
+        <section className="band band--2" aria-labelledby="rk-t">
+          <div className="wrap">
+            <Rotulo id="rk-t" title="Trayectoria de ranking" meta="Posición oficial a lo largo del tiempo · arriba es mejor" />
+            <p className="note note--top">
+              {`Evolución de la posición de ${fighter.name} en el ranking oficial a lo largo del tiempo. El #1 (y ${isFemale ? "la campeona" : "el campeón"}) aparecen arriba.`}
+            </p>
+            <div className="legacy">
+              <RankingTrajectory history={rankingHistory} />
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {/* 7 · The whole history: UFC and outside it, with event and video. */}
+      <section className="band" id="historial" aria-labelledby="hs-t">
+        <div className="wrap">
+          <Rotulo
+            id="hs-t"
+            title="Historial"
+            meta={
+              <>
+                {ufcFights > 0 ? (
+                  <>
+                    Récord UFC <b>{ufcRecordLabel}</b> ·{" "}
+                  </>
+                ) : null}
+                {fightsLabel} · UFC y otras promociones
+              </>
+            }
+          />
+          {fullHistory.length ? (
+            <>
+              {histTitle ? (
+                <p className="titular titular--b">
+                  <b>{histTitle.figure}</b> {histTitle.text}
+                </p>
+              ) : null}
+              <Racha
+                results={fullHistory.slice(0, 10).map((fight) => fight.result)}
+                label="Últimas diez peleas, de la más reciente a la más antigua"
+              />
+              <div className="fs-legend">
+                <span>
+                  <ResultMark result="win" />
+                  Victoria
+                </span>
+                <span>
+                  <ResultMark result="loss" />
+                  Derrota
+                </span>
+                <span className="racha__dir">
+                  <ArrowIcon />
+                  La más reciente a la izquierda
+                </span>
+              </div>
+              <p className="note">
+                La carrera completa: UFC y también Bellator u otras promociones (vía ESPN). Las estadísticas de la ficha
+                solo cuentan peleas UFC.
+              </p>
+              {/* The ten most recent in sight; the rest of the career folded
+                  (in the DOM, so nothing is lost without JavaScript). */}
+              <ol className="hist" data-testid="fight-history">
+                {fullHistory.slice(0, 10).map(renderHistoryRow)}
+              </ol>
+              {fullHistory.length > 10 ? (
+                <details className="hist-more">
+                  <summary className="btn btn--line">
+                    Ver el historial completo · {fightsLabel}
+                    <ChevronDown className="ico" aria-hidden />
+                  </summary>
+                  <ol className="hist hist--rest" start={11}>
+                    {fullHistory.slice(10).map(renderHistoryRow)}
+                  </ol>
+                </details>
+              ) : null}
+            </>
+          ) : (
+            <p className="empty" data-testid="history-empty">
+              Sin peleas registradas.
+            </p>
+          )}
+        </div>
+      </section>
+
+      {/* 8 · «Conoce a…», folded. */}
+      {detail.fighterFacts.length > 0 || detail.fighterQa.length > 0 ? (
+        <section className="band band--2 band--tight" id="info" aria-labelledby="ab-t">
+          <div className="wrap">
+            <details className="more">
+              <summary className="rotulo more__s">
+                <span className="rotulo__w">
+                  <h2 className="rotulo__t" id="ab-t">
+                    {`Conoce a ${fighter.name}`}
+                  </h2>
+                </span>
+                <span className="rotulo__m">
+                  {[
+                    detail.fighterFacts.length > 0
+                      ? `${detail.fighterFacts.length} ${detail.fighterFacts.length === 1 ? "dato" : "datos"}`
+                      : null,
+                    detail.fighterQa.length > 0
+                      ? `${detail.fighterQa.length} ${detail.fighterQa.length === 1 ? "pregunta" : "preguntas"}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" y ")}{" "}
+                  · publicados por la UFC, en español
+                </span>
+                <ChevronDown className="ico more__i" aria-hidden />
+              </summary>
+              <div className="about">
+                {detail.fighterFacts.length > 0 ? (
+                  <div>
+                    <h3 className="sub">Datos del luchador</h3>
+                    <ul className="facts">
+                      {detail.fighterFacts.map((fact, index) => (
+                        <li key={index}>{fact}</li>
+                      ))}
+                    </ul>
                   </div>
-                  <p className="text-sm leading-7 text-muted-foreground">
+                ) : null}
+                {detail.fighterQa.length > 0 ? (
+                  <div>
+                    <h3 className="sub">Preguntas y respuestas</h3>
+                    <div className="faq">
+                      {detail.fighterQa.map((item, index) => (
+                        <details key={index}>
+                          <summary>
+                            {item.q}
+                            <ChevronDown className="ico" aria-hidden />
+                          </summary>
+                          <p className="faq__a">{item.a}</p>
+                        </details>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            </details>
+          </div>
+        </section>
+      ) : null}
+
+      {/* 9 · News about him. */}
+      <section className="band" aria-labelledby="nw-t">
+        <div className="wrap">
+          <Rotulo
+            id="nw-t"
+            title="Noticias"
+            meta={`Artículos que mencionan a ${fighter.name}, del más reciente al más antiguo`}
+          />
+          {news.length ? (
+            <ul className="news" data-testid="fighter-news">
+              {news.map((article) => (
+                <li key={article.id} className="news__i">
+                  <p className="news__tags">
+                    <span className="plate plate--dim">{formatNewsCategory(article.category)}</span>
+                    <span className="lbl">{article.source ?? "Fuente desconocida"}</span>
+                    <span className="lbl">{formatDate(article.publishedAt)}</span>
+                  </p>
+                  <h3 className="news__h">
+                    <a href={article.url} target="_blank" rel="noreferrer">
+                      {article.headline}
+                    </a>
+                  </h3>
+                  <p className="news__s">
                     {article.summary?.length
                       ? article.summary.length > 180
                         ? `${article.summary.slice(0, 180).trimEnd()}…`
                         : article.summary
                       : "No hay resumen disponible para este artículo."}
                   </p>
-                  <div className="border-t border-border pt-4">
-                    <a
-                      href={article.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-sm font-medium text-primary transition hover:text-primary/80"
-                    >
-                      Leer artículo →
-                    </a>
-                  </div>
-                </CardContent>
-              </Card>
-            ))
-          ) : showUpcoming ? (
-            <UpcomingBouts bouts={upcomingBouts} division={detail.latestWeightClass} />
+                  <a className="news__go" href={article.url} target="_blank" rel="noreferrer">
+                    Leer artículo
+                    <ArrowIcon />
+                  </a>
+                </li>
+              ))}
+            </ul>
           ) : (
-            <Card className="border-dashed border-border bg-card">
-              <CardContent className="px-6 py-16 text-center text-muted-foreground">
-                Aún no hay artículos de noticias relacionados con este luchador.
-              </CardContent>
-            </Card>
+            <p className="empty" data-testid="news-empty">
+              Aún no hay artículos de noticias relacionados con este luchador.
+            </p>
           )}
         </div>
       </section>

@@ -54,7 +54,8 @@ const fightersFlyoutLinks = [
 // Pages that already carry the results ticker under the header (owner decision 2,
 // 27-nov: home, fighter page and live page). Each one joins this list in the batch
 // that gives it the ticker; until then the strip shows everywhere.
-const TICKER_ROUTES: RegExp[] = [];
+// The fighter page joined in batch 4 (s22).
+const TICKER_ROUTES: RegExp[] = [/^\/fighters\/\d+\/?$/];
 
 const POLL_EN_VELADA_MS = 2 * 60_000;
 

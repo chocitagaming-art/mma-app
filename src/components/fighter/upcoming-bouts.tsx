@@ -25,10 +25,6 @@ function BoutCard({
       ? formatRecord(bout.opponentWins, bout.opponentLosses, bout.opponentDraws)
       : null;
 
-  const cornerClass = isRed
-    ? "border-corner-red/30 bg-corner-red/10 text-corner-red"
-    : "border-corner-blue/30 bg-corner-blue/10 text-corner-blue";
-
   const headshot = (
     <FighterHeadshot
       name={opponentName}
@@ -42,12 +38,9 @@ function BoutCard({
   return (
     <div className={cn(PREMIUM_TILE, "p-5")}>
       <div className="flex flex-wrap items-center gap-4">
-        <span
-          className={cn(
-            "shrink-0 rounded-sm border px-2 py-0.5 font-mono text-[0.6rem] font-semibold uppercase tracking-[0.14em]",
-            cornerClass,
-          )}
-        >
+        {/* s22: the system's corner plate (white on the corner's fill,
+            5.5:1 and 6.1:1); the red tint on a gradient was 3.8-4.2:1. */}
+        <span className={isRed ? "plate plate--tally shrink-0" : "plate plate--blue shrink-0"}>
           Esquina {isRed ? "roja" : "azul"}
         </span>
 

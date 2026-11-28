@@ -39,7 +39,7 @@ type FighterFullBodyProps = {
   preference?: BodyPhotoPreference;
   // "hero": hero de la ficha (next/image, alturas propias, sombra de suelo).
   // "embed": el caller fija la altura vía className (anti-CLS), <img> nativo.
-  variant?: "hero" | "embed";
+  variant?: "hero" | "stage" | "embed";
   className?: string;
 };
 
@@ -120,6 +120,44 @@ export function FighterFullBody({
   // distinguiendo el recorte oficial de ufc.com (athlete_bio_full_body =
   // cabeza-muslo → cover-top) del resto (standing/cuerpo entero → contain-bottom).
   const bodyFit = isSilhouette ? "cover-top" : (dbPhoto?.fit ?? "contain-bottom");
+
+  // "stage" (s22, the fighter page's presentation, final/ficha.html): the box
+  // is the CALLER's (ficha.css sizes it: the stage's height on desktop, a
+  // capped frame on a phone or tablet), so nothing jumps while the photo
+  // loads. The photo fills it the same way as in the hero.
+  if (variant === "stage") {
+    if (!showPhoto) {
+      return (
+        <div className="fh__frame fh__frame--face">
+          <FighterHeadshot
+            name={name}
+            headshotUrl={headshotUrl}
+            division={division}
+            size="xl"
+            priority
+            className="border-0 bg-transparent shadow-md ring-1 ring-border"
+            imageClassName="object-cover object-top"
+          />
+        </div>
+      );
+    }
+    return (
+      <div className="fh__frame" data-photo-kind={isSilhouette ? "silhouette" : bodyFit === "cover-top" ? "bio" : "standing"}>
+        <Image
+          src={photoUrl}
+          alt={altText}
+          fill
+          preload
+          sizes="(min-width: 901px) 470px, (min-width: 420px) 400px, 100vw"
+          className={cn(
+            bodyFit === "cover-top" ? "object-cover object-top" : "object-contain object-bottom",
+            mirror && "-scale-x-100",
+          )}
+          onError={handleImageError}
+        />
+      </div>
+    );
+  }
 
   if (variant === "hero") {
     if (!showPhoto) {

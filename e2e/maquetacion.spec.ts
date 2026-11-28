@@ -273,9 +273,20 @@ for (const [width, height] of [
   });
 }
 
-type FotoMedida = { marco: Caja; columna: Caja };
+type FotoMedida = { marco: Caja & { height: number }; columna: Caja; escenario: Caja & { height: number } };
 
-/** Carga la ficha a ese tamaño y mide la caja de la foto y la de su columna. */
+/**
+ * Carga la ficha a ese tamaño y mide la caja de la foto (.fh__frame), la de su
+ * columna (.fh__photo) y la de la presentación entera (.fh).
+ *
+ * s22 (tanda 4, «ficha-orden», final/ficha.html): la foto va A TODA ALTURA en
+ * la presentación. ANTES esta prueba medía el hero viejo (alturas fijas de 420 /
+ * 480 / 540 px y la foto llenando su columna); AHORA mide el escenario: en
+ * escritorio la caja de la foto es el alto de la presentación menos 8 px, y en
+ * móvil y tablet min(118vw, 500 px) con el tope de 400 px de ancho que se puso
+ * el 29-sep-2026 (sin él, la foto de ufc.com a todo el ancho de una tablet solo
+ * enseñaba la cabeza).
+ */
 async function medirFotoFicha(
   page: Page,
   width: number,
@@ -299,17 +310,18 @@ async function medirFotoFicha(
       top: r.top,
       bottom: r.bottom,
       width: r.width,
+      height: r.height,
     });
-    // La imagen va con `fill`: su padre es el marco y el de este, la columna.
-    const marco = img.parentElement as HTMLElement;
+    const marco = img.closest(".fh__frame") as HTMLElement;
     return {
       marco: caja(marco.getBoundingClientRect()),
-      columna: caja((marco.parentElement as HTMLElement).getBoundingClientRect()),
+      columna: caja((marco.closest(".fh__photo") as HTMLElement).getBoundingClientRect()),
+      escenario: caja((marco.closest(".fh__in") as HTMLElement).getBoundingClientRect()),
     };
   });
 }
 
-test("ficha: la foto de cuerpo entero no pasa de 400 px en tablet, y en móvil y escritorio llena su columna", async ({
+test("ficha: la foto va a toda altura en escritorio y en tablet no pasa de 400 px de ancho", async ({
   page,
 }) => {
   const tablet = await medirFotoFicha(page, 820, 1180);
@@ -320,23 +332,31 @@ test("ficha: la foto de cuerpo entero no pasa de 400 px en tablet, y en móvil y
   const { marco, columna } = tablet as FotoMedida;
   expect(marco.width, "la foto vuelve a ir a todo el ancho en tablet").toBeLessThanOrEqual(400.5);
   expect(marco.width, "la caja de la foto se ha encogido").toBeGreaterThanOrEqual(300);
+  expect(marco.height, "en tablet la caja mide min(118vw, 500 px)").toBeCloseTo(500, 0);
   expect(
     Math.abs((marco.left + marco.right) / 2 - (columna.left + columna.right) / 2),
     "la foto no está centrada en su columna",
   ).toBeLessThanOrEqual(1);
   await expectNoHorizontalOverflow(page, `${FICHA} a 820×1180`);
 
-  // Móvil y escritorio no cambian: la foto llena su columna, como siempre.
+  // Móvil: la caja llena el ancho y mide min(118vw, 500 px) de alto.
+  const movil = (await medirFotoFicha(page, 390, 844)) as FotoMedida;
+  expect(movil, "390: la foto ha desaparecido").not.toBeNull();
+  expect(Math.abs(movil.marco.width - movil.columna.width), "390: la foto no llena su columna").toBeLessThanOrEqual(1);
+  expect(movil.marco.height, "390: alto de la caja").toBeCloseTo(Math.min(390 * 1.18, 500), 0);
+  await expectNoHorizontalOverflow(page, `${FICHA} a 390×844`);
+
+  // Escritorio: a toda altura, pegada abajo, y dentro de su columna de 470 px.
   for (const [width, height] of [
-    [390, 844],
     [1280, 800],
+    [1440, 900],
   ] as const) {
-    const medida = await medirFotoFicha(page, width, height);
+    const medida = (await medirFotoFicha(page, width, height)) as FotoMedida;
     expect(medida, `${width}: la foto ha desaparecido`).not.toBeNull();
-    const { marco: m, columna: c } = medida as FotoMedida;
-    expect(Math.abs(m.width - c.width), `${width}: la foto no llena su columna`).toBeLessThanOrEqual(
-      1,
-    );
+    const { marco: m, columna: c, escenario: e } = medida;
+    expect(m.height, `${width}: la foto no va a toda altura`).toBeGreaterThanOrEqual(e.height - 8.5);
+    expect(Math.abs(m.bottom - e.bottom), `${width}: la foto no apoya en el suelo`).toBeLessThanOrEqual(1);
+    expect(m.width, `${width}: la columna de la foto pasa de 470 px`).toBeLessThanOrEqual(470.5);
     expect(m.left, `${width}: la foto se sale de su columna`).toBeGreaterThanOrEqual(c.left - 0.5);
     expect(m.right, `${width}: la foto se sale de su columna`).toBeLessThanOrEqual(c.right + 0.5);
     await expectNoHorizontalOverflow(page, `${FICHA} a ${width}×${height}`);

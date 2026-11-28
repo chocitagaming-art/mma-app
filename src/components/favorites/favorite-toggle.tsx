@@ -9,8 +9,6 @@ type FavoriteToggleProps = {
 };
 
 // Estrella de la ficha: guarda/quita al luchador de los favoritos del navegador.
-// Ámbar en activo con el criterio de la auditoría dark/light (amber-600 en claro,
-// amber-400 en oscuro).
 export function FavoriteToggle({ fighter }: FavoriteToggleProps) {
   const { isFavorite, toggle } = useFavorites();
   const active = isFavorite(fighter.id);
@@ -26,13 +24,11 @@ export function FavoriteToggle({ fighter }: FavoriteToggleProps) {
           : `Guardar a ${fighter.name} en favoritos`
       }
       title={active ? "Quitar de favoritos" : "Guardar en favoritos"}
-      className={`inline-flex size-10 shrink-0 items-center justify-center rounded-md border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-        active
-          ? "border-amber-600/40 bg-amber-500/10 text-amber-600 hover:border-amber-600/70 dark:border-amber-400/40 dark:text-amber-400 dark:hover:border-amber-400/70"
-          : "border-border bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground"
-      }`}
+      // s22: the square button of the Retransmisión system (.sq, ficha.css),
+      // 48 px. Active = filled ink star: gold is only for champions and belts.
+      className="sq fav"
     >
-      <Star className={`size-5 ${active ? "fill-current" : ""}`} aria-hidden />
+      <Star className="ico" aria-hidden />
     </button>
   );
 }

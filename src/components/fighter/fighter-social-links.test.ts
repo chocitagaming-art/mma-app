@@ -40,9 +40,12 @@ describe("FighterSocialLinks", () => {
     for (const anchor of anchors) {
       expect(anchor).toContain('target="_blank"');
       expect(anchor).toContain('rel="noopener noreferrer"');
-      // 44×44 px hit area and the project's keyboard focus ring.
-      expect(anchor).toContain("size-11");
-      expect(anchor).toContain("focus-visible:outline-2");
+      // s22 (tanda 4): BEFORE, a 44×44 Tailwind circle (size-11) with its own
+      // focus ring (focus-visible:outline-2); NOW the system's 48×48 square
+      // button (.sq, ficha.css), whose focus ring is the page's (.ficha
+      // :focus-visible). The ≥ 44×44 on every width is measured by
+      // e2e/ficha-redes.spec.ts.
+      expect(anchor).toContain('class="sq"');
     }
     expect(anchors[0]).toContain('aria-label="Instagram de Alexander Volkanovski (se abre en otra pestaña)"');
     expect(anchors[1]).toContain('aria-label="X de Alexander Volkanovski (se abre en otra pestaña)"');

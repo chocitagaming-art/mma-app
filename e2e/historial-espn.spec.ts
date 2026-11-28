@@ -36,16 +36,17 @@ test.beforeEach(({}, testInfo) => {
   );
 });
 
-// Filas de la tabla «Historial de peleas». La sección lleva id="historial"
-// (fighters/[id]/page.tsx) y es la única tabla con ese ancla.
+// Filas del historial. s22 (tanda 4): antes era una <table> («#historial tbody
+// tr»); ahora una lista de filas (final/ficha.html, ol.hist > li.hr), las diez
+// más recientes a la vista y el resto en un <details> que sigue en el DOM.
 function filasDelHistorial(page: Page) {
-  return page.locator("#historial tbody tr");
+  return page.locator("#historial li.hr");
 }
 
-// El badge de promoción es el único <span title> de la fila: el title repite
-// la etiqueta porque el texto puede truncarse (max-w-36).
+// El badge de promoción es el <span class="org" title> de la fila: el title
+// repite la etiqueta porque el texto puede truncarse.
 function badgeDePromocion(fila: ReturnType<typeof filasDelHistorial>) {
-  return fila.locator("span[title]");
+  return fila.locator("span.org[title]");
 }
 
 test("la semifinal del Road to UFC de 9128 sale una sola vez, la de fights", async ({ page }) => {
@@ -53,6 +54,8 @@ test("la semifinal del Road to UFC de 9128 sale una sola vez, la de fights", asy
 
   const filas = filasDelHistorial(page);
   await expect(filas.first()).toBeVisible();
+  // The rest of the career is folded: open it so every row is in sight.
+  await page.locator("#historial details").evaluateAll((ds) => ds.forEach((d) => ((d as HTMLDetailsElement).open = true)));
 
   // El apóstrofo se deja libre: ESPN y UFCStats no escriben igual el nombre.
   const contraVines = filas.filter({ hasText: /Tre.ston Vines/i });
@@ -106,20 +109,21 @@ test("el tile «Última pelea» cae a la fila ESPN del Contender Series", async 
   // programada): con una pelea UFC disputada el tile la enseña a ella. Antes
   // era 6782 (Chovancek), que debutó en UFC el 17-oct y rompió el test. 6815
   // (Nuftillaev) perdió en el Contender Series de 2025 y no tiene contrato.
+  //
+  // s22 (tanda 4): el tile va «en el aire» (la presentación es siempre oscura),
+  // así que la promoción es la placa apagada del sistema (plate--dim), no los
+  // colores con tema del historial (violeta sobre negro en el tema claro no se
+  // leía). Antes se buscaban las clases violetas en el tile; ahora la placa y
+  // su texto, y el enlace «Ver en historial» (una fila ESPN no tiene /fights).
   await page.goto("/fighters/6815");
 
-  const tile = page
-    .locator("p", { hasText: /^Última pelea$/ })
-    .locator("xpath=..")
-    .locator("span[title]");
-  await expect(tile).toHaveCount(1);
-  await expect(tile).toHaveAttribute("title", "Contender Series");
-  for (const clase of [
-    "bg-violet-500/15",
-    "text-violet-800",
-    "dark:bg-violet-400/15",
-    "dark:text-violet-300",
-  ]) {
-    await expect(tile).toHaveClass(new RegExp(`(^|\\s)${clase}(\\s|$)`));
-  }
+  const tile = page.getByTestId("last-fight");
+  await expect(tile).toBeVisible();
+  const placa = tile.locator(".lastf__org");
+  await expect(placa).toHaveCount(1);
+  await expect(placa).toHaveAttribute("title", "Contender Series");
+  await expect(placa).toHaveText("Contender Series");
+  await expect(placa).toHaveClass(/(^|\s)plate--dim(\s|$)/);
+  await expect(tile.getByRole("link", { name: /Ver en historial/ })).toHaveAttribute("href", "#historial");
+  await expect(tile.locator('a[href^="/fights/"]')).toHaveCount(0);
 });

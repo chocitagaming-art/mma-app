@@ -76,15 +76,17 @@ async function openFighter(page: Page, fighter: Case): Promise<void> {
   const heading = page.locator("h1").first();
   await expect(heading).toBeVisible();
   await expect(heading).toContainText(fighter.name);
-  // The bio row is out: «Altura» is always drawn, with or without a value.
-  await expect(page.locator("p").filter({ hasText: /^Altura$/ }).first()).toBeVisible();
+  // The data strip is out: «Altura» is always drawn, with or without a value.
+  // s22 (tanda 4): the strip is a <dl> now (final/ficha.html .ttape), so the
+  // label is a <dt> and its value the <dd> next to it; it was two <p>.
+  await expect(page.locator("dt").filter({ hasText: /^Altura$/ }).first()).toBeVisible();
 }
 
 for (const fighter of CASES) {
   test(`«Debut en UFC» de ${fighter.name} (${fighter.id})`, async ({ page }) => {
     await openFighter(page, fighter);
 
-    const label = page.locator("p").filter({ hasText: /^Debut en UFC$/ });
+    const label = page.locator("dt").filter({ hasText: /^Debut en UFC$/ });
 
     if (fighter.debut === null) {
       await expect(label, `${fighter.name} no debe tener fila: ${fighter.why}`).toHaveCount(0);
@@ -92,7 +94,7 @@ for (const fighter of CASES) {
     }
 
     await expect(label, `falta la fila «Debut en UFC» de ${fighter.name}`).toHaveCount(1);
-    const value = label.locator("xpath=following-sibling::p[1]");
+    const value = label.locator("xpath=following-sibling::dd[1]");
     expect((await value.textContent())?.trim(), fighter.why).toBe(formatDate(fighter.debut));
   });
 }

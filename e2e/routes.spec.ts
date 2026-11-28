@@ -149,11 +149,12 @@ test("la ficha de combate trae el asalto a asalto con sus totales", async ({ pag
 test("la ficha de Oliveira sigue enseñando su gimnasio, sin enlace", async ({ page }) => {
   await page.goto("/fighters/6493", { waitUntil: "load" });
 
-  const etiqueta = page.locator("p").filter({ hasText: /^Gimnasio$/ });
+  // s22 (tanda 4): the data strip is a <dl> (dt label + dd value); it was two <p>.
+  const etiqueta = page.locator("dt").filter({ hasText: /^Gimnasio$/ });
   await expect(etiqueta, "falta la fila «Gimnasio» en la ficha").toHaveCount(1);
   expect(await etiqueta.textContent()).toBe("Gimnasio");
 
-  const valor = etiqueta.locator("xpath=following-sibling::p[1]");
+  const valor = etiqueta.locator("xpath=following-sibling::dd[1]");
   expect(await valor.textContent(), "el gimnasio no llega descodificado").toBe(
     "Bronx's Gold Team",
   );

@@ -14,8 +14,8 @@ import type { FighterSocialLink, SocialNetwork } from "@/lib/social-links";
 // flash dot); the X mark is the Simple Icons path (CC0 1.0, public domain).
 // Both inherit `currentColor`, so they follow the light and dark themes.
 //
-// 44×44 px hit area on every width (WCAG 2.5.5 on a phone) and the project's
-// focus ring (outline on :focus-visible, same as the favourite star).
+// 48×48 px square buttons of the Retransmisión system (.sq, ficha.css; at
+// least 44×44 on every width, WCAG 2.5.5) with the system's focus ring.
 
 const ICONS: Record<SocialNetwork, ReactNode> = {
   instagram: (
@@ -66,7 +66,7 @@ export function FighterSocialLinks({ name, links }: FighterSocialLinksProps) {
       role="list"
       aria-label={`Redes sociales de ${name}`}
       data-testid="fighter-social-links"
-      className="flex flex-wrap items-center gap-2 pt-2"
+      className="socials"
     >
       {links.map((link) => (
         <li key={link.network}>
@@ -77,7 +77,7 @@ export function FighterSocialLinks({ name, links }: FighterSocialLinksProps) {
             aria-label={link.label}
             title={link.handle}
             data-network={link.network}
-            className="inline-flex size-11 items-center justify-center rounded-full border border-border bg-muted/60 text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="sq"
           >
             {ICONS[link.network]}
           </a>
