@@ -1,9 +1,10 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import AvisoLegalPage from "@/app/aviso-legal/page";
+import CreditosPage from "@/app/creditos/page";
 import PrivacidadPage, { metadata as privacidadMetadata } from "@/app/privacidad/page";
 
 // 🪤 /privacidad AFIRMA COSAS, y el código las puede dejar falsas sin avisar.
@@ -43,8 +44,15 @@ function fuentesDe(rutaRelativa: string): Array<[string, string]> {
 const FUENTES = [...fuentesDe("app/"), ...fuentesDe("components/"), ...fuentesDe("lib/")];
 
 // El texto visible: sin etiquetas y con los espacios de JSX colapsados.
+//
+// Remodelación s22: the pinned index (data-indice) repeats the headings of the
+// points BEFORE the body, twice (phone and desktop). The checks below slice the
+// text from one heading to the next («Datos de los deportistas» … «Tus
+// derechos»), so they read the text without the index; the index has its own
+// test at the end, on the raw HTML.
 function textoDe(html: string): string {
   return html
+    .replace(/<(nav|details)\b[^>]*data-indice[^>]*>[\s\S]*?<\/\1>/g, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&#x27;|&#39;/g, "'")
     .replace(/&quot;/g, '"')
@@ -278,9 +286,11 @@ describe("/privacidad cuenta lo que hace el reproductor de YouTube", () => {
   });
 
   it("lleva la fecha del cambio", () => {
-    // La del último cambio de la página: los vídeos del Salón de la Fama y los
-    // enlaces a Instagram y X de la ficha (R8 y R6, los dos el 18-oct).
-    expect(texto).toContain("Última actualización: 18 de octubre de 2026");
+    // La del último cambio de la página. Hasta el 28-nov medía el 18-oct (los
+    // vídeos del Salón y los enlaces a Instagram y X de la ficha, R8 y R6); el
+    // 28-nov (s22 + c3) el canal para ejercer los derechos pasa del correo,
+    // que rebota (mmastatus.app no tiene MX), al formulario de /contacto.
+    expect(texto).toContain("Última actualización: 28 de noviembre de 2026");
   });
 
   it("cuenta las peleas del Salón entre los vídeos, y que esperan al clic sin miniatura", () => {
@@ -352,6 +362,118 @@ describe("/aviso-legal dice con qué reproductor van los vídeos", () => {
   });
 
   it("lleva la fecha del cambio", () => {
-    expect(texto).toContain("18 de octubre de 2026");
+    // Era el 18-oct; el 28-nov (s22 + c3) el contacto de los puntos 1, 3 y 7
+    // pasa del correo, que rebota, al formulario.
+    expect(texto).toContain("Última actualización: 28 de noviembre de 2026");
+  });
+});
+
+// ── Remodelación s22 + c3 (28-nov-2026): one design for the three texts ──────
+// contacto@mmastatus.app BOUNCES: the domain has no MX record (checked on
+// 28-nov with Resolve-DnsName: only the SOA of Vercel DNS). A legal page that
+// sends people to a mailbox that does not exist is worse than none, so the
+// three texts send them to the /contacto form, the only channel that works.
+const PAGINAS = [
+  { doc: "aviso", href: "/aviso-legal", render: () => AvisoLegalPage(), puntos: 8 },
+  { doc: "privacidad", href: "/privacidad", render: () => PrivacidadPage(), puntos: 7 },
+  { doc: "creditos", href: "/creditos", render: () => CreditosPage(), puntos: 0 },
+] as const;
+
+// Every <a …> opening tag of the markup, to look at its attributes together
+// (React writes them in prop order, so a single regex would depend on it).
+function enlacesDe(html: string): string[] {
+  return html.match(/<a\b[^>]*>/g) ?? [];
+}
+
+describe("los tres textos legales: un solo diseño y el formulario como contacto", () => {
+  for (const pagina of PAGINAS) {
+    const html = renderToStaticMarkup(pagina.render());
+    const texto = textoDe(html);
+    const enlaces = enlacesDe(html);
+
+    describe(pagina.href, () => {
+      it("tiene un solo h1", () => {
+        expect(html.match(/<h1\b/g) ?? []).toHaveLength(1);
+      });
+
+      it("no enlaza ningún mailto: el buzón no existe", () => {
+        expect(html).not.toContain("mailto:");
+        expect(html).not.toContain("contacto@mmastatus.app");
+      });
+
+      it("remite al formulario: «Escríbenos por el formulario de contacto»", () => {
+        expect(texto).toContain("Escríbenos por el formulario de contacto");
+        expect(enlaces.some((a) => a.includes('href="/contacto"'))).toBe(true);
+      });
+
+      it("las pestañas llevan a los tres textos y marcan el suyo", () => {
+        const pestanas = html.match(/<nav\b[^>]*aria-label="Textos legales"[^>]*>[\s\S]*?<\/nav>/)?.[0];
+        expect(pestanas, "no hay pestañas «Textos legales»").toBeTruthy();
+        const suyas = enlacesDe(pestanas!);
+        for (const otra of PAGINAS) {
+          expect(suyas.some((a) => a.includes(`href="${otra.href}"`)), `falta ${otra.href}`).toBe(true);
+        }
+        const marcadas = suyas.filter((a) => a.includes('aria-current="page"'));
+        expect(marcadas).toHaveLength(1);
+        expect(marcadas[0]).toContain(`href="${pagina.href}"`);
+      });
+
+      it("el pie «¿Dudas sobre este texto?» enlaza los otros dos textos", () => {
+        const inicio = html.indexOf("¿Dudas sobre este texto?");
+        expect(inicio).toBeGreaterThan(-1);
+        const pie = enlacesDe(html.slice(inicio));
+        for (const otra of PAGINAS.filter((p) => p.href !== pagina.href)) {
+          expect(pie.some((a) => a.includes(`href="${otra.href}"`)), `el pie no enlaza ${otra.href}`).toBe(true);
+        }
+      });
+
+      if (pagina.puntos > 0) {
+        it(`índice pegado con sus ${pagina.puntos} apartados numerados, enlazados a cada uno`, () => {
+          const indice = html.match(/<nav\b[^>]*data-indice[^>]*>[\s\S]*?<\/nav>/)?.[0];
+          expect(indice, "no hay índice").toBeTruthy();
+          for (let n = 1; n <= pagina.puntos; n += 1) {
+            expect(indice, `el índice no enlaza el punto ${n}`).toContain(`href="#punto-${n}"`);
+            expect(html, `falta el apartado ${n}`).toContain(`id="punto-${n}"`);
+          }
+          expect(indice).not.toContain(`href="#punto-${pagina.puntos + 1}"`);
+          expect(html).not.toContain(`id="punto-${pagina.puntos + 1}"`);
+        });
+      }
+    });
+  }
+});
+
+describe("/creditos: autor, licencia y «Ver en Commons» de cada foto", () => {
+  const html = renderToStaticMarkup(CreditosPage());
+  const enlaces = enlacesDe(html);
+
+  it("cada foto dice su autor y enlaza su ficha en Commons con «Ver en Commons»", () => {
+    const autores = textoDe(html).match(/Foto: /g) ?? [];
+    expect(autores.length).toBeGreaterThanOrEqual(5);
+    const commons = html.match(/<a\b[^>]*href="https:\/\/commons\.wikimedia\.org\/wiki\/File:[^"]*"[^>]*>[\s\S]*?<\/a>/g) ?? [];
+    expect(commons).toHaveLength(autores.length);
+    for (const enlace of commons) expect(textoDe(enlace)).toContain("Ver en Commons");
+  });
+
+  it("enlaza la licencia de cada foto con licencia Creative Commons", () => {
+    expect(enlaces.filter((a) => a.includes("creativecommons.org/licenses/")).length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("cada miniatura sale de /public: no se pinta un hueco", () => {
+    const fotos = [...html.matchAll(/<img\b[^>]*src="([^"]+)"/g)].map((m) => m[1]);
+    expect(fotos.length).toBeGreaterThanOrEqual(5);
+    for (const foto of fotos) {
+      expect(foto.startsWith("/"), foto).toBe(true);
+      expect(existsSync(fileURLToPath(new URL(`../../public${foto}`, import.meta.url))), foto).toBe(true);
+    }
+  });
+});
+
+describe("ninguna fuente de la web vuelve a escribir el correo que rebota", () => {
+  it("contacto@mmastatus.app no sale en app/, components/ ni lib/", () => {
+    const conCorreo = FUENTES.filter(([, fuente]) => fuente.includes("contacto@mmastatus.app")).map(
+      ([ruta]) => ruta,
+    );
+    expect(conCorreo).toEqual([]);
   });
 });

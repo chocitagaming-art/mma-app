@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { CONTACTO_EMAIL, LegalPage, LegalSection } from "@/components/legal-page";
+import { LegalPage, LegalSection } from "@/components/legal-page";
 
 export const metadata: Metadata = {
   title: "Aviso legal",
@@ -13,8 +13,9 @@ export const metadata: Metadata = {
 export default function AvisoLegalPage() {
   return (
     <LegalPage
+      doc="aviso"
       titulo="Aviso legal"
-      actualizado="18 de octubre de 2026"
+      actualizado="28 de noviembre de 2026"
       entradilla={
         <>
           Condiciones de uso de <strong>mmastatus.app</strong>. Al navegar por esta
@@ -37,21 +38,14 @@ export default function AvisoLegalPage() {
           para cualquier comunicación comercial— y se actualizarán este aviso y la{" "}
           <Link
             href="/privacidad"
-            className="text-primary underline-offset-2 hover:underline"
           >
             política de privacidad
           </Link>{" "}
           <em>antes</em> de ponerlo en marcha, no después.
         </p>
         <p>
-          Canal de contacto para cualquier asunto, incluidos los legales:{" "}
-          <a
-            href={`mailto:${CONTACTO_EMAIL}`}
-            className="text-primary underline-offset-2 hover:underline"
-          >
-            {CONTACTO_EMAIL}
-          </a>
-          .
+          Canal de contacto para cualquier asunto, incluidos los legales: el{" "}
+          <Link href="/contacto">formulario de contacto</Link>.
         </p>
       </LegalSection>
 
@@ -76,7 +70,7 @@ export default function AvisoLegalPage() {
           <em>ESPN</em> y <em>ufcstats.com</em>— recopiladas de forma automática, y
           algunas fotografías proceden de Wikimedia Commons con la atribución que
           exige su licencia (ver{" "}
-          <Link href="/creditos" className="text-primary underline-offset-2 hover:underline">
+          <Link href="/creditos">
             créditos de imágenes
           </Link>
           ).
@@ -86,8 +80,8 @@ export default function AvisoLegalPage() {
           varias veces al día, pero <strong>no se garantiza</strong> que estén
           completos, actualizados ni libres de errores: dependen de terceros que
           pueden cambiar, retrasarse o equivocarse. Esta web{" "}
-          <strong>no es una fuente oficial</strong>. Si detectas un dato mal,
-          escríbenos y lo corregimos.
+          <strong>no es una fuente oficial</strong>. Si detectas un dato mal,{" "}
+          <Link href="/contacto">escríbenos</Link> y lo corregimos.
         </p>
       </LegalSection>
 
@@ -148,14 +142,12 @@ export default function AvisoLegalPage() {
             href="https://www.youtube.com/t/terms"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-primary underline-offset-2 hover:underline"
           >
             Términos de servicio de YouTube
           </a>
           . Qué datos trata ese reproductor está en la{" "}
           <Link
             href="/privacidad"
-            className="text-primary underline-offset-2 hover:underline"
           >
             política de privacidad
           </Link>{" "}
@@ -166,13 +158,8 @@ export default function AvisoLegalPage() {
       <LegalSection numero={7} titulo="Propiedad intelectual de terceros">
         <p>
           Si eres titular de derechos sobre algún contenido de esta web y crees que
-          se está usando indebidamente o mal atribuido, escríbenos a{" "}
-          <a
-            href={`mailto:${CONTACTO_EMAIL}`}
-            className="text-primary underline-offset-2 hover:underline"
-          >
-            {CONTACTO_EMAIL}
-          </a>{" "}
+          se está usando indebidamente o mal atribuido, escríbenos por el{" "}
+          <Link href="/contacto">formulario de contacto</Link>{" "}
           indicando el contenido concreto. Se revisa y, si procede, se retira o se
           corrige la atribución <strong>sin discutir</strong>.
         </p>
@@ -189,7 +176,6 @@ export default function AvisoLegalPage() {
           versión. La privacidad se trata aparte, en la{" "}
           <Link
             href="/privacidad"
-            className="text-primary underline-offset-2 hover:underline"
           >
             política de privacidad
           </Link>

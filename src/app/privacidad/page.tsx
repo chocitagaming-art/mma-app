@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { CONTACTO_EMAIL, LegalPage, LegalSection } from "@/components/legal-page";
+import { LegalPage, LegalSection } from "@/components/legal-page";
 
 export const metadata: Metadata = {
   title: "Privacidad",
@@ -75,12 +75,17 @@ export const metadata: Metadata = {
 // (fighter-social-links.tsx). Plain links, nothing embedded: nothing from Meta
 // or X loads until the visitor clicks and leaves the site, so point 4 does not
 // change. Point 5 lists them among the athletes' published data.
+//
+// 28-nov-2026 (s22 + c3): points 5 and 6 sent people to the contacto@ mailbox of the domain,
+// which BOUNCES (the domain has no MX record). They now point to the /contacto
+// form, which writes to contact_messages (point 2): nothing new is collected.
 
 export default function PrivacidadPage() {
   return (
     <LegalPage
+      doc="privacidad"
       titulo="Privacidad"
-      actualizado="18 de octubre de 2026"
+      actualizado="28 de noviembre de 2026"
       entradilla={
         <>
           Resumen: <strong>no hay cuentas, esta web no usa cookies y no se vende
@@ -93,11 +98,11 @@ export default function PrivacidadPage() {
       }
     >
       <LegalSection numero={1} titulo="Lo que esta web NO hace">
-        <ul className="ml-4 list-disc space-y-1.5">
+        <ul>
           <li>
             No pide registro ni contraseña: no hay cuentas de usuario. Lo único
             que puedes darle voluntariamente es lo que escribas en{" "}
-            <Link href="/contacto" className="text-primary underline-offset-2 hover:underline">
+            <Link href="/contacto">
               /contacto
             </Link>{" "}
             (punto 2).
@@ -150,7 +155,6 @@ export default function PrivacidadPage() {
             Si escribes por{" "}
             <Link
               href="/contacto"
-              className="text-primary underline-offset-2 hover:underline"
             >
               /contacto
             </Link>
@@ -172,11 +176,11 @@ export default function PrivacidadPage() {
           Estas cosas se guardan en tu propio dispositivo y{" "}
           <strong>no se envían a ningún servidor</strong>:
         </p>
-        <ul className="ml-4 list-disc space-y-1.5">
+        <ul>
           <li>
             <strong>Tus luchadores favoritos</strong> (hasta 50): su identificador,
             nombre, foto y cuándo los marcaste. Se guardan en el almacenamiento
-            local con la clave <code className="font-mono text-xs">mma:favorites</code>.
+            local con la clave <code>mma:favorites</code>.
           </li>
           <li>
             <strong>El tema claro u oscuro</strong> que elijas.
@@ -193,7 +197,7 @@ export default function PrivacidadPage() {
         <p>
           <strong>Lo que guarda el reproductor de YouTube es aparte.</strong> Cuando
           se carga un vídeo (punto 4), el reproductor, que se sirve desde{" "}
-          <code className="font-mono text-xs">youtube-nocookie.com</code>, guarda
+          <code>youtube-nocookie.com</code>, guarda
           sus propios datos en tu navegador: en el <strong>localStorage</strong>,
           preferencias del reproductor (como los subtítulos) y una medida de la
           velocidad de tu conexión; además, una base de datos{" "}
@@ -218,7 +222,7 @@ export default function PrivacidadPage() {
           Para funcionar, la web se apoya en estos proveedores, que tratan datos
           por cuenta de MMA STATUS:
         </p>
-        <ul className="ml-4 list-disc space-y-1.5">
+        <ul>
           <li>
             <strong>Vercel</strong> — alojamiento y estadísticas agregadas.
           </li>
@@ -255,13 +259,12 @@ export default function PrivacidadPage() {
           <strong>YouTube</strong>, un servicio de <strong>Google</strong> (en la
           Unión Europea lo presta <strong>Google Ireland Limited</strong>),
           incrustado en su versión{" "}
-          <code className="font-mono text-xs">youtube-nocookie.com</code>. Al
+          <code>youtube-nocookie.com</code>. Al
           verlos se aplican los{" "}
           <a
             href="https://www.youtube.com/t/terms"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-primary underline-offset-2 hover:underline"
           >
             Términos de servicio de YouTube
           </a>{" "}
@@ -270,13 +273,12 @@ export default function PrivacidadPage() {
             href="https://policies.google.com/privacy"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-primary underline-offset-2 hover:underline"
           >
             Política de Privacidad de Google
           </a>
           .
         </p>
-        <ul className="ml-4 list-disc space-y-1.5">
+        <ul>
           <li>
             <strong>Lo que se carga solo.</strong> UFC TV (en la portada) y el
             directo de la velada (en la portada, en /en-vivo y en la página del
@@ -331,21 +333,21 @@ export default function PrivacidadPage() {
           <strong>Algunos de esos servidores mandan su propia cookie</strong> junto
           con la imagen (medido el 30 de septiembre de 2026):
         </p>
-        <ul className="ml-4 list-disc space-y-1.5">
+        <ul>
           <li>
             <strong>upload.wikimedia.org</strong> (los carteles antiguos):{" "}
-            <code className="font-mono text-xs">WMF-Uniq</code>, un identificador
+            <code>WMF-Uniq</code>, un identificador
             que dura un año. Chrome la guarda.
           </li>
           <li>
             <strong>www.ufc.com</strong> (fotos de luchadores y carteles):{" "}
-            <code className="font-mono text-xs">STYXKEY_region</code>, con tu
+            <code>STYXKEY_region</code>, con tu
             región, durante 2 días. Chrome la rechaza; otros navegadores pueden
             guardarla.
           </li>
           <li>
             <strong>sherdog.com</strong> (imágenes de algunas noticias):{" "}
-            <code className="font-mono text-xs">__cf_bm</code>, la protección
+            <code>__cf_bm</code>, la protección
             antibots de Cloudflare, durante 30 minutos.
           </li>
         </ul>
@@ -369,28 +371,16 @@ export default function PrivacidadPage() {
         </p>
         <p>
           Si eres uno de ellos o su representante y quieres corregir o retirar
-          algún dato, escribe a{" "}
-          <a
-            href={`mailto:${CONTACTO_EMAIL}`}
-            className="text-primary underline-offset-2 hover:underline"
-          >
-            {CONTACTO_EMAIL}
-          </a>{" "}
-          y se atiende.
+          algún dato, escribe por el{" "}
+          <Link href="/contacto">formulario de contacto</Link> y se atiende.
         </p>
       </LegalSection>
 
       <LegalSection numero={6} titulo="Tus derechos">
         <p>
           Puedes solicitar acceso, rectificación, supresión, oposición, limitación
-          y portabilidad de tus datos escribiendo a{" "}
-          <a
-            href={`mailto:${CONTACTO_EMAIL}`}
-            className="text-primary underline-offset-2 hover:underline"
-          >
-            {CONTACTO_EMAIL}
-          </a>
-          .
+          y portabilidad de tus datos escribiendo por el{" "}
+          <Link href="/contacto">formulario de contacto</Link>.
         </p>
         <p>
           Aviso honesto sobre esto: como esta web{" "}
@@ -406,7 +396,8 @@ export default function PrivacidadPage() {
         <p>
           <strong>La excepción es si escribiste por /contacto</strong>: ahí sí hay
           un mensaje tuyo con tu correo, y ese sí se puede buscar y borrar. Pídelo
-          desde la misma dirección con la que escribiste y se hace.
+          por el mismo formulario, con la misma dirección con la que escribiste, y
+          se hace.
         </p>
         <p>
           Si crees que tus datos no se están tratando bien, puedes reclamar ante la{" "}
@@ -414,7 +405,6 @@ export default function PrivacidadPage() {
             href="https://www.aepd.es/"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-primary underline-offset-2 hover:underline"
           >
             Agencia Española de Protección de Datos
           </a>
@@ -433,7 +423,6 @@ export default function PrivacidadPage() {
           Las condiciones de uso están en el{" "}
           <Link
             href="/aviso-legal"
-            className="text-primary underline-offset-2 hover:underline"
           >
             aviso legal
           </Link>

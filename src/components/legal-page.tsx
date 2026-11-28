@@ -1,96 +1,144 @@
-import type { ReactNode } from "react";
+import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import Link from "next/link";
 
-// Andamio compartido por /aviso-legal y /privacidad. Las dos páginas son texto
-// legal largo, así que van con el ancho de lectura de /creditos (max-w-3xl) y
-// con encabezados numerados: en un documento legal la gente cita "el punto 4",
-// no "el párrafo que empieza por…".
+import { BroadcastLink } from "@/components/broadcast/broadcast-link";
+import { JaulaBand } from "@/components/broadcast/jaula-band";
+import { Plate } from "@/components/broadcast/plate";
+import { LegalIndex, type LegalPoint } from "@/components/legal-index";
 
-// Único sitio donde vive el canal de contacto. Las dos páginas legales y
-// (cuando exista) /contacto deben decir lo mismo, y una dirección repetida a
-// mano en tres ficheros acaba siendo tres direcciones distintas.
+// One design for /aviso-legal, /privacidad and /creditos (Remodelación s22,
+// final/legal.html): the title over the cage with the three texts as tabs, the
+// reading band, and the shared ending. The three URLs stay separate: the
+// footer links them and Google indexes them (funciones.md 15.6).
 //
-// ⚠️ Va una dirección DEL DOMINIO, no la personal del dueño: una página legal
-// es pública, la rastrean los recolectores de spam, y un correo personal ahí no
-// se puede retirar una vez indexado. Además, si algún día hay patrocinios, una
-// dirección del dominio es lo que espera quien escriba.
-//
-// REQUISITO: el dominio necesita registros MX que reenvíen a un buzón real. A
-// 2-ago-2026 `mmastatus.app` está en Vercel DNS y NO tiene MX, así que este
-// alias todavía no entrega. Está documentado en la continuación del 2-ago.
-export const CONTACTO_EMAIL = "contacto@mmastatus.app";
+// Contact = the /contacto form, never a mailbox (c3, 28-nov-2026): the
+// address that lived here, the contacto@ mailbox of the domain, BOUNCES because the domain
+// has no MX record. If one day it gets a real mailbox, it goes back here, in
+// ONE place, and src/lib/legal-pages.test.ts has to change with it.
 
+export type LegalDoc = "aviso" | "privacidad" | "creditos";
+
+const DOCS: { doc: LegalDoc; href: string; label: string; short: string; also: string }[] = [
+  { doc: "aviso", href: "/aviso-legal", label: "Aviso legal", short: "Aviso legal", also: "el aviso legal" },
+  { doc: "privacidad", href: "/privacidad", label: "Privacidad", short: "Privacidad", also: "la política de privacidad" },
+  { doc: "creditos", href: "/creditos", label: "Créditos de imágenes", short: "Créditos", also: "los créditos de imágenes" },
+];
+
+const H1_ID = "legal-h1";
+
+export function LegalShell({
+  doc,
+  titulo,
+  entradilla,
+  meta,
+  children,
+}: {
+  doc: LegalDoc;
+  titulo: string;
+  entradilla: ReactNode;
+  meta?: ReactNode;
+  children: ReactNode;
+}) {
+  const others = DOCS.filter((d) => d.doc !== doc);
+  return (
+    <>
+      <JaulaBand className="ph lg-ph" labelledBy={H1_ID}>
+        <h1 className="ph__h" id={H1_ID}>
+          {titulo}
+        </h1>
+        <p className="ph__p">{entradilla}</p>
+        {meta ? <p className="ph__meta">{meta}</p> : null}
+        <nav className="dtabs" aria-label="Textos legales">
+          {DOCS.map((d) => (
+            <Link key={d.doc} href={d.href} aria-current={d.doc === doc ? "page" : undefined}>
+              {d.short}
+              {/* the leading space as a no-break one: a flex item would drop a plain one */}
+              {d.short !== d.label ? (
+                <span className="opt">&nbsp;{d.label.slice(d.short.length + 1)}</span>
+              ) : null}
+            </Link>
+          ))}
+        </nav>
+      </JaulaBand>
+
+      {children}
+
+      <section className="band band--2 band--tight lg-end" aria-label="Dudas y otros textos legales">
+        <div className="wrap lg-end__in">
+          <p className="lg-end__q">¿Dudas sobre este texto?</p>
+          <BroadcastLink href="/contacto" variant="line">
+            Escríbenos por el formulario de contacto
+          </BroadcastLink>
+          <p className="lg-end__x">
+            Ver también
+            {others.map((d) => (
+              <Link key={d.doc} className="go" href={d.href}>
+                {d.also}
+              </Link>
+            ))}
+          </p>
+        </div>
+      </section>
+    </>
+  );
+}
+
+type LegalSectionProps = { numero: number; titulo: string; children: ReactNode };
+
+// A numbered text: in a legal document people quote «el punto 4», not «the
+// paragraph that starts with…». The index is built from the sections
+// themselves, so it never goes stale.
 export function LegalPage({
+  doc,
   titulo,
   entradilla,
   actualizado,
   children,
 }: {
+  doc: Exclude<LegalDoc, "creditos">;
   titulo: string;
   entradilla: ReactNode;
   actualizado: string;
   children: ReactNode;
 }) {
+  const points: LegalPoint[] = Children.toArray(children)
+    .filter((child) => isValidElement<LegalSectionProps>(child) && child.type === LegalSection)
+    .map((child) => {
+      const { numero, titulo: t } = (child as ReactElement<LegalSectionProps>).props;
+      return { numero, titulo: t };
+    });
+  const label = doc === "aviso" ? "Índice del aviso legal" : "Índice de la política de privacidad";
+
   return (
-    <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">
-      <h1 className="font-display text-3xl font-bold uppercase tracking-tight text-foreground sm:text-4xl">
-        {titulo}
-      </h1>
-      <p className="mt-4 text-sm leading-6 text-muted-foreground">{entradilla}</p>
-      <p className="mt-2 font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground/80">
-        Última actualización: {actualizado}
-      </p>
-
-      <div className="mt-10 flex flex-col gap-8">{children}</div>
-
-      <p className="mt-12 border-t border-border pt-6 text-xs leading-5 text-muted-foreground">
-        ¿Dudas sobre este texto? Escribe desde{" "}
-        <Link href="/contacto" className="text-primary underline-offset-2 hover:underline">
-          /contacto
-        </Link>{" "}
-        o a{" "}
-        <a
-          href={`mailto:${CONTACTO_EMAIL}`}
-          className="text-primary underline-offset-2 hover:underline"
-        >
-          {CONTACTO_EMAIL}
-        </a>
-        . Ver también el{" "}
-        <Link href="/aviso-legal" className="text-primary underline-offset-2 hover:underline">
-          aviso legal
-        </Link>
-        , la{" "}
-        <Link href="/privacidad" className="text-primary underline-offset-2 hover:underline">
-          política de privacidad
-        </Link>{" "}
-        y los{" "}
-        <Link href="/creditos" className="text-primary underline-offset-2 hover:underline">
-          créditos de imágenes
-        </Link>
-        .
-      </p>
-    </div>
+    <LegalShell
+      doc={doc}
+      titulo={titulo}
+      entradilla={entradilla}
+      meta={
+        <>
+          <Plate variant="line">Última actualización: {actualizado}</Plate>
+          <Plate variant="line">{points.length} puntos</Plate>
+        </>
+      }
+    >
+      <section className="band lg" aria-label={`Texto completo: ${titulo}`}>
+        <div className="wrap lg__g">
+          <LegalIndex points={points} label={label} />
+          <div className="prose">{children}</div>
+        </div>
+      </section>
+    </LegalShell>
   );
 }
 
-export function LegalSection({
-  numero,
-  titulo,
-  children,
-}: {
-  numero: number;
-  titulo: string;
-  children: ReactNode;
-}) {
+export function LegalSection({ numero, titulo, children }: LegalSectionProps) {
   return (
-    <section>
-      <h2 className="font-display text-lg font-semibold uppercase tracking-wide text-foreground">
-        <span className="mr-2 text-primary">{numero}.</span>
+    <section className="sec" id={`punto-${numero}`} aria-labelledby={`punto-${numero}-h`}>
+      <h2 className="sec__h" id={`punto-${numero}-h`}>
+        <span className="sec__n">{numero}</span>
         {titulo}
       </h2>
-      <div className="mt-3 flex flex-col gap-3 text-sm leading-6 text-muted-foreground">
-        {children}
-      </div>
+      {children}
     </section>
   );
 }
