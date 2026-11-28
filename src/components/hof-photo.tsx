@@ -13,11 +13,14 @@ import {
 } from "@/lib/hall-of-fame-display";
 import { cn } from "@/lib/utils";
 
-// A Hall of Fame photo: in relief ("cut": a cut-out photo standing on a gold
-// back-light) or in the gold frame ("framed": a photo with a background, the
-// silhouette). Which one is decided upstream (lib/hall-of-fame-display.ts
-// photoMode) from what mma-ingesta measured; here only one thing can change
-// it: a photo that fails to load falls to the silhouette, framed.
+// A Hall of Fame photo in its square frame (remodelación s22: the same frame,
+// black and white, for every face of the wall). The mode still says what the
+// photo is ("cut": a measured cut-out; "framed": a photo with a background or
+// the silhouette), decided upstream (lib/hall-of-fame-display.ts photoMode)
+// from what mma-ingesta measured; only a "framed" 16:9 portrait carries the
+// face zoom. Here only one thing can change it: a photo that fails to load
+// falls to the silhouette, framed. The root is a <span>: it sits inside the
+// wall's buttons.
 //
 // Salón HD (18-oct-2026): a ufc.com photo with a bigger original behind it is
 // painted with a srcset (lib/hall-of-fame-display.ts hofPhotoHd), so a retina
@@ -27,12 +30,11 @@ import { cn } from "@/lib/utils";
 // the HD never touches the mode nor the framing: both come from the STORED
 // URL (photo_cutout is keyed by it), and the style below is the same.
 //
-// Not FighterHeadshot: that one forces a square with object-cover, and the
-// relief needs object-contain at the bottom of a wide box. The HD <img> and
-// its failure detection ARE shared with it (components/hd-img.tsx).
+// Not FighterHeadshot: the portraits need their face point and zoom, and the
+// modal shows them whole in 16:9. The HD <img> and its failure detection ARE
+// shared with it (components/hd-img.tsx).
 //
-// The look lives in app/salon-de-la-fama/salon.css (.hof-photo…), validated in
-// the 17-oct mockup.
+// The look lives in app/salon-de-la-fama/salon.css (.hof-photo…).
 
 export type { HofPhotoVariant };
 
@@ -95,7 +97,7 @@ export function HofPhoto({
   const failHd = () => setHdFailedFor(photo.src);
 
   return (
-    <div
+    <span
       className={cn(
         "hof-photo",
         `hof-photo--${photo.mode}`,
@@ -133,7 +135,7 @@ export function HofPhoto({
           className="hof-photo__silhouette"
         />
       )}
-    </div>
+    </span>
   );
 }
 

@@ -2,9 +2,23 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Trophy } from "lucide-react";
-import { useCallback, useId, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 
+import { ArrowIcon } from "@/components/broadcast/arrow-icon";
+import { JaulaBand } from "@/components/broadcast/jaula-band";
+import { Plate } from "@/components/broadcast/plate";
+import { Rotulo } from "@/components/broadcast/rotulo";
+import { Titular } from "@/components/broadcast/titular";
 import { CountryFlag } from "@/components/country-flag";
 import { HallOfFameInducteeModal } from "@/components/hall-of-fame-inductee-modal";
 import { HofPhoto, useHofPhoto } from "@/components/hof-photo";
@@ -12,214 +26,145 @@ import {
   WING_LABEL,
   buildCutoutIndex,
   cornerLabels,
+  joinNames,
   latestClass,
-  orderByClass,
   personPhotoUrl,
   photoMode,
-  resolveHofPhotoUrl,
+  splitName,
+  wallOf,
 } from "@/lib/hall-of-fame-display";
-import { cn } from "@/lib/utils";
 import type { HallOfFameData, HofInductee, HofWing } from "@/lib/queries/hall-of-fame";
 
-const WINGS: { key: HofWing; label: string; blurb: string }[] = [
+// Salón de la Fama in the Retransmisión design (s22, final/salon-de-la-fama.html):
+//   1. The homage (cage band): the page h1 and its headline (written by the
+//      server page, passed as `header`) and the newest class, once.
+//   2. The wall: the three wings of people in tabs (?wing=), each a grid of
+//      faces in the same square frame, black and white, newest class first.
+//      The newest class is NOT repeated: its year is one «… están arriba» line.
+//   3. The Fight Wing: its OWN cage band under the wall (#combate), posters
+//      over the cage. «Ala de Combate ↓» next to the tabs leads to it, and the
+//      old ?wing=fight link still works: it brings the band into view.
+//   4. The sheet (modal) for those with no profile: contributors and fights.
+// The look lives in app/salon-de-la-fama/salon.css; data-hof-card,
+// data-hof-fight and data-hof-latest-class are what e2e/salon*.spec.ts read.
+
+type PeopleWing = Exclude<HofWing, "fight">;
+
+const WINGS: { key: PeopleWing; label: string; blurb: string }[] = [
   { key: "modern", label: WING_LABEL.modern, blurb: "Debut desde el 17 nov 2000" },
   { key: "pioneer", label: WING_LABEL.pioneer, blurb: "Debut antes del 17 nov 2000" },
   { key: "contributor", label: WING_LABEL.contributor, blurb: "Aportaciones fuera del octágono" },
-  { key: "fight", label: WING_LABEL.fight, blurb: "Peleas históricas" },
 ];
 
-type CardSize = "default" | "feature";
-
-function YearLine({ year }: { year: number | null }) {
+function DownIcon() {
   return (
-    <p className="mt-1 flex items-center justify-center gap-1.5 font-mono text-xs text-muted-foreground">
-      <Trophy className="size-3 text-amber-600 dark:text-amber-400" aria-hidden />
-      {year ? `Clase de ${year}` : "Salón de la Fama"}
-    </p>
+    <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M12 5v14M5.5 12.5 12 19l6.5-6.5" />
+    </svg>
   );
 }
 
-function WingTag({ wing }: { wing: HofWing }) {
+type Cutouts = ReadonlyMap<string, boolean>;
+
+function UpIcon() {
   return (
-    // amber-800 in light: amber-700 at 10 px sat right at the 4.5:1 line over
-    // the card's gold tint (QA, 18-oct). One line always: tighter tracking on
-    // a phone, where «ALA CONTRIBUIDORA» used to break in two.
-    <span className="mb-1 inline-block whitespace-nowrap rounded-full border border-amber-500/40 px-2 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.06em] text-amber-800 sm:tracking-[0.14em] dark:text-amber-400">
-      {WING_LABEL[wing]}
-    </span>
+    <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
+    </svg>
   );
 }
 
-function PersonCard({
-  inductee,
-  cutouts,
-  size = "default",
-  onSelect,
-}: {
-  inductee: HofInductee;
-  cutouts: ReadonlyMap<string, boolean>;
-  size?: CardSize;
-  onSelect: () => void;
-}) {
+function cardData(inductee: HofInductee) {
+  return {
+    "data-hof-year": inductee.inducteeYear ?? undefined,
+    "data-hof-wing": inductee.wing,
+  };
+}
+
+// ── The newest class (homage) ──────────────────────────────────────────────
+
+function ClassMember({ inductee, cutouts, onSelect }: { inductee: HofInductee; cutouts: Cutouts; onSelect: () => void }) {
   const url = personPhotoUrl(inductee);
   const photo = useHofPhoto(url, photoMode(url, cutouts));
-  const feature = size === "feature";
-
+  const [given, surname] = splitName(inductee.displayName);
+  const opens = !inductee.fighterId && (inductee.photoUrl || inductee.bio);
   const inner = (
     <>
-      <div className="hof-card__stage">
-        <HofPhoto
-          name={inductee.displayName}
-          photo={photo}
-          focus={inductee.photoFocus}
-          variant={feature ? "feature" : "card"}
-          priority={feature}
-        />
-      </div>
-      <div className="hof-card__info min-w-0">
-        {feature ? <WingTag wing={inductee.wing} /> : null}
-        <p
-          className={cn(
-            "flex items-center justify-center gap-1.5 font-display font-bold uppercase leading-tight tracking-tight text-foreground",
-            feature ? "text-base sm:text-lg" : "text-base",
-          )}
-        >
-          {inductee.nationality ? <CountryFlag nationality={inductee.nationality} /> : null}
-          {/* Two lines before an ellipsis: «DOMINICK C…» said nothing. */}
-          <span data-hof-name className="line-clamp-2 min-w-0 break-words">{inductee.displayName}</span>
-        </p>
-        <YearLine year={inductee.inducteeYear} />
-      </div>
+      <HofPhoto name={inductee.displayName} photo={photo} focus={inductee.photoFocus} variant="feature" priority />
+      <span className="ins__w">
+        {inductee.nationality ? <CountryFlag nationality={inductee.nationality} className="flag" /> : null}
+        {WING_LABEL[inductee.wing]}
+      </span>
+      <span className="ins__n" data-hof-name>
+        {given ? <span>{given}</span> : null}
+        <span>{surname}</span>
+      </span>
+      {inductee.subtitle ? <span className="ins__d">{inductee.subtitle}</span> : null}
+      {inductee.fighterId || opens ? (
+        <span className="ins__go">
+          {inductee.fighterId ? "Ver su ficha" : "Leer su historia"} <ArrowIcon />
+        </span>
+      ) : null}
     </>
   );
-
-  const cardClass = cn("hof-card", feature && "hof-card--feature");
-  const common = { "data-photo": photo.mode, "data-hof-card": inductee.displayName };
-
-  // Modern/Pioneer: enlazan a la ficha del luchador (comportamiento existente).
+  const common = { "data-photo": photo.mode, "data-hof-card": inductee.displayName, ...cardData(inductee) };
   if (inductee.fighterId) {
     return (
-      <Link href={`/fighters/${inductee.fighterId}`} className={cardClass} {...common}>
+      <Link href={`/fighters/${inductee.fighterId}`} className="ins" {...common}>
         {inner}
       </Link>
     );
   }
-  // Contributor (sin ficha): se expande en un modal con foto + bio. Solo si hay
-  // algo que mostrar, para no abrir un modal vacío antes de que el seed lo pueble.
-  if (inductee.photoUrl || inductee.bio) {
+  if (opens) {
     return (
-      <button type="button" onClick={onSelect} aria-haspopup="dialog" className={cardClass} {...common}>
+      <button type="button" className="ins" aria-haspopup="dialog" onClick={onSelect} {...common}>
         {inner}
       </button>
     );
   }
   return (
-    <div className={cardClass} {...common}>
+    <div className="ins" {...common}>
       {inner}
     </div>
   );
 }
 
-// Una esquina del cartel (sin enlace): la tarjeta entera abre el modal y los
-// enlaces a las fichas viven dentro del modal (evita interactivos anidados).
-function Corner({
-  side,
-  name,
-  label,
-  headshot,
-  cutouts,
-}: {
-  side: "a" | "b";
-  // fighters.name: the key for the photo (local headshots go by it).
-  name: string | null;
-  // What the poster says: the fight title's spelling when it is the same
-  // person (cornerLabels), so «Jędrzejczyk» keeps its accents.
-  label: string | null;
-  headshot: string | null;
-  cutouts: ReadonlyMap<string, boolean>;
-}) {
-  const url = resolveHofPhotoUrl(name, headshot);
-  const photo = useHofPhoto(url, photoMode(url, cutouts));
-  return (
-    <div className={`hof-fight__corner hof-fight__corner--${side}`} data-corner={side} data-photo={photo.mode}>
-      <HofPhoto name={label ?? name ?? "?"} photo={photo} variant="corner" />
-      <span className="hof-fight__name">{label ?? "—"}</span>
-    </div>
-  );
-}
-
-function FightCard({
-  inductee,
-  cutouts,
-  size = "default",
-  onSelect,
-}: {
-  inductee: HofInductee;
-  cutouts: ReadonlyMap<string, boolean>;
-  size?: CardSize;
-  onSelect: () => void;
-}) {
-  const feature = size === "feature";
+function FightStrip({ inductee, onSelect }: { inductee: HofInductee; onSelect: () => void }) {
   const labels = cornerLabels(inductee);
+  const [givenA, surnameA] = splitName(labels.a ?? "—");
+  const [givenB, surnameB] = splitName(labels.b ?? "—");
   return (
     <button
       type="button"
-      onClick={onSelect}
+      className="strip"
       aria-haspopup="dialog"
+      onClick={onSelect}
+      aria-label={`${labels.a ?? "—"} contra ${labels.b ?? "—"}${inductee.subtitle ? `, ${inductee.subtitle}` : ""}. Ala de Combate, clase de ${inductee.inducteeYear}`}
       data-hof-fight={inductee.displayName}
-      className={cn("hof-fight", feature && "hof-fight--feature")}
+      {...cardData(inductee)}
     >
-      <div className="hof-fight__stage">
-        <Corner side="a" name={inductee.cornerAName} label={labels.a} headshot={inductee.cornerAHeadshot} cutouts={cutouts} />
-        <span className="hof-fight__vs" aria-hidden>
-          VS
+      <span className="strip__a" data-corner="a">
+        {givenA ? <small>{givenA}</small> : null}
+        {surnameA}
+      </span>
+      <span className="strip__vs" aria-hidden="true">
+        vs
+      </span>
+      <span className="strip__b" data-corner="b">
+        {givenB ? <small>{givenB}</small> : null}
+        {surnameB}
+      </span>
+      <span className="strip__m">
+        <span className="ins__w">{WING_LABEL.fight}</span>
+        {inductee.subtitle ? <span className="ins__d">{inductee.subtitle}</span> : null}
+        <span className="ins__go">
+          Leer y ver la pelea <ArrowIcon />
         </span>
-        <Corner side="b" name={inductee.cornerBName} label={labels.b} headshot={inductee.cornerBHeadshot} cutouts={cutouts} />
-      </div>
-      <div className="hof-fight__info">
-        {feature ? <WingTag wing="fight" /> : null}
-        <p
-          className={cn(
-            "font-display font-bold uppercase leading-tight tracking-tight text-foreground",
-            feature ? "text-base" : "text-sm",
-          )}
-        >
-          {inductee.displayName}
-        </p>
-        <p className="mt-1 font-mono text-xs text-muted-foreground">
-          {inductee.subtitle ? `${inductee.subtitle} · ` : ""}Clase de {inductee.inducteeYear}
-        </p>
-      </div>
+      </span>
     </button>
   );
 }
 
-function Card({
-  inductee,
-  cutouts,
-  size,
-  onSelect,
-}: {
-  inductee: HofInductee;
-  cutouts: ReadonlyMap<string, boolean>;
-  size?: CardSize;
-  onSelect: (inductee: HofInductee) => void;
-}) {
-  return inductee.wing === "fight" ? (
-    <FightCard inductee={inductee} cutouts={cutouts} size={size} onSelect={() => onSelect(inductee)} />
-  ) : (
-    <PersonCard inductee={inductee} cutouts={cutouts} size={size} onSelect={() => onSelect(inductee)} />
-  );
-}
-
-// La última promoción, destacada ENCIMA de las pestañas (decisión del dueño,
-// 18-oct): sus tarjetas más grandes, con la etiqueta de su ala. La pelea ocupa
-// dos columnas; si las personas llenan sus filas de 4, va centrada debajo.
-//
-// Que sean MÁS grandes de verdad (QA, 18-oct): con el relleno del bloque, a
-// 360/390 y a 1024 salían más pequeñas que las de la pestaña. En el móvil el
-// bloque va a sangre (sin bordes laterales, relleno de 12 px) y a 1024 tiene 3
-// columnas; las 4 esperan a xl, donde la pestaña tiene 5.
 function LatestClassBlock({
   year,
   items,
@@ -228,146 +173,370 @@ function LatestClassBlock({
 }: {
   year: number;
   items: HofInductee[];
-  cutouts: ReadonlyMap<string, boolean>;
+  cutouts: Cutouts;
   onSelect: (inductee: HofInductee) => void;
 }) {
-  const headingId = useId();
-  const people = items.filter((i) => i.wing !== "fight").length;
+  const people = items.filter((i) => i.wing !== "fight");
+  const fights = items.filter((i) => i.wing === "fight");
   return (
-    <section
-      aria-labelledby={headingId}
-      data-hof-latest-class={year}
-      className="-mx-4 mb-10 border-y border-amber-500/30 bg-[linear-gradient(180deg,color-mix(in_oklch,#d4a017_9%,var(--card)),transparent_70%)] px-3 py-5 sm:mx-0 sm:rounded-xl sm:border-x sm:p-6"
-    >
-      <div className="px-1 sm:px-0">
-        <p className="font-mono text-xs uppercase tracking-[0.16em] text-amber-700 dark:text-amber-400">
-          La promoción más reciente
-        </p>
-        <h2 id={headingId} className="mt-1 font-display text-2xl font-extrabold uppercase tracking-tight text-foreground sm:text-3xl">
-          Clase de {year}
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {items.length === 1 ? "1 nuevo miembro" : `${items.length} nuevos miembros`} del Salón de la Fama.
-        </p>
-      </div>
-      <ul className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-        {items.map((inductee) => (
-          <li
-            key={`${inductee.wing}-${inductee.displayName}`}
-            className={cn(
-              "min-w-0",
-              inductee.wing === "fight" ? "col-span-2" : "col-span-1",
-              inductee.wing === "fight" && people % 4 === 0 && "xl:col-start-2",
-            )}
-          >
-            <Card inductee={inductee} cutouts={cutouts} size="feature" onSelect={onSelect} />
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className="clase lh__ctl" id="clase" data-hof-latest-class={year}>
+      <h2 className="clase__h">Clase de {year}</h2>
+      {people.length ? (
+        <ul className="clase__l">
+          {people.map((inductee, i) => (
+            <li key={`${inductee.wing}-${inductee.displayName}`} style={{ "--i": i } as CSSProperties}>
+              <ClassMember inductee={inductee} cutouts={cutouts} onSelect={() => onSelect(inductee)} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {fights.map((inductee) => (
+        <div
+          key={inductee.displayName}
+          className="clase__f"
+          style={{ "--i": people.length } as CSSProperties}
+        >
+          <FightStrip inductee={inductee} onSelect={() => onSelect(inductee)} />
+        </div>
+      ))}
+    </div>
   );
 }
 
-export function HallOfFameTabs({ data }: { data: HallOfFameData }) {
+// ── The wall ───────────────────────────────────────────────────────────────
+
+function WallTile({ inductee, cutouts, onSelect }: { inductee: HofInductee; cutouts: Cutouts; onSelect: () => void }) {
+  const url = personPhotoUrl(inductee);
+  const photo = useHofPhoto(url, photoMode(url, cutouts));
+  const contributor = inductee.wing === "contributor";
+  const inner = (
+    <>
+      <HofPhoto name={inductee.displayName} photo={photo} focus={inductee.photoFocus} variant="card" />
+      <span className="pt__n">
+        {inductee.nationality ? <CountryFlag nationality={inductee.nationality} className="flag" /> : null}
+        <b data-hof-name>{inductee.displayName}</b>
+      </span>
+      <small className="pt__c">
+        {contributor && inductee.subtitle ? `${inductee.subtitle} · ` : ""}
+        {inductee.inducteeYear ? (
+          <>
+            Clase de <b>{inductee.inducteeYear}</b>
+          </>
+        ) : (
+          "Salón de la Fama"
+        )}
+      </small>
+    </>
+  );
+  const common = { "data-photo": photo.mode, "data-hof-card": inductee.displayName, ...cardData(inductee) };
+  // Modern/Pioneer: to the fighter's profile.
+  if (inductee.fighterId) {
+    return (
+      <Link href={`/fighters/${inductee.fighterId}`} className="pt" {...common}>
+        {inner}
+      </Link>
+    );
+  }
+  // No profile (contributors): the sheet, only if there is something to show.
+  if (inductee.photoUrl || inductee.bio) {
+    return (
+      <button type="button" className="pt" aria-haspopup="dialog" onClick={onSelect} {...common}>
+        {inner}
+      </button>
+    );
+  }
+  return (
+    <div className="pt" {...common}>
+      {inner}
+    </div>
+  );
+}
+
+// A Fight Wing poster: the two names over the cage, the class on a gold plate.
+// No faces: they live in the sheet, with the links to both profiles.
+function Poster({ inductee, onSelect }: { inductee: HofInductee; onSelect: () => void }) {
+  const labels = cornerLabels(inductee);
+  const corner = (side: "a" | "b", label: string | null) => {
+    const [given, surname] = splitName(label ?? "—");
+    return (
+      <span className="cartel__n" data-corner={side}>
+        {given ? <small>{given}</small> : null}
+        {surname}
+      </span>
+    );
+  };
+  return (
+    <button
+      type="button"
+      className="cartel air"
+      aria-haspopup="dialog"
+      onClick={onSelect}
+      aria-label={`${labels.a ?? "—"} contra ${labels.b ?? "—"}${inductee.subtitle ? `, ${inductee.subtitle}` : ""}. Clase de ${inductee.inducteeYear}`}
+      data-hof-fight={inductee.displayName}
+      {...cardData(inductee)}
+    >
+      <span className="cartel__fr" aria-hidden="true" />
+      <span className="cartel__top">
+        <Plate variant="gold">{inductee.inducteeYear ? `Clase de ${inductee.inducteeYear}` : "Salón de la Fama"}</Plate>
+      </span>
+      <span className="cartel__ns">
+        {corner("a", labels.a)}
+        <span className="cartel__vs" aria-hidden="true">
+          vs
+        </span>
+        {corner("b", labels.b)}
+      </span>
+      <span className="cartel__ev">
+        {inductee.subtitle ? <b>{inductee.subtitle}</b> : null}
+        Leer y ver la pelea
+      </span>
+    </button>
+  );
+}
+
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+/** The headline over each wing, written from its data. */
+function wingHeadline(wing: PeopleWing, items: HofInductee[], latestYear: number | null): { headline: ReactNode; lede: string } {
+  const blurb = WINGS.find((w) => w.key === wing)?.blurb ?? "";
+  const n = items.length;
+  if (n === 0) return { headline: "Aún no hay nadie en esta ala", lede: `${blurb}.` };
+  const years = items.map((i) => i.inducteeYear).filter((y): y is number => y != null);
+  const first = years.length ? Math.min(...years) : null;
+  if (wing === "modern") {
+    const opener = items.filter((i) => i.inducteeYear === first).sort((a, b) => a.sortOrder - b.sortOrder)[0];
+    return {
+      headline: (
+        <>
+          {opener && first ? `De ${opener.displayName} en ${first}` : "Desde el principio"}
+          {latestYear ? ` a la clase de ${latestYear}` : ""}: <b>{n}</b> {plural(n, "nombre", "nombres")}
+        </>
+      ),
+      lede: `${blurb}.`,
+    };
+  }
+  if (wing === "pioneer") {
+    const openers = items.filter((i) => i.inducteeYear === first).sort((a, b) => a.sortOrder - b.sortOrder);
+    return {
+      headline: (
+        <>
+          {joinNames(openers.map((i) => i.displayName))} {plural(openers.length, "abrió", "abrieron")} el Salón en{" "}
+          <b>{first}</b>
+        </>
+      ),
+      lede: `${blurb}. ${n} ${plural(n, "nombre", "nombres")}.`,
+    };
+  }
+  return {
+    headline: (
+      <>
+        <b>{n}</b> {plural(n, "hizo", "hicieron")} la UFC sin pelear en ella
+      </>
+    ),
+    lede: `${blurb}. Toca un nombre para leer su historia.`,
+  };
+}
+
+const FOOT: Record<PeopleWing, string> = {
+  modern: "Cada nombre abre su ficha de luchador.",
+  pioneer: "Cada nombre abre su ficha de luchador.",
+  contributor: "No tienen ficha de luchador: su historia se abre aquí mismo.",
+};
+
+/** «entre Zhang Weili y Joanna Jędrzejczyk (UFC 248)»: from the corners, not
+ *  the stored name, which may carry a «II» or a «I» of a trilogy. */
+function fightBetween(fight: HofInductee): string {
+  const { a, b } = cornerLabels(fight);
+  return `entre ${a ?? "—"} y ${b ?? "—"}${fight.subtitle ? ` (${fight.subtitle})` : ""}`;
+}
+
+/** The Fight Wing band: its rótulo line, headline and lede, from the data. */
+function fightBandText(fights: HofInductee[], above: HofInductee[], latestYear: number | null) {
+  const n = fights.length;
+  const years = fights.map((i) => i.inducteeYear).filter((y): y is number => y != null);
+  const first = years.length ? Math.min(...years) : null;
+  const last = years.length ? Math.max(...years) : null;
+  const meta = (
+    <>
+      <b>
+        {n} {plural(n, "pelea", "peleas")}
+      </b>
+      {first ? ` · desde ${first}` : ""}
+    </>
+  );
+  const headline = (
+    <>
+      <b>{n}</b> {plural(n, "pelea", "peleas")} en el Salón
+      {first && last && first !== last ? `, de la clase de ${first} a la de ${last}` : ""}
+    </>
+  );
+  const others = n - above.length;
+  const lede =
+    above.length && latestYear
+      ? `${plural(above.length, "La pelea", "Las peleas")} ${joinNames(above.map(fightBetween))} ${plural(above.length, "entra", "entran")} en la clase de ${latestYear}: ${plural(above.length, "su cartel está", "sus carteles están")} arriba.${others > 0 ? ` ${plural(others, "Esta es la otra", `Estas son las otras ${others}`)}.` : ""}`
+      : "Peleas históricas, de la clase más nueva a la más antigua.";
+  return { meta, headline, lede };
+}
+
+export function HallOfFameTabs({ data, header }: { data: HallOfFameData; header: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const baseId = useId();
-  // Inductee abierto en el modal (Contributor/Fight). null = cerrado.
+  const tabRefs = useRef<Partial<Record<PeopleWing, HTMLButtonElement | null>>>({});
+  // The open sheet (Contributor/Fight). null = closed.
   const [selected, setSelected] = useState<HofInductee | null>(null);
-  // El ala activa se DERIVA de la URL (?wing=), no de estado local, para que el
-  // botón "atrás" del navegador (tras abrir el perfil de un luchador) devuelva al
-  // ala correcta en vez de resetear siempre a "modern".
+  // The active wing is DERIVED from the URL (?wing=), not local state, so the
+  // browser's back button (after opening a fighter's profile) returns to it.
+  // ?wing=fight is no tab any more: the wall shows the Modern Wing and the
+  // Fight Wing band is brought into view (the effect below).
   const wingParam = searchParams.get("wing");
-  const active: HofWing = WINGS.some((w) => w.key === wingParam)
-    ? (wingParam as HofWing)
-    : "modern";
+  const active: PeopleWing = WINGS.some((w) => w.key === wingParam) ? (wingParam as PeopleWing) : "modern";
+  const toFightBand = wingParam === "fight";
+  useEffect(() => {
+    if (toFightBand) document.getElementById("combate")?.scrollIntoView({ block: "start" });
+  }, [toFightBand]);
 
   const cutouts = useMemo(() => buildCutoutIndex(data), [data]);
   const latest = useMemo(() => latestClass(data), [data]);
+  const latestYear = latest?.year ?? null;
 
-  function selectWing(wing: HofWing) {
+  function selectWing(wing: PeopleWing) {
     const next = new URLSearchParams(searchParams.toString());
     if (wing === "modern") next.delete("wing");
     else next.set("wing", wing);
     const qs = next.toString();
-    router.replace(`${pathname ?? "/salon-de-la-fama"}${qs ? `?${qs}` : ""}`, {
-      scroll: false,
-    });
+    router.replace(`${pathname ?? "/salon-de-la-fama"}${qs ? `?${qs}` : ""}`, { scroll: false });
   }
 
-  // De la promoción más nueva a la más vieja (decisión del dueño, 18-oct).
-  const items = useMemo(() => orderByClass(data[active]), [data, active]);
-  const activeWing = WINGS.find((w) => w.key === active);
+  // Arrow keys move along the tabs and select (WAI-ARIA tabs, automatic).
+  function onTabKey(e: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    const to = e.key === "Home" ? 0 : e.key === "End" ? WINGS.length - 1 : (index + step + WINGS.length) % WINGS.length;
+    if (!step && e.key !== "Home" && e.key !== "End") return;
+    e.preventDefault();
+    const wing = WINGS[to].key;
+    tabRefs.current[wing]?.focus();
+    selectWing(wing);
+  }
+
+  const { above, rest } = useMemo(() => wallOf(data[active], latestYear), [data, active, latestYear]);
+  const { headline, lede } = wingHeadline(active, data[active], latestYear);
+  const fightWall = useMemo(() => wallOf(data.fight, latestYear), [data, latestYear]);
+  const fightText = fightBandText(data.fight, fightWall.above, latestYear);
   const tabId = (wing: HofWing) => `${baseId}-tab-${wing}`;
   const panelId = `${baseId}-panel`;
+  const wallTitleId = `${baseId}-alas`;
+  const fightTitleId = `${baseId}-combate`;
+  const upNames = above.map((i) => splitName(i.displayName)[1]);
 
-  // Estable: el modal reengancha Escape, el scroll y el foco cuando cambia.
+  // Stable: the sheet re-binds Escape, the scroll and the focus when it changes.
   const closeModal = useCallback(() => setSelected(null), []);
 
   return (
-    <div>
-      {latest ? (
-        <LatestClassBlock year={latest.year} items={latest.items} cutouts={cutouts} onSelect={setSelected} />
+    <>
+      <JaulaBand className="lh hof" labelledBy="h1">
+        {header}
+        {latest ? (
+          <LatestClassBlock year={latest.year} items={latest.items} cutouts={cutouts} onSelect={setSelected} />
+        ) : null}
+      </JaulaBand>
+
+      <section className="band hof-wall" aria-labelledby={wallTitleId}>
+        <div className="wrap">
+          <Rotulo title="Las alas" id={wallTitleId} meta="Por año de entrada, de la más nueva a la más antigua" />
+          <div className="alas">
+            <div role="tablist" aria-label="Alas del Salón de la Fama" className="alas__tl">
+              {WINGS.map((wing, index) => {
+                const isActive = wing.key === active;
+                return (
+                  <button
+                    key={wing.key}
+                    ref={(el) => {
+                      tabRefs.current[wing.key] = el;
+                    }}
+                    id={tabId(wing.key)}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-controls={panelId}
+                    tabIndex={isActive ? 0 : -1}
+                    onClick={() => selectWing(wing.key)}
+                    onKeyDown={(e) => onTabKey(e, index)}
+                  >
+                    {/* The space keeps the count a word of its own in the
+                        accessible name: «Ala Pionera 22», not «Ala Pionera22». */}
+                    {wing.label} <span>{data[wing.key].length}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {data.fight.length ? (
+              <a className="alas__a" href="#combate">
+                {WING_LABEL.fight} <span>{data.fight.length}</span>
+                <DownIcon />
+              </a>
+            ) : null}
+          </div>
+
+          <div id={panelId} role="tabpanel" aria-labelledby={tabId(active)} className="hof-panel">
+            <Titular secondary lede={lede}>
+              {headline}
+            </Titular>
+
+            {above.length && latestYear ? (
+              <p className="hof-up">
+                <a className="nm" href="#clase">
+                  <b>
+                    <em>{joinNames(upNames)}</em>: {above.length === 1 ? "está" : "están"} arriba, en la clase de{" "}
+                    {latestYear}
+                  </b>
+                  <UpIcon />
+                </a>
+              </p>
+            ) : null}
+
+            <ol className="muro">
+              {rest.map((inductee) => (
+                <li key={`${inductee.wing}-${inductee.displayName}`}>
+                  <WallTile inductee={inductee} cutouts={cutouts} onSelect={() => setSelected(inductee)} />
+                </li>
+              ))}
+            </ol>
+            <p className="muro__foot">{FOOT[active]}</p>
+          </div>
+        </div>
+      </section>
+
+      {data.fight.length ? (
+        <JaulaBand className="hof-comb" id="combate" labelledBy={fightTitleId}>
+          <Rotulo title={WING_LABEL.fight} id={fightTitleId} meta={fightText.meta} />
+          <Titular secondary lede={fightText.lede}>
+            {fightText.headline}
+          </Titular>
+          <ul className="carteles">
+            {fightWall.rest.map((inductee) => (
+              <li key={inductee.displayName}>
+                <Poster inductee={inductee} onSelect={() => setSelected(inductee)} />
+              </li>
+            ))}
+          </ul>
+          <p className="comb__foot">
+            <span>Toca un cartel para leer la pelea y verla: el vídeo completo y las fichas de las dos esquinas.</span>
+            {latestYear ? (
+              <a className="btn btn--line" href="#clase">
+                Ver la clase de {latestYear}
+                <UpIcon />
+              </a>
+            ) : null}
+          </p>
+        </JaulaBand>
       ) : null}
 
-      <div role="tablist" aria-label="Alas del Salón de la Fama" className="flex flex-wrap gap-2">
-        {WINGS.map((wing) => {
-          const isActive = wing.key === active;
-          return (
-            <button
-              key={wing.key}
-              id={tabId(wing.key)}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              aria-controls={panelId}
-              onClick={() => selectWing(wing.key)}
-              className={cn(
-                "rounded-full border px-4 py-2 font-display text-sm font-semibold uppercase tracking-wide transition-colors",
-                isActive
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground",
-              )}
-            >
-              {wing.label}
-              {/* Sin opacidad: con ella el contador no llegaba a 4,5:1 (axe, 18-oct). */}
-              <span className="ml-2 font-normal tabular">{data[wing.key].length}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div id={panelId} role="tabpanel" aria-labelledby={tabId(active)}>
-        {activeWing ? (
-          <p className="mt-4 font-mono text-xs uppercase tracking-[0.16em] text-muted-foreground">
-            {activeWing.blurb}
-          </p>
-        ) : null}
-
-        <div
-          className={cn(
-            "mt-6 grid gap-4",
-            active === "fight"
-              ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
-              : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5",
-          )}
-        >
-          {items.map((inductee) => (
-            <Card
-              key={`${inductee.wing}-${inductee.displayName}`}
-              inductee={inductee}
-              cutouts={cutouts}
-              onSelect={setSelected}
-            />
-          ))}
-        </div>
-      </div>
-
       {selected ? (
-        // key: otra pelea es OTRO modal. Sin ella React reutilizaba el mismo
-        // (y su ClickToPlay, con el mismo id de turno): la pelea nueva heredaba
-        // el reproductor de la anterior y arrancaba sola, con sonido (QA, 18-oct).
+        // key: another fight is ANOTHER sheet. Without it React reused the same
+        // one (and its ClickToPlay, with the same turn id): the new fight
+        // inherited the old player and started by itself, with sound (QA, 18-oct).
         <HallOfFameInducteeModal
           key={`${selected.wing}-${selected.displayName}`}
           inductee={selected}
@@ -375,6 +544,6 @@ export function HallOfFameTabs({ data }: { data: HallOfFameData }) {
           onClose={closeModal}
         />
       ) : null}
-    </div>
+    </>
   );
 }

@@ -205,7 +205,7 @@ async function abrirSalon(pagina: Page, opciones: { esperarCarga?: boolean } = {
     waitUntil: opciones.esperarCarga === false ? "domcontentloaded" : "load",
   });
   await esperarHidratacion(pagina);
-  await expect(pagina.getByRole("tab")).toHaveCount(4);
+  await expect(pagina.getByRole("tab")).toHaveCount(3);
 }
 
 async function pestana(pagina: Page, nombre: RegExp) {
@@ -241,13 +241,9 @@ for (const motor of ["chromium", "webkit"] as const) {
         expect(cara.ancho, `[${motor}] ${cara.alt} a 3x: ancho del fichero`).toBeGreaterThanOrEqual(500);
       }
 
-      // El Ala de Combate: las esquinas del cartel, igual.
-      await pestana(retina, /Ala de Combate/);
-      const esquinas = (await fotos(retina, FOTOS_PANEL)).filter((f) => CARA.test(f.src));
-      expect(esquinas.length, `[${motor}] esquinas con cara event_results`).toBeGreaterThan(0);
-      for (const cara of esquinas) {
-        expect(cara.actual, `[${motor}] esquina ${cara.alt} a 3x`).toMatch(ORIGINAL);
-      }
+      // El Ala de Combate ya no pinta caras en sus carteles (remodelación s22:
+      // nombres sobre la jaula). Las de sus esquinas se miden en el modal, en
+      // el tercer test.
 
       // A 1x, la de 256 en el móvil, en una ventana de 600 (la franja de 528 a
       // 639 donde el sizes se pasaba de largo) y en escritorio.
@@ -346,18 +342,23 @@ for (const motor of ["chromium", "webkit"] as const) {
     test("en el modal de una pelea, las caras de las esquinas piden el original a 3x", async ({ abrir }) => {
       const retina = await abrir({ width: 390, height: 844, dpr: 3 });
       await abrirSalon(retina);
-      await pestana(retina, /Ala de Combate/);
-      const peleas = retina.locator("[role=tabpanel] [data-hof-fight]");
+      // El Ala de Combate ya no es pestaña (s22): su propia banda, #combate.
+      const peleas = retina.locator("section#combate [data-hof-fight]");
       const total = await peleas.count();
       let probadas = 0;
+      expect(total, `[${motor}] carteles en el Ala de Combate`).toBeGreaterThan(0);
+      // Los carteles no llevan caras (s22): se abre cada pelea hasta dar con
+      // una cuyas esquinas sean caras de ufc.com event_results.
       for (let i = 0; i < total && probadas === 0; i++) {
-        const tieneCara = await peleas
-          .nth(i)
-          .locator('img[src*="event_results_athlete_headshot"]')
-          .count();
-        if (!tieneCara) continue;
         await peleas.nth(i).click();
-        await expect(retina.getByRole("dialog")).toBeVisible();
+        const dialogo = retina.getByRole("dialog");
+        await expect(dialogo).toBeVisible();
+        const tieneCara = await dialogo.locator('img[src*="event_results_athlete_headshot"]').count();
+        if (!tieneCara) {
+          await retina.keyboard.press("Escape");
+          await expect(dialogo).toHaveCount(0);
+          continue;
+        }
         const caras = (await fotos(retina, '[role=dialog] img[alt^="Foto de "]')).filter((f) =>
           CARA.test(f.src),
         );
@@ -408,7 +409,7 @@ for (const motor of ["chromium", "webkit"] as const) {
       expect(pedidas.rotas.length, `[${motor}] se pidió (y falló) algún original antes de hidratar`).toBeGreaterThan(0);
       soltarJs.ya();
       await esperarHidratacion(rota);
-      await expect(rota.getByRole("tab")).toHaveCount(4);
+      await expect(rota.getByRole("tab")).toHaveCount(3);
       const clasesRota = await fotos(rota, FOTOS_CLASE);
       await pestana(rota, /Ala Moderna/);
       const modernaRota = await fotos(rota, FOTOS_PANEL);

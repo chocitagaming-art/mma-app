@@ -158,9 +158,10 @@ test("las pestañas del Salón cambian de ala y la URL las recuerda", async ({ p
   await page.goto("/salon-de-la-fama");
 
   // 🪤 SIN `exact`: el nombre accesible del tab incluye el contador de la
-  // insignia ("Ala Moderna19"), así que `exact: true` daría CERO nodos.
+  // insignia ("Ala Moderna 19"), así que `exact: true` daría CERO nodos. Tres
+  // pestañas: el Ala de Combate es su propia banda (s22, salon.spec.ts).
   const contribuidora = page.getByRole("tab", { name: "Ala Contribuidora" });
-  await expect(page.getByRole("tab")).toHaveCount(4);
+  await expect(page.getByRole("tab")).toHaveCount(3);
   await expect(page.getByRole("tab", { name: "Ala Moderna" })).toHaveAttribute(
     "aria-selected",
     "true",

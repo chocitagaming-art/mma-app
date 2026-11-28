@@ -5,14 +5,20 @@ import { expect, test as base, type Browser, type Locator, type Page } from "@pl
 
 import { esperarHidratacion, fakeYouTubeEmbeds } from "./helpers";
 
-// ── Salón de la Fama: tarjetas doradas, la última promoción y «Ver combate» ──
+// ── Salón de la Fama: el muro de caras, la clase del año y «Ver combate» ──
 //
-// Rediseño del 17-oct (R7 y R8), con las decisiones del dueño del 18-oct:
-//   · Relieve SOLO si la foto que se pinta es la que midió mma-ingesta y la
-//     medida dice recorte (tabla photo_cutout). Si no, marco dorado. Cada
-//     tarjeta lleva data-photo="cut|framed".
+// Remodelación «Retransmisión» (s22, final/salon-de-la-fama.html), sobre las
+// decisiones del dueño del 18-oct:
+//   · Un muro de caras: todas en el MISMO marco cuadrado y en blanco y negro
+//     (memorial). El relieve dorado del 17-oct se va, pero cada tarjeta sigue
+//     diciendo lo que midió mma-ingesta (data-photo="cut|framed", tabla
+//     photo_cutout): el encuadre sigue saliendo de la URL guardada.
 //   · Encima de las pestañas, la promoción más reciente («Clase de 2026»), y en
-//     cada pestaña de la más nueva a la más vieja.
+//     cada pestaña de la más nueva a la más vieja SIN repetirla: su año es una
+//     sola línea «… están arriba». Tres pestañas de personas; el Ala de
+//     Combate es su PROPIA banda de jaula, debajo del muro, en carteles
+//     (DESIGN.md, maqueta): «Ala de Combate ↓» lleva a ella y ?wing=fight,
+//     el enlace de siempre, la pone a la vista.
 //   · «Ver combate» dentro del modal: póster propio, NADA de Google hasta el
 //     clic, y el reproductor dentro del turnero (nunca dos a la vez).
 //
@@ -107,14 +113,21 @@ test.beforeEach(({}, testInfo) => {
 
 const panel = (page: Page) => page.getByRole("tabpanel");
 const clase = (page: Page) => page.locator("[data-hof-latest-class]");
+// La banda del Ala de Combate (section#combate), fuera de las pestañas.
+const combate = (page: Page) => page.locator("section#combate");
 const tarjeta = (raiz: Locator, nombre: string) => raiz.locator(`[data-hof-card="${nombre}"]`);
-const pelea = (raiz: Locator, nombre: RegExp) =>
-  raiz.locator("[data-hof-fight]").filter({ hasText: nombre });
+// Por su nombre completo (data-hof-fight): el cartel pinta los apellidos en
+// grande y el nombre de pila aparte, así que su texto ya no es «A vs. B».
+const pelea = (raiz: Locator, nombre: string) => raiz.locator(`[data-hof-fight*="${nombre}"]`);
+const HUGHES_TRIGG = "Hughes vs. Frank Trigg II";
+const COLEMAN_WILLIAMS = "Coleman vs. Pete Williams";
 
-/** Los años «Clase de N» de las tarjetas, en el orden en que se ven. */
+/** La promoción de cada tarjeta (data-hof-year), en el orden en que se ven. */
 async function anos(raiz: Locator): Promise<number[]> {
-  const textos = await raiz.locator("[data-hof-card], [data-hof-fight]").allInnerTexts();
-  return textos.map((t) => Number(t.match(/Clase de (\d{4})/)?.[1] ?? NaN));
+  const valores = await raiz
+    .locator("[data-hof-card], [data-hof-fight]")
+    .evaluateAll((els) => els.map((e) => e.getAttribute("data-hof-year")));
+  return valores.map((v) => Number(v ?? NaN));
 }
 
 function decreciente(lista: number[]): boolean {
@@ -124,15 +137,19 @@ function decreciente(lista: number[]): boolean {
 async function abrirSalon(page: Page, query = "") {
   await page.goto(`/salon-de-la-fama${query}`);
   await esperarHidratacion(page);
-  await expect(page.getByRole("tab")).toHaveCount(4);
+  await expect(page.getByRole("tab")).toHaveCount(3);
 }
 
 for (const motor of ["chromium", "webkit"] as const) {
   test.describe(`Salón de la Fama · ${motor}`, () => {
     test.use({ motor });
 
-    test("la última promoción va arriba y cada pestaña de la más nueva a la más vieja", async ({ pagina }) => {
+    test("la última promoción va arriba, NO se repite en las pestañas y cada una va de la más nueva a la más vieja", async ({ pagina }) => {
       await abrirSalon(pagina);
+
+      // Un solo h1 visible: el del homenaje.
+      await expect(pagina.locator("h1:visible")).toHaveCount(1);
+      await expect(pagina.locator("h1")).toHaveText("Salón de la Fama");
 
       // El bloque de la clase, encima de las pestañas.
       const bloque = clase(pagina);
@@ -146,28 +163,93 @@ for (const motor of ["chromium", "webkit"] as const) {
       const arribaPestanas = (await pagina.getByRole("tablist").boundingBox())!.y;
       expect(arribaBloque).toBeLessThan(arribaPestanas);
 
-      // Ninguna promoción de las pestañas es más nueva que la del bloque.
+      // En las pestañas, ninguna promoción tan nueva como la del bloque: la
+      // clase del año no se repite (antes se repetía entera, ajustes.md §2), y
+      // donde tiene gente queda UNA línea que remite arriba.
+      // Cada tarjeta y cada cartel DICE su promoción. 🪤 Sin distinguir
+      // mayúsculas: innerText sigue al text-transform, y la placa dorada del
+      // cartel sale «CLASE DE 2025».
+      const dicenSuClase = async (raiz: Locator, donde: string) => {
+        for (const texto of await raiz.locator("[data-hof-card], [data-hof-fight]").allInnerTexts()) {
+          expect(texto, donde).toMatch(/clase de \d{4}/i);
+        }
+      };
+      const deLaClase = (ala: string) =>
+        bloque
+          .locator("[data-hof-card], [data-hof-fight]")
+          .evaluateAll((els, nombre) => els.filter((e) => e.getAttribute("data-hof-wing") === nombre).length, ala);
+
       for (const [ala, consulta] of [
         ["Ala Moderna", ""],
         ["Ala Pionera", "?wing=pioneer"],
         ["Ala Contribuidora", "?wing=contributor"],
-        ["Ala de Combate", "?wing=fight"],
       ] as const) {
         await abrirSalon(pagina, consulta);
-        await expect(pagina.getByRole("tab", { name: ala })).toHaveAttribute("aria-selected", "true");
+        const pestana = pagina.getByRole("tab", { name: ala });
+        await expect(pestana).toHaveAttribute("aria-selected", "true");
+        // El contador va APARTE en el nombre accesible: «Ala Pionera 22»,
+        // no «Ala Pionera22» (un lector de pantalla lo leía como una palabra).
+        await expect(pestana).toHaveAccessibleName(new RegExp(`^${ala} \\d+$`));
         const lista = await anos(panel(pagina));
         expect(lista.length, ala).toBeGreaterThan(0);
-        expect(lista.some(Number.isNaN), `${ala}: tarjeta sin «Clase de»`).toBe(false);
+        expect(lista.some(Number.isNaN), `${ala}: tarjeta sin data-hof-year`).toBe(false);
         expect(decreciente(lista), `${ala}: ${lista.join(", ")}`).toBe(true);
-        expect(Math.max(...lista)).toBeLessThanOrEqual(ano);
+        expect(Math.max(...lista), `${ala}: la clase de ${ano} está repetida`).toBeLessThan(ano);
+        await dicenSuClase(panel(pagina), ala);
+        const enClase = await deLaClase(consulta.replace("?wing=", "") || "modern");
+        const remite = panel(pagina).locator('a[href="#clase"]');
+        await expect(remite, ala).toHaveCount(enClase > 0 ? 1 : 0);
+        if (enClase > 0) await expect(remite).toContainText(`clase de ${ano}`);
+        // Ningún cartel dentro de las pestañas: el Ala de Combate va aparte.
+        await expect(panel(pagina).locator("[data-hof-fight]"), ala).toHaveCount(0);
       }
 
-      // El Ala de Combate son 11 carteles, cada uno con sus dos esquinas.
-      await expect(panel(pagina).locator("[data-hof-fight]")).toHaveCount(11);
-      await expect(panel(pagina).locator("[data-corner]")).toHaveCount(22);
+      // El Ala de Combate: su propia banda de jaula DEBAJO del muro, con su
+      // rótulo «N peleas · desde AAAA», a la que lleva «Ala de Combate ↓».
+      // ?wing=fight (el enlace de siempre) la pone a la vista sin ser pestaña.
+      await abrirSalon(pagina, "?wing=fight");
+      const banda = combate(pagina);
+      await expect(banda).toHaveClass(/\bjaula\b/);
+      await expect(banda).toBeInViewport();
+      await expect(pagina.getByRole("tab", { name: "Ala Moderna" })).toHaveAttribute("aria-selected", "true");
+      expect((await banda.boundingBox())!.y).toBeGreaterThan((await panel(pagina).boundingBox())!.y);
+      await expect(banda.getByRole("heading", { level: 2 })).toHaveText("Ala de Combate");
+      await expect(banda.locator(".rotulo__m")).toHaveText(/^\d+ peleas · desde \d{4}$/);
+      const aCombate = pagina.locator('a.alas__a[href="#combate"]');
+      await expect(aCombate).toHaveText(/^Ala de Combate\s*\d+$/);
+
+      const lista = await anos(banda);
+      expect(lista.length).toBeGreaterThan(0);
+      expect(lista.some(Number.isNaN), "cartel sin data-hof-year").toBe(false);
+      expect(decreciente(lista), lista.join(", ")).toBe(true);
+      expect(Math.max(...lista), `la clase de ${ano} está repetida en los carteles`).toBeLessThan(ano);
+      await dicenSuClase(banda, "Ala de Combate");
+      // De vuelta a la clase del año: «Ver la clase de AAAA ↑».
+      await expect(banda.locator('a[href="#clase"]')).toHaveCount(1);
+      await expect(banda.locator('a[href="#clase"]')).toHaveText(`Ver la clase de ${ano}`);
+
+      // El Ala de Combate son 11 carteles en total (arriba la de la clase, el
+      // resto en su banda), cada uno con sus dos esquinas; el contador del
+      // enlace y el rótulo dicen las 11.
+      const peleasEnBanda = await banda.locator("[data-hof-fight]").count();
+      const peleasEnBloque = await bloque.locator("[data-hof-fight]").count();
+      expect(peleasEnBloque + peleasEnBanda).toBe(11);
+      await expect(aCombate).toHaveText(/11$/);
+      await expect(banda.locator(".rotulo__m")).toHaveText(/^11 peleas/);
+      await expect(banda.locator("[data-corner]")).toHaveCount(peleasEnBanda * 2);
     });
 
-    test("cada tarjeta dice si va en relieve o enmarcada, y el marco mide 128 px", async ({ pagina }) => {
+    test("entre el titular del homenaje y «Clase de AAAA» queda aire (≥ 24 px), como en la maqueta", async ({ pagina }) => {
+      for (const ancho of [390, 768, 1440]) {
+        await pagina.setViewportSize({ width: ancho, height: 900 });
+        await abrirSalon(pagina);
+        const titular = (await pagina.locator(".hof .lh__t").boundingBox())!;
+        const bloque = (await clase(pagina).boundingBox())!;
+        expect(bloque.y - (titular.y + titular.height), `a ${ancho} px`).toBeGreaterThanOrEqual(24);
+      }
+    });
+
+    test("todas las caras van en el mismo marco cuadrado, en blanco y negro, y el color llega sin animar el filtro", async ({ pagina }) => {
       await abrirSalon(pagina);
       const tarjetas = panel(pagina).locator("[data-hof-card]");
       const total = await tarjetas.count();
@@ -176,52 +258,66 @@ for (const motor of ["chromium", "webkit"] as const) {
         expect(["cut", "framed"]).toContain(modo);
       }
 
-      // El marco dorado de las tarjetas normales: 128×128 (más el borde de 2 px,
-      // que va por dentro: border-box).
+      // El mismo marco para todos (recortes, fotos con fondo y siluetas): un
+      // cuadrado del mismo tamaño en toda la fila. Antes medía 128 px enmarcado
+      // y 150-170 de alto en relieve.
       await abrirSalon(pagina, "?wing=pioneer");
-      const marco = panel(pagina).locator('[data-hof-card][data-photo="framed"] .hof-photo').first();
-      await expect(marco).toBeVisible();
-      const caja = (await marco.boundingBox())!;
-      expect(Math.round(caja.width)).toBe(128);
-      expect(Math.round(caja.height)).toBe(128);
+      const marcos = await panel(pagina)
+        .locator("[data-hof-card] .hof-photo")
+        .evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [r.width, r.height]));
+      expect(marcos.length).toBeGreaterThan(10);
+      const [ancho] = marcos[0];
+      expect(ancho).toBeGreaterThan(100);
+      expect(ancho).toBeLessThanOrEqual(180);
+      for (const [w, h] of marcos) {
+        expect(Math.abs(w - h), "cuadrado").toBeLessThanOrEqual(1);
+        expect(Math.abs(w - ancho), "mismo tamaño").toBeLessThanOrEqual(1);
+      }
+
+      // En blanco y negro; el filtro no lleva transición (nunca se anima).
+      const img = panel(pagina).locator("[data-hof-card] .hof-photo img").first();
+      const estilo = await img.evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return { filter: cs.filter, transicion: cs.transitionProperty };
+      });
+      expect(estilo.filter).toContain("grayscale(1)");
+      expect(estilo.transicion).not.toMatch(/filter|all/);
 
       // Los retratos 16:9 de ufc.com con su punto de la cara llevan el zoom.
       if (SIN_031) return;
       for (const nombre of ["Don Frye", "Maurice Smith", "Dan Severn"]) {
-        const img = tarjeta(panel(pagina), nombre).locator('.hof-photo--framed img[style*="--hof-zoom"]');
-        await expect(img, `${nombre}: sin photo_focus`).toHaveCount(1);
-        const transform = await img.evaluate((el) => getComputedStyle(el).transform);
+        const zoom = tarjeta(panel(pagina), nombre).locator('.hof-photo--framed img[style*="--hof-zoom"]');
+        await expect(zoom, `${nombre}: sin photo_focus`).toHaveCount(1);
+        const transform = await zoom.evaluate((el) => getComputedStyle(el).transform);
         expect(transform, nombre).not.toBe("none");
       }
     });
 
-    test("móvil y 1024: las tarjetas de la Clase son MÁS grandes que las de la pestaña, y nada se sale ni se corta", async ({ pagina }) => {
+    test("móvil y 1024: las caras de la Clase son MÁS grandes que las del muro, y nada se sale ni se corta", async ({ pagina }) => {
       for (const ancho of [360, 390, 1024]) {
         await pagina.setViewportSize({ width: ancho, height: 900 });
         await abrirSalon(pagina);
         const bloque = clase(pagina);
-        const grande = bloque.locator("[data-hof-card]").first();
-        const normal = panel(pagina).locator("[data-hof-card]").first();
+        const grande = bloque.locator("[data-hof-card] .hof-photo").first();
+        const normal = panel(pagina).locator("[data-hof-card] .hof-photo").first();
         const anchoGrande = (await grande.boundingBox())!.width;
         const anchoNormal = (await normal.boundingBox())!.width;
         expect(anchoGrande, `a ${ancho} px`).toBeGreaterThan(anchoNormal);
 
-        // El marco dorado cabe ENTERO en su tarjeta (a 360 se comía los bordes).
+        // El marco cabe ENTERO en su tarjeta (a 360 se comía los bordes).
         for (const tarjetaClase of await bloque.locator("[data-hof-card]").all()) {
           const t = (await tarjetaClase.boundingBox())!;
-          const marco = tarjetaClase.locator(".hof-photo--framed");
-          if ((await marco.count()) === 0) continue;
-          const m = (await marco.boundingBox())!;
-          expect(m.x, `a ${ancho} px`).toBeGreaterThanOrEqual(t.x);
-          expect(m.x + m.width, `a ${ancho} px`).toBeLessThanOrEqual(t.x + t.width);
+          const m = (await tarjetaClase.locator(".hof-photo").boundingBox())!;
+          expect(m.x, `a ${ancho} px`).toBeGreaterThanOrEqual(t.x - 0.5);
+          expect(m.x + m.width, `a ${ancho} px`).toBeLessThanOrEqual(t.x + t.width + 0.5);
           expect(Math.round(m.width)).toBe(Math.round(m.height));
         }
 
-        // Ningún nombre cortado con puntos suspensivos, ni la etiqueta del ala partida.
+        // Ningún nombre cortado, ni la línea del ala partida en dos.
         const cortes = await bloque.locator("[data-hof-card]").evaluateAll((tarjetas) =>
           tarjetas.flatMap((t) => {
             const nombre = t.querySelector("[data-hof-name]") as HTMLElement | null;
-            const ala = t.querySelector(".hof-card__info > span") as HTMLElement | null;
+            const ala = t.querySelector(".ins__w") as HTMLElement | null;
             const fallos: string[] = [];
             if (nombre && (nombre.scrollHeight > nombre.clientHeight + 1 || nombre.scrollWidth > nombre.clientWidth + 1)) {
               fallos.push(`nombre: ${nombre.textContent}`);
@@ -234,10 +330,10 @@ for (const motor of ["chromium", "webkit"] as const) {
       }
     });
 
-    test("relieve SOLO con la medida de photo_cutout (Gracie sí; Severn y Frye, enmarcados)", async ({ pagina }) => {
+    test("data-photo sigue la medida de photo_cutout (Gracie recorte; Severn y Frye con fondo) y los dos van en el mismo marco", async ({ pagina }) => {
       await abrirSalon(pagina, "?wing=pioneer");
       if (SIN_031) {
-        // La reserva: sin la tabla, NADA en relieve.
+        // La reserva: sin la tabla, NADA cuenta como recorte.
         await expect(panel(pagina).locator('[data-hof-card][data-photo="framed"]')).toHaveCount(
           await panel(pagina).locator("[data-hof-card]").count(),
         );
@@ -246,34 +342,38 @@ for (const motor of ["chromium", "webkit"] as const) {
       // Con los datos, la Pionera TIENE recortes: 0 sería un cruce roto.
       expect(await panel(pagina).locator('[data-hof-card][data-photo="cut"]').count()).toBeGreaterThan(0);
       await expect(tarjeta(panel(pagina), "Royce Gracie")).toHaveAttribute("data-photo", "cut");
-      // ufc.com, pero CON fondo: el error del prototipo, que lo ponía en relieve.
       await expect(tarjeta(panel(pagina), "Dan Severn")).toHaveAttribute("data-photo", "framed");
-      // Sin foto en su ficha: el retrato oficial de ufc.com, enmarcado (no la silueta).
+      // Sin foto en su ficha: el retrato oficial de ufc.com (no la silueta).
       const frye = tarjeta(panel(pagina), "Don Frye");
       await expect(frye).toHaveAttribute("data-photo", "framed");
       await expect(frye.getByRole("img", { name: "Foto de Don Frye" })).toBeVisible();
 
-      // Recortes: la zona de 150 px (170 desde 1024) con la foto apoyada abajo.
-      const zona = tarjeta(panel(pagina), "Royce Gracie").locator(".hof-card__stage");
-      expect(Math.round((await zona.boundingBox())!.height)).toBe(170);
+      // Recorte y foto con fondo: el mismo cuadrado (antes, 170 px de escenario
+      // frente a un marco de 128).
+      const gracie = (await tarjeta(panel(pagina), "Royce Gracie").locator(".hof-photo").boundingBox())!;
+      const severn = (await tarjeta(panel(pagina), "Dan Severn").locator(".hof-photo").boundingBox())!;
+      expect(Math.round(gracie.width)).toBe(Math.round(severn.width));
+      expect(Math.round(gracie.height)).toBe(Math.round(severn.height));
 
-      // Forrest Griffin: foto local que SÍ es un recorte (el otro error del prototipo).
+      // Forrest Griffin: foto local que SÍ es un recorte.
       await abrirSalon(pagina);
       await expect(tarjeta(panel(pagina), "Forrest Griffin")).toHaveAttribute("data-photo", "cut");
     });
 
     test("«Ver combate»: póster propio, nada de Google hasta el clic y un solo reproductor", async ({ pagina, google }) => {
       await abrirSalon(pagina, "?wing=fight");
-      await pelea(panel(pagina), /Hughes vs\. Frank Trigg II/).click();
+      await pelea(combate(pagina), HUGHES_TRIGG).click();
       const dialogo = pagina.getByRole("dialog");
       await expect(dialogo).toBeVisible();
-      // Más ancho en el Ala de Combate: max-w-3xl (768 px).
+      // Más ancho en el Ala de Combate: 768 px.
       expect(Math.round((await dialogo.locator(":scope > div").boundingBox())!.width)).toBe(768);
+      // Las dos esquinas enlazan a su ficha.
+      await expect(dialogo.locator('a[href^="/fighters/"]')).toHaveCount(2);
 
       const caja = dialogo.locator("[data-turn]");
       if (SIN_031) {
-        // La reserva: sin vídeo guardado, el botón de búsqueda de siempre.
-        await expect(dialogo.getByRole("link", { name: "Ver combate" })).toHaveAttribute(
+        // La reserva: sin vídeo guardado, la búsqueda en YouTube (función 9.7).
+        await expect(dialogo.getByRole("link", { name: /Buscar en YouTube/ })).toHaveAttribute(
           "href",
           /^https:\/\/www\.youtube\.com\/results\?search_query=/,
         );
@@ -282,6 +382,8 @@ for (const motor of ["chromium", "webkit"] as const) {
         test.skip(true, MOTIVO_031);
       }
       await expect(caja).toHaveCount(1);
+      // Con vídeo guardado no se ofrece la búsqueda.
+      await expect(dialogo.getByRole("link", { name: /Buscar en YouTube/ })).toHaveCount(0);
 
       // Antes del clic: el póster, ni un iframe, ni una petición a Google.
       const poster = caja.getByRole("button", { name: /Ver combate · UFC 52/ });
@@ -305,7 +407,7 @@ for (const motor of ["chromium", "webkit"] as const) {
       await expect(pagina.locator("iframe")).toHaveCount(0);
 
       // Otra pelea, del mismo maratón: su capítulo, y otra vez UNO solo.
-      await pelea(panel(pagina), /Coleman vs\. Pete Williams/).click();
+      await pelea(combate(pagina), COLEMAN_WILLIAMS).click();
       await pagina.getByRole("dialog").getByRole("button", { name: /Ver combate/ }).click();
       await expect(pagina.locator("iframe")).toHaveCount(1);
       await expect(pagina.getByRole("dialog").locator("iframe")).toHaveAttribute(
@@ -319,7 +421,7 @@ for (const motor of ["chromium", "webkit"] as const) {
     test("a 360 px el reproductor cabe (≥200×200) y suena aquí; con Enter el foco entra en él", async ({ pagina }) => {
       await pagina.setViewportSize({ width: 360, height: 800 });
       await abrirSalon(pagina, "?wing=fight");
-      await pelea(panel(pagina), /Hughes vs\. Frank Trigg II/).click();
+      await pelea(combate(pagina), HUGHES_TRIGG).click();
       const dialogo = pagina.getByRole("dialog");
       await expect(dialogo).toBeVisible();
       test.skip(SIN_031, MOTIVO_031);
@@ -344,7 +446,7 @@ for (const motor of ["chromium", "webkit"] as const) {
     test("el foco no sale del modal y, tras arrancar con Enter, se cierra con el teclado", async ({ pagina }) => {
       test.skip(SIN_031, MOTIVO_031);
       await abrirSalon(pagina, "?wing=fight");
-      await pelea(panel(pagina), /Hughes vs\. Frank Trigg II/).click();
+      await pelea(combate(pagina), HUGHES_TRIGG).click();
       const dialogo = pagina.getByRole("dialog");
       await expect(dialogo).toBeVisible();
       const cerrar = dialogo.getByRole("button", { name: "Cerrar" });
@@ -390,7 +492,7 @@ for (const motor of ["chromium", "webkit"] as const) {
       ] as const) {
         await pagina.setViewportSize({ width: ancho, height: alto });
         await abrirSalon(pagina, "?wing=fight");
-        await pelea(panel(pagina), /Hughes vs\. Frank Trigg II/).click();
+        await pelea(combate(pagina), HUGHES_TRIGG).click();
         const dialogo = pagina.getByRole("dialog");
         await expect(dialogo).toBeVisible();
         const caja = dialogo.locator("[data-turn]");

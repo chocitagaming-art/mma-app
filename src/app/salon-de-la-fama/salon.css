@@ -1,290 +1,940 @@
-/* Salón de la Fama: gold relief cards and the fight wing's face-off poster.
-   Taken from the mockup the owner validated on 17-oct-2026
-   (docs/ARCHIVO/planes/rediseno-2026-10-17/prototipo/proto.cjs, .hof-*), as
-   real classes instead of !important overrides. Its own file, imported by the
-   page, so the Hall of Fame does not grow globals.css.
+/* Salón de la Fama in the Retransmisión design (s22, final/salon-de-la-fama.html).
+   The one quiet page of the site: the cage band darkened, names in bone white,
+   spaced capitals and gold. Page exception to DESIGN.md §3 (gold is for
+   champions and belts): here, and only here, gold means «member of the Hall»
+   (owner rule: «dorado»). No red in the page.
 
-   Which photo goes in relief and which in the frame is decided in
-   lib/hall-of-fame-display.ts (photoMode) from what mma-ingesta measured:
-   each card carries data-photo="cut|framed". */
+   1. Homage: the shared list header (.lh, retransmision.css) + the newest class.
+   2. The wall: three tabs of people (?wing=), the «Ala de Combate ↓» link, and
+      a grid of faces, all in the SAME square frame, black and white (a
+      memorial); on hover, colour and a gold rule.
+      🪤 The colour comes back WITHOUT a transition: filter is never animated
+      (only transform and opacity move on this site).
+   3. The Fight Wing: its own cage band (#combate) with posters over the cage.
+   4. The sheet (modal) for contributors and fights, always dark.
 
-.hof-card,
-.hof-fight {
-  --hof-gold: #d4a017;
-  --hof-gold-hot: rgb(230 180 50 / 0.8);
-  position: relative;
-  display: flex;
-  height: 100%;
-  width: 100%;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid color-mix(in oklch, var(--hof-gold) 30%, var(--border));
-  border-radius: var(--radius-lg, 0.5rem);
-  background: linear-gradient(180deg, color-mix(in oklch, var(--hof-gold) 8%, var(--card)), var(--card) 60%);
-  padding-bottom: 14px;
-  text-align: center;
-  color: var(--card-foreground, var(--foreground));
-  transition: border-color 0.25s ease;
-}
+   The gold rules and frames are tokens (--hof-*), mixed from --gold once here:
+   if the gold exception goes, it goes in one place. The sheet is portalled to
+   <body>, so .hof-dlg gets them too.
 
-/* The gold bar that lights up along the bottom. */
-.hof-card::after,
-.hof-fight::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 3px;
-  background: linear-gradient(90deg, #b8860b, #f5c542, #b8860b);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.3s ease;
-}
+   Its own file, imported by the page, inside the same layer as the system. */
 
-:is(a, button).hof-card:hover,
-:is(a, button).hof-card:focus-visible,
-.hof-fight:hover,
-.hof-fight:focus-visible {
-  border-color: var(--hof-gold-hot);
-}
-:is(a, button).hof-card:hover::after,
-:is(a, button).hof-card:focus-visible::after,
-.hof-fight:hover::after,
-.hof-fight:focus-visible::after {
-  transform: scaleX(1);
-}
-
-/* ---- person cards ---- */
-
-.hof-card__stage {
-  position: relative;
-  display: flex;
-  height: 150px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-}
-.hof-card[data-photo="cut"] .hof-card__stage {
-  align-items: flex-end;
-  border-bottom: 1px solid rgb(212 160 23 / 0.45);
-  background: radial-gradient(55% 80% at 50% 100%, rgb(212 160 23 / 0.28), transparent 72%);
-  /* The cut-out's drop shadow stops at the gold line: it used to spill onto
-     the text below and sink the amber wing tag to ~4:1 in light theme (QA,
-     18-oct). Open on the other three sides, so the head and the hover zoom
-     are never clipped (the card's overflow:hidden still bounds them). */
-  clip-path: inset(-40px -40px 0 -40px);
-}
-/* On a phone the feature card is barely wider than a normal one: a 200 px
-   stage only left ~100 px of air above the head. */
-.hof-card--feature .hof-card__stage {
-  height: 170px;
-}
-@media (min-width: 640px) {
-  .hof-card--feature .hof-card__stage {
-    height: 200px;
+@layer components {
+  .hof,
+  .hof-wall,
+  .hof-comb,
+  .hof-dlg {
+    --hof-rule: color-mix(in srgb, var(--gold) 22%, transparent);
+    --hof-rule-2: color-mix(in srgb, var(--gold) 30%, transparent);
+    --hof-frame: color-mix(in srgb, var(--gold) 38%, transparent);
+    --hof-frame-2: color-mix(in srgb, var(--gold) 50%, transparent);
+    --hof-frame-hi: color-mix(in srgb, var(--gold) 85%, transparent);
+    --hof-fade: color-mix(in srgb, var(--gold) 60%, transparent);
+    --hof-fade-end: color-mix(in srgb, var(--gold) 8%, transparent);
   }
-}
-@media (min-width: 1024px) {
-  .hof-card__stage {
-    height: 170px;
+
+  /* ---------- 1. homage ---------- */
+  .hof .rotulo__m,
+  .hof .rotulo__m b {
+    color: var(--gold);
   }
-  .hof-card--feature .hof-card__stage {
-    height: 230px;
+
+  .clase {
+    scroll-margin-top: calc(var(--site-header-height, 65px) + 16px);
   }
-}
-
-.hof-card__info {
-  padding: 12px 12px 0;
-}
-
-/* ---- the photo itself ---- */
-
-.hof-photo {
-  position: relative;
-  flex: none;
-}
-.hof-photo img {
-  transition:
-    transform 0.25s ease,
-    filter 0.25s ease;
-}
-
-/* Relief: the cut-out stands on the bottom of its box, with a gold rim light. */
-.hof-photo--cut {
-  height: 100%;
-  width: 100%;
-}
-.hof-photo--cut img {
-  object-fit: contain;
-  object-position: bottom;
-  transform-origin: bottom center;
-  filter: drop-shadow(0 0 1px rgb(255 215 120 / 0.55)) drop-shadow(0 10px 12px rgb(0 0 0 / 0.5));
-}
-
-/* Frame: photos with a background, and the silhouette. */
-.hof-photo--framed {
-  width: 128px;
-  height: 128px;
-  overflow: hidden;
-  border: 2px solid rgb(212 160 23 / 0.85);
-  border-radius: 6px;
-  background: var(--muted);
-  box-shadow: 0 0 22px rgb(212 160 23 / 0.25);
-  transition: box-shadow 0.25s ease;
-}
-.hof-photo--framed img {
-  object-fit: cover;
-  object-position: top center;
-  /* A 16:9 ufc.com portrait sets --hof-zoom (~1.7) and its transform-origin
-     at the face (hof-photo.tsx); everything else stays at 1. */
-  transform: scale(var(--hof-zoom, 1));
-}
-/* Never wider than its card: at 360 px a feature card is ~160 px wide, and a
-   fixed 160 px frame lost its side borders to the card's overflow (QA,
-   18-oct). Square through aspect-ratio (the <img> inside is absolute). */
-.hof-photo--feature.hof-photo--framed {
-  width: min(160px, calc(100% - 16px));
-  height: auto;
-  aspect-ratio: 1;
-}
-.hof-photo--modal.hof-photo--framed {
-  width: 224px;
-  height: 224px;
-}
-.hof-photo--modal.hof-photo--wide {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 16 / 9;
-}
-
-:is(a, button).hof-card:is(:hover, :focus-visible) .hof-photo--framed {
-  box-shadow: 0 0 26px rgb(245 190 60 / 0.55);
-}
-:is(a, button).hof-card:is(:hover, :focus-visible) .hof-photo--cut img {
-  filter: drop-shadow(0 0 14px rgb(245 190 60 / 0.7)) drop-shadow(0 10px 12px rgb(0 0 0 / 0.5));
-}
-@media (prefers-reduced-motion: no-preference) {
-  :is(a, button).hof-card:is(:hover, :focus-visible) .hof-photo--cut img {
-    transform: scale(1.07);
+  .clase__h {
+    display: flex;
+    align-items: center;
+    gap: var(--s4);
+    margin: 0 0 var(--s5);
+    font: 700 0.82rem/1 var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--gold);
   }
-  :is(a, button).hof-card:is(:hover, :focus-visible) .hof-photo--framed img {
-    transform: scale(calc(var(--hof-zoom, 1) * 1.07));
+  .clase__h::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--hof-fade), var(--hof-fade-end));
   }
-}
-
-/* ---- the fight wing: each bout as a face-off poster ---- */
-
-.hof-fight {
-  text-align: left;
-}
-.hof-fight__stage {
-  position: relative;
-  display: flex;
-  height: 190px;
-  flex: none;
-  align-items: flex-end;
-  justify-content: center;
-  border-bottom: 1px solid rgb(212 160 23 / 0.45);
-  background:
-    radial-gradient(40% 70% at 25% 100%, color-mix(in oklch, var(--corner-red) 30%, transparent), transparent 70%),
-    radial-gradient(40% 70% at 75% 100%, color-mix(in oklch, var(--corner-blue) 30%, transparent), transparent 70%);
-  /* Same as the person cards: the corners' shadows stop at the gold line and
-     never grey the title and the class line below it. */
-  clip-path: inset(-40px -40px 0 -40px);
-}
-.hof-fight--feature .hof-fight__stage {
-  height: 220px;
-}
-
-.hof-fight__corner {
-  position: relative;
-  display: flex;
-  width: 46%;
-  max-width: 185px;
-  aspect-ratio: 185 / 150;
-  align-items: flex-end;
-  justify-content: center;
-  transition: transform 0.3s ease;
-}
-.hof-fight--feature .hof-fight__corner {
-  max-width: 220px;
-}
-.hof-photo--corner.hof-photo--cut img {
-  filter: drop-shadow(0 10px 12px rgb(0 0 0 / 0.55));
-}
-.hof-photo--corner.hof-photo--framed {
-  width: min(110px, 72%);
-  height: auto;
-  aspect-ratio: 1;
-  margin-bottom: 30px;
-  border-color: rgb(212 160 23 / 0.7);
-}
-
-.hof-fight__name {
-  position: absolute;
-  bottom: 6px;
-  left: 50%;
-  z-index: 2;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  border-radius: 4px;
-  background: rgb(0 0 0 / 0.65);
-  padding: 2px 6px;
-  color: #fff;
-  font-family: var(--font-saira), sans-serif;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.3;
-  text-transform: uppercase;
-  letter-spacing: -0.01em;
-}
-
-.hof-fight__vs {
-  position: absolute;
-  top: 42%;
-  left: 50%;
-  z-index: 3;
-  transform: translate(-50%, -50%);
-  font-family: var(--font-saira), sans-serif;
-  font-size: 30px;
-  font-weight: 800;
-  line-height: 1;
-  color: #b8860b;
-  text-shadow:
-    0 0 18px rgb(245 190 60 / 0.45),
-    0 1px 0 rgb(0 0 0 / 0.35);
-}
-.dark .hof-fight__vs {
-  color: #f5c542;
-  text-shadow:
-    0 0 18px rgb(245 190 60 / 0.6),
-    0 2px 0 rgb(0 0 0 / 0.6);
-}
-
-.hof-fight__info {
-  padding: 12px 16px 0;
-  text-align: center;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .hof-fight:is(:hover, :focus-visible) .hof-fight__corner--a {
-    transform: translateX(10px);
+  .clase__l {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .hof-fight:is(:hover, :focus-visible) .hof-fight__corner--b {
-    transform: translateX(-10px);
+  .clase__l > li {
+    min-width: 0;
+    border-left: 1px solid var(--hof-rule);
   }
-}
+  .clase__l > li:first-child {
+    border-left: 0;
+  }
 
-@media (prefers-reduced-motion: reduce) {
-  .hof-card,
-  .hof-fight,
-  .hof-card::after,
-  .hof-fight::after,
-  .hof-photo,
-  .hof-photo img,
-  .hof-fight__corner {
-    transition: none;
+  .ins {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+    width: 100%;
+    height: 100%;
+    padding: var(--s3) var(--s5) var(--s4);
+    text-align: left;
+    text-decoration: none;
+    color: var(--air-ink);
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  div.ins {
+    cursor: default;
+  }
+  .clase__l > li:first-child .ins {
+    padding-left: 0;
+  }
+  .ins .hof-photo {
+    margin-bottom: var(--s2);
+  }
+  .ins__w {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font: 600 0.75rem/1.2 var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--air-ink-3);
+  }
+  .ins__n {
+    display: block;
+    min-width: 0;
+    font: 700 clamp(1.9rem, 2.9vw, 2.7rem) / 0.92 var(--f-display);
+    font-stretch: 64%;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+    /* 🪤 With a 0.92 line box Saira's descent hangs ~0.3em below the box
+       (scrollHeight > clientHeight at every width in Chromium): the box
+       holds its own glyphs, so nothing reads as cut. */
+    padding-bottom: 0.34em;
+  }
+  .ins__n span {
+    display: block;
+  }
+  .ins__d {
+    font-size: 0.92rem;
+    line-height: 1.45;
+    color: var(--air-ink-2);
+    max-width: 28ch;
+  }
+  .ins__go {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    margin-top: auto;
+    padding-top: var(--s2);
+    font: 700 0.9rem/1 var(--f-cond);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--air-ink);
+  }
+  .ins__go .ico {
+    width: 1.1em;
+    height: 1.1em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    transition: transform 0.22s var(--ease-out);
+  }
+  /* hover: a gold rule grows under the member, the arrow steps forward */
+  .ins::after,
+  .strip::after {
+    content: "";
+    position: absolute;
+    left: var(--s5);
+    right: var(--s5);
+    bottom: 0;
+    height: 2px;
+    background: var(--gold);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.32s var(--ease-out);
+  }
+  .clase__l > li:first-child .ins::after,
+  .strip::after {
+    left: 0;
+  }
+  .strip::after {
+    right: 0;
+  }
+  :is(a, button).ins:is(:hover, :focus-visible)::after,
+  .strip:is(:hover, :focus-visible)::after {
+    transform: scaleX(1);
+  }
+  :is(a, button).ins:hover .ins__go .ico,
+  .strip:hover .ins__go .ico {
+    transform: translateX(3px);
+  }
+
+  /* the fight of the class: a long poster strip under the names */
+  .clase__f {
+    margin-top: var(--s5);
+    border-top: 1px solid var(--hof-rule);
+  }
+  .strip {
+    position: relative;
+    display: grid;
+    grid-template-columns: max-content auto max-content minmax(0, 1fr);
+    align-items: end;
+    gap: var(--s5);
+    width: 100%;
+    padding: var(--s5) 0;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    color: var(--air-ink);
+    text-align: left;
+  }
+  .strip__a,
+  .strip__b {
+    min-width: 0;
+    font: 700 clamp(1.9rem, 3.4vw, 3.1rem) / 0.9 var(--f-display);
+    font-stretch: 64%;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+  .strip__a small,
+  .strip__b small {
+    display: block;
+    margin-bottom: 4px;
+    font: 500 0.95rem/1.2 var(--f-text);
+    text-transform: none;
+    color: var(--air-ink-2);
+  }
+  .strip__vs {
+    font: 600 0.85rem/1 var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .strip__m {
+    justify-self: end;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    padding-left: var(--s5);
+    border-left: 1px solid var(--hof-rule);
+    text-align: right;
+  }
+
+  /* entrance: the names come up one by one, once (opacity + transform only) */
+  @media (prefers-reduced-motion: no-preference) {
+    .hof .clase__l > li,
+    .hof .clase__f {
+      animation: fadeup 800ms var(--ease-out) both;
+      animation-delay: calc(240ms + var(--i, 0) * 110ms);
+    }
+  }
+
+  /* ---------- 2. the wall ---------- */
+  .alas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+    margin: 0 0 var(--s6);
+    border-bottom: 1px solid var(--rule);
+  }
+  .alas__tl {
+    display: flex;
+    gap: var(--s2);
+    flex-wrap: wrap;
+  }
+  .alas__tl button,
+  .alas__a {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0 var(--s4);
+    border: 0;
+    background: none;
+    cursor: pointer;
+    color: var(--ink-2);
+    font: 700 1.02rem/1 var(--f-cond);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .alas__tl button span,
+  .alas__a span {
+    margin-left: 0.2em;
+    font: 700 0.9rem/1 var(--f-display);
+    font-stretch: 118%;
+    color: var(--ink-3);
+  }
+  .alas__tl button::after {
+    content: "";
+    position: absolute;
+    left: var(--s4);
+    right: var(--s4);
+    bottom: -1px;
+    height: 3px;
+    background: var(--ink);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.3s var(--ease-out);
+  }
+  .alas__tl button:hover,
+  .alas__tl button[aria-selected="true"],
+  .alas__a:hover {
+    color: var(--ink);
+  }
+  .alas__a {
+    margin-left: auto;
+    text-decoration: none;
+  }
+  .alas__a .ico {
+    width: 18px;
+    height: 18px;
+    margin-left: 0.35em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    transition: transform 0.22s var(--ease-out);
+  }
+  .alas__a:hover .ico {
+    transform: translateY(3px);
+  }
+  .alas__tl button[aria-selected="true"]::after {
+    transform: scaleX(1);
+  }
+  .alas__tl button[aria-selected="true"] span {
+    color: var(--gold-ink);
+  }
+
+  .hof-panel .titular {
+    margin-bottom: var(--s5);
+  }
+  .hof-up {
+    margin: 0 0 var(--s5);
+    padding-bottom: var(--s2);
+    border-bottom: 1px solid var(--rule);
+  }
+  .nm {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3);
+    width: 100%;
+    min-height: 44px;
+    padding: 4px 0;
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .nm b {
+    font: 500 1rem/1.35 var(--f-text);
+    color: var(--ink-2);
+  }
+  .nm b em {
+    font-style: normal;
+    color: var(--ink);
+  }
+  .nm .ico {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    color: var(--ink-3);
+    transition: transform 0.22s var(--ease-out);
+  }
+  .nm:hover b em,
+  .nm:focus-visible b em {
+    color: var(--gold-ink);
+  }
+  .nm:hover .ico {
+    transform: translateY(-3px);
+  }
+
+  .muro {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: var(--s6) var(--s4);
+  }
+  .muro > li {
+    min-width: 0;
+  }
+  .pt {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    text-align: left;
+    text-decoration: none;
+    color: var(--ink);
+  }
+  div.pt {
+    cursor: default;
+  }
+  .pt__n {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+  }
+  .pt__n b {
+    min-width: 0;
+    font: 700 1.3rem/1 var(--f-display);
+    font-stretch: 66%;
+    text-transform: uppercase;
+    overflow-wrap: break-word;
+  }
+  :is(a, button).pt:is(:hover, :focus-visible) .pt__n b {
+    color: var(--gold-ink);
+  }
+  .pt__c {
+    display: block;
+    font: 400 0.84rem/1.3 var(--f-text);
+    color: var(--ink-3);
+  }
+  .pt__c b {
+    font-weight: 700;
+    color: var(--gold-ink);
+  }
+  .flag {
+    width: 20px;
+    height: 14px;
+    margin-top: 2px;
+    border-radius: 0;
+  }
+  .muro__foot {
+    margin: var(--s5) 0 0;
+    font-size: 0.88rem;
+    color: var(--ink-3);
+  }
+
+  /* the photo: one square frame for everyone, black and white */
+  .hof-photo {
+    position: relative;
+    display: block;
+    flex: none;
+    width: 100%;
+    aspect-ratio: 1;
+    overflow: hidden;
+    background: var(--plate-2);
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  .ins .hof-photo {
+    width: min(100%, 160px);
+    background: var(--air-plate-2);
+    box-shadow: inset 0 0 0 1px var(--hof-frame);
+  }
+  .hof-photo img {
+    object-fit: cover;
+    object-position: top center;
+    filter: grayscale(1) contrast(1.04);
+    transition: transform 0.5s var(--ease-out);
+  }
+  /* a 16:9 ufc.com portrait sets --hof-zoom (~1.7) and its transform-origin at
+     the face (hof-photo.tsx); a cut-out or a plain photo is not transformed. */
+  .hof-photo--framed img {
+    transform: scale(var(--hof-zoom, 1));
+  }
+  .hof-photo::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: var(--gold);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.32s var(--ease-out);
+  }
+  :is(a, button):is(.pt, .ins):is(:hover, :focus-visible) .hof-photo img {
+    filter: none;
+  }
+  :is(a, button):is(.pt, .ins):is(:hover, :focus-visible) .hof-photo::after {
+    transform: scaleX(1);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :is(a, button):is(.pt, .ins):is(:hover, :focus-visible) .hof-photo--cut img {
+      transform: scale(1.03);
+    }
+    :is(a, button):is(.pt, .ins):is(:hover, :focus-visible) .hof-photo--framed img {
+      transform: scale(calc(var(--hof-zoom, 1) * 1.03));
+    }
+  }
+
+  /* ---------- 3. Fight Wing: its own cage band, posters over the cage ---------- */
+  .hof-comb {
+    scroll-margin-top: var(--site-header-height, 65px);
+  }
+  .hof-comb .titular {
+    margin-bottom: var(--s5);
+  }
+  .comb__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3);
+    margin: var(--s5) 0 0;
+    font-size: 0.88rem;
+    color: var(--air-ink-3);
+  }
+  .comb__foot .btn .ico {
+    width: 1.1em;
+    height: 1.1em;
+    fill: none;
+    stroke: currentColor;
+  }
+  .carteles {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--s4);
+  }
+  .cartel {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    aspect-ratio: 3 / 4.3;
+    padding: var(--s4);
+    overflow: hidden;
+    border: 0;
+    cursor: pointer;
+    text-align: left;
+    background: var(--air-bg);
+    color: var(--air-ink);
+  }
+  .cartel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    background: var(--img-frente) center 42% / cover no-repeat;
+    opacity: 0.34;
+    transition:
+      transform 0.6s var(--ease-out),
+      opacity 0.3s;
+  }
+  .cartel::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(180deg, rgba(8, 8, 10, 0.55), rgba(8, 8, 10, 0.25) 40%, rgba(8, 8, 10, 0.94) 86%);
+  }
+  .cartel__fr {
+    position: absolute;
+    inset: 8px;
+    pointer-events: none;
+    box-shadow: inset 0 0 0 1px var(--hof-frame);
+    transition: opacity 0.3s;
+  }
+  .cartel__fr::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 0 0 1px var(--hof-frame-hi);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .cartel:hover::before {
+    opacity: 0.46;
+  }
+  .cartel:is(:hover, :focus-visible) .cartel__fr::after {
+    opacity: 1;
+  }
+  .cartel__top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--s2);
+  }
+  .cartel__ns {
+    margin: auto 0 var(--s3);
+  }
+  .cartel__n {
+    display: block;
+    font: 800 clamp(1.7rem, 2.2vw, 2.15rem) / 0.9 var(--f-display);
+    font-stretch: 62%;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+  .cartel__n small {
+    display: block;
+    font: 500 0.82rem/1.2 var(--f-text);
+    text-transform: none;
+    color: var(--air-ink-2);
+  }
+  .cartel__vs {
+    display: block;
+    margin: 6px 0;
+    font: 600 0.75rem/1 var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .cartel__ev {
+    padding-top: var(--s3);
+    border-top: 1px solid var(--hof-rule-2);
+    font-size: 0.84rem;
+    line-height: 1.35;
+    color: var(--air-ink-2);
+  }
+  .cartel__ev b {
+    display: block;
+    margin-bottom: 2px;
+    font: 700 0.95rem/1.15 var(--f-display);
+    font-stretch: 96%;
+    text-transform: uppercase;
+    color: var(--air-ink);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .cartel:hover::before {
+      transform: scale(1.05);
+    }
+  }
+
+  /* ---------- 4. the sheet ---------- */
+  .hof-dlg {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: rgba(4, 4, 6, 0.78);
+  }
+  .hof-dlg__p {
+    position: relative;
+    width: 100%;
+    max-width: 512px;
+    max-height: 85vh;
+    overflow-y: auto;
+    padding: var(--s6) var(--s5) var(--s5);
+    background: var(--air-plate);
+    color: var(--air-ink);
+    box-shadow:
+      inset 0 0 0 1px var(--hof-rule-2),
+      0 40px 80px -30px rgba(0, 0, 0, 0.9);
+  }
+  .hof-dlg__p--fight {
+    max-width: 768px;
+    padding: var(--s5);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .hof-dlg__p {
+      animation: fadeup 380ms var(--ease-out) both;
+    }
+  }
+  .hof-dlg__x {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--air-rule);
+    background: var(--air-bg);
+    color: var(--air-ink);
+    cursor: pointer;
+  }
+  .hof-dlg__x:hover {
+    border-color: var(--air-ink-3);
+  }
+  .hof-sheet__ph {
+    display: flex;
+    justify-content: center;
+    margin-bottom: var(--s4);
+  }
+  .hof-sheet__ph .hof-photo {
+    width: 224px;
+    background: var(--air-plate-2);
+    box-shadow: inset 0 0 0 1px var(--hof-frame);
+  }
+  .hof-sheet__ph--wide {
+    padding-top: var(--s5);
+  }
+  .hof-sheet__ph--wide .hof-photo {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+  }
+  /* in the sheet, the photo in colour */
+  .hof-sheet .hof-photo img {
+    filter: none;
+  }
+  .dlg__w {
+    margin: 0 0 var(--s2);
+    padding-right: 56px;
+    font: 600 0.75rem/1.2 var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .dlg__h {
+    margin: 0;
+    padding-right: 48px;
+    font: 800 clamp(2rem, 5vw, 2.8rem) / 0.92 var(--f-display);
+    font-stretch: 64%;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+  .dlg__role {
+    margin: var(--s2) 0 0;
+    font: 600 1rem/1.3 var(--f-display);
+    font-stretch: 96%;
+    color: var(--air-ink-2);
+  }
+  .dlg__bio {
+    margin: var(--s4) 0 0;
+    max-width: 60ch;
+    white-space: pre-line;
+    line-height: 1.55;
+    color: var(--air-ink-2);
+  }
+  .dlg__bio--none {
+    font-style: italic;
+  }
+  .dlg__acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s3) var(--s4);
+    margin: var(--s5) 0 0;
+  }
+  .hof-sheet__play {
+    margin-top: var(--s5);
+  }
+  /* A phone held sideways (740×360): the 85vh panel, its padding and the
+     player's margin left the 202 px player 0.2 px below the frame, and
+     YouTube's controls with it. Short screens get the full height (minus the
+     overlay's 16 px) and tighter padding. */
+  @media (max-height: 480px) {
+    .hof-dlg__p {
+      max-height: calc(100vh - 32px);
+    }
+    .hof-dlg__p--fight {
+      padding: var(--s4);
+    }
+    .hof-sheet__play {
+      margin-top: var(--s4);
+    }
+  }
+  .hof-corners {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: var(--s5);
+    margin-top: var(--s5);
+  }
+  .hof-corners__vs {
+    margin-top: 22px;
+    font: 600 0.85rem/1 var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .hof-corner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 7.5rem;
+    padding: 4px;
+    text-align: center;
+    text-decoration: none;
+    color: var(--air-ink);
+  }
+  .hof-corner__ph {
+    border: 1px solid var(--hof-frame-2);
+  }
+  .hof-corner__n {
+    font: 700 1.05rem/1 var(--f-display);
+    font-stretch: 70%;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+  .hof-corner__go {
+    font: 700 0.75rem/1 var(--f-cond);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--air-ink-3);
+  }
+  a.hof-corner:is(:hover, :focus-visible) .hof-corner__n,
+  a.hof-corner:is(:hover, :focus-visible) .hof-corner__go {
+    color: var(--gold);
+  }
+
+  /* ---------- widths ---------- */
+  @media (max-width: 1100px) {
+    .carteles {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 900px) {
+    .clase__l {
+      grid-template-columns: 1fr 1fr;
+    }
+    .clase__l > li:nth-child(odd) {
+      border-left: 0;
+    }
+    .clase__l > li:nth-child(odd) .ins {
+      padding-left: 0;
+    }
+    .clase__l > li:nth-child(odd) .ins::after {
+      left: 0;
+    }
+    .clase__l > li:nth-child(n + 3) {
+      border-top: 1px solid var(--hof-rule);
+    }
+    .strip {
+      grid-template-columns: 1fr;
+      gap: var(--s2);
+    }
+    .strip__vs {
+      margin: 2px 0;
+    }
+    .strip__m {
+      justify-self: stretch;
+      align-items: flex-start;
+      padding: var(--s3) 0 0;
+      border-left: 0;
+      border-top: 1px solid var(--hof-rule);
+      text-align: left;
+    }
+  }
+  @media (max-width: 640px) {
+    .ins {
+      padding: var(--s3) var(--s3) var(--s4);
+    }
+    .ins::after {
+      left: var(--s3);
+      right: var(--s3);
+    }
+    .ins__w {
+      letter-spacing: 0.1em;
+    }
+    .ins__d {
+      font-size: 0.86rem;
+    }
+    /* the wing tabs: one row that slides sideways */
+    .alas__tl {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .alas__tl::-webkit-scrollbar {
+      display: none;
+    }
+    .alas__tl button {
+      flex: none;
+      padding: 0 var(--s3);
+    }
+    .alas__tl button:first-child {
+      padding-left: 0;
+    }
+    .alas__tl button::after {
+      left: var(--s3);
+      right: var(--s3);
+    }
+    .alas__tl button:first-child::after {
+      left: 0;
+    }
+    /* the tabs keep their own rule; the Fight Wing link goes under them */
+    .alas {
+      border-bottom: 0;
+    }
+    .alas__tl {
+      flex: 1 1 100%;
+      min-width: 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    .alas__a {
+      margin: 0;
+      padding: 0;
+    }
+    .muro {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--s5) var(--s3);
+    }
+    .pt__n {
+      flex-direction: column;
+      gap: 5px;
+    }
+    .pt__n .flag {
+      width: 16px;
+      height: 11px;
+      margin-top: 0;
+    }
+    .pt__n b {
+      font-size: 1rem;
+    }
+    .pt__c {
+      font-size: 0.75rem;
+    }
+    /* posters become a swipe row: the next one peeks in */
+    .carteles {
+      display: flex;
+      gap: var(--s3);
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: var(--gut);
+      margin: 0 calc(var(--gut) * -1);
+      padding: 0 var(--gut) var(--s2);
+      scrollbar-width: none;
+    }
+    .carteles::-webkit-scrollbar {
+      display: none;
+    }
+    .carteles > li {
+      flex: 0 0 76%;
+      scroll-snap-align: start;
+    }
+    .cartel__n {
+      font-size: 2.5rem;
+    }
+    .hof-dlg__p {
+      padding: var(--s5) var(--s4) var(--s4);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ins::after,
+    .strip::after,
+    .ins__go .ico,
+    .alas__tl button::after,
+    .alas__a .ico,
+    .nm .ico,
+    .hof-photo img,
+    .hof-photo::after,
+    .cartel::before,
+    .cartel__fr,
+    .cartel__fr::after {
+      transition: none;
+    }
   }
 }

@@ -1,16 +1,23 @@
 "use client";
 
-import { Play, Trophy, X } from "lucide-react";
+import { X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 
+import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { HofPhoto, useHofPhoto } from "@/components/hof-photo";
 import { ClickToPlay } from "@/components/playback/click-to-play";
-import { cornerLabels, fightClip, parsePhotoFocus, personPhotoUrl, photoMode } from "@/lib/hall-of-fame-display";
+import {
+  WING_LABEL,
+  cornerLabels,
+  fightClip,
+  parsePhotoFocus,
+  personPhotoUrl,
+  photoMode,
+} from "@/lib/hall-of-fame-display";
 import type { HofInductee } from "@/lib/queries/hall-of-fame";
-import { cn } from "@/lib/utils";
 import { buildFightVideoSearchUrl } from "@/lib/video";
 
 // Modal del Salón para Contributor y Fight (las alas SIN ficha propia): al clicar
@@ -97,26 +104,19 @@ export function HallOfFameInducteeModal({
       aria-modal="true"
       aria-labelledby={titleId}
       onClick={onClose}
-      className="fixed inset-0 z-[100] grid place-items-center bg-black/80 p-4 backdrop-blur-sm"
+      className="hof-dlg"
     >
-      {/* Clics dentro no cierran (no burbujean al backdrop). El Ala de Combate
-          va más ancha: el reproductor 16:9 sale de 720 px en vez de 464. */}
+      {/* Clicks inside do not close (they do not bubble to the backdrop). The
+          Fight Wing sheet is wider: the 16:9 player gets 720 px instead of 464.
+          Always dark (.air), like every sheet of the Retransmisión system. */}
       <div
         ref={panelRef}
         onClick={(e) => e.stopPropagation()}
-        className={cn(
-          "relative max-h-[85vh] w-full overflow-y-auto rounded-xl border border-amber-400/30 bg-card shadow-2xl",
-          fight ? "max-w-3xl p-4 sm:p-6" : "max-w-lg p-6",
-        )}
+        className={fight ? "hof-dlg__p hof-dlg__p--fight air" : "hof-dlg__p air"}
       >
         <span tabIndex={0} data-focus-sentinel onFocus={wrapToEnd} className="sr-only" />
-        <button
-          ref={closeRef}
-          onClick={onClose}
-          aria-label="Cerrar"
-          className="absolute right-3 top-3 z-10 grid size-8 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <X className="size-4" aria-hidden />
+        <button ref={closeRef} onClick={onClose} aria-label="Cerrar" className="hof-dlg__x">
+          <X className="size-5" aria-hidden />
         </button>
         {fight ? (
           <FightBody inductee={inductee} titleId={titleId} />
@@ -130,19 +130,17 @@ export function HallOfFameInducteeModal({
   );
 }
 
-function ClassLine({ prefix, year }: { prefix?: string; year: number | null }) {
+function WingLine({ inductee }: { inductee: HofInductee }) {
   return (
-    <p className="mt-1 flex items-center justify-center gap-1.5 font-mono text-xs text-muted-foreground">
-      <Trophy className="size-3 text-amber-600 dark:text-amber-400" aria-hidden />
-      {prefix ? `${prefix} · ` : ""}
-      {year ? `Clase de ${year}` : "Salón de la Fama"}
+    <p className="dlg__w">
+      {WING_LABEL[inductee.wing]} · {inductee.inducteeYear ? `clase de ${inductee.inducteeYear}` : "Salón de la Fama"}
     </p>
   );
 }
 
-// Contributor: retrato (o silueta si aún no hay foto curada) + rol + bio. El
-// retrato oficial 16:9 de ufc.com se ve ENTERO aquí (hay sitio); en la tarjeta
-// va recortado a la cara.
+// Contributor: portrait (or the silhouette while there is no curated photo) +
+// role + bio. The 16:9 ufc.com portrait is shown WHOLE here (there is room);
+// on the wall it is cropped to the face.
 function PersonBody({
   inductee,
   cutouts,
@@ -156,8 +154,8 @@ function PersonBody({
   const photo = useHofPhoto(url, photoMode(url, cutouts));
   const wide = photo.mode === "framed" && photo.src != null && parsePhotoFocus(inductee.photoFocus) != null;
   return (
-    <div className="flex flex-col items-center gap-4 text-center">
-      <div className={cn("flex justify-center", wide ? "w-full pt-6" : photo.mode === "cut" ? "h-56 w-full" : "")}>
+    <div className="hof-sheet">
+      <div className={wide ? "hof-sheet__ph hof-sheet__ph--wide" : "hof-sheet__ph"}>
         <HofPhoto
           name={inductee.displayName}
           photo={photo}
@@ -167,32 +165,23 @@ function PersonBody({
           priority
         />
       </div>
-      <div>
-        <h2
-          id={titleId}
-          className="font-display text-2xl font-bold uppercase leading-tight tracking-tight text-foreground"
-        >
-          {inductee.displayName}
-        </h2>
-        {inductee.subtitle ? (
-          <p className="mt-1 text-sm font-semibold text-amber-700 dark:text-amber-400">{inductee.subtitle}</p>
-        ) : null}
-        <ClassLine year={inductee.inducteeYear} />
-      </div>
+      <WingLine inductee={inductee} />
+      <h2 id={titleId} className="dlg__h">
+        {inductee.displayName}
+      </h2>
+      {inductee.subtitle ? <p className="dlg__role">{inductee.subtitle}</p> : null}
       {inductee.bio ? (
-        <p className="whitespace-pre-line text-left text-sm leading-relaxed text-muted-foreground">
-          {inductee.bio}
-        </p>
+        <p className="dlg__bio">{inductee.bio}</p>
       ) : (
-        <p className="text-sm italic text-muted-foreground">Biografía próximamente.</p>
+        <p className="dlg__bio dlg__bio--none">Biografía próximamente.</p>
       )}
     </div>
   );
 }
 
-// Fight: título + «Ver combate» (la pelea completa, aquí dentro) + las dos
-// esquinas (enlazan a sus fichas) + bio.
-function FightBody({
+// Fight: title + «Ver combate» (the full fight, in here) + both corners (they
+// link to their profiles) + bio. Exported for salon-page.test.ts (9.7).
+export function FightBody({
   inductee,
   titleId,
 }: {
@@ -203,19 +192,15 @@ function FightBody({
   const event = inductee.subtitle ?? undefined;
   const labels = cornerLabels(inductee);
   return (
-    <div className="flex flex-col gap-4">
-      <div className="px-8 text-center">
-        <h2
-          id={titleId}
-          className="font-display text-xl font-bold uppercase leading-tight tracking-tight text-foreground"
-        >
-          {inductee.displayName}
-        </h2>
-        <ClassLine prefix={event} year={inductee.inducteeYear} />
-      </div>
+    <div className="hof-sheet">
+      <WingLine inductee={inductee} />
+      <h2 id={titleId} className="dlg__h">
+        {inductee.displayName}
+      </h2>
+      {event ? <p className="dlg__role">{event}</p> : null}
       {clip ? (
-        // Póster PROPIO: nada de Google (ni la miniatura) hasta el clic. En 4 de
-        // las 11 la miniatura de YouTube sería la del maratón, no la de la pelea.
+        // OUR poster: nothing from Google (not even the thumbnail) until the
+        // click. In 4 of the 11 the YouTube thumbnail would be the marathon's.
         <ClickToPlay
           videoId={clip.videoId}
           start={clip.start}
@@ -224,33 +209,34 @@ function FightBody({
           label={event ? `Ver combate · ${event}` : "Ver combate"}
           note="Pelea completa"
           tone="gold"
-          // En un móvil en horizontal (740×360) el 16:9 a todo lo ancho era
-          // más alto que el modal y los controles de YouTube quedaban debajo:
-          // el ancho se limita por la altura que deja el panel (85vh menos
-          // título y rellenos). El mínimo de 202 px de ClickToPlay se mantiene.
-          className="mx-auto max-w-[calc((85vh_-_8rem)*16/9)] rounded-lg"
+          // On a phone held sideways (740×360) a full-width 16:9 was taller
+          // than the sheet and YouTube's controls fell below it: the width is
+          // capped by the height the panel leaves (85vh minus title and
+          // padding). ClickToPlay's 202 px minimum stays.
+          className="hof-sheet__play mx-auto max-w-[calc((85vh_-_8rem)*16/9)]"
         />
       ) : null}
-      <div className="flex items-start justify-center gap-4">
+      <div className="hof-corners">
         <CornerLink id={inductee.cornerAId} name={inductee.cornerAName} label={labels.a} headshot={inductee.cornerAHeadshot} />
-        <span className="mt-6 font-display text-2xl font-extrabold text-primary">VS</span>
+        <span className="hof-corners__vs" aria-hidden="true">
+          vs
+        </span>
         <CornerLink id={inductee.cornerBId} name={inductee.cornerBName} label={labels.b} headshot={inductee.cornerBHeadshot} />
       </div>
-      {inductee.bio ? (
-        <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
-          {inductee.bio}
-        </p>
-      ) : null}
+      {inductee.bio ? <p className="dlg__bio">{inductee.bio}</p> : null}
       {clip ? null : (
-        // Sin vídeo guardado (una clase futura): la búsqueda en YouTube de siempre.
-        <a
-          href={buildFightVideoSearchUrl(inductee.cornerAName ?? "", inductee.cornerBName ?? "", event)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-1 inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 font-display text-sm font-semibold uppercase tracking-wide text-primary-foreground transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <Play className="size-4 fill-current" aria-hidden /> Ver combate
-        </a>
+        // No stored video (a future class): the YouTube search, in a new tab.
+        <p className="dlg__acts">
+          <a
+            href={buildFightVideoSearchUrl(inductee.cornerAName ?? "", inductee.cornerBName ?? "", event)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn--line"
+          >
+            Buscar en YouTube
+            <ArrowIcon />
+          </a>
+        </p>
       )}
     </div>
   );
@@ -270,25 +256,17 @@ function CornerLink({
   headshot: string | null;
 }) {
   const inner = (
-    <div className="flex w-24 flex-col items-center gap-1.5">
+    <>
       {/* quality="hd" (Salón HD): the 64 px face is painted 102 px wide, so a
           3x phone takes the 500 original and 1x/2x keep the stored 256. */}
-      <FighterHeadshot
-        name={name ?? "?"}
-        headshotUrl={headshot}
-        size="md"
-        quality="hd"
-        className="border border-amber-400/50"
-      />
-      <span className="line-clamp-2 text-center font-display text-sm font-bold uppercase leading-tight tracking-tight text-foreground">{label ?? "—"}</span>
-    </div>
+      <FighterHeadshot name={name ?? "?"} headshotUrl={headshot} size="md" quality="hd" className="hof-corner__ph" />
+      <span className="hof-corner__n">{label ?? "—"}</span>
+      {id ? <span className="hof-corner__go">Ver su ficha</span> : null}
+    </>
   );
-  if (!id) return inner;
+  if (!id) return <div className="hof-corner">{inner}</div>;
   return (
-    <Link
-      href={`/fighters/${id}`}
-      className="rounded-md transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
+    <Link href={`/fighters/${id}`} className="hof-corner">
       {inner}
     </Link>
   );

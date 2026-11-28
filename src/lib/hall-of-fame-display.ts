@@ -256,3 +256,46 @@ export function cornerLabels(inductee: HofInductee): { a: string | null; b: stri
   };
   return { a: pick(inductee.cornerAName), b: pick(inductee.cornerBName) };
 }
+
+// ── The wall (remodelación s22, final/salon-de-la-fama.html) ───────────────
+
+/**
+ * A wing's wall without the newest class: that class is shown once, above the
+ * tabs, and its year on the wall is a single «… están arriba» line (`above`).
+ * `rest` keeps the wall's order: newest class first.
+ */
+export function wallOf(
+  items: readonly HofInductee[],
+  latestYear: number | null,
+): { above: HofInductee[]; rest: HofInductee[] } {
+  const ordered = orderByClass(items);
+  if (latestYear == null) return { above: [], rest: ordered };
+  return {
+    above: ordered.filter((i) => i.inducteeYear === latestYear),
+    rest: ordered.filter((i) => i.inducteeYear !== latestYear),
+  };
+}
+
+// Family name first: the poster keeps the whole name big.
+const WHOLE_NAMES = new Set(["zhang weili"]);
+const SUFFIX = /^(?:jr\.?|sr\.?|ii|iii|iv)$/i;
+
+/**
+ * [given names, surname] for the big type of the class and the posters: the
+ * surname big, the rest small above it. A suffix (Jr.) stays with the surname.
+ */
+export function splitName(name: string): [string, string] {
+  const clean = name.trim();
+  if (WHOLE_NAMES.has(clean.toLowerCase())) return ["", clean];
+  const parts = clean.split(/\s+/);
+  let cut = parts.length - 1;
+  if (cut > 1 && SUFFIX.test(parts[cut])) cut -= 1;
+  if (cut <= 0) return ["", clean];
+  return [parts.slice(0, cut).join(" "), parts.slice(cut).join(" ")];
+}
+
+/** «A», «A y B», «A, B y C». */
+export function joinNames(names: readonly string[]): string {
+  if (names.length < 2) return names.join("");
+  return `${names.slice(0, -1).join(", ")} y ${names[names.length - 1]}`;
+}

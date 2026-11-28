@@ -12,7 +12,10 @@ import {
   parsePhotoFocus,
   personPhotoUrl,
   photoMode,
+  joinNames,
   resolveHofPhotoUrl,
+  splitName,
+  wallOf,
 } from "@/lib/hall-of-fame-display";
 import type { HallOfFameData, HofInductee } from "@/lib/queries/hall-of-fame";
 
@@ -401,5 +404,41 @@ describe("sharper photos (hofPhotoHd)", () => {
     expect(hofPhotoHd(UFC_HEADSHOT("x"), "card")).toBeNull();
     expect(hofPhotoHd(SEVERN_GALLERY, "modal")).toBeNull();
     expect(hofPhotoHd(null, "card")).toBeNull();
+  });
+});
+
+// ── The wall (remodelación s22): the newest class is shown above, once ────
+describe("wallOf", () => {
+  it("leaves the newest class out of the wall and keeps it for the «están arriba» line", () => {
+    const rows = [
+      inductee({ displayName: "Old", inducteeYear: 2003, sortOrder: 0 }),
+      inductee({ displayName: "New A", inducteeYear: 2026, sortOrder: 0 }),
+      inductee({ displayName: "Mid", inducteeYear: 2015, sortOrder: 0 }),
+      inductee({ displayName: "New B", inducteeYear: 2026, sortOrder: 1 }),
+    ];
+    const { above, rest } = wallOf(rows, 2026);
+    expect(above.map((i) => i.displayName)).toEqual(["New A", "New B"]);
+    expect(rest.map((i) => i.displayName)).toEqual(["Mid", "Old"]);
+  });
+
+  it("without a newest class (no year anywhere) the whole wing stays on the wall", () => {
+    const rows = [inductee({ displayName: "A", inducteeYear: null })];
+    expect(wallOf(rows, null)).toEqual({ above: [], rest: rows });
+  });
+});
+
+describe("splitName and joinNames", () => {
+  it("puts the surname apart, and keeps a Chinese name whole", () => {
+    expect(splitName("Demetrious Johnson")).toEqual(["Demetrious", "Johnson"]);
+    expect(splitName("Antônio Rodrigo Nogueira")).toEqual(["Antônio Rodrigo", "Nogueira"]);
+    expect(splitName("Charles «Mask» Lewis Jr.")).toEqual(["Charles «Mask»", "Lewis Jr."]);
+    expect(splitName("Zhang Weili")).toEqual(["", "Zhang Weili"]);
+    expect(splitName("Royce")).toEqual(["", "Royce"]);
+  });
+
+  it("joins in Spanish: «A», «A y B», «A, B y C»", () => {
+    expect(joinNames(["Cruz"])).toBe("Cruz");
+    expect(joinNames(["Cruz", "Johnson"])).toBe("Cruz y Johnson");
+    expect(joinNames(["Cruz", "Johnson", "Weidman"])).toBe("Cruz, Johnson y Weidman");
   });
 });

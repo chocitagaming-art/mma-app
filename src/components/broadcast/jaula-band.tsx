@@ -7,15 +7,17 @@ export function JaulaBand({
   frente = false,
   className,
   labelledBy,
+  id,
 }: {
   children: ReactNode;
   frente?: boolean;
   className?: string;
   labelledBy?: string;
+  id?: string;
 }) {
   const cls = ["band jaula air encendida", frente ? "jaula--frente" : null, className].filter(Boolean).join(" ");
   return (
-    <section className={cls} aria-labelledby={labelledBy}>
+    <section className={cls} id={id} aria-labelledby={labelledBy}>
       <div className="jaula__fondo" aria-hidden="true">
         <div className="jaula__luz"></div>
         <div className="jaula__cono"></div>
