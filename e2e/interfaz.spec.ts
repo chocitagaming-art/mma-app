@@ -92,22 +92,60 @@ test("el menú móvil se abre, se cierra con Escape y devuelve el foco", async (
   await expect(hamburguesa).toBeFocused();
 });
 
-test("el flyout de escritorio abre el submenú de Luchadores", async ({ page }, testInfo) => {
-  test.skip(!esEscritorio(testInfo.project.name), "el flyout es hidden lg:flex");
+// s22 (28-nov): «Luchadores» is a DISCLOSURE, not a menu. Until then it imitated
+// role=menu (aria-haspopup="menu", role=menuitem) without the arrow keys a menu
+// promises. Now: a <button> with aria-expanded + aria-controls that shows a list
+// of plain links; Enter/Space or a click opens it, Escape closes it and gives the
+// focus back to the button, a click outside closes it. No role=menu anywhere.
+test("el desplegable «Luchadores» es un botón que despliega enlaces normales", async ({ page }, testInfo) => {
+  test.skip(!esEscritorio(testInfo.project.name), "el desplegable solo existe en la cabecera de escritorio");
 
   await page.goto("/");
   await esperarHidratacion(page);
 
-  // 🪤 NO usar getByRole('link', { name: 'Luchadores', exact: true }): son 3
-  // nodos (nav escritorio, nav móvil y pie) y a 1280 px hay 2 visibles.
-  const disparador = page.locator('a[aria-haspopup="menu"]');
-  const menu = page.getByRole("menu", { name: "Luchadores" });
+  const nav = page.locator('header nav[aria-label="Navegación principal"]:not(#mobile-nav)');
+  const boton = nav.getByRole("button", { name: "Luchadores", exact: true });
+  await expect(boton).toBeVisible();
+  await expect(boton).toHaveAttribute("aria-expanded", "false");
+  // Never the menu pattern: no haspopup, no menu, no menuitem in the header.
+  await expect(page.locator("header [aria-haspopup]")).toHaveCount(0);
+  await expect(page.locator('header [role="menu"], header [role="menuitem"]')).toHaveCount(0);
 
-  await expect(menu).toBeHidden();
-  await disparador.hover();
-  await expect(menu).toBeVisible();
-  await expect(disparador).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("menuitem", { name: "Salón de la Fama" })).toBeVisible();
+  const idPanel = await boton.getAttribute("aria-controls");
+  expect(idPanel, "el botón no dice qué despliega").toBeTruthy();
+  const panel = page.locator(`#${idPanel}`);
+  await expect(panel).toBeHidden();
+
+  // Keyboard: Enter opens it, the links are plain links reached with Tab.
+  await boton.focus();
+  await page.keyboard.press("Enter");
+  await expect(boton).toHaveAttribute("aria-expanded", "true");
+  await expect(panel).toBeVisible();
+  const todos = panel.getByRole("link", { name: /Todos los luchadores/ });
+  const salon = panel.getByRole("link", { name: /Salón de la Fama/ });
+  await expect(todos).toHaveAttribute("href", "/fighters");
+  await expect(salon).toHaveAttribute("href", "/salon-de-la-fama");
+  await page.keyboard.press("Tab");
+  await expect(todos).toBeFocused();
+
+  // Escape closes it and the focus goes back to the button.
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(boton).toHaveAttribute("aria-expanded", "false");
+  await expect(boton).toBeFocused();
+
+  // A click toggles it; a click outside closes it.
+  await boton.click();
+  await expect(panel).toBeVisible();
+  await page.mouse.click(5, 600);
+  await expect(panel).toBeHidden();
+  await expect(boton).toHaveAttribute("aria-expanded", "false");
+
+  // And the Salón link takes you there.
+  await boton.click();
+  await salon.click();
+  await page.waitForURL(/\/salon-de-la-fama$/);
+  await expect(panel).toBeHidden();
 });
 
 test("el modal de vídeo se abre, bloquea el scroll y se cierra con Escape", async ({
@@ -320,9 +358,10 @@ test("la cabecera de escritorio lleva los mismos enlaces a cada lado del logo", 
     await expect(izquierda).toBeVisible();
     await expect(derecha).toBeVisible();
 
-    // A la izquierda, «Luchadores» es el disparador del flyout (un <a> más su
-    // menú oculto): se cuentan solo los enlaces visibles de primer nivel.
-    const nIzquierda = await izquierda.locator(":scope > a, :scope > div > a[aria-haspopup]").count();
+    // A la izquierda, «Luchadores» es el botón del desplegable (s22: un
+    // <button aria-expanded> más su lista oculta): se cuentan los enlaces y ese
+    // botón de primer nivel.
+    const nIzquierda = await izquierda.locator(":scope > a, :scope > div > button[aria-expanded]").count();
     const nDerecha = await derecha.locator(":scope > a").count();
     expect(nIzquierda, `enlaces a la izquierda a ${ancho} px`).toBe(3);
     expect(nDerecha, `enlaces a la derecha a ${ancho} px`).toBe(nIzquierda);

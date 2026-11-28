@@ -97,63 +97,79 @@ function Countdown({ target, now }: { target: number; now: number }) {
   );
 }
 
+// «Luchadores» (with the Salón de la Fama under it) is a DISCLOSURE (s22, 28-nov):
+// a button with aria-expanded + aria-controls that shows a list of plain links.
+// Until then it imitated role=menu without the arrow keys a menu promises. Enter,
+// Space or a click toggle it; Escape closes it and gives the focus back to the
+// button; a click outside, the focus leaving it or a navigation close it.
 function FightersNavFlyout({ pathname }: { pathname: string }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
   const active = isActive(pathname, "/fighters") || isActive(pathname, "/salon-de-la-fama");
+
+  // Every navigation closes it (state adjusted while rendering).
+  const [shownFor, setShownFor] = useState(pathname);
+  if (shownFor !== pathname) {
+    setShownFor(pathname);
+    setOpen(false);
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      buttonRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
 
   return (
     <div
       ref={rootRef}
       className="dd"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
       onBlur={(event) => {
         if (!rootRef.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
       }}
     >
-      <Link
-        href="/fighters"
-        aria-current={active ? "page" : undefined}
-        aria-haspopup="menu"
+      <button
+        ref={buttonRef}
+        type="button"
         aria-expanded={open}
+        aria-controls="nav-luchadores"
         data-nav="/fighters"
-        onFocus={() => setOpen(true)}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            setOpen(false);
-          } else if (event.key === "ArrowDown") {
-            event.preventDefault();
-            setOpen(true);
-            rootRef.current?.querySelector<HTMLElement>("[data-flyout-item]")?.focus();
-          }
-        }}
+        onClick={() => setOpen((value) => !value)}
         className={active ? "nav-a is-cur" : "nav-a"}
       >
         Luchadores
         <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
           <path d="M6 9l6 6 6-6" />
         </svg>
-      </Link>
-      <div role="menu" aria-label="Luchadores" hidden={!open} className="dd__p air">
+      </button>
+      <ul id="nav-luchadores" hidden={!open} className="dd__p air">
         {fightersFlyoutLinks.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            role="menuitem"
-            data-flyout-item
-            aria-current={isActive(pathname, item.href) ? "page" : undefined}
-            onClick={() => setOpen(false)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setOpen(false);
-            }}
-            className="dd__a"
-          >
-            <b>{item.label}</b>
-            <small>{item.note}</small>
-          </Link>
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              aria-current={isActive(pathname, item.href) ? "page" : undefined}
+              onClick={() => setOpen(false)}
+              className="dd__a"
+            >
+              <b>{item.label}</b>
+              <small>{item.note}</small>
+            </Link>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }
@@ -289,7 +305,9 @@ export function SiteHeader() {
       ink.style.setProperty("--o", "1");
       ink.classList.toggle("is-hot", hot);
     };
-    const current = () => bar.querySelector<HTMLElement>('.hdr__nav [aria-current="page"]');
+    // `.is-cur`, not aria-current: «Luchadores» is a button (the disclosure), and
+    // the current page inside its closed list has no box to rest on.
+    const current = () => bar.querySelector<HTMLElement>(".hdr__nav .is-cur");
     const rest = () => place(current(), false);
     const onEnter = (event: Event) => {
       const link = (event.target as HTMLElement).closest<HTMLElement>(".hdr__nav .nav-a");

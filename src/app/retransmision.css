@@ -655,6 +655,11 @@
 .dd__p{position:absolute;top:100%;left:0;z-index:5;width:340px;padding:8px;background:var(--air-plate);
   box-shadow:inset 0 0 0 1px var(--air-rule),0 24px 50px -16px rgba(0,0,0,.85)}
 .dd__p::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--tally-fill)}
+/* «Luchadores» is a disclosure (s22, 28-nov): a <button> and a list of plain links */
+ul.dd__p{margin:0;list-style:none}
+.dd__p[hidden]{display:none}
+button.nav-a{border:0;background:none;cursor:pointer}
+.c1 .nav-a.is-cur{color:var(--air-ink)}
 .dd__a{display:block;padding:12px;min-height:44px;text-decoration:none;color:var(--air-ink);transition:background-color var(--d-fast)}
 .dd__a:hover,.dd__a:focus-visible{background:var(--air-plate-2)}
 .dd__a b{display:block;font:800 1.35rem/1 var(--f-display);font-stretch:74%;text-transform:uppercase}
