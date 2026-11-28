@@ -882,4 +882,73 @@
   .sec:first-child{padding-top:var(--s5)}
 }
 @media (max-width:480px){.dtabs .opt{display:none}.dtabs a{padding:0 var(--s3)}.dtabs a::after{left:var(--s3);right:var(--s3)}.dtabs a:first-child::after{left:0}}
+
+/* ---------- 20. CONTACTO (Tanda 3, 28-nov) ------------------------------
+   Ported from final/contacto.html (scripts/pequenas/contacto.css): the form is
+   the protagonist. Changes vs the mock-up: its accent token is --acc here; the busy
+   button overrides the aria-disabled fade (DESIGN.md: «enviando = el botón
+   conserva su color»); the privacy link gets the 8 px invisible padding of
+   .prose so it is a 32 px target at 768. */
+.ct{padding-top:var(--s7)}
+.ct__g{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,360px);gap:var(--s8);align-items:start}
+
+/* form on a plate; fields sit one step lower (page background) */
+.formp{display:grid;gap:var(--s5);padding:var(--s6);background:var(--plate);box-shadow:inset 0 0 0 1px var(--rule)}
+.formp__row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s5)}
+.fld{display:grid;gap:var(--s2);align-content:start;min-width:0}
+.fld label{font:700 var(--t-xs)/1.2 var(--f-display);font-stretch:118%;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2)}
+.fld label small{font:500 .8rem/1 var(--f-text);letter-spacing:0;text-transform:none;color:var(--ink-3)}
+.inp{display:block;width:100%;min-height:52px;margin:0;padding:13px 16px;border:0;border-radius:0;background:var(--bg);color:var(--ink);
+  box-shadow:inset 0 0 0 1px var(--rule);font:400 1rem/1.5 var(--f-text);caret-color:var(--acc);
+  transition:box-shadow var(--d-fast) var(--ease-out);-webkit-appearance:none;appearance:none}
+.inp::placeholder{color:var(--ink-3);opacity:1}
+.inp:hover{box-shadow:inset 0 0 0 1px var(--ink-3)}
+.inp:focus{outline:none;box-shadow:inset 0 0 0 2px var(--acc)}
+/* invalid: thick ink frame + hollow cross and the words; never colour alone, never red (red = action / live / result) */
+.inp[aria-invalid="true"]{box-shadow:inset 0 0 0 2px var(--ink)}
+.inp[aria-invalid="true"]:focus{box-shadow:inset 0 0 0 2px var(--acc)}
+.inp[readonly]{color:var(--ink-2)}
+textarea.inp{min-height:216px;resize:vertical}
+.fld__foot{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s4);font-size:.875rem;color:var(--ink-3)}
+.fld__foot p{margin:0;max-width:52ch}
+.fld__foot span{flex:none;font:700 .875rem/1 var(--f-display);font-stretch:118%}
+.fld__err{display:flex;align-items:center;gap:.5em;margin:0;font:600 .92rem/1.3 var(--f-text);color:var(--ink)}
+.fld__err .ico{width:1.35em;height:1.35em;padding:.18em;stroke-width:3;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.alert{display:flex;align-items:flex-start;gap:.5em;margin:0;padding:12px 14px;box-shadow:inset 0 0 0 1px var(--ink-3);color:var(--ink);font-weight:500}
+.formp__act{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3) var(--s5);padding-top:var(--s2)}
+.formp__act p{margin:0;font-size:.875rem;color:var(--ink-3)}
+/* sending: the button keeps its colour (it is busy, not off) and a line runs under it once */
+.btn[data-busy]{opacity:1;pointer-events:none;cursor:progress}
+.btn[data-busy]::after{content:"";position:absolute;left:6px;right:-6px;bottom:-7px;height:2px;background:var(--ink);transform-origin:left;animation:busy 2.4s var(--ease-out) both}
+@keyframes busy{from{transform:scaleX(.06)}to{transform:scaleX(.9)}}
+
+/* sent */
+.sent{display:grid;grid-template-columns:56px minmax(0,1fr);gap:var(--s5);padding:var(--s6);background:var(--plate);box-shadow:inset 0 0 0 1px var(--rule);animation:fadeup 520ms var(--ease-out) both}
+.sent:focus{outline:none}
+/* it takes the focus when it arrives: it must not land under the bar that stays on screen */
+.sent{scroll-margin-top:calc(var(--site-header-height,65px) + 24px)}
+.sent__mark{display:grid;place-items:center;width:56px;height:56px;background:var(--ink);color:var(--bg)}
+.sent__mark .ico{width:28px;height:28px;stroke-width:3}
+.sent__h{margin:4px 0 var(--s3);font:800 var(--t-titular)/.95 var(--f-display);font-stretch:70%;text-transform:uppercase;color:var(--ink)}
+.sent p{max-width:56ch;margin:0 0 var(--s5);color:var(--ink-2)}
+
+/* what to know before writing */
+.side{border-top:2px solid var(--ink)}
+.side section{padding:var(--s5) 0;border-bottom:1px solid var(--rule)}
+.side h2{margin:0 0 var(--s2);font:800 1.25rem/1.05 var(--f-display);font-stretch:72%;text-transform:uppercase;color:var(--ink)}
+.side p{margin:0;color:var(--ink-2);font-size:.95rem;line-height:1.6}
+.side a{padding-block:8px;color:var(--ink);text-decoration:underline;text-decoration-color:var(--ink-3);text-underline-offset:.2em}
+.side a:hover{text-decoration-color:var(--acc)}
+
+@media (max-width:1000px){.ct__g{grid-template-columns:minmax(0,1fr);gap:var(--s7)}.side{max-width:68ch}}
+@media (max-width:640px){
+  .ct{padding-top:var(--s5)}
+  .formp,.sent{padding:var(--s5) var(--s4)}
+  .formp__row{grid-template-columns:minmax(0,1fr)}
+  .formp__act .btn{width:100%}
+  .fld__foot{flex-direction:column;gap:6px}
+  .sent{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){.sent{animation:none}.btn[data-busy]::after{animation:none;transform:scaleX(.9)}}
 }

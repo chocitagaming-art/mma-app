@@ -90,3 +90,30 @@ export function validarContacto(entrada: unknown): ResultadoValidacion {
     datos: { nombre: nombre.length > 0 ? nombre : null, email, mensaje },
   };
 }
+
+// The form's comfort check, one message per field (Remodelación s22: the
+// mock-up marks each wrong field next to it, both at once). Same rules as
+// validarContacto for the e-mail and the minimum length; the maximums are
+// already enforced by the maxlength of the fields. It is NOT the gate.
+export type ErroresDeCampos = { email?: string; mensaje?: string };
+
+export function erroresDeCampos(entrada: { email?: unknown; mensaje?: unknown }): ErroresDeCampos {
+  const errores: ErroresDeCampos = {};
+  const email = texto(entrada.email);
+  if (email.length < LIMITES.emailMin || email.length > LIMITES.emailMax || !FORMA_DE_EMAIL.test(email)) {
+    errores.email = "Escribe un correo válido.";
+  }
+  if (texto(entrada.mensaje).length < LIMITES.mensajeMin) {
+    errores.mensaje = `El mensaje necesita al menos ${LIMITES.mensajeMin} caracteres.`;
+  }
+  return errores;
+}
+
+// «1.234 / 2.000». By hand: Intl in es-ES does not group four-digit numbers.
+function miles(n: number): string {
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+export function contadorMensaje(longitud: number): string {
+  return `${miles(longitud)} / ${miles(LIMITES.mensajeMax)}`;
+}

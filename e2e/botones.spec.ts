@@ -65,6 +65,13 @@ async function medir(target: Locator): Promise<Medida> {
       ctx.font = font;
       return ctx.measureText(ch).width;
     };
+    // What the label takes: the box of the contents (text and arrow), not
+    // scrollWidth. The Retransmisión button (.btn) paints its parallelogram
+    // with a skewed ::before that pokes ~5 px out of each side, and scrollWidth
+    // counts that decoration as overflow even when every letter fits.
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const c = range.getBoundingClientRect();
     const label = (el.textContent ?? "").toUpperCase().replace(/\s+/g, "");
     const missingGlyphs = [...new Set(label)].filter(
       (ch) =>
@@ -77,7 +84,7 @@ async function medir(target: Locator): Promise<Medida> {
       size: parseFloat(cs.fontSize),
       weight: Number(cs.fontWeight),
       visible: r.width > 0 && r.height > 0,
-      clipped: el.scrollWidth > el.clientWidth + 1,
+      clipped: c.width > 0 && (c.left < r.left - 1 || c.right > r.right + 1),
       outside: r.left < -1 || r.right > window.innerWidth + 1,
       text: el.textContent ?? "",
       hasSvg: Boolean(svg),

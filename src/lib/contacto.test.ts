@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { LIMITES, validarContacto } from "@/lib/contacto";
+import { contadorMensaje, erroresDeCampos, LIMITES, validarContacto } from "@/lib/contacto";
 
 // La puerta de verdad del formulario. La validación del navegador es una
 // comodidad que cualquiera se salta con `curl`, así que todo lo que importa se
@@ -115,5 +115,49 @@ describe("validarContacto", () => {
     const r = validarContacto({ ...VALIDO, handled: true, id: 99, otro: "x" });
     expect(r.ok).toBe(true);
     if (r.ok) expect(Object.keys(r.datos).sort()).toEqual(["email", "mensaje", "nombre"]);
+  });
+});
+
+// The comfort check of the form (Remodelación s22, final/contacto.html «error»):
+// one message per field, next to the field, so that the visitor fixes both at
+// once. It agrees with validarContacto on what is valid; it is not the gate.
+describe("erroresDeCampos", () => {
+  it("nothing to say about a valid message", () => {
+    expect(erroresDeCampos(VALIDO)).toEqual({});
+  });
+
+  it("a mail without a dot after the @ and a short message: both at once", () => {
+    expect(erroresDeCampos({ email: "carlos@correo", mensaje: "hola" })).toEqual({
+      email: "Escribe un correo válido.",
+      mensaje: `El mensaje necesita al menos ${LIMITES.mensajeMin} caracteres.`,
+    });
+  });
+
+  it("measures the trimmed text, like the gate", () => {
+    expect(erroresDeCampos({ email: "  ana@ejemplo.com  ", mensaje: "   corto   " })).toEqual({
+      mensaje: `El mensaje necesita al menos ${LIMITES.mensajeMin} caracteres.`,
+    });
+  });
+
+  it("agrees with validarContacto: whatever it lets through, the gate accepts", () => {
+    const casos = [
+      { email: "a@b.co", mensaje: "x".repeat(LIMITES.mensajeMin) },
+      { email: "a+b@sub.dominio.es", mensaje: "Un mensaje normal." },
+      { email: "a@b", mensaje: "Un mensaje normal." },
+      { email: "", mensaje: "" },
+      { email: "x".repeat(LIMITES.emailMax) + "@a.es", mensaje: "Un mensaje normal." },
+    ];
+    for (const c of casos) {
+      const campos = erroresDeCampos(c);
+      expect(Object.keys(campos).length === 0, JSON.stringify(c)).toBe(validarContacto({ ...c, web: "" }).ok);
+    }
+  });
+});
+
+describe("contadorMensaje", () => {
+  it("writes the thousands with a dot, as the mock-up («0 / 2.000»)", () => {
+    expect(contadorMensaje(0)).toBe("0 / 2.000");
+    expect(contadorMensaje(1234)).toBe("1.234 / 2.000");
+    expect(contadorMensaje(999)).toBe("999 / 2.000");
   });
 });
