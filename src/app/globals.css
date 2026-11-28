@@ -791,9 +791,51 @@
     border-bottom: 1px solid var(--air-rule);
   }
   .ranking-jumpbar > .jump__in {
+    position: relative;
+    display: flex;
     max-width: var(--max);
     height: 100%;
     margin-inline: auto;
+  }
+  /* «It scrolls»: a 44 px arrow on the side that has more, over that side's
+     fade (final/clasificacion.html, .jump__arr). The bar shows it from the
+     same observer as the fade; it pages the row, never the page.
+     🪤 Laid OVER the row's end, not beside it as in the maquette: in the flow,
+     each arrow that came or went narrowed the row by 44 px after the row had
+     scrolled, so the active link ended clipped at the end of the row and the
+     other arrow came back (measured 28-nov, 390, Chromium and WebKit). Over
+     the fade, the fade's width (--jumpbar-fade, the row's scroll-padding) is
+     the arrow's, so a link the row scrolls to or focuses is never under it. */
+  .ranking-jumpbar .jump__arr {
+    position: absolute;
+    inset-block: 0;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    padding: 0;
+    border: 0;
+    color: var(--air-ink);
+    cursor: pointer;
+  }
+  .ranking-jumpbar .jump__arr:first-child {
+    left: 0;
+    background: linear-gradient(to left, transparent, var(--air-bg) 45%);
+  }
+  .ranking-jumpbar .jump__arr:last-child {
+    right: 0;
+    background: linear-gradient(to right, transparent, var(--air-bg) 45%);
+  }
+  .ranking-jumpbar .jump__arr:hover {
+    background: var(--air-plate);
+  }
+  .ranking-jumpbar .jump__arr[hidden] {
+    display: none;
+  }
+  .ranking-jumpbar .jump__arr .ico {
+    width: 1.25rem;
+    height: 1.25rem;
+    stroke-width: 2.5;
   }
   /* One row. On a phone it scrolls sideways within itself (14 links are some
      950 px of text and padding: they fit from 1024, not at 390) and never
@@ -803,9 +845,12 @@
      of the fades. */
   .ranking-jumpbar-list {
     --jumpbar-link-x: 0.65rem;
-    --jumpbar-fade: 2.5rem;
+    /* The width of the arrow over each end (.jump__arr, 44 px). */
+    --jumpbar-fade: 44px;
     position: relative;
     display: flex;
+    flex: 1;
+    min-width: 0;
     height: 100%;
     overflow-x: auto;
     overscroll-behavior-x: contain;
@@ -874,7 +919,7 @@
     letter-spacing: 0.05em;
     text-transform: uppercase;
     text-decoration: none;
-    transition: color 0.15s;
+    transition: color var(--d-fast);
   }
   @media (width >= 901px) {
     .ranking-jumpbar-link {

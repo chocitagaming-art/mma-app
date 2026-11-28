@@ -1,4 +1,5 @@
 import { JaulaBand } from "@/components/broadcast/jaula-band";
+import { ListHeader } from "@/components/broadcast/list-header";
 import { Rotulo } from "@/components/broadcast/rotulo";
 
 import "./clasificacion.css";
@@ -51,16 +52,21 @@ export default function ClasificacionLoading() {
       <p className="sr" role="status">
         Cargando la clasificación…
       </p>
-      <JaulaBand className="lh" labelledBy="h1">
-        <Rotulo as="h1" id="h1" title="Clasificación" meta="Rankings oficiales de la UFC · actualizados el …" />
-        <div className="sk-tits" aria-hidden="true">
-          <span className="sk" />
-          <span className="sk" />
-          <span className="sk sk--t" />
-        </div>
-      </JaulaBand>
+      {/* The page's own header piece, so the skeleton cannot drift from it.
+          The headline is a <p> (Titular): the placeholder bars are spans. */}
+      <ListHeader
+        title="Clasificación"
+        meta="Rankings oficiales de la UFC · actualizados el …"
+        headline={
+          <span className="sk-tits" aria-hidden="true">
+            <span className="sk" />
+            <span className="sk" />
+            <span className="sk sk--t" />
+          </span>
+        }
+      />
 
-      <div className="jump air ranking-jumpbar" aria-hidden="true">
+      <div className="air ranking-jumpbar" aria-hidden="true">
         <div className="jump__in">
           <ul className="ranking-jumpbar-list">
             {LABELS.map(([label, groupStart]) => (

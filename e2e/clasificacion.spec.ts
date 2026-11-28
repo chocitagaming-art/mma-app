@@ -772,6 +772,91 @@ for (const motor of ["chromium", "webkit"] as const) {
       await pagina.context().close();
     });
 
+    test("en el móvil, la flecha de 44 px avisa de que la fila sigue, la desplaza y se va al llegar al final", async ({
+      abrir,
+    }) => {
+      const { pagina } = await abrir({ width: 390, height: 844, dpr: 1, movimiento: "reduce" });
+      const donde = `[${motor} 390 flechas]`;
+      await pagina.goto("/clasificacion");
+      await esperarListas(pagina, donde);
+      await esperarBarraHidratada(pagina, donde);
+      const derecha = pagina.getByRole("button", { name: "Ver más divisiones" });
+      const izquierda = pagina.getByRole("button", { name: "Ver las divisiones anteriores" });
+      const fila = pagina.locator(`${BARRA} ul`);
+      // Sin desplazar: flecha a la derecha, ninguna a la izquierda.
+      await expect(derecha, `${donde} la flecha derecha con la fila sin desplazar`).toBeVisible();
+      await expect(izquierda, `${donde} sin flecha izquierda al principio`).toBeHidden();
+      const medidas = () =>
+        pagina.evaluate((barra) => {
+          const nav = document.querySelector(barra)!;
+          const flecha = nav.querySelector<HTMLElement>('button[aria-label="Ver más divisiones"]');
+          const f = flecha && !flecha.hidden ? flecha.getBoundingClientRect() : null;
+          return {
+            barra: nav.getBoundingClientRect().height,
+            flecha: f ? { ancho: f.width, alto: f.height } : null,
+            scrollY: Math.round(scrollY),
+          };
+        }, BARRA);
+      const antes = await medidas();
+      expect(antes.flecha, `${donde} la flecha mide 44 px de ancho y el alto de la fila`).toEqual({ ancho: 44, alto: 48 });
+      expect(antes.barra, `${donde} la barra sigue en 48 + 1 px`).toBe(49);
+
+      await derecha.click();
+      await expect
+        .poll(() => fila.evaluate((ul) => ul.scrollLeft), { message: `${donde} la fila, desplazada tras pulsar` })
+        .toBeGreaterThan(100);
+      await expect(izquierda, `${donde} con la fila desplazada, flecha izquierda`).toBeVisible();
+      expect((await medidas()).scrollY, `${donde} la página no se mueve por la flecha`).toBe(antes.scrollY);
+
+      // Hasta el final: la flecha derecha se va. Tras cada pulsación se
+      // espera a que las flechas digan lo que ve la fila (el observador
+      // responde un momento después del desplazamiento).
+      const flechasAlDia = () =>
+        expect
+          .poll(
+            () =>
+              fila.evaluate((ul) => {
+                const en = (nombre: string) =>
+                  !ul.parentElement!.querySelector<HTMLElement>(`button[aria-label="${nombre}"]`)!.hidden;
+                const inicio = ul.scrollLeft <= 1;
+                const fin = ul.scrollLeft >= ul.scrollWidth - ul.clientWidth - 1;
+                return en("Ver las divisiones anteriores") === !inicio && en("Ver más divisiones") === !fin;
+              }),
+            { message: `${donde} las flechas, al día con la fila` },
+          )
+          .toBe(true);
+      await flechasAlDia();
+      for (let i = 0; i < 6 && (await derecha.isVisible()); i++) {
+        await derecha.click();
+        await flechasAlDia();
+      }
+      await expect(derecha, `${donde} al final de la fila, sin flecha derecha`).toBeHidden();
+      expect(
+        await fila.evaluate((ul) => ul.scrollLeft >= ul.scrollWidth - ul.clientWidth - 1),
+        `${donde} la fila, al final`,
+      ).toBe(true);
+      expect((await medidas()).barra, `${donde} la barra, del mismo alto`).toBe(49);
+
+      // Y la izquierda vuelve al principio.
+      for (let i = 0; i < 6 && (await izquierda.isVisible()); i++) {
+        await izquierda.click();
+        await flechasAlDia();
+      }
+      await expect(izquierda, `${donde} de vuelta al principio, sin flecha izquierda`).toBeHidden();
+      await expect(derecha, `${donde} de vuelta al principio, flecha derecha`).toBeVisible();
+      await pagina.context().close();
+    });
+
+    test("de 1024 en adelante la fila cabe entera: sin flechas", async ({ abrir }) => {
+      const { pagina } = await abrir({ width: 1280, height: 844, dpr: 1 });
+      const donde = `[${motor} 1280 flechas]`;
+      await pagina.goto("/clasificacion");
+      await esperarListas(pagina, donde);
+      await esperarBarraHidratada(pagina, donde);
+      await expect(pagina.locator(`${BARRA} button:visible`), `${donde} flechas a la vista`).toHaveCount(0);
+      await pagina.context().close();
+    });
+
     // La división que se ve: la primera de la columna de la izquierda que
     // cruza la línea de bajo la barra. Se baja hasta dejar su tarjeta 300 px
     // por encima de esa línea, bien dentro de ella.
@@ -880,7 +965,7 @@ for (const motor of ["chromium", "webkit"] as const) {
           if (!fila || !a.closest(barra)) return null;
           const f = fila.getBoundingClientRect();
           const c = a.getBoundingClientRect();
-          // El difuminado (2,5 rem) solo existe donde la fila aún se desplaza.
+          // El difuminado (44 px, bajo la flecha) solo existe donde la fila aún se desplaza.
           const difuminado = parseFloat(getComputedStyle(fila).scrollPaddingInlineStart) || 0;
           const izquierda = fila.scrollLeft <= 0.5 ? f.left : f.left + difuminado;
           const derecha = fila.scrollLeft >= fila.scrollWidth - fila.clientWidth - 0.5 ? f.right : f.right - difuminado;

@@ -321,8 +321,11 @@ export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
     if (link) revealInRow(list, link, reducedMotion() ? "auto" : "smooth");
   }, [active]);
 
-  // The fades at the row's ends, only where there is more to scroll to. With
-  // no JavaScript there are none: the row is just clipped at the edge.
+  // The fades at the row's ends, and the 44 px arrow on that side
+  // (final/clasificacion.html, .jump__arr; ajustes.md §5: «una pista de que la
+  // barra de divisiones se desplaza»), only where there is more to scroll to.
+  // With no JavaScript there are neither: the row is just clipped at the edge.
+  const [more, setMore] = useState({ before: false, after: false });
   useEffect(() => {
     const list = listRef.current;
     const first = list?.firstElementChild;
@@ -335,6 +338,10 @@ export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
           if (entry.target === first) list.toggleAttribute("data-more-before", hidden);
           if (entry.target === last) list.toggleAttribute("data-more-after", hidden);
         }
+        setMore((prev) => {
+          const next = { before: list.hasAttribute("data-more-before"), after: list.hasAttribute("data-more-after") };
+          return prev.before === next.before && prev.after === next.after ? prev : next;
+        });
       },
       { root: list, threshold: [0, 0.98, 1] },
     );
@@ -342,6 +349,14 @@ export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
     observer.observe(last);
     return () => observer.disconnect();
   }, [anchors]);
+
+  // Most of a screen of links per press, as in the maquette; the page never
+  // moves for it (the row scrolls within itself).
+  const page = (direction: 1 | -1) => {
+    const list = listRef.current;
+    if (!list) return;
+    list.scrollBy({ left: direction * 0.8 * list.clientWidth, behavior: reducedMotion() ? "auto" : "smooth" });
+  };
 
   const onJump = (event: MouseEvent<HTMLAnchorElement>, id: string) => {
     // A new tab, a modified click: the browser's own, untouched.
@@ -365,10 +380,21 @@ export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
   // Retransmisión (s22): an on-air strip (.air, opaque) glued under the
   // header's bar, in both themes. Labels in the nav's Saira Condensed:
   // --air-ink-2 (10.8:1) at rest, --air-ink (18.1:1) lit, and the ink line
-  // under the one being read (clasificacion.css, .jump).
+  // under the one being read (globals.css, .ranking-jumpbar).
   return (
-    <nav aria-label="Divisiones" className="jump air ranking-jumpbar">
+    <nav aria-label="Divisiones" className="air ranking-jumpbar">
       <div className="jump__in">
+        <button
+          type="button"
+          className="jump__arr"
+          aria-label="Ver las divisiones anteriores"
+          hidden={!more.before}
+          onClick={() => page(-1)}
+        >
+          <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="m15 6-6 6 6 6" />
+          </svg>
+        </button>
         <ul
           ref={listRef}
           className="ranking-jumpbar-list"
@@ -406,6 +432,17 @@ export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
             );
           })}
         </ul>
+        <button
+          type="button"
+          className="jump__arr"
+          aria-label="Ver más divisiones"
+          hidden={!more.after}
+          onClick={() => page(1)}
+        >
+          <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="m9 6 6 6-6 6" />
+          </svg>
+        </button>
       </div>
     </nav>
   );

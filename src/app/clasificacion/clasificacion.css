@@ -203,7 +203,7 @@
   .clasif .rk__n {
     text-align: right;
     color: var(--ink-3);
-    transition: color 0.2s;
+    transition: color var(--d-fast);
   }
   .clasif .rk:hover .rk__n {
     color: var(--ink);
