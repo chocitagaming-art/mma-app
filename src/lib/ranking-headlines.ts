@@ -93,7 +93,30 @@ export function championsById(divisions: DivisionRanking[]): Map<number, Divisio
   return map;
 }
 
-/** The pound-for-pound band: how many of the men's top 15 hold a belt. */
+// The belt run from #1 (final/clasificacion.html: «5 de los 6 primeros llevan
+// cinturón · La excepción: Topuria»): the longest top of the list with at most
+// one fighter without a belt, cut back to its last belt holder. Null when that
+// top holds fewer than two belts: there is no run to tell.
+function beltRun(ranked: RankingEntry[], holds: (e: RankingEntry) => boolean) {
+  let end = 0;
+  let exception: RankingEntry | null = null;
+  for (const entry of ranked) {
+    if (!holds(entry)) {
+      if (exception) break;
+      exception = entry;
+    }
+    end += 1;
+  }
+  // A non-champion at the end of the run is not inside it.
+  if (exception && ranked[end - 1] === exception) {
+    end -= 1;
+    exception = null;
+  }
+  const belts = exception ? end - 1 : end;
+  return belts >= 2 ? { size: end, belts, exception } : null;
+}
+
+/** The pound-for-pound band: the belt run from the men's #1, or the belts in the whole top 15. */
 export function poundForPoundHeadline(
   men: DivisionRanking | undefined,
   women: DivisionRanking | undefined,
@@ -101,20 +124,34 @@ export function poundForPoundHeadline(
 ): RankingHeadline | null {
   const lead = men ?? women;
   if (!lead || lead.ranked.length === 0) return null;
-  const belts = lead.ranked.filter((e) => e.fighterId != null && champions.has(e.fighterId)).length;
-  const first = lead.ranked[0];
-  const firstRecord = recordOf(first);
-  const sentences = [`El número 1 es ${first.fighterName}${firstRecord ? `, con ${firstRecord}` : ""}.`];
+  const holds = (e: RankingEntry) => e.fighterId != null && champions.has(e.fighterId);
+  const run = beltRun(lead.ranked, holds);
+  const sentences: string[] = [];
+  if (run?.exception) {
+    sentences.push(`La excepción: ${lastName(run.exception.fighterName)}.`);
+  } else {
+    const first = lead.ranked[0];
+    const firstRecord = recordOf(first);
+    sentences.push(`El número 1 es ${first.fighterName}${firstRecord ? `, con ${firstRecord}` : ""}.`);
+  }
   const queen = men && women ? women.ranked[0] : undefined;
   if (queen) {
     const r = recordOf(queen);
     sentences.push(`En el femenino manda ${queen.fighterName}${r ? `, con ${r}` : ""}.`);
   }
+  const lede = sentences.join(" ");
+  if (run && run.exception) {
+    return { before: "", figure: String(run.belts), after: ` de los ${run.size} primeros llevan cinturón`, lede };
+  }
+  if (run && run.size < lead.ranked.length) {
+    return { before: "Los ", figure: String(run.size), after: " primeros llevan cinturón", lede };
+  }
+  const belts = lead.ranked.filter(holds).length;
   return {
     before: "",
     figure: String(belts),
     after: ` de los ${lead.ranked.length} ${plural(belts, "lleva", "llevan")} cinturón`,
-    lede: sentences.join(" "),
+    lede,
   };
 }
 

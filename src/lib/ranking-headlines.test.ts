@@ -76,23 +76,53 @@ describe("movementHeadline", () => {
 });
 
 describe("poundForPoundHeadline", () => {
-  it("cuenta los cinturones del top masculino y nombra a la reina", () => {
-    const campeonPluma = entry("Alexander Volkanovski", { wins: 27, losses: 4 });
-    const campeonLigero = entry("Ilia Topuria", { wins: 17, losses: 0 });
-    const divisiones = [
-      division("featherweight", "Peso Pluma", [], campeonPluma),
-      division("lightweight", "Peso Ligero", [], campeonLigero),
-    ];
+  // Campeones de mentira, uno por división, para montar las listas.
+  function campeones(n: number) {
+    const slugs = ["flyweight", "bantamweight", "featherweight", "lightweight", "welterweight", "middleweight"];
+    const list = slugs.slice(0, n).map((slug, i) => entry(`Campeon Numero${i + 1}`, { wins: 20 + i, losses: 1 }));
+    return { list, divisiones: list.map((c, i) => division(slugs[i], `Peso ${i}`, [], c)) };
+  }
+  const reina = () =>
+    division("womens_pound_for_pound", "Libra por libra femenino", [entry("Kayla Harrison", { wins: 19, losses: 1 })]);
+
+  it("cuenta la racha de cinturones desde el #1 con una excepción dentro, y la nombra (como la maqueta)", () => {
+    const { list: [c1, c2, c3, c4, c5], divisiones } = campeones(5);
     const men = division("mens_pound_for_pound", "Libra por libra", [
-      { ...campeonLigero },
+      { ...c1 },
+      { ...c2 },
+      entry("Ilia Topuria", { wins: 17, losses: 0 }),
+      { ...c3 },
+      { ...c4 },
+      { ...c5 },
       entry("Islam Makhachev", { wins: 28, losses: 1 }),
-      { ...campeonPluma },
+      entry("Otro Aspirante"),
     ]);
-    const women = division("womens_pound_for_pound", "Libra por libra femenino", [
-      entry("Kayla Harrison", { wins: 19, losses: 1 }),
+    const h = poundForPoundHeadline(men, reina(), championsById(divisiones));
+    expect(h && text(h)).toBe("[5] de los 6 primeros llevan cinturón");
+    expect(h?.lede).toBe("La excepción: Topuria. En el femenino manda Kayla Harrison, con 19-1-0.");
+  });
+  it("si los primeros son todos campeones, la racha entera, sin excepción", () => {
+    const { list: [c1, c2, c3], divisiones } = campeones(3);
+    const men = division("mens_pound_for_pound", "Libra por libra", [
+      { ...c1, wins: 17, losses: 0 },
+      { ...c2 },
+      { ...c3 },
+      entry("Sin Cinturon"),
+      entry("Tampoco Cinturon"),
     ]);
-    const h = poundForPoundHeadline(men, women, championsById(divisiones));
-    expect(h && text(h)).toBe("[2] de los 3 llevan cinturón");
+    const h = poundForPoundHeadline(men, undefined, championsById(divisiones));
+    expect(h && text(h)).toBe("Los [3] primeros llevan cinturón");
+    expect(h?.lede).toBe("El número 1 es Campeon Numero1, con 17-0-0.");
+  });
+  it("sin racha (menos de 2 cinturones arriba), cuenta los cinturones de toda la lista", () => {
+    const { list: [c1], divisiones } = campeones(1);
+    const men = division("mens_pound_for_pound", "Libra por libra", [
+      entry("Ilia Topuria", { wins: 17, losses: 0 }),
+      entry("Islam Makhachev", { wins: 28, losses: 1 }),
+      { ...c1 },
+    ]);
+    const h = poundForPoundHeadline(men, reina(), championsById(divisiones));
+    expect(h && text(h)).toBe("[1] de los 3 lleva cinturón");
     expect(h?.lede).toBe("El número 1 es Ilia Topuria, con 17-0-0. En el femenino manda Kayla Harrison, con 19-1-0.");
   });
   it("sin lista, nada", () => {
