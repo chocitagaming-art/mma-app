@@ -204,8 +204,10 @@ test("las acentuadas en mayúscula las dibuja Saira", async ({ page }, testInfo)
 });
 
 test("/fighters: «Restablecer filtros» y la paginación, en la misma voz", async ({ page }, testInfo) => {
-  await abrir(page, "/fighters");
-  const restablecer = page.getByRole("button", { name: /Restablecer filtros/ });
+  // s22 (28-nov): «Restablecer filtros» is a link and only shows with a filter
+  // or an order on (final/luchadores.html); before, a button that was always there.
+  await abrir(page, "/fighters?sort=wins");
+  const restablecer = page.getByRole("link", { name: /Restablecer filtros/ });
   const siguiente = page.getByRole("link", { name: "Ir a la página siguiente" });
   for (const ancho of anchosDe(testInfo.project.name)) {
     await page.setViewportSize({ width: ancho, height: 900 });

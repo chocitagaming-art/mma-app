@@ -23,7 +23,10 @@ type FighterHeadshotProps = {
   // "square": the framed thumbnail used across the app. "cutout": no frame at
   // all, the transparent ufc.com PNG standing on its baseline (object-contain,
   // anchored to the bottom); the caller sizes and positions it via className.
-  variant?: "square" | "cutout";
+  // "relief" (s22, the /fighters cards): like the cutout, but the photo COVERS
+  // its box from the bottom (full height, the sides cut by the box), so the head
+  // can break out over the card's frame.
+  variant?: "square" | "cutout" | "relief";
   // Overrides the `sizes` hint derived from `size` (the cutout has no fixed size).
   // With the HD srcset it is what picks the file: give the width the PICTURE is
   // painted at (a 1.6:1 face covering a square box is 1.6 × the box wide), not
@@ -109,8 +112,13 @@ export function FighterHeadshot({
     sizes ??
     (size === "sm" ? "48px" : size === "md" ? "64px" : size === "lg" ? "112px" : "224px");
   const srcSetSizes = sizes ?? hdSizes[size];
-  const isCutout = variant === "cutout";
-  const fitClass = isCutout ? "object-contain object-bottom" : "object-cover object-top";
+  const isCutout = variant === "cutout" || variant === "relief";
+  const fitClass =
+    variant === "cutout"
+      ? "object-contain object-bottom"
+      : variant === "relief"
+        ? "object-cover object-bottom"
+        : "object-cover object-top";
   // ufc.com's athlete_bio_full_body shots (~60 fighters) are a tall head-to-thigh
   // cut: contained, they shrink to a small doll in a row of faces. In the cutout
   // they fill the box from the top instead (head to waist, cut on the baseline),

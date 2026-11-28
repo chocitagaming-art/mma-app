@@ -1,0 +1,666 @@
+/* /fighters in the Retransmisión design (s22, final/luchadores.html).
+
+   1. The list header (.lh, retransmision.css §16) holds the filter console
+      (.fbar): the search box (§9) and four native <select>s (.fsel), folded
+      behind «Filtros y orden» (.ftoggle + .fpanel[data-open]) up to 900 px.
+      Under it .ffoot: the count, the active filters as chips, «Restablecer».
+   2. The roster (.roster, a reading band that follows the theme): .fcg, the
+      grid of cards (fighter-roster-card.tsx), and the pages (.pag).
+   A card: the stage (.fc__stage) is taller than the frame (.fc__frame starts
+   --rise lower), and the photo (.fc__img) fills the stage from the frame's
+   base: the head breaks out over the frame. The stage clips the sides only.
+
+   🪤 Every rule is scoped to the page root, .lucha (page.tsx and loading.tsx
+   wrap their content in it): Next keeps a route's CSS loaded after a client
+   navigation, and generic names (.chip, .count, .empty, .pag) would reach other
+   pages. Positions of the headshot box are Tailwind utilities on the element
+   (fighter-roster-card.tsx): this layer loses to them.
+
+   Values off the --sN scale are the mock-up's own (the 214 / 150 px stage, the
+   42 / 30 px rise, the 15 px plate cut, the drop-shadow). */
+
+@layer components {
+  /* ---------- 1. console ---------- */
+  .lucha .fbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) repeat(4, minmax(0, 1fr));
+    gap: var(--s4);
+    align-items: end;
+  }
+  .lucha .fpanel {
+    display: contents;
+  }
+  .lucha .fbar .search {
+    max-width: none;
+  }
+  .lucha .fld {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
+  .lucha .fld > .lbl {
+    color: var(--ink-2);
+  }
+  .lucha .fsel {
+    position: relative;
+  }
+  .lucha .fsel select {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    height: 56px;
+    padding: 0 44px 0 var(--s4);
+    border: 0;
+    border-radius: 0;
+    cursor: pointer;
+    background: rgba(12, 12, 15, 0.9);
+    box-shadow: inset 0 0 0 1px var(--rule);
+    color: var(--ink);
+    font: 500 1rem/1 var(--f-text);
+    text-overflow: ellipsis;
+    transition: box-shadow var(--d-fast) var(--ease-out);
+  }
+  .lucha .fsel select:hover {
+    box-shadow: inset 0 0 0 1px var(--ink-3);
+  }
+  .lucha .fsel select:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--acc);
+  }
+  .lucha .fsel select.on {
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+  .lucha .fsel option {
+    background: var(--air-plate);
+    color: var(--air-ink);
+  }
+  .lucha .fsel .ico {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    margin-top: -0.55em;
+    color: var(--ink-3);
+    pointer-events: none;
+  }
+  .lucha .ftoggle {
+    display: none;
+  }
+  .lucha .sugg .sg__who {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    min-width: 0;
+    font-size: inherit;
+    color: inherit;
+  }
+  .lucha .sugg li a > span:last-child {
+    white-space: nowrap;
+  }
+  .lucha .ffoot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s3) var(--s5);
+    margin-top: var(--s5);
+    padding-top: var(--s4);
+    border-top: 1px solid var(--rule);
+  }
+  .lucha .count {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--ink-2);
+  }
+  .lucha .count b {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .lucha .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .lucha .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    min-height: 44px;
+    padding: 0 0.4em 0 0.8em;
+    text-decoration: none;
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--rule);
+    font: 700 0.95rem/1 var(--f-cond);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .lucha .chip:hover {
+    box-shadow: inset 0 0 0 1px var(--ink-2);
+  }
+  .lucha .chip .ico {
+    width: 1.3em;
+    height: 1.3em;
+    padding: 3px;
+    color: var(--ink-3);
+  }
+  .lucha .linkbtn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-left: auto;
+    padding: 0 0.2em;
+    color: var(--ink-2);
+    font: 700 0.98rem/1 var(--f-cond);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-decoration: underline;
+    text-decoration-color: var(--rule);
+    text-underline-offset: 0.3em;
+  }
+  .lucha .linkbtn:hover {
+    color: var(--ink);
+    text-decoration-color: var(--ink);
+  }
+
+  /* ---------- 2. roster ---------- */
+  .lucha .roster {
+    padding: var(--s6) 0 var(--s8);
+  }
+  .lucha .fcg {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--s7) var(--s5);
+  }
+  .lucha .fc {
+    --stage: 214px;
+    --rise: 42px;
+    --fc-glow: rgba(255, 242, 224, 0.09);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    text-decoration: none;
+    color: var(--ink);
+  }
+  :root:not(.dark) .lucha .fc {
+    --fc-glow: rgba(255, 255, 255, 0);
+  }
+  .lucha .fc__stage {
+    position: relative;
+    display: block;
+    height: var(--stage);
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+  .lucha .fc__frame {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: var(--rise);
+    background:
+      radial-gradient(ellipse 70% 85% at 50% 0, var(--fc-glow), transparent 75%),
+      var(--plate);
+    box-shadow: inset 0 0 0 1px var(--rule);
+    transition: box-shadow var(--d-fast) var(--ease-out);
+  }
+  .lucha .fc__img {
+    transform-origin: 50% 100%;
+    transition: transform 420ms var(--ease-out);
+  }
+  .lucha .fc__img img {
+    filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.45));
+  }
+  .lucha .fc__body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    padding: 0 var(--s4) var(--s4);
+    background: var(--plate);
+    box-shadow:
+      inset 1px 0 0 var(--rule),
+      inset -1px 0 0 var(--rule),
+      inset 0 -1px 0 var(--rule);
+  }
+  /* the plate cut, bottom right: a corner of the page colour (a clip-path would
+     cut the tag that overlaps the photo line) */
+  .lucha .fc__body::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 15px;
+    height: 15px;
+    background: var(--bg);
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  }
+  .lucha .fc__tag {
+    position: relative;
+    z-index: 1;
+    align-self: flex-start;
+    margin: -0.95em 0 var(--s3);
+  }
+  .lucha .fc__tag--none {
+    height: 0.95em;
+    margin: 0;
+  }
+  .lucha .fc__nick {
+    display: block;
+    min-height: 1.4em;
+    font-size: 0.84rem;
+    line-height: 1.4;
+    color: var(--ink-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lucha .fc__name {
+    display: block;
+    font: 800 1.6rem/0.95 var(--f-display);
+    font-stretch: 70%;
+    text-transform: uppercase;
+    letter-spacing: -0.005em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .lucha .fc__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px var(--s3);
+    margin-top: auto;
+    padding-top: var(--s3);
+    padding-right: var(--s5);
+  }
+  .lucha .fc__div {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    font-size: 0.84rem;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .lucha .fc__go {
+    position: absolute;
+    right: var(--s4);
+    bottom: var(--s4);
+    display: flex;
+    color: var(--ink-3);
+    transition:
+      transform 0.22s var(--ease-out),
+      color 0.2s;
+  }
+  /* the current champion: a gilt line on the frame's base, and the gold plate */
+  .lucha .fc--champ .fc__frame {
+    box-shadow:
+      inset 0 0 0 1px var(--rule),
+      inset 0 -2px 0 var(--gold-ink);
+  }
+  .lucha .fc:hover .fc__img,
+  .lucha .fc:focus-visible .fc__img {
+    transform: translateY(-4px) scale(1.035);
+  }
+  .lucha .fc:hover .fc__frame,
+  .lucha .fc:focus-visible .fc__frame {
+    box-shadow: inset 0 0 0 1px var(--ink-3);
+  }
+  .lucha .fc--champ:hover .fc__frame,
+  .lucha .fc--champ:focus-visible .fc__frame {
+    box-shadow:
+      inset 0 0 0 1px var(--ink-3),
+      inset 0 -2px 0 var(--gold-ink);
+  }
+  .lucha .fc:hover .fc__go,
+  .lucha .fc:focus-visible .fc__go {
+    transform: translateX(3px);
+    color: var(--ink);
+  }
+  .lucha .fc:hover .fc__name,
+  .lucha .fc:focus-visible .fc__name {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.12em;
+  }
+  .lucha .fc:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 4px;
+  }
+  /* entrance: the cards rise, the photos climb onto their frame, once, 40 ms
+     apart. Filling only BACKWARDS: the rest state is the element's own, so the
+     hover transform of .fc__img is never held by a finished animation. */
+  .lucha .fc-li {
+    animation: lucha-rise 520ms var(--ease-out) backwards;
+    animation-delay: calc(var(--i) * 40ms);
+  }
+  .lucha .fc-li .fc__img {
+    animation: lucha-up 620ms var(--ease-out) backwards;
+    animation-delay: calc(var(--i) * 40ms + 80ms);
+  }
+  .lucha .empty {
+    padding: var(--s7) 0;
+    border-top: 2px solid var(--ink);
+  }
+  .lucha .empty .titular {
+    margin-bottom: var(--s5);
+  }
+
+  /* ---------- pages ---------- */
+  .lucha .pag {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--s2);
+    margin-top: var(--s7);
+  }
+  .lucha .pag a,
+  .lucha .pag > span {
+    display: inline-grid;
+    place-items: center;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 0.7em;
+    text-decoration: none;
+    color: var(--ink-2);
+    font: 700 1rem/1 var(--f-display);
+    font-stretch: 110%;
+  }
+  .lucha .pag a {
+    box-shadow: inset 0 0 0 1px var(--rule);
+    transition:
+      box-shadow var(--d-fast),
+      color var(--d-fast);
+  }
+  .lucha .pag a:hover {
+    box-shadow: inset 0 0 0 1px var(--ink-2);
+    color: var(--ink);
+  }
+  .lucha .pag a[aria-current="page"] {
+    background: var(--ink);
+    color: var(--bg);
+    box-shadow: none;
+  }
+  .lucha .pag .pag__s {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    font: 700 1rem/1 var(--f-cond);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .lucha .pag span.pag__s[aria-disabled="true"] {
+    opacity: 0.4;
+  }
+  .lucha .pag .pag__gap {
+    min-width: 0;
+    padding: 0 0.2em;
+    color: var(--ink-3);
+  }
+
+  /* ---------- loading.tsx (final/carga.html): the system's own shapes ---------- */
+  .lucha .sk {
+    display: block;
+    flex: none;
+    background: color-mix(in srgb, var(--ink) 11%, transparent);
+  }
+  .lucha .sk--t {
+    height: 12px;
+    width: 60%;
+  }
+  .lucha .sk--plate {
+    width: 110px;
+    height: 22px;
+    clip-path: var(--cut-plate);
+  }
+  .lucha .sk-tits {
+    display: grid;
+    gap: 12px;
+    max-width: 640px;
+  }
+  .lucha .sk-tits .sk {
+    height: clamp(1.7rem, 3vw, 2.6rem);
+    width: min(640px, 82%);
+  }
+  .lucha .sk-tits .sk:nth-child(2) {
+    width: min(460px, 60%);
+  }
+  .lucha .sk-tits .sk.sk--t {
+    height: 14px;
+    width: min(520px, 70%);
+    margin-top: 6px;
+  }
+  .lucha .fbs {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) repeat(4, minmax(0, 1fr));
+    gap: var(--s4);
+  }
+  .lucha .fbs__f {
+    display: grid;
+    gap: 10px;
+  }
+  .lucha .fbs__f > .lbl {
+    color: var(--ink-2);
+  }
+  .lucha .fbs__box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: 56px;
+    padding: 0 16px;
+    box-shadow: inset 0 0 0 1px var(--rule);
+    color: var(--ink-3);
+  }
+  .lucha .fbs__f--q .fbs__box {
+    justify-content: flex-start;
+  }
+  .lucha .fbs__box .sk--t {
+    width: 45%;
+  }
+  .lucha .fbs__f--q .sk--t {
+    width: 55%;
+  }
+  .lucha .fbs__m {
+    display: none;
+  }
+  .lucha .fbs__count {
+    width: 210px;
+    margin-top: var(--s5);
+  }
+  .lucha .fcs {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--s7) var(--s5);
+  }
+  .lucha .fcs > div {
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  .lucha .fcs__img {
+    height: 172px;
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+  }
+  .lucha .fcs__b {
+    display: grid;
+    gap: 12px;
+    padding: var(--s3) var(--s3) var(--s4);
+  }
+  .lucha .fcs__n {
+    height: 26px;
+    width: 85%;
+  }
+  .lucha .fcs__m {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .lucha .fcs__m .sk:first-child {
+    width: 80px;
+    height: 20px;
+  }
+  .lucha .fcs__m .sk--t {
+    width: 90px;
+  }
+
+  @media (max-width: 1100px) {
+    .lucha .fbar,
+    .lucha .fbs {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .lucha .fbar .search,
+    .lucha .fbs__f--q {
+      grid-column: 1 / -1;
+    }
+    .lucha .fcg,
+    .lucha .fcs {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 900px) {
+    .lucha .fbar,
+    .lucha .fbs {
+      grid-template-columns: 1fr;
+    }
+    .lucha .search kbd {
+      display: none;
+    }
+    .lucha .ftoggle {
+      display: flex;
+      align-items: center;
+      gap: var(--s3);
+      width: 100%;
+      min-height: 52px;
+      padding: 0 var(--s4);
+      border: 0;
+      cursor: pointer;
+      background: rgba(12, 12, 15, 0.9);
+      box-shadow: inset 0 0 0 1px var(--rule);
+      color: var(--ink);
+      font: 700 1.02rem/1 var(--f-cond);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .lucha .ftoggle .ico {
+      width: 1.3em;
+      height: 1.3em;
+    }
+    .lucha .ftoggle .ico:last-child {
+      transition: transform 0.25s var(--ease-out);
+    }
+    .lucha .ftoggle[aria-expanded="true"] .ico:last-child {
+      transform: rotate(180deg);
+    }
+    .lucha .ftoggle small {
+      margin-left: auto;
+      font: 600 0.84rem/1 var(--f-text);
+      text-transform: none;
+      letter-spacing: 0;
+      color: var(--ink-3);
+    }
+    .lucha .fpanel {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--s4);
+    }
+    .lucha .fpanel:not([data-open="true"]) {
+      display: none;
+    }
+    .lucha .ffoot {
+      gap: var(--s2) var(--s4);
+    }
+    .lucha .fbs__f:not(.fbs__f--q) {
+      display: none;
+    }
+    .lucha .fbs__m {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 52px;
+      padding: 0 16px;
+      box-shadow: inset 0 0 0 1px var(--rule);
+      color: var(--ink-2);
+    }
+    .lucha .fbs__m .lbl {
+      color: var(--ink);
+      font-size: 0.95rem;
+      font-family: var(--f-cond);
+      font-weight: 700;
+      font-stretch: 100%;
+    }
+  }
+  @media (max-width: 640px) {
+    .lucha .fcg,
+    .lucha .fcs {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--s6) var(--s3);
+    }
+    .lucha .fc {
+      --stage: 150px;
+      --rise: 30px;
+    }
+    .lucha .fc__body {
+      padding: 0 var(--s3) var(--s3);
+    }
+    .lucha .fc__name {
+      font-size: 1.2rem;
+    }
+    .lucha .fc__nick {
+      font-size: 0.78rem;
+    }
+    .lucha .fc__tag {
+      font-size: 0.75rem;
+    }
+    .lucha .fc__div {
+      font-size: 0.78rem;
+      white-space: normal;
+    }
+    .lucha .fc__meta {
+      padding-right: 0;
+    }
+    .lucha .fc__go {
+      display: none;
+    }
+    .lucha .fpanel {
+      grid-template-columns: 1fr;
+    }
+    /* only the arrow on phones: the links are named by their aria-label
+       («Ir a la página siguiente»); a 1 px visually hidden word still laid its
+       text out past the 44 px square (botones.spec) */
+    .lucha .pag .pag__s span {
+      display: none;
+    }
+    .lucha .pag .pag__mid {
+      display: none;
+    }
+    .lucha .pag {
+      gap: 6px;
+    }
+    .lucha .fcs__img {
+      height: 130px;
+    }
+    .lucha .fcs__m .sk--t {
+      display: none;
+    }
+  }
+}
+
+@keyframes lucha-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes lucha-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}

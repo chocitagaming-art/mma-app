@@ -46,11 +46,12 @@ const CASOS: CasoVolver[] = [
     nombre: "ficha de luchador → listado de luchadores",
     ficha: "/fighters/6493",
     padre: "/fighters",
-    // "Restablecer filtros" vive en la tarjeta de filtros del listado y en
-    // ningún otro sitio de la web (comprobado el 6-ago: 1 aparición en
-    // /fighters, 0 en /fighters/6493).
-    marca: (page) => page.getByRole("button", { name: /Restablecer filtros/i }),
-    descripcionMarca: 'el botón "Restablecer filtros" del listado',
+    // La consola de filtros de la plantilla («Filtrar la plantilla») solo vive
+    // en el listado. Hasta el 28-nov la marca era «Restablecer filtros», pero
+    // desde la remodelación (s22) ese enlace solo sale con algún filtro puesto,
+    // y el volver de la ficha lleva a /fighters sin filtros.
+    marca: (page) => page.getByRole("search", { name: "Filtrar la plantilla" }),
+    descripcionMarca: 'la consola de filtros "Filtrar la plantilla" del listado',
     selectorHermanos: 'main a[href^="/fighters/"]',
     minimoHermanos: 3,
   },

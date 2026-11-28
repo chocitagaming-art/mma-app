@@ -1,60 +1,89 @@
-import { Skeleton } from "@/components/ui/skeleton";
-import { Card, CardContent } from "@/components/ui/card";
+import { ListHeader } from "@/components/broadcast/list-header";
 
-// Loading UI for /fighters. Mirrors the heading, the filter card (search box,
-// the "Filtros y orden" button on phones, the four selects from md up) and the
-// card grid of page.tsx: same columns, gaps and photo-zone heights, so nothing
-// jumps when the real page streams in.
+import "./fighters.css";
+
+// Loading UI for /fighters (final/carga.html, «Cargando la plantilla…»): the
+// real h1 and the shapes of what is coming, drawn with the system's own pieces.
+// The labels of the console are real («Buscar», «Categoría de peso»…) and the
+// boxes empty: the visitor knows what they will be able to do before the data
+// arrives. Same grid and heights as the page, so nothing jumps when it swaps in.
+//
+// <div>s, not ol > li: the roster's specs wait for the real cards, and the
+// skeleton must not answer for them (loading.test.ts).
+
+const FIELDS = ["Categoría de peso", "Nacionalidad", "Guardia", "Ordenar por"];
+
+function Icon({ d }: { d: string }) {
+  return (
+    <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
+      <path d={d} />
+    </svg>
+  );
+}
+
 export default function FightersLoading() {
   return (
-    <div className="mx-auto max-w-7xl space-y-10 px-4 py-12 sm:px-6 lg:px-8">
-      <div className="space-y-2">
-        <Skeleton className="h-4 w-44" />
-        <Skeleton className="h-9 w-96 max-w-full" />
-        <Skeleton className="h-4 w-full max-w-2xl" />
-      </div>
-
-      {/* Filter card */}
-      <Card className="border-border bg-card">
-        <CardContent className="space-y-6 p-4 md:p-6">
-          <div className="flex flex-col gap-5">
-            <Skeleton className="h-11 w-full rounded-md" />
-            <Skeleton className="h-11 w-full rounded-[10px] md:hidden" />
-            <div className="hidden gap-x-6 gap-y-5 md:grid md:grid-cols-2 lg:grid-cols-4">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="space-y-2">
-                  <Skeleton className="h-3 w-28" />
-                  <Skeleton className="h-11 w-full rounded-md" />
-                </div>
+    <div className="lucha" aria-busy="true">
+      <p className="sr" role="status">
+        Cargando la plantilla…
+      </p>
+      <ListHeader
+        title="Luchadores"
+        meta="Plantilla de la UFC · ¿buscas leyendas? Salón de la Fama"
+        headline={
+          <span className="sk-tits" aria-hidden="true">
+            <span className="sk" />
+            <span className="sk" />
+            <span className="sk sk--t" />
+          </span>
+        }
+        controls={
+          <>
+            <div className="fbs" aria-hidden="true">
+              <span className="fbs__f fbs__f--q">
+                <span className="lbl">Buscar</span>
+                <span className="fbs__box">
+                  <Icon d="M17 17l3.5 3.5M11 17.5a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13z" />
+                  <span className="sk sk--t" />
+                </span>
+              </span>
+              {FIELDS.map((label) => (
+                <span key={label} className="fbs__f">
+                  <span className="lbl">{label}</span>
+                  <span className="fbs__box">
+                    <span className="sk sk--t" />
+                    <Icon d="m6 9 6 6 6-6" />
+                  </span>
+                </span>
               ))}
+              <span className="fbs__m">
+                <span className="lbl">Filtros y orden</span>
+                <Icon d="m6 9 6 6 6-6" />
+              </span>
             </div>
+            <span className="sk sk--t fbs__count" aria-hidden="true" />
+          </>
+        }
+      />
+      <section className="band roster" aria-label="Plantilla">
+        <div className="wrap">
+          <div className="fcs" aria-hidden="true">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i}>
+                <span className="sk fcs__img" />
+                <span className="fcs__b">
+                  <span className="sk sk--plate" />
+                  <span className="sk fcs__n" />
+                  <span className="fcs__m">
+                    <span className="sk" />
+                    <span className="sk sk--t" />
+                  </span>
+                </span>
+              </div>
+            ))}
           </div>
-          <div className="flex items-center justify-between gap-3">
-            <Skeleton className="h-4 w-48" />
-            <Skeleton className="h-9 w-36 rounded-md" />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Fighter card grid: 2 / 3 / 4 columns, a page of 12 */}
-      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-[18px] lg:grid-cols-4 lg:gap-5">
-        {Array.from({ length: 12 }).map((_, i) => (
-          <div
-            key={i}
-            className="flex flex-col overflow-hidden rounded-[16px] border border-border bg-card"
-          >
-            <div className="flex h-[138px] items-end justify-center border-b border-border lg:h-[186px]">
-              <Skeleton className="h-[80%] w-1/2 rounded-b-none rounded-t-full" />
-            </div>
-            <div className="flex flex-col items-center gap-2 px-2.5 pb-3.5 pt-2.5">
-              <Skeleton className="h-3 w-20" />
-              <Skeleton className="h-4 w-3/4 lg:h-5" />
-              <Skeleton className="h-5 w-16" />
-              <Skeleton className="h-3 w-24" />
-            </div>
-          </div>
-        ))}
-      </div>
+        </div>
+      </section>
     </div>
   );
 }

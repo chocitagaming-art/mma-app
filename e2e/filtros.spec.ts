@@ -135,21 +135,19 @@ test("elegir una nacionalidad en el desplegable filtra de verdad", async ({ page
     (await page.getByText(RESUMEN).textContent()) ?? "",
   );
 
-  // El id del trigger está escrito a mano en el código (fighters-filter-bar.tsx:252)
-  // y es de los pocos anclajes estables: los ids de los inputs los genera useId()
-  // y son opacos. El Select es de @base-ui, no un <select> nativo, así que
-  // selectOption() no vale: hay que abrir y pulsar la opción.
-  await page.locator("#filter-nationality").click();
-  await page.getByRole("option", { name: "Spain", exact: true }).click();
+  // El id está escrito a mano en el código (fighters-filter-bar.tsx). Desde la
+  // remodelación (s22, 28-nov) es un <select> NATIVO (final/luchadores.html):
+  // antes era el Select de @base-ui y había que abrirlo y pulsar la opción.
+  await expect(page.locator("#filter-nationality")).toHaveJSProperty("tagName", "SELECT");
+  await page.locator("#filter-nationality").selectOption("Spain");
 
   await page.waitForURL(/nationality=Spain/);
   const despues = await leerResumen(
     (await page.getByText(RESUMEN).textContent()) ?? "",
   );
   expect(despues.total, "pulsar el filtro no cambió el total").toBeLessThan(antes.total);
-  // `toContainText` y no `toHaveText`: el trigger de base-ui mete el chevron
-  // como TEXTO dentro del botón, así que su textContent es "Spain▼".
-  await expect(page.locator("#filter-nationality")).toContainText("Spain");
+  // Y el desplegable se queda con el valor elegido al llegar la página nueva.
+  await expect(page.locator("#filter-nationality")).toHaveValue("Spain");
 });
 
 // 🚫 NO se prueba el filtro de categoría de peso comparando con la columna que se

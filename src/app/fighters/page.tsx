@@ -1,15 +1,31 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 
+import { BroadcastLink } from "@/components/broadcast/broadcast-link";
+import { ListHeader } from "@/components/broadcast/list-header";
+import { Titular } from "@/components/broadcast/titular";
 import { FighterRosterCard } from "@/components/fighter-roster-card";
 import { FightersFilterBar } from "@/components/fighters-filter-bar";
-import { PaginationControls } from "@/components/pagination-controls";
-import { SectionHeading } from "@/components/section-heading";
-import { formatCount } from "@/lib/format";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { RosterPagination } from "@/components/roster-pagination";
+import { formatCount, formatStance, formatWeightClass } from "@/lib/format";
 import { getFighters } from "@/lib/queries/fighters";
+import { getRankings } from "@/lib/queries/rankings";
 import { parsePageParam } from "@/lib/route-params";
+import { countChampions, rosterRankings } from "@/lib/roster-rankings";
+
+import "./fighters.css";
+
+// /fighters in the Retransmisión design (s22, final/luchadores.html):
+//   1. List header over the cage (.lh, ListHeader): the h1 «Luchadores», the
+//      headline from the data («11 de 2.904 llevan cinturón», or how many match
+//      the filters) with the way to the Salón de la Fama, and the filter console
+//      (fighters-filter-bar.tsx). Under it the count, the active filters as chips
+//      that remove them and «Restablecer filtros» (only with something to reset).
+//   2. The roster in a reading band (follows the theme): 24 cards, 4 / 3 / 2
+//      columns, and the pages. With nothing found, a headline and the page's one
+//      red button, «Ver plantilla completa».
+
+const PAGE_SIZE = 24;
 
 type FightersPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -28,114 +44,160 @@ function getSingleValue(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] ?? "" : value ?? "";
 }
 
+type Filters = { q: string; weightClass: string; stance: string; nationality: string; sort: string };
+
+function fightersHref(filters: Filters, page = 1) {
+  const next = new URLSearchParams();
+  if (filters.q) next.set("q", filters.q);
+  if (filters.weightClass) next.set("weightClass", filters.weightClass);
+  if (filters.stance) next.set("stance", filters.stance);
+  if (filters.nationality) next.set("nationality", filters.nationality);
+  if (filters.sort && filters.sort !== "relevance") next.set("sort", filters.sort);
+  if (page > 1) next.set("page", String(page));
+  return `/fighters${next.toString() ? `?${next.toString()}` : ""}`;
+}
+
+function CloseIcon() {
+  return (
+    <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M18 6 6 18M6 6l12 12" />
+    </svg>
+  );
+}
+
 export default async function FightersPage({ searchParams }: FightersPageProps) {
   const params = await searchParams;
   const page = parsePageParam(params.page);
-  const query = getSingleValue(params.q);
+  const query = getSingleValue(params.q).trim();
   const weightClass = getSingleValue(params.weightClass);
   const stance = getSingleValue(params.stance);
   const nationality = getSingleValue(params.nationality);
   const rawSort = getSingleValue(params.sort) || "relevance";
   const sort: "relevance" | "name" | "wins" | "losses" =
-    rawSort === "name" || rawSort === "wins" || rawSort === "losses"
-      ? rawSort
-      : "relevance";
+    rawSort === "name" || rawSort === "wins" || rawSort === "losses" ? rawSort : "relevance";
+  const filters: Filters = { q: query, weightClass, stance, nationality, sort };
 
-  const result = await getFighters({
-    page,
-    query,
-    weightClass,
-    stance,
-    nationality,
-    sort,
-  });
+  const [result, rankings] = await Promise.all([
+    getFighters({ page, pageSize: PAGE_SIZE, query, weightClass, stance, nationality, sort }),
+    getRankings(),
+  ]);
+  const ranks = rosterRankings(rankings.divisions);
+  const champions = countChampions(rankings.divisions);
 
-  const createHref = (nextPage: number) => {
-    const next = new URLSearchParams();
+  const filtered = Boolean(query || weightClass || stance || nationality);
+  const total = formatCount(result.total);
+  const chips: { label: string; without: Partial<Filters> }[] = [
+    ...(query ? [{ label: `«${query}»`, without: { q: "" } }] : []),
+    ...(weightClass ? [{ label: formatWeightClass(weightClass), without: { weightClass: "" } }] : []),
+    ...(nationality ? [{ label: nationality, without: { nationality: "" } }] : []),
+    ...(stance ? [{ label: formatStance(stance), without: { stance: "" } }] : []),
+  ];
 
-    if (query) next.set("q", query);
-    if (weightClass) next.set("weightClass", weightClass);
-    if (stance) next.set("stance", stance);
-    if (nationality) next.set("nationality", nationality);
-    if (sort && sort !== "relevance") next.set("sort", sort);
-    if (nextPage > 1) next.set("page", String(nextPage));
-
-    return `/fighters${next.toString() ? `?${next.toString()}` : ""}`;
-  };
+  const headline = filtered ? (
+    <>
+      <b>{total}</b> {result.total === 1 ? "luchador" : "luchadores"} con estos filtros
+    </>
+  ) : champions > 0 ? (
+    <>
+      <b>{champions}</b> de {total} llevan cinturón
+    </>
+  ) : (
+    <>
+      <b>{total}</b> luchadores en la base
+    </>
+  );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-10 px-4 py-12 sm:px-6 lg:px-8">
-      <SectionHeading
-        eyebrow="Explorador de plantilla"
-        title="Explora cada luchador de la base de datos"
-        description="Filtra por categoría de peso, guardia y nacionalidad, y luego ordena la plantilla para encontrar los perfiles que buscas."
+    <div className="lucha">
+      <ListHeader
+        title="Luchadores"
+        meta={
+          filtered ? (
+            "Plantilla de la UFC"
+          ) : (
+            <>
+              Plantilla de la UFC · <b>{total}</b> fichas
+            </>
+          )
+        }
+        headline={headline}
+        lede={
+          <>
+            Busca por nombre o filtra por división, país y guardia; los campeones salen primero. ¿Buscas
+            leyendas? <Link href="/salon-de-la-fama">Salón de la Fama</Link>.
+          </>
+        }
+        controls={
+          <>
+            <FightersFilterBar
+              weightClasses={result.filterOptions.weightClasses}
+              stances={result.filterOptions.stances}
+              nationalities={result.filterOptions.nationalities}
+              current={{ q: query, weightClass, stance, nationality, sort }}
+            />
+            <div className="ffoot">
+              <p className="count" aria-live="polite">
+                Mostrando <b>{formatCount(result.fighters.length)}</b> de <b>{total}</b> luchadores
+              </p>
+              {chips.length ? (
+                <ul className="chips" aria-label="Filtros activos">
+                  {chips.map((chip) => (
+                    <li key={chip.label}>
+                      <Link
+                        className="chip"
+                        href={fightersHref({ ...filters, ...chip.without })}
+                        aria-label={`Quitar el filtro ${chip.label}`}
+                      >
+                        {chip.label}
+                        <CloseIcon />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {filtered || sort !== "relevance" ? (
+                <Link className="linkbtn" href="/fighters">
+                  Restablecer filtros
+                </Link>
+              ) : null}
+            </div>
+          </>
+        }
       />
 
-      {/* overflow-visible: the base Card clips, and the search suggestions are
-          an absolute dropdown INSIDE it. With the selects folded away on phones
-          the card ends 44 px under the search box, so it cut the list to 2 of 10
-          results (on desktop it already cut it). Nothing in here needs clipping. */}
-      <Card className="overflow-visible border-border bg-card">
-        <CardContent className="space-y-6 p-4 md:p-6">
-          <FightersFilterBar
-            weightClasses={result.filterOptions.weightClasses}
-            stances={result.filterOptions.stances}
-            nationalities={result.filterOptions.nationalities}
-            current={{ q: query, weightClass, stance, nationality, sort }}
-          />
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-            <p>
-              Mostrando{" "}
-              <span className="font-semibold text-foreground">{formatCount(result.fighters.length)}</span> de{" "}
-              <span className="font-semibold text-foreground">{formatCount(result.total)}</span> luchadores
-            </p>
-            <Link href="/fighters">
-              <Button variant="ghost" className="text-muted-foreground hover:bg-accent hover:text-foreground">
-                Restablecer filtros
-              </Button>
-            </Link>
-          </div>
-        </CardContent>
-      </Card>
-
-      {result.fighters.length ? (
-        <>
-          {/* 2 columns on phones, 3 from 640 px, 4 from 1024 px: a page of 12 is 4×3. */}
-          <div
-            data-testid="roster-grid"
-            className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-[18px] lg:grid-cols-4 lg:gap-5"
-          >
-            {result.fighters.map((fighter, i) => (
-              <FighterRosterCard
-                key={fighter.id}
-                fighter={fighter}
-                priority={i < 4}
-                style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }}
-                className="animate-rise"
+      <section className="band roster" aria-label="Plantilla">
+        <div className="wrap">
+          {result.fighters.length ? (
+            <>
+              <ol className="fcg" data-testid="roster-grid">
+                {result.fighters.map((fighter, i) => (
+                  <FighterRosterCard
+                    key={fighter.id}
+                    fighter={fighter}
+                    ranking={ranks.get(fighter.id) ?? null}
+                    priority={i < 4}
+                    index={i}
+                  />
+                ))}
+              </ol>
+              <RosterPagination
+                page={result.page}
+                totalPages={result.totalPages}
+                createHref={(next) => fightersHref(filters, next)}
               />
-            ))}
-          </div>
-          <PaginationControls
-            page={result.page}
-            totalPages={result.totalPages}
-            createHref={createHref}
-          />
-        </>
-      ) : (
-        <Card className="border-dashed border-border bg-card">
-          <CardContent className="flex flex-col items-center gap-4 px-6 py-16 text-center">
-            <p className="text-2xl font-semibold text-foreground">No se encontraron luchadores</p>
-            <p className="max-w-md text-sm text-muted-foreground">
-              Intenta ampliar tu búsqueda o quitar uno de los filtros activos.
-            </p>
-            <Link href="/fighters">
-              <Button className="bg-primary text-primary-foreground hover:ring-3 hover:ring-primary/40">
+            </>
+          ) : (
+            <div className="empty">
+              <Titular secondary lede="Intenta ampliar tu búsqueda o quitar uno de los filtros activos.">
+                No se encontraron luchadores
+              </Titular>
+              <BroadcastLink href="/fighters" variant="go">
                 Ver plantilla completa
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
-      )}
+              </BroadcastLink>
+            </div>
+          )}
+        </div>
+      </section>
     </div>
   );
 }
