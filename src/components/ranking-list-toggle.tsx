@@ -1,0 +1,31 @@
+"use client";
+
+import { useState } from "react";
+
+// «Ver del 6 al 15» under a /clasificacion list (final/clasificacion.html): on
+// a phone each list shows its first five rows and this opens the rest. The
+// rows are always in the HTML; CSS hides them only below 701 px and only while
+// the list has no [data-open] (clasificacion.css), so from 701 px this button
+// is not even shown. Opening moves the focus to the first row it revealed, so
+// a keyboard or screen-reader user carries on from there.
+export function RankingListToggle({ listId, from, to }: { listId: string; from: number; to: number }) {
+  const [open, setOpen] = useState(false);
+
+  const toggle = () => {
+    const list = document.getElementById(listId);
+    if (!list) return;
+    const next = !open;
+    list.toggleAttribute("data-open", next);
+    setOpen(next);
+    if (next) list.querySelector<HTMLElement>(".rk--x a")?.focus({ preventScroll: true });
+  };
+
+  return (
+    <button type="button" className="more" aria-expanded={open} aria-controls={listId} onClick={toggle}>
+      <span>{open ? `Ver solo los ${from - 1} primeros` : `Ver del ${from} al ${to}`}</span>
+      <svg className="ico" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m6 9 6 6 6-6" />
+      </svg>
+    </button>
+  );
+}

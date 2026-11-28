@@ -1,61 +1,29 @@
 import type { Metadata } from "next";
 
+import { JaulaBand } from "@/components/broadcast/jaula-band";
+import { ListHeader } from "@/components/broadcast/list-header";
+import { Rotulo } from "@/components/broadcast/rotulo";
+import { Titular } from "@/components/broadcast/titular";
 import { RankingDivisionCard } from "@/components/ranking-division-card";
 import { RankingJumpBar } from "@/components/ranking-jump-bar";
-import { SectionHeading } from "@/components/section-heading";
-import { Card, CardContent } from "@/components/ui/card";
 import { formatDate } from "@/lib/format";
 import { getRankings } from "@/lib/queries/rankings";
+import {
+  championsById,
+  movementHeadline,
+  poundForPoundHeadline,
+  unbeatenHeadline,
+  type RankingHeadline,
+} from "@/lib/ranking-headlines";
 import { divisionGroup, divisionJump } from "@/lib/ranking-jumps";
-import { cn } from "@/lib/utils";
 import type { DivisionRanking } from "@/lib/types";
+
+import "./clasificacion.css";
 
 // Los rankings oficiales se actualizan por snapshots (cadencia diaria/semanal),
 // no en vivo. ISR: servir estático y revalidar cada hora en vez de consultar la BD
 // en cada request (#33).
 export const revalidate = 3600;
-
-function DivisionGroup({
-  label,
-  divisions,
-  threeCols = false,
-}: {
-  label: string;
-  divisions: DivisionRanking[];
-  threeCols?: boolean;
-}) {
-  if (divisions.length === 0) return null;
-  return (
-    <section className="space-y-5">
-      <div className="flex items-center gap-4">
-        <h2 className="font-display text-2xl font-extrabold uppercase tracking-tight text-foreground sm:text-3xl">
-          {label}
-        </h2>
-        <div className="h-px flex-1 bg-border" />
-      </div>
-      <div className={cn("grid items-start gap-5 md:grid-cols-2", threeCols && "xl:grid-cols-3")}>
-        {divisions.map((division, i) => (
-          // The jump bar's target is the grid cell, which never moves; the
-          // card inside rises in (.ranking-jump-target in globals.css).
-          <div
-            key={division.division}
-            id={divisionJump(division.division, division.label).anchor}
-            className="ranking-jump-target"
-          >
-            {/* 🪤 ranking-rise: the entrance fills `backwards`, not the global
-                `both`. The end state is the element's own (opacity 1, no
-                transform), so it looks the same, but an animation still
-                filling forwards kept WebKit from painting a 32×32 px tile at
-                each card's corner around the faces' drop-shadow (globals.css). */}
-            <div className="animate-rise ranking-rise" style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}>
-              <RankingDivisionCard division={division} />
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
 
 export const metadata: Metadata = {
   title: "Clasificación",
@@ -63,56 +31,190 @@ export const metadata: Metadata = {
   alternates: { canonical: "/clasificacion" },
 };
 
+function Headline({ headline, secondary = false }: { headline: RankingHeadline; secondary?: boolean }) {
+  return (
+    <Titular secondary={secondary} lede={headline.lede}>
+      {headline.before}
+      <b>{headline.figure}</b>
+      {headline.after}
+    </Titular>
+  );
+}
+
+// One grid cell per division: the jump bar's target is the cell, which never
+// moves, and the card inside rises in (.ranking-jump-target in globals.css).
+// 🪤 ranking-rise: the entrance fills `backwards`, not the global `both`. The
+// end state is the element's own, so it looks the same, but an animation still
+// filling forwards kept WebKit from painting a 32×32 px tile at each card's
+// corner around the champion's drop-shadow (globals.css).
+function DivisionCell({
+  division,
+  index,
+  title,
+  champions,
+}: {
+  division: DivisionRanking;
+  index: number;
+  title?: string;
+  champions?: Map<number, DivisionRanking>;
+}) {
+  return (
+    <div id={divisionJump(division.division, division.label).anchor} className="ranking-jump-target">
+      <div className="animate-rise ranking-rise" style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}>
+        <RankingDivisionCard division={division} title={title} champions={champions} />
+      </div>
+    </div>
+  );
+}
+
+function WeightClassGroup({
+  id,
+  title,
+  divisions,
+  female,
+}: {
+  id: string;
+  title: string;
+  divisions: DivisionRanking[];
+  female: boolean;
+}) {
+  if (divisions.length === 0) return null;
+  const headline = unbeatenHeadline(divisions, female);
+  const n = divisions.length;
+  return (
+    <div className="group" role="group" aria-labelledby={id}>
+      <Rotulo
+        id={id}
+        title={title}
+        meta={`${n} ${n === 1 ? "división" : "divisiones"} · ${female ? "campeona" : "campeón"} y top 15`}
+      />
+      {headline ? <Headline headline={headline} secondary /> : null}
+      <div className="dvg">
+        {divisions.map((division, i) => (
+          <DivisionCell key={division.division} division={division} index={i} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Legend() {
+  return (
+    <ul className="legend" aria-label="Cómo leer los movimientos">
+      <li>
+        <span className="mv mv--up" aria-hidden="true">
+          <svg className="ico" viewBox="0 0 24 24">
+            <path d="M12 5.5 20 18.5H4z" fill="currentColor" />
+          </svg>
+          2
+        </span>
+        Sube puestos
+      </li>
+      <li>
+        <span className="mv mv--down" aria-hidden="true">
+          <svg className="ico" viewBox="0 0 24 24">
+            <path d="M12 18.5 20 5.5H4z" />
+          </svg>
+          1
+        </span>
+        Baja puestos
+      </li>
+      <li>
+        <span className="mv mv--new" aria-hidden="true">
+          <span className="plate plate--line">Nuevo</span>
+        </span>
+        Entra en el top 15
+      </li>
+      <li>
+        <span className="mv mv--eq" aria-hidden="true">
+          <i />
+        </span>
+        Sin cambios
+      </li>
+      <li>Respecto a la clasificación anterior</li>
+    </ul>
+  );
+}
+
 export default async function ClasificacionPage() {
   const { snapshotDate, divisions } = await getRankings();
+
+  const meta = snapshotDate ? (
+    <>
+      Rankings oficiales de la UFC · actualizados el <b>{formatDate(snapshotDate)}</b>
+    </>
+  ) : (
+    "Rankings oficiales de la UFC"
+  );
+
+  if (divisions.length === 0) {
+    return (
+      <ListHeader
+        title="Clasificación"
+        meta={meta}
+        headline="Clasificación no disponible todavía"
+        lede="Estamos recopilando los rankings oficiales de la UFC (libra por libra y por división). Vuelve pronto: en cuanto los datos estén listos, aparecerán aquí."
+      />
+    );
+  }
 
   const p4p = divisions.filter((d) => divisionGroup(d.division) === "p4p");
   const men = divisions.filter((d) => divisionGroup(d.division) === "men");
   const women = divisions.filter((d) => divisionGroup(d.division) === "women");
   // The bar lists the cards in the order the page shows them.
   const jumps = [...p4p, ...men, ...women].map((d) => divisionJump(d.division, d.label));
+  const champions = championsById(divisions);
+  const movement = movementHeadline(divisions);
+  const menP4p = p4p.find((d) => d.division.startsWith("mens_"));
+  const womenP4p = p4p.find((d) => d.division.startsWith("womens_"));
+  const p4pHeadline = poundForPoundHeadline(menP4p, womenP4p, champions);
 
-  // Three blocks and not one padded box: the jump bar between the heading
-  // and the cards is full-bleed like the site header it sticks to, and its
-  // sticky containing block is <main>, so it stays up for the whole page.
   return (
     <>
-      <div className="mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8 lg:pt-16">
-        <SectionHeading
-          eyebrow="Rankings oficiales UFC"
-          title="Clasificación de los atletas"
-          description={
-            snapshotDate
-              ? `Libra por libra y clasificación por división. Actualizado el ${formatDate(snapshotDate)}.`
-              : "Libra por libra y clasificación por división."
-          }
-        />
-      </div>
+      <ListHeader
+        title="Clasificación"
+        meta={meta}
+        headline={
+          movement ? (
+            <>
+              {movement.before}
+              <b>{movement.figure}</b>
+              {movement.after}
+            </>
+          ) : (
+            "Libra por libra y por división"
+          )
+        }
+        lede={movement?.lede ?? undefined}
+      />
 
-      {divisions.length === 0 ? (
-        <div className="mx-auto max-w-7xl px-4 pb-12 sm:px-6 lg:px-8 lg:pb-16">
-          <Card className="mt-8 border-dashed border-border bg-card">
-            <CardContent className="flex flex-col items-center gap-3 px-6 py-16 text-center">
-              <p className="font-display text-2xl font-bold uppercase tracking-tight text-foreground">
-                Clasificación no disponible todavía
-              </p>
-              <p className="max-w-md text-sm leading-6 text-muted-foreground">
-                Estamos recopilando los rankings oficiales de la UFC (libra por libra y por
-                división). Vuelve pronto: en cuanto los datos estén listos, aparecerán aquí.
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      ) : (
-        <>
-          <RankingJumpBar jumps={jumps} />
-          <div className="mx-auto max-w-7xl space-y-12 px-4 pb-12 pt-10 sm:px-6 lg:px-8 lg:pb-16">
-            <DivisionGroup label="Libra por libra" divisions={p4p} />
-            <DivisionGroup label="Categorías masculinas" divisions={men} threeCols />
-            <DivisionGroup label="Categorías femeninas" divisions={women} threeCols />
+      <RankingJumpBar jumps={jumps} />
+
+      {p4p.length > 0 ? (
+        <JaulaBand className="p4pband" labelledBy="p4p-t">
+          <Rotulo id="p4p-t" title="Libra por libra" meta="Los mejores sin mirar el peso" />
+          {p4pHeadline ? <Headline headline={p4pHeadline} secondary /> : null}
+          <div className="ppg">
+            {p4p.map((division, i) => (
+              <DivisionCell
+                key={division.division}
+                division={division}
+                index={i}
+                title={division.division.startsWith("womens_") ? "Femenino" : "Masculino"}
+                champions={champions}
+              />
+            ))}
           </div>
-        </>
-      )}
+        </JaulaBand>
+      ) : null}
+
+      <section className="band divs" aria-label="Categorías de peso">
+        <div className="wrap">
+          <WeightClassGroup id="gm-t" title="Categorías masculinas" divisions={men} female={false} />
+          <WeightClassGroup id="gf-t" title="Categorías femeninas" divisions={women} female />
+          <Legend />
+        </div>
+      </section>
     </>
   );
 }

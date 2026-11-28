@@ -270,14 +270,21 @@ test("/clasificacion no tiene violaciones de accesibilidad", async ({ page }) =>
     ),
   );
 
-  const { vivas, degradados } = await auditar(page);
+  const { vivas } = await auditar(page);
   expect(vivas, `Violaciones en /clasificacion:\n\n${informe(vivas)}`).toEqual([]);
-  // Que el texto sobre el dorado se haya medido de verdad: sin esto, «cero
-  // fallos» y «no medí nada» son indistinguibles.
-  expect(
-    degradados.resueltos,
-    "el resolvedor no midió el texto de los bloques de campeón",
-  ).toBeGreaterThanOrEqual(8);
+  // Que el texto de los bloques de campeón se haya medido de verdad: sin esto,
+  // «cero fallos» y «no medí nada» son indistinguibles. Desde la remodelación
+  // (s22) ya no va sobre un lavado dorado en degradado sino sobre fondo liso,
+  // así que lo decide axe: ningún nodo suyo puede quedar en `incomplete`, y al
+  // menos la placa y el nombre de 8 campeones tienen que haber pasado.
+  const campeones = await new AxeBuilder({ page })
+    .include("main .ranking-champion")
+    .withRules(["color-contrast"])
+    .analyze();
+  const sinDecidir = campeones.incomplete.flatMap((r) => r.nodes.map((n) => n.html.slice(0, 80)));
+  expect(sinDecidir, "texto de los bloques de campeón que axe no supo medir").toEqual([]);
+  const medidos = campeones.passes.flatMap((r) => r.nodes).length;
+  expect(medidos, "textos de los bloques de campeón medidos por axe").toBeGreaterThanOrEqual(16);
 });
 
 // La lista de deuda no puede convertirse en un cajón donde las cosas entran y

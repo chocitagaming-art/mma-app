@@ -1,0 +1,125 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  championsById,
+  divisionInSentence,
+  joinNames,
+  movementHeadline,
+  poundForPoundHeadline,
+  unbeatenHeadline,
+} from "@/lib/ranking-headlines";
+import type { DivisionRanking, RankingEntry } from "@/lib/types";
+
+// Los titulares de /clasificacion (s22): cada uno dice un hecho leído del
+// ranking, nunca una etiqueta. Datos inventados para la prueba.
+
+let nextId = 1;
+function entry(name: string, extra: Partial<RankingEntry> = {}): RankingEntry {
+  return {
+    rankPosition: 1,
+    isChampion: false,
+    rankChange: null,
+    fighterId: nextId++,
+    fighterName: name,
+    headshotUrl: null,
+    nationality: null,
+    nickname: null,
+    wins: 10,
+    losses: 2,
+    draws: 0,
+    ...extra,
+  };
+}
+
+function division(slug: string, label: string, ranked: RankingEntry[], champion: RankingEntry | null = null): DivisionRanking {
+  return { division: slug, label, champion, ranked };
+}
+
+const text = (h: { before: string; figure: string; after: string }) => `${h.before}[${h.figure}]${h.after}`;
+
+describe("divisionInSentence y joinNames", () => {
+  it("lee la división dentro de una frase", () => {
+    expect(divisionInSentence(division("welterweight", "Peso Wélter", []))).toBe("wélter");
+    expect(divisionInSentence(division("womens_flyweight", "Peso Mosca (F)", []))).toBe("mosca femenino");
+  });
+  it("une nombres con comas y una «y»", () => {
+    expect(joinNames([])).toBe("");
+    expect(joinNames(["A"])).toBe("A");
+    expect(joinNames(["A", "B", "C"])).toBe("A, B y C");
+  });
+});
+
+describe("movementHeadline", () => {
+  it("cuenta la mayor subida y el movimiento entero, sin la libra por libra", () => {
+    const h = movementHeadline([
+      division("mens_pound_for_pound", "Libra por libra", [entry("No Cuenta", { rankChange: 9 })]),
+      division("featherweight", "Peso Pluma", [
+        entry("Uno Dos"),
+        entry("Ana Gómez", { rankChange: -1 }),
+        entry("Jean Silva", { rankChange: 2 }),
+        entry("Diego Lopes", { rankChange: 1 }),
+        entry("Steve Garcia", { rankChange: 4 }),
+      ]),
+      division("lightweight", "Peso Ligero", [entry("Nuevo Uno", { rankChange: 999 }), entry("Nuevo Dos", { rankChange: 900 })]),
+    ]);
+    expect(h && text(h)).toBe("Garcia sube [4] puestos, hasta el #5 del pluma");
+    expect(h?.lede).toBe("En la última actualización, 3 suben, 1 baja y 2 entran en el top 15 (Uno y Dos).");
+  });
+  it("sin subidas, lo dice", () => {
+    const h = movementHeadline([division("flyweight", "Peso Mosca", [entry("A B")]), division("bantamweight", "Peso Gallo", [])]);
+    expect(h && text(h)).toBe("[2] divisiones, sin cambios en la última actualización");
+    expect(h?.lede).toBeNull();
+  });
+  it("sin divisiones, nada", () => {
+    expect(movementHeadline([])).toBeNull();
+  });
+});
+
+describe("poundForPoundHeadline", () => {
+  it("cuenta los cinturones del top masculino y nombra a la reina", () => {
+    const campeonPluma = entry("Alexander Volkanovski", { wins: 27, losses: 4 });
+    const campeonLigero = entry("Ilia Topuria", { wins: 17, losses: 0 });
+    const divisiones = [
+      division("featherweight", "Peso Pluma", [], campeonPluma),
+      division("lightweight", "Peso Ligero", [], campeonLigero),
+    ];
+    const men = division("mens_pound_for_pound", "Libra por libra", [
+      { ...campeonLigero },
+      entry("Islam Makhachev", { wins: 28, losses: 1 }),
+      { ...campeonPluma },
+    ]);
+    const women = division("womens_pound_for_pound", "Libra por libra femenino", [
+      entry("Kayla Harrison", { wins: 19, losses: 1 }),
+    ]);
+    const h = poundForPoundHeadline(men, women, championsById(divisiones));
+    expect(h && text(h)).toBe("[2] de los 3 llevan cinturón");
+    expect(h?.lede).toBe("El número 1 es Ilia Topuria, con 17-0-0. En el femenino manda Kayla Harrison, con 19-1-0.");
+  });
+  it("sin lista, nada", () => {
+    expect(poundForPoundHeadline(undefined, undefined, new Map())).toBeNull();
+  });
+});
+
+describe("unbeatenHeadline", () => {
+  it("nombra a los aspirantes invictos con su récord y su puesto", () => {
+    const h = unbeatenHeadline(
+      [
+        division("welterweight", "Peso Wélter", [entry("A A"), entry("B B"), entry("Michael Morales", { wins: 19, losses: 0 })]),
+        division("light_heavyweight", "Peso Semipesado", [entry("Sin Peleas", { wins: 0, losses: 0 })]),
+      ],
+      false,
+    );
+    expect(h && text(h)).toBe("[1] aspirante sigue invicto");
+    expect(h?.lede).toBe("Michael Morales (19-0-0, #3 del wélter).");
+  });
+  it("en femenino, «invictas»", () => {
+    const h = unbeatenHeadline(
+      [division("womens_flyweight", "Peso Mosca (F)", [entry("A", { losses: 0 }), entry("B", { losses: 0 })])],
+      true,
+    );
+    expect(h && text(h)).toBe("[2] aspirantes siguen invictas");
+  });
+  it("sin invictos, nada", () => {
+    expect(unbeatenHeadline([division("flyweight", "Peso Mosca", [entry("A")])], false)).toBeNull();
+  });
+});

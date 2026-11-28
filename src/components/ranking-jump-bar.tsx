@@ -9,7 +9,6 @@ import {
   type CardBox,
   type DivisionJump,
 } from "@/lib/ranking-jumps";
-import { cn } from "@/lib/utils";
 
 // The /clasificacion jump bar (owner, 21-oct-2026): after the big-faces
 // redesign the page is 19,644 px tall on a 390 phone (13,832 before) and had
@@ -363,18 +362,13 @@ export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
 
   const row = view.row ? view.row.split(" ") : [];
 
-  // The header's own glass (bg-background/85, backdrop-blur-md), so stuck
-  // under it the two read as one block. The muted labels keep their contrast
-  // over whatever scrolls behind: 7.25:1 (light) and 7.67:1 (dark) on the
-  // plain background, and with pure black under the 15 % that shows through
-  // (light) or pure white (dark), still 5.13:1 and 5.17:1, before the blur
-  // softens it. The lit labels (foreground) are 12.7:1 or more.
+  // Retransmisión (s22): an on-air strip (.air, opaque) glued under the
+  // header's bar, in both themes. Labels in the nav's Saira Condensed:
+  // --air-ink-2 (10.8:1) at rest, --air-ink (18.1:1) lit, and the ink line
+  // under the one being read (clasificacion.css, .jump).
   return (
-    <nav
-      aria-label="Divisiones"
-      className="ranking-jumpbar mt-8 border-b border-border bg-background/85 backdrop-blur-md"
-    >
-      <div className="mx-auto h-full max-w-7xl">
+    <nav aria-label="Divisiones" className="jump air ranking-jumpbar">
+      <div className="jump__in">
         <ul
           ref={listRef}
           className="ranking-jumpbar-list"
@@ -404,10 +398,7 @@ export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
                   aria-current={current ? "location" : undefined}
                   data-in-view={inView ? "" : undefined}
                   onClick={(event) => onJump(event, jump.anchor)}
-                  className={cn(
-                    "ranking-jumpbar-link font-display text-sm font-semibold uppercase tracking-wide transition-colors focus-visible:-outline-offset-2",
-                    current || inView ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-                  )}
+                  className="ranking-jumpbar-link focus-visible:-outline-offset-2"
                 >
                   {jump.short}
                 </a>

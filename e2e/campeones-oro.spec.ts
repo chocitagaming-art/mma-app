@@ -320,7 +320,7 @@ type BloqueDeCampeon = {
   division: string;
   /** La cabecera de su tarjeta: «Peso Gallo (F)». */
   categoria: string;
-  /** El texto «Campeón» / «Campeona» del bloque, o null si no lo tiene. */
+  /** El texto de la placa dorada del bloque ([data-champion-label]), o null si no la tiene. */
   etiqueta: string | null;
   href: string | null;
 };
@@ -337,9 +337,9 @@ async function bloquesDeCampeon(page: Page): Promise<BloqueDeCampeon[]> {
       .filter((t) => t.querySelector('[data-testid="ranking-champion"]'))
       .map((t) => {
         const bloque = t.querySelector('[data-testid="ranking-champion"]')!;
-        const etiqueta = [...bloque.querySelectorAll("p")].find((p) =>
-          /^Campe(ón|ona)$/.test(p.textContent?.trim() ?? ""),
-        );
+        // Remodelación s22: the label is the gold plate of the block
+        // ([data-champion-label]), no longer a <p>.
+        const etiqueta = bloque.querySelector("[data-champion-label]");
         return {
           division: t.getAttribute("data-division") ?? "",
           categoria: t.querySelector("h3")?.textContent?.trim() ?? "",

@@ -83,6 +83,20 @@ import { expectNoHorizontalOverflow } from "./helpers";
 //   · Un enlace directo que hidrata tarde no devuelve a la tarjeta a quien ya
 //     bajó leyendo.
 //
+// ── Remodelación «Retransmisión» (s22, 28-nov-2026, final/clasificacion.html) ──
+//
+// Lo que cambió a propósito, y cómo se mide ahora:
+//   · Caras de fila de 58 px (70 en la libra por libra, 54 en el móvil) y la
+//     del campeón de 124 (100 en el móvil), sobre su marco con la línea dorada
+//     DEBAJO (antes: 75 y 120, con un borde dorado alrededor).
+//   · La etiqueta del campeón es una placa dorada ([data-champion-label]) que
+//     no se aprieta: se mide que quepa, no su letter-spacing.
+//   · En el móvil (≤ 700 px) cada lista enseña sus 5 primeros y «Ver del 6 al
+//     15» abre el resto: se miden las filas QUE SE VEN.
+//   · Con la página mucho más corta en el móvil (19.720 → ~9.000 px a 390),
+//     los recorridos largos de 390 apuntan más abajo.
+//   · A 768 todo enlace y botón de <main> mide 32 px de alto o más.
+//
 // Corre en Chromium Y en WebKit (el dueño mira en un iPhone). Un solo proyecto
 // (escritorio-light): cada test fija su pantalla y su densidad de píxeles.
 
@@ -112,9 +126,10 @@ const SRCSET_HD = / 256w, https:\/\/www\.ufc\.com\/images\/(?!styles\/).+ 500w$/
 // fila a 22 px y el campeón al lado de la foto), una columna y dos.
 const ANCHOS = [360, 390, 600, 768, 1024, 1240, 1280, 1920];
 
-// El diseño pinta 75 y 120 px; el margen absorbe el redondeo de subpíxel.
-const ALTO_MIN_CARA_FILA = 72;
-const ALTO_MIN_CARA_CAMPEON = 110;
+// El diseño pinta 58 px (54 en el móvil) y 124 (100 en el móvil); el margen
+// absorbe el redondeo de subpíxel.
+const ALTO_MIN_CARA_FILA = 52;
+const ALTO_MIN_CARA_CAMPEON = 96;
 
 // Los culpables de un fallo, sin inundar la salida: los 5 primeros y la cuenta.
 function resumen(culpables: string[]): string[] {
@@ -208,10 +223,8 @@ type CaraMedida = {
   // Solo el campeón: los textos de su bloque (fuera del nombre) que no caben
   // en su caja, a lo ancho (una elipsis) o a lo alto (un line-clamp).
   recortes: string[];
-  // Solo el campeón: su etiqueta «Campeón»/«Campeona» (letter-spacing en em,
-  // hueco y trofeo en px) y el ancho de contenido de su tarjeta, el que mira
-  // la container query. null en una fila.
-  etiqueta: { texto: string; espaciado: number; hueco: number; trofeo: number; tarjeta: number } | null;
+  // Solo el campeón: el texto de su placa dorada. null en una fila.
+  etiqueta: { texto: string } | null;
 };
 
 // Mide las caras de las filas y de los campeones, y sus nombres, en UN solo
@@ -239,14 +252,6 @@ function medir(pagina: Page): Promise<CaraMedida[]> {
       }
       if (h < 0) h += 360;
       return [Math.round(h), max === 0 ? 0 : d / max, a / 255];
-    }
-
-    function bordeHasta(desde: Element, tope: Element): [number, number, number] | null {
-      for (let el: Element | null = desde; el && el !== tope; el = el.parentElement) {
-        const estilo = getComputedStyle(el);
-        if (parseFloat(estilo.borderTopWidth) >= 1.5) return hsa(estilo.borderTopColor);
-      }
-      return null;
     }
 
     // Líneas que ocupa el TEXTO del nombre (las que no caben en un line-clamp
@@ -309,7 +314,8 @@ function medir(pagina: Page): Promise<CaraMedida[]> {
     const medidas: CaraMedida[] = [];
     for (const fila of document.querySelectorAll("main ol > li")) {
       const img = fila.querySelector<HTMLImageElement>(CARA);
-      if (!img) continue;
+      // Las filas plegadas del móvil (del 6 al 15) no se ven: no se miden.
+      if (!img || fila.getClientRects().length === 0) continue;
       medidas.push({
         zona: "fila",
         alto: img.getBoundingClientRect().height,
@@ -320,7 +326,7 @@ function medir(pagina: Page): Promise<CaraMedida[]> {
         ...nombre(fila, img, "fila"),
       });
     }
-    const etiquetas = [...document.querySelectorAll<HTMLElement>("main p")].filter((p) =>
+    const etiquetas = [...document.querySelectorAll<HTMLElement>("main [data-champion-label]")].filter((p) =>
       /^Campe(ón|ona)$/.test(p.textContent?.trim() ?? ""),
     );
     for (const etiqueta of etiquetas) {
@@ -328,23 +334,17 @@ function medir(pagina: Page): Promise<CaraMedida[]> {
       while (bloque && !bloque.querySelector(CARA)) bloque = bloque.parentElement;
       const img = bloque?.querySelector<HTMLImageElement>(CARA);
       if (!bloque || !img) continue;
-      const estilo = getComputedStyle(etiqueta);
-      const trofeo = etiqueta.querySelector("svg")?.getBoundingClientRect();
-      const tarjeta = etiqueta.closest(".ranking-card");
+      // El marco: la línea dorada es su borde de ABAJO, donde se apoya la cara.
+      const marco = bloque.querySelector(".ch__frame");
+      const estiloMarco = marco ? getComputedStyle(marco) : null;
       medidas.push({
         zona: "campeon",
         alto: img.getBoundingClientRect().height,
         oculta: img.closest('[aria-hidden="true"]') != null,
-        borde: bordeHasta(img, bloque),
+        borde:
+          estiloMarco && parseFloat(estiloMarco.borderBottomWidth) >= 1.5 ? hsa(estiloMarco.borderBottomColor) : null,
         recortes: recortesDe(bloque),
-        etiqueta: {
-          texto: etiqueta.textContent?.trim() ?? "",
-          espaciado: (parseFloat(estilo.letterSpacing) || 0) / parseFloat(estilo.fontSize),
-          hueco: parseFloat(estilo.columnGap) || 0,
-          trofeo: trofeo?.width ?? 0,
-          // clientWidth: sin el borde de 1 px; la tarjeta no tiene padding.
-          tarjeta: tarjeta?.clientWidth ?? 0,
-        },
+        etiqueta: { texto: etiqueta.textContent?.trim() ?? "" },
         ...nombre(bloque, img, "campeon"),
       });
     }
@@ -352,8 +352,9 @@ function medir(pagina: Page): Promise<CaraMedida[]> {
   });
 }
 
-// Dorado: tono ámbar (amber-400 es 43°, amber-500 38°, amber-700 26°; el rojo
-// de la marca es 0° y el gris no tiene saturación), saturado y casi opaco.
+// Dorado: tono ámbar (el oro del sistema, #f4b740, es 40°; el de claro,
+// #875800, 39°; el rojo de la marca es 0° y el gris no tiene saturación),
+// saturado y casi opaco.
 function sinMarcoDorado(campeones: CaraMedida[]): string[] {
   return campeones
     .filter(
@@ -406,19 +407,21 @@ async function cargarCaras(pagina: Page): Promise<CaraCargada[]> {
     }
     window.scrollTo(0, 0);
   });
+  // Solo las que se pintan: las filas plegadas del móvil (display: none) no
+  // bajan su foto hasta que se abren, y eso es lo que se quiere.
   await expect
     .poll(() =>
       pagina.evaluate(
         (sel) =>
-          [...document.querySelectorAll<HTMLImageElement>(sel)].every(
-            (img) => img.complete && img.naturalWidth > 0,
-          ),
+          [...document.querySelectorAll<HTMLImageElement>(sel)]
+            .filter((img) => img.getClientRects().length > 0)
+            .every((img) => img.complete && img.naturalWidth > 0),
         CARAS,
       ),
     )
     .toBe(true);
   return pagina.evaluate(async (sel) => {
-    const lista = [...document.querySelectorAll<HTMLImageElement>(sel)];
+    const lista = [...document.querySelectorAll<HTMLImageElement>(sel)].filter((img) => img.getClientRects().length > 0);
     return Promise.all(
       lista.map(async (img) => {
         const sonda = new Image();
@@ -772,8 +775,10 @@ for (const motor of ["chromium", "webkit"] as const) {
     // La división que se ve: la primera de la columna de la izquierda que
     // cruza la línea de bajo la barra. Se baja hasta dejar su tarjeta 300 px
     // por encima de esa línea, bien dentro de ella.
+    // 390: Semipesado (con 5 filas por lista en el móvil, Pluma ya no queda a
+    // más de 3.000 px).
     for (const [ancho, id] of [
-      [390, "peso-pluma"],
+      [390, "peso-semipesado"],
       [1280, "peso-semipesado"],
     ] as const) {
       test(`tras bajar miles de px en ${ancho}, la barra sigue pegada y el activo es ${id}`, async ({ abrir }) => {
@@ -945,7 +950,8 @@ for (const motor of ["chromium", "webkit"] as const) {
               window.scrollTo(0, Math.round(medio - bajo + 200));
             }, BARRA);
           } else {
-            await bajarLeyendo(pagina, 600);
+            // Sin salir de la tarjeta del salto: en el móvil mide ~520 px (5 filas).
+            await bajarLeyendo(pagina, ancho === 390 ? 200 : 600);
           }
           const antes = await scrollQuieto(pagina);
           await abrirLuchador(pagina, tarjeta, donde);
@@ -1012,7 +1018,11 @@ for (const motor of ["chromium", "webkit"] as const) {
         const fallos: string[] = [];
         for (const tarjeta of tarjetas) {
           const arriba = tarjeta.getBoundingClientRect().top + scrollY;
-          const bajo = nav.getBoundingClientRect().bottom;
+          // Donde acaba la barra YA PEGADA (su `top` fijo + su alto), no donde
+          // está ahora: arriba del todo aún no se ha pegado. 🪤 Con la tarjeta
+          // de la libra por libra corta del móvil (5 filas, s22), medirla sin
+          // pegar dejaba la línea por encima de la tarjeta.
+          const bajo = parseFloat(getComputedStyle(nav).top) + nav.getBoundingClientRect().height;
           // Su cabecera, de 30 px bajo la barra hasta el borde de la barra: la
           // línea de lectura está en medio. Y después 300 px más, de golpe.
           for (let d = 30; d >= 0; d--) {
@@ -1221,27 +1231,35 @@ for (const motor of ["chromium", "webkit"] as const) {
         const filas = medidas.filter((m) => m.zona === "fila");
         const campeones = medidas.filter((m) => m.zona === "campeon");
         // 14 listas de hasta 15 y 12 campeones (11 hoy, con un título vacante):
-        // con menos, la página no ha pintado la clasificación entera.
-        expect(filas.length, `${donde} filas con cara`).toBeGreaterThanOrEqual(150);
+        // con menos, la página no ha pintado la clasificación entera. En el
+        // móvil, 5 por lista y el botón que abre el resto.
+        const movil = ancho <= 700;
+        expect(filas.length, `${donde} filas con cara a la vista`).toBeGreaterThanOrEqual(movil ? 60 : 150);
+        const listas = await pagina.evaluate(() =>
+          [...document.querySelectorAll("main ol")].map((ol) => {
+            const filasDe = [...ol.querySelectorAll(":scope > li")];
+            const boton = document.querySelector<HTMLElement>(`button[aria-controls="${ol.id}"]`);
+            return {
+              id: ol.id,
+              total: filasDe.length,
+              vistas: filasDe.filter((li) => li.getClientRects().length > 0).length,
+              boton: boton && boton.getClientRects().length > 0 ? (boton.textContent ?? "").trim() : null,
+            };
+          }),
+        );
+        const listasMal = listas
+          .filter((l) =>
+            movil && l.total > 5
+              ? l.vistas !== 5 || l.boton !== `Ver del 6 al ${l.total}`
+              : l.vistas !== l.total || l.boton !== null,
+          )
+          .map((l) => `${l.id}: ${l.vistas} de ${l.total} a la vista, botón «${l.boton}»`);
+        expect(listasMal, `${donde} listas (${movil ? "5 y «Ver del 6 al N»" : "enteras y sin botón"})`).toEqual([]);
         expect(campeones.length, `${donde} campeones con cara`).toBeGreaterThanOrEqual(8);
         // Y TODOS los bloques de campeón medidos: uno cuya etiqueta no
         // reconociera el selector saldría de la cuenta en silencio.
         const bloques = await pagina.locator("main .ranking-champion").count();
         expect(campeones.length, `${donde} bloques de campeón medidos (de ${bloques})`).toBe(bloques);
-
-        // La etiqueta se aprieta SOLO en tarjetas de menos de 21rem (336 px).
-        const etiquetasMal = campeones
-          .filter((m) => m.etiqueta != null)
-          .filter((m) => {
-            const e = m.etiqueta!;
-            const [espaciado, hueco, trofeo] = e.tarjeta < 336 ? [0.1, 4, 12] : [0.18, 6, 14];
-            return Math.abs(e.espaciado - espaciado) > 0.005 || Math.abs(e.hueco - hueco) > 0.5 || Math.abs(e.trofeo - trofeo) > 0.5;
-          })
-          .map((m) => {
-            const e = m.etiqueta!;
-            return `${m.nombre}: «${e.texto}» ${e.espaciado.toFixed(3)}em, hueco ${e.hueco}, trofeo ${e.trofeo.toFixed(1)} en una tarjeta de ${e.tarjeta}`;
-          });
-        expect.soft(resumen(etiquetasMal), `${donde} etiquetas de campeón con la medida que no toca`).toEqual([]);
 
         const filasBajas = filas
           .filter((m) => m.alto < ALTO_MIN_CARA_FILA)
@@ -1298,8 +1316,8 @@ for (const motor of ["chromium", "webkit"] as const) {
             `${donde} ${cara.nombre}: srcset con la guardada y el original`,
           ).toMatch(SRCSET_HD);
         }
-        // Nitidez = px del fichero / px pintados × DPR. Fila: 120 px de ancho;
-        // campeón: 192. La de 256 basta mientras ancho × DPR ≤ 256.
+        // Nitidez = px del fichero / px pintados × DPR. En el móvil, fila: 86 px
+        // de ancho; campeón: 160. La de 256 basta mientras ancho × DPR ≤ 256.
         const quiereOriginal = (c: CaraCargada) => (c.zona === "campeon" ? dpr >= 2 : dpr >= 3);
         for (const cara of deUfc) {
           if (quiereOriginal(cara)) {
@@ -1360,6 +1378,7 @@ for (const motor of ["chromium", "webkit"] as const) {
           ancho: parseFloat(estilo.width) || 0,
           alto: parseFloat(estilo.height) || 0,
           anchoFila: fila?.width ?? 0,
+          altoFila: fila?.height ?? 0,
         };
       });
       const donde = `[${motor} 390]`;
@@ -1370,7 +1389,63 @@ for (const motor of ["chromium", "webkit"] as const) {
       // Dibujado en el ::after estirado del enlace: la fila entera, no el texto.
       expect.soft(anillo.contenido, `${donde} el ::after del enlace existe`).not.toBe("none");
       expect.soft(anillo.ancho, `${donde} ancho del anillo (fila: ${anillo.anchoFila} px)`).toBeGreaterThanOrEqual(anillo.anchoFila - 2);
-      expect.soft(anillo.alto, `${donde} alto del anillo`).toBeGreaterThanOrEqual(ALTO_MIN_CARA_FILA);
+      expect.soft(anillo.alto, `${donde} alto del anillo (fila: ${anillo.altoFila} px)`).toBeGreaterThanOrEqual(anillo.altoFila - 2);
+      await pagina.context().close();
+    });
+
+    // Regla del dueño (s22): a 768, todo lo que se pulsa mide 32 px de alto o
+    // más. Antes de la remodelación, ~190 enlaces de nombre se quedaban por
+    // debajo (el texto, sin su fila).
+    test("a 768, todo enlace y botón de la página mide 32 px de alto o más", async ({ abrir }) => {
+      const { pagina } = await abrir({ width: 768, height: 1024, dpr: 1 });
+      const donde = `[${motor} 768]`;
+      await pagina.goto("/clasificacion");
+      await esperarListas(pagina, donde);
+      const { total, bajos } = await pagina.evaluate(() => {
+        const pulsables = [...document.querySelectorAll<HTMLElement>("main a, main button")].filter(
+          (el) => el.getClientRects().length > 0,
+        );
+        return {
+          total: pulsables.length,
+          bajos: pulsables
+            .filter((el) => el.getBoundingClientRect().height < 32)
+            .map((el) => `${(el.textContent ?? "").trim().slice(0, 24)} (${el.getBoundingClientRect().height.toFixed(1)} px)`),
+        };
+      });
+      expect(total, `${donde} enlaces y botones`).toBeGreaterThanOrEqual(150);
+      expect(resumen(bajos), `${donde} de menos de 32 px`).toEqual([]);
+      await pagina.context().close();
+    });
+
+    // final/clasificacion.html: en el móvil, el top 5 y «Ver del 6 al 15».
+    test("en el móvil, «Ver del 6 al 15» abre el resto, lleva el foco a la fila 6 y vuelve a plegar", async ({
+      abrir,
+    }) => {
+      const { pagina } = await abrir({ width: 390, height: 844, dpr: 1 });
+      const donde = `[${motor} 390 «Ver del 6 al 15»]`;
+      await pagina.goto("/clasificacion#peso-pluma");
+      await esperarListas(pagina, donde);
+      await esperarBarraHidratada(pagina, donde);
+      const lista = pagina.locator("#peso-pluma ol");
+      const boton = pagina.locator('#peso-pluma button[aria-controls="peso-pluma-l"]');
+      const vistas = () =>
+        lista.evaluate((ol) => [...ol.children].filter((li) => li.getClientRects().length > 0).length);
+      const total = await lista.locator(":scope > li").count();
+      expect(total, `${donde} filas de Pluma`).toBeGreaterThan(5);
+      expect(await vistas(), `${donde} plegada`).toBe(5);
+      await expect(boton).toHaveText(`Ver del 6 al ${total}`);
+      await expect(boton).toHaveAttribute("aria-expanded", "false");
+      await boton.click();
+      await expect(boton).toHaveAttribute("aria-expanded", "true");
+      expect(await vistas(), `${donde} abierta`).toBe(total);
+      expect(
+        await pagina.evaluate(() => document.activeElement?.closest("li")?.querySelector(".rk__n")?.textContent?.trim()),
+        `${donde} el foco, en la fila 6`,
+      ).toBe("6");
+      await expect(boton).toHaveText("Ver solo los 5 primeros");
+      await boton.click();
+      await expect(boton).toHaveAttribute("aria-expanded", "false");
+      expect(await vistas(), `${donde} plegada otra vez`).toBe(5);
       await pagina.context().close();
     });
 
