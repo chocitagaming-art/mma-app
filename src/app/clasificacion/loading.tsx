@@ -33,7 +33,9 @@ function SkeletonList() {
   return (
     <div className="rks rks--p4p" aria-hidden="true">
       {Array.from({ length: 5 }).map((_, i) => (
-        <div key={i} className="rk">
+        // .rk--mc: the half-body row's own height (ranking-body-photo.tsx),
+        // so the lists do not move when the page swaps in.
+        <div key={i} className="rk rk--mc">
           <span className="rk__n num num-l">{i + 1}</span>
           <span className="sk sk-face" />
           <span className="rk__who">

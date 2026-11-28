@@ -1,3 +1,5 @@
+import { localBody, type BodyFit } from "@/lib/local-bodies";
+
 // Elección de la foto de cuerpo entero (Ronda B). Dos cadenas de prioridad:
 // - "standing-first" (combates y /enfrentamiento): standing_body_url (foto de
 //   pie recortada) → full_body_url → null (el componente cae al headshot).
@@ -14,6 +16,20 @@ export function pickBodyPhotoUrl(
   const full = fullBodyUrl ?? null;
 
   return preference === "standing-first" ? (standing ?? full) : (full ?? standing);
+}
+
+// The body photo that is painted and its fit, in ONE place (the fighter page,
+// the face-off corners and the pound-for-pound rows of /clasificacion): a
+// curated local body (local-bodies.ts) wins over the database; ufc.com's
+// athlete_bio_full_body cut (head to mid-thigh) is anchored to the top and
+// fills its box, anything else (standing, whole figure) stands on the bottom.
+export type BodyPhoto = { src: string; fit: BodyFit };
+
+export function pickBodyPhoto(name: string, url: string | null | undefined): BodyPhoto | null {
+  const local = localBody(name);
+  if (local) return { src: local.src, fit: local.fit };
+  if (!url) return null;
+  return { src: url, fit: url.includes("athlete_bio_full_body") ? "cover-top" : "contain-bottom" };
 }
 
 // --- F1 Tanda 4: espejo DEFINITIVO del cara a cara ---------------------------

@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import {
+  pickBodyPhoto,
   pickBodyPhotoUrl,
   pickCornerBodyPhoto,
   type BodyPhotoPreference,
@@ -79,11 +80,13 @@ export function FighterFullBody({
           fullBody: fullBodyUrl,
         })
       : null;
-  const dbPhotoUrl =
-    local?.src ??
-    (cornerPhoto
-      ? cornerPhoto.url
-      : pickBodyPhotoUrl(preference, standingBodyUrl, fullBodyUrl));
+  // The curated body (local-bodies) first, then the chain above; the fit
+  // comes with it (pickBodyPhoto, shared with the /clasificacion rows).
+  const dbPhoto = pickBodyPhoto(
+    name,
+    cornerPhoto ? cornerPhoto.url : pickBodyPhotoUrl(preference, standingBodyUrl, fullBodyUrl),
+  );
+  const dbPhotoUrl = dbPhoto?.src ?? null;
   // Sin foto de cuerpo utilizable (NULL o que falló en cargar) Y sin headshot al
   // que degradar: silueta oficial de UFC de cuerpo entero. Se renderiza por la
   // misma ruta que una foto real (con sombra y "suelo" en el hero), como en
@@ -116,10 +119,7 @@ export function FighterFullBody({
   // recorte cabeza-muslo de ufc.com (cover-top); para las fotos de BD seguimos
   // distinguiendo el recorte oficial de ufc.com (athlete_bio_full_body =
   // cabeza-muslo → cover-top) del resto (standing/cuerpo entero → contain-bottom).
-  const bodyFit = isSilhouette
-    ? "cover-top"
-    : (local?.fit ??
-      (photoUrl?.includes("athlete_bio_full_body") ? "cover-top" : "contain-bottom"));
+  const bodyFit = isSilhouette ? "cover-top" : (dbPhoto?.fit ?? "contain-bottom");
 
   if (variant === "hero") {
     if (!showPhoto) {

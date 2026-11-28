@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { CountryFlag } from "@/components/country-flag";
 import { FighterHeadshot } from "@/components/fighter-headshot";
+import { RankingBodyPhoto } from "@/components/ranking-body-photo";
 import { RankingListToggle } from "@/components/ranking-list-toggle";
 import { inferFighterGender } from "@/lib/fighter-silhouette";
 import { countryNameEs } from "@/lib/flags";
@@ -22,16 +23,22 @@ import type { DivisionRanking, RankingEntry } from "@/lib/types";
 // ufc.com 256 copy is kept while painted width × DPR ≤ 256 and the 500
 // original is taken above that. The face is painted as tall as below, and as
 // wide as its own 1.6:1 makes it (cropped at the sides to its column):
-//   rows      58 px tall → 93 wide (pound for pound 70 → 112; 54 → 86 on a
-//             phone): the original at 3x only
+//   rows      58 px tall → 93 wide (54 → 86 on a phone): the original at 3x
+//             only. Pound for pound wears the half-body photo; its face
+//             fallback is 82 → 132 (50 → 80 on a phone)
 //   champion 124 px tall → 198 wide (100 → 160 on a phone): the original from 2x
 // The phone breakpoint is the CSS one (max-width: 700px), so `sizes` is exact.
 const ROW_PHOTO_SIZES = "(max-width: 700px) 86px, 93px";
-const P4P_ROW_PHOTO_SIZES = "(max-width: 700px) 86px, 112px";
+const P4P_ROW_PHOTO_SIZES = "(max-width: 700px) 80px, 132px";
 const CHAMPION_PHOTO_SIZES = "(max-width: 700px) 160px, 198px";
 
 // The rows a phone shows before «Ver del 6 al 15».
 export const PHONE_VISIBLE_ROWS = 5;
+
+// Pound for pound (owner's option B, 28-nov): the rows wear the half-body
+// photo (ranking-body-photo.tsx), and the first three, on screen when the
+// page lands, load at once; the rest lazily.
+const P4P_EAGER_ROWS = 3;
 
 // The cut-out COVERS its column, anchored to the bottom, instead of being
 // contained in a box wider than it: the ufc.com face is 1.6:1 with clear
@@ -152,6 +159,7 @@ export function RankingDivisionCard({
   division,
   title,
   champions,
+  rankedDivisions,
 }: {
   division: DivisionRanking;
   // The heading, when the band above already names the group: the pound-for-
@@ -160,6 +168,9 @@ export function RankingDivisionCard({
   // Pound for pound: every current champion by fighter id, so a row says
   // «Campeón · Wélter» on a gold plate.
   champions?: Map<number, DivisionRanking>;
+  // Pound for pound: the division each fighter is ranked in
+  // (rankedDivisionById), so a row without a belt says it on a dim plate.
+  rankedDivisions?: Map<number, DivisionRanking>;
 }) {
   const { label, champion, ranked } = division;
   const p4p = champions != null;
@@ -189,6 +200,7 @@ export function RankingDivisionCard({
           const rank = index + 1;
           const entryRecord = recordOf(entry);
           const belt = entry.fighterId != null ? champions?.get(entry.fighterId) : undefined;
+          const home = !belt && entry.fighterId != null ? rankedDivisions?.get(entry.fighterId) : undefined;
           const country = countryNameEs(entry.nationality);
           return (
             <li
@@ -196,6 +208,7 @@ export function RankingDivisionCard({
               data-testid="ranking-row"
               className={cn(
                 "rk ranking-row",
+                p4p && "rk--mc",
                 rank === 1 && "rk--1",
                 belt && "rk--champ",
                 index >= PHONE_VISIBLE_ROWS && "rk--x",
@@ -204,31 +217,58 @@ export function RankingDivisionCard({
               <span className={cn("rk__n num", p4p ? "num-l" : "num-m")}>{rank}</span>
               {/* The cut-out stands on the row line; its head rises a touch
                   over the row above: the relief. */}
-              <span className="rk__ph" data-testid="ranking-row-photo" aria-hidden="true">
-                <FighterHeadshot
-                  name={entry.fighterName}
-                  headshotUrl={entry.headshotUrl}
-                  division={division.division}
-                  variant="cutout"
-                  quality="hd"
-                  sizes={p4p ? P4P_ROW_PHOTO_SIZES : ROW_PHOTO_SIZES}
-                  className="rk__cut"
-                  imageClassName={coverFit(entry.headshotUrl)}
-                />
+              <span
+                className={cn("rk__ph", p4p && "rk__ph--mc")}
+                data-testid="ranking-row-photo"
+                aria-hidden="true"
+              >
+                {p4p ? (
+                  // Pound for pound: from the head to the waist, the belt in
+                  // sight on a champion (final/v2/clasificacion-medio-cuerpo.html).
+                  <RankingBodyPhoto
+                    name={entry.fighterName}
+                    fullBodyUrl={entry.fullBodyUrl}
+                    headshotUrl={entry.headshotUrl}
+                    division={division.division}
+                    eager={index < P4P_EAGER_ROWS}
+                    faceSizes={P4P_ROW_PHOTO_SIZES}
+                    faceClassName="rk__cut"
+                    faceImageClassName={coverFit(entry.headshotUrl)}
+                  />
+                ) : (
+                  <FighterHeadshot
+                    name={entry.fighterName}
+                    headshotUrl={entry.headshotUrl}
+                    division={division.division}
+                    variant="cutout"
+                    quality="hd"
+                    sizes={ROW_PHOTO_SIZES}
+                    className="rk__cut"
+                    imageClassName={coverFit(entry.headshotUrl)}
+                  />
+                )}
               </span>
               <span className="rk__who">
                 <FighterName entry={entry} className="rk__name" />
+                {p4p && entry.nickname ? <span className="rk__nick">«{entry.nickname}»</span> : null}
                 <span className="rk__sub">
-                  <CountryFlag nationality={entry.nationality} className="flag" />
+                  {p4p ? null : <CountryFlag nationality={entry.nationality} className="flag" />}
                   {belt ? (
                     <span className="plate plate--gold">
                       <BeltIcon />
                       {inferFighterGender(entry.fighterName, belt.division) === "female" ? "Campeona" : "Campeón"}
                       <span className="plate__div"> · {plateDivision(belt)}</span>
                     </span>
-                  ) : p4p ? (
-                    country
-                  ) : (
+                  ) : home ? (
+                    <span className="plate plate--dim">{plateDivision(home)}</span>
+                  ) : null}
+                  {p4p ? (
+                    // The flag and the country, beside the plate too (mockup).
+                    <span className="rk__pais">
+                      <CountryFlag nationality={entry.nationality} className="flag" />
+                      {country}
+                    </span>
+                  ) : belt ? null : (
                     <>
                       {entryRecord ? <span className="rk__r">{entryRecord}</span> : null}
                       {country ? <span className="sr">. {country}</span> : null}

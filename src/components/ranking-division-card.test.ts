@@ -99,3 +99,130 @@ describe("RankingDivisionCard: la placa de campeón en el libra por libra", () =
     expect(placa("welterweight", "Islam Makhachev")).toBe("Campeón · Wélter");
   });
 });
+
+// Libra por libra con foto de MEDIO CUERPO (opción B del dueño, 28-nov,
+// final/v2/clasificacion-medio-cuerpo.html): cada fila del libra por libra
+// lleva la foto de cuerpo de ufc.com (fighters.full_body_url, de la cabeza a
+// medio muslo) recortada a medio cuerpo, así se ve el cinturón en los
+// campeones. Las divisiones siguen con la cara. La caja de la foto va con
+// width/height (460×700, la forma del fichero de ufc.com) para que no salte la
+// página; las tres primeras filas, a la vista al llegar, sin lazy.
+describe("RankingDivisionCard: el libra por libra con foto de medio cuerpo", () => {
+  const CUERPO = "https://ufc.com/images/styles/athlete_bio_full_body/s3/2025-01/7/MAKHACHEV_ISLAM_L_BELT_01-18.png";
+
+  function p4p(ranked: RankingEntry[]): string {
+    return renderToStaticMarkup(
+      createElement(RankingDivisionCard, {
+        division: { division: "mens_pound_for_pound", label: "x", champion: null, ranked },
+        champions: new Map(),
+      }),
+    );
+  }
+
+  function fila(n: number, extra: Partial<RankingEntry> = {}): RankingEntry {
+    return campeon({
+      isChampion: false,
+      rankPosition: n,
+      fighterId: 100 + n,
+      fighterName: `Luchador Numero${n}`,
+      headshotUrl: "https://ufc.com/images/styles/event_results_athlete_headshot/s3/x.png",
+      fullBodyUrl: `${CUERPO}?n=${n}`,
+      nationality: "Russia",
+      ...extra,
+    });
+  }
+
+  /** Las <img> de cuerpo (class rk__body) de la tarjeta, en su orden. */
+  function cuerpos(html: string): string[] {
+    return html.match(/<img[^>]*class="rk__body"[^>]*>/g) ?? [];
+  }
+
+  it("cada fila pinta su full_body_url con la caja fija de 460×700 y oculta al lector", () => {
+    const html = p4p([fila(1, { fighterName: "Islam Makhachev" })]);
+    const [img] = cuerpos(html);
+    expect(img, "la foto de cuerpo de la fila").toBeDefined();
+    expect(img).toContain(`src="${CUERPO}?n=1"`);
+    expect(img).toContain('width="460"');
+    expect(img).toContain('height="700"');
+    expect(img).toContain('alt="Foto de medio cuerpo de Islam Makhachev"');
+    expect(html).toMatch(/<li[^>]*class="[^"]*\brk--mc\b/);
+    expect(html).toMatch(/<span class="rk__ph rk__ph--mc"[^>]*aria-hidden="true"/);
+  });
+
+  it("las tres primeras filas cargan ya; de la cuarta en adelante, lazy", () => {
+    const html = p4p(Array.from({ length: 6 }, (_, i) => fila(i + 1)));
+    const carga = cuerpos(html).map((img) => img.match(/loading="(\w+)"/)?.[1]);
+    expect(carga).toEqual(["eager", "eager", "eager", "lazy", "lazy", "lazy"]);
+  });
+
+  it("sin full_body_url, la cara recortada de siempre (sin hueco roto)", () => {
+    const html = p4p([fila(1, { fullBodyUrl: null, fighterName: "Sin Cuerpo" })]);
+    expect(cuerpos(html)).toEqual([]);
+    expect(html).toMatch(/<img[^>]*alt="Foto de Sin Cuerpo"/);
+  });
+
+  it("sin ninguna foto, la silueta de la web", () => {
+    const html = p4p([fila(1, { fullBodyUrl: null, headshotUrl: null, fighterName: "Nadie Nadie" })]);
+    expect(cuerpos(html)).toEqual([]);
+    expect(html).toMatch(/<img[^>]*alt="Silueta de Nadie Nadie \(sin foto\)"/);
+  });
+
+  it("la fila dice el apodo y el país también junto a la placa del campeón, como la maqueta", () => {
+    const reina = fila(1, { fighterId: 7, fighterName: "Alexander Volkanovski", nickname: "The Great" });
+    const html = renderToStaticMarkup(
+      createElement(RankingDivisionCard, {
+        division: { division: "mens_pound_for_pound", label: "x", champion: null, ranked: [reina] },
+        champions: new Map([[7, { division: "featherweight", label: "x", champion: reina, ranked: [] }]]),
+      }),
+    );
+    expect(html).toContain('<span class="rk__nick">«The Great»</span>');
+    const sub = html.match(/<span class="rk__sub">(.*?)<\/span><\/span><\/span>/)?.[1] ?? "";
+    expect(sub.replace(/<[^>]+>/g, "")).toBe("Campeón · PlumaRusia");
+  });
+
+  it("las divisiones siguen con la cara, aunque haya foto de cuerpo (control)", () => {
+    const html = renderToStaticMarkup(
+      createElement(RankingDivisionCard, {
+        division: { division: "lightweight", label: "x", champion: null, ranked: [fila(1)] },
+      }),
+    );
+    expect(cuerpos(html)).toEqual([]);
+    expect(html).not.toContain("rk--mc");
+    expect(html).not.toContain("rk__nick");
+  });
+});
+
+// La placa tenue con la división de quien NO es campeón (maqueta aprobada,
+// final/v2/clasificacion-medio-cuerpo.html: «Ligero» antes de «Georgia»).
+describe("RankingDivisionCard: la división de cada fila del libra por libra", () => {
+  const topuria = campeon({
+    isChampion: false,
+    rankPosition: 1,
+    fighterId: 21,
+    fighterName: "Ilia Topuria",
+    nationality: "Georgia",
+  });
+  const sinDivision = campeon({ isChampion: false, rankPosition: 2, fighterId: 22, fighterName: "Sin Division", nationality: "Georgia" });
+
+  function html(): string {
+    return renderToStaticMarkup(
+      createElement(RankingDivisionCard, {
+        division: { division: "mens_pound_for_pound", label: "x", champion: null, ranked: [topuria, sinDivision] },
+        champions: new Map(),
+        rankedDivisions: new Map([[21, { division: "lightweight", label: "Peso Ligero", champion: null, ranked: [topuria] }]]),
+      }),
+    );
+  }
+
+  it("quien no es campeón lleva la placa tenue con su división, antes del país", () => {
+    const filas = html().match(/<span class="rk__sub">.*?<\/span><\/span><\/span>/g) ?? [];
+    expect(filas[0]).toContain('<span class="plate plate--dim">Ligero</span>');
+    expect((filas[0] ?? "").replace(/<[^>]+>/g, "")).toBe("LigeroGeorgia");
+  });
+
+  it("sin división encontrada, ninguna placa (solo la bandera y el país)", () => {
+    const filas = html().match(/<span class="rk__sub">.*?<\/span><\/span><\/span>/g) ?? [];
+    expect(filas[1]).not.toContain("plate");
+    expect((filas[1] ?? "").replace(/<[^>]+>/g, "")).toBe("Georgia");
+  });
+});

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   championsById,
+  rankedDivisionById,
   divisionInSentence,
   joinNames,
   movementHeadline,
@@ -151,5 +152,31 @@ describe("unbeatenHeadline", () => {
   });
   it("sin invictos, nada", () => {
     expect(unbeatenHeadline([division("flyweight", "Peso Mosca", [entry("A")])], false)).toBeNull();
+  });
+});
+
+// La división de cada fila del libra por libra que NO es campeona: la placa
+// tenue de final/v2/clasificacion-medio-cuerpo.html («Ligero» junto al país).
+describe("rankedDivisionById", () => {
+  it("cada luchador, a la división en la que está clasificado (sin las libra por libra)", () => {
+    const topuria = entry("Ilia Topuria", { rankPosition: 1 });
+    const merab = entry("Merab Dvalishvili", { rankPosition: 2 });
+    const campeonLigero = entry("Campeon Ligero");
+    const mapa = rankedDivisionById([
+      division("mens_pound_for_pound", "Libra por libra", [topuria, merab]),
+      division("lightweight", "Peso Ligero", [topuria], campeonLigero),
+      division("bantamweight", "Peso Gallo", [merab]),
+    ]);
+    expect(mapa.get(topuria.fighterId!)?.division).toBe("lightweight");
+    expect(mapa.get(merab.fighterId!)?.division).toBe("bantamweight");
+    expect(mapa.get(campeonLigero.fighterId!)?.division).toBe("lightweight");
+  });
+  it("si sale en dos divisiones, manda la de mejor puesto", () => {
+    const doble = entry("Doble Division", { rankPosition: 9 });
+    const mapa = rankedDivisionById([
+      division("welterweight", "Peso Wélter", [{ ...doble, rankPosition: 9 }]),
+      division("middleweight", "Peso Medio", [{ ...doble, rankPosition: 3 }]),
+    ]);
+    expect(mapa.get(doble.fighterId!)?.division).toBe("middleweight");
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pickBodyPhotoUrl, pickCornerBodyPhoto } from "@/lib/fighter-photo";
+import { pickBodyPhoto, pickBodyPhotoUrl, pickCornerBodyPhoto } from "@/lib/fighter-photo";
 
 const STANDING = "https://cdn.example.com/standing.png";
 const FULL = "https://cdn.example.com/full-body.png";
@@ -118,5 +118,28 @@ describe("pickCornerBodyPhoto (F1: espejo definitivo del cara a cara)", () => {
 
   it("devuelve url null sin ninguna foto", () => {
     expect(pickCornerBodyPhoto("red", {})).toEqual({ url: null, mirror: false });
+  });
+});
+
+// La foto de cuerpo que se pinta y su encuadre, en UN sitio (lo usan la ficha,
+// el cara a cara y el libra por libra de /clasificacion): el cuerpo curado de
+// local-bodies manda sobre la BD; el recorte athlete_bio_full_body de ufc.com
+// (cabeza-muslo) se ancla arriba y el resto (de pie, cuerpo entero) a la base.
+describe("pickBodyPhoto", () => {
+  it("el cuerpo curado manda, con su encuadre", () => {
+    expect(pickBodyPhoto("Forrest Griffin", FULL_L)).toEqual({
+      src: "/fighters/forrest-griffin-body.webp",
+      fit: "contain-bottom",
+    });
+  });
+  it("el recorte de ufc.com, anclado arriba", () => {
+    expect(pickBodyPhoto("Torrez Finney", FULL_L)).toEqual({ src: FULL_L, fit: "cover-top" });
+  });
+  it("una foto de pie o de cuerpo entero, asentada en la base", () => {
+    expect(pickBodyPhoto("Mike Malott", STANDING_L)).toEqual({ src: STANDING_L, fit: "contain-bottom" });
+  });
+  it("sin foto, nada", () => {
+    expect(pickBodyPhoto("Nadie Nadie", null)).toBeNull();
+    expect(pickBodyPhoto("Nadie Nadie", undefined)).toBeNull();
   });
 });

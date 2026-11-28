@@ -1409,6 +1409,129 @@ for (const motor of ["chromium", "webkit"] as const) {
       }
     });
 
+    // Libra por libra con foto de MEDIO CUERPO (opción B del dueño, 28-nov,
+    // final/v2/clasificacion-medio-cuerpo.html). Cifras FIJAS de la maqueta:
+    // fila de 148 px con la foto a 132 de ancho (140 la del #1); en el móvil,
+    // 108 y 80. La foto es la full_body_url de ufc.com (athlete_bio_full_body)
+    // y su caja tiene la forma del fichero, 460×700, aunque llegue otro: la
+    // ruta enlatada sirve una de 256×160, así que si la caja dependiera del
+    // fichero mediría 50 de alto y no 201 (la página saltaría al cargar).
+    // De la cuarta fila en adelante, lazy. Sin foto que cargue, la cara.
+    test("libra por libra: foto de medio cuerpo con caja fija y lazy fuera de la primera pantalla, de 390 a 1440", async ({
+      abrir,
+    }) => {
+      test.setTimeout(120_000);
+      for (const ancho of [390, 768, 1024, 1440]) {
+        const { pagina } = await abrir({ width: ancho, height: 900, dpr: 1 });
+        await pagina.goto("/clasificacion");
+        const donde = `[${motor} ${ancho}]`;
+        await esperarListas(pagina, donde);
+        await expectNoHorizontalOverflow(pagina, `/clasificacion ${donde}`);
+        const movil = ancho <= 700;
+        const filas = await pagina.evaluate(() =>
+          ["libra-por-libra-l", "libra-por-libra-femenino-l"].flatMap((id) =>
+            [...document.querySelectorAll<HTMLLIElement>(`#${id} > li`)]
+              .filter((li) => li.getClientRects().length > 0)
+              .map((li, i) => {
+                const img = li.querySelector<HTMLImageElement>("img.rk__body");
+                const caja = img?.getBoundingClientRect();
+                return {
+                  donde: `${id} #${i + 1}`,
+                  alto: li.getBoundingClientRect().height,
+                  src: img?.getAttribute("src") ?? null,
+                  carga: img?.getAttribute("loading") ?? null,
+                  ancho: caja?.width ?? 0,
+                  altoFoto: caja?.height ?? 0,
+                  oculta: img?.closest('[aria-hidden="true"]') != null,
+                  mascara: img
+                    ? getComputedStyle(img.parentElement!).getPropertyValue("mask-image") ||
+                      getComputedStyle(img.parentElement!).getPropertyValue("-webkit-mask-image")
+                    : "",
+                };
+              }),
+          ),
+        );
+        expect(filas.length, `${donde} filas del libra por libra a la vista`).toBe(movil ? 10 : 30);
+        const altoMin = movil ? 108 : 148;
+        // Las dos listas lado a lado pero estrechas (901-1180): foto de 100
+        // (104 el #1), para que el nombre no se parta (prueba de abajo).
+        const estrecha = ancho > 900 && ancho <= 1180;
+        for (const f of filas) {
+          const uno = f.donde.endsWith("#1");
+          const anchoFoto = movil ? 80 : estrecha ? (uno ? 104 : 100) : uno ? 140 : 132;
+          expect.soft(f.src ?? "(sin foto de cuerpo)", `${donde} ${f.donde}: la full_body_url`).toMatch(/athlete_bio_full_body/);
+          expect.soft(f.alto, `${donde} ${f.donde}: alto de la fila`).toBeGreaterThanOrEqual(altoMin - 0.5);
+          expect.soft(f.ancho, `${donde} ${f.donde}: ancho de la foto`).toBeCloseTo(anchoFoto, 0);
+          expect.soft(f.altoFoto, `${donde} ${f.donde}: alto de la foto (forma 460×700)`).toBeCloseTo((anchoFoto * 700) / 460, 0);
+          expect.soft(f.oculta, `${donde} ${f.donde}: oculta al lector (lo dice el enlace)`).toBe(true);
+          expect.soft(f.mascara, `${donde} ${f.donde}: la máscara que funde la cintura`).toContain("gradient");
+          const n = Number(f.donde.split("#")[1]);
+          expect.soft(f.carga, `${donde} ${f.donde}: carga`).toBe(n <= 3 ? "eager" : "lazy");
+        }
+        // El titular de la Tanda 3 se conserva. Sus cifras salen del ranking
+        // del día (ranking-headlines.ts): «7 de los 8 primeros…» o «Los 5
+        // primeros…», así que se mira la forma, no el número.
+        await expect(pagina.locator(".p4pband .titular").first()).toContainText(
+          /\d+ de los \d+ primeros llevan cinturón|Los \d+ primeros llevan cinturón/,
+        );
+        await pagina.context().close();
+      }
+    });
+
+    // A 1024 las dos listas van lado a lado y la foto de 132 dejaba el nombre
+    // en 84 px: «ISLAM / MAKHAC / HEV», «KAYLA / HARRISO / N». Un nombre se
+    // parte solo entre palabras: cada palabra cabe entera en UNA línea (un
+    // Range por palabra da un solo rectángulo).
+    test("libra por libra: ningún nombre se parte a media palabra, de 390 a 1440", async ({ abrir }) => {
+      test.setTimeout(120_000);
+      for (const ancho of [390, 768, 1024, 1150, 1440]) {
+        const { pagina } = await abrir({ width: ancho, height: 900, dpr: 1 });
+        await pagina.goto("/clasificacion");
+        const donde = `[${motor} ${ancho}]`;
+        await esperarListas(pagina, donde);
+        const partidos = await pagina.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>(".rks--p4p .rk__name")]
+            .filter((el) => el.getClientRects().length > 0)
+            .flatMap((el) => {
+              const texto = el.firstChild;
+              if (!texto || texto.nodeType !== Node.TEXT_NODE) return [];
+              const contenido = texto.textContent ?? "";
+              const malos: string[] = [];
+              for (const m of contenido.matchAll(/\S+/g)) {
+                const r = document.createRange();
+                r.setStart(texto, m.index!);
+                r.setEnd(texto, m.index! + m[0].length);
+                const lineas = new Set([...r.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top)));
+                if (lineas.size > 1) malos.push(`${contenido}: «${m[0]}» en ${lineas.size} líneas`);
+              }
+              return malos;
+            }),
+        );
+        expect(partidos, `${donde} nombres partidos a media palabra`).toEqual([]);
+        await pagina.context().close();
+      }
+    });
+
+    test("libra por libra: si la foto de cuerpo no carga, la fila enseña la cara, sin hueco roto", async ({ abrir }) => {
+      const { pagina } = await abrir({ width: 1024, height: 900, dpr: 1 });
+      // Registrada después del comodín de `abrir`, gana: ninguna foto de cuerpo llega.
+      await pagina.route(/athlete_bio_full_body/, (route) => route.fulfill({ status: 404, body: "" }));
+      await pagina.goto("/clasificacion");
+      const donde = `[${motor} 1024, sin fotos de cuerpo]`;
+      await esperarListas(pagina, donde);
+      const primera = pagina.locator("#libra-por-libra-l > li").first();
+      await expect(primera.locator("img.rk__body"), `${donde} la foto rota se retira`).toHaveCount(0);
+      const cara = primera.locator('img[alt^="Foto de "], img[alt^="Silueta de "]');
+      await expect(cara, `${donde} la cara de reserva`).toHaveCount(1);
+      await expect
+        .poll(() => cara.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), {
+          message: `${donde} la cara de reserva se pinta`,
+        })
+        .toBe(true);
+      expect((await primera.boundingBox())?.height ?? 0, `${donde} la fila no encoge`).toBeGreaterThanOrEqual(147.5);
+      await pagina.context().close();
+    });
+
     test("cada cara de ufc.com baja la copia que necesita: la de 256 a 1x, el original en el campeón a 2x y en todo a 3x", async ({
       abrir,
     }) => {

@@ -95,6 +95,28 @@ export function championsById(divisions: DivisionRanking[]): Map<number, Divisio
   return map;
 }
 
+// Pound for pound: the division each fighter is ranked in (champion or top
+// 15), by fighter id, so a row without a belt says «Ligero» on a dim plate
+// (final/v2/clasificacion-medio-cuerpo.html). A fighter listed in two
+// divisions keeps the one where he stands higher (the champion counts as 0).
+export function rankedDivisionById(divisions: DivisionRanking[]): Map<number, DivisionRanking> {
+  const map = new Map<number, { division: DivisionRanking; rank: number }>();
+  for (const division of divisions) {
+    if (divisionGroup(division.division) === "p4p") continue;
+    const entries = [
+      ...(division.champion ? [{ entry: division.champion, rank: 0 }] : []),
+      ...division.ranked.map((entry) => ({ entry, rank: entry.rankPosition })),
+    ];
+    for (const { entry, rank } of entries) {
+      const id = entry.fighterId;
+      if (id == null) continue;
+      const held = map.get(id);
+      if (!held || rank < held.rank) map.set(id, { division, rank });
+    }
+  }
+  return new Map([...map].map(([id, { division }]) => [id, division]));
+}
+
 // The belt run from #1 (final/clasificacion.html: «5 de los 6 primeros llevan
 // cinturón · La excepción: Topuria»): the longest top of the list with at most
 // one fighter without a belt, cut back to its last belt holder. Null when that

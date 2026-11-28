@@ -18,6 +18,7 @@ type RankingRow = {
   fighter_id: number | null;
   snapshot_date: string | null;
   headshot_url: string | null;
+  full_body_url: string | null;
   nationality: string | null;
   nickname: string | null;
   wins: number | null;
@@ -55,6 +56,7 @@ function toEntry(row: RankingRow): RankingEntry {
     fighterId: row.fighter_id,
     fighterName: row.fighter_name ?? "—",
     headshotUrl: row.headshot_url,
+    fullBodyUrl: row.full_body_url,
     nationality: row.nationality,
     nickname: row.nickname,
     wins: row.wins,
@@ -89,6 +91,7 @@ async function getRankingsUncached(): Promise<RankingsResult> {
               r.fighter_id,
               r.snapshot_date::text AS snapshot_date,
               f.headshot_url,
+              f.full_body_url,
               f.nationality,
               f.nickname,
               f.wins,

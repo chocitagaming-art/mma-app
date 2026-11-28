@@ -374,6 +374,10 @@ export type RankingEntry = {
   fighterId: number | null;
   fighterName: string;
   headshotUrl: string | null;
+  // ufc.com's body shot (fighters.full_body_url, head to mid-thigh): the
+  // pound-for-pound rows show it cut at the waist (ranking-body-photo.tsx).
+  // Optional: only getRankings reads it.
+  fullBodyUrl?: string | null;
   nationality: string | null;
   nickname: string | null;
   wins: number | null;

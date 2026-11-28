@@ -12,6 +12,7 @@ import {
   championsById,
   movementHeadline,
   poundForPoundHeadline,
+  rankedDivisionById,
   unbeatenHeadline,
   type RankingHeadline,
 } from "@/lib/ranking-headlines";
@@ -52,16 +53,23 @@ function DivisionCell({
   index,
   title,
   champions,
+  rankedDivisions,
 }: {
   division: DivisionRanking;
   index: number;
   title?: string;
   champions?: Map<number, DivisionRanking>;
+  rankedDivisions?: Map<number, DivisionRanking>;
 }) {
   return (
     <div id={divisionJump(division.division, division.label).anchor} className="ranking-jump-target">
       <div className="animate-rise ranking-rise" style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}>
-        <RankingDivisionCard division={division} title={title} champions={champions} />
+        <RankingDivisionCard
+          division={division}
+          title={title}
+          champions={champions}
+          rankedDivisions={rankedDivisions}
+        />
       </div>
     </div>
   );
@@ -166,6 +174,7 @@ export default async function ClasificacionPage() {
   // The bar lists the cards in the order the page shows them.
   const jumps = [...p4p, ...men, ...women].map((d) => divisionJump(d.division, d.label));
   const champions = championsById(divisions);
+  const rankedDivisions = rankedDivisionById(divisions);
   const movement = movementHeadline(divisions);
   const menP4p = p4p.find((d) => d.division.startsWith("mens_"));
   const womenP4p = p4p.find((d) => d.division.startsWith("womens_"));
@@ -206,6 +215,7 @@ export default async function ClasificacionPage() {
                 index={i}
                 title={division.division.startsWith("womens_") ? "Femenino" : "Masculino"}
                 champions={champions}
+                rankedDivisions={rankedDivisions}
               />
             ))}
           </div>

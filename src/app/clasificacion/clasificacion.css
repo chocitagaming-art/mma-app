@@ -299,18 +299,142 @@
     color: var(--ink-2);
     white-space: nowrap;
   }
-  .clasif .rks--p4p .rk {
-    grid-template-columns: 56px 72px minmax(0, 1fr) auto 56px;
-    min-height: 64px;
+  /* pound for pound with the HALF-BODY photo (owner's option B, 28-nov,
+     final/v2/clasificacion-medio-cuerpo.html). ufc.com's body shot (460×700,
+     head to mid-thigh) stands in a 148 px cell from 10 px under its top: the
+     cell shows head to waist, so a champion's belt shows, and a mask fades
+     the bottom instead of a hard cut. The box is fixed to the file's ratio
+     (aspect-ratio + object-fit), so nothing moves when the photo arrives.
+     Without a body shot the row's face cut-out stands on the cell's bottom
+     (ranking-body-photo.tsx). */
+  .clasif .rks--p4p .rk--mc {
+    grid-template-columns: 48px 132px minmax(0, 1fr) auto minmax(40px, auto);
+    gap: 0 var(--s4);
+    min-height: 148px;
+    align-items: center;
+    padding-right: var(--s2);
   }
-  .clasif .rks--p4p .rk__ph {
-    height: 62px;
+  .clasif .rks--p4p .rk--mc .rk__n {
+    align-self: center;
+    font-size: 2.4rem;
   }
-  .clasif .rks--p4p .rk__cut {
-    height: 70px;
+  .clasif .rk__ph--mc {
+    position: relative;
+    align-self: stretch;
+    height: auto;
+    min-height: 148px;
+    overflow: hidden;
   }
-  .clasif .rks--p4p .rk__name {
-    font-size: 1.4rem;
+  /* gold light behind a champion, a faint white one for the rest */
+  .clasif .rk__ph--mc::before {
+    content: "";
+    position: absolute;
+    inset: 18% 4% 0;
+    border-radius: 50% 50% 0 0;
+    background: radial-gradient(60% 55% at 50% 45%, color-mix(in srgb, var(--ink) 10%, transparent), transparent 72%);
+    pointer-events: none;
+  }
+  .clasif .rk--champ .rk__ph--mc::before {
+    background: radial-gradient(60% 55% at 50% 50%, color-mix(in srgb, var(--gold) 24%, transparent), transparent 72%);
+  }
+  .clasif .rk__ph--mc:has(.rk__body) {
+    -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 98%);
+    mask-image: linear-gradient(to bottom, #000 62%, transparent 98%);
+  }
+  .clasif .rk__body {
+    position: absolute;
+    left: 50%;
+    top: 10px;
+    width: 132px;
+    max-width: none;
+    height: auto;
+    aspect-ratio: 460 / 700;
+    object-fit: cover;
+    object-position: top;
+    transform: translateX(-50%);
+    transition: transform 0.35s var(--ease-out);
+  }
+  /* a curated full figure (local-bodies.ts) stands on the cell's bottom */
+  .clasif .rk__body[data-fit="contain-bottom"] {
+    top: auto;
+    bottom: 0;
+    height: 100%;
+    width: auto;
+    object-fit: contain;
+    object-position: bottom;
+  }
+  .clasif .rk--mc:hover .rk__body {
+    transform: translateX(-50%) scale(1.04);
+  }
+  .clasif .rk__ph--mc .rk__cut {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 82px;
+  }
+  .clasif .rk--mc .rk__who {
+    gap: 6px;
+    padding: var(--s3) 0;
+  }
+  .clasif .rks--p4p .rk--mc .rk__name {
+    font-size: 1.6rem;
+    /* a name breaks between its words only («MAKHAC / HEV» never): break-word
+       cuts a word only if it could not fit a line on its own, which the
+       column widths below rule out (e2e/clasificacion.spec.ts measures it) */
+    overflow-wrap: break-word;
+    hyphens: manual;
+  }
+  .clasif .rk__nick {
+    font: italic 500 0.86rem/1.15 var(--f-text);
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+  }
+  .clasif .rk--mc .rk__sub {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    white-space: normal;
+  }
+  .clasif .rk__pais {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .clasif .rk--mc .rk__rec {
+    font-size: 1.25rem;
+    color: var(--ink);
+  }
+  .clasif .rk--mc.rk--1 .rk__body {
+    width: 140px;
+  }
+  /* the two lists side by side but narrow (901-1180 px): the 132 px photo
+     left the name 84 px at 1024. A 100 px photo (104 the #1), smaller gaps and
+     number give the name about 150 px there. */
+  @media (min-width: 901px) and (max-width: 1180px) {
+    .clasif .rks--p4p .rk--mc {
+      grid-template-columns: 34px 100px minmax(0, 1fr) auto minmax(32px, auto);
+      gap: 0 var(--s3);
+    }
+    .clasif .rks--p4p .rk--mc .rk__n {
+      font-size: 2rem;
+    }
+    .clasif .rk__body {
+      width: 100px;
+    }
+    .clasif .rk--mc.rk--1 .rk__body {
+      width: 104px;
+    }
+    .clasif .rks--p4p .rk--mc .rk__name {
+      font-size: 1.4rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .clasif .rk__body {
+      transition: none;
+    }
+    .clasif .rk--mc:hover .rk__body {
+      transform: translateX(-50%);
+    }
   }
 
   /* movement: never colour alone. Up = filled triangle, down = hollow,
@@ -404,22 +528,35 @@
       min-height: 50px;
       padding-right: 0;
     }
-    .clasif .rks--p4p .rk {
-      grid-template-columns: 34px 50px minmax(0, 1fr) auto 40px;
-      gap: 0 10px;
-      min-height: 52px;
+    .clasif .rks--p4p .rk--mc {
+      grid-template-columns: 24px 80px minmax(0, 1fr) auto minmax(18px, auto);
+      gap: 0 8px;
+      min-height: 108px;
       padding-right: 0;
     }
-    .clasif .rk__ph,
-    .clasif .rks--p4p .rk__ph {
+    .clasif .rk__ph {
       height: 48px;
     }
-    .clasif .rk__cut,
-    .clasif .rks--p4p .rk__cut {
+    .clasif .rk__ph--mc {
+      height: auto;
+      min-height: 108px;
+    }
+    .clasif .rk__cut {
       height: 54px;
     }
-    .clasif .rk__name,
-    .clasif .rks--p4p .rk__name {
+    .clasif .rk__ph--mc .rk__cut {
+      height: 50px;
+    }
+    .clasif .rk__body,
+    .clasif .rk--mc.rk--1 .rk__body {
+      width: 80px;
+      top: 6px;
+    }
+    .clasif .rk__body[data-fit="contain-bottom"] {
+      width: auto;
+      top: auto;
+    }
+    .clasif .rk__name {
       font-size: 1.08rem;
       /* still 32 px tall at the smaller size, still no overlap with the line below */
       padding: 8px 0 7px;
@@ -428,8 +565,29 @@
     .clasif .rk__who {
       gap: 7px;
     }
-    .clasif .rks--p4p .rk__n {
-      font-size: 1.5rem;
+    .clasif .rks--p4p .rk--mc .rk__n {
+      font-size: 1.45rem;
+    }
+    .clasif .rks--p4p .rk--mc .rk__name {
+      font-size: 1.12rem;
+    }
+    .clasif .rk--mc .rk__who {
+      gap: 4px;
+      padding: var(--s2) 0;
+    }
+    .clasif .rk__nick {
+      font-size: 0.76rem;
+    }
+    .clasif .rk--mc .rk__rec {
+      font-size: 1rem;
+    }
+    .clasif .rk--mc .rk__sub {
+      row-gap: 4px;
+      gap: 6px;
+    }
+    .clasif .rk--mc .mv .plate {
+      font-size: 0.62rem;
+      padding: 0.3em 0.35em 0.26em;
     }
     .clasif .rk__rec {
       font-size: 1rem;
@@ -541,6 +699,16 @@
   .cl-load .sk-face {
     align-self: end;
     height: 56px;
+  }
+  /* the half-body cell of the pound-for-pound rows (.rk--mc) */
+  .cl-load .rk--mc .sk-face {
+    height: 124px;
+    clip-path: inset(0 round 50% 50% 0 0);
+  }
+  @media (max-width: 700px) {
+    .cl-load .rk--mc .sk-face {
+      height: 90px;
+    }
   }
   .cl-load .sk-name {
     height: 20px;

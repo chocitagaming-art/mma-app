@@ -23,3 +23,13 @@ describe("/clasificacion: el esqueleto de carga", () => {
     expect(html).toContain('role="status"');
   });
 });
+
+// Libra por libra con foto de medio cuerpo (28-nov): las filas de muestra
+// miden lo mismo que las de verdad (.rk--mc), para que la página no salte al
+// llegar.
+describe("/clasificacion: el esqueleto del libra por libra", () => {
+  it("sus filas llevan la medida de las de medio cuerpo", () => {
+    const html = renderToStaticMarkup(createElement(ClasificacionLoading));
+    expect(html.match(/class="rk rk--mc"/g)).toHaveLength(10);
+  });
+});
