@@ -103,12 +103,15 @@ function emptyData(): HallOfFameData {
 //   · fight: hall_of_fame.fight_id (migración 034, 28-nov-2026).
 export type HallOfFameSchema = { bio: boolean; salon: boolean; cutout: boolean; fight: boolean };
 
-// De más a menos. Cada escalón quita UNA cosa, de la más nueva a la más vieja,
-// y la bio va la última: que un fallo de lo nuevo nunca deje el Salón sin
-// biografías.
+// De más a menos, y la bio va la última: que un fallo de lo nuevo nunca deje el
+// Salón sin biografías. fight y cutout caen CADA UNO POR SU LADO: sin el escalón
+// {cutout:false, fight:true}, un GRANT olvidado en photo_cutout (escalones 0 y 1
+// rechazados) acababa pidiendo `NULL::int AS fight_id` aunque la columna
+// existiera, y ningún cartel enlazaba a su pelea.
 export const SCHEMA_LADDER: readonly HallOfFameSchema[] = [
   { bio: true, salon: true, cutout: true, fight: true },
   { bio: true, salon: true, cutout: true, fight: false },
+  { bio: true, salon: true, cutout: false, fight: true },
   { bio: true, salon: true, cutout: false, fight: false },
   { bio: true, salon: false, cutout: false, fight: false },
   { bio: false, salon: false, cutout: false, fight: false },

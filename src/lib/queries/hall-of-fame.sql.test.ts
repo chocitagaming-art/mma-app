@@ -108,13 +108,21 @@ function database({ bio, salon, cutout, fight }: Knows) {
     if (!bio && query.includes("h.bio")) {
       throw pgError("42703", 'column h.bio does not exist');
     }
-    // What a real SELECT would return for the columns asked as NULL.
+    // What a real SELECT would return: a column the QUERY asked as NULL comes
+    // back NULL, whatever the base knows. (Before, this looked at what the base
+    // knew, so a step asking `NULL::int AS fight_id` still got 11181 back.)
+    const asked = {
+      bio: query.includes("h.bio"),
+      salon: query.includes("h.video_id"),
+      fight: query.includes("h.fight_id"),
+      cutout: query.includes("photo_cutout"),
+    };
     return [HUGHES_TRIGG, FRYE].map((row) => ({
       ...row,
-      bio: bio ? row.bio : null,
-      ...(salon ? {} : { photo_focus: null, video_id: null, video_start: null, video_end: null }),
-      ...(fight ? {} : { fight_id: null, fight_event_name: null, fight_event_image: null }),
-      ...(cutout
+      bio: asked.bio ? row.bio : null,
+      ...(asked.salon ? {} : { photo_focus: null, video_id: null, video_start: null, video_end: null }),
+      ...(asked.fight ? {} : { fight_id: null, fight_event_name: null, fight_event_image: null }),
+      ...(asked.cutout
         ? {}
         : {
             photo_measured_url: null,
@@ -210,11 +218,11 @@ describe("getHallOfFame y la migración 034 (fight_id)", () => {
 });
 
 describe("getHallOfFame SIN la migración 031 (la reserva)", () => {
-  it("sin columnas ni tabla: baja tres escalones (034, photo_cutout, columnas), conserva la bio, sin vídeo ni medidas", async () => {
-    // Before: 3 calls (two steps down). Now 4: the 034 step goes first.
+  it("sin columnas ni tabla: baja cuatro escalones (034, photo_cutout, cada uno por su lado, y columnas), conserva la bio, sin vídeo ni medidas", async () => {
+    // Before: 4 calls. Now 5: the {cutout:false, fight:true} step sits in between.
     sqlMock.mockImplementation(database(NO_031) as never);
     const data = await getHallOfFame();
-    expect(sqlMock).toHaveBeenCalledTimes(4);
+    expect(sqlMock).toHaveBeenCalledTimes(5);
     const fight = data.fight[0];
     expect(fight.bio).toBe("La revancha.");
     expect(fight.videoId).toBeNull();
@@ -227,8 +235,10 @@ describe("getHallOfFame SIN la migración 031 (la reserva)", () => {
       if (query.includes("photo_cutout")) throw pgError("42501", "permission denied for table photo_cutout");
       return database({ ...ALL, cutout: false })(query);
     }) as never);
-    // Before: 2 calls and 1 warning. Now 3 and 2: the first step also asks
-    // for fight_id; it exists here, but photo_cutout is in that query too.
+    // 3 calls and 2 warnings: steps 0 and 1 both read photo_cutout; step 2
+    // drops it and KEEPS fight_id. Before the mock answered by what the base
+    // knew, so fightId 11181 passed even when the query asked NULL::int AS
+    // fight_id; now it answers by the query text, as Postgres would.
     const data = await getHallOfFame();
     expect(sqlMock).toHaveBeenCalledTimes(3);
     expect(data.fight[0].fightId).toBe(11181);
@@ -240,11 +250,20 @@ describe("getHallOfFame SIN la migración 031 (la reserva)", () => {
     expect(String(vi.mocked(console.warn).mock.calls[1][0])).toContain("42501");
   });
 
+  it("fight y cutout caen cada uno por su lado: la primera consulta aceptada conserva lo que la base sí sabe", () => {
+    for (const cutout of [true, false]) {
+      for (const fight of [true, false]) {
+        const first = SCHEMA_LADDER.find((s) => (cutout || !s.cutout) && (fight || !s.fight));
+        expect(first).toEqual({ bio: true, salon: true, cutout, fight });
+      }
+    }
+  });
+
   it("ni siquiera la 014: el último escalón, sin bio, y el Salón sigue entero", async () => {
-    // Before: 4 calls. Now 5: one step more on the ladder.
+    // Before: 5 calls. Now 6: the {cutout:false, fight:true} step.
     sqlMock.mockImplementation(database({ ...NO_031, bio: false }) as never);
     const data = await getHallOfFame();
-    expect(sqlMock).toHaveBeenCalledTimes(5);
+    expect(sqlMock).toHaveBeenCalledTimes(6);
     expect(data.fight).toHaveLength(1);
     expect(data.pioneer).toHaveLength(1);
     expect(data.fight[0].bio).toBeNull();
