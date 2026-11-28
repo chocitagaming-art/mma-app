@@ -423,9 +423,12 @@ async function medirUfcTv(page: Page, width: number, height: number): Promise<Uf
   await expect(turno.locator("iframe")).toHaveCount(1);
   // Los rótulos cambian de alto con la fuente (font-display: swap).
   await page.evaluate(() => document.fonts.ready);
+  // What the sticky header covers once you scroll down to the block: its
+  // bottom edge on screen. Since the remodel (s22, 28-nov) its strip scrolls
+  // away and only the bar sticks, so this is less than its full height.
   const cabecera = await page
     .getByRole("banner")
-    .evaluate((el) => el.getBoundingClientRect().height);
+    .evaluate((el) => Math.max(0, el.getBoundingClientRect().bottom));
 
   const medida = await bloque.evaluate((seccion) => {
     const columna = (seccion.firstElementChild as HTMLElement).getBoundingClientRect();

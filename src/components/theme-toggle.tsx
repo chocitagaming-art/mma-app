@@ -32,7 +32,9 @@ function HalfSunMoon({ className }: { className?: string }) {
   );
 }
 
-export function ThemeToggle({ className }: { className?: string }) {
+// `bare`: no look of its own (remodelación s22: the header gives it the system's
+// .icon-btn, and Tailwind utilities would win over the system's component layer).
+export function ThemeToggle({ className, bare = false }: { className?: string; bare?: boolean }) {
   const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
 
@@ -41,13 +43,17 @@ export function ThemeToggle({ className }: { className?: string }) {
       type="button"
       aria-label="Cambiar tema"
       onClick={() => setTheme(isDark ? "light" : "dark")}
-      className={cn(
-        "inline-flex size-9 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        className,
-      )}
+      className={
+        bare
+          ? className
+          : cn(
+              "inline-flex size-9 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              className,
+            )
+      }
     >
       {/* Símbolo fijo (no depende del tema) → sin flash de hidratación. */}
-      <HalfSunMoon className="size-4" />
+      <HalfSunMoon className={bare ? undefined : "size-4"} />
     </button>
   );
 }

@@ -200,7 +200,10 @@ for (const motor of ["chromium", "webkit"] as const) {
               performance
                 .getEntriesByType("resource")
                 .map((entrada) => new URL(entrada.name).pathname)
-                .filter((ruta) => ruta.startsWith("/hero/")),
+                // The hero's own photo (arena*). Since the remodel (s22, 28-nov)
+                // /hero/ also holds the cage photos of the footer, requested when
+                // the visitor gets near it: they are not the hero's.
+                .filter((ruta) => ruta.startsWith("/hero/arena")),
             );
           await expect
             .poll(pedidas, { message: `${donde}: el navegador no pidió la foto del hero` })

@@ -230,10 +230,15 @@ export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
     // header's z-40) covers it (the bar's z-30).
     const measureHeader = () => {
       if (!header) return;
-      const row = header.firstElementChild ?? header;
+      // Remodelación s22: the header's strip scrolls away and only its bar row
+      // ([data-header-row]) sticks, so the bar measures that row. Without the
+      // attribute (the header before s22), its first child from the header's top.
+      const bar = header.querySelector<HTMLElement>("[data-header-row]");
+      const row = bar ?? header.firstElementChild ?? header;
       const strip =
-        row.getBoundingClientRect().bottom -
-        header.getBoundingClientRect().top +
+        (bar
+          ? bar.getBoundingClientRect().height
+          : row.getBoundingClientRect().bottom - header.getBoundingClientRect().top) +
         (parseFloat(getComputedStyle(header).borderBottomWidth) || 0);
       root.style.setProperty("--site-header-height", `${strip}px`);
     };

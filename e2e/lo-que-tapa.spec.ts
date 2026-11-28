@@ -177,9 +177,11 @@ test.describe("el menú móvil se cierra al navegar", () => {
     await expectMenuClosed(page);
   });
 
-  test("con el chip EN VIVO: se llega a /en-vivo con el menú cerrado", async ({ page }) => {
+  // Remodelación s22: the chip says «En directo» (one word for the live, DESIGN
+  // rule 13), and on a card night it is always in the phone bar.
+  test("con el chip EN DIRECTO: se llega a /en-vivo con el menú cerrado", async ({ page }) => {
     await page.goto("/");
-    const chip = page.locator("header").getByRole("link", { name: "En vivo" });
+    const chip = page.locator("header a.c1__mini", { hasText: "En directo" });
     await expect(chip).toBeVisible();
     await openMenu(page);
     await chip.click();

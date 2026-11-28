@@ -169,7 +169,9 @@ test("/eventos filtra por año", async ({ page }) => {
   await expect(page.locator("#filter-anio")).toContainText("2019");
   await expect(page.getByText(/Eventos de\s+2019/)).toBeVisible();
 
-  const tarjetas = page.locator('a[href^="/eventos/"]');
+  // Inside the page content only: since the remodel (s22, 28-nov) the header's
+  // strip links the next card («Próxima velada · Sáb 5 dic»), which is not 2019.
+  const tarjetas = page.locator('#main-content a[href^="/eventos/"]');
   const textos = await tarjetas.allTextContents();
   expect(textos.length, "sin tarjetas que comprobar").toBeGreaterThan(0);
   for (const [i, texto] of textos.entries()) {

@@ -40,6 +40,13 @@ export type LiveNowPayload = {
   // noche anunciaban "Hoy" un evento del sábado. El cálculo vive en la ruta y
   // no aquí para no importar `ufc-today.ts`, que ya importa este módulo.
   daysUntil: number | null;
+  // Remodelación s22: the header strip («Próxima velada · Sáb 5 dic · Riad» and
+  // its countdown) and the footer headline («Volvemos el sábado…»). OPTIONAL on
+  // purpose: a cached response from before the deploy, or a test that mocks
+  // `{ phase: "none" }`, simply has no countdown.
+  prelimsAt?: string | null;
+  mainAt?: string | null;
+  location?: string | null;
 };
 
 // La ventana "live" se abre un poco antes del primer combate (la gente llega
@@ -66,7 +73,8 @@ const PRE_WINDOW_MS = 24 * 3_600_000;
 
 export function etiquetaChipDirecto(live: boolean, daysUntil: number | null): string {
   if (live) {
-    return "En vivo";
+    // One word for the live, everywhere (remodelación s22, DESIGN rule 13).
+    return "En directo";
   }
   if (daysUntil === 0) {
     return "Hoy";

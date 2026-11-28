@@ -1,0 +1,101 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Remodelación s22: text over the cage PHOTOS (the «jaula» bands: today the
+// footer's «Volvemos…»). axe and our gradient resolver (contraste-degradado.ts)
+// can only compose colours and gradients, not a photograph, so this measures
+// the REAL pixels: the pixels under the letters (found by diffing a shot with
+// the text against one without it) and the text colour against the LIGHTEST of
+// them (the worst case). WCAG 2.1 SC 1.4.3: 4.5 for text; large text (the headline)
+// would only need 3, but it is held to 4.5 too.
+
+const MIN = 4.5;
+
+function luminance([r, g, b]: number[]): number {
+  const c = [r, g, b].map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+
+async function worstContrast(page: Page, selector: string) {
+  const el = page.locator(selector).first();
+  await el.scrollIntoViewIfNeeded();
+  // The cage photo of the footer is lazy: wait until it is really painted.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const luz = document.querySelector(".p3__show .jaula__luz");
+        return luz ? getComputedStyle(luz).backgroundImage : "none";
+      }),
+    )
+    .not.toBe("none");
+  await page.waitForLoadState("networkidle");
+  // The sticky header would sit over the text: out of the way for the shots.
+  await page.addStyleTag({ content: "[data-site-header]{visibility:hidden !important}" });
+  const textColor = await el.evaluate((node) => getComputedStyle(node).color);
+  const box = await el.evaluate((node) => {
+    const r = node.getBoundingClientRect();
+    return { x: Math.max(0, r.x), y: Math.max(0, r.y), width: Math.min(r.width, innerWidth - r.x), height: Math.min(r.height, innerHeight - r.y) };
+  });
+  // Two shots of the same box: with the text and without it. The pixels that
+  // change are EXACTLY where the letters are painted (the 28-nov first version
+  // used the line boxes of the text, 151 px tall for a 96 px font, and measured
+  // the photo above and below the letters instead).
+  const withText = await page.screenshot({ clip: box, animations: "disabled" });
+  const style = await page.addStyleTag({
+    content: `${selector}, ${selector} * { color: transparent !important; text-shadow: none !important; }`,
+  });
+  const withoutText = await page.screenshot({ clip: box, animations: "disabled" });
+  await style.evaluate((node) => (node as HTMLElement).remove());
+  const lightestBehindLetters = await page.evaluate(
+    async ({ a, b }) => {
+      const read = async (bytes: number[]) => {
+        const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
+        const canvas = document.createElement("canvas");
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const ctx = canvas.getContext("2d")!;
+        ctx.drawImage(bitmap, 0, 0);
+        return ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
+      };
+      const pa = await read(a);
+      const pb = await read(b);
+      let best = [0, 0, 0];
+      let bestL = -1;
+      let letters = 0;
+      for (let i = 0; i < pa.length; i += 4) {
+        const diff = Math.abs(pa[i] - pb[i]) + Math.abs(pa[i + 1] - pb[i + 1]) + Math.abs(pa[i + 2] - pb[i + 2]);
+        if (diff < 60) continue; // not a letter pixel
+        letters += 1;
+        const l = 0.2126 * pb[i] + 0.7152 * pb[i + 1] + 0.0722 * pb[i + 2];
+        if (l > bestL) {
+          bestL = l;
+          best = [pb[i], pb[i + 1], pb[i + 2]];
+        }
+      }
+      return { best, letters };
+    },
+    { a: [...withText], b: [...withoutText] },
+  );
+  expect(lightestBehindLetters.letters, `${selector}: no encontré letras que medir`).toBeGreaterThan(50);
+  const text = luminance((textColor.match(/\d+/g) ?? []).slice(0, 3).map(Number));
+  const bg = luminance(lightestBehindLetters.best);
+  const [hi, lo] = text > bg ? [text, bg] : [bg, text];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+for (const width of [390, 1280]) {
+  test(`a ${width} px, el texto del pie sobre la foto de la jaula llega a 4,5:1 medido en píxeles`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/clasificacion");
+    await page.locator("footer").scrollIntoViewIfNeeded();
+    const selectors = [".p3__t", ".p3__sub", ".p3__acts .btn"];
+    for (const selector of selectors) {
+      if ((await page.locator(selector).count()) === 0) continue; // no card announced: no button
+      const ratio = await worstContrast(page, selector);
+      expect(ratio, `${selector} a ${width} px: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(MIN);
+    }
+  });
+}

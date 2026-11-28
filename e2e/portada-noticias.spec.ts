@@ -269,18 +269,26 @@ for (const motor of ["chromium", "webkit"] as const) {
       await expect(enlace).toHaveAttribute("target", "_blank");
     });
 
-    // El menú móvil solo se cierra al navegar, con Escape o al ensanchar: con
-    // él abierto se puede bajar y tocar un vídeo. Antes el arranque salía
-    // «blocked» y el póster «Ver en YouTube» no hacía nada (QA de R10).
+    // Remodelación s22 (28-nov): the mobile menu is now the full-screen menu of
+    // header 1, and everything behind it is inert while it is open (owner-approved
+    // mock-up: «lo de detrás queda dormido»). What this test used to pin — a video
+    // touched with the menu open used to start «blocked» and its «Ver en YouTube»
+    // did nothing (QA de R10) — now reads: behind the open menu nothing can be
+    // touched, and once it is closed the video plays in the modal, not blocked.
     for (const ancho of [390, 768]) {
-      test(`a ${ancho} px, con el menú móvil abierto, el vídeo se ve dentro del modal`, async ({ pagina }) => {
+      test(`a ${ancho} px, con el menú móvil abierto lo de detrás está dormido, y al cerrarlo el vídeo se ve dentro del modal`, async ({ pagina }) => {
         await abrirPortada(pagina, ancho, 844);
         await necesitaVideos(pagina);
         await hamburguesa(pagina).click();
         await expect(pagina.locator("#mobile-nav")).toBeVisible();
         const pieza = videos(pagina).first();
         const id = (await pieza.getAttribute("data-feed-id"))!.slice(2);
-        // Abajo de la pantalla, lejos del menú (que acaba hacia y=425).
+        await expect
+          .poll(() => pieza.evaluate((el) => !!el.closest("[inert]")), { message: "el vídeo de detrás sigue tocable" })
+          .toBe(true);
+        await pagina.keyboard.press("Escape");
+        await expect(pagina.locator("#mobile-nav")).toBeHidden();
+        await expect.poll(() => pieza.evaluate((el) => !!el.closest("[inert]"))).toBe(false);
         await pieza.evaluate((el) => el.scrollIntoView({ block: "end" }));
         await facadeDe(pieza).click();
         await expect(dialogo(pagina)).toBeVisible();

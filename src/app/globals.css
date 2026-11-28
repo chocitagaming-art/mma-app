@@ -946,14 +946,17 @@
      row, not of the whole <header>: the mobile menu opens inside the header,
      over the bar, and the bar stays put under it. */
   :root {
-    --site-header-height: calc(3px + 3.5rem);
+    /* Remodelación s22 (28-nov): the bar row of header 1 + its 1 px bottom
+       border, what stays on screen once the strip scrolls away: 58 + 1 below
+       981 px, 64 + 1 from there (retransmision.css §18). */
+    --site-header-height: 59px;
     /* 44 px, its 1 px bottom border included: 43 px tall links, over the
        40 px touch target. */
     --ranking-jumpbar-height: 2.75rem;
   }
-  @media (width >= 40rem) {
+  @media (width >= 981px) {
     :root {
-      --site-header-height: calc(3px + 3.75rem);
+      --site-header-height: 65px;
     }
   }
   .ranking-jumpbar {

@@ -85,6 +85,13 @@
 @media (max-width:640px){
   :root{--img-pabellon:url("/hero/arena-movil.v1.webp");--img-malla:url("/hero/jaula-vertical.v1.webp")}
 }
+/* Only WebP: an image-set() with an AVIF and a WebP fallback came out of the
+   CSS compiler with the second url() dropped (invalid → no photo at all, 28-nov).
+   The lazy loading below already spares most visits the footer's photo. */
+/* A cage band far below the fold (the footer) asks for its photo only when the
+   visitor gets near it (.is-far is removed by an IntersectionObserver): the footer
+   is on every page and most visits never reach it. */
+.is-far .jaula__fondo::before,.is-far .jaula__luz{background-image:none}
 /* a surface that is always on air (dark), whatever the theme */
 .air{
   --bg:var(--air-bg); --bg-2:var(--air-bg-2); --plate:var(--air-plate); --plate-2:var(--air-plate-2);
@@ -629,4 +636,131 @@
 }
 @media (prefers-reduced-motion:reduce){.rdr .rdr__svg *,.rdr .rdr__bar i{animation:none!important}.rdr__svg .mr,.rdr__svg .mb{transition:none}}
 
+
+/* ---------- 18. HEADER 1 «Señal en directo» + FOOTER 3 «Volvemos» (tanda 2, 28-nov) ----------
+   Ported from final/cabecera-pie/propuestas.html (?cab=1&pie=3). Differences: the Luchadores
+   panel is text only (no thumbnails: two image requests less on every page), the mobile menu
+   is the existing #mobile-nav (hidden attribute, focus trap and inert in site-header.tsx), and
+   the countdown has minute resolution. Phone bar below 980 px, as in the mock-up. */
+.dot{width:8px;height:8px;border-radius:50%;background:#fff;flex:none}
+.is-live .dot,.dot.is-live{animation:tally 1.8s var(--ease-out) infinite}
+.cd{font-family:var(--f-display);font-stretch:112%;font-weight:700;font-size:var(--n-m);line-height:1;color:var(--air-ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cd small{font:600 var(--t-xs)/1 var(--f-display);font-stretch:118%;letter-spacing:.06em;color:var(--air-ink-3);margin:0 .25em 0 .1em}
+.c1 .icon-btn{display:inline-grid;place-items:center;width:44px;height:44px;border:0;border-radius:0;background:none;color:var(--air-ink-2);box-shadow:none;cursor:pointer;transition:color var(--d-fast)}
+.c1 .icon-btn:hover{color:var(--air-ink);background:none}
+.c1 .icon-btn svg{width:20px;height:20px}
+.dd{position:relative;display:flex}
+.dd__p{position:absolute;top:100%;left:0;z-index:5;width:340px;padding:8px;background:var(--air-plate);
+  box-shadow:inset 0 0 0 1px var(--air-rule),0 24px 50px -16px rgba(0,0,0,.85)}
+.dd__p::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--tally-fill)}
+.dd__a{display:block;padding:12px;min-height:44px;text-decoration:none;color:var(--air-ink);transition:background-color var(--d-fast)}
+.dd__a:hover,.dd__a:focus-visible{background:var(--air-plate-2)}
+.dd__a b{display:block;font:800 1.35rem/1 var(--f-display);font-stretch:74%;text-transform:uppercase}
+.dd__a small{display:block;margin-top:5px;font:400 .84rem/1.3 var(--f-text);color:var(--air-ink-2)}
+.dd__a[aria-current="page"] b{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:.2em}
+/* The strip scrolls away with the page and only the bar sticks: the header is
+   sticky with a NEGATIVE top (the strip's height), so nothing in the document moves
+   when you scroll (a strip that folded inside the sticky header moved the whole page
+   45 px and broke scroll restoration and the jumps of /clasificacion, 28-nov). The
+   red line sits on top of the strip, and on top of the bar once the strip is gone. */
+.c1{position:sticky;top:-48px;z-index:40;background:var(--air-bg);color:var(--air-ink);border-bottom:1px solid var(--air-rule)}
+.c1--fused{top:0}
+.c1__bar{box-shadow:inset 0 3px 0 transparent}
+.c1--fused .c1__bar,.c1[data-compact="true"] .c1__bar{box-shadow:inset 0 3px 0 var(--tally-fill)}
+.c1__strip{height:48px;overflow:hidden;background:var(--air-bg-2);border-top:3px solid var(--tally-fill);border-bottom:1px solid var(--air-rule)}
+.c1__si{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);height:44px}
+.c1__nx{display:flex;align-items:center;gap:12px;min-width:0;min-height:44px;white-space:nowrap;text-decoration:none;
+  font:600 .8rem/1 var(--f-display);font-stretch:112%;letter-spacing:.05em;text-transform:uppercase;color:var(--air-ink-2)}
+.c1__nx .plate{flex:none}
+.c1__go{display:inline-flex;align-items:center;gap:.4em;padding:0 4px;color:var(--air-ink);font:700 .88rem/1 var(--f-cond);letter-spacing:.07em;text-transform:uppercase}
+.c1__go .ico{width:16px;height:16px;transition:transform .2s var(--ease-out)}
+.c1__nx:hover .c1__go .ico{transform:translateX(3px)}
+.c1__nx:hover .c1__go{text-decoration:underline;text-decoration-color:var(--tally-fill);text-decoration-thickness:2px;text-underline-offset:.25em}
+.c1__clk{display:flex;align-items:center;gap:10px;margin:0;white-space:nowrap}
+.c1__clk .lbl{color:var(--air-ink-3)}
+.c1__bar{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;height:64px}
+.c1 .hdr__nav{display:flex;align-items:center;gap:var(--s2)}
+.c1 .hdr__nav--r{justify-content:flex-end}
+.c1 .nav-a{white-space:nowrap}
+.c1 .nav-a::after{display:none}
+.c1 .nav-a .dot{margin-right:8px;background:var(--tally-fill)}
+.c1 .nav-a .ico{width:16px;height:16px;margin-left:.3em;transition:transform .25s var(--ease-out)}
+.c1 .nav-a[aria-expanded="true"] .ico{transform:rotate(180deg)}
+.c1__badge{display:none;margin-left:8px;padding:.3em .45em .24em;box-shadow:inset 0 0 0 1px var(--air-rule);
+  font:700 .75rem/1 var(--f-display);font-stretch:112%;letter-spacing:.03em;color:var(--air-ink);text-transform:none}
+.c1__badge small{font-size:1em;margin:0 .12em 0 .04em;color:var(--air-ink-3)}
+.c1[data-compact="true"] .c1__badge,.c1--fused .c1__badge{display:inline-block}
+.c1__ink{position:absolute;left:0;bottom:-1px;width:100px;height:3px;background:var(--air-ink);transform-origin:0 0;pointer-events:none;
+  transform:translateX(var(--x,0)) scaleX(var(--k,0));opacity:var(--o,0);transition:transform .42s var(--ease-out),opacity .25s var(--ease-out),background-color .2s}
+.c1__ink.is-hot{background:var(--tally-fill)}
+.c1 .logo{min-width:max-content}
+.c1 .logo img{height:42px;width:auto}
+.c1 .c1__menu,.c1 .c1__tg-s,.c1 .c1__mini{display:none}
+.c1__mini{align-items:center;gap:8px;min-height:44px;padding:0 10px;text-decoration:none;white-space:nowrap;box-shadow:inset 0 0 0 1px var(--air-rule);color:var(--air-ink)}
+.c1__mini .lbl{color:var(--air-ink-3)}
+.c1__mini .plate{font-size:.75rem}
+.m1{position:fixed;left:0;right:0;bottom:0;top:var(--hb,100px);z-index:39;display:flex;flex-direction:column;overflow-y:auto;background:var(--air-bg);color:var(--air-ink)}
+.m1__l{list-style:none;margin:0;padding:var(--s3) var(--gut) 0}
+.m1__l>li{border-bottom:1px solid var(--air-rule)}
+.m1__a{display:flex;align-items:center;justify-content:space-between;min-height:62px;text-decoration:none;color:var(--air-ink);
+  font:800 2.1rem/1 var(--f-display);font-stretch:64%;text-transform:uppercase}
+.m1__a .ico{width:22px;height:22px;color:var(--air-ink-3)}
+.m1__a[aria-current="page"] span{text-decoration:underline;text-decoration-thickness:4px;text-underline-offset:.16em}
+.m1__sub{display:flex;align-items:center;gap:10px;min-height:48px;margin:-6px 0 8px;text-decoration:none;color:var(--air-ink-2);
+  font:700 1.02rem/1 var(--f-cond);letter-spacing:.06em;text-transform:uppercase}
+.m1__sub::before{content:"";width:14px;height:2px;background:var(--gold)}
+.m1__foot{margin-top:auto;padding:var(--s5) var(--gut) var(--s6);background:var(--air-bg-2);border-top:1px solid var(--air-rule)}
+.m1__foot .c1__nx{flex-wrap:wrap;white-space:normal;gap:8px 12px}
+.m1:not([hidden]) .m1__l>li{animation:rise 420ms var(--ease-out) both}
+@media (max-width:1179px){.c1__clk{display:none}.c1 .nav-a{padding:0 10px}.c1 .logo{padding:0 var(--s4)}}
+@media (max-width:1099px){.c1__badge{display:none!important}}
+@media (min-width:981px){.m1{display:none!important}}
+@media (max-width:980px){
+  .c1__bar{grid-template-columns:44px minmax(0,1fr) auto 44px;column-gap:8px;height:58px}
+  .c1 .hdr__nav,.c1__ink{display:none}
+  .c1 .c1__menu,.c1 .c1__tg-s{display:inline-grid}
+  .c1 .logo{justify-self:start;padding:0 0 0 4px}
+  .c1 .logo img{height:36px}
+  .c1[data-compact="true"] .c1__mini,.c1--fused .c1__mini{display:inline-flex}
+  /* with a card on (or in the 24 h before) the way into the live page is always in the bar */
+  .c1 .c1__mini.is-live{display:inline-flex}
+}
+@media (max-width:420px){.c1 .c1__mini .lbl{display:none}.c1 .c1__mini{padding:0 8px}}
+@media (max-width:640px){.c1__venue,.c1__got{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+.p3{color:var(--air-ink-2);background:var(--air-bg);border-top:3px solid var(--tally-fill)}
+.p3__show{padding:var(--s9) 0 var(--s8)}
+/* The headline and the text sit on the photo's brightest parts (the top rail and
+   the spotlights): measured on the real pixels, white text over them dropped to
+   1.06:1 (e2e/jaula-contraste.spec.ts, 28-nov). A veil behind the text, the photo
+   still visible on the right; uniform on phones, where the text is full width. */
+.p3__show .jaula__fondo::after{background:linear-gradient(90deg,rgba(8,8,10,.9),rgba(8,8,10,.82) 55%,rgba(8,8,10,.45))}
+@media (max-width:700px){.p3__show .jaula__fondo::after{background:rgba(8,8,10,.86)}}
+.p3__t{margin:0;max-width:19ch;min-height:1.72em;font:800 clamp(3.2rem,8vw,6rem)/.86 var(--f-display);font-stretch:62%;text-transform:uppercase;letter-spacing:-.012em;color:var(--air-ink);text-wrap:balance}
+.p3__t b{font-stretch:118%;letter-spacing:-.03em;font-weight:800}
+.p3__sub{max-width:52ch;margin:var(--s5) 0 0;font-size:1.06rem;line-height:1.55;color:var(--air-ink-2)}
+.p3__sub b{color:var(--air-ink);font-weight:700}
+.p3__acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s4) var(--s5);margin-top:var(--s6)}
+.p3__end{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--s7);align-items:start;padding-block:var(--s7) var(--s5)}
+.p3__brand{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s4)}
+.p3__brand .logo img{height:52px;width:auto}
+.p3__legal{font-size:.85rem;color:var(--air-ink-3)}
+.p3__legal p{margin:0 0 var(--s2)}
+.p3__cred{padding-bottom:var(--s6);font-size:.85rem;line-height:1.5;color:var(--air-ink-3)}
+.p3__idx{display:flex;flex-direction:column}
+.p3__idx>div{display:grid;grid-template-columns:130px minmax(0,1fr);align-items:center;column-gap:var(--s4);padding:4px 0;border-top:1px solid var(--air-rule)}
+.p3__idx>div:last-child{border-bottom:1px solid var(--air-rule)}
+.p3__idx h2{margin:0;font:700 .78rem/1 var(--f-display);font-stretch:118%;letter-spacing:.08em;text-transform:uppercase;color:var(--air-ink-3)}
+.p3__idx ul{display:flex;flex-wrap:wrap;column-gap:var(--s5);list-style:none;margin:0;padding:0}
+.p3__idx a{display:inline-flex;align-items:center;min-height:44px;color:var(--air-ink);text-decoration:none;font:700 1.08rem/1.2 var(--f-cond);text-transform:uppercase;letter-spacing:.04em}
+.p3__idx a:hover{text-decoration:underline;text-decoration-color:var(--tally-fill);text-decoration-thickness:2px;text-underline-offset:.25em}
+.p3__up .ico{transform:rotate(-90deg)}
+.p3__up:hover .ico{transform:rotate(-90deg) translateX(3px)}
+@media (max-width:1100px){.p3__end{grid-template-columns:1fr}.p3__brand{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between}}
+@media (max-width:700px){
+  .p3__show{padding:var(--s8) 0 var(--s7)}
+  .p3__t{font-size:clamp(2.9rem,15vw,4rem)}
+  .p3__idx>div{grid-template-columns:1fr;padding:var(--s3) 0 4px}
+  .p3__idx ul{column-gap:var(--s4)}
+  .p3__end{gap:var(--s5)}
+}
 }

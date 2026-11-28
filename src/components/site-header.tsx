@@ -4,31 +4,36 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, Menu, X } from "lucide-react";
 
+import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { LiveNavChip } from "@/components/live/live-nav-chip";
+import { useLiveNow } from "@/components/live/use-live-now";
 import { useTurnBlocker } from "@/components/playback/playback-turn-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { cn } from "@/lib/utils";
+import { useNow } from "@/components/use-now";
+import { ciudadDeLaSede } from "@/lib/sede";
+import { cuentaAtras } from "@/lib/volvemos";
 
-// Navegación estilo ufc.com: logo centrado, nav de contenido a la izquierda y
-// nav de herramientas a la derecha. "Inicio" no aparece en escritorio (el logo
-// ya enlaza a la home), pero sí como primer item del menú móvil (accesibilidad).
-// "Luchadores" ya no es un enlace plano: es un flyout (estilo ufc.com) que
-// contiene "Todos los luchadores" y "Salón de la Fama". Por eso "Salón de la
-// Fama" desaparece de este array como item independiente (vive dentro del flyout).
-// "UFC hoy" tampoco está aquí (decisión del dueño, 6-ago): la tarjeta de próximo
-// evento de la home ya contesta a quien está dentro, y el chip solo gastaba
-// sitio. La página SIGUE EXISTIENDO y se llega por dos caminos: el pie
-// ("¿Hay UFC hoy?") y la línea de horarios de esa tarjeta, que ahora enlaza allí
-// (up-next-hero.tsx). Eso último no es adorno: /ufc-hoy es la única página del
-// sitio que hace y responde la pregunta, y es la que puede ganar esa búsqueda.
+// Header 1 «Señal en directo» (remodelación s22, chosen by the owner 27-nov;
+// mock-up final/cabecera-pie/propuestas.html?cab=1). Always on air (dark).
 //
-// TRES Y TRES, a propósito (11-oct-2026). Al quitar el Maestro y Gimnasios la
-// derecha se quedó en 2 contra 4 y la cabecera se veía coja (captura del dueño).
-// "Tendencias" pasa a la derecha, junto a "Vídeos": son las dos de contenido
-// de fuera. El orden del menú móvil no cambia. e2e/interfaz.spec.ts vigila que
-// los dos lados lleven los mismos enlaces y que el logo siga centrado.
+//   · A thin strip above the menu, like a TV caption: the next card with its
+//     countdown and Spain's clock, or «En directo» with the red light. It folds
+//     away once you scroll (80 px down, back at 24 px) and the state moves into
+//     «En directo» (desktop) or the chip of the bar (phone).
+//   · The 3+3 menu with the logo in the middle (owner decisions 11-oct and
+//     27-nov): Luchadores (with the Salón de la Fama under it, decided 28-nov) ·
+//     Clasificación · Eventos / Tendencias · En directo · Enfrentamiento. «Vídeos»
+//     is a tab of Tendencias now (owner decision 5, 27-nov).
+//   · On pages that carry the results ticker (TICKER_ROUTES) there is no strip:
+//     two strips, never three.
+//   · The mobile menu (#mobile-nav, below 981 px) keeps focus inside, makes the
+//     page behind it inert, closes with Escape and on every navigation.
+//
+// e2e/interfaz.spec.ts pins the 3+3 and the logo centred; the jump bar of
+// /clasificacion measures the header's FIRST child (strip + bar), which is why
+// both live in .c1__top.
+
 const contentLinks = [
   { href: "/fighters", label: "Luchadores" },
   { href: "/clasificacion", label: "Clasificación" },
@@ -37,79 +42,75 @@ const contentLinks = [
 
 const toolLinks = [
   { href: "/tendencias", label: "Tendencias" },
-  { href: "/videos", label: "Vídeos" },
+  { href: "/en-vivo", label: "En directo" },
   { href: "/enfrentamiento", label: "Enfrentamiento" },
 ];
 
-// Items del flyout de "Luchadores" (desktop) y del grupo en el menú móvil.
 const fightersFlyoutLinks = [
-  { href: "/fighters", label: "Todos los luchadores" },
-  { href: "/salon-de-la-fama", label: "Salón de la Fama" },
+  { href: "/fighters", label: "Todos los luchadores", note: "La plantilla de la UFC, por división" },
+  { href: "/salon-de-la-fama", label: "Salón de la Fama", note: "Los miembros, con foto y bandera" },
 ];
 
-// En móvil no hay hover: el nav es plano. "Salón de la Fama" se muestra como
-// sub-item indentado bajo "Luchadores" (sub: true) para conservar el acceso.
-const mobileLinks: { href: string; label: string; sub?: boolean }[] = [
-  { href: "/", label: "Inicio" },
-  { href: "/fighters", label: "Luchadores" },
-  { href: "/salon-de-la-fama", label: "Salón de la Fama", sub: true },
-  { href: "/clasificacion", label: "Clasificación" },
-  { href: "/eventos", label: "Eventos" },
-  ...toolLinks,
-];
+// Pages that already carry the results ticker under the header (owner decision 2,
+// 27-nov: home, fighter page and live page). Each one joins this list in the batch
+// that gives it the ticker; until then the strip shows everywhere.
+const TICKER_ROUTES: RegExp[] = [];
+
+const POLL_EN_VELADA_MS = 2 * 60_000;
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function DesktopNavLink({
-  href,
-  label,
-  pathname,
-}: {
-  href: string;
-  label: string;
-  pathname: string;
-}) {
-  const active = isActive(pathname, href);
+const DAY_PLACE = new Intl.DateTimeFormat("es-ES", {
+  timeZone: "Europe/Madrid",
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+});
+const SPAIN_CLOCK = new Intl.DateTimeFormat("es-ES", {
+  timeZone: "Europe/Madrid",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** «Sáb 5 dic · Riad» from the prelims time and the event location. */
+function dayAndPlace(prelimsAt: string, location: string | null | undefined): string {
+  const day = DAY_PLACE.format(new Date(prelimsAt)).replace(/\./g, "").replace(",", "");
+  const city = ciudadDeLaSede(location);
+  const label = day.charAt(0).toUpperCase() + day.slice(1);
+  return city ? `${label} · ${city}` : label;
+}
+
+function Countdown({ target, now }: { target: number; now: number }) {
+  const left = cuentaAtras(target, now);
   return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "relative whitespace-nowrap border-b-2 px-2.5 py-4 font-display text-sm font-semibold uppercase tracking-wide transition-colors xl:px-3",
-        active
-          ? "border-primary text-foreground"
-          : "border-transparent text-muted-foreground hover:text-foreground",
-      )}
-    >
-      {label}
-    </Link>
+    <span className="cd" aria-hidden="true">
+      {left.days}
+      <small>d</small>
+      {String(left.hours).padStart(2, "0")}
+      <small>h</small>
+      {String(left.minutes).padStart(2, "0")}
+      <small>m</small>
+    </span>
   );
 }
 
-// Flyout de "Luchadores" (solo escritorio): al pasar el ratón (o enfocar por
-// teclado) despliega un panel flotante —mismo look que el buscador de la lupa—
-// con "Todos los luchadores" y "Salón de la Fama". El propio trigger navega a
-// /fighters al hacer clic (comportamiento ufc.com). El panel usa top-full (sin
-// hueco) para que el hover no se corte al cruzar del trigger al panel.
 function FightersNavFlyout({ pathname }: { pathname: string }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const active =
-    isActive(pathname, "/fighters") || isActive(pathname, "/salon-de-la-fama");
+  const active = isActive(pathname, "/fighters") || isActive(pathname, "/salon-de-la-fama");
 
   return (
     <div
       ref={rootRef}
-      className="relative"
+      className="dd"
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
       onBlur={(event) => {
-        if (!rootRef.current?.contains(event.relatedTarget as Node | null)) {
-          setOpen(false);
-        }
+        if (!rootRef.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
       }}
     >
       <Link
@@ -117,6 +118,7 @@ function FightersNavFlyout({ pathname }: { pathname: string }) {
         aria-current={active ? "page" : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
+        data-nav="/fighters"
         onFocus={() => setOpen(true)}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
@@ -124,57 +126,34 @@ function FightersNavFlyout({ pathname }: { pathname: string }) {
           } else if (event.key === "ArrowDown") {
             event.preventDefault();
             setOpen(true);
-            rootRef.current
-              ?.querySelector<HTMLElement>("[data-flyout-item]")
-              ?.focus();
+            rootRef.current?.querySelector<HTMLElement>("[data-flyout-item]")?.focus();
           }
         }}
-        className={cn(
-          "relative flex items-center gap-1 whitespace-nowrap border-b-2 px-2.5 py-4 font-display text-sm font-semibold uppercase tracking-wide transition-colors xl:px-3",
-          active
-            ? "border-primary text-foreground"
-            : "border-transparent text-muted-foreground hover:text-foreground",
-        )}
+        className={active ? "nav-a is-cur" : "nav-a"}
       >
         Luchadores
-        <ChevronDown
-          aria-hidden
-          className={cn(
-            "size-3.5 transition-transform duration-200",
-            open && "rotate-180",
-          )}
-        />
+        <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
       </Link>
-      <div
-        role="menu"
-        aria-label="Luchadores"
-        hidden={!open}
-        className="absolute left-0 top-full z-30 min-w-56 overflow-hidden rounded-lg border border-border bg-popover py-1.5 text-popover-foreground shadow-2xl backdrop-blur-xl"
-      >
-        {fightersFlyoutLinks.map((item) => {
-          const itemActive = isActive(pathname, item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              role="menuitem"
-              data-flyout-item
-              aria-current={itemActive ? "page" : undefined}
-              onClick={() => setOpen(false)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  setOpen(false);
-                }
-              }}
-              className={cn(
-                "block px-4 py-2.5 font-display text-sm font-semibold uppercase tracking-wide transition-colors hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground focus-visible:outline-none",
-                itemActive ? "text-foreground" : "text-muted-foreground",
-              )}
-            >
-              {item.label}
-            </Link>
-          );
-        })}
+      <div role="menu" aria-label="Luchadores" hidden={!open} className="dd__p air">
+        {fightersFlyoutLinks.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            role="menuitem"
+            data-flyout-item
+            aria-current={isActive(pathname, item.href) ? "page" : undefined}
+            onClick={() => setOpen(false)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setOpen(false);
+            }}
+            className="dd__a"
+          >
+            <b>{item.label}</b>
+            <small>{item.note}</small>
+          </Link>
+        ))}
       </div>
     </div>
   );
@@ -183,7 +162,15 @@ function FightersNavFlyout({ pathname }: { pathname: string }) {
 export function SiteHeader() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [compact, setCompact] = useState(false);
   const hamburgerRef = useRef<HTMLButtonElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const inkRef = useRef<HTMLSpanElement>(null);
+  const payload = useLiveNow(POLL_EN_VELADA_MS);
+  // Minute clock: null on the server and the first client render (no
+  // hydration mismatch), then the real time.
+  const now = useNow(30_000);
   // While the mobile menu is open no YouTube player starts on its own, and
   // the automatic one is unmounted (see components/playback): the menu covers
   // what is behind it. What the visitor chose to watch keeps playing.
@@ -191,25 +178,40 @@ export function SiteHeader() {
   const closeMenu = () => setOpen(false);
 
   // Every navigation closes the menu. Left open, it kept every player blocked
-  // on the next page: /en-vivo opened (from the EN VIVO chip) with the
-  // broadcast's ▶ dead until the menu was closed. A new route closes it here
-  // (state adjusted while rendering, React's pattern for "reset on a prop
-  // change"); the logo and the chip also close it on click, because the logo
-  // on the home, or the chip on /en-vivo, is the same route.
+  // on the next page (state adjusted while rendering, React's pattern for
+  // "reset on a prop change"); the logo and the chip also close it on click,
+  // because the logo on the home, or the chip on /en-vivo, is the same route.
   const [menuPathname, setMenuPathname] = useState(pathname);
   if (menuPathname !== pathname) {
     setMenuPathname(pathname);
     setOpen(false);
   }
 
-  // The menu (and its hamburger) is lg:hidden: if the window grows past lg
-  // while it is open, close it, or the invisible menu would keep every player
-  // blocked with no button left to close it.
+  const fused = TICKER_ROUTES.some((route) => route.test(pathname));
+  const live = payload?.phase === "live";
+  const soon = payload?.phase === "pre";
+  const prelims = payload?.prelimsAt ? Date.parse(payload.prelimsAt) : NaN;
+  const hasCard = Boolean(payload?.eventId) && !Number.isNaN(prelims);
+  const cardHref = live || soon ? "/en-vivo" : `/eventos/${payload?.eventId}`;
+
+  // «Compact» = the strip has scrolled away (it is 48 px tall: 3 px red line +
+  // 44 px + 1 px rule). Only visual (the badge in «En directo», the red line on the
+  // bar): it changes no layout, so the threshold needs no hysteresis.
   useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const desktop = window.matchMedia("(min-width: 1024px)");
+    const onScroll = () => {
+      setCompact(window.scrollY > 48);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // The menu (and its button) only exists below 981 px: if the window grows
+  // past that while it is open, close it, or the invisible menu would keep
+  // every player blocked with no button left to close it.
+  useEffect(() => {
+    if (!open) return;
+    const desktop = window.matchMedia("(min-width: 981px)");
     const handleChange = () => {
       if (desktop.matches) setOpen(false);
     };
@@ -217,37 +219,175 @@ export function SiteHeader() {
     return () => desktop.removeEventListener("change", handleChange);
   }, [open]);
 
-  // Cerrar el menú móvil con Escape mientras está abierto (el setState ocurre en
-  // el handler del evento, no de forma síncrona en el efecto). Al cerrar, devuelve
-  // el foco al botón hamburguesa para no dejarlo en un enlace ya oculto.
+  // Open menu: Escape closes it and gives focus back to the button; Tab never
+  // leaves the header; everything outside the header is inert; the menu starts
+  // right under the header, wherever it is.
   useEffect(() => {
-    if (!open) {
-      return;
+    if (!open) return;
+    const header = headerRef.current;
+    if (header) {
+      const bottom = header.getBoundingClientRect().bottom;
+      header.style.setProperty("--hb", `${Math.max(0, bottom)}px`);
     }
+    const outside = Array.from(document.querySelectorAll<HTMLElement>("body > *, main, footer")).filter(
+      (el) => header && !el.contains(header) && !header.contains(el),
+    );
+    outside.forEach((el) => el.setAttribute("inert", ""));
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setOpen(false);
         hamburgerRef.current?.focus();
+        return;
+      }
+      if (event.key !== "Tab" || !header) return;
+      const focusables = Array.from(
+        header.querySelectorAll<HTMLElement>("#mobile-nav a, #mobile-nav button, button[aria-controls='mobile-nav']"),
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      outside.forEach((el) => el.removeAttribute("inert"));
+    };
   }, [open]);
 
+  // The one sliding line under the menu: rests on the current section in ink,
+  // follows the pointer and the keyboard in red (DESIGN rule 3: red = action).
+  useEffect(() => {
+    const bar = barRef.current;
+    const ink = inkRef.current;
+    if (!bar || !ink) return;
+    const place = (el: HTMLElement | null, hot: boolean) => {
+      if (!el) {
+        ink.style.setProperty("--o", "0");
+        return;
+      }
+      const b = bar.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      ink.style.setProperty("--x", `${r.left - b.left + 10}px`);
+      ink.style.setProperty("--k", `${Math.max(0, r.width - 20) / 100}`);
+      ink.style.setProperty("--o", "1");
+      ink.classList.toggle("is-hot", hot);
+    };
+    const current = () => bar.querySelector<HTMLElement>('.hdr__nav [aria-current="page"]');
+    const rest = () => place(current(), false);
+    const onEnter = (event: Event) => {
+      const link = (event.target as HTMLElement).closest<HTMLElement>(".hdr__nav .nav-a");
+      if (link) place(link, true);
+    };
+    rest();
+    bar.addEventListener("pointerover", onEnter);
+    bar.addEventListener("focusin", onEnter);
+    bar.addEventListener("pointerleave", rest);
+    bar.addEventListener("focusout", rest);
+    window.addEventListener("resize", rest);
+    return () => {
+      bar.removeEventListener("pointerover", onEnter);
+      bar.removeEventListener("focusin", onEnter);
+      bar.removeEventListener("pointerleave", rest);
+      bar.removeEventListener("focusout", rest);
+      window.removeEventListener("resize", rest);
+    };
+  }, [pathname]);
+
+  // No card announced (or the answer has not arrived yet): plain text, no link.
+  const stateLine = (inMenu: boolean) =>
+    !(live || soon || hasCard) ? (
+      <p className="c1__nx">
+        {payload ? <span className="plate plate--line">Sin velada anunciada</span> : null}
+      </p>
+    ) : (
+    <Link className="c1__nx" href={cardHref} onClick={closeMenu}>
+      {live || soon ? (
+        <>
+          <span className="plate plate--tally">
+            <span className="dot is-live" aria-hidden="true" />
+            {live ? "En directo" : "Hoy hay velada"}
+          </span>
+          <span>{payload?.eventName}</span>
+        </>
+      ) : hasCard ? (
+        <>
+          <span className="plate plate--line">
+            Próxima<span className="c1__venue"> velada</span>
+          </span>
+          <span className={inMenu ? undefined : "c1__venue"}>
+            {dayAndPlace(payload!.prelimsAt!, payload?.location)}
+            {inMenu ? ` · ${SPAIN_CLOCK.format(new Date(prelims))}` : null}
+          </span>
+          {!inMenu && now !== null ? <Countdown target={prelims} now={now} /> : null}
+        </>
+      ) : null}
+      <span className="c1__go">
+        <span className="c1__got">{live || soon ? "Ir al directo" : "Cartelera"}</span>
+        <ArrowIcon />
+      </span>
+    </Link>
+    );
+
+  const navLink = (link: { href: string; label: string }) => {
+    const active = isActive(pathname, link.href);
+    const isLiveLink = link.href === "/en-vivo";
+    return (
+      <Link
+        key={link.href}
+        href={link.href}
+        aria-current={active ? "page" : undefined}
+        data-nav={link.href}
+        className={`nav-a${active ? " is-cur" : ""}${isLiveLink && live ? " is-live" : ""}`}
+      >
+        {isLiveLink && live ? <span className="dot is-live" aria-hidden="true" /> : null}
+        {link.label}
+        {isLiveLink && live ? <span className="sr">, ahora hay velada</span> : null}
+        {isLiveLink && !live && hasCard && now !== null ? (
+          <span className="c1__badge" aria-hidden="true">
+            {cuentaAtras(prelims, now).days}
+            <small>d</small>
+            {String(cuentaAtras(prelims, now).hours).padStart(2, "0")}
+            <small>h</small>
+          </span>
+        ) : null}
+      </Link>
+    );
+  };
+
   return (
-    // data-site-header: what /clasificacion's jump bar measures to stick
-    // right under it (ranking-jump-bar.tsx): from this header's top to the
-    // bottom of its FIRST child, the strip that is always there, plus the
-    // bottom border. The mobile menu below that strip opens over the bar.
+    // data-site-header: what /clasificacion's jump bar measures to stick right
+    // under it (ranking-jump-bar.tsx): the bar row ([data-header-row]) plus the
+    // bottom border, which is what stays on screen once the strip has scrolled
+    // away. The mobile menu below opens over the bar.
     <header
+      ref={headerRef}
       data-site-header
-      className="sticky top-0 z-40 border-t-2 border-b border-t-primary border-b-border bg-background/85 backdrop-blur-md"
+      data-compact={compact ? "true" : "false"}
+      className={`c1 air${fused ? " c1--fused" : ""}`}
     >
-      {/* Rejilla de 3 zonas con laterales de anchura idéntica (minmax(0,1fr)):
-          el logo queda perfectamente centrado sin importar qué item esté activo. */}
-      <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center px-4 sm:px-6 lg:px-8">
-        {/* Zona izquierda: hamburguesa (móvil/tablet) o nav de contenido (escritorio) */}
-        <div className="flex items-center justify-start">
+      <div className="c1__top">
+        {/* Always there on pages without the ticker, even before the answer of
+            /api/live/now arrives: a strip that appeared later would push the page
+            45 px down (CLS). */}
+        {fused ? null : (
+          <div className="c1__strip">
+            <div className="wrap c1__si">
+              {stateLine(false)}
+              <p className="c1__clk">
+                <span className="lbl">Hora en España</span>
+                <span className="cd">{now !== null ? SPAIN_CLOCK.format(new Date(now)) : "--:--"}</span>
+              </p>
+            </div>
+          </div>
+        )}
+        <div ref={barRef} className="wrap c1__bar" data-header-row>
           <button
             ref={hamburgerRef}
             type="button"
@@ -255,87 +395,66 @@ export function SiteHeader() {
             aria-expanded={open}
             aria-controls="mobile-nav"
             onClick={() => setOpen((value) => !value)}
-            className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+            className="icon-btn c1__menu"
           >
-            {open ? <X className="size-4" /> : <Menu className="size-4" />}
+            <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
+              {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+            </svg>
           </button>
-          <nav
-            aria-label="Navegación principal"
-            className="hidden items-center gap-1 lg:flex"
-          >
+          <nav aria-label="Navegación principal" className="hdr__nav">
             {contentLinks.map((link) =>
               link.href === "/fighters" ? (
                 <FightersNavFlyout key={link.href} pathname={pathname} />
               ) : (
-                <DesktopNavLink key={link.href} pathname={pathname} {...link} />
+                navLink(link)
               ),
             )}
           </nav>
-        </div>
-
-        {/* Zona central: el logo hace de "Inicio" */}
-        <Link
-          href="/"
-          aria-label="MMA STATUS — inicio"
-          onClick={closeMenu}
-          className="group flex shrink-0 items-center justify-center gap-2.5 py-2.5"
-        >
-          <Image
-            src="/brand/wordmark.webp"
-            alt=""
-            width={760}
-            height={291}
-            preload
-            className="h-9 w-auto drop-shadow-[0_2px_10px_rgba(0,0,0,0.35)] transition-transform duration-200 ease-out group-hover:scale-105 motion-reduce:transition-none sm:h-10"
-          />
-        </Link>
-
-        {/* Zona derecha: nav secundaria (escritorio) + ThemeToggle */}
-        <div className="flex items-center justify-end gap-2">
-          <nav
-            aria-label="Navegación secundaria"
-            className="hidden items-center gap-1 lg:flex"
-          >
-            {toolLinks.map((link) => (
-              <DesktopNavLink key={link.href} pathname={pathname} {...link} />
-            ))}
+          {/* The logo is «Inicio» */}
+          <Link href="/" aria-label="MMA STATUS — inicio" onClick={closeMenu} className="logo">
+            <Image src="/brand/wordmark.webp" alt="" width={760} height={291} preload />
+          </Link>
+          <nav aria-label="Navegación secundaria" className="hdr__nav hdr__nav--r">
+            {toolLinks.map(navLink)}
+            <ThemeToggle bare className="icon-btn" />
           </nav>
-          {/* T3-A: chip EN VIVO/HOY, solo cuando hay evento en marcha o en <24 h.
-              Visible también en móvil (vive junto al ThemeToggle, fuera del menú). */}
-          <LiveNavChip onNavigate={closeMenu} />
-          <ThemeToggle />
+          <LiveNavChip payload={payload} now={now} onNavigate={closeMenu} />
+          <ThemeToggle bare className="icon-btn c1__tg-s" />
+          <span ref={inkRef} className="c1__ink" aria-hidden="true" />
         </div>
       </div>
 
-      {/* Mobile nav — colapsable, controlada por el botón hamburguesa */}
-      <nav
-        id="mobile-nav"
-        hidden={!open}
-        aria-label="Navegación principal"
-        className="border-t border-border bg-background/95 backdrop-blur-md lg:hidden"
-      >
-        <div className="mx-auto flex w-full max-w-7xl flex-col px-4 py-2 sm:px-6">
-          {mobileLinks.map((link) => {
-            const active = isActive(pathname, link.href);
-            return (
+      <nav id="mobile-nav" hidden={!open} aria-label="Navegación principal" className="m1 air">
+        <ul className="m1__l">
+          <li>
+            <Link
+              href="/fighters"
+              aria-current={isActive(pathname, "/fighters") ? "page" : undefined}
+              onClick={closeMenu}
+              className="m1__a"
+            >
+              <span>Luchadores</span>
+              <ArrowIcon />
+            </Link>
+            <Link href="/salon-de-la-fama" onClick={closeMenu} className="m1__sub">
+              Salón de la Fama
+            </Link>
+          </li>
+          {[...contentLinks.slice(1), ...toolLinks].map((link) => (
+            <li key={link.href}>
               <Link
-                key={link.href}
                 href={link.href}
-                aria-current={active ? "page" : undefined}
-                onClick={() => setOpen(false)}
-                className={cn(
-                  "border-l-2 py-3 font-display text-sm font-semibold uppercase tracking-wide transition-colors",
-                  link.sub ? "pl-8 pr-3 text-xs" : "px-3",
-                  active
-                    ? "border-primary text-foreground"
-                    : "border-transparent text-muted-foreground hover:text-foreground",
-                )}
+                aria-current={isActive(pathname, link.href) ? "page" : undefined}
+                onClick={closeMenu}
+                className="m1__a"
               >
-                {link.label}
+                <span>{link.label}</span>
+                <ArrowIcon />
               </Link>
-            );
-          })}
-        </div>
+            </li>
+          ))}
+        </ul>
+        {live || soon || hasCard ? <div className="m1__foot">{stateLine(true)}</div> : null}
       </nav>
     </header>
   );

@@ -9,6 +9,18 @@ import type { LiveNowPayload } from "@/lib/live-event";
 // páginas ISR que los montan.
 const CACHE_KEY = "mma-live-now";
 
+// One request for every component that asks at the same moment (remodelación
+// s22: the header AND the footer read it on every page). A request started less
+// than 5 s ago is shared instead of repeated.
+let shared: { at: number; request: Promise<Response> } | null = null;
+function fetchLiveNow(): Promise<Response> {
+  const now = Date.now();
+  if (!shared || now - shared.at > 5_000) {
+    shared = { at: now, request: fetch("/api/live/now") };
+  }
+  return shared.request.then((response) => response.clone());
+}
+
 export function useLiveNow(pollMs?: number): LiveNowPayload | null {
   const [payload, setPayload] = useState<LiveNowPayload | null>(null);
 
@@ -35,7 +47,7 @@ export function useLiveNow(pollMs?: number): LiveNowPayload | null {
     // la pena volver a preguntar.
     const load = async (): Promise<LiveNowPayload | null> => {
       try {
-        const response = await fetch("/api/live/now");
+        const response = await fetchLiveNow();
         if (!response.ok) {
           return null;
         }

@@ -64,10 +64,9 @@ export const metadata: Metadata = {
 
 // En Next 16 themeColor va en viewport, no en metadata (aviso de deprecación).
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#faf7f6" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b0b0d" },
-  ],
+  // Remodelación s22: the header is always on air (dark) in both themes, so the
+  // browser bar above it is the plató black in both too.
+  themeColor: "#08080a",
 };
 
 export default async function RootLayout({

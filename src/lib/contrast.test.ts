@@ -424,7 +424,11 @@ describe("el chip «EN VIVO» de la cabecera cumple WCAG 1.4.3", () => {
     );
     const clases = chip.match(/className="([^"]+)"/)?.[1];
     expect(clases, "no encontré el className del chip").toBeDefined();
-    expect(clases).toContain("bg-primary/5");
+    // Remodelación s22 (28-nov): the chip moved onto the always-dark header and
+    // uses the system's plate (.c1__mini + .plate--tally), measured pair by pair
+    // in contrast-retransmision.test.ts. The 5 % tint above still describes UFC
+    // TV's badge (next test), which keeps this palette.
+    expect(clases).toContain("c1__mini");
     // Cualquier utilidad de fondo en hover vuelve a mover el ratio del texto.
     expect(clases).not.toMatch(/hover:bg-/);
   });
@@ -748,7 +752,10 @@ describe("🪤 el pie es negro en los DOS temas, así que su rojo tampoco cambia
     // Solo los className, no el fichero entero: un vigilante que se lee a sí
     // mismo se pone rojo por su propio comentario (ya pasó con el chip).
     const clases = [...pie.matchAll(/className="([^"]+)"/g)].map((m) => m[1]).join(" ");
-    expect(clases).toContain("hover:text-brand-ink-primary");
+    // Remodelación s22 (28-nov): the footer is footer 3 of the system, «on air»
+    // (.p3.air): its colours are the fixed air tokens, measured pair by pair in
+    // contrast-retransmision.test.ts, and they do not change with the theme.
+    expect(clases).toContain("p3 air");
     expect(clases, "el pie volvió a usar el rojo que cambia con el tema").not.toContain(
       "hover:text-primary",
     );

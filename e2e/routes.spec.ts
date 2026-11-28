@@ -262,8 +262,10 @@ test("/api/estado es indistinguible de otro endpoint que no existe", async ({ re
 test("el pie enlaza las rutas que antes no tenían ni un enlace interno", async ({ page }) => {
   await page.goto("/");
   const footer = page.locator("footer");
+  // Remodelación s22: on a card night the footer adds «Ir al directo», a
+  // second link to /en-vivo; what matters is that the index links it.
+  await expect(footer.locator('nav a[href="/en-vivo"]')).toHaveCount(1);
   for (const href of [
-    "/en-vivo",
     "/videos",
     "/salon-de-la-fama",
     "/aviso-legal",

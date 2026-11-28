@@ -62,6 +62,18 @@ const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 // Reads `window`/`document` only when called, never while rendering on the
 // server: the controller calls it from start(), inside an effect.
+// The band the sticky header covers at the top of the screen. Remodelación s22
+// (28-nov): header 1's strip scrolls away and only its bar row stays
+// ([data-header-row]), so what covers the players is that row plus the bottom
+// border (65 px on desktop), not the whole header (113 px with the strip). The
+// whole header otherwise (any header without the row).
+function stickyHeaderBand(header: Element | null): number {
+  if (!header) return 0;
+  const row = header.querySelector("[data-header-row]");
+  if (!row) return header.getBoundingClientRect().height;
+  return row.getBoundingClientRect().height + (parseFloat(getComputedStyle(header).borderBottomWidth) || 0);
+}
+
 function browserEnvironment(headerSelector: string): TurnEnvironment {
   return {
     now: () => performance.now(),
@@ -82,7 +94,7 @@ function browserEnvironment(headerSelector: string): TurnEnvironment {
     },
     isPageVisible: () => document.visibilityState === "visible",
     prefersReducedMotion: () => window.matchMedia(REDUCED_MOTION_QUERY).matches,
-    headerHeight: () => document.querySelector(headerSelector)?.getBoundingClientRect().height ?? 0,
+    headerHeight: () => stickyHeaderBand(document.querySelector(headerSelector)),
     activeElement: () => document.activeElement,
     // Unprefixed since Safari 16.4; the prefixed one for the iPads before it.
     fullscreenElement: () =>

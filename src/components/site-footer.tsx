@@ -1,114 +1,93 @@
 import Image from "next/image";
 import Link from "next/link";
 
-// El pie enseñaba 6 de las 15 rutas públicas: media web no tenía ni un enlace
-// interno. Son EXACTAMENTE las mismas que le faltaban al sitemap, por eso las
-// dos cosas se arreglaron juntas — ver el comentario de `src/app/sitemap.ts`.
-// ⚠️ Fuera a propósito: `/estado` (oculto, y enlazarlo sería anunciarlo),
-// `/offline` (la sirve el service worker, no se navega) y `/compare` y
-// `/predict`, que son redirecciones permanentes a `/enfrentamiento`.
-const explore = [
-  { href: "/fighters", label: "Luchadores" },
-  { href: "/clasificacion", label: "Clasificación" },
-  { href: "/eventos", label: "Eventos" },
-  { href: "/ufc-hoy", label: "¿Hay UFC hoy?" },
-  { href: "/en-vivo", label: "En vivo" },
-];
+import { ArrowIcon } from "@/components/broadcast/arrow-icon";
+import { FooterShow } from "@/components/footer-show";
 
-const tools = [
-  { href: "/enfrentamiento", label: "Enfrentamiento" },
-  { href: "/tendencias", label: "Tendencias" },
+// Footer 3 «Volvemos el sábado» (remodelación s22, chosen by the owner 27-nov;
+// mock-up final/cabecera-pie/propuestas.html?pie=3). Always on air (dark): a
+// headline over the cage that says when we come back (FooterShow, client: it
+// depends on «now»), then the index of the whole site in three rows.
+//
+// The index keeps every route the old footer linked (they were added on 2-ago
+// because half the site had no internal link: see src/app/sitemap.ts). Left out
+// on purpose: /estado (hidden; linking it would announce it), /offline (served
+// by the service worker), /compare and /predict (redirects). /videos (the
+// channel directory) moves into Tendencias in batch 4, with its 308.
+//
+// Credits (owner, 28-nov): fighter photos and data only. The arena and cage
+// backgrounds are images generated with AI and are not credited (DECISIONS 28-nov).
+const INDEX: { title: string; links: { href: string; label: string }[] }[] = [
+  {
+    title: "Plantilla",
+    links: [
+      { href: "/fighters", label: "Luchadores" },
+      { href: "/salon-de-la-fama", label: "Salón de la Fama" },
+      { href: "/clasificacion", label: "Clasificación" },
+      { href: "/enfrentamiento", label: "Enfrentamiento" },
+    ],
+  },
+  {
+    title: "Veladas",
+    links: [
+      { href: "/eventos", label: "Eventos" },
+      { href: "/en-vivo", label: "En directo" },
+      { href: "/ufc-hoy", label: "¿Hay UFC hoy?" },
+      { href: "/tendencias", label: "Tendencias" },
+      { href: "/videos", label: "Vídeos" },
+    ],
+  },
+  {
+    title: "La web",
+    links: [
+      { href: "/contacto", label: "Contacto" },
+      { href: "/creditos", label: "Créditos" },
+      { href: "/aviso-legal", label: "Aviso legal" },
+      { href: "/privacidad", label: "Privacidad" },
+    ],
+  },
 ];
-
-const more = [
-  { href: "/videos", label: "Vídeos" },
-  { href: "/salon-de-la-fama", label: "Salón de la Fama" },
-];
-
-function FooterColumn({
-  title,
-  links,
-}: {
-  title: string;
-  links: { href: string; label: string }[];
-}) {
-  return (
-    <div>
-      <h2 className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-brand-ink-foreground/70">
-        {title}
-      </h2>
-      <ul className="mt-4 space-y-2.5">
-        {links.map((link) => (
-          <li key={link.href}>
-            <Link
-              href={link.href}
-              // hover:text-brand-ink-primary y NO hover:text-primary: el pie es
-              // negro en los dos temas, así que su rojo tampoco puede cambiar
-              // con el tema. Con --primary, en claro daba 3,55:1.
-              className="font-display text-sm font-semibold uppercase tracking-wide text-brand-ink-foreground/80 transition-colors hover:text-brand-ink-primary"
-            >
-              {link.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
 
 export function SiteFooter() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="mt-auto border-t-2 border-t-primary bg-brand-ink text-brand-ink-foreground">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.6fr_1fr_1fr_1fr] lg:px-8">
-        <div>
-          <Image
-            src="/brand/horizontal.png"
-            alt="MMA STATUS"
-            width={1024}
-            height={250}
-            className="h-11 w-auto"
-          />
-          <p className="mt-5 max-w-sm text-sm leading-6 text-brand-ink-foreground/75">
-            Estadísticas de MMA en vivo: perfiles de peleadores, historial,
-            clasificación y predicción por machine learning, sobre datos reales
-            de UFC.
-          </p>
-        </div>
+    <footer className="p3 air">
+      <FooterShow />
 
-        <FooterColumn title="Explorar" links={explore} />
-        <FooterColumn title="Herramientas" links={tools} />
-        <FooterColumn title="Más" links={more} />
+      <div className="wrap p3__end">
+        <div className="p3__brand">
+          <Link href="/" aria-label="MMA STATUS — portada" className="logo">
+            <Image src="/brand/wordmark.webp" alt="" width={760} height={291} loading="lazy" />
+          </Link>
+          <a href="#main-content" className="btn btn--line p3__up">
+            Volver arriba
+            <ArrowIcon />
+          </a>
+        </div>
+        <nav className="p3__idx" aria-label="Todas las secciones">
+          {INDEX.map((row) => (
+            <div key={row.title}>
+              <h2>{row.title}</h2>
+              <ul>
+                {row.links.map((link) => (
+                  <li key={link.href}>
+                    <Link href={link.href}>{link.label}</Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
       </div>
 
-      <div className="border-t border-brand-ink-foreground/10">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <span className="font-mono text-xs uppercase tracking-[0.16em] text-brand-ink-foreground/70">
-            © {year} MMA STATUS
-          </span>
-          {/* «Datos en vivo · Neon PostgreSQL» se retiró (encargo del dueño del
-              31-jul): al visitante no le dice nada y a quien mira con otras
-              intenciones le regala el motor de base de datos que hay detrás.
-              Su sitio lo ocupan ahora los dos enlaces legales. */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-5">
-            {[
-              { href: "/contacto", label: "Contacto" },
-              { href: "/aviso-legal", label: "Aviso legal" },
-              { href: "/privacidad", label: "Privacidad" },
-              { href: "/creditos", label: "Créditos de imágenes" },
-            ].map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="font-mono text-xs uppercase tracking-[0.16em] text-brand-ink-foreground/70 transition-colors hover:text-brand-ink-primary"
-              >
-                {link.label}
-              </Link>
-            ))}
-          </div>
-        </div>
+      <div className="wrap p3__legal">
+        <p>© {year} MMA STATUS · Web independiente: no está afiliada a la UFC ni respaldada por ella.</p>
       </div>
+      <p className="wrap p3__cred">
+        Créditos de imágenes · Fotos de luchadores: ufc.com y ESPN. Salón de la Fama: ufc.com y Wikimedia Commons (CC).
+        Datos: ufc.com, ESPN y ufcstats.com.
+      </p>
     </footer>
   );
 }

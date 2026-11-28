@@ -444,9 +444,9 @@ describe("isMainEventFinished", () => {
 
 describe("etiquetaChipDirecto", () => {
   it("en directo manda sobre cualquier día", () => {
-    expect(etiquetaChipDirecto(true, 0)).toBe("En vivo");
-    expect(etiquetaChipDirecto(true, 1)).toBe("En vivo");
-    expect(etiquetaChipDirecto(true, null)).toBe("En vivo");
+    expect(etiquetaChipDirecto(true, 0)).toBe("En directo");
+    expect(etiquetaChipDirecto(true, 1)).toBe("En directo");
+    expect(etiquetaChipDirecto(true, null)).toBe("En directo");
   });
 
   it("hoy dice Hoy", () => {

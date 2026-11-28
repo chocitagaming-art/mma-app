@@ -2,61 +2,60 @@
 
 import Link from "next/link";
 
-import { useLiveNow } from "@/components/live/use-live-now";
-import { etiquetaChipDirecto } from "@/lib/live-event";
+import { cuentaAtras } from "@/lib/volvemos";
+import { etiquetaChipDirecto, type LiveNowPayload } from "@/lib/live-event";
 
-// T3-A: chip "EN VIVO/HOY" del header. Se pinta en fase "live" y también en
-// "pre" (evento en <24 h) para que /en-vivo se descubra antes de la velada.
-// Oculto entre lg y xl (revisión adversarial): en 1024-1280px los navs de
-// escritorio ya rozan el logo y el chip provocaba un solape nuevo; en móvil
-// (<lg, navs colapsados) y en pantallas anchas (xl+) hay sitio de sobra.
-// SONDEO ADAPTATIVO, y no un intervalo fijo. Antes eran 5 minutos SIEMPRE, y ese
-// número coincidía EXACTAMENTE con el autosuspend de Neon: como este chip vive en
-// el header de TODAS las páginas, bastaba una pestaña abierta en cualquier rincón
-// del sitio para que la base de datos no se durmiera jamás. Fue una de las causas
-// de que la cuota de cómputo se fundiera el 18-ago-2026.
+// The state chip inside the header bar (remodelación s22, header 1 «Señal en
+// directo»). On phones and once the strip has folded away it carries the
+// state: «● En directo» (or «Hoy» / «Mañana» in the 24 h before) linking to
+// /en-vivo, or «Próxima 8d 04h» linking to the card.
 //
-// El reparto correcto sale de mirar qué pasa en cada fase:
-//   · "none" (el 95 % del tiempo): no se sondea NADA. No hay velada que anunciar,
-//     así que no hay nada que refrescar y Neon puede dormir. La fase se recalcula
-//     igualmente en cada carga de página.
-//   · "pre" / "live" (día de velada): cada 2 minutos, MÁS reactivo que los 5
-//     minutos de antes. Y aquí sondear es gratis: durante una velada el bucle del
-//     directo está escribiendo en la base cada 20 s, o sea que Neon está despierta
-//     de todas formas.
+// It no longer fetches: the header owns the single useLiveNow (with the
+// adaptive polling explained in use-live-now.ts) and passes the payload in.
 //
-// Resultado: el chip se enciende antes cuando importa y deja dormir a la base
-// cuando no. Limitación conocida y asumida: una pestaña abierta más de 24 h
-// seguidas no verá el salto de "none" a "pre" sin recargar. La transición que de
-// verdad importa —"pre" a "live"— sí la coge, porque en "pre" ya se está sondeando.
-const POLL_EN_VELADA_MS = 2 * 60_000;
+// Contrast: the chip sits on the always-dark header and uses the system's plates
+// (retransmision.css), whose pairs are measured in contrast-retransmision.test.ts.
 
 // `onNavigate`: the header closes its mobile menu with it (site-header.tsx).
-export function LiveNavChip({ onNavigate }: { onNavigate?: () => void } = {}) {
-  // Quien decide si hay que repetir la pregunta es useLiveNow, mirando la fase que
-  // devuelve el servidor: aquí solo se dice CADA CUÁNTO preguntar cuando toca.
-  const payload = useLiveNow(POLL_EN_VELADA_MS);
+export function LiveNavChip({
+  payload,
+  now,
+  onNavigate,
+}: {
+  payload: LiveNowPayload | null;
+  now: number | null;
+  onNavigate?: () => void;
+}) {
+  if (!payload) return null;
 
-  if (!payload || payload.phase === "none") {
-    return null;
+  if (payload.phase !== "none") {
+    return (
+      <Link href="/en-vivo" onClick={onNavigate} className="c1__mini is-live">
+        <span className="plate plate--tally">
+          <span className="dot is-live" aria-hidden="true" />
+          {etiquetaChipDirecto(payload.live, payload.daysUntil ?? null)}
+        </span>
+      </Link>
+    );
   }
 
-  // 🪤 EL TINTE DEL FONDO NO PUEDE SUBIR, y el hover no puede tocarlo.
-  // `bg-primary/10` daba 4,36:1 contra --primary en tema claro (pide 4,5), y el
-  // `hover:bg-primary/20` que había aquí lo hundía a 3,66. Los dos eran
-  // invisibles para axe: este chip solo existe en día de velada —fase "live" o
-  // "pre"—, así que un megatest de un martes no lo ve, y el hover no se simula
-  // nunca. Ahora el fondo es fijo y el que responde al puntero es el BORDE, así
-  // que el texto mide lo mismo en los dos estados y no hay un segundo número
-  // que vigilar. Lo fija src/lib/contrast.test.ts, que además lee este fichero.
+  const target = payload.prelimsAt ? Date.parse(payload.prelimsAt) : NaN;
+  if (!payload.eventId || Number.isNaN(target) || now === null) return null;
+  const left = cuentaAtras(target, now);
   return (
     <Link
-      href="/en-vivo"
+      href={`/eventos/${payload.eventId}`}
       onClick={onNavigate}
-      className="mr-1 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-primary/50 bg-primary/5 px-2.5 py-1 font-display text-xs font-bold uppercase tracking-wide text-primary transition-colors hover:border-primary lg:hidden xl:inline-flex"
+      className="c1__mini"
+      aria-label={`Próxima velada en ${left.days} días y ${left.hours} horas: ver la cartelera`}
     >
-      <span className="live-dot inline-block size-1.5 rounded-full bg-primary shadow-[0_0_8px_1px_var(--primary)]" />
-      {etiquetaChipDirecto(payload.live, payload.daysUntil ?? null)}
+      <span className="lbl">Próxima</span>
+      <span className="cd" aria-hidden="true">
+        {left.days}
+        <small>d</small>
+        {String(left.hours).padStart(2, "0")}
+        <small>h</small>
+      </span>
     </Link>
   );
 }

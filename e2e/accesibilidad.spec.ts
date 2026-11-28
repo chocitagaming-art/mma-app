@@ -304,9 +304,20 @@ test("los nodos que el resolvedor de degradados NO sabe medir siguen siendo los 
   // Hoy el resolvedor decide TODOS los candidatos. Si algún día aparece un
   // fondo que no sabe componer (una imagen, un filtro, un color exótico), este
   // número sube y hay que mirarlo, no subirlo aquí sin más.
+  //
+  // Remodelación s22 (28-nov): the footer's outline button («Ver la cartelera»)
+  // sits on the cage PHOTO, which no resolver of colours can compose. It is
+  // measured on the real pixels in e2e/jaula-contraste.spec.ts instead, so it is
+  // listed here by name (the event id changes every week, hence the N).
+  // If another outline button to an event ever lands on a photo, this list hides
+  // it too: add it to the pixel spec before adding it here.
+  const conocidos = ['no hay ancestro con degradado · .btn.btn--line[href="/eventos/N"]'];
   expect(
-    degradados.sinResolver.map((n) => n.motivo).sort(),
-    "el resolvedor se ha topado con algo nuevo; míralo antes de tocar este número",
+    degradados.sinResolver
+      .map((n) => `${n.motivo} · ${n.target.replace(/\d+/g, "N")}`)
+      .filter((n) => !conocidos.includes(n))
+      .sort(),
+    `el resolvedor se ha topado con algo nuevo; míralo antes de tocar este número: ${JSON.stringify(degradados.sinResolver)}`,
   ).toEqual([]);
 
   // Y que efectivamente esté midiendo: un resolvedor que no resuelve nada
