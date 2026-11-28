@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { resolveLivePhase, type LiveNowPayload } from "@/lib/live-event";
 import { getLiveEventCandidate } from "@/lib/queries/live";
+import { datosDeFranja } from "@/lib/franja-velada";
 import { diasHastaLaVelada } from "@/lib/ufc-today";
 
 // T3-A: estado "en directo" para el chip de navegación y el banner de la home.
@@ -9,15 +10,6 @@ import { diasHastaLaVelada } from "@/lib/ufc-today";
 // la home (ISR) siguen cacheados y solo esta respuesta es dinámica.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-// Postgres text («2026-12-05 15:00:00+00») → ISO («2026-12-05T15:00:00.000Z»).
-// Chrome parses the first one; Safari does not always, and the header and the
-// footer parse it in the browser.
-function toIso(value: string | null): string | null {
-  if (!value) return null;
-  const ms = Date.parse(value.replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00"));
-  return Number.isNaN(ms) ? null : new Date(ms).toISOString();
-}
 
 export async function GET() {
   try {
@@ -38,11 +30,9 @@ export async function GET() {
       eventName: candidate?.name ?? null,
       // Mismo reloj que la fase, para que no puedan discrepar entre sí.
       daysUntil: candidate ? diasHastaLaVelada(candidate, now) : null,
-      // The prelims (else the main card) and the main card, for the header
-      // countdown and the footer: «Preliminares a las 16:00 y estelar a las 19:00».
-      prelimsAt: toIso(candidate ? (candidate.prelimsTime ?? candidate.startTime) : null),
-      mainAt: toIso(candidate?.startTime ?? null),
-      location: candidate?.location ?? null,
+      // Header strip and footer (remodelación s22): ISO times (Safari) and the
+      // city in Spanish, null once the card is over (lib/franja-velada.ts).
+      ...datosDeFranja(candidate, phase, now),
     };
 
     return NextResponse.json(payload, {

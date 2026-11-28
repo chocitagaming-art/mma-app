@@ -40,7 +40,8 @@ export function LiveNavChip({
   }
 
   const target = payload.prelimsAt ? Date.parse(payload.prelimsAt) : NaN;
-  if (!payload.eventId || Number.isNaN(target) || now === null) return null;
+  // Only a card still to come (adversarial review 28-nov: no «0d 00h» after it).
+  if (!payload.eventId || Number.isNaN(target) || now === null || target <= now) return null;
   const left = cuentaAtras(target, now);
   return (
     <Link

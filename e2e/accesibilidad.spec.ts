@@ -311,7 +311,11 @@ test("los nodos que el resolvedor de degradados NO sabe medir siguen siendo los 
   // listed here by name (the event id changes every week, hence the N).
   // If another outline button to an event ever lands on a photo, this list hides
   // it too: add it to the pixel spec before adding it here.
-  const conocidos = ['no hay ancestro con degradado · .btn.btn--line[href="/eventos/N"]'];
+  // On a card night the same button says «Ir al directo» and goes to /en-vivo.
+  const conocidos = [
+    'no hay ancestro con degradado · .btn.btn--line[href="/eventos/N"]',
+    'no hay ancestro con degradado · .btn.btn--line[href="/en-vivo"]',
+  ];
   expect(
     degradados.sinResolver
       .map((n) => `${n.motivo} · ${n.target.replace(/\d+/g, "N")}`)

@@ -20,13 +20,12 @@ const saira = Saira_Condensed({
 
 // Retransmisión (s22): Saira variable with the width axis, one family for two voices
 // (narrow names via font-stretch 60-72 %, wide figures via 118-125 %). Self-hosted by
-// next/font (the CSP blocks Google's <link>). No preload until a page uses it, so the
-// pages that do not use the new system yet pay nothing for it.
+// next/font (the CSP blocks Google's <link>). Preloaded: since batch 2 the header
+// strip and the footer use it on every page (~99 KB woff2, measured 28-nov).
 const sairaVar = Saira({
   variable: "--font-saira-var",
   subsets: ["latin"],
   axes: ["wdth"],
-  preload: false,
 });
 
 const archivo = Archivo({

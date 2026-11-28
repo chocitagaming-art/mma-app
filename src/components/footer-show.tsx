@@ -7,7 +7,6 @@ import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { JaulaBand } from "@/components/broadcast/jaula-band";
 import { useLiveNow } from "@/components/live/use-live-now";
 import { useNow } from "@/components/use-now";
-import { ciudadDeLaSede } from "@/lib/sede";
 import { cuentaAtras, volvemos } from "@/lib/volvemos";
 
 // The top of footer 3: «Volvemos el sábado 5 de diciembre» over the cage seen
@@ -31,15 +30,25 @@ function mainEvent(name: string | null): string | null {
 }
 
 export function FooterShow() {
-  const payload = useLiveNow();
+  // Same adaptive polling as the header (only on a card day; one shared request):
+  // the footer lives in the root layout and never remounts, so on its own it kept
+  // «Volvemos hoy a las 16:00» all night (adversarial review 28-nov).
+  const payload = useLiveNow(2 * 60_000);
   const now = useNow(60_000);
   const live = payload?.phase === "live";
   const prelims = payload?.prelimsAt ? Date.parse(payload.prelimsAt) : NaN;
   const main = payload?.mainAt ? Date.parse(payload.mainAt) : NaN;
-  const hasCard = Boolean(payload?.eventId) && !Number.isNaN(prelims);
-  const city = ciudadDeLaSede(payload?.location);
+  const hasCard = Boolean(payload?.eventId) && !Number.isNaN(prelims) && (now === null || prelims > now);
+  const city = payload?.city ?? null;
   const pair = mainEvent(payload?.eventName ?? null);
-  const ready = payload !== null && now !== null;
+  // If /api/live/now fails (database down) the payload never comes: after 6 s the
+  // footer says «Volvemos pronto» instead of an empty heading.
+  const [gaveUp, setGaveUp] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setGaveUp(true), 6_000);
+    return () => clearTimeout(id);
+  }, []);
+  const ready = now !== null && (payload !== null || gaveUp);
 
   let headline: { lead: string; strong: string } | null = null;
   if (ready)
@@ -75,7 +84,7 @@ export function FooterShow() {
             </>
           ) : null}
         </h2>
-        {ready ? (
+        {ready && payload ? (
           <p className="p3__sub">
             {live ? (
               <>

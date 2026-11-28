@@ -29,7 +29,8 @@ function madridDay(ms: number): { y: number; m: number; d: number } {
 
 /** The footer headline, split so the page can put `strong` inside <b>. */
 export function volvemos(target: number | null, now: number): { lead: string; strong: string } {
-  if (target === null) return { lead: "Volvemos", strong: "pronto" };
+  // No card, or one that already started: never «Volvemos hoy» for a past time.
+  if (target === null || target <= now) return { lead: "Volvemos", strong: "pronto" };
   const a = madridDay(now);
   const b = madridDay(target);
   const dayUtc = Date.UTC(b.y, b.m - 1, b.d);

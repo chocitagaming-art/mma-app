@@ -46,7 +46,7 @@ export type LiveNowPayload = {
   // `{ phase: "none" }`, simply has no countdown.
   prelimsAt?: string | null;
   mainAt?: string | null;
-  location?: string | null;
+  city?: string | null;
 };
 
 // La ventana "live" se abre un poco antes del primer combate (la gente llega

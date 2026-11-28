@@ -11,16 +11,16 @@ import { useLiveNow } from "@/components/live/use-live-now";
 import { useTurnBlocker } from "@/components/playback/playback-turn-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useNow } from "@/components/use-now";
-import { ciudadDeLaSede } from "@/lib/sede";
+import { etiquetaFranja } from "@/lib/franja-velada";
 import { cuentaAtras } from "@/lib/volvemos";
 
 // Header 1 «Señal en directo» (remodelación s22, chosen by the owner 27-nov;
 // mock-up final/cabecera-pie/propuestas.html?cab=1). Always on air (dark).
 //
 //   · A thin strip above the menu, like a TV caption: the next card with its
-//     countdown and Spain's clock, or «En directo» with the red light. It folds
-//     away once you scroll (80 px down, back at 24 px) and the state moves into
-//     «En directo» (desktop) or the chip of the bar (phone).
+//     countdown and Spain's clock, or «En directo» with the red light. It scrolls
+//     away with the page (the header is sticky with a negative top) and the state
+//     moves into «En directo» (desktop) or the chip of the bar (phone).
 //   · The 3+3 menu with the logo in the middle (owner decisions 11-oct and
 //     27-nov): Luchadores (with the Salón de la Fama under it, decided 28-nov) ·
 //     Clasificación · Eventos / Tendencias · En directo · Enfrentamiento. «Vídeos»
@@ -31,8 +31,8 @@ import { cuentaAtras } from "@/lib/volvemos";
 //     page behind it inert, closes with Escape and on every navigation.
 //
 // e2e/interfaz.spec.ts pins the 3+3 and the logo centred; the jump bar of
-// /clasificacion measures the header's FIRST child (strip + bar), which is why
-// both live in .c1__top.
+// /clasificacion and the video turn manager measure the bar row that sticks
+// ([data-header-row]) plus the bottom border.
 
 const contentLinks = [
   { href: "/fighters", label: "Luchadores" },
@@ -76,10 +76,9 @@ const SPAIN_CLOCK = new Intl.DateTimeFormat("es-ES", {
   hourCycle: "h23",
 });
 
-/** «Sáb 5 dic · Riad» from the prelims time and the event location. */
-function dayAndPlace(prelimsAt: string, location: string | null | undefined): string {
+/** «Sáb 5 dic · Riad» from the prelims time and the city (Spanish, from the API). */
+function dayAndPlace(prelimsAt: string, city: string | null | undefined): string {
   const day = DAY_PLACE.format(new Date(prelimsAt)).replace(/\./g, "").replace(",", "");
-  const city = ciudadDeLaSede(location);
   const label = day.charAt(0).toUpperCase() + day.slice(1);
   return city ? `${label} · ${city}` : label;
 }
@@ -191,7 +190,10 @@ export function SiteHeader() {
   const live = payload?.phase === "live";
   const soon = payload?.phase === "pre";
   const prelims = payload?.prelimsAt ? Date.parse(payload.prelimsAt) : NaN;
-  const hasCard = Boolean(payload?.eventId) && !Number.isNaN(prelims);
+  // A card still to come: once its prelims are past (and it is not live) the
+  // strip stops counting (adversarial review 28-nov: «0d 00h» after the card).
+  const hasCard =
+    Boolean(payload?.eventId) && !Number.isNaN(prelims) && (now === null || prelims > now);
   const cardHref = live || soon ? "/en-vivo" : `/eventos/${payload?.eventId}`;
 
   // «Compact» = the strip has scrolled away (it is 48 px tall: 3 px red line +
@@ -229,10 +231,17 @@ export function SiteHeader() {
       const bottom = header.getBoundingClientRect().bottom;
       header.style.setProperty("--hb", `${Math.max(0, bottom)}px`);
     }
+    // Only what was not inert already, so closing never wakes up something
+    // another dialog put to sleep (the same filter as the Salón's modal).
     const outside = Array.from(document.querySelectorAll<HTMLElement>("body > *, main, footer")).filter(
-      (el) => header && !el.contains(header) && !header.contains(el),
+      (el) => header && !el.contains(header) && !header.contains(el) && !el.inert,
     );
     outside.forEach((el) => el.setAttribute("inert", ""));
+    // No scrolling behind the open menu: dragging it moved the strip and left a
+    // 48 px gap, or covered the top of the menu (adversarial review 28-nov).
+    const root = document.documentElement;
+    const previousOverflow = root.style.overflow;
+    root.style.overflow = "hidden";
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setOpen(false);
@@ -258,6 +267,7 @@ export function SiteHeader() {
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       outside.forEach((el) => el.removeAttribute("inert"));
+      root.style.overflow = previousOverflow;
     };
   }, [open]);
 
@@ -286,6 +296,8 @@ export function SiteHeader() {
       if (link) place(link, true);
     };
     rest();
+    // The font swaps in after the first paint and the links change width.
+    void document.fonts?.ready.then(rest);
     bar.addEventListener("pointerover", onEnter);
     bar.addEventListener("focusin", onEnter);
     bar.addEventListener("pointerleave", rest);
@@ -312,7 +324,7 @@ export function SiteHeader() {
         <>
           <span className="plate plate--tally">
             <span className="dot is-live" aria-hidden="true" />
-            {live ? "En directo" : "Hoy hay velada"}
+            {etiquetaFranja(live, payload?.daysUntil ?? null)}
           </span>
           <span>{payload?.eventName}</span>
         </>
@@ -322,7 +334,7 @@ export function SiteHeader() {
             Próxima<span className="c1__venue"> velada</span>
           </span>
           <span className={inMenu ? undefined : "c1__venue"}>
-            {dayAndPlace(payload!.prelimsAt!, payload?.location)}
+            {dayAndPlace(payload!.prelimsAt!, payload?.city)}
             {inMenu ? ` · ${SPAIN_CLOCK.format(new Date(prelims))}` : null}
           </span>
           {!inMenu && now !== null ? <Countdown target={prelims} now={now} /> : null}

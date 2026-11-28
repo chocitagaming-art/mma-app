@@ -92,6 +92,8 @@
    visitor gets near it (.is-far is removed by an IntersectionObserver): the footer
    is on every page and most visits never reach it. */
 .is-far .jaula__fondo::before,.is-far .jaula__luz{background-image:none}
+/* «Volver arriba» and «Saltar al contenido» land below the sticky bar, not under it. */
+#main-content{scroll-margin-top:var(--site-header-height,65px)}
 /* a surface that is always on air (dark), whatever the theme */
 .air{
   --bg:var(--air-bg); --bg-2:var(--air-bg-2); --plate:var(--air-plate); --plate-2:var(--air-plate-2);
