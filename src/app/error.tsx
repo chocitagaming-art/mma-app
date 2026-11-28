@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useEffect } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { BroadcastLink } from "@/components/broadcast/broadcast-link";
+import { RetryIcon, StatusScreen } from "@/components/broadcast/status-screen";
 
-// Error boundary global: toda ruta lee de Neon en vivo en cada request, así que un fallo
-// de la BD (o cualquier excepción de render) caería en la pantalla de error por defecto de
-// Next. Esto la sustituye por un estado de marca, recuperable con reset(). Debe ser Client
-// Component y recibe { error, reset } (convención del App Router).
+// Global error boundary: every route reads Neon live on each request, so a DB
+// failure (or any render exception) would land on Next's default error screen.
+// This replaces it with the brand's one, recoverable with reset(). It must be a
+// Client Component and receives { error, reset } (App Router convention).
 export default function Error({
   error,
   reset,
@@ -18,32 +18,43 @@ export default function Error({
   reset: () => void;
 }) {
   useEffect(() => {
-    // Deja rastro en consola; punto natural para enganchar monitoring (Sentry) más adelante.
+    // Leaves a trace in the console; the natural hook for monitoring (Sentry) later.
     console.error(error);
   }, [error]);
 
   return (
-    <div className="mx-auto flex min-h-[70vh] max-w-3xl items-center px-4 py-16 sm:px-6 lg:px-8">
-      <Card className="w-full border-border bg-card">
-        <CardContent className="flex flex-col items-center gap-4 px-6 py-16 text-center">
-          <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-primary">
-            Error
-          </p>
-          <h1 className="font-display text-4xl font-extrabold uppercase tracking-tight text-foreground">
-            La transmisión se cortó
-          </h1>
-          <p className="max-w-lg text-muted-foreground">
-            No pudimos cargar los datos en este momento. Suele ser temporal —
-            normalmente un hipo de la base de datos. Reintenta en unos segundos.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <Button onClick={reset}>Reintentar</Button>
-            <Link href="/">
-              <Button variant="outline">Volver al inicio</Button>
-            </Link>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+    <StatusScreen
+      kind="error"
+      title="La transmisión se cortó"
+      lead="No pudimos cargar los datos en este momento. Suele ser temporal, normalmente un hipo de la base de datos. Reintenta en unos segundos."
+      bug="Corte de emisión"
+      big={
+        <>
+          <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M3 12h5l2-5 4 10 2-5h5" />
+          </svg>
+          <small>Sin datos</small>
+        </>
+      }
+      caption="Volvemos en unos segundos"
+      label="Error: la transmisión se cortó"
+    >
+      <div className="est__act">
+        <button className="btn btn--go" type="button" onClick={reset}>
+          <RetryIcon />
+          Reintentar
+        </button>
+        <BroadcastLink href="/" variant="line">
+          Volver al inicio
+        </BroadcastLink>
+      </div>
+      {/* Next only gives a digest for server errors: it is what lets us find it in the logs. */}
+      {error.digest ? (
+        <p className="digest">
+          Si se repite, cuéntalo en <Link href="/contacto">Contacto</Link> con este código:{" "}
+          <code>{error.digest}</code>
+        </p>
+      ) : null}
+    </StatusScreen>
   );
 }

@@ -53,6 +53,26 @@ test.describe("PWA sin conexion", () => {
     const peso = await titulo.evaluate((el) => getComputedStyle(el).fontWeight);
     expect(Number(peso)).toBeGreaterThanOrEqual(700);
 
+    // s22: the shared status screen in its offline state (final/errores.html):
+    // plain black, and NOTHING that needs the network — no photo of the cage,
+    // no image, no background url() anywhere inside. Before s22 this only
+    // measured the weight of the title.
+    const pantalla = page.locator('section.est[data-st="offline"]');
+    await expect(pantalla).toBeVisible();
+    expect(await pantalla.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(0, 0, 0)");
+    const conRed = await pantalla.evaluate((el) =>
+      [el, ...el.querySelectorAll("*")].filter(
+        (n) =>
+          /^(IMG|PICTURE|VIDEO|IFRAME)$/.test(n.tagName) ||
+          /url\(/.test(getComputedStyle(n).backgroundImage) ||
+          /url\(/.test(getComputedStyle(n, "::before").backgroundImage) ||
+          /url\(/.test(getComputedStyle(n, "::after").backgroundImage),
+      ).length,
+    );
+    expect(conRed, "la pantalla sin conexión pinta algo que necesita red").toBe(0);
+    // «Reintentar»: a real link (full document load), not a client navigation.
+    await expect(pantalla.getByRole("link", { name: "Reintentar" })).toHaveAttribute("href", "/");
+
     await context.setOffline(false);
   });
 

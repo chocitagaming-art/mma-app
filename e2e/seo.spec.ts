@@ -113,6 +113,24 @@ test("las páginas de no encontrado NO llevan canónica", async ({ request }) =>
   }
 });
 
+// The brand 404 (s22, final/errores.html): an invented URL answers a real 404,
+// stays out of Google (noindex, checked by VALUE) with its own <title>, and
+// keeps its way out. Before s22 it only checked the pages of notFound() above;
+// the title was the site's default one.
+test("una URL inventada da el 404 de la marca, en noindex y con su título", async ({ request }) => {
+  const res = await request.get("/una-ruta-que-no-existe-98765");
+  expect(res.status()).toBe(404);
+  const html = await res.text();
+
+  const robots = [...html.matchAll(/<meta name="robots"[^>]*content="([^"]*)"/gi)].map((m) => m[1]);
+  expect(robots.length, "el 404 perdió la etiqueta robots").toBeGreaterThan(0);
+  for (const value of robots) expect(value, `robots del 404: "${value}"`).toContain("noindex");
+  expect(html).toMatch(/<title>Página no encontrada[^<]*MMA STATUS<\/title>/);
+  expect(extraerCanonica(html), "un 404 no reclama canónica").toBeNull();
+  expect(html).toContain("Esta página salió de la jaula");
+  expect(html).toMatch(/<a [^>]*href="\/"[^>]*>Volver a la portada/);
+});
+
 test("/eventos/357 emite un SportsEvent con fecha, sede y cartelera", async ({ request }) => {
   const html = await (await request.get("/eventos/357")).text();
   const bloques = extraerJsonLd(html);

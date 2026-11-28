@@ -951,4 +951,60 @@ textarea.inp{min-height:216px;resize:vertical}
   .sent{grid-template-columns:minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){.sent{animation:none}.btn[data-busy]::after{animation:none;transform:scaleX(.9)}}
+
+/* ---------- 21. ERRORES: 404, error and /offline (Tanda 3, 28-nov) -------
+   Ported from final/errores.html (scripts/pequenas/errores.css): one screen for
+   the three states (components/broadcast/status-screen.tsx). Changes vs the
+   mock-up: the plate on the monitor sits in a .mon__bug wrapper (the Plate
+   piece owns the plate classes); the Contacto link of the error code gets the
+   8 px invisible padding (32 px target at 768); the TV switch-on respects
+   reduced motion. The «Error del directo» state is en-vivo/error.tsx (directo). */
+.est{display:flex;align-items:center;min-height:calc(100svh - 64px);padding:var(--s8) 0}
+.est>.wrap{width:100%}
+.est__g{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,500px);gap:var(--s8);align-items:center}
+.est .ph__h{max-width:13ch}
+.est .ph__p b{color:var(--ink);font-weight:650;overflow-wrap:anywhere}
+.est .search{margin-top:var(--s5)}
+.est__act{display:flex;flex-wrap:wrap;gap:var(--s3) var(--s4);margin-top:var(--s5)}
+
+/* the monitor: off-air screen over the cage photo, with the state on it */
+.est__mon{margin:0;aspect-ratio:4/3;background:#050506}
+.est__big{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:var(--s2);color:var(--air-ink);text-align:center}
+.est__big .ico{width:88px;height:88px;stroke-width:1.5}
+.est__big small{font:700 var(--t-xs)/1 var(--f-display);font-stretch:118%;letter-spacing:.1em;text-transform:uppercase;color:var(--air-ink-2)}
+.est__big .num-xl{font-size:clamp(4.5rem,9vw,7.5rem);line-height:.9}
+.est__mon .mon__cap p{text-transform:none;letter-spacing:.02em;font-stretch:100%;font-weight:600;font-size:.84rem;overflow-wrap:anywhere}
+/* the authored moment: the screen switches on like a TV (scaleY + opacity, once) */
+.est.on .est__big{animation:tv-on 560ms var(--ease-out) 120ms both}
+@keyframes tv-on{0%{opacity:0;transform:scaleY(.02)}55%{opacity:1;transform:scaleY(.04) scaleX(1.02)}100%{opacity:1;transform:none}}
+
+/* useful ways out (404 only) */
+.salidas{list-style:none;margin:var(--s6) 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--s6);border-top:1px solid var(--rule)}
+.salidas a{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);min-height:68px;padding:12px 0;border-bottom:1px solid var(--rule);text-decoration:none;color:var(--ink)}
+.salidas b{display:block;font:800 1.35rem/1 var(--f-display);font-stretch:72%;text-transform:uppercase}
+.salidas small{display:block;margin-top:5px;font-size:.84rem;color:var(--ink-3)}
+.salidas .ico{flex:none;transition:transform .22s var(--ease-out)}
+.salidas a:hover .ico{transform:translateX(3px)}
+.salidas a:hover small{color:var(--ink-2)}
+
+/* the code to quote in Contacto (error, only when Next gives a digest) */
+.digest{margin:var(--s5) 0 0;font-size:.92rem;color:var(--ink-3)}
+.digest a{padding-block:8px;color:var(--ink);text-decoration:underline;text-decoration-color:var(--ink-3);text-underline-offset:.2em}
+.digest a:hover{text-decoration-color:var(--acc)}
+.digest code{font:600 .9em/1 ui-monospace,"Cascadia Mono",Consolas,monospace;padding:.2em .45em;background:var(--plate-2);color:var(--ink)}
+
+@media (max-width:900px){
+  .est{min-height:0;padding:var(--s5) 0 var(--s7)}
+  .est__g{grid-template-columns:minmax(0,1fr);gap:var(--s5)}
+  .est__mon{order:-1;aspect-ratio:16/9}
+  .est__big .ico{width:64px;height:64px}
+  .salidas{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:480px){.est__act .btn{flex:1 1 100%}}
+.est.jaula{overflow:visible}
+
+/* «Sin conexión» paints with no request at all: plain black, no cage photo (StatusScreen does not render it) */
+.est[data-st="offline"]{background:#000}
+.est[data-st="offline"] .est__mon{background:#000}
+@media (prefers-reduced-motion:reduce){.est.on .est__big{animation:none}}
 }

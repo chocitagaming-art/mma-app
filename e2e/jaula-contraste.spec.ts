@@ -18,16 +18,16 @@ function luminance([r, g, b]: number[]): number {
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 }
 
-async function worstContrast(page: Page, selector: string) {
+async function worstContrast(page: Page, selector: string, band = ".p3__show") {
   const el = page.locator(selector).first();
   await el.scrollIntoViewIfNeeded();
   // The cage photo of the footer is lazy: wait until it is really painted.
   await expect
     .poll(() =>
-      page.evaluate(() => {
-        const luz = document.querySelector(".p3__show .jaula__luz");
+      page.evaluate((b) => {
+        const luz = document.querySelector(`${b} .jaula__luz`);
         return luz ? getComputedStyle(luz).backgroundImage : "none";
-      }),
+      }, band),
     )
     .not.toBe("none");
   await page.waitForLoadState("networkidle");
@@ -95,6 +95,21 @@ for (const width of [390, 1280]) {
     for (const selector of selectors) {
       if ((await page.locator(selector).count()) === 0) continue; // no card announced: no button
       const ratio = await worstContrast(page, selector);
+      expect(ratio, `${selector} a ${width} px: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(MIN);
+    }
+  });
+}
+
+// The 404 (s22, final/errores.html): its headline and lead sit straight on the
+// cage photo too (the error page is the same screen, but it cannot be forced
+// from a test; /offline has no photo at all).
+for (const width of [390, 1280]) {
+  test(`a ${width} px, el texto del 404 sobre la foto de la jaula llega a 4,5:1 medido en píxeles`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/una-ruta-que-no-existe-98765");
+    for (const selector of [".est .ph__h", ".est .ph__p"]) {
+      const ratio = await worstContrast(page, selector, ".est");
       expect(ratio, `${selector} a ${width} px: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(MIN);
     }
   });
