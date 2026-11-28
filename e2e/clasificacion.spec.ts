@@ -844,6 +844,34 @@ for (const motor of ["chromium", "webkit"] as const) {
       }
       await expect(izquierda, `${donde} de vuelta al principio, sin flecha izquierda`).toBeHidden();
       await expect(derecha, `${donde} de vuelta al principio, flecha derecha`).toBeVisible();
+
+      // Con el teclado: la flecha que se va con el foco encima no lo tira al
+      // <body> (WCAG 2.4.3). Lo pasa al último enlace de la fila (o al primero,
+      // de vuelta). Antes de la revisión de la Tanda 3 (28-nov) acababa en BODY.
+      const foco = () =>
+        pagina.evaluate((barra) => {
+          const el = document.activeElement;
+          if (!el || el === document.body) return "BODY";
+          if (!el.closest(barra)) return `fuera: ${el.tagName}`;
+          return el.getAttribute("aria-label") ?? el.textContent ?? el.tagName;
+        }, BARRA);
+      const enlaces = pagina.locator(`${BARRA} ul a`);
+      const ultimo = await enlaces.last().getAttribute("aria-label");
+      const primero = await enlaces.first().getAttribute("aria-label");
+      await derecha.focus();
+      for (let i = 0; i < 6 && (await derecha.isVisible()); i++) {
+        await pagina.keyboard.press("Enter");
+        await flechasAlDia();
+      }
+      await expect(derecha, `${donde} con el teclado, al final de la fila`).toBeHidden();
+      await expect.poll(foco, { message: `${donde} el foco, tras la última pulsación a la derecha` }).toBe(ultimo);
+      await izquierda.focus();
+      for (let i = 0; i < 6 && (await izquierda.isVisible()); i++) {
+        await pagina.keyboard.press("Enter");
+        await flechasAlDia();
+      }
+      await expect(izquierda, `${donde} con el teclado, de vuelta al principio`).toBeHidden();
+      await expect.poll(foco, { message: `${donde} el foco, tras la última pulsación a la izquierda` }).toBe(primero);
       await pagina.context().close();
     });
 

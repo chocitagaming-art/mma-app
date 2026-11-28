@@ -76,8 +76,15 @@
     text-transform: uppercase;
     color: var(--ink);
   }
-  .clasif .dv__h h3:focus {
+  /* The heading the jump bar focuses after a jump (tabIndex -1): no ring
+     after a click, the system's ring after a keyboard jump, so the visitor
+     sees where they landed. */
+  .clasif .dv__h h3:focus:not(:focus-visible) {
     outline: none;
+  }
+  .clasif .dv__h h3:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
   }
   .clasif .dv__h .lbl {
     white-space: nowrap;

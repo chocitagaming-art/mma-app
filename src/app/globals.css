@@ -829,6 +829,11 @@
   .ranking-jumpbar .jump__arr:hover {
     background: var(--air-plate);
   }
+  /* Inside the button, like the links' ring: outside it, its top fell under
+     the header (z-40 over the bar's z-30) and looked cut off. */
+  .ranking-jumpbar .jump__arr:focus-visible {
+    outline-offset: -2px;
+  }
   .ranking-jumpbar .jump__arr[hidden] {
     display: none;
   }

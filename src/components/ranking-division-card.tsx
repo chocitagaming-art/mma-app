@@ -5,7 +5,7 @@ import { FighterHeadshot } from "@/components/fighter-headshot";
 import { RankingListToggle } from "@/components/ranking-list-toggle";
 import { inferFighterGender } from "@/lib/fighter-silhouette";
 import { countryNameEs } from "@/lib/flags";
-import { formatRecord } from "@/lib/format";
+import { NEW_ENTRY, recordOf } from "@/lib/ranking-headlines";
 import { divisionJump } from "@/lib/ranking-jumps";
 import { cn } from "@/lib/utils";
 import type { DivisionRanking, RankingEntry } from "@/lib/types";
@@ -32,8 +32,6 @@ const CHAMPION_PHOTO_SIZES = "(max-width: 700px) 160px, 198px";
 
 // The rows a phone shows before «Ver del 6 al 15».
 export const PHONE_VISIBLE_ROWS = 5;
-
-const NEW_ENTRY = 900;
 
 // The cut-out COVERS its column, anchored to the bottom, instead of being
 // contained in a box wider than it: the ufc.com face is 1.6:1 with clear
@@ -101,12 +99,15 @@ function FighterName({ entry, className }: { entry: RankingEntry; className: str
   );
 }
 
-function record(entry: RankingEntry): string | null {
-  return entry.wins != null ? formatRecord(entry.wins, entry.losses ?? 0, entry.draws ?? 0) : null;
+// The division on a pound-for-pound row's gold plate: «Gallo», not the jump
+// bar's «Gallo (F)», which says twice what «Campeona» already says
+// (final/clasificacion.html: «Campeona · Gallo»).
+function plateDivision(belt: DivisionRanking): string {
+  return divisionJump(belt.division, belt.label).short.replace(/\s*\(F\)$/, "");
 }
 
 function ChampionBlock({ champion, division }: { champion: RankingEntry; division: string }) {
-  const championRecord = record(champion);
+  const championRecord = recordOf(champion);
   // «Campeona» in the women's divisions (owner, 30-oct-2026), with the rule of
   // the /fighters cards (champion-badge.tsx): the slug says «womens_».
   const female = inferFighterGender(champion.fighterName, division) === "female";
@@ -186,7 +187,7 @@ export function RankingDivisionCard({
       <ol className={cn("rks", p4p && "rks--p4p")} id={listId}>
         {ranked.map((entry, index) => {
           const rank = index + 1;
-          const entryRecord = record(entry);
+          const entryRecord = recordOf(entry);
           const belt = entry.fighterId != null ? champions?.get(entry.fighterId) : undefined;
           const country = countryNameEs(entry.nationality);
           return (
@@ -223,7 +224,7 @@ export function RankingDivisionCard({
                     <span className="plate plate--gold">
                       <BeltIcon />
                       {inferFighterGender(entry.fighterName, belt.division) === "female" ? "Campeona" : "Campeón"}
-                      <span className="plate__div"> · {divisionJump(belt.division, belt.label).short}</span>
+                      <span className="plate__div"> · {plateDivision(belt)}</span>
                     </span>
                   ) : p4p ? (
                     country

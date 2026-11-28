@@ -12,7 +12,7 @@ import type { DivisionRanking, RankingEntry } from "@/lib/types";
 export type RankingHeadline = { before: string; figure: string; after: string; lede: string | null };
 
 // rankChange: +N up, -N down, null/0 same, >= 900 new (lib/types.ts).
-const NEW_ENTRY = 900;
+export const NEW_ENTRY = 900;
 
 // «wélter», «paja femenino»: how a division reads inside a sentence.
 export function divisionInSentence(division: DivisionRanking): string {
@@ -20,7 +20,9 @@ export function divisionInSentence(division: DivisionRanking): string {
   return short.replace(/\s*\(F\)$/, " femenino").toLowerCase();
 }
 
-function recordOf(entry: RankingEntry): string | null {
+// «W-L-D», or null for a fighter without a record (shared with the cards,
+// ranking-division-card.tsx).
+export function recordOf(entry: RankingEntry): string | null {
   return entry.wins != null ? formatRecord(entry.wins, entry.losses ?? 0, entry.draws ?? 0) : null;
 }
 

@@ -27,11 +27,13 @@ const LABELS: [label: string, groupStart: boolean][] = [
   ["Gallo (F)", false],
 ];
 
+// <div>s, not ol > li: the e2e specs wait for `main ol > li` to know the real
+// lists are in, and the skeleton must not answer for them (loading.test.ts).
 function SkeletonList() {
   return (
-    <ol className="rks rks--p4p" aria-hidden="true">
+    <div className="rks rks--p4p" aria-hidden="true">
       {Array.from({ length: 5 }).map((_, i) => (
-        <li key={i} className="rk">
+        <div key={i} className="rk">
           <span className="rk__n num num-l">{i + 1}</span>
           <span className="sk sk-face" />
           <span className="rk__who">
@@ -40,9 +42,9 @@ function SkeletonList() {
           </span>
           <span className="sk sk--t sk-rec" />
           <span />
-        </li>
+        </div>
       ))}
-    </ol>
+    </div>
   );
 }
 

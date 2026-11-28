@@ -326,6 +326,8 @@ export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
   // barra de divisiones se desplaza»), only where there is more to scroll to.
   // With no JavaScript there are neither: the row is just clipped at the edge.
   const [more, setMore] = useState({ before: false, after: false });
+  const beforeRef = useRef<HTMLButtonElement>(null);
+  const afterRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const list = listRef.current;
     const first = list?.firstElementChild;
@@ -338,10 +340,17 @@ export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
           if (entry.target === first) list.toggleAttribute("data-more-before", hidden);
           if (entry.target === last) list.toggleAttribute("data-more-after", hidden);
         }
-        setMore((prev) => {
-          const next = { before: list.hasAttribute("data-more-before"), after: list.hasAttribute("data-more-after") };
-          return prev.before === next.before && prev.after === next.after ? prev : next;
-        });
+        const next = { before: list.hasAttribute("data-more-before"), after: list.hasAttribute("data-more-after") };
+        // An arrow about to go with the keyboard focus on it would drop that
+        // focus on <body> (WCAG 2.4.3; measured 28-nov, 390, Chromium): it
+        // passes first to the link at that end of the row, the one just
+        // brought into sight, so Tab carries on from where the visitor is.
+        const focused = document.activeElement;
+        const lastLink = last.querySelector<HTMLElement>("a");
+        const firstLink = first.querySelector<HTMLElement>("a");
+        if (!next.after && focused === afterRef.current) lastLink?.focus({ preventScroll: true });
+        if (!next.before && focused === beforeRef.current) firstLink?.focus({ preventScroll: true });
+        setMore((prev) => (prev.before === next.before && prev.after === next.after ? prev : next));
       },
       { root: list, threshold: [0, 0.98, 1] },
     );
@@ -385,6 +394,7 @@ export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
     <nav aria-label="Divisiones" className="air ranking-jumpbar">
       <div className="jump__in">
         <button
+          ref={beforeRef}
           type="button"
           className="jump__arr"
           aria-label="Ver las divisiones anteriores"
@@ -433,6 +443,7 @@ export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
           })}
         </ul>
         <button
+          ref={afterRef}
           type="button"
           className="jump__arr"
           aria-label="Ver más divisiones"

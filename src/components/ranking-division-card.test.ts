@@ -67,3 +67,35 @@ describe("RankingDivisionCard: la etiqueta del campeón", () => {
     expect(html).not.toMatch(/Campe(ón|ona)/);
   });
 });
+
+// Libra por libra: la placa dorada de una fila dice de qué división es
+// campeón. En la femenina, «Campeona · Gallo», como la maqueta
+// (final/clasificacion.html): el «(F)» de la barra de saltos sobraba al lado de
+// «Campeona» (revisión de la Tanda 3, 28-nov).
+describe("RankingDivisionCard: la placa de campeón en el libra por libra", () => {
+  function placa(division: string, nombre: string): string {
+    const reina = campeon({ fighterId: 7, fighterName: nombre });
+    const champions = new Map([[7, { division, label: "x", champion: reina, ranked: [] }]]);
+    const html = renderToStaticMarkup(
+      createElement(RankingDivisionCard, {
+        division: {
+          division: "womens_pound_for_pound",
+          label: "x",
+          champion: null,
+          ranked: [{ ...reina, isChampion: false, rankPosition: 1 }],
+        },
+        champions,
+      }),
+    );
+    const match = html.match(/<span class="plate plate--gold">(.*?)<\/span><\/span>/);
+    return (match?.[1] ?? "").replace(/<[^>]+>/g, "");
+  }
+
+  it("dice «Campeona · Gallo», sin «(F)», en una división femenina", () => {
+    expect(placa("womens_bantamweight", "Kayla Harrison")).toBe("Campeona · Gallo");
+  });
+
+  it("dice «Campeón · Wélter» en una masculina (control)", () => {
+    expect(placa("welterweight", "Islam Makhachev")).toBe("Campeón · Wélter");
+  });
+});
