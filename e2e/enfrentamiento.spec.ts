@@ -97,9 +97,9 @@ test("el cara a cara pinta las dos esquinas y sus medidas", async ({ page }) => 
   await expect(page.getByRole("combobox", { name: "Esquina roja" })).toHaveValue(ROJO.nombre);
   await expect(page.getByRole("combobox", { name: "Esquina azul" })).toHaveValue(AZUL.nombre);
 
-  // Las filas del cara a cara que construye buildTaleRows. Se comprueban donde
-  // de verdad se ven, que es lo que hace innecesario extraer esa función a un
-  // fichero aparte solo para poder probarla.
+  // Las filas de la tira del cara a cara (buildTapeRows de lib/tale-tape.ts,
+  // la MISMA que la de /fights desde la tanda 4 de s22; sus casos, en
+  // tale-tape.test.ts). Aquí se comprueba que de verdad se ven.
   for (const fila of ["Récord", "Altura", "Alcance"]) {
     await expect(page.getByText(fila, { exact: true })).toBeVisible();
   }

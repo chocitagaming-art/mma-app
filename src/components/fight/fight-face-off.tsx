@@ -1,0 +1,345 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+import { ArrowIcon } from "@/components/broadcast/arrow-icon";
+import { FaceOff, type FaceOffFighter } from "@/components/broadcast/face-off";
+import { Rotulo } from "@/components/broadcast/rotulo";
+import {
+  formatControlTime,
+  formatDate,
+  formatMethod,
+  formatRecord,
+  formatWeightClass,
+  isDecisionMethod,
+} from "@/lib/format";
+import { buildTapeRows } from "@/lib/tale-tape";
+import type { FightCompetitor, FightDetail } from "@/lib/types";
+import { parseYouTubeId, resolveFightVideoUrl } from "@/lib/video";
+
+// A FightDetail in the one face-off. Used by /fights/[id] (variant «pelea":
+// head with the page's h1, result / preview / cancelled panel) and by the
+// fighter page for the next bout (variant «ficha»: «Próxima velada» panel,
+// «Predecir esta pelea» and «Ver la velada»). Same corners, same tape.
+
+export function fightCompetitorToFaceOff(c: FightCompetitor, division: string | null): FaceOffFighter {
+  return {
+    id: c.id,
+    name: c.name,
+    nickname: c.nickname,
+    nationality: c.nationality,
+    record: formatRecord(c.wins, c.losses, c.draws),
+    headshotUrl: c.headshotUrl,
+    fullBodyUrl: c.fullBodyUrl ?? null,
+    standingBodyUrl: c.standingBodyUrl ?? null,
+    standingBodyUrlL: c.standingBodyUrlL ?? null,
+    standingBodyUrlR: c.standingBodyUrlR ?? null,
+    division,
+  };
+}
+
+export type FightState = "finished" | "upcoming" | "cancelled";
+
+/** Same rule as the page: no winner and no method = still to be fought. */
+export function fightState(fight: Pick<FightDetail, "status" | "winnerId" | "method">): FightState {
+  if (fight.status === "cancelled") return "cancelled";
+  return fight.winnerId == null && fight.method == null ? "upcoming" : "finished";
+}
+
+/** «9:58 en total» from the round it ended in and the clock (rounds of 5 min). */
+function totalTime(endRound: number | null, endTime: string | null): string | null {
+  if (endRound == null || !endTime) return null;
+  const m = /^(\d+):(\d{2})$/.exec(endTime.trim());
+  if (!m) return null;
+  return formatControlTime((endRound - 1) * 300 + Number(m[1]) * 60 + Number(m[2]));
+}
+
+function weightPlate(fight: FightDetail): ReactNode {
+  return fight.weightClass ? <span className="plate plate--line">{formatWeightClass(fight.weightClass)}</span> : null;
+}
+
+function ResultPanel({ fight }: { fight: FightDetail }) {
+  // Went to the cards and nobody won: a draw, and it has to be said (59 fights).
+  const esEmpate = fight.winnerId == null && isDecisionMethod(fight.method);
+  const total = totalTime(fight.endRound, fight.endTime);
+  return (
+    <div className="fin">
+      <div className="fin__m">
+        <span className="plate plate--tally">Final</span>
+        {weightPlate(fight)}
+      </div>
+      {fight.endTime ? <span className="num num-xl fin__t">{fight.endTime}</span> : null}
+      <p className="fin__r">
+        {esEmpate ? "Empate" : fight.method ? formatMethod(fight.method) : "Resultado no disponible"}{" "}
+        <span>· Asalto {fight.endRound ?? "—"}</span>
+      </p>
+      {/* In a draw the method goes second: first WHAT happened, then HOW. */}
+      {esEmpate && fight.method ? <p className="fin__p">{formatMethod(fight.method)}</p> : null}
+      <dl className="fin__dl">
+        <div>
+          <dt>Árbitro</dt>
+          <dd>{fight.referee ?? "—"}</dd>
+        </div>
+        <div>
+          <dt>Combate</dt>
+          <dd>{total ? `${total} en total` : "—"}</dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
+
+function PreviewPanel({ fight }: { fight: FightDetail }) {
+  return (
+    <div className="fin">
+      <div className="fin__m">
+        <span className="plate plate--dim">Previa</span>
+        {weightPlate(fight)}
+      </div>
+      <p className="fin__r fin__t">{formatDate(fight.eventDate)}</p>
+      <p className="fin__p">
+        {fight.scheduledRounds ? (
+          <>
+            Combate a <b>{fight.scheduledRounds} asaltos</b>.{" "}
+          </>
+        ) : null}
+        {fight.red.id == null || fight.blue.id == null ? "Rivales por confirmar." : "Aún no se ha disputado."}
+      </p>
+    </div>
+  );
+}
+
+function CancelledPanel({ fight }: { fight: FightDetail }) {
+  return (
+    <div className="fin">
+      <div className="fin__m">
+        <span className="plate plate--dim">Cancelado</span>
+        {weightPlate(fight)}
+      </div>
+      <p className="fin__r fin__t">No llegó a disputarse</p>
+      <p className="fin__p">Sin resultado no hay vídeo, película ni asalto a asalto. El cara a cara y el radar se quedan.</p>
+    </div>
+  );
+}
+
+function winnerCorner(fight: FightDetail): "red" | "blue" | null {
+  if (fight.winnerId == null) return null;
+  if (fight.winnerId === fight.red.id) return "red";
+  if (fight.winnerId === fight.blue.id) return "blue";
+  return null;
+}
+
+/** /fights/[id]: the result and the face-off in one block, with the page's h1. */
+export function FightPageFaceOff({ fight }: { fight: FightDetail }) {
+  const state = fightState(fight);
+  const red = fightCompetitorToFaceOff(fight.red, fight.weightClass);
+  const blue = fightCompetitorToFaceOff(fight.blue, fight.weightClass);
+  const canCompare = fight.red.id != null && fight.blue.id != null;
+  // Official YouTube video → it is embedded under the face-off; otherwise the
+  // button searches for it (functions 6.9 and 6.10).
+  const embedded = state === "finished" && parseYouTubeId(fight.videoUrl) != null;
+  const sub =
+    state === "cancelled"
+      ? "Este combate fue cancelado y no llegó a disputarse."
+      : state === "upcoming"
+        ? "Cara a cara y comparativa de ambos luchadores antes del combate."
+        : "Resultado oficial y comparación lado a lado de las estadísticas registradas.";
+
+  const head = (
+    <div className="dh">
+      {/* The useful parent of a fight is ITS card, not the events list (6.1). */}
+      {/* «Volver a …» as its accessible name (BackLink, WCAG 2.5.3: it contains
+          the visible label), so it is not one more link called «Cartelera». */}
+      <Link
+        className="back"
+        href={fight.eventId != null ? `/eventos/${fight.eventId}` : "/eventos"}
+        aria-label={`Volver a ${fight.eventId != null ? "Cartelera" : "Eventos"}`}
+      >
+        <ArrowIcon />
+        {fight.eventId != null ? "Cartelera" : "Eventos"}
+      </Link>
+      <Rotulo
+        as="p"
+        major={state === "finished"}
+        title={state === "finished" ? "Resultado" : state === "upcoming" ? "Previa" : "Cancelado"}
+        meta={
+          <>
+            <b>{fight.eventName ?? "Evento desconocido"}</b> · {formatDate(fight.eventDate)}
+            {fight.location ? ` · ${fight.location}` : ""}
+          </>
+        }
+      />
+      <h1 className="dh__h" id="h1">
+        {fight.red.name} vs {fight.blue.name}
+      </h1>
+      <p className="dh__sub">{sub}</p>
+    </div>
+  );
+
+  const actions =
+    state === "finished" ? (
+      <>
+        <p>
+          {embedded ? (
+            <>
+              El <b>vídeo oficial</b> del combate está justo debajo.
+            </>
+          ) : fight.videoUrl ? (
+            <>
+              Hay <b>vídeo del combate</b> enlazado: se abre en YouTube.
+            </>
+          ) : (
+            <>
+              Aún no hay <b>vídeo oficial enlazado</b> de este combate: el botón lo busca en YouTube.
+            </>
+          )}
+        </p>
+        <div>
+          {!embedded ? (
+            <a
+              className="btn btn--go"
+              href={resolveFightVideoUrl(fight.videoUrl, fight.red.name, fight.blue.name, fight.eventName ?? undefined)}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Ver el combate ${fight.red.name} vs ${fight.blue.name}`}
+            >
+              {fight.videoUrl ? "Ver combate" : "Buscar el combate en YouTube"}
+              <ArrowIcon />
+            </a>
+          ) : null}
+          {canCompare ? (
+            <Link className="btn btn--line" href={`/enfrentamiento?red=${fight.red.id}&blue=${fight.blue.id}`}>
+              Compararlos
+              <ArrowIcon />
+            </Link>
+          ) : null}
+        </div>
+      </>
+    ) : null;
+
+  return (
+    <FaceOff
+      variant="pelea"
+      red={red}
+      blue={blue}
+      winner={state === "finished" ? winnerCorner(fight) : null}
+      head={head}
+      panel={
+        state === "finished" ? (
+          <ResultPanel fight={fight} />
+        ) : state === "upcoming" ? (
+          <PreviewPanel fight={fight} />
+        ) : (
+          <CancelledPanel fight={fight} />
+        )
+      }
+      tape={buildTapeRows(fight.red, fight.blue, { lastFight: true })}
+      actions={actions}
+      labelledBy="h1"
+    />
+  );
+}
+
+/** Fighter page: the next bout as the face-off (function 3.38). */
+export function NextBoutFaceOff({
+  fight,
+  count,
+}: {
+  fight: FightDetail;
+  /** Bouts announced in total (the rest are listed under it). */
+  count: number;
+}) {
+  const red = fightCompetitorToFaceOff(fight.red, fight.weightClass);
+  const blue = fightCompetitorToFaceOff(fight.blue, fight.weightClass);
+  const canPredict = fight.red.id != null && fight.blue.id != null;
+  return (
+    <FaceOff
+      variant="ficha"
+      id="proximo"
+      labelledBy="px-t"
+      red={red}
+      blue={blue}
+      head={
+        <Rotulo
+          id="px-t"
+          title="Próximos combates"
+          meta={
+            <>
+              <b>
+                {count} {count === 1 ? "anunciado" : "anunciados"}
+              </b>{" "}
+              · según el calendario actual
+            </>
+          }
+        />
+      }
+      panel={
+        <>
+          <Rotulo
+            as="h3"
+            major
+            title="Próxima velada"
+            meta={
+              <>
+                <b>{formatDate(fight.eventDate)}</b>
+                {fight.location ? ` · ${fight.location}` : ""}
+              </>
+            }
+          />
+          <div className="fin">
+            <div className="fin__m">
+              <span className="plate plate--dim">Previa</span>
+              {weightPlate(fight)}
+            </div>
+            <p className="fin__p">
+              {fight.eventId != null ? (
+                <Link href={`/eventos/${fight.eventId}`}>{fight.eventName ?? "Evento por confirmar"}</Link>
+              ) : (
+                (fight.eventName ?? "Evento por confirmar")
+              )}
+              {fight.scheduledRounds ? (
+                <>
+                  {" "}
+                  · <b>{fight.scheduledRounds} asaltos</b>
+                </>
+              ) : null}
+            </p>
+          </div>
+        </>
+      }
+      tape={buildTapeRows(fight.red, fight.blue, { lastFight: true })}
+      actions={
+        <>
+          <p>
+            {canPredict ? (
+              <>
+                El modelo lo estima con <b>sus historiales en la UFC</b>: es una estimación, no una certeza.
+              </>
+            ) : (
+              <>
+                El rival aún está <b>por confirmar</b>.
+              </>
+            )}
+          </p>
+          <div>
+            {canPredict ? (
+              <Link className="btn btn--go" href={`/enfrentamiento?red=${fight.red.id}&blue=${fight.blue.id}`}>
+                Predecir esta pelea
+                <ArrowIcon />
+              </Link>
+            ) : null}
+            <Link className="btn btn--line" href={`/fights/${fight.id}`}>
+              Ver la previa
+              <ArrowIcon />
+            </Link>
+            {fight.eventId != null ? (
+              <Link className="btn btn--line" href={`/eventos/${fight.eventId}`}>
+                Ver la velada
+                <ArrowIcon />
+              </Link>
+            ) : null}
+          </div>
+        </>
+      }
+    />
+  );
+}

@@ -14,8 +14,10 @@ import { esperarHidratacion, fakeYouTubeEmbeds } from "./helpers";
 //
 // Dónde hay dos fotos enfrentadas (data-face-off):
 //   · home-hero  la portada (up-next-hero.tsx)
-//   · fight      /fights/[id] (tale-of-the-tape.tsx)
-//   · matchup    /enfrentamiento (matchup-client.tsx + corner-cards.tsx)
+//   · fight      /fights/[id]           ┐ since s22 (tanda 4) the SAME
+//   · matchup    /enfrentamiento        │ component, broadcast/face-off.tsx
+//   · ficha      /fighters/[id], next   ┘ (before: tale-of-the-tape.tsx and
+//                bout                     corner-cards.tsx; the ficha had none)
 //   · y las filas de cartelera (event-bout-row.tsx, data-bout-corner).
 //
 // 🪤 SE MIDE LO QUE SE VE, NO LA CAJA. La caja de la foto mide lo mismo en las
@@ -708,6 +710,20 @@ for (const motor of ["chromium", "webkit"] as const) {
         await medirCasoFijo(pagina, "matchup", caso, motor);
       });
     }
+
+    // s22 (tanda 4): the fighter page now draws its next bout with the same
+    // face-off. Adesanya's next bout (5-dic, Magomedov) until it is fought;
+    // after that the case skips saying so.
+    test("ficha /fighters/7090: el próximo combate (Adesanya contra Magomedov)", async ({ pagina }) => {
+      await pagina.goto("/fighters/7090");
+      await expect(pagina.locator("h1")).toBeVisible();
+      test.skip(
+        (await pagina.locator('[data-face-off="ficha"]').count()) === 0,
+        "Adesanya ya no tiene combate anunciado: la ficha no pinta cara a cara",
+      );
+      await esperarFotos(pagina, "ficha");
+      await recorrerTamanos(pagina, "ficha", `[${motor}] /fighters/7090`);
+    });
 
     // ── Filas de cartelera: los dos headshots de cada fila a la misma altura.
     // Desde el 30-oct la ficha pinta la fila grande (ROW_LAYOUTS.large): por

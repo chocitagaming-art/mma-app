@@ -12,7 +12,7 @@ import { VsGlove } from "@/components/vs-glove";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { formatDate, formatMethod, formatWeightClass } from "@/lib/format";
+import { formatDate, formatMethod, formatRecord, formatWeightClass } from "@/lib/format";
 import {
   classifyDirectMatchup,
   describeMatchupTies,
@@ -26,9 +26,29 @@ import type {
   FighterSearchResult,
 } from "@/lib/types";
 
-import { CornerBlock } from "@/components/matchup/corner-cards";
+import { FaceOff, type FaceOffFighter } from "@/components/broadcast/face-off";
+import { MirrorTable } from "@/components/broadcast/mirror-table";
+import { Rotulo } from "@/components/broadcast/rotulo";
 import { PredictionSection } from "@/components/matchup/prediction-section";
-import { buildTaleRows, TaleStatRow } from "@/components/matchup/tale-of-tape";
+import { buildAverageRows, buildTapeRows } from "@/lib/tale-tape";
+import type { FighterComparisonProfile } from "@/lib/types";
+
+// A corner of /enfrentamiento in the one face-off (broadcast/face-off.tsx).
+function profileToFaceOff(f: FighterComparisonProfile): FaceOffFighter {
+  return {
+    id: f.id,
+    name: f.name,
+    nickname: f.nickname,
+    nationality: f.nationality,
+    record: formatRecord(f.wins, f.losses, f.draws),
+    headshotUrl: f.headshotUrl,
+    fullBodyUrl: f.fullBodyUrl ?? null,
+    standingBodyUrl: f.standingBodyUrl ?? null,
+    standingBodyUrlL: f.standingBodyUrlL ?? null,
+    standingBodyUrlR: f.standingBodyUrlR ?? null,
+    division: f.latestWeightClass,
+  };
+}
 
 type MatchupClientProps = {
   initialRedFighter: FighterSearchResult | null;
@@ -101,8 +121,17 @@ export function MatchupClient({
       ? comparison
       : null;
 
-  const taleRows = useMemo(
-    () => (detail ? buildTaleRows(detail.fighterA, detail.fighterB) : []),
+  // The one tale of the tape (lib/tale-tape.ts), the same rows as the fight
+  // page minus «Última pelea»; the averages per fight go under it, mirrored.
+  const tapeRows = useMemo(
+    () => (detail ? buildTapeRows(detail.fighterA, detail.fighterB) : []),
+    [detail],
+  );
+  const averageRows = useMemo(
+    () =>
+      detail
+        ? buildAverageRows(detail.fighterA.aggregateStats, detail.fighterB.aggregateStats)
+        : [],
     [detail],
   );
 
@@ -258,49 +287,89 @@ export function MatchupClient({
               </span>
             </div>
           ) : null}
-          {/* Tale of the tape — shown instantly once both corners are set.
-              Grid 3 columnas estilo bout view (ver tale-of-the-tape.tsx):
-              cuerpos enteros enfrentados con la comparativa en medio (desktop)
-              o a ancho completo debajo (móvil). */}
-          <section className="overflow-hidden rounded-lg border border-border bg-card">
-            <div className="relative p-6 sm:p-8">
-              <span className="absolute inset-y-0 left-0 hidden w-1 bg-corner-red sm:block" />
-              <span className="absolute inset-y-0 right-0 hidden w-1 bg-corner-blue sm:block" />
-              <div
-                data-face-off="matchup"
-                className="relative grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-[minmax(0,1fr)_minmax(250px,330px)_minmax(0,1fr)] md:items-start md:gap-x-6 lg:gap-x-8"
-              >
-                {/* VS entre las dos fotos, solo móvil (en desktop separa la
-                    columna central). */}
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute left-1/2 top-32 z-10 -translate-x-1/2 md:hidden"
-                >
-                  <VsGlove size={40} className="size-10" />
-                </span>
-                <CornerBlock
-                  corner="red"
-                  fighter={detail.fighterA}
-                  preference={bodyPreference}
-                  className="order-1"
-                />
-                <div className="order-3 col-span-2 md:order-2 md:col-span-1 md:self-center">
-                  <p className="mb-4 text-center font-mono text-xs font-semibold uppercase tracking-[0.2em] text-primary">
-                    Comparativa · promedios por pelea
-                  </p>
-                  <div>
-                    {taleRows.map((row) => (
-                      <TaleStatRow key={row.label} row={row} />
-                    ))}
-                  </div>
+          {/* The one face-off (s22, tanda 4): shown instantly once both
+              corners are set, with the same corners and tape as the fight
+              page. The centre panel tells their history in the cage. */}
+          <FaceOff
+            variant="enfrentamiento"
+            id="cara"
+            labelledBy="cara-t"
+            red={profileToFaceOff(detail.fighterA)}
+            blue={profileToFaceOff(detail.fighterB)}
+            preference={bodyPreference}
+            head={
+              <Rotulo
+                id="cara-t"
+                title="Cara a cara"
+                meta={
+                  hypothetical ? (
+                    <>
+                      <b>{formatWeightClass(detail.fighterA.latestWeightClass ?? "")}</b> contra{" "}
+                      <b>{formatWeightClass(detail.fighterB.latestWeightClass ?? "")}</b>
+                    </>
+                  ) : (
+                    <>
+                      <b>{formatWeightClass(detail.fighterA.latestWeightClass || "Open Weight")}</b> · los dos en
+                      la misma división
+                    </>
+                  )
+                }
+              />
+            }
+            panel={
+              <div className="fin">
+                <div className="fin__m">
+                  <span className="plate plate--dim">Historial directo</span>
                 </div>
-                <CornerBlock
-                  corner="blue"
-                  fighter={detail.fighterB}
-                  preference={bodyPreference}
-                  className="order-2 md:order-3"
-                />
+                {directHistory.completed.length > 0 && matchupSummary ? (
+                  <>
+                    <p className="num num-l fin__t">
+                      {matchupSummary.redWins}–{matchupSummary.blueWins}
+                    </p>
+                    <p className="fin__p">
+                      {directHistory.completed.length === 1
+                        ? "Se han cruzado una vez"
+                        : `Se han cruzado ${directHistory.completed.length} veces`}{" "}
+                      · {describeMatchupTies(matchupSummary)}
+                    </p>
+                  </>
+                ) : (
+                  <p className="fin__r fin__t">Nunca se han cruzado en la jaula</p>
+                )}
+                {directHistory.scheduled[0] ? (
+                  <p className="fin__p">
+                    <b>Combate programado</b> · {formatDate(directHistory.scheduled[0].eventDate)} ·{" "}
+                    <Link href={`/fights/${directHistory.scheduled[0].fightId}`}>Ver la previa</Link>
+                  </p>
+                ) : null}
               </div>
+            }
+            tape={tapeRows}
+          />
+
+          {/* Averages per UFC fight with stats, mirrored (7.6). */}
+          <section className="band band--2" id="comparativa" aria-labelledby="cp-t">
+            <div className="wrap">
+              <Rotulo
+                id="cp-t"
+                title="Comparativa"
+                meta={
+                  <>
+                    <b>Promedios por pelea</b> · en la UFC
+                  </>
+                }
+              />
+              <MirrorTable
+                rows={averageRows}
+                redName={detail.fighterA.name}
+                blueName={detail.fighterB.name}
+                column="Por pelea"
+                label={`Promedios por pelea: ${detail.fighterA.name} a la izquierda, ${detail.fighterB.name} a la derecha`}
+              />
+              <p className="mir__cap">
+                <span>La barra más llena y la cifra en tinta marcan quién va por delante en cada dato.</span>
+                <span>Peleas UFC con estadísticas.</span>
+              </p>
             </div>
           </section>
 

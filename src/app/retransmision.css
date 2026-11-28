@@ -1055,4 +1055,107 @@ textarea.inp{min-height:216px;resize:vertical}
   .sk::after,[data-slot="skeleton"]::after{animation:none!important;opacity:0!important}
   .sk,[data-slot="skeleton"]{animation:none!important}
 }
+
+/* ---------- 20. ONE FACE-OFF: ficha · pelea · enfrentamiento (tanda 4, «cara-a-cara-unico») ----------
+   broadcast/face-off.tsx. The §11 stage (.cara + jaula de frente + halos) with, per corner, a
+   column (.cara__c) holding the photo (.cara__ph, FighterFullBody; NOT §11 .cara__f, whose img rules would size the headshot fallback) and its lower third (.l3).
+   Both photo boxes always measure the same height, so the two heads start level
+   (e2e/careo-fotos.spec.ts). Centre: VS glove + the variant's panel. Foot: the ONE tale of the tape
+   (.ctape) and the actions. Under it, figures that compare go in mirrored rows (.mir). */
+.cara__head{padding-top:var(--s5)}
+.cara__head .rotulo{margin:var(--s2) 0 var(--s3)}
+.cara__head .titular{margin:0}
+.cara__head .dh__h,.cara__head .titular{max-width:30ch}
+.cara__grid--io{grid-template-columns:minmax(0,1fr) minmax(280px,400px) minmax(0,1fr);gap:0 var(--s4);min-height:0;margin-top:var(--s4)}
+.cara__c{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-width:0}
+.cara__c .cara__ph{height:540px;width:100%}
+.cara--res .cara__c .cara__ph{height:470px}
+.cara__c .cara__ph>img{-webkit-mask-image:linear-gradient(180deg,#000 64%,transparent 97%);mask-image:linear-gradient(180deg,#000 64%,transparent 97%)}
+.cara__c .l3{bottom:var(--s6);max-width:100%}
+.cara__c--r .l3{left:0}.cara__c--b .l3{right:0;left:auto}
+.cara__c .l3__name{white-space:normal;text-wrap:balance;overflow-wrap:anywhere;font-size:clamp(1.6rem,2.6vw,2.7rem)}
+.cara__c .l3__name a{display:inline-flex;align-items:center;min-height:32px;color:inherit;text-decoration:none}
+.cara__c .l3__name a:hover{text-decoration:underline;text-underline-offset:.12em}
+.cara__c .l3__sub small{display:block;margin-top:3px;font-size:.78rem;color:var(--air-ink-3)}
+.cara__c .l3__nk{display:inline}
+.cara__mid .vs{margin:0 auto var(--s3);width:58px;height:58px}
+/* the winner's seal: ink, never red (under the blue corner a red «Gana» read as the red corner winning) */
+.plate--win{background:var(--air-ink);color:var(--air-bg)}
+.l3--lose .l3__name{background:var(--air-plate-2);color:var(--air-ink-2)}
+.cara__ph--lose>img,.cara__ph--lose [data-testid="face-off-photo"]{opacity:.5;filter:saturate(.25)}
+/* Solid surfaces under the text that sits over the cage photo: the panel and the foot (the velo
+   already darkens the foot to 92 %, so the seam does not show). A contrast checker cannot compose
+   a photo; on a solid colour it measures (e2e/accesibilidad.spec.ts, «degradados sin resolver»). */
+.cara__grid--io .panel{background:#0c0c0f}
+.cara__base{background:var(--air-bg)}
+.cara__foot{padding-top:var(--s5);padding-bottom:var(--s7);background:var(--air-bg)}
+.cara__acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s4) var(--s5);margin-top:var(--s5)}
+.cara__acts p{margin:0;max-width:52ch;font-size:.92rem;color:var(--ink-2)}
+.cara__acts p b{color:var(--ink)}
+.cara__acts div{display:flex;flex-wrap:wrap;gap:var(--s4) var(--s5)}
+/* centre panel: result (.fin), preview, cancelled, history */
+.fin{text-align:center}
+.fin__m{display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
+.fin__t{display:block;margin:var(--s3) 0 6px}
+.fin__r{margin:0;font:800 1.25rem/1.1 var(--f-display);font-stretch:80%;text-transform:uppercase}
+.fin__r span{color:var(--air-ink-3);font-weight:700}
+.fin__p{margin:var(--s3) 0 0;font-size:.9rem;line-height:1.45;color:var(--air-ink-2)}
+.fin__p b{color:var(--air-ink)}
+.fin__p a{color:var(--air-ink);text-underline-offset:.2em;display:inline-flex;align-items:center;min-height:32px}
+.fin__dl{display:grid;grid-template-columns:1fr 1fr;margin:var(--s4) 0 0;padding-top:var(--s3);border-top:1px solid var(--air-rule);text-align:left}
+.fin__dl div+div{padding-left:var(--s3);border-left:1px solid var(--air-rule)}
+.fin__dl dt{font:600 var(--t-xs)/1.2 var(--f-display);font-stretch:118%;letter-spacing:.07em;text-transform:uppercase;color:var(--air-ink-3)}
+.fin__dl dd{margin:5px 0 0;font:700 1.02rem/1.15 var(--f-display);font-stretch:88%}
+.panel .rotulo--major{margin-bottom:var(--s3)}
+.panel .rotulo--major .rotulo__t{font-size:clamp(1.3rem,1.9vw,1.75rem)}
+/* the tape: words (guardia, última pelea) a size smaller so they fit; the last fight keeps its colour */
+.ctape__c .v.txt{font:600 .95rem/1.15 var(--f-text);white-space:normal;overflow-wrap:break-word}
+.ctape__c .v[data-tone="win"]{color:#4ade80}
+.ctape__c .v[data-tone="loss"]{color:var(--tally-hot)}
+.ctape__c .v[data-tone="nc"]{color:#f0a868}
+.ctape__c .v[data-tone="draw"]{color:var(--ink-2)}
+@media (min-width:1101px){
+  /* up to seven rows in one line (the mock-ups); eight or nine go in two even lines (--cols, set by TaleTape) */
+  .ctape--fit{grid-template-columns:repeat(var(--cols,7),minmax(0,1fr));overflow:hidden}
+  .ctape--fit .ctape__c,.ctape--fit .ctape__c:first-child{margin:-1px 0 0 -1px;border-left:1px solid var(--rule);border-top:1px solid var(--rule)}
+}
+@media (max-width:900px){
+  /* photos on top and level: the lower thirds go under them and may differ in height */
+  .cara__grid--io{grid-template-columns:1fr 1fr;gap:0 var(--s3);align-items:start}
+  .cara__grid--io .cara__c{justify-content:flex-start}
+  .cara__c .cara__ph,.cara--res .cara__c .cara__ph{height:300px}
+  .cara__c .l3{position:static;margin-top:-44px;max-width:100%}
+  .cara__c--b .l3{align-items:flex-end}
+  .cara__c .l3__name{font-size:1.25rem}
+  .cara__c .l3 .plate{font-size:.7rem}
+  .cara__grid--io .cara__mid{order:3;grid-column:1/-1;padding:var(--s5) 0 0}
+  .cara__acts div{width:100%}.cara__acts .btn{flex:1 1 240px}
+}
+@media (max-width:480px){.cara__c .cara__ph,.cara--res .cara__c .cara__ph{height:240px}.cara__c .l3__sub{font-size:.72rem}}
+
+/* mirrored rows: one bar per corner, red left and blue right; who takes the figure, full bar + ink */
+.mir{border-top:2px solid var(--ink)}
+.mir__h{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:var(--s3);padding:var(--s3) 0;border-bottom:1px solid var(--rule)}
+.mir__h span{display:flex;align-items:center;gap:8px;min-width:0;font:800 1.15rem/1 var(--f-display);font-stretch:78%;text-transform:uppercase;overflow-wrap:anywhere}
+.mir__h .l::before,.mir__h .r::after{content:"";width:10px;height:10px;flex:none;transform:skewX(-12deg)}
+.mir__h .l::before{background:var(--tally-fill)}
+.mir__h .r{grid-column:3;justify-content:flex-end;text-align:right}.mir__h .r::after{background:var(--blue-fill)}
+.mir__h .c{font:600 var(--t-xs)/1 var(--f-display);font-stretch:118%;letter-spacing:.07em;color:var(--ink-3)}
+.mir__r{display:grid;grid-template-columns:minmax(0,1fr) 5.6rem 9.5rem 5.6rem minmax(0,1fr);align-items:center;gap:var(--s3);padding:13px 0;border-bottom:1px solid var(--rule)}
+.mir__bar{position:relative;height:12px;background:var(--plate-2)}
+.mir__bar i{position:absolute;top:0;bottom:0;width:calc(var(--w) * 100%)}
+.mir__bar.l i{right:0;background:var(--tally-fill);transform-origin:right}
+.mir__bar.r i{left:0;background:var(--blue-fill);transform-origin:left}
+.mir__bar:not(.adv) i{opacity:.5}
+.mir__v{display:flex;flex-direction:column;gap:5px;font:700 var(--n-m)/1 var(--f-display);font-stretch:118%;color:var(--ink-2);white-space:nowrap}
+.mir__v.l{align-items:flex-end;text-align:right}.mir__v.r{align-items:flex-start}
+.mir__v.adv{color:var(--ink);font-weight:800}
+.mir__v small{font:500 .78rem/1 var(--f-text);color:var(--ink-3)}
+.mir__k{text-align:center;font:600 var(--t-xs)/1.25 var(--f-display);font-stretch:118%;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2)}
+.mir__cap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--s2) var(--s4);margin:var(--s3) 0 0;font-size:.84rem;color:var(--ink-3)}
+.mir__note{margin:var(--s3) 0 0;font-size:.88rem;color:var(--ink-2)}
+@media (max-width:640px){
+  .mir__r{grid-template-columns:minmax(0,1fr) 3.9rem 6.2rem 3.9rem minmax(0,1fr);gap:8px}
+  .mir__v{font-size:1.1rem}
+}
 }

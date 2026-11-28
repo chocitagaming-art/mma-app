@@ -1,0 +1,215 @@
+import Link from "next/link";
+import type { CSSProperties, ReactNode } from "react";
+
+import { FighterFullBody } from "@/components/fighter/fighter-full-body";
+import { VsGlove } from "@/components/vs-glove";
+import type { BodyPhotoPreference } from "@/lib/fighter-photo";
+import { countryNameEs } from "@/lib/flags";
+import type { TapeRow } from "@/lib/tale-tape";
+
+// THE face-off (s22, tanda 4 «cara-a-cara-unico»): one component for the
+// fighter page (next bout), the fight page and /enfrentamiento. It replaces
+// tale-of-the-tape.tsx and the CornerBlock + matchup/tale-of-tape.tsx pair,
+// which drew the same thing twice with different rows. retransmision.css §11
+// (stage) and §20 (this layout). The variant only changes what goes in the
+// head, the centre panel and the foot: the stage, the corners and the tape are
+// the same everywhere.
+//
+// `data-face-off` keeps the names e2e/careo-fotos.spec.ts already measured:
+// "fight" (pelea), "matchup" (enfrentamiento) and now "ficha".
+
+export type FaceOffVariant = "ficha" | "pelea" | "enfrentamiento";
+
+export type FaceOffFighter = {
+  id: number | null;
+  name: string;
+  nickname?: string | null;
+  nationality?: string | null;
+  record: string;
+  /** Small line under the record («récord antes de la velada»). */
+  recordNote?: string;
+  /** «#9» or «C», after «Esquina roja» in the plate. */
+  rank?: string | null;
+  headshotUrl: string | null;
+  fullBodyUrl?: string | null;
+  standingBodyUrl?: string | null;
+  standingBodyUrlL?: string | null;
+  standingBodyUrlR?: string | null;
+  /** Division for the gendered silhouette fallback. */
+  division?: string | null;
+};
+
+const DATA_FACE_OFF: Record<FaceOffVariant, string> = {
+  ficha: "ficha",
+  pelea: "fight",
+  enfrentamiento: "matchup",
+};
+
+function lastName(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return parts.length > 1 ? parts.slice(1).join(" ") : name;
+}
+
+function Corner({
+  corner,
+  fighter,
+  outcome,
+  preference,
+}: {
+  corner: "red" | "blue";
+  fighter: FaceOffFighter;
+  outcome: "win" | "lose" | null;
+  preference: BodyPhotoPreference;
+}) {
+  const isRed = corner === "red";
+  // Only a real record links (an upcoming bout can have a TBD rival).
+  const href = fighter.id != null ? `/fighters/${fighter.id}` : null;
+  const country = countryNameEs(fighter.nationality ?? null);
+  const nick = fighter.nickname ? `«${fighter.nickname}» · ` : "";
+  const photo = (
+    <FighterFullBody
+      name={fighter.name}
+      fullBodyUrl={fighter.fullBodyUrl ?? null}
+      standingBodyUrl={fighter.standingBodyUrl ?? null}
+      standingBodyUrlL={fighter.standingBodyUrlL ?? null}
+      standingBodyUrlR={fighter.standingBodyUrlR ?? null}
+      headshotUrl={fighter.headshotUrl}
+      division={fighter.division ?? null}
+      // F1: each corner picks its directional photo so the two face each other.
+      corner={corner}
+      preference={preference}
+      // Fixed height per breakpoint (§20): CLS 0 and the two heads level.
+      className={[
+        "cara__ph",
+        // Towards the centre on the wide stage; centred in its half below 901 px.
+        isRed ? "min-[901px]:justify-end" : "min-[901px]:justify-start",
+        outcome === "lose" ? "cara__ph--lose" : null,
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    />
+  );
+
+  return (
+    <div data-face-off-corner={corner} className={isRed ? "cara__c cara__c--r" : "cara__c cara__c--b"}>
+      {href ? (
+        // The photo repeats the name's link: out of the tab order and hidden
+        // from screen readers, so the corner is ONE stop with ONE name.
+        <Link href={href} tabIndex={-1} aria-hidden="true">
+          {photo}
+        </Link>
+      ) : (
+        photo
+      )}
+      <div className={["l3", isRed ? "l3--r" : "l3--b", outcome === "lose" ? "l3--lose" : null].filter(Boolean).join(" ")}>
+        <span className={isRed ? "plate plate--tally" : "plate plate--blue"}>
+          Esquina {isRed ? "roja" : "azul"}
+          {fighter.rank ? <span className="l3__rk"> · {fighter.rank}</span> : null}
+        </span>
+        {outcome === "win" ? (
+          <span className="plate plate--win">
+            <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
+            Gana {lastName(fighter.name)}
+          </span>
+        ) : null}
+        <p className="l3__name">{href ? <Link href={href}>{fighter.name}</Link> : fighter.name}</p>
+        <p className="l3__sub">
+          <span className="l3__nk">
+            {nick}
+            {country ?? "País desconocido"} ·{" "}
+          </span>
+          <b>{fighter.record}</b>
+          {fighter.recordNote ? <small>{fighter.recordNote}</small> : null}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** The one «tale of the tape»: red square = left fighter, blue square = right. */
+export function TaleTape({ rows, label }: { rows: TapeRow[]; label: string }) {
+  // Up to 7 cells in one line, as drawn; 8-9 (the fight's tape) in two even
+  // lines, so no cell gets too narrow for its two values (§20).
+  const cols = rows.length <= 7 ? rows.length : Math.ceil(rows.length / 2);
+  return (
+    <div className="ctape ctape--fit" role="group" aria-label={label} style={{ "--cols": cols } as CSSProperties}>
+      {rows.map((row) => (
+        <div className="ctape__c" key={row.key}>
+          <span className="k lbl">{row.label}</span>
+          <span
+            className={["v l", row.adv === "red" ? "adv" : null, row.text ? "txt" : null].filter(Boolean).join(" ")}
+            data-tone={row.redTone ?? undefined}
+          >
+            {row.red}
+          </span>
+          <span
+            className={["v r", row.adv === "blue" ? "adv" : null, row.text ? "txt" : null].filter(Boolean).join(" ")}
+            data-tone={row.blueTone ?? undefined}
+          >
+            {row.blue}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function FaceOff({
+  variant,
+  red,
+  blue,
+  winner = null,
+  head,
+  panel,
+  tape,
+  actions,
+  preference = "standing-first",
+  id,
+  labelledBy,
+}: {
+  variant: FaceOffVariant;
+  red: FaceOffFighter;
+  blue: FaceOffFighter;
+  /** Finished fight with a winner: seal on the winner, the loser dimmed. */
+  winner?: "red" | "blue" | null;
+  head: ReactNode;
+  panel: ReactNode;
+  tape: TapeRow[];
+  actions?: ReactNode;
+  preference?: BodyPhotoPreference;
+  id?: string;
+  labelledBy?: string;
+}) {
+  const outcome = (corner: "red" | "blue") => (winner == null ? null : winner === corner ? "win" : "lose");
+  return (
+    <section
+      className={variant === "pelea" && winner != null ? "cara cara--res air" : "cara air"}
+      data-face-off={DATA_FACE_OFF[variant]}
+      id={id}
+      aria-labelledby={labelledBy}
+    >
+      <div className="cara__fondo" aria-hidden="true"></div>
+      <div className="cara__velo" aria-hidden="true"></div>
+      <div className="wrap cara__head">{head}</div>
+      <div className="wrap cara__grid cara__grid--io">
+        <Corner corner="red" fighter={red} outcome={outcome("red")} preference={preference} />
+        <div className="cara__mid">
+          <VsGlove size={58} className="vs" />
+          <div className="panel">{panel}</div>
+        </div>
+        <Corner corner="blue" fighter={blue} outcome={outcome("blue")} preference={preference} />
+      </div>
+      <div className="cara__base">
+        <div className="wrap cara__foot">
+          <TaleTape
+            rows={tape}
+            label={`Cara a cara: ${red.name} a la izquierda (cuadro rojo), ${blue.name} a la derecha (cuadro azul)`}
+          />
+          {actions ? <div className="cara__acts">{actions}</div> : null}
+        </div>
+      </div>
+    </section>
+  );
+}

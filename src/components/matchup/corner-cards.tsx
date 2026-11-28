@@ -1,81 +1,8 @@
-import Link from "next/link";
-
-import { FighterFullBody } from "@/components/fighter/fighter-full-body";
-import type { BodyPhotoPreference } from "@/lib/fighter-photo";
-import { formatPercentage, formatRecord, formatWeightClass } from "@/lib/format";
+import { formatPercentage } from "@/lib/format";
 import type { FighterHistorySummary } from "@/lib/prediction";
-import type { FighterComparisonProfile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 import { formatSignalPercent } from "./helpers";
-
-export function CornerBlock({
-  corner,
-  fighter,
-  preference = "full-first",
-  className,
-}: {
-  corner: "red" | "blue";
-  fighter: FighterComparisonProfile;
-  // Cadena de foto elegida POR PAREJA en matchup-client: cuerpo entero
-  // (standing) cuando ambas esquinas lo tienen; medio cuerpo si no, para que
-  // los dos encuadres siempre coincidan (dueño, 11-jul).
-  preference?: BodyPhotoPreference;
-  // Permite al caller pasar los order-* del grid 3 columnas (ver FaceOffCorner
-  // en tale-of-the-tape.tsx, mismo patrón).
-  className?: string;
-}) {
-  const isRed = corner === "red";
-  return (
-    <div
-      data-face-off-corner={corner}
-      className={cn(
-        "flex min-w-0 flex-col items-center gap-1.5 text-center",
-        className,
-      )}
-    >
-      {/* Foto de cuerpo entero (Ronda B): standing → full body → headshot. */}
-      <Link
-        href={`/fighters/${fighter.id}`}
-        className="w-full transition-opacity hover:opacity-80"
-      >
-        <FighterFullBody
-          name={fighter.name}
-          fullBodyUrl={fighter.fullBodyUrl ?? null}
-          standingBodyUrl={fighter.standingBodyUrl ?? null}
-          standingBodyUrlL={fighter.standingBodyUrlL ?? null}
-          standingBodyUrlR={fighter.standingBodyUrlR ?? null}
-          headshotUrl={fighter.headshotUrl}
-          division={fighter.latestWeightClass}
-          // F1: espejo por esquina para que ambos se miren.
-          corner={corner}
-          preference={preference}
-          className="h-[220px] w-full sm:h-[300px] md:h-[420px]"
-        />
-      </Link>
-      <span
-        className={cn(
-          "font-mono text-[0.7rem] font-semibold uppercase tracking-[0.18em]",
-          isRed ? "text-corner-red" : "text-corner-blue",
-        )}
-      >
-        Esquina {isRed ? "roja" : "azul"}
-      </span>
-      <Link
-        href={`/fighters/${fighter.id}`}
-        className="break-words font-display text-xl font-extrabold uppercase leading-[0.95] tracking-tight text-foreground transition-colors hover:text-primary sm:text-2xl lg:text-3xl"
-      >
-        {fighter.name}
-      </Link>
-      <p className="tabular font-mono text-sm text-muted-foreground">
-        {formatRecord(fighter.wins, fighter.losses, fighter.draws)}
-      </p>
-      <span className="rounded-sm border border-border px-2 py-0.5 font-mono text-[0.65rem] uppercase tracking-wide text-muted-foreground">
-        {formatWeightClass(fighter.latestWeightClass || "Open Weight")}
-      </span>
-    </div>
-  );
-}
 
 // Señales que YA calcula el modelo por esquina (context.redHistory/blueHistory),
 // no diffs. Se diferencian visualmente de "Factores clave" (que son red-blue).

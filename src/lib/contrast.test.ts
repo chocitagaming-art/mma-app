@@ -492,15 +492,20 @@ describe("distintivos de esquina y botón: el texto encima cumple 4,5:1", () => 
     }
   }
 
-  it("el distintivo «Ganador» CONSUME los tokens en vez de escribir el blanco a pelo", () => {
-    // Sin esto, los tokens de arriba pueden estar perfectos y la pantalla
-    // seguir incumpliendo. Es exactamente lo que pasaba hasta el 15-ago.
-    const tape = readFileSync(
-      fileURLToPath(new URL("../components/tale-of-the-tape.tsx", import.meta.url)),
+  // s22 (tanda 4, «cara-a-cara-unico»): BEFORE it read tale-of-the-tape.tsx and
+  // demanded the «Ganador» badge consume --corner-*-foreground. That file is
+  // gone: the one face-off (broadcast/face-off.tsx) marks the winner with the
+  // ink seal «Gana …» of the system (.plate--win, --air-ink on --air-bg, 18:1),
+  // never a corner colour: under the blue corner a red «Gana» read as the red
+  // corner winning (DESIGN.md, pelea). NOW it checks that, and that no white is
+  // written by hand on a corner fill (the trap of 15-ago).
+  it("el ganador del cara a cara lleva el sello de tinta, sin blanco a pelo sobre el color de esquina", () => {
+    const cara = readFileSync(
+      fileURLToPath(new URL("../components/broadcast/face-off.tsx", import.meta.url)),
       "utf8",
     );
-    expect(tape).toContain("text-corner-red-foreground");
-    expect(tape).toContain("text-corner-blue-foreground");
+    expect(cara).toContain("plate--win");
+    expect(cara).not.toMatch(/bg-corner-(red|blue)[^"]*text-white/);
   });
 
   it("el punto del directo NO cuelga de --primary-foreground", () => {

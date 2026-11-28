@@ -323,9 +323,21 @@ test("los nodos que el resolvedor de degradados NO sabe medir siguen siendo los 
   // If another outline button to an event ever lands on a photo, this list hides
   // it too: add it to the pixel spec before adding it here.
   // On a card night the same button says «Ir al directo» and goes to /en-vivo.
+  //
+  // s22 (tanda 4, «cara-a-cara-unico»): BEFORE, the list held the footer's two
+  // selectors only, written «.btn.btn--line». NOW the fight page carries a
+  // second outline button («Compararlos», in the face-off's foot), so axe
+  // writes the footer's selector the other way round («.btn--line.btn») and
+  // adds that one. Why axe cannot settle it: the button's surface is its
+  // skewed ::before (z-index -1), not the element. Unlike the footer, it does
+  // NOT sit on a photo: the foot is solid --air-bg (#08080a) and the text
+  // --air-ink (#f5f3ef), 18.1:1, the system's first token pair.
   const conocidos = [
     'no hay ancestro con degradado · .btn.btn--line[href="/eventos/N"]',
     'no hay ancestro con degradado · .btn.btn--line[href="/en-vivo"]',
+    'no hay ancestro con degradado · .btn--line.btn[href="/eventos/N"]',
+    'no hay ancestro con degradado · .btn--line.btn[href="/en-vivo"]',
+    "no hay ancestro con degradado · .cara__acts > div > .btn--line.btn",
   ];
   expect(
     degradados.sinResolver

@@ -511,6 +511,9 @@ export async function getFighterComparisonDetail(
       -- BE5: mismo cast que getFighterDetail para que octagon_debut nunca
       -- llegue como Date de JS a mapFighter.
       f.octagon_debut::text as octagon_debut,
+      -- s22: the same for the birth date, now that the one tale of the tape
+      -- shows «Edad» here too (a Date crashed ageFromBirthDate's .trim()).
+      f.birth_date::text as birth_date,
       -- Peleas UFC ya DISPUTADAS: el respaldo de fightCount cuando falta el
       -- récord (mismo criterio que la tarjeta de la portada, fight-count.ts).
       (

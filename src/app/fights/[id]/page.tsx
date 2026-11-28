@@ -1,17 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { Play, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 
-import { BackLink } from "@/components/back-link";
+import { MirrorTable } from "@/components/broadcast/mirror-table";
+import { Rotulo } from "@/components/broadcast/rotulo";
 import { FightVideoPlayer } from "@/components/fight-video-player";
+import { FightPageFaceOff } from "@/components/fight/fight-face-off";
 import { FightGrip } from "@/components/fight/fight-grip";
+import { FightOfficials } from "@/components/fight/officials";
 import { FightTimeline } from "@/components/fight/fight-timeline";
 import { RoundByRound } from "@/components/fight/round-by-round";
+import { SkillRadarChart } from "@/components/fight/skill-radar";
 import { MarketOnlyCard } from "@/components/market-corner-tile";
 import { MarketModelComparison } from "@/components/market-model-comparison";
-import { SectionHeading } from "@/components/section-heading";
-import { TaleOfTheTape } from "@/components/tale-of-the-tape";
 import { Button } from "@/components/ui/button";
 import { marketFavorite } from "@/lib/odds";
 import { getFightGripStats } from "@/lib/queries/fight-grip";
@@ -20,7 +22,8 @@ import { getFightSampleSeries } from "@/lib/queries/live";
 import { getSkillRadarEntries } from "@/lib/queries/skill-radar";
 import { parseId } from "@/lib/route-params";
 import { buildFightRadar } from "@/lib/skill-radar";
-import { parseYouTubeId, resolveFightVideoUrl } from "@/lib/video";
+import { buildFightStatRows, buildRadarRows, skillRadarNotice } from "@/lib/tale-tape";
+import { parseYouTubeId } from "@/lib/video";
 
 type FightDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -111,32 +114,23 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
     fight.oddsRed != null &&
     fight.oddsBlue != null;
 
-  return (
-    <div className="mx-auto max-w-5xl space-y-8 px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-      {/* El padre útil de un combate es SU VELADA, no el listado de eventos: es
-          de donde viene el navegante y donde están los otros combates de la
-          misma cartelera. Medido antes de tocar nada: esta página tenía 5
-          enlaces de contenido y CERO a /eventos/N — la relación existe en los
-          datos y solo estaba cableada en un sentido (el evento sí enlaza aquí).
-          Se dice "Cartelera" y no el nombre del evento porque el enlace es
-          inline-flex con ancho max-content y un nombre largo en mono a 12px con
-          tracking se come el ancho útil de un móvil de 390 px. */}
-      <BackLink
-        href={fight.eventId != null ? `/eventos/${fight.eventId}` : "/eventos"}
-        label={fight.eventId != null ? "Cartelera" : "Eventos"}
-      />
-      <SectionHeading
-        eyebrow="Desglose de la pelea"
-        title={`${fight.red.name} vs ${fight.blue.name}`}
-        description={
-          isCancelled
-            ? "Este combate fue cancelado y no llegó a disputarse."
-            : isUpcoming
-              ? "Cara a cara y comparativa de ambos luchadores antes del combate."
-              : "Resultado oficial y comparación lado a lado de las estadísticas registradas."
-        }
-      />
+  // Fight stats as mirrored rows: only finished fights with a record (6.16).
+  const statRows =
+    !isUpcoming && !isCancelled && fight.redStats && fight.blueStats
+      ? buildFightStatRows(fight.redStats, fight.blueStats)
+      : [];
+  const hasRadarData = radar.red != null || radar.blue != null;
 
+  return (
+    <div>
+      {/* s22 (tanda 4, «cara-a-cara-unico»): the result and the face-off in ONE
+          block, with the back link to ITS card (6.1: the useful parent of a
+          fight is its card, not the events list) and the page's only h1. The
+          same component draws the fighter page's next bout and /enfrentamiento
+          (components/broadcast/face-off.tsx). */}
+      <FightPageFaceOff fight={fight} />
+
+      <div className="mx-auto max-w-5xl space-y-8 px-4 py-10 empty:hidden sm:px-6 lg:px-8 lg:py-14">
       {favorite && fight.oddsRed != null && fight.oddsBlue != null ? (
         showComparison && fight.red.id != null && fight.blue.id != null ? (
           <MarketModelComparison
@@ -160,38 +154,101 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
         )
       ) : null}
 
-      {!isUpcoming && !isCancelled ? (
-        youTubeId ? (
-          <div className="mx-auto w-full max-w-3xl">
-            <FightVideoPlayer
-              videoId={youTubeId}
-              title={`${fight.red.name} vs ${fight.blue.name}`}
+      {/* Official video embedded (6.9). Without one, the face-off's button
+          searches YouTube (6.10). */}
+      {!isUpcoming && !isCancelled && youTubeId ? (
+        <div className="mx-auto w-full max-w-3xl">
+          <FightVideoPlayer
+            videoId={youTubeId}
+            title={`${fight.red.name} vs ${fight.blue.name}`}
+          />
+        </div>
+      ) : null}
+      </div>
+
+      {/* Fight stats (6.16) + the judges' cards (BE8, 6.13), under the result. */}
+      {!isUpcoming && !isCancelled && (statRows.length > 0 || fight.scorecards.length > 0) ? (
+        <section className="band" id="estadisticas" aria-labelledby="st-t">
+          <div className="wrap">
+            <Rotulo
+              id="st-t"
+              title="Estadísticas del combate"
+              meta={
+                <>
+                  <b>Acta oficial</b> · UFCStats
+                </>
+              }
             />
+            {statRows.length > 0 ? (
+              <>
+                <MirrorTable
+                  rows={statRows}
+                  redName={fight.red.name}
+                  blueName={fight.blue.name}
+                  column="Dato"
+                  label={`Estadísticas del combate: ${fight.red.name} a la izquierda, ${fight.blue.name} a la derecha`}
+                />
+                <p className="mir__cap">
+                  <span>La barra más llena y la cifra en tinta marcan quién se llevó cada dato.</span>
+                  <span>Fuente: acta oficial (UFCStats).</span>
+                </p>
+              </>
+            ) : null}
+            {/* The referee is already in the face-off panel; here, the cards.
+                Without an official winner the source does not say which corner
+                each score went to (82 fights), so none is coloured. */}
+            {fight.scorecards.length > 0 ? (
+              <div className="mt-6">
+                <FightOfficials
+                  referee={null}
+                  scorecards={fight.scorecards}
+                  orientadas={fight.winnerId != null}
+                />
+              </div>
+            ) : null}
           </div>
-        ) : (
-          <div className="flex justify-center">
-            <a
-              href={resolveFightVideoUrl(
-                fight.videoUrl,
-                fight.red.name,
-                fight.blue.name,
-                fight.eventName ?? undefined,
-              )}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`Ver el combate ${fight.red.name} vs ${fight.blue.name}`}
-            >
-              <Button variant="default" size="lg" className="h-11 font-semibold">
-                <Play className="size-4" />
-                {fight.videoUrl ? "Ver combate" : "Buscar combate en YouTube"}
-              </Button>
-            </a>
-          </div>
-        )
+        </section>
       ) : null}
 
-      <TaleOfTheTape fight={fight} radar={radar} />
+      {/* Skill radar (percentiles by division, 6.17). With one side it draws
+          that side and says what is missing (6.18); with none, the section
+          stays with the explanation: until 25-jul it vanished without a word
+          and the reader could not tell «no data» from «this site is broken». */}
+      <section className="band band--2" id="radar" aria-labelledby="rd-t">
+        <div className="wrap">
+          <Rotulo
+            id="rd-t"
+            title="Radar de habilidades"
+            meta={
+              <>
+                <b>Percentil 0–100</b> · frente a {radar.divisionLabel ?? "su división"} (peleas UFC con
+                estadísticas)
+              </>
+            }
+          />
+          {hasRadarData ? (
+            <>
+              <SkillRadarChart radar={radar} redName={fight.red.name} blueName={fight.blue.name} />
+              <div className="mt-6">
+                <MirrorTable
+                  rows={buildRadarRows(radar)}
+                  redName={fight.red.name}
+                  blueName={fight.blue.name}
+                  column="Percentil"
+                  label={`Radar de habilidades: ${fight.red.name} a la izquierda, ${fight.blue.name} a la derecha`}
+                />
+              </div>
+            </>
+          ) : null}
+          {!radar.red || !radar.blue ? (
+            <p className="mir__note" data-radar-notice>
+              {skillRadarNotice(radar, fight.red, fight.blue)}
+            </p>
+          ) : null}
+        </div>
+      </section>
 
+      <div className="mx-auto max-w-5xl space-y-8 px-4 py-10 empty:hidden sm:px-6 lg:px-8 lg:py-14">
       {/* Timeline del directo (mig. 024): la "película" del combate con las
           muestras capturadas en vivo. Solo pinta si hay serie (eventos desde
           jul-2026 + backfill UFC 329); sin muestras devuelve null. Una
@@ -296,6 +353,7 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
           </p>
         )
       ) : null}
+      </div>
     </div>
   );
 }

@@ -9,18 +9,6 @@ export const MODEL_ACCURACY_LABEL = "~63%";
 // del modelo está en las probabilidades por método, no en la etiqueta.
 export const METHOD_ACCURACY_LABEL = "~54%";
 
-export type TaleRow = {
-  label: string;
-  red: string;
-  blue: string;
-  redNum?: number | null;
-  blueNum?: number | null;
-};
-
-export function formatAverage(value: number) {
-  return value.toFixed(1);
-}
-
 export function humanizeFeatureName(name: string) {
   return name
     .replace(/_diff$/u, "")

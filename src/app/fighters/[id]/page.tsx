@@ -16,6 +16,7 @@ import { FighterFullBody } from "@/components/fighter/fighter-full-body";
 import { FighterSocialLinks } from "@/components/fighter/fighter-social-links";
 import { RankingTrajectory } from "@/components/fighter/ranking-trajectory";
 import { StrikeSilhouette } from "@/components/fighter/strike-silhouette";
+import { NextBoutFaceOff } from "@/components/fight/fight-face-off";
 import { UpcomingBouts } from "@/components/fighter/upcoming-bouts";
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { computeDivisionHistory, formatDivisionStint } from "@/lib/division-history";
@@ -59,6 +60,7 @@ import {
   getFighterStrikeProfile,
   getFighterUpcomingBouts,
 } from "@/lib/queries/fighters";
+import { getFightDetail } from "@/lib/queries/fights";
 import { getFighterRankingHistory } from "@/lib/queries/rankings";
 import { getSkillRadarEntries } from "@/lib/queries/skill-radar";
 import { buildResultsTicker } from "@/lib/results-ticker";
@@ -238,6 +240,9 @@ export default async function FighterDetailPage({
   const isRegionalLastFight = lastFight?.origin === "espn";
   const lastFightBadge = lastFight && isRegionalLastFight ? promotionBadge(lastFight) : null;
   const nextBout = upcomingBouts[0] ?? null;
+  // s22 «cara-a-cara-unico»: the next bout is drawn as THE face-off, from the
+  // same FightDetail as /fights/[id] (cached 60 s there too: not raised).
+  const nextFight = nextBout ? await getFightDetail(nextBout.fightId) : null;
   const division = detail.latestWeightClass ? formatWeightClass(detail.latestWeightClass) : null;
   // «Campeona» / «la campeona» on a woman's page (owner, 30-oct-2026).
   const isFemale = inferFighterGender(fighter.name, detail.latestWeightClass) === "female";
@@ -658,13 +663,18 @@ export default async function FighterDetailPage({
         </div>
       </section>
 
-      {/* 2 · Next bouts (function 3.38: always, with or without news). */}
-      {upcomingBouts.length > 0 ? (
-        <section className="band band--2" id="proximo" aria-labelledby="px-t">
+      {/* 2 · Next bouts (function 3.38: always, with or without news). The
+          first one is the face-off (final/ficha.html §2): the same component
+          as the fight page and /enfrentamiento. The rest, listed under it. */}
+      {nextFight ? (
+        <NextBoutFaceOff fight={nextFight} count={upcomingBouts.length} />
+      ) : null}
+      {upcomingBouts.length > (nextFight ? 1 : 0) ? (
+        <section className="band band--2" id={nextFight ? "mas-combates" : "proximo"} aria-labelledby="px2-t">
           <div className="wrap">
             <Rotulo
-              id="px-t"
-              title="Próximos combates"
+              id="px2-t"
+              title={nextFight ? "Más combates anunciados" : "Próximos combates"}
               meta={
                 <>
                   <b>
@@ -675,9 +685,12 @@ export default async function FighterDetailPage({
               }
             />
             {/* Older card components keep the card surface they were
-                measured on (contrast.test.ts, axe) until the face-off part. */}
+                measured on (contrast.test.ts, axe). */}
             <div className="legacy">
-              <UpcomingBouts bouts={upcomingBouts} division={detail.latestWeightClass} />
+              <UpcomingBouts
+                bouts={nextFight ? upcomingBouts.slice(1) : upcomingBouts}
+                division={detail.latestWeightClass}
+              />
             </div>
           </div>
         </section>
