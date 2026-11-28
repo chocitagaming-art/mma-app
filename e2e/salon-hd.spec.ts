@@ -350,7 +350,8 @@ for (const motor of ["chromium", "webkit"] as const) {
       // Los carteles no llevan caras (s22): se abre cada pelea hasta dar con
       // una cuyas esquinas sean caras de ufc.com event_results.
       for (let i = 0; i < total && probadas === 0; i++) {
-        await peleas.nth(i).click();
+        // salon-peleas: el cartel va a su pelea; la hoja, con «Ver el vídeo».
+        await peleas.nth(i).getByRole("button", { name: /^(Ver|Buscar) el vídeo/ }).click();
         const dialogo = retina.getByRole("dialog");
         await expect(dialogo).toBeVisible();
         const tieneCara = await dialogo.locator('img[src*="event_results_athlete_headshot"]').count();

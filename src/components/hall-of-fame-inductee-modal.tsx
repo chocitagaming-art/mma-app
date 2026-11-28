@@ -224,20 +224,30 @@ export function FightBody({
         <CornerLink id={inductee.cornerBId} name={inductee.cornerBName} label={labels.b} headshot={inductee.cornerBHeadshot} />
       </div>
       {inductee.bio ? <p className="dlg__bio">{inductee.bio}</p> : null}
-      {clip ? null : (
-        // No stored video (a future class): the YouTube search, in a new tab.
+      {inductee.fightId != null || !clip ? (
         <p className="dlg__acts">
-          <a
-            href={buildFightVideoSearchUrl(inductee.cornerAName ?? "", inductee.cornerBName ?? "", event)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn--line"
-          >
-            Buscar en YouTube
-            <ArrowIcon />
-          </a>
+          {inductee.fightId != null ? (
+            // salon-peleas (28-nov): THE fight of this row (hall_of_fame.fight_id),
+            // never looked up by the pair: 7 of the 11 have a rematch.
+            <Link href={`/fights/${inductee.fightId}`} className="btn btn--line">
+              Ir a la pelea
+              <ArrowIcon />
+            </Link>
+          ) : null}
+          {clip ? null : (
+            // No stored video (a future class): the YouTube search, in a new tab.
+            <a
+              href={buildFightVideoSearchUrl(inductee.cornerAName ?? "", inductee.cornerBName ?? "", event)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn--line"
+            >
+              Buscar en YouTube
+              <ArrowIcon />
+            </a>
+          )}
         </p>
-      )}
+      ) : null}
     </div>
   );
 }

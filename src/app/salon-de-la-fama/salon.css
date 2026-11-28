@@ -616,6 +616,182 @@
     }
   }
 
+  /* salon-peleas (final/v2, 28-nov-2026): the fight's image on top of each
+     poster, and the poster goes to ITS fight. The height is the content's now
+     (no 3:4.3 box): the row stretches every poster to the tallest. */
+  .carteles > li {
+    display: flex;
+  }
+  .cartel {
+    aspect-ratio: auto;
+  }
+  .cartel__ns {
+    margin: 0 0 var(--s3);
+  }
+  .cartel__ev {
+    margin-top: auto;
+  }
+  .cartel__img {
+    position: relative;
+    display: block;
+    margin: var(--s3) 0 var(--s4);
+    aspect-ratio: 16 / 11;
+    overflow: hidden;
+    background: var(--air-bg-2);
+    box-shadow: inset 0 0 0 1px var(--hof-rule-2);
+  }
+  .cartel__img > img {
+    object-fit: cover;
+    object-position: 50% 30%;
+    transition: transform 0.6s var(--ease-out);
+  }
+  .cartel__src {
+    position: absolute;
+    left: 6px;
+    top: 6px;
+    z-index: 1;
+    padding: 3px 6px;
+    background: rgba(8, 8, 10, 0.82);
+    font: 600 0.66rem/1 var(--f-display);
+    font-stretch: 110%;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--air-ink-2);
+  }
+  /* face to face: the two corners, each in its half, looking at each other */
+  .cartel__img--cc {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background:
+      radial-gradient(60% 80% at 25% 100%, rgba(225, 20, 28, 0.3), transparent 70%),
+      radial-gradient(60% 80% at 75% 100%, rgba(244, 183, 64, 0.22), transparent 70%),
+      var(--air-bg-2);
+  }
+  .cartel__cc-a,
+  .cartel__cc-b {
+    position: relative;
+    overflow: hidden;
+  }
+  .cartel__img--cc .hof-photo {
+    height: 100%;
+    aspect-ratio: auto;
+    background: none;
+    box-shadow: none;
+  }
+  .cartel__img--cc .hof-photo::after {
+    content: none;
+  }
+  .cartel__img--cc .hof-photo img {
+    filter: none;
+    object-position: 50% 8%;
+  }
+  .cartel__img--cc .hof-photo img.hof-photo__silhouette {
+    object-fit: contain;
+    object-position: 50% 100%;
+  }
+  .cartel__cc-b .hof-photo img {
+    transform: scaleX(-1);
+  }
+  .cartel__img--cc::after {
+    content: "vs";
+    position: absolute;
+    left: 50%;
+    bottom: 10px;
+    transform: translateX(-50%);
+    padding: 3px 7px;
+    background: #08080a;
+    font: 700 0.7rem/1 var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  /* the link to the fight: «Ir a la pelea», stretched over the whole poster */
+  .cartel--link {
+    cursor: default;
+  }
+  .cartel__go {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    margin-top: var(--s2);
+    font: 700 0.78rem/1 var(--f-display);
+    font-stretch: 110%;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--gold);
+    text-decoration: none;
+  }
+  .cartel__go::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+  .cartel__go:focus-visible {
+    outline: none;
+  }
+  .cartel__go:focus-visible::after {
+    outline: 2px solid var(--gold);
+    outline-offset: -2px;
+  }
+  .cartel__go .ico,
+  .cartel__vid .ico {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+  }
+  .cartel__go .ico {
+    transition: transform 0.3s var(--ease-out);
+  }
+  /* the video: its own control, above the stretched link */
+  .cartel__vid {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    margin-top: var(--s2);
+    padding: 0 var(--s3);
+    border: 1px solid var(--hof-rule-2);
+    background: rgba(8, 8, 10, 0.6);
+    font: 600 0.74rem/1 var(--f-display);
+    font-stretch: 110%;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--air-ink);
+    cursor: pointer;
+  }
+  .cartel__vid .ico {
+    fill: currentColor;
+    stroke: none;
+  }
+  .cartel__vid:hover,
+  .cartel__vid:focus-visible {
+    border-color: var(--hof-frame-hi);
+  }
+  .cartel__vid:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+  .cartel--link:has(.cartel__go:focus-visible) .cartel__fr::after {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .cartel:hover .cartel__img > img,
+    .cartel:has(.cartel__go:focus-visible) .cartel__img > img {
+      transform: scale(1.05);
+    }
+    .cartel:is(:hover, :focus-visible) .cartel__go .ico,
+    .cartel:has(.cartel__go:focus-visible) .cartel__go .ico {
+      transform: translateX(3px);
+    }
+  }
+
   /* ---------- 4. the sheet ---------- */
   .hof-dlg {
     position: fixed;
@@ -917,6 +1093,11 @@
     .cartel__n {
       font-size: 2.5rem;
     }
+    /* a thumb-sized video control on the phone */
+    .cartel__vid,
+    .cartel__go {
+      min-height: 44px;
+    }
     .hof-dlg__p {
       padding: var(--s5) var(--s4) var(--s4);
     }
@@ -933,7 +1114,9 @@
     .hof-photo::after,
     .cartel::before,
     .cartel__fr,
-    .cartel__fr::after {
+    .cartel__fr::after,
+    .cartel__img > img,
+    .cartel__go .ico {
       transition: none;
     }
   }

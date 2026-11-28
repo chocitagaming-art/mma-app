@@ -21,11 +21,13 @@ import { Rotulo } from "@/components/broadcast/rotulo";
 import { Titular } from "@/components/broadcast/titular";
 import { CountryFlag } from "@/components/country-flag";
 import { HallOfFameInducteeModal } from "@/components/hall-of-fame-inductee-modal";
+import { HofFightPicture } from "@/components/hof-fight-picture";
 import { HofPhoto, useHofPhoto } from "@/components/hof-photo";
 import {
   WING_LABEL,
   buildCutoutIndex,
   cornerLabels,
+  fightClip,
   joinNames,
   latestClass,
   personPhotoUrl,
@@ -42,7 +44,7 @@ import type { HallOfFameData, HofInductee, HofWing } from "@/lib/queries/hall-of
 //      faces in the same square frame, black and white, newest class first.
 //      The newest class is NOT repeated: its year is one «… están arriba» line.
 //   3. The Fight Wing: its OWN cage band under the wall (#combate), posters
-//      over the cage. «Ala de Combate ↓» next to the tabs leads to it, and the
+//      over the cage, each with its image and a link to ITS fight (salon-peleas). «Ala de Combate ↓» next to the tabs leads to it, and the
 //      old ?wing=fight link still works: it brings the band into view.
 //   4. The sheet (modal) for those with no profile: contributors and fights.
 // The look lives in app/salon-de-la-fama/salon.css; data-hof-card,
@@ -252,8 +254,14 @@ function WallTile({ inductee, cutouts, onSelect }: { inductee: HofInductee; cuto
   );
 }
 
-// A Fight Wing poster: the two names over the cage, the class on a gold plate.
-// No faces: they live in the sheet, with the links to both profiles.
+// A Fight Wing poster (salon-peleas, final/v2/salon-de-la-fama.html, 28-nov):
+// the class on a gold plate, the fight's image (HofFightPicture), the two names
+// over the cage. With its fight stored (hall_of_fame.fight_id, migración 034)
+// the poster goes to THAT fight: «Ir a la pelea» is a link whose ::after
+// stretches over the whole poster, and the video (or «Buscar en YouTube», 9.7)
+// is a separate button above it that opens the sheet. Siblings, never nested:
+// no link inside a link, no button inside a link. Without a fight_id the whole
+// poster is the button to the sheet, as before.
 function Poster({ inductee, onSelect }: { inductee: HofInductee; onSelect: () => void }) {
   const labels = cornerLabels(inductee);
   const corner = (side: "a" | "b", label: string | null) => {
@@ -265,20 +273,15 @@ function Poster({ inductee, onSelect }: { inductee: HofInductee; onSelect: () =>
       </span>
     );
   };
-  return (
-    <button
-      type="button"
-      className="cartel air"
-      aria-haspopup="dialog"
-      onClick={onSelect}
-      aria-label={`${labels.a ?? "—"} contra ${labels.b ?? "—"}${inductee.subtitle ? `, ${inductee.subtitle}` : ""}. Clase de ${inductee.inducteeYear}`}
-      data-hof-fight={inductee.displayName}
-      {...cardData(inductee)}
-    >
+  const who = `${labels.a ?? "—"} contra ${labels.b ?? "—"}${inductee.subtitle ? `, ${inductee.subtitle}` : ""}`;
+  const year = inductee.inducteeYear;
+  const body = (
+    <>
       <span className="cartel__fr" aria-hidden="true" />
       <span className="cartel__top">
-        <Plate variant="gold">{inductee.inducteeYear ? `Clase de ${inductee.inducteeYear}` : "Salón de la Fama"}</Plate>
+        <Plate variant="gold">{year ? `Clase de ${year}` : "Salón de la Fama"}</Plate>
       </span>
+      <HofFightPicture inductee={inductee} />
       <span className="cartel__ns">
         {corner("a", labels.a)}
         <span className="cartel__vs" aria-hidden="true">
@@ -286,11 +289,62 @@ function Poster({ inductee, onSelect }: { inductee: HofInductee; onSelect: () =>
         </span>
         {corner("b", labels.b)}
       </span>
+    </>
+  );
+
+  if (inductee.fightId == null) {
+    return (
+      <button
+        type="button"
+        className="cartel air"
+        aria-haspopup="dialog"
+        onClick={onSelect}
+        aria-label={`${who}. Clase de ${year}`}
+        data-hof-fight={inductee.displayName}
+        {...cardData(inductee)}
+      >
+        {body}
+        <span className="cartel__ev">
+          {inductee.subtitle ? <b>{inductee.subtitle}</b> : null}
+          Leer y ver la pelea
+        </span>
+      </button>
+    );
+  }
+
+  const video = fightClip(inductee) ? "Ver el vídeo" : "Buscar el vídeo";
+  return (
+    <div className="cartel cartel--link air" data-hof-fight={inductee.displayName} {...cardData(inductee)}>
+      {body}
       <span className="cartel__ev">
         {inductee.subtitle ? <b>{inductee.subtitle}</b> : null}
-        Leer y ver la pelea
+        <Link
+          href={`/fights/${inductee.fightId}`}
+          className="cartel__go"
+          aria-label={`Ir a la pelea: ${who}. Clase de ${year}`}
+        >
+          Ir a la pelea <ArrowIcon />
+        </Link>
+        <button
+          type="button"
+          className="cartel__vid"
+          aria-haspopup="dialog"
+          aria-label={`${video}: ${who}`}
+          onClick={onSelect}
+        >
+          <PlayIcon />
+          {video}
+        </button>
       </span>
-    </button>
+    </div>
+  );
+}
+
+function PlayIcon() {
+  return (
+    <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M8 5.5v13l10.5-6.5z" />
+    </svg>
   );
 }
 
@@ -522,7 +576,7 @@ export function HallOfFameTabs({ data, header }: { data: HallOfFameData; header:
             ))}
           </ul>
           <p className="comb__foot">
-            <span>Toca un cartel para leer la pelea y verla: el vídeo completo y las fichas de las dos esquinas.</span>
+            <span>Toca un cartel para ir a la pelea; «Ver el vídeo» la abre aquí, con las fichas de las dos esquinas.</span>
             {latestYear ? (
               <a className="btn btn--line" href="#clase">
                 Ver la clase de {latestYear}

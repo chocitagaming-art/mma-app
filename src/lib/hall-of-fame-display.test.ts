@@ -6,6 +6,7 @@ import {
   compareByClass,
   cornerLabels,
   fightClip,
+  fightPicture,
   hofPhotoHd,
   latestClass,
   orderByClass,
@@ -62,6 +63,9 @@ function inductee(over: Partial<HofInductee>): HofInductee {
     cornerBHeadshot: null,
     cornerBMeasuredUrl: null,
     cornerBCutout: null,
+    fightId: null,
+    fightEventName: null,
+    fightEventImage: null,
     ...over,
   };
 }
@@ -440,5 +444,76 @@ describe("splitName and joinNames", () => {
     expect(joinNames(["Cruz"])).toBe("Cruz");
     expect(joinNames(["Cruz", "Johnson"])).toBe("Cruz y Johnson");
     expect(joinNames(["Cruz", "Johnson", "Weidman"])).toBe("Cruz, Johnson y Weidman");
+  });
+});
+
+// The image on each Fight Wing poster (final/v2/salon-de-la-fama.html, approved
+// 28-nov): the event's poster or the photo of the fight; when the event's image
+// shows OTHER fighters, or there is none, the two faces face to face. Rows as in
+// production (read 28-nov-2026).
+describe("the fight's picture (fightPicture)", () => {
+  const row = (displayName: string, a: string, b: string, eventName: string | null, image: string | null) =>
+    inductee({
+      wing: "fight",
+      displayName,
+      cornerAName: a,
+      cornerBName: b,
+      fightId: 1,
+      fightEventName: eventName,
+      fightEventImage: image,
+    });
+
+  it("a Wikipedia image is the event's poster: always good (UFC 52, UFC 17, UFC 117)", () => {
+    const ufc52 = row(
+      "Matt Hughes vs. Frank Trigg II",
+      "Matt Hughes",
+      "Frank Trigg",
+      "UFC 52: Couture vs Liddell 2",
+      "https://upload.wikimedia.org/wikipedia/en/f/fd/UFC52.jpg",
+    );
+    expect(fightPicture(ufc52)).toEqual({
+      kind: "poster",
+      src: "https://upload.wikimedia.org/wikipedia/en/f/fd/UFC52.jpg",
+      label: "Póster",
+    });
+    const ufc17 = row("Mark Coleman vs. Pete Williams", "Mark Coleman", "Pete Williams", "UFC 17: Redemption", "https://upload.wikimedia.org/wikipedia/en/1/11/Ufc17.jpg");
+    expect(fightPicture(ufc17).kind).toBe("poster");
+  });
+
+  it("a ufc.com image is the headline's photo: only when the headline IS this fight", () => {
+    const jones = row(
+      "Jon Jones vs. Alexander Gustafsson I",
+      "Jon Jones",
+      "Alexander Gustafsson",
+      "UFC 165: Jones vs Gustafsson",
+      "https://ufc.com/images/styles/background_image_sm/s3/2018-10/GettyImages-181804949.jpg?itok=pGg2NoLQ",
+    );
+    expect(fightPicture(jones)).toEqual({
+      kind: "photo",
+      src: "https://ufc.com/images/styles/background_image_sm/s3/2018-10/GettyImages-181804949.jpg?itok=pGg2NoLQ",
+      label: "Foto de la pelea",
+    });
+    // «Shogun vs Henderson»: one corner by his surname is enough.
+    const rua = row("Maurício Rua vs. Dan Henderson I", "Mauricio Rua", "Dan Henderson", "UFC 139: Shogun vs Henderson", "https://ufc.com/x/GettyImages-133994352.jpg");
+    expect(fightPicture(rua).kind).toBe("photo");
+  });
+
+  it("a ufc.com image of ANOTHER fight → the two faces (UFC 189, UFC 206, UFC 236)", () => {
+    const lawler = row(
+      "Robbie Lawler vs. Rory MacDonald II",
+      "Robbie Lawler",
+      "Rory MacDonald",
+      "UFC 189: Mendes vs McGregor",
+      "https://ufc.com/images/styles/background_image_sm/s3/2018-10/GettyImages-480467458_0.jpg",
+    );
+    expect(fightPicture(lawler)).toEqual({ kind: "faces", label: "Cara a cara" });
+    const adesanya = row("Israel Adesanya vs. Kelvin Gastelum", "Israel Adesanya", "Kelvin Gastelum", "UFC 236: Holloway vs. Poirier 2", "https://ufc.com/a.jpg");
+    expect(fightPicture(adesanya).kind).toBe("faces");
+  });
+
+  it("no image, no event or no fight stored → the two faces", () => {
+    expect(fightPicture(row("Forrest Griffin vs. Stephan Bonnar I", "Forrest Griffin", "Stephan Bonnar", "The Ultimate Fighter: Team Couture vs. Team Liddell Finale", null)).kind).toBe("faces");
+    expect(fightPicture(row("A Uno vs. B Dos", "A Uno", "B Dos", null, "https://ufc.com/a.jpg")).kind).toBe("faces");
+    expect(fightPicture(griffinBonnar).kind).toBe("faces");
   });
 });

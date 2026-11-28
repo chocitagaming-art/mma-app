@@ -226,6 +226,44 @@ export function fightClip(inductee: HofInductee): FightClip | null {
   return { videoId: inductee.videoId, start, end };
 }
 
+// ── The fight's picture (final/v2/salon-de-la-fama.html, 28-nov-2026) ──────
+
+export type FightPicture =
+  | { kind: "poster" | "photo"; src: string; label: string }
+  | { kind: "faces"; label: string };
+
+const FACES: FightPicture = { kind: "faces", label: "Cara a cara" };
+
+/**
+ * The image on a Fight Wing poster, from its event (events.image_url, reached
+ * through hall_of_fame.fight_id):
+ *   · a Wikipedia image is the event's poster: it is this event's, always good;
+ *   · a ufc.com image is a photo of the event's HEADLINE: good only when the
+ *     headline is this fight, i.e. the event's name («UFC 165: Jones vs
+ *     Gustafsson») carries one corner's surname. Otherwise (UFC 189's is
+ *     Mendes-McGregor) it would show other fighters;
+ *   · anything else, no image or no fight stored: the two faces, face to face.
+ */
+export function fightPicture(inductee: HofInductee): FightPicture {
+  const src = inductee.fightEventImage;
+  if (!src || !inductee.fightEventName) return FACES;
+  let host: string;
+  try {
+    host = new URL(src).hostname;
+  } catch {
+    return FACES;
+  }
+  if (host === "upload.wikimedia.org") return { kind: "poster", src, label: "Póster" };
+  const colon = inductee.fightEventName.indexOf(":");
+  const headline = colon >= 0 ? nameKey(inductee.fightEventName.slice(colon + 1)) : "";
+  const { a, b } = cornerLabels(inductee);
+  const named = [a, b].some((label) => {
+    const surname = label ? nameKey(splitName(label)[1]) : "";
+    return surname.length > 1 && headline.includes(surname);
+  });
+  return named ? { kind: "photo", src, label: "Foto de la pelea" } : FACES;
+}
+
 // ── The corners' names ─────────────────────────────────────────────────────
 
 // Same person, spelled differently: accents, spaces and case aside.

@@ -7,7 +7,8 @@ import type { HallOfFameData, HofInductee } from "@/lib/queries/hall-of-fame";
 // /salon-de-la-fama in the Retransmisión design (s22, final/salon-de-la-fama.html).
 // The wall, the tabs and the modal are measured against the real data in
 // e2e/salon.spec.ts; here, the two things the production data never shows:
-// the empty Hall (9.9) and a fight with no stored video (9.7).
+// the empty Hall (9.9) and a fight with no stored video (9.7), and the markup
+// of the Fight Wing posters (link to THE fight + a separate video control).
 
 const data: { current: HallOfFameData } = {
   current: { modern: [], pioneer: [], contributor: [], fight: [] },
@@ -55,6 +56,9 @@ function fight(over: Partial<HofInductee>): HofInductee {
     cornerBHeadshot: null,
     cornerBMeasuredUrl: null,
     cornerBCutout: null,
+    fightId: null,
+    fightEventName: null,
+    fightEventImage: null,
     ...over,
   };
 }
@@ -168,5 +172,106 @@ describe("/salon-de-la-fama with data", () => {
     expect(wall).toContain('data-hof-year="2001"');
     expect(texto(wall)).toMatch(/Nueva y Nueva\s*: están arriba, en la clase de\s*2030/);
     expect(wall).toContain('href="#clase"');
+  });
+});
+
+// salon-peleas (28-nov-2026, final/v2/salon-de-la-fama.html): each poster of the
+// Fight Wing carries an image and links to ITS fight (/fights/<fight_id>); the
+// video (and «Buscar en YouTube», 9.7) stays one tap away in its own control.
+// Never a link inside a link, nor a button inside a link.
+describe("the Fight Wing posters (salon-peleas)", () => {
+  const band = (html: string) =>
+    html.match(/<section class="band jaula air encendida hof-comb" id="combate".*?<\/section>/)?.[0] ?? "";
+  const posterOf = (html: string, name: string) => {
+    const start = html.indexOf(`data-hof-fight="${name}"`);
+    const open = html.lastIndexOf("<", start);
+    const tag = html.slice(open + 1).match(/^(\w+)/)?.[1] ?? "";
+    // The poster's own element up to the end of its <li>.
+    return { tag, html: html.slice(open, html.indexOf("</li>", start)) };
+  };
+  const nested = (fragment: string) => {
+    // Interactive elements opened while an <a> or <button> is still open.
+    const stack: string[] = [];
+    let bad = 0;
+    for (const m of fragment.matchAll(/<(\/?)(a|button)\b[^>]*>/g)) {
+      if (m[1]) stack.pop();
+      else {
+        if (stack.length) bad++;
+        stack.push(m[2]);
+      }
+    }
+    return bad;
+  };
+
+  beforeEach(() => {
+    data.current = {
+      modern: [],
+      pioneer: [],
+      contributor: [],
+      fight: [
+        fight({ displayName: "Ana Uno vs. Bea Dos", inducteeYear: 2030 }),
+        fight({
+          displayName: "Eva Tres vs. Fe Cuatro I",
+          inducteeYear: 2010,
+          cornerAName: "Eva Tres",
+          cornerBName: "Fe Cuatro",
+          fightId: 77,
+          fightEventName: "UFC 300: Tres vs Cuatro",
+          fightEventImage: "https://upload.wikimedia.org/wikipedia/en/x/UFC300.jpg",
+          videoId: "E2fUq7gT8z4",
+        }),
+        fight({ displayName: "Gil Cinco vs. Hugo Seis", inducteeYear: 2005, cornerAName: "Gil Cinco", cornerBName: "Hugo Seis" }),
+      ],
+    };
+  });
+
+  it("a poster with its fight links to /fights/<fight_id>, with the video in a separate button", async () => {
+    const html = band(renderToStaticMarkup(await SalonDeLaFamaPage()));
+    const poster = posterOf(html, "Eva Tres vs. Fe Cuatro I");
+    // Before: the whole poster was a <button> that opened the sheet. Now the
+    // poster is a container; its link goes to the fight.
+    expect(poster.tag).toBe("div");
+    const links = [...poster.html.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>/g)].map((m) => m[1]);
+    expect(links).toEqual(["/fights/77"]);
+    expect(texto(poster.html)).toContain("Ir a la pelea");
+    expect(poster.html).toMatch(/<a[^>]*aria-label="Ir a la pelea: Eva Tres contra Fe Cuatro, UFC 400\. Clase de 2010"/);
+    const video = poster.html.match(/<button[^>]*>.*?<\/button>/)?.[0] ?? "";
+    expect(video).toContain('aria-haspopup="dialog"');
+    expect(texto(video)).toBe("Ver el vídeo");
+    expect(nested(poster.html)).toBe(0);
+    // The event's poster, labelled as such.
+    expect(poster.html).toContain('src="https://upload.wikimedia.org/wikipedia/en/x/UFC300.jpg"');
+    expect(texto(poster.html)).toContain("Póster");
+    // Still says its class and both corners.
+    expect(texto(poster.html)).toMatch(/Clase de 2010/);
+    expect(poster.html.match(/data-corner="/g) ?? []).toHaveLength(2);
+  });
+
+  it("without a fight_id the poster links to no fight and opens the sheet, as before; with the two faces", async () => {
+    const html = band(renderToStaticMarkup(await SalonDeLaFamaPage()));
+    const poster = posterOf(html, "Gil Cinco vs. Hugo Seis");
+    expect(poster.tag).toBe("button");
+    expect(poster.html).not.toContain("/fights/");
+    expect(poster.html).toContain('aria-haspopup="dialog"');
+    expect(texto(poster.html)).toContain("Cara a cara");
+    expect(poster.html.match(/class="cartel__cc-[ab]"/g) ?? []).toHaveLength(2);
+    expect(nested(poster.html)).toBe(0);
+  });
+
+  it("the video button says «Buscar el vídeo» when there is none stored (the sheet keeps 9.7)", async () => {
+    data.current.fight[1] = { ...data.current.fight[1], videoId: null };
+    const html = band(renderToStaticMarkup(await SalonDeLaFamaPage()));
+    const poster = posterOf(html, "Eva Tres vs. Fe Cuatro I");
+    expect(texto(poster.html.match(/<button[^>]*>.*?<\/button>/)?.[0] ?? "")).toBe("Buscar el vídeo");
+  });
+
+  it("the sheet links to the fight when it has one, and not otherwise", () => {
+    const withId = renderToStaticMarkup(
+      h(PlaybackTurnProvider, { children: h(FightBody, { inductee: fight({ fightId: 10222 }), titleId: "t" }) }),
+    );
+    const link = withId.match(/<a[^>]*href="\/fights\/10222"[^>]*>.*?<\/a>/)?.[0] ?? "";
+    expect(texto(link)).toBe("Ir a la pelea");
+    const without = renderToStaticMarkup(h(FightBody, { inductee: fight({}), titleId: "t" }));
+    expect(without).not.toContain("/fights/");
   });
 });

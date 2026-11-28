@@ -7,6 +7,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // ANTES de la web, pero la web tiene que aguantar sin ellos: sin columnas ni
 // tabla, todo enmarcado y sin vídeo, y sin perder las biografías (014).
 //
+// Y lo mismo con la 034 (28-nov-2026): hall_of_fame.fight_id, el combate EXACTO
+// de cada fila del Ala de Combate (hay 7 revanchas: nunca se busca por el par
+// de luchadores). Sin ella, la tarjeta no enlaza a ningún combate y no pierde
+// nada más: es el primer escalón que se quita, por ser lo más nuevo.
+//
 // Técnica de event-videos.sql.test.ts: el mock de `sql()` contesta según el
 // TEXTO de la consulta, como lo haría una base sin esas columnas.
 vi.mock("@/lib/db", () => ({ sql: vi.fn() }));
@@ -55,6 +60,9 @@ const HUGHES_TRIGG = {
   corner_b_headshot: null,
   corner_b_measured_url: null,
   corner_b_cutout: null,
+  fight_id: 11181,
+  fight_event_name: "UFC 52: Couture vs Liddell 2",
+  fight_event_image: "https://upload.wikimedia.org/wikipedia/en/f/fd/UFC52.jpg",
 };
 
 const FRYE = {
@@ -78,11 +86,19 @@ const FRYE = {
   corner_a_cutout: null,
   corner_b_id: null,
   corner_b_name: null,
+  fight_id: null,
+  fight_event_name: null,
+  fight_event_image: null,
 };
 
+type Knows = { bio: boolean; salon: boolean; cutout: boolean; fight: boolean };
+
 /** A database that knows (or not) each part of the schema. */
-function database({ bio, salon, cutout }: { bio: boolean; salon: boolean; cutout: boolean }) {
+function database({ bio, salon, cutout, fight }: Knows) {
   return async (query: string) => {
+    if (!fight && query.includes("h.fight_id")) {
+      throw pgError("42703", 'column h.fight_id does not exist');
+    }
     if (!cutout && query.includes("photo_cutout")) {
       throw pgError("42P01", 'relation "photo_cutout" does not exist');
     }
@@ -97,6 +113,7 @@ function database({ bio, salon, cutout }: { bio: boolean; salon: boolean; cutout
       ...row,
       bio: bio ? row.bio : null,
       ...(salon ? {} : { photo_focus: null, video_id: null, video_start: null, video_end: null }),
+      ...(fight ? {} : { fight_id: null, fight_event_name: null, fight_event_image: null }),
       ...(cutout
         ? {}
         : {
@@ -117,9 +134,13 @@ beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {}).mockClear();
 });
 
+const ALL: Knows = { bio: true, salon: true, cutout: true, fight: true };
+// A base without 031 has no 034 either (034 came later).
+const NO_031: Knows = { bio: true, salon: false, cutout: false, fight: false };
+
 describe("getHallOfFame con la migración 031 aplicada", () => {
   it("una sola consulta, y mapea vídeo, encuadre y medidas", async () => {
-    sqlMock.mockImplementation(database({ bio: true, salon: true, cutout: true }) as never);
+    sqlMock.mockImplementation(database(ALL) as never);
     const data = await getHallOfFame();
     expect(sqlMock).toHaveBeenCalledTimes(1);
 
@@ -148,11 +169,52 @@ describe("getHallOfFame con la migración 031 aplicada", () => {
   });
 });
 
-describe("getHallOfFame SIN la migración 031 (la reserva)", () => {
-  it("sin columnas ni tabla: baja dos escalones, conserva la bio, sin vídeo ni medidas", async () => {
-    sqlMock.mockImplementation(database({ bio: true, salon: false, cutout: false }) as never);
+describe("getHallOfFame y la migración 034 (fight_id)", () => {
+  it("con ella: el combate exacto de la fila y la imagen de SU evento", async () => {
+    sqlMock.mockImplementation(database(ALL) as never);
     const data = await getHallOfFame();
-    expect(sqlMock).toHaveBeenCalledTimes(3);
+    expect(sqlMock).toHaveBeenCalledTimes(1);
+    const fight = data.fight[0];
+    expect(fight.fightId).toBe(11181);
+    expect(fight.fightEventName).toBe("UFC 52: Couture vs Liddell 2");
+    expect(fight.fightEventImage).toBe("https://upload.wikimedia.org/wikipedia/en/f/fd/UFC52.jpg");
+    expect(data.pioneer[0].fightId).toBeNull();
+  });
+
+  it("la consulta cruza por h.fight_id (nunca por el par de luchadores)", () => {
+    const query = hallOfFameQuery(SCHEMA_LADDER[0]);
+    expect(query).toContain("LEFT JOIN fights hf ON hf.id = h.fight_id");
+    expect(query).toContain("LEFT JOIN events he ON he.id = hf.event_id");
+    expect(query).not.toMatch(/fighter_red_id|fighter_blue_id/);
+    // The step without 034 asks for nothing of it.
+    expect(hallOfFameQuery(SCHEMA_LADDER[1])).not.toContain("h.fight_id");
+  });
+
+  it("un póster relativo de ufc.com sale absoluto", async () => {
+    sqlMock.mockImplementation((async (query: string) =>
+      (await database(ALL)(query)).map((row) => ({ ...row, fight_event_image: "/s3/files/poster.jpg" }))) as never);
+    const data = await getHallOfFame();
+    expect(data.fight[0].fightEventImage).toBe("https://www.ufc.com/s3/files/poster.jpg");
+  });
+
+  it("sin ella: baja UN escalón, conserva vídeo y medidas, y la pelea no enlaza a ningún combate", async () => {
+    sqlMock.mockImplementation(database({ ...ALL, fight: false }) as never);
+    const data = await getHallOfFame();
+    expect(sqlMock).toHaveBeenCalledTimes(2);
+    const fight = data.fight[0];
+    expect(fight.fightId).toBeNull();
+    expect(fight.fightEventImage).toBeNull();
+    expect(fight.videoId).toBe("E2fUq7gT8z4");
+    expect(fight.cornerACutout).toBe(true);
+  });
+});
+
+describe("getHallOfFame SIN la migración 031 (la reserva)", () => {
+  it("sin columnas ni tabla: baja tres escalones (034, photo_cutout, columnas), conserva la bio, sin vídeo ni medidas", async () => {
+    // Before: 3 calls (two steps down). Now 4: the 034 step goes first.
+    sqlMock.mockImplementation(database(NO_031) as never);
+    const data = await getHallOfFame();
+    expect(sqlMock).toHaveBeenCalledTimes(4);
     const fight = data.fight[0];
     expect(fight.bio).toBe("La revancha.");
     expect(fight.videoId).toBeNull();
@@ -163,21 +225,26 @@ describe("getHallOfFame SIN la migración 031 (la reserva)", () => {
   it("columnas sí, pero photo_cutout sin GRANT: conserva el vídeo, sin medidas", async () => {
     sqlMock.mockImplementation((async (query: string) => {
       if (query.includes("photo_cutout")) throw pgError("42501", "permission denied for table photo_cutout");
-      return database({ bio: true, salon: true, cutout: false })(query);
+      return database({ ...ALL, cutout: false })(query);
     }) as never);
+    // Before: 2 calls and 1 warning. Now 3 and 2: the first step also asks
+    // for fight_id; it exists here, but photo_cutout is in that query too.
     const data = await getHallOfFame();
-    expect(sqlMock).toHaveBeenCalledTimes(2);
+    expect(sqlMock).toHaveBeenCalledTimes(3);
+    expect(data.fight[0].fightId).toBe(11181);
     expect(data.fight[0].videoId).toBe("E2fUq7gT8z4");
     expect(data.fight[0].cornerACutout).toBeNull();
     // Y deja rastro: un GRANT olvidado no puede pasar en silencio un día entero.
-    expect(console.warn).toHaveBeenCalledTimes(1);
+    expect(console.warn).toHaveBeenCalledTimes(2);
     expect(String(vi.mocked(console.warn).mock.calls[0][0])).toContain("42501");
+    expect(String(vi.mocked(console.warn).mock.calls[1][0])).toContain("42501");
   });
 
   it("ni siquiera la 014: el último escalón, sin bio, y el Salón sigue entero", async () => {
-    sqlMock.mockImplementation(database({ bio: false, salon: false, cutout: false }) as never);
+    // Before: 4 calls. Now 5: one step more on the ladder.
+    sqlMock.mockImplementation(database({ ...NO_031, bio: false }) as never);
     const data = await getHallOfFame();
-    expect(sqlMock).toHaveBeenCalledTimes(4);
+    expect(sqlMock).toHaveBeenCalledTimes(5);
     expect(data.fight).toHaveLength(1);
     expect(data.pioneer).toHaveLength(1);
     expect(data.fight[0].bio).toBeNull();

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { expect, test as base, type Browser, type Locator, type Page } from "@playwright/test";
+import { Pool } from "pg";
 
 import { esperarHidratacion, fakeYouTubeEmbeds } from "./helpers";
 
@@ -119,6 +120,11 @@ const tarjeta = (raiz: Locator, nombre: string) => raiz.locator(`[data-hof-card=
 // Por su nombre completo (data-hof-fight): el cartel pinta los apellidos en
 // grande y el nombre de pila aparte, así que su texto ya no es «A vs. B».
 const pelea = (raiz: Locator, nombre: string) => raiz.locator(`[data-hof-fight*="${nombre}"]`);
+// salon-peleas (28-nov): el cartel ya no abre la hoja, va a SU pelea; la hoja
+// (el vídeo, o «Buscar en YouTube») se abre con su propio botón. Antes estos
+// tests pulsaban el cartel entero; ahora pulsan «Ver el vídeo».
+const video = (raiz: Locator, nombre: string) =>
+  pelea(raiz, nombre).getByRole("button", { name: /^(Ver|Buscar) el vídeo/ });
 const HUGHES_TRIGG = "Hughes vs. Frank Trigg II";
 const COLEMAN_WILLIAMS = "Coleman vs. Pete Williams";
 
@@ -362,7 +368,7 @@ for (const motor of ["chromium", "webkit"] as const) {
 
     test("«Ver combate»: póster propio, nada de Google hasta el clic y un solo reproductor", async ({ pagina, google }) => {
       await abrirSalon(pagina, "?wing=fight");
-      await pelea(combate(pagina), HUGHES_TRIGG).click();
+      await video(combate(pagina), HUGHES_TRIGG).click();
       const dialogo = pagina.getByRole("dialog");
       await expect(dialogo).toBeVisible();
       // Más ancho en el Ala de Combate: 768 px.
@@ -407,7 +413,7 @@ for (const motor of ["chromium", "webkit"] as const) {
       await expect(pagina.locator("iframe")).toHaveCount(0);
 
       // Otra pelea, del mismo maratón: su capítulo, y otra vez UNO solo.
-      await pelea(combate(pagina), COLEMAN_WILLIAMS).click();
+      await video(combate(pagina), COLEMAN_WILLIAMS).click();
       await pagina.getByRole("dialog").getByRole("button", { name: /Ver combate/ }).click();
       await expect(pagina.locator("iframe")).toHaveCount(1);
       await expect(pagina.getByRole("dialog").locator("iframe")).toHaveAttribute(
@@ -421,7 +427,7 @@ for (const motor of ["chromium", "webkit"] as const) {
     test("a 360 px el reproductor cabe (≥200×200) y suena aquí; con Enter el foco entra en él", async ({ pagina }) => {
       await pagina.setViewportSize({ width: 360, height: 800 });
       await abrirSalon(pagina, "?wing=fight");
-      await pelea(combate(pagina), HUGHES_TRIGG).click();
+      await video(combate(pagina), HUGHES_TRIGG).click();
       const dialogo = pagina.getByRole("dialog");
       await expect(dialogo).toBeVisible();
       test.skip(SIN_031, MOTIVO_031);
@@ -446,7 +452,7 @@ for (const motor of ["chromium", "webkit"] as const) {
     test("el foco no sale del modal y, tras arrancar con Enter, se cierra con el teclado", async ({ pagina }) => {
       test.skip(SIN_031, MOTIVO_031);
       await abrirSalon(pagina, "?wing=fight");
-      await pelea(combate(pagina), HUGHES_TRIGG).click();
+      await video(combate(pagina), HUGHES_TRIGG).click();
       const dialogo = pagina.getByRole("dialog");
       await expect(dialogo).toBeVisible();
       const cerrar = dialogo.getByRole("button", { name: "Cerrar" });
@@ -492,7 +498,7 @@ for (const motor of ["chromium", "webkit"] as const) {
       ] as const) {
         await pagina.setViewportSize({ width: ancho, height: alto });
         await abrirSalon(pagina, "?wing=fight");
-        await pelea(combate(pagina), HUGHES_TRIGG).click();
+        await video(combate(pagina), HUGHES_TRIGG).click();
         const dialogo = pagina.getByRole("dialog");
         await expect(dialogo).toBeVisible();
         const caja = dialogo.locator("[data-turn]");
@@ -524,3 +530,66 @@ for (const motor of ["chromium", "webkit"] as const) {
     });
   });
 }
+
+// ── salon-peleas (28-nov-2026): cada pelea enlaza a SU combate ─────────────
+//
+// hall_of_fame.fight_id (migración 034) dice el combate exacto de cada fila.
+// 7 de las 11 tienen revancha: buscar por el par de luchadores llevaría a la
+// pelea equivocada (Silva-Sonnen I es /fights/10222, no la revancha). Se
+// compara con la base REAL, leída aquí en solo lectura (la misma DATABASE_URL
+// que el servidor de la prueba).
+async function filasDelAlaDeCombate(): Promise<{ nombre: string; id: number | null }[]> {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("Falta DATABASE_URL: esta prueba compara cada cartel con la base real.");
+  const pool = new Pool({ connectionString: url, ssl: { rejectUnauthorized: true }, max: 1 });
+  try {
+    const { rows } = await pool.query<{ display_name: string; fight_id: number | null }>(
+      "SELECT display_name, fight_id FROM hall_of_fame WHERE wing = 'fight' ORDER BY display_name",
+    );
+    return rows.map((r) => ({ nombre: r.display_name, id: r.fight_id }));
+  } finally {
+    await pool.end();
+  }
+}
+
+test.describe("Salón de la Fama · cada pelea enlaza a SU combate (fight_id)", () => {
+  test("cada cartel y la tira de la clase llevan al fight_id de su fila, con imagen; Silva-Sonnen I → /fights/10222", async ({
+    pagina,
+  }) => {
+    const filas = await filasDelAlaDeCombate();
+    expect(filas, "las 11 peleas del Ala de Combate").toHaveLength(11);
+    for (const fila of filas) expect(fila.id, `${fila.nombre}: sin fight_id`).not.toBeNull();
+    expect(filas.find((f) => f.nombre === "Anderson Silva vs. Chael Sonnen I")?.id).toBe(10222);
+    expect(new Set(filas.map((f) => f.id)).size, "un combate distinto por fila").toBe(11);
+
+    await abrirSalon(pagina);
+    const banda = combate(pagina);
+    let enBanda = 0;
+    for (const fila of filas) {
+      const tarjeta = pagina.locator(`[data-hof-fight="${fila.nombre}"]`);
+      await expect(tarjeta, fila.nombre).toHaveCount(1);
+      if ((await banda.locator(`[data-hof-fight="${fila.nombre}"]`).count()) === 1) {
+        enBanda++;
+        // El cartel: UN enlace, a su combate, y su imagen (póster, foto o cara a cara).
+        await expect(tarjeta.locator('a[href^="/fights/"]'), fila.nombre).toHaveCount(1);
+        await expect(tarjeta.locator('a[href^="/fights/"]'), fila.nombre).toHaveAttribute("href", `/fights/${fila.id}`);
+        await expect(tarjeta.locator(".cartel__img"), fila.nombre).toHaveCount(1);
+        await expect(tarjeta.locator(".cartel__src"), fila.nombre).toHaveText(/^(Póster|Foto de la pelea|Cara a cara)$/);
+        // Ni enlace dentro de enlace ni botón dentro de enlace.
+        await expect(tarjeta.locator("a a, a button, button a, button button"), fila.nombre).toHaveCount(0);
+      } else {
+        // La pelea de la clase del año (la tira de arriba): su hoja lleva a su combate.
+        await tarjeta.click();
+        const dialogo = pagina.getByRole("dialog");
+        await expect(dialogo.getByRole("link", { name: "Ir a la pelea" })).toHaveAttribute("href", `/fights/${fila.id}`);
+        await pagina.keyboard.press("Escape");
+        await expect(dialogo).toHaveCount(0);
+      }
+    }
+    expect(enBanda, "carteles en la banda").toBe(10);
+
+    // Pulsar el cartel (no solo el texto del enlace) lleva a ESA pelea.
+    await pelea(banda, "Anderson Silva vs. Chael Sonnen I").click();
+    await expect(pagina).toHaveURL(/\/fights\/10222$/);
+  });
+});

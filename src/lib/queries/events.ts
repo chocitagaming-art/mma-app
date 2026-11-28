@@ -46,7 +46,7 @@ export const MAIN_EVENT_FINISHED_SQL = `COALESCE((
 
 // Algunos pósters de ufc.com vienen como ruta relativa (/s3/files/...). Los absolutizamos
 // para que el <img> no los busque en localhost y den 404.
-function absolutePoster(url: string | null): string | null {
+export function absolutePoster(url: string | null): string | null {
   return url && url.startsWith("/") ? `https://www.ufc.com${url}` : url;
 }
 
