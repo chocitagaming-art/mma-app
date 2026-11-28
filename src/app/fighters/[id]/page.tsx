@@ -62,10 +62,9 @@ import { computeRecentForm } from "@/lib/fighter-form";
 import { inferFighterGender } from "@/lib/fighter-silhouette";
 import {
   computeAge,
-  countFirstRoundFinishes,
+  countCareerFinishes,
   formatUfcDebut,
-  lastCompletedFight,
-  latestRegionalFight,
+  latestFight,
   resolveFinishHighlights,
   resolveUfcDebut,
 } from "@/lib/fighter-highlights";
@@ -177,9 +176,8 @@ export default async function FighterDetailPage({
   // Destacados del hero estilo ufc.com (fase 3). "Última pelea" con fallback
   // regional (S3-G): sin combate UFC disputado, la fila más reciente de espn.
   const age = computeAge(fighter.birthDate);
-  const firstRoundFinishes = countFirstRoundFinishes(history);
-  const lastFight =
-    lastCompletedFight(history) ?? latestRegionalFight(detail.espnHistory);
+  // i7: the MOST RECENT fight, UFC or not (latestFight).
+  const lastFight = latestFight(history, detail.espnHistory);
   const isRegionalLastFight = lastFight?.origin === "espn";
   const nextBout = upcomingBouts[0] ?? null;
   const division = detail.latestWeightClass
@@ -213,26 +211,24 @@ export default async function FighterDetailPage({
   // Empty for whoever has none, and then nothing is drawn.
   const socialLinks = buildFighterSocialLinks(detail.socialProfiles, fighter.name);
 
-  // 1A: preferimos los totales de CARRERA de ufc.com (guardados) — como el
-  // record del hero; sin ficha ufc.com caemos al cálculo UFC-only (winMethods).
+  // i7 «ficha honesta»: the CAREER figures, next to the career record. The
+  // stored ufc.com totals or the merged history (UFC + ESPN), whichever says
+  // more; null when unknown or impossible (resolveFinishHighlights).
   const finishHighlights = resolveFinishHighlights(
     {
       winsByKo: fighter.winsByKo,
       winsBySubmission: fighter.winsBySubmission,
       firstRoundFinishes: fighter.firstRoundFinishes,
     },
-    {
-      koTko: winMethods.koTko,
-      submission: winMethods.submission,
-      firstRoundFinishes,
-    },
+    countCareerFinishes(fullHistory),
+    fighter.wins,
   );
 
   const heroHighlights = [
     // Sin "por": los labels contiguos se amontonaban visualmente (dueño, 11-jul).
-    { value: finishHighlights.winsByKo, label: "Victorias KO" },
-    { value: finishHighlights.winsBySubmission, label: "Victorias sumisión" },
-    { value: finishHighlights.firstRoundFinishes, label: "Finalizaciones en 1er asalto" },
+    { value: finishHighlights.winsByKo ?? "—", label: "Victorias KO" },
+    { value: finishHighlights.winsBySubmission ?? "—", label: "Victorias sumisión" },
+    { value: finishHighlights.firstRoundFinishes ?? "—", label: "Finalizaciones en 1er asalto" },
   ];
 
   const lastFightResultLabel =

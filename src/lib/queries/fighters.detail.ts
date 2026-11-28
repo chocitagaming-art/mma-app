@@ -233,32 +233,14 @@ async function getFighterDetailUncached(
       where me.fighter_id = $1`,
       [id],
     ),
-    // Victorias por método. Buckets MUTUAMENTE EXCLUYENTES por prioridad
-    // (decisión -> ko/tko -> sumisión -> otro), con palabras ancladas (\y) para
-    // no doble-contar ni matchear subcadenas ('decked', 'subdued', 'crowbar'...).
-    // Así los buckets suman exactamente el total de victorias.
+    // Victorias por método (i7): the method of each win, bucketed in TS by
+    // countWinMethods (fighter-highlights.ts), the same rule as classifyFinish
+    // and isDecisionMethod. Until i7 this was a SQL count that only knew the
+    // word «decision», so every «U-DEC» / «S-DEC» / «M-DEC» landed in «Otro».
     sql<WinMethodRow>(
-      `select
-        (count(*) filter (where m ~* '\\ydecision\\y'))::text as decision,
-        (count(*) filter (
-          where m !~* '\\ydecision\\y'
-            and m ~* '(\\y(ko|tko)\\y|knockout)'
-        ))::text as ko_tko,
-        (count(*) filter (
-          where m !~* '\\ydecision\\y'
-            and m !~* '(\\y(ko|tko)\\y|knockout)'
-            and m ~* '(submission|choke|armbar|kimura|guillotine|triangle|americana|rear|naked|crank|\\ylock\\y)'
-        ))::text as submission,
-        (count(*) filter (
-          where m !~* '\\ydecision\\y'
-            and m !~* '(\\y(ko|tko)\\y|knockout)'
-            and m !~* '(submission|choke|armbar|kimura|guillotine|triangle|americana|rear|naked|crank|\\ylock\\y)'
-        ))::text as other
-      from (
-        select lower(coalesce(fi.method, '')) as m
-        from fights fi
-        where fi.winner_id = $1
-      ) wins`,
+      `select fi.method
+      from fights fi
+      where fi.winner_id = $1`,
       [id],
     ),
     // Ranking en el ÚLTIMO snapshot (#14). Un luchador puede aparecer en su
@@ -493,7 +475,7 @@ async function getFighterDetailUncached(
     fighterFacts: mapFighterFacts(fighterRow.fighter_facts),
     fighterQa: mapFighterQa(fighterRow.fighter_qa),
     defenseStats,
-    winMethods: mapWinMethods(winMethodRows[0]),
+    winMethods: mapWinMethods(winMethodRows),
     rateStats,
     ufcRecord,
     ranking,

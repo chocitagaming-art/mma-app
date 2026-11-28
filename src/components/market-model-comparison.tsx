@@ -8,6 +8,7 @@ import { MarketCornerTile, isPickEm } from "@/components/market-corner-tile";
 import { MethodBars } from "@/components/matchup/method-bars";
 import { ShapBarsChart } from "@/components/matchup/shap-bars";
 import { Button } from "@/components/ui/button";
+import { LOW_CONFIDENCE_NOTE } from "@/lib/low-confidence";
 import { compareModelVsMarket, type MarketFavorite } from "@/lib/odds";
 import { buildPredictRequestBody } from "@/lib/predict-request";
 import type { PredictionResponse } from "@/lib/prediction";
@@ -149,9 +150,8 @@ export function MarketModelComparison({
                 <span className="font-semibold text-amber-700 dark:text-amber-400">
                   Baja confianza · datos insuficientes.
                 </span>{" "}
-                Uno de los peleadores no tiene suficiente historial, así que el
-                modelo se mantiene en una base cercana al 50/50 y no se compara
-                el valor frente al mercado.
+                {LOW_CONFIDENCE_NOTE} Por eso no se compara el valor frente al
+                mercado.
               </span>
             </div>
           ) : (

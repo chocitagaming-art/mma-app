@@ -1,6 +1,6 @@
-import { formatDate } from "@/lib/format";
+import { formatDate, isDecisionMethod } from "@/lib/format";
 import { toIsoDateOnly } from "@/lib/structured-data";
-import type { FighterHistoryItem, FighterUpcomingBout } from "@/lib/types";
+import type { FighterHistoryItem, FighterUpcomingBout, FighterWinMethods } from "@/lib/types";
 
 // Helpers puros para los destacados del hero de la ficha de luchador (fase 3).
 // Sin dependencias de Next/DB para poder testearlos aislados (como fighter-form).
@@ -35,33 +35,48 @@ export function computeAge(
   return age >= 0 && age <= 130 ? age : null;
 }
 
-// Mismos buckets (y misma prioridad) que la query de winMethods en
-// fighters.detail.ts: 'decision' excluye, luego KO/TKO, luego sumisión.
-const DECISION_RE = /\bdecision\b/iu;
+// Same buckets (and the same priority) as the win-method count: a decision
+// first, then KO/TKO, then submission. The database writes decisions as
+// «U-DEC» / «S-DEC» / «M-DEC» (isDecisionMethod) and submissions as «SUB - …»
+// or a bare «SUB»: ESPN's «SUB - Punches» is ESPN's own call and stays a
+// submission. Until i7 the word lists missed «SUB - Heel Hook», «SUB -
+// Kneebar» and every «*-DEC».
 const KO_RE = /\b(?:ko|tko)\b|knockout/iu;
 const SUBMISSION_RE =
-  /submission|choke|armbar|kimura|guillotine|triangle|americana|rear|naked|crank|\block\b/iu;
+  /^\s*sub\b|submission|choke|armbar|kimura|guillotine|triangle|americana|rear|naked|crank|\block\b/iu;
+
+export type WinMethodBucket = "decision" | "ko" | "submission" | "other";
+
+/** The bucket of one win, by its method as `fights` / ESPN store it. */
+export function bucketWinMethod(method: string | null | undefined): WinMethodBucket {
+  if (!method) return "other";
+  if (isDecisionMethod(method)) return "decision";
+  if (KO_RE.test(method)) return "ko";
+  if (SUBMISSION_RE.test(method)) return "submission";
+  return "other";
+}
+
+/** «Victorias por método» from the methods of the wins (one entry per win). */
+export function countWinMethods(methods: readonly (string | null)[]): FighterWinMethods {
+  const out: FighterWinMethods = { koTko: 0, submission: 0, decision: 0, other: 0, total: 0 };
+  for (const method of methods) {
+    const bucket = bucketWinMethod(method);
+    if (bucket === "ko") out.koTko += 1;
+    else if (bucket === "submission") out.submission += 1;
+    else if (bucket === "decision") out.decision += 1;
+    else out.other += 1;
+    out.total += 1;
+  }
+  return out;
+}
 
 // Clasifica un método de victoria como finalización (KO/TKO o sumisión).
 // Devuelve null para decisiones, DQ, métodos desconocidos o ausentes.
 export function classifyFinish(
   method: string | null | undefined,
 ): "ko" | "submission" | null {
-  if (!method) {
-    return null;
-  }
-
-  if (DECISION_RE.test(method)) {
-    return null;
-  }
-  if (KO_RE.test(method)) {
-    return "ko";
-  }
-  if (SUBMISSION_RE.test(method)) {
-    return "submission";
-  }
-
-  return null;
+  const bucket = bucketWinMethod(method);
+  return bucket === "ko" || bucket === "submission" ? bucket : null;
 }
 
 // 'Finalizaciones en 1er asalto': victorias con end_round = 1 terminadas por
@@ -75,16 +90,55 @@ export function countFirstRoundFinishes(history: FighterHistoryItem[]): number {
   ).length;
 }
 
-// 1A: el desglose de acabados del hero (KO / sumisión / finalizaciones en 1er
-// asalto) usa los totales de CARRERA de ufc.com (guardados, migración 021)
-// cuando existen — consistentes con el record W-L-D total del hero. Si el
-// luchador no tiene ficha ufc.com (prospecto), cae al cálculo UFC-only. Se
-// resuelve por campo con `?? computed`; como el scraper escribe los 3 juntos,
-// en la práctica es todo-o-nada.
+/**
+ * What the fight list itself says about the CAREER: the wins, the KO, the
+ * submissions and the round-1 finishes in the merged history (UFC + ESPN,
+ * mergeFightHistories). Only counting methods, never stats: the ESPN rows carry
+ * no stats, but they do carry the method of every regional win. They miss some
+ * wins (4.7 % of a debutant's), so this is a floor, never more than the truth.
+ */
+export type CareerFinishCount = {
+  wins: number;
+  ko: number;
+  submission: number;
+  firstRound: number;
+};
+
+export function countCareerFinishes(fullHistory: readonly FighterHistoryItem[]): CareerFinishCount {
+  const count: CareerFinishCount = { wins: 0, ko: 0, submission: 0, firstRound: 0 };
+  for (const fight of fullHistory) {
+    if (fight.result !== "win") continue;
+    count.wins += 1;
+    const finish = classifyFinish(fight.method);
+    if (finish === "ko") count.ko += 1;
+    if (finish === "submission") count.submission += 1;
+    if (finish && fight.endRound === 1) count.firstRound += 1;
+  }
+  return count;
+}
+
+// La ficha honesta (i7): KO, sumisiones y finalizaciones en el 1.er asalto de la
+// CARRERA, junto al récord de carrera. `null` = no se sabe, y la página no pinta
+// un número. Antes salían ceros falsos en cientos de fichas:
+//   · sin dato de ufc.com caía al cálculo SOLO UFC (Gilbert Yvel, 0 KO con 32 en
+//     su historial);
+//   · un 0 guardado por ufc.com ganaba al historial (Charles Oliveira, «0
+//     finalizaciones en 1er asalto»);
+//   · y nada impedía más finalizaciones que victorias (9110: 5-2 con 1 KO + 6
+//     sumisiones).
+// La regla, por campo:
+//   1. Con dato guardado, el MÁXIMO entre él y lo que cuenta el historial: el
+//      historial nunca cuenta de más (es un suelo), así que un guardado menor es
+//      el que miente.
+//   2. Sin dato guardado, lo del historial solo si el historial tiene todas sus
+//      victorias; si le falta un trozo de carrera, la cifra sería un suelo
+//      presentado como total: null.
+//   3. Imposibles → null: KO + sumisiones > victorias tira las tres cifras; más
+//      finalizaciones en el 1.er asalto que finalizaciones tira esa.
 export type FinishHighlights = {
-  winsByKo: number;
-  winsBySubmission: number;
-  firstRoundFinishes: number;
+  winsByKo: number | null;
+  winsBySubmission: number | null;
+  firstRoundFinishes: number | null;
 };
 
 export function resolveFinishHighlights(
@@ -93,13 +147,33 @@ export function resolveFinishHighlights(
     winsBySubmission?: number | null;
     firstRoundFinishes?: number | null;
   },
-  computed: { koTko: number; submission: number; firstRoundFinishes: number },
+  counted: CareerFinishCount,
+  careerWins: number,
 ): FinishHighlights {
-  return {
-    winsByKo: stored.winsByKo ?? computed.koTko,
-    winsBySubmission: stored.winsBySubmission ?? computed.submission,
-    firstRoundFinishes: stored.firstRoundFinishes ?? computed.firstRoundFinishes,
-  };
+  const complete = counted.wins >= careerWins;
+  const pick = (saved: number | null | undefined, fromHistory: number): number | null =>
+    saved != null ? Math.max(saved, fromHistory) : complete ? fromHistory : null;
+
+  let winsByKo = pick(stored.winsByKo, counted.ko);
+  let winsBySubmission = pick(stored.winsBySubmission, counted.submission);
+  let firstRoundFinishes = pick(stored.firstRoundFinishes, counted.firstRound);
+
+  const tooMany = (value: number | null) => value != null && value > careerWins;
+  if (
+    tooMany(winsByKo) ||
+    tooMany(winsBySubmission) ||
+    (winsByKo != null && winsBySubmission != null && winsByKo + winsBySubmission > careerWins)
+  ) {
+    winsByKo = null;
+    winsBySubmission = null;
+    firstRoundFinishes = null;
+  }
+  const finishes =
+    winsByKo != null && winsBySubmission != null ? winsByKo + winsBySubmission : careerWins;
+  if (firstRoundFinishes != null && firstRoundFinishes > finishes) {
+    firstRoundFinishes = null;
+  }
+  return { winsByKo, winsBySubmission, firstRoundFinishes };
 }
 
 // El historial llega ordenado del más reciente al más antiguo. El guard de
@@ -117,16 +191,33 @@ export function lastCompletedFight(
   );
 }
 
-// Fallback regional del tile "Última pelea" (S3-G): para un fichaje sin combate
-// UFC disputado, la última pelea es la más reciente de fight_history_espn.
-// Mismo criterio que LAST_FIGHT_ESPN_SQL (queries/fights.ts): solo desenlaces
-// win/loss/draw — una 'nc' no encaja en el label del tile. La lista ya llega
-// ordenada por fecha desc desde getFighterDetail, así que basta con la primera
-// fila decisiva (las espn no traen placeholders futuros que saltar).
+// Fallback regional del tile "Última pelea" (S3-G): la más reciente de
+// fight_history_espn. Mismo criterio que LAST_FIGHT_ESPN_SQL (queries/fights.ts):
+// solo desenlaces win/loss/draw — una 'nc' no encaja en el label del tile. La
+// lista ya llega ordenada por fecha desc desde getFighterDetail, así que basta
+// con la primera fila decisiva (las espn no traen placeholders futuros).
 export function latestRegionalFight(
   espnHistory: FighterHistoryItem[],
 ): FighterHistoryItem | null {
   return espnHistory.find((fight) => fight.result !== "nc") ?? null;
+}
+
+/**
+ * «Última pelea» (i7): the MOST RECENT fight, UFC or not. Until i7 a UFC fight
+ * always won, so 1,024 fighters showed one that was not their last (Ketlen
+ * Vieira: UFC on 16-may, PFL on 22-ago-2026). Same calendar day → the UFC row
+ * (it has stats and a page of its own).
+ */
+export function latestFight(
+  history: FighterHistoryItem[],
+  espnHistory: FighterHistoryItem[],
+): FighterHistoryItem | null {
+  const ufc = lastCompletedFight(history);
+  const regional = latestRegionalFight(espnHistory);
+  if (!ufc || !regional) return ufc ?? regional;
+  const ufcDay = calendarDay(ufc.eventDate);
+  const regionalDay = calendarDay(regional.eventDate);
+  return regionalDay !== null && (ufcDay === null || regionalDay > ufcDay) ? regional : ufc;
 }
 
 // ---------------------------------------------------------------------------

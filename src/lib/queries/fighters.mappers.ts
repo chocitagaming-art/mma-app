@@ -11,6 +11,7 @@ import type {
   NewsArticle,
 } from "@/lib/types";
 import { recordFightTotal } from "@/lib/fight-count";
+import { countWinMethods } from "@/lib/fighter-highlights";
 import { decodeHtmlEntitiesOrNull } from "@/lib/html-entities";
 import { safeInstagramUrl, safeXUrl } from "@/lib/social-links";
 import type {
@@ -264,19 +265,8 @@ export function computeSubmissionDefense(
   return 1 - submissionsLost / attemptsFaced;
 }
 
-export function mapWinMethods(row?: WinMethodRow): FighterWinMethods {
-  const koTko = Number(row?.ko_tko ?? 0);
-  const submission = Number(row?.submission ?? 0);
-  const decision = Number(row?.decision ?? 0);
-  const other = Number(row?.other ?? 0);
-
-  return {
-    koTko,
-    submission,
-    decision,
-    other,
-    total: koTko + submission + decision + other,
-  };
+export function mapWinMethods(rows: readonly WinMethodRow[] = []): FighterWinMethods {
+  return countWinMethods(rows.map((row) => row.method));
 }
 
 export function mapNewsArticle(row: NewsRow): NewsArticle {

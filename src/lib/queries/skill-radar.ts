@@ -1,6 +1,7 @@
 import { unstable_cache } from "next/cache";
 
 import { sql } from "@/lib/db";
+import { currentWeightClassSql } from "@/lib/queries/current-weight-class";
 import type { SkillRadarEntry } from "@/lib/skill-radar";
 
 type SkillRadarRow = {
@@ -18,8 +19,8 @@ type SkillRadarRow = {
 //
 // - Duración y criterio de inclusión = FE4 (fighters.detail.ts): end_round/
 //   end_time válidos y eventos desde 2001 (los asaltos pre-2001 inflan el SLpM).
-// - La división del luchador se deriva de su última fights.weight_class
-//   (patrón latest_weight_class), normalizada a slug con un CASE ordenado:
+// - La división del luchador es su categoría actual (currentWeightClassSql,
+//   la regla de toda la web), normalizada a slug con un CASE ordenado:
 //   women's antes que men's y 'light heavyweight' ANTES que 'heavyweight'
 //   (el texto real es libre: "Lightweight Bout", "UFC Welterweight Title Bout").
 // - Cada eje = media de percent_rank() de sus métricas dentro de la división.
@@ -107,19 +108,17 @@ async function getSkillRadarEntriesUncached(): Promise<SkillRadarEntry[]> {
         -- percentil más alto. Hoy no excluye a nadie (medido: 0 de 1.811).
         and count(control_time_seconds) > 0
     ),
+    -- i7 (B583): the group of each fighter is his CURRENT category, the one
+    -- the fighter page and /clasificacion print (currentWeightClassSql). Until
+    -- i7 it was the fight the scraper touched last (updated_at), and 518 of
+    -- 2,710 fighters sat in another division: Shevchenko got «percentil en
+    -- Peso Gallo» on the fight page.
     latest_wc as (
-      select distinct on (a.fighter_id)
+      select
         a.fighter_id,
-        fi2.weight_class
+        ${currentWeightClassSql("f")} as weight_class
       from agg a
-      join fights fi2
-        on (fi2.fighter_red_id = a.fighter_id or fi2.fighter_blue_id = a.fighter_id)
-      where fi2.status is distinct from 'cancelled'
-        and fi2.weight_class is not null
-      order by a.fighter_id,
-        (fi2.weight_class ~* '(catch|open)\\s*weight') asc,
-        fi2.updated_at desc nulls last,
-        fi2.id desc
+      join fighters f on f.id = a.fighter_id
     ),
     division as (
       select

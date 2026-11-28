@@ -129,11 +129,9 @@ export type DefenseRow = {
   submissions_lost: string | null;
 };
 
+// One row per win: its method as `fights` stores it (i7).
 export type WinMethodRow = {
-  ko_tko: string | null;
-  submission: string | null;
-  decision: string | null;
-  other: string | null;
+  method: string | null;
 };
 
 export type FighterRankingRow = {

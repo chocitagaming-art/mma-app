@@ -39,6 +39,7 @@ import {
   getFighters,
 } from "@/lib/queries/fighters";
 import { DIVISION_SLUGS } from "@/lib/queries/rankings";
+import { getSkillRadarEntries } from "@/lib/queries/skill-radar";
 
 const sqlMock = vi.mocked(sql);
 
@@ -197,10 +198,20 @@ describe("🔴 todas las consultas que pintan la categoría usan el helper", () 
     expect(lista).toContain(`${helper} as latest_weight_class`);
   });
 
+  // i7 (B583): el radar también. Hasta i7 se quedaba fuera a propósito (cambiarlo
+  // mueve los percentiles) y ordenaba por `updated_at`: Shevchenko salía con
+  // «percentil en Peso Gallo» en la ficha del combate. Ahora el grupo de cada
+  // luchador es su categoría actual, la misma que dice la ficha.
+  it("el radar de percentiles (getSkillRadarEntries) agrupa por la categoría actual", async () => {
+    await getSkillRadarEntries();
+    const radar = consultas().find((q) => q.includes("percent_rank()"));
+    expect(radar, "no llegó la consulta del radar").toBeDefined();
+    expect(radar).toContain(`${helper} as weight_class`);
+  });
+
   // Guarda de fuente: la regla vieja no puede volver escrita a mano en ninguno
-  // de los dos ficheros. skill-radar.ts se queda FUERA a propósito (cambiarlo
-  // movería los percentiles del radar) y está apuntado en el BACKLOG.
-  for (const ruta of ["./fighters.list.ts", "./fighters.detail.ts"]) {
+  // de los tres ficheros.
+  for (const ruta of ["./fighters.list.ts", "./fighters.detail.ts", "./skill-radar.ts"]) {
     it(`${ruta.split("/").pop()} no conserva ninguna copia del ORDER BY por updated_at`, () => {
       const fuente = readFileSync(fileURLToPath(new URL(ruta, import.meta.url)), "utf8");
       expect(fuente).not.toMatch(/fi2\.updated_at/);

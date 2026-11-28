@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { VsGlove } from "@/components/vs-glove";
 import { formatModelDate, formatWeightClass } from "@/lib/format";
+import { LOW_CONFIDENCE_NOTE } from "@/lib/low-confidence";
 import type { PredictionResponse } from "@/lib/prediction";
 import { cn } from "@/lib/utils";
 
@@ -151,10 +152,7 @@ export function PredictionSection({
                 <span className="font-semibold text-foreground">
                   Estimación de referencia.
                 </span>{" "}
-                Uno de los peleadores no tiene suficiente historial de
-                combates, así que el modelo no puede inclinar la balanza:
-                trata este resultado como una base cercana al 50/50, no
-                como un favorito real.
+                {LOW_CONFIDENCE_NOTE}
               </span>
             ) : (
               <span>
