@@ -394,7 +394,9 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
+  /* A side with nowhere to go keeps the frame of the others, faded (the mock-up). */
   .lucha .pag span.pag__s[aria-disabled="true"] {
+    box-shadow: inset 0 0 0 1px var(--rule);
     opacity: 0.4;
   }
   .lucha .pag .pag__gap {

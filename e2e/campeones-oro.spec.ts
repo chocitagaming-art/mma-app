@@ -246,12 +246,19 @@ test("/fighters: al pasar el ratón y con el teclado, el campeón sigue en oro y
       sonda.style.color = "var(--gold-ink)";
       a.appendChild(sonda);
       const oro = aRgb(getComputedStyle(sonda).color);
+      // The reds of the system, from its tokens (no literal: if a token changes
+      // value the test keeps guarding against it). The sentinel catches a
+      // missing token.
+      const rojos = ["--acc", "--tally-fill", "--tally-hot"].map((token) => {
+        sonda.style.color = `var(${token}, rgb(1, 2, 3))`;
+        return aRgb(getComputedStyle(sonda).color);
+      });
       sonda.remove();
       return {
         sombra,
         colores: (sombra.match(/(rgba?|oklch|oklab|color)\([^)]*\)/g) ?? []).map(aRgb),
         oro,
-        rojo: aRgb("#d20a0a"),
+        rojos,
       };
     }, CENTINELA);
 
@@ -262,7 +269,10 @@ test("/fighters: al pasar el ratón y con el teclado, el campeón sigue en oro y
   await expect.poll(async () => (await estado()).sombra, { message: "el marco no se enciende" }).not.toBe(reposo.sombra);
   const encima = await estado();
   expect(encima.colores, "al pasar el ratón el marco deja el oro").toContain(encima.oro);
-  expect(encima.colores, "al pasar el ratón el marco se pone rojo").not.toContain(encima.rojo);
+  expect(encima.rojos, "falta un token del rojo (--acc, --tally-fill, --tally-hot)").not.toContain("1,2,3");
+  for (const rojo of encima.rojos) {
+    expect(encima.colores, "al pasar el ratón el marco se pone rojo").not.toContain(rojo);
+  }
 
   // Con el TECLADO (Shift antes del foco enciende :focus-visible también en WebKit).
   await page.mouse.move(1, 1);

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Browser, type Page } from "@playwright/test";
 
 import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
@@ -478,6 +479,39 @@ for (const motor of ["chromium", "webkit"] as const) {
       expect(partidos, "ningún nombre ocupa dos líneas: la prueba no mira el caso").toBeGreaterThan(0);
     });
 
+    test("«/» lleva al buscador, y en la página 1 «Anterior» sigue en su caja, apagado", async ({ pagina }) => {
+      await abrir(pagina, "/fighters", 1280);
+      await esperarHidratacion(pagina);
+      const buscador = pagina.getByRole("combobox", { name: "Buscar por nombre del luchador" });
+
+      // La tecla «/» de la maqueta: se ve en escritorio, oculta al lector.
+      const tecla = pagina.locator(".search kbd");
+      await expect(tecla, "falta la tecla «/» del buscador").toHaveText("/");
+      await expect(tecla).toHaveAttribute("aria-hidden", "true");
+      await expect(tecla).toBeVisible();
+      await pagina.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await pagina.keyboard.press("/");
+      await expect(buscador, "«/» no lleva el foco al buscador").toBeFocused();
+      await expect(buscador, "la «/» se escribe en la caja").toHaveValue("");
+      // Escribiendo en un campo, «/» es una barra y nada más.
+      await buscador.fill("a");
+      await pagina.keyboard.press("/");
+      await expect(buscador).toHaveValue("a/");
+
+      // El lado sin destino: un span con la misma caja de 44 × 44 y su marco, apagado.
+      const apagado = pagina.locator('.pag span.pag__s[aria-disabled="true"]');
+      await expect(apagado).toHaveCount(1);
+      const caja = await apagado.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const estilo = getComputedStyle(el);
+        return { ancho: r.width, alto: r.height, sombra: estilo.boxShadow, opacidad: Number(estilo.opacity) };
+      });
+      expect(caja.alto).toBeGreaterThanOrEqual(44);
+      expect(caja.ancho).toBeGreaterThanOrEqual(44);
+      expect(caja.sombra, "«Anterior» apagado sin el marco de las demás").toMatch(/inset/);
+      expect(caja.opacidad).toBeLessThan(1);
+    });
+
     test("en el móvil las sugerencias del buscador no quedan cortadas", async ({ pagina }) => {
       // Diez sugerencias enlatadas. Registrada DESPUÉS del abort del fixture: esta gana.
       await pagina.route("**/api/fighters/search*", (route) =>
@@ -521,6 +555,17 @@ for (const motor of ["chromium", "webkit"] as const) {
       expect(medida.abajo, "la lista se sale de la ventana").toBeLessThanOrEqual(medida.alto);
       expect(medida.tocaLaLista, "el final de la lista queda tapado").toBe(true);
 
+      // axe con la lista ABIERTA: nada interactivo dentro de un option
+      // (nested-interactive, WCAG 4.1.2). Antes el <a> iba dentro del li[role=option].
+      const axe = await new AxeBuilder({ page: pagina })
+        .include(`#${await buscador.getAttribute("aria-controls")}`)
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        .analyze();
+      expect(
+        axe.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.length} nodos`),
+        `[${motor}] axe con las sugerencias abiertas`,
+      ).toEqual([]);
+
       // Teclado: ↓ marca la primera (aria-activedescendant), Escape cierra.
       await buscador.press("ArrowDown");
       const activa = await buscador.getAttribute("aria-activedescendant");
@@ -535,7 +580,14 @@ for (const motor of ["chromium", "webkit"] as const) {
       await expect(ultima).toBeVisible();
       await ultima.scrollIntoViewIfNeeded();
       await expect(ultima).toBeInViewport({ ratio: 1 });
-      await expect(ultima.getByRole("link")).toHaveAttribute("href", "/fighters/900009");
+      const visible = await ultima.evaluate((b) => {
+        const r = b.getBoundingClientRect();
+        const punto = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return punto !== null && b.contains(punto);
+      });
+      expect(visible, "la última sugerencia queda tapada").toBe(true);
+      // La opción ES el enlace (role=option sobre el <a>): lleva a su ficha.
+      await expect(ultima).toHaveAttribute("href", "/fighters/900009");
     });
 
     test("las fotos de cuerpo entero de ufc.com se recortan desde arriba", async ({ pagina }) => {

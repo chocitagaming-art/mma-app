@@ -305,7 +305,7 @@
 .sugg li a{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);min-height:44px;padding:8px var(--s4);text-decoration:none}
 .sugg li a b{font:800 1.12rem/1 var(--f-display);font-stretch:80%;text-transform:uppercase}
 .sugg li a span{font-size:.82rem;color:var(--air-ink-3)}
-.sugg li[aria-selected="true"] a,.sugg li a:hover{background:var(--air-plate-2)}
+.sugg li[aria-selected="true"] a,.sugg li a[aria-selected="true"],.sugg li a:hover{background:var(--air-plate-2)}
 .sugg__empty{padding:12px var(--s4);color:var(--air-ink-3);font-size:.9rem}
 
 /* ---------- 10. FACE-OFF KIT: clock, prediction, tape, lower thirds ---- */

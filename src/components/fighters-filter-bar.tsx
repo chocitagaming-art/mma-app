@@ -34,7 +34,9 @@ type FightersFilterBarProps = {
 // The search box is a combobox (the mock-up's pattern): typing suggests fighters
 // (photo and nationality) from /api/fighters/search; ↓/↑ walk the list
 // (aria-activedescendant), Enter on one goes to its profile, Enter on none
-// filters the roster by the text, Escape closes the list.
+// filters the roster by the text, Escape closes the list. The option IS the
+// link (role="option" on the <a>, the <li> is role="none"): an <a> nested in a
+// li[role=option] is axe's «nested-interactive» (WCAG 4.1.2).
 
 const SORT_LABELS: [value: string, label: string][] = [
   ["relevance", "Relevancia"],
@@ -94,6 +96,20 @@ export function FightersFilterBar({ weightClasses, stances, nationalities, curre
     };
     window.addEventListener("pointerdown", handleDown);
     return () => window.removeEventListener("pointerdown", handleDown);
+  }, []);
+
+  // «/» anywhere on the page (the mock-up's kbd) jumps to the search box,
+  // unless the visitor is already typing in a field or holds a modifier.
+  useEffect(() => {
+    const handleKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, select, textarea, [contenteditable]:not([contenteditable='false'])")) return;
+      event.preventDefault();
+      inputRef.current?.focus();
+    };
+    document.addEventListener("keydown", handleKey);
+    return () => document.removeEventListener("keydown", handleKey);
   }, []);
 
   useEffect(() => {
@@ -242,11 +258,15 @@ export function FightersFilterBar({ weightClasses, stances, nationalities, curre
             }}
             onKeyDown={onKeyDown}
           />
+          <kbd aria-hidden="true">/</kbd>
         </div>
         <ul className="sugg" id={listId} role="listbox" aria-label="Sugerencias" hidden={!listShown}>
           {results.map((fighter, i) => (
-            <li key={fighter.id} id={optionId(i)} role="option" aria-selected={i === active}>
+            <li key={fighter.id} role="none">
               <a
+                id={optionId(i)}
+                role="option"
+                aria-selected={i === active}
                 href={`/fighters/${fighter.id}`}
                 tabIndex={-1}
                 onClick={(event) => {
