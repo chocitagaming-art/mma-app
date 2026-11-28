@@ -1,6 +1,6 @@
 import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
-import { Saira_Condensed, Archivo, IBM_Plex_Mono } from "next/font/google";
+import { Saira, Saira_Condensed, Archivo, IBM_Plex_Mono } from "next/font/google";
 import { headers } from "next/headers";
 
 import { PlaybackTurnProvider } from "@/components/playback/playback-turn-provider";
@@ -16,6 +16,17 @@ const saira = Saira_Condensed({
   variable: "--font-saira",
   subsets: ["latin"],
   weight: ["500", "600", "700", "800"],
+});
+
+// Retransmisión (s22): Saira variable with the width axis, one family for two voices
+// (narrow names via font-stretch 60-72 %, wide figures via 118-125 %). Self-hosted by
+// next/font (the CSP blocks Google's <link>). No preload until a page uses it, so the
+// pages that do not use the new system yet pay nothing for it.
+const sairaVar = Saira({
+  variable: "--font-saira-var",
+  subsets: ["latin"],
+  axes: ["wdth"],
+  preload: false,
 });
 
 const archivo = Archivo({
@@ -74,7 +85,7 @@ export default async function RootLayout({
     <html
       lang="es"
       suppressHydrationWarning
-      className={`${saira.variable} ${archivo.variable} ${plexMono.variable} h-full antialiased`}
+      className={`${saira.variable} ${sairaVar.variable} ${archivo.variable} ${plexMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-background text-foreground">
         {/* No renderiza nada: registra el service worker de /offline. */}

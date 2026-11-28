@@ -1,0 +1,632 @@
+/* Retransmisión design system (s22), ported from docs/experiments/2026-11-26-remodelacion/final/sistema.css.
+   Changes vs the mock-up: the accent token is --acc and there is no radius token (shadcn owns both names); light theme = :root:not(.dark)
+   (next-themes class); fonts from next/font variables; photos from /hero/*.v1.webp. The rules that style html,
+   body and bare elements live in retransmision-base.css and are NOT imported until batch 2 (the shell). */
+@layer components {
+/* =====================================================================
+   MMA STATUS · SISTEMA FINAL «Retransmisión» (26-nov-2026)
+   Base Retransmisión + cabecera C (Mezcla 1) + toques del Octógono
+   (malla real con foco, racha en cuadros, titulares del dato, cara a cara
+   con la jaula de frente) + «7/11» de la Revista de datos.
+   Every page copies this file inside its <style> (between the markers
+   SISTEMA:INICIO / SISTEMA:FIN) so the mock-ups stay self-contained.
+   Fonts (Google): Saira (wdth 50-125) · Saira Condensed 600-800 · Archivo.
+   Images: ../assets/*.webp (relative to the page).
+   ===================================================================== */
+
+/* ---------- 1. TOKENS ------------------------------------------------ */
+:root{
+  /* type families */
+  --f-display:var(--font-saira-var),var(--font-saira),system-ui,sans-serif;   /* names (narrow) + figures (wide), via font-stretch */
+  --f-cond:var(--font-saira),system-ui,sans-serif;      /* buttons and nav (owner rule) */
+  --f-text:var(--font-archivo),system-ui,sans-serif;                       /* reading text */
+
+  /* on-air surfaces: fixed, they never change with the theme */
+  --air-bg:#08080a;      /* plató black */
+  --air-bg-2:#111115;    /* alternate strip, ticker */
+  --air-plate:#1a1a20;   /* plates and panels */
+  --air-plate-2:#24242b; /* raised plate, hover */
+  --air-rule:#33333c;    /* hairlines */
+  --air-ink:#f5f3ef;     /* text 18.1:1 on --air-bg */
+  --air-ink-2:#c2beb7;   /* secondary 10.8:1 */
+  --air-ink-3:#9a96a0;   /* tertiary 6.9:1 */
+
+  /* signal colours: red = action / live / result only; blue = blue corner */
+  --tally-fill:#d20a0a;  /* red fill, white on top 5.5:1 */
+  --tally-press:#b30808; /* red fill pressed/hover */
+  --tally-hot:#ff4f56;   /* red as text/line on black 6.2:1 */
+  --blue-fill:#0a5fc2;   /* blue fill, white on top 6.1:1 */
+  --blue-hot:#5aa6f5;    /* blue as text/line on black 7.8:1 */
+  --gold:#f4b740;        /* titles and belts only (#1c1300 on top 10.2:1) */
+
+  /* themed tokens: dark is the default signal */
+  --bg:var(--air-bg); --bg-2:var(--air-bg-2); --plate:var(--air-plate); --plate-2:var(--air-plate-2);
+  --rule:var(--air-rule); --ink:var(--air-ink); --ink-2:var(--air-ink-2); --ink-3:var(--air-ink-3);
+  --acc:var(--tally-hot); --blue:var(--blue-hot); --gold-ink:var(--gold);
+  --sel:rgba(255,79,86,.35);
+
+  /* three figure sizes, nothing else (owner rule) */
+  --n-xl:clamp(4rem,8vw,6rem);       /* ONE per page: the protagonist figure (7/11, 4 derrotas) */
+  --n-l:clamp(2.1rem,2.6vw,2.5rem);  /* countdown, scoreboard, ranking position */
+  --n-m:1.25rem;                     /* records, tape values, times in tables */
+
+  /* text scale (rem) */
+  --t-xs:.75rem; --t-s:.875rem; --t-m:1rem; --t-l:1.12rem; --t-xl:1.5rem;
+  --t-rotulo:clamp(2.2rem,4.2vw,3.1rem);      /* major TV heading plate */
+  --t-titular:clamp(1.9rem,3.6vw,3rem);       /* headline written from the data */
+  --t-display:clamp(3rem,5.2vw,4.9rem);       /* H1 of a page (cap 6rem) */
+
+  /* spacing: 4px base */
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:72px; --s9:112px;
+  --gut:clamp(16px,4vw,56px); --max:1320px;
+
+  /* radii: none. Shapes come from cuts: plate cut, 12° parallelogram, octagon */
+  --cut-plate:polygon(0 0,100% 0,calc(100% - .55em) 100%,0 100%);
+  --cut-oct:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%);
+
+  /* motion */
+  --ease-out:cubic-bezier(0.16,1,0.3,1);    /* everything that arrives */
+  --ease-wipe:cubic-bezier(0.76,0,0.24,1);  /* the red wipe across a plate */
+  --ease-inout:cubic-bezier(.65,0,.35,1);   /* lines that follow time */
+  --d-fast:180ms; --d-base:520ms; --d-slow:900ms; --d-foco:1600ms;
+
+  /* real photographs of the arena */
+  --img-pabellon:url("/hero/arena.v1.webp");
+  --img-malla:url("/hero/jaula-malla-cerca.v1.webp");
+  --img-frente:url("/hero/jaula-frente.v1.webp");
+}
+/* light theme: only themed bands change. Header, ticker, hero, cage bands stay on air */
+:root:not(.dark){
+  --bg:#ececef; --bg-2:#e0e0e5; --plate:#ffffff; --plate-2:#f5f5f7; --rule:#c4c4cc;
+  --ink:#0b0b0d; --ink-2:#37373e; --ink-3:#55555e;   /* ink-3 5.6:1 on the worst light bg */
+  --acc:#c4070d; --blue:#0a5fc2; --gold-ink:#875800;
+  --sel:rgba(210,10,10,.22);
+}
+@media (max-width:640px){
+  :root{--img-pabellon:url("/hero/arena-movil.v1.webp");--img-malla:url("/hero/jaula-vertical.v1.webp")}
+}
+/* a surface that is always on air (dark), whatever the theme */
+.air{
+  --bg:var(--air-bg); --bg-2:var(--air-bg-2); --plate:var(--air-plate); --plate-2:var(--air-plate-2);
+  --rule:var(--air-rule); --ink:var(--air-ink); --ink-2:var(--air-ink-2); --ink-3:var(--air-ink-3);
+  --acc:var(--tally-hot); --blue:var(--blue-hot); --gold-ink:var(--gold); --sel:rgba(255,79,86,.35);
+  background:var(--bg); color:var(--ink); color-scheme:dark;
+}
+
+/* ---------- 2. BASE + BROWSER SURFACES ------------------------------- */
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:12px;top:-60px;z-index:100;background:var(--tally-fill);color:#fff;padding:13px 16px;min-height:44px;
+  font:700 .9rem var(--f-cond);text-transform:uppercase;letter-spacing:.05em;transition:top .2s var(--ease-out)}
+.skip:focus{top:12px}
+.ico{width:1.1em;height:1.1em;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 var(--gut)}
+.band{position:relative;padding:var(--s8) 0;background:var(--bg);color:var(--ink)}
+.band--2{background:var(--bg-2)}
+.band--tight{padding:var(--s6) 0}
+
+/* ---------- 3. TYPE ROLES -------------------------------------------- */
+/* figures: Saira wide. Three sizes only */
+.num{font-family:var(--f-display);font-stretch:125%;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em;line-height:1}
+.num-xl{font-size:var(--n-xl);letter-spacing:-.03em}
+.num-l{font-size:var(--n-l)}
+.num-m{font-size:var(--n-m);font-weight:700}
+/* names: Saira narrow, upper case */
+.cond{font-family:var(--f-display);font-stretch:72%;font-weight:800;text-transform:uppercase;letter-spacing:-.005em}
+/* plate label */
+.lbl{font:600 var(--t-xs)/1.2 var(--f-display);font-stretch:118%;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3)}
+.meta{font-size:.84rem;color:var(--ink-3)}
+/* headline written from the data: it states the fact, it never labels it */
+.titular{margin:0 0 var(--s6);max-width:24ch;font:800 var(--t-titular)/.95 var(--f-display);font-stretch:70%;text-transform:uppercase;letter-spacing:-.005em;text-wrap:balance;color:var(--ink)}
+.titular b{font-stretch:118%;font-weight:800;letter-spacing:-.02em}
+.titular small{display:block;margin-top:var(--s3);max-width:60ch;font:400 1rem/1.5 var(--f-text);text-transform:none;letter-spacing:0;color:var(--ink-2)}
+/* secondary bands: one step down so the hero and the face-off keep the full-size headline */
+.titular--b{font-size:clamp(1.5rem,2.6vw,2.2rem)}
+
+/* ---------- 4. PLATES (lower-third pieces) ---------------------------- */
+.plate{display:inline-flex;align-items:center;gap:.45em;padding:.38em .95em .34em .7em;
+  font:700 var(--t-xs)/1 var(--f-display);font-stretch:118%;letter-spacing:.07em;text-transform:uppercase;
+  background:var(--ink);color:var(--bg);clip-path:var(--cut-plate);white-space:nowrap}
+.plate--tally{background:var(--tally-fill);color:#fff}   /* red corner, live, result */
+.plate--blue{background:var(--blue-fill);color:#fff}     /* blue corner */
+.plate--gold{background:var(--gold);color:#1c1300}       /* champion */
+.plate--dim{background:var(--plate-2);color:var(--ink-2)}
+.plate--line{background:none;color:var(--ink-2);clip-path:none;box-shadow:inset 0 0 0 1px var(--rule);padding:.38em .7em .34em}
+.plate .ico{width:1.1em;height:1.1em}
+
+/* result marks: shape + letter, never colour alone. V = filled, D = hollow */
+.res{display:inline-grid;place-items:center;width:1.9em;height:1.9em;font:800 .82rem/1 var(--f-display);font-stretch:110%;flex:none}
+.res--v{background:var(--ink);color:var(--bg)}
+.res--d{background:none;color:var(--ink-2);box-shadow:inset 0 0 0 1.5px var(--ink-3)}
+.res--n{background:none;color:var(--ink-3);box-shadow:inset 0 0 0 1.5px var(--rule)}   /* NC / no prediction */
+
+/* streak in squares (D·D·D·D·V), newest first, from the Octógono */
+.racha{display:flex;gap:6px;list-style:none;margin:0;padding:0}
+.racha .res{width:2.6em;height:2.6em;font-size:1rem}
+.racha li:first-child .res--d{box-shadow:inset 0 0 0 2.5px var(--ink)}  /* the latest one weighs more */
+
+/* model hit / miss inline mark */
+.hit{display:inline-flex;align-items:center;gap:.35em;font:700 .78rem/1 var(--f-display);font-stretch:110%;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.hit--ok{color:var(--ink)}.hit--ko{color:var(--ink-3)}
+.hit .ico{width:1.05em;height:1.05em;stroke-width:3}
+.hit--ok .ico{color:var(--acc)}
+.hit small{display:block;font:500 .75rem/1.1 var(--f-text);text-transform:none;letter-spacing:0;color:var(--ink-3);margin-top:3px}
+
+/* ---------- 5. BUTTONS: Saira Condensed, 12° parallelogram, arrow ----- */
+.btn{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:.55em;
+  min-height:48px;padding:.75em 1.5em;border:0;background:none;cursor:pointer;text-decoration:none;
+  font:700 1.06rem/1 var(--f-cond);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.btn::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-12deg);transition:background-color var(--d-fast) var(--ease-out),transform var(--d-fast) var(--ease-out)}
+.btn .ico{transition:transform .22s var(--ease-out);stroke-width:2.5}
+.btn:hover .ico{transform:translateX(3px)}
+.btn:active::before{transform:skewX(-12deg) scale(.97)}
+.btn:focus-visible{outline-offset:5px}
+.btn--go{color:#fff}.btn--go::before{background:var(--tally-fill)}        /* THE action of the page */
+.btn--go:hover::before{background:var(--tally-press)}
+.btn--line{color:var(--ink)}.btn--line::before{box-shadow:inset 0 0 0 2px var(--ink)}
+.btn--line:hover::before{background:var(--plate-2)}
+.btn--ink{color:var(--bg)}.btn--ink::before{background:var(--ink)}
+.btn--ink:hover::before{background:var(--ink-2)}
+.btn[aria-disabled="true"],.btn:disabled{opacity:.45;pointer-events:none}
+
+/* ---------- 6. TV HEADINGS: two levels -------------------------------- */
+/* minor: quiet heading with an ink rule, no motion */
+.rotulo{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s2) var(--s5);margin:0 0 var(--s5)}
+.rotulo__w{position:relative;display:inline-block;overflow:hidden}
+.rotulo__t{display:inline-block;margin:0;padding-bottom:.1em;font:800 1.75rem/1 var(--f-display);font-stretch:72%;text-transform:uppercase;letter-spacing:.005em;color:var(--ink);border-bottom:3px solid var(--ink)}
+.rotulo__m{margin:0;font:600 .82rem/1.35 var(--f-display);font-stretch:112%;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2)}
+.rotulo__m b{color:var(--ink);font-weight:700}
+/* major: the on-air plate, only for «Próxima velada» and «Resultados» */
+.rotulo--major{align-items:flex-end;gap:var(--s3) var(--s5);margin-bottom:var(--s5)}
+.rotulo--major .rotulo__t{display:inline-flex;align-items:center;gap:.32em;padding:.14em .62em .06em .34em;border:0;
+  font-size:var(--t-rotulo);line-height:.95;font-stretch:70%;background:var(--ink);color:var(--bg);clip-path:polygon(0 0,100% 0,calc(100% - .32em) 100%,0 100%)}
+.rotulo--major .rotulo__t::before{content:"";width:.2em;height:.62em;background:var(--tally-fill);flex:none;transform:skewX(-12deg)}
+.rotulo--major .rotulo__m{margin-bottom:.3em}
+.rotulo--major .rotulo__w::after{content:"";position:absolute;inset:0;background:var(--tally-fill);transform:translateX(-101%);pointer-events:none}
+.rotulo--major.in .rotulo__w::after{animation:wipe 720ms var(--ease-wipe) both}
+.rotulo--major.in .rotulo__t{animation:show 1ms linear 330ms both}
+.rotulo--major.in .rotulo__m{animation:nudge-in 500ms var(--ease-out) 420ms both}
+
+/* ---------- 7. HEADER 3+3, logo centred -------------------------------- */
+.hdr{position:sticky;top:0;z-index:40;background:var(--air-bg);border-top:3px solid var(--tally-fill);border-bottom:1px solid var(--air-rule)}
+.hdr__in{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:64px}
+.hdr__nav{display:flex;gap:var(--s2);align-items:center}
+.hdr__nav--r{justify-content:flex-end}
+.nav-a{position:relative;display:inline-flex;align-items:center;height:64px;padding:0 var(--s3);text-decoration:none;
+  font:700 1rem/1 var(--f-cond);letter-spacing:.06em;text-transform:uppercase;color:var(--air-ink-2);transition:color .15s}
+.nav-a::after{content:"";position:absolute;left:var(--s3);right:var(--s3);bottom:-1px;height:3px;background:var(--tally-fill);
+  transform:scaleX(0);transform-origin:left;transition:transform .28s var(--ease-out)}
+.nav-a:hover,.nav-a[aria-current="page"]{color:var(--air-ink)}
+.nav-a:hover::after{transform:scaleX(.4)}.nav-a[aria-current="page"]::after{transform:scaleX(1)}
+.logo{display:flex;align-items:center;min-height:44px;padding:0 var(--s5)}
+.logo img{height:42px;width:auto}
+.icon-btn{display:inline-grid;place-items:center;width:44px;height:44px;border:1px solid var(--air-rule);background:var(--air-plate);cursor:pointer;color:var(--air-ink);transition:border-color var(--d-fast)}
+.icon-btn:hover{border-color:var(--air-ink-3)}
+/* theme toggle shows the theme you would switch TO */
+.ico-moon{display:none}
+:root:not(.dark) .ico-sun{display:none}
+:root:not(.dark) .ico-moon{display:block}
+.hdr__menu{display:none}
+.drawer{display:none}
+@media (max-width:900px){
+  .hdr__in{grid-template-columns:44px 1fr 44px;height:58px}
+  .hdr__nav{display:none}
+  .hdr__menu{display:inline-grid}
+  .logo{justify-self:center;padding:0}
+  .logo img{height:36px}
+  .drawer{display:block;position:absolute;top:100%;left:0;right:0;z-index:39;background:var(--air-bg);border-bottom:1px solid var(--air-rule);
+    opacity:0;transform:translateY(-8px);visibility:hidden;transition:opacity .3s var(--ease-out),transform .3s var(--ease-out),visibility 0s .3s}
+  .drawer[data-open="true"]{opacity:1;transform:none;visibility:visible;transition:opacity .3s var(--ease-out),transform .3s var(--ease-out)}
+  .drawer a{display:flex;justify-content:space-between;align-items:center;min-height:56px;padding:0 var(--gut);border-top:1px solid var(--air-rule);text-decoration:none;
+    font:800 1.5rem/1 var(--f-display);font-stretch:72%;text-transform:uppercase;color:var(--air-ink)}
+}
+
+/* ---------- 8. TICKER (results; red light only when a card is live) ---- */
+.tkwrap{position:relative;z-index:30}
+.ticker{display:flex;align-items:stretch;height:45px;background:var(--air-bg-2);color:var(--air-ink);border-bottom:1px solid var(--air-rule);overflow:hidden;position:relative}
+.ticker__lbl{display:flex;align-items:center;gap:.5em;margin:0;padding:0 28px 0 var(--gut);background:var(--air-plate-2);color:var(--air-ink);
+  font:800 .8rem/1 var(--f-display);font-stretch:118%;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+.ticker[data-live="true"] .ticker__lbl{background:var(--tally-fill);color:#fff}
+.tally{display:none;width:8px;height:8px;background:#fff;border-radius:50%}
+.ticker[data-live="true"] .tally{display:block;animation:tally 1.8s var(--ease-out) infinite}
+.ticker__track{flex:1;min-width:0;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent)}
+.ticker__run{display:flex;width:max-content;animation:tick 80s linear infinite}
+.ticker__set{display:flex;list-style:none;margin:0;padding:0}
+.ticker[data-paused="true"] .ticker__run,.ticker:hover .ticker__run,.ticker:focus-within .ticker__run{animation-play-state:paused}
+.ticker__item{display:flex;align-items:center;gap:.6em;padding:0 1.6em;height:44px;white-space:nowrap;font:500 .88rem/1 var(--f-text);color:var(--air-ink-2)}
+.ticker__item b{font:800 .95rem/1 var(--f-display);font-stretch:85%;text-transform:uppercase;letter-spacing:.02em;color:var(--air-ink)}
+.ticker__item .sep{width:6px;height:6px;background:var(--air-rule);transform:rotate(45deg)}
+.ticker__pause{flex:none;width:44px;border:0;border-left:1px solid var(--air-rule);background:var(--air-bg-2);color:var(--air-ink);cursor:pointer;display:grid;place-items:center}
+.ticker__pause:hover{background:var(--air-plate)}
+/* «Shorts» bug at the end of the ticker: opens a small monitor, no autoplay */
+.ticker__sh{flex:none;display:inline-flex;align-items:center;gap:.5em;padding:0 16px 0 22px;border:0;cursor:pointer;color:#fff;background:var(--tally-fill);
+  clip-path:polygon(12px 0,100% 0,100% 100%,0 100%);font:700 .92rem/1 var(--f-cond);letter-spacing:.08em;text-transform:uppercase;transition:background-color var(--d-fast) var(--ease-out)}
+.ticker__sh:hover{background:var(--tally-press)}
+.ticker__sh .ico{width:1.05em;height:1.05em}
+.ticker__sh[aria-expanded="true"]{background:var(--air-ink);color:var(--air-bg)}
+.shpop{position:absolute;right:var(--gut);top:100%;width:260px;padding:var(--s3);background:var(--air-plate);box-shadow:inset 0 0 0 1px var(--air-rule),0 24px 50px -16px rgba(0,0,0,.85);
+  opacity:0;transform:translateY(-10px);visibility:hidden;transition:opacity .3s var(--ease-out),transform .36s var(--ease-out),visibility 0s .36s}
+.shpop[data-open="true"]{opacity:1;transform:none;visibility:visible;transition:opacity .3s var(--ease-out),transform .36s var(--ease-out)}
+.shpop .mon{aspect-ratio:9/13}
+.shpop__x{position:absolute;top:18px;right:18px;z-index:2;width:44px;height:44px;display:grid;place-items:center;border:0;background:rgba(8,8,10,.8);color:#fff;cursor:pointer}
+.mon{position:relative;background:#050506;box-shadow:inset 0 0 0 1px var(--air-rule);overflow:hidden}
+.mon__noise{position:absolute;inset:0;background:radial-gradient(70% 60% at 50% 40%,rgba(255,255,255,.07),transparent 70%),#050506 url("/hero/jaula-frente.v1.webp") center 40%/cover;opacity:.5}
+.mon__bug{position:absolute;top:12px;left:12px}
+.mon__play{position:absolute;left:50%;top:46%;width:76px;height:76px;margin:-38px 0 0 -38px;display:grid;place-items:center;border:0;cursor:pointer;color:#fff;
+  background:#fff;clip-path:var(--cut-oct);transition:transform .2s var(--ease-out)}
+.mon__play::before{content:"";position:absolute;inset:2px;background:#0b0b0e;clip-path:var(--cut-oct);transition:background-color .2s}
+.mon__play .ico{position:relative}
+/* play is an invitation, not an alarm: white outline, never red fill (red = live / action / result) */
+.mon__play:hover{transform:scale(1.06)}.mon__play:hover::before{background:#1c1c22}
+.mon__play .ico{width:30px;height:30px;margin-left:4px}
+.mon__cap{position:absolute;left:0;right:0;bottom:0;padding:var(--s4);background:linear-gradient(0deg,rgba(0,0,0,.85),transparent)}
+.mon__cap p{margin:0;font:700 .78rem/1.3 var(--f-display);font-stretch:118%;letter-spacing:.06em;text-transform:uppercase;color:var(--air-ink)}
+.short__foot{display:flex;justify-content:space-between;align-items:center;margin-top:var(--s3);gap:var(--s3)}
+.short__foot small{font-size:.78rem;color:var(--air-ink-3)}
+.short__next{display:inline-flex;align-items:center;gap:.3em;height:44px;padding:0 .9em;border:1px solid var(--air-rule);background:none;cursor:pointer;color:var(--air-ink);
+  font:700 .95rem/1 var(--f-cond);letter-spacing:.06em;text-transform:uppercase}
+.short__next:hover{border-color:var(--air-ink-2)}
+@media (max-width:640px){
+  .ticker__lbl .lg{display:none}
+  .ticker__sh{padding:0 12px 0 20px}
+}
+/* phone: the label shrinks to a 24 px mark and Shorts to its icon, so the running text gets >= 220 px */
+@media (max-width:480px){
+  .ticker__lbl{padding:0 22px 0 var(--gut);min-width:0}
+  .ticker__lbl [data-tk-txt],.ticker__lbl #tk-txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .ticker__lbl::before{content:"";width:10px;height:10px;margin:7px;background:var(--air-ink);transform:rotate(45deg)}
+  .ticker[data-live="true"] .ticker__lbl::before{display:none}
+  .ticker[data-live="true"] .tally{width:10px;height:10px;margin:7px}
+  .ticker__sh{width:48px;padding:0 0 0 12px;justify-content:center}
+  .ticker__sh-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .shpop{right:8px;width:min(260px,calc(100vw - 16px))}
+}
+
+/* ---------- 9. SEARCH with suggestions --------------------------------- */
+.search{position:relative;z-index:5;max-width:560px}
+.search__box{display:flex;align-items:center;gap:var(--s3);height:56px;padding:0 var(--s4);background:rgba(12,12,15,.9);box-shadow:inset 0 0 0 1px var(--rule);transition:box-shadow var(--d-fast) var(--ease-out)}
+.search__box:focus-within{box-shadow:inset 0 0 0 2px var(--acc)}
+.search__box .ico{color:var(--ink-3);width:1.25em;height:1.25em}
+.search input{flex:1;min-width:0;height:100%;border:0;background:none;font-size:1.05rem;color:var(--ink)}
+.search input::placeholder{color:var(--ink-3)}
+.search input:focus{outline:none}
+.search input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+.search kbd{font:600 .75rem/1 var(--f-display);font-stretch:118%;color:var(--ink-3);border:1px solid var(--rule);padding:.35em .5em}
+.sugg{position:absolute;left:0;right:0;top:100%;z-index:20;margin:0;padding:6px 0;list-style:none;background:var(--air-plate);color:var(--air-ink);text-align:left;
+  box-shadow:0 18px 40px -12px rgba(0,0,0,.7),inset 0 0 0 1px var(--air-rule);max-height:320px;overflow:auto}
+.sugg li a{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);min-height:44px;padding:8px var(--s4);text-decoration:none}
+.sugg li a b{font:800 1.12rem/1 var(--f-display);font-stretch:80%;text-transform:uppercase}
+.sugg li a span{font-size:.82rem;color:var(--air-ink-3)}
+.sugg li[aria-selected="true"] a,.sugg li a:hover{background:var(--air-plate-2)}
+.sugg__empty{padding:12px var(--s4);color:var(--air-ink-3);font-size:.9rem}
+
+/* ---------- 10. FACE-OFF KIT: clock, prediction, tape, lower thirds ---- */
+.clock{text-align:center}
+.clock__row{display:flex;justify-content:center;align-items:flex-start;gap:6px}
+.clock__u{min-width:60px}
+.clock__u .num{display:block;font-size:var(--n-l)}
+.clock__u small{display:block;margin-top:6px;font:600 var(--t-xs)/1 var(--f-display);font-stretch:118%;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+.clock__sep{font:700 1.9rem/1 var(--f-display);color:var(--ink-3);padding-top:2px}
+.clock__sub{margin:var(--s2) 0 0;font-size:.82rem;color:var(--ink-2)}
+.clock__sub b{color:var(--ink);font-weight:700}
+.roll{animation:roll 320ms var(--ease-out)}
+/* model prediction: red left, blue right, the % inside the bar */
+.pred__h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px;margin-bottom:8px}
+.pred__h .lbl{color:var(--ink-2)}
+.pred__bar{display:flex;height:30px;gap:3px}
+/* a small share still fits its figure: 60 px floor, the other side gives way */
+.pred__r,.pred__b{position:relative;display:flex;align-items:center;flex:1 1 var(--w);min-width:60px;overflow:hidden}
+.pred__r{background:var(--tally-fill);justify-content:flex-start;padding-left:10px;transform-origin:left}
+.pred__b{background:var(--blue-fill);justify-content:flex-end;padding-right:10px;transform-origin:right}
+.pred__bar b{font:800 var(--n-m)/1 var(--f-display);font-stretch:118%;color:#fff;white-space:nowrap}
+/* tale of the tape as a broadcast strip: red square = left fighter, blue square = right */
+.ctape{display:grid;grid-template-columns:repeat(7,minmax(max-content,1fr));border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.ctape__c{display:grid;grid-template-columns:1fr 1fr;grid-template-areas:"k k" "l r";gap:6px 10px;padding:var(--s4) var(--s3);border-left:1px solid var(--rule)}
+.ctape__c:first-child{border-left:0}
+.ctape__c .k{grid-area:k;text-align:center}
+.ctape__c .v{font:700 var(--n-m)/1 var(--f-display);font-stretch:84%;color:var(--ink-2);display:flex;align-items:center;gap:6px;white-space:nowrap;min-width:0}
+.ctape__c .v.l{grid-area:l}.ctape__c .v.r{grid-area:r;justify-content:flex-end}
+.ctape__c .v.adv{color:var(--ink)}
+.ctape__c .v.l::before,.ctape__c .v.r::after{content:"";width:7px;height:7px;flex:none;transform:skewX(-12deg)}
+.ctape__c .v.l::before{background:var(--tally-fill)}.ctape__c .v.r::after{background:var(--blue-fill)}
+.ctape.in .ctape__c{animation:rise 520ms var(--ease-out) both;animation-delay:var(--d,0ms)}
+/* lower thirds: corner plate + name + record */
+.l3{position:absolute;z-index:4;bottom:var(--s6);display:flex;flex-direction:column;gap:3px;max-width:min(470px,31vw)}
+.l3--r{left:var(--gut);align-items:flex-start}
+.l3--b{right:var(--gut);align-items:flex-end;text-align:right}
+.l3__name{margin:0;padding:.12em .5em .02em .4em;background:var(--air-ink);color:var(--air-bg);white-space:nowrap;
+  font:800 clamp(2rem,3.3vw,3.4rem)/1 var(--f-display);font-stretch:70%;text-transform:uppercase;letter-spacing:-.005em}
+.l3--b .l3__name{padding:.12em .4em .02em .5em}
+.l3__sub{margin:0;padding:.5em .8em;background:var(--air-plate);color:var(--air-ink-2);font:500 .9rem/1.2 var(--f-text)}
+.l3__sub b{white-space:nowrap;color:var(--air-ink);font:700 .95rem/1 var(--f-display);font-stretch:110%}
+.vs{display:block;width:58px;height:auto}
+@media (max-width:1100px){
+  .ctape{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ctape__c:nth-child(5){border-left:0}
+  .ctape__c:nth-child(n+5){border-top:1px solid var(--rule)}
+}
+@media (max-width:900px){
+  .ctape{grid-template-columns:1fr}
+  .ctape__c{grid-template-columns:1fr 112px 1fr;grid-template-areas:"l k r";border-left:0;border-top:1px solid var(--rule)!important;padding:10px 0;align-items:center}
+  .ctape__c:first-child{border-top:0!important}
+  .ctape__c .v{font-size:1.05rem}
+  .ctape__c .v.l{justify-content:flex-end}.ctape__c .v.r{justify-content:flex-start}
+  .ctape__c .v.l::before{order:2}.ctape__c .v.r::after{order:-1}
+  .l3__rk,.l3__nk{display:none}
+  .l3__sub{font-size:.78rem;padding:.45em .6em}
+}
+
+/* ---------- 11. CARA A CARA (ficha, directo): fighters over the cage --- */
+/* the real photo of the cage seen from the front sits behind both corners */
+.cara{position:relative;isolation:isolate;overflow:hidden;background:var(--air-bg);color:var(--air-ink)}
+.cara__fondo{position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--img-frente) center 42%/cover no-repeat}
+.cara__fondo::before,.cara__fondo::after{content:"";position:absolute;top:0;bottom:0;width:56%}
+.cara__fondo::before{left:-6%;background:linear-gradient(100deg,rgba(210,10,10,.42),rgba(210,10,10,.06) 62%,transparent);clip-path:polygon(0 0,100% 0,78% 100%,0 100%)}
+.cara__fondo::after{right:-6%;background:linear-gradient(260deg,rgba(10,95,194,.46),rgba(10,95,194,.06) 62%,transparent);clip-path:polygon(22% 0,100% 0,100% 100%,0 100%)}
+.cara__velo{position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(8,8,10,.35),rgba(8,8,10,.2) 45%,rgba(8,8,10,.92))}
+.cara__grid{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,420px) minmax(0,1fr);align-items:end;min-height:560px}
+.cara__f{margin:0;display:flex;align-items:flex-end;min-width:0}
+.cara__f--r{justify-content:flex-end}.cara__f--b{justify-content:flex-start}
+.cara__f img{height:540px;width:auto;max-width:none;-webkit-mask-image:linear-gradient(180deg,#000 64%,transparent 97%);mask-image:linear-gradient(180deg,#000 64%,transparent 97%)}
+.cara__mid{position:relative;z-index:3;align-self:center;padding:var(--s5) 0}
+.panel{padding:var(--s3) var(--s4) var(--s4);background:rgba(8,8,10,.86);box-shadow:inset 0 0 0 1px var(--air-rule),0 30px 60px -30px rgba(0,0,0,.9)}
+.cara.in .cara__f--r img{animation:from-left 1000ms var(--ease-out) both}
+.cara.in .cara__f--b img{animation:from-right 1000ms var(--ease-out) both}
+.cara.in .pred__r,.cara.in .pred__b{animation:grow 1000ms var(--ease-out) 500ms both}
+@media (max-width:900px){
+  .cara__grid{grid-template-columns:1fr 1fr;min-height:0}
+  .cara__f{height:260px;overflow:hidden;align-items:flex-start;justify-content:center!important}
+  .cara__f img{height:300px}
+  .cara__mid{grid-column:1/-1;padding:var(--s4) var(--gut) var(--s6)}
+}
+
+/* ---------- 12. JAULA: dark band with the REAL cage photo + spotlight -- */
+/* Base: the close mesh, barely visible. Light: the same photo through a cone
+   that opens from the top when the band scrolls in (opacity + scale only).
+   Content never waits for it: it is decoration. */
+.jaula{position:relative;isolation:isolate;overflow:hidden}
+.jaula__fondo{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:var(--air-bg)}
+.jaula__fondo::before{content:"";position:absolute;inset:0;background:var(--img-malla) center 30%/cover no-repeat;opacity:.22}
+.jaula__luz{position:absolute;inset:0;background:var(--img-malla) center 30%/cover no-repeat;transform-origin:50% 0;
+  -webkit-mask-image:radial-gradient(ellipse 52% 88% at 50% 0,#000 0,rgba(0,0,0,.6) 42%,transparent 76%);
+          mask-image:radial-gradient(ellipse 52% 88% at 50% 0,#000 0,rgba(0,0,0,.6) 42%,transparent 76%);
+  transition:opacity var(--d-foco) var(--ease-out),transform var(--d-foco) var(--ease-out)}
+.jaula__cono{position:absolute;inset:0;transform-origin:50% 0;
+  background:radial-gradient(ellipse 30% 72% at 50% -6%,rgba(255,242,224,.17),rgba(255,242,224,.05) 50%,transparent 72%);
+  transition:opacity var(--d-foco) var(--ease-out),transform var(--d-foco) var(--ease-out)}
+.jaula__fondo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,8,10,.2),rgba(8,8,10,.5) 55%,rgba(8,8,10,.88))}
+/* off until lit (only when JS runs and the band starts below the fold) */
+.js .jaula:not(.encendida) .jaula__luz{opacity:0;transform:scale(.72)}
+.js .jaula:not(.encendida) .jaula__cono{opacity:0;transform:scaleY(.2)}
+/* the cage seen from the front (behind the face-off and the live block) */
+.jaula--frente .jaula__fondo::before,.jaula--frente .jaula__luz{background-image:var(--img-frente);background-position:center 42%}
+
+/* ---------- 13. RESULTS BOARD ------------------------------------------ */
+.board{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+.fr{position:relative;display:grid;grid-template-columns:110px minmax(0,1fr) 30px minmax(0,1fr) 150px 84px 150px;gap:var(--s4);align-items:center;padding:14px var(--s3);border-bottom:1px solid var(--rule);transition:background-color var(--d-fast)}
+.fr:hover{background:var(--plate-2)}
+.fr__div{font:600 var(--t-xs)/1.1 var(--f-display);font-stretch:112%;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.fr__f{display:flex;align-items:center;gap:10px;min-width:0}
+.fr__f--b{flex-direction:row-reverse;text-align:right}
+.fr__n{min-width:0;font:600 1.28rem/1.05 var(--f-display);font-stretch:80%;text-transform:uppercase;color:var(--ink-3)}
+.fr__n small{display:block;margin-top:3px;font:500 .78rem/1 var(--f-text);text-transform:none;color:var(--ink-3)}
+.fr__f.win .fr__n{color:var(--ink);font-weight:800}
+.fr__vs{text-align:center;font:600 var(--t-xs)/1 var(--f-display);font-stretch:110%;color:var(--ink-3);text-transform:uppercase}
+.fr__m{font:700 .98rem/1.15 var(--f-display);font-stretch:95%;text-transform:uppercase}
+.fr__t{font:700 .98rem/1 var(--f-display);font-stretch:118%}
+.board.in .fr{animation:fadeup 520ms var(--ease-out) both;animation-delay:var(--d,0ms)}
+@media (min-width:1101px){.fr__info{display:contents}}
+@media (max-width:1100px){
+  .fr{grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr);grid-template-areas:"div div div" "r vs b" "m m m";row-gap:10px}
+  .fr__div{grid-area:div}.fr__f--r{grid-area:r}.fr__vs{grid-area:vs}.fr__f--b{grid-area:b}
+  .fr__info{grid-area:m;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+  .fr__p{flex-basis:100%}
+}
+@media (max-width:420px){.fr__n{font-size:1.1rem}}
+
+/* ---------- 14. FOOTER (always on air) ---------------------------------- */
+.ftr{background:var(--air-bg);color:var(--air-ink-2);border-top:3px solid var(--tally-fill);padding:var(--s8) 0 var(--s6)}
+.ftr__top{display:grid;grid-template-columns:1.2fr repeat(3,1fr);gap:var(--s6)}
+.ftr__logo img{width:min(320px,100%);height:auto}
+.ftr h3{margin:0 0 var(--s3);font:700 .78rem/1 var(--f-display);font-stretch:118%;letter-spacing:.08em;text-transform:uppercase;color:var(--air-ink-3)}
+.ftr ul{list-style:none;margin:0;padding:0}
+.ftr a{display:inline-flex;align-items:center;min-height:44px;color:var(--air-ink);text-decoration:none;font:700 1.08rem/1.2 var(--f-cond);text-transform:uppercase;letter-spacing:.04em}
+.ftr a:hover{color:var(--tally-hot)}
+.ftr__legal{margin-top:var(--s7);padding-top:var(--s4);border-top:1px solid var(--air-rule);display:flex;flex-wrap:wrap;gap:var(--s3) var(--s5);justify-content:space-between;font-size:.85rem;color:var(--air-ink-3)}
+@media (max-width:900px){.ftr__top{grid-template-columns:1fr 1fr}.ftr__logo{grid-column:1/-1}}
+
+/* ---------- 15. MOTION: keyframes (rest state = final frame) ----------- */
+/* Nothing is hidden at rest. A block gets .in when it first touches the
+   viewport and plays its keyframes from frame 0 ("both"). transform + opacity only. */
+@keyframes wipe{0%{transform:translateX(-101%)}45%{transform:translateX(0)}100%{transform:translateX(101%)}}
+@keyframes show{from{opacity:0}to{opacity:1}}
+@keyframes nudge-in{from{opacity:0;transform:translateX(-10px)}}
+@keyframes grow{from{transform:scaleX(0)}}
+@keyframes lineup{from{transform:translateY(104%)}to{transform:none}}
+@keyframes fadeup{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}}
+@keyframes from-left{from{transform:translateX(-14%);opacity:0}}
+@keyframes from-right{from{transform:translateX(14%);opacity:0}}
+@keyframes slide-l{from{transform:translateX(-24px);opacity:0}}
+@keyframes slide-r{from{transform:translateX(24px);opacity:0}}
+@keyframes sweep-l{from{transform:translateX(-30%)}}
+@keyframes sweep-r{from{transform:translateX(30%)}}
+@keyframes glove{from{transform:scale(.4) rotate(-30deg);opacity:0}}
+@keyframes push-in{from{transform:scale(1.08)}}
+@keyframes roll{from{transform:translateY(-38%);opacity:.2}to{transform:none;opacity:1}}
+@keyframes tick{to{transform:translateX(-50%)}}
+@keyframes tally{0%{opacity:1}50%{opacity:.25}100%{opacity:1}}
+
+@media print{.hdr{position:static}.ticker__run{transform:none}}
+@media (prefers-reduced-motion:reduce){
+  .ticker__run{animation:none!important;transform:none!important}
+  .ticker__track{overflow-x:auto}
+  .tally{animation:none!important}
+  .js .jaula .jaula__luz,.js .jaula .jaula__cono{opacity:1!important;transform:none!important}
+}
+
+/* ---------- 16. PAGE HEADERS shared by every page of a kind (integrator, 27-nov) ----------
+   LIST HEADER (.lh): luchadores, clasificación, eventos, tendencias, Salón de la Fama.
+   A cage band with its spotlight: minor TV heading that holds the H1 + its meta line,
+   then the headline written from the data (.titular.lh__t, with <small> as the lede),
+   then the page's own controls (.lh__ctl). Never a giant H1 on a flat band.
+   <section class="band jaula air lh" data-foco aria-labelledby="h1">
+     <div class="jaula__fondo" aria-hidden="true"><div class="jaula__luz"></div><div class="jaula__cono"></div></div>
+     <div class="wrap">
+       <header class="rotulo"><span class="rotulo__w"><h1 class="rotulo__t" id="h1">Luchadores</h1></span><p class="rotulo__m">meta</p></header>
+       <p class="titular lh__t"><b>11</b> de 2.904 llevan cinturón<small>lede</small></p>
+       <div class="lh__ctl">…</div>
+     </div>
+   </section> */
+.lh{padding:var(--s7) 0;overflow:visible;z-index:2}
+.lh .rotulo{margin-bottom:var(--s4)}
+.lh__t{margin:0;max-width:26ch}
+.lh__t small{max-width:62ch;color:var(--air-ink-2)}
+.lh__t small a{color:var(--air-ink);text-decoration:underline;text-decoration-color:var(--air-ink-3)}
+.lh__t small a:hover{text-decoration-color:var(--air-ink)}
+.lh__t small strong{color:var(--air-ink);font-weight:700}
+.lh__ctl{margin-top:var(--s6)}
+@media (max-width:640px){.lh{padding:var(--s6) 0}.lh__ctl{margin-top:var(--s5)}}
+
+/* DETAIL HEADER (.dh): evento próximo / pasado, pelea, enfrentamiento, ¿Hay UFC hoy?.
+   The head of the page's hero (face-off, results band, answer band), always in this order:
+   back link (optional) · TV heading with the meta line (optional) · H1 · subtitle (optional).
+   <div class="wrap dh">
+     <a class="back" href="eventos.html"><svg class="ico"><use href="#i-arrow"/></svg>Eventos</a>
+     <header class="rotulo"><span class="rotulo__w"><p class="rotulo__t">UFC Fight Night</p></span><p class="rotulo__m">date · venue</p></header>
+     <h1 class="dh__h" id="h1">Adesanya vs. Magomedov</h1>
+     <p class="dh__sub">…</p>
+   </div> */
+.back{display:inline-flex;align-items:center;gap:.5em;min-height:44px;margin:0 0 var(--s2);text-decoration:none;
+  font:700 .95rem/1 var(--f-cond);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);transition:color var(--d-fast)}
+.back .ico{transform:scaleX(-1);transition:transform .22s var(--ease-out)}
+.back:hover{color:var(--ink)}
+.back:hover .ico{transform:scaleX(-1) translateX(3px)}
+.dh .rotulo{margin:var(--s2) 0 var(--s3)}
+.dh__h{margin:0;max-width:24ch;font:800 clamp(2.4rem,4.4vw,4.2rem)/.9 var(--f-display);font-stretch:66%;text-transform:uppercase;letter-spacing:-.01em;text-wrap:balance;color:var(--ink)}
+.dh__h b{font-stretch:118%;letter-spacing:-.02em}
+.dh__sub{margin:var(--s3) 0 0;max-width:62ch;font:400 1.05rem/1.5 var(--f-text);color:var(--ink-2);text-wrap:pretty}
+@media (max-width:640px){.dh__h{font-size:clamp(2rem,10vw,2.8rem);font-stretch:60%}}
+
+/* ---------- 17. RADAR DE HABILIDADES (pelea, enfrentamiento · 27-nov-2026) ----------
+   Five skills as a percentile 0-100 against the fighter's own division (mma-app:
+   lib/queries/skill-radar.ts): Golpeo = strikes per minute + accuracy + knockdowns;
+   Grappling = takedowns + takedown accuracy + submissions + control share;
+   Defensa = strikes and takedowns avoided + strikes absorbed (inverted);
+   Experiencia = UFC fights + minutes + title fights; Cardio = minutes + average fight length.
+   Only fighters with 3+ UFC fights with stats. Red corner = dashed line + circles,
+   blue corner = solid line + diamonds: never colour alone.
+   One source of truth: the mirrored table (.rdr__t). The page script (drawRadar) reads
+   its rows and draws the SVG pentagon into .rdr__svg; without JS the table says it all.
+   <div class="rdr rv">
+     <figure class="rdr__fig">
+       <div class="rdr__svg" id="radar" role="img" aria-label="..."></div>
+       <figcaption class="rdr__key"><span class="rdr__lg rdr__lg--r">(line sample) Prochazka</span><span class="rdr__lg rdr__lg--b">(line sample) Stirling</span></figcaption>
+     </figure>
+     <div class="rdr__side">
+       <div class="rdr__t" role="table">
+         <div class="rdr__h" role="row">(3 column headers: red name, Percentil, blue name)</div>
+         <div class="rdr__r" role="row" tabindex="0" data-i="0" style="--d:0ms">   (+ .max on the biggest gap)
+           <span class="rdr__bar l adv" style="--w:.84" aria-hidden="true"><i></i></span><span class="rdr__v l adv" role="cell">84</span>
+           <span class="rdr__k" role="rowheader">Golpeo<small>Parejos</small></span>
+           <span class="rdr__v r" role="cell">82</span><span class="rdr__bar r" style="--w:.82" aria-hidden="true"><i></i></span>
+         </div>
+       </div>
+       <p class="rdr__pct">plain-words line: what a percentile is, told with this page's own number</p>
+       <details class="rdr__more">what each axis measures</details>
+     </div>
+   </div>
+   Hover or focus a row (or an axis wedge of the chart) and that axis lights up in both.
+   The axis with the biggest gap (.max) carries an ink plate in the chart and the gap
+   drawn as a bar between the two vertices. Rest state = final frame; .in plays it once. */
+.rdr{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:var(--s7);align-items:center}
+.rdr__fig{margin:0;min-width:0}
+.rdr__svg{position:relative;max-width:520px;margin:0 auto}
+.rdr__svg svg{display:block;width:100%;height:auto;overflow:visible;font-family:var(--f-display)}
+/* the web: hairline rings; the 50 ring (half the division) one step stronger */
+.rdr__svg .rg{fill:none;stroke:var(--rule);stroke-width:1;stroke-dasharray:2 5}
+.rdr__svg .rg--50{stroke:var(--ink-3);stroke-dasharray:none;stroke-opacity:.6}
+.rdr__svg .rg--100{stroke:var(--ink-3);stroke-dasharray:none}
+.rdr__svg .sp{stroke:var(--rule);stroke-width:1;transition:stroke var(--d-fast),stroke-width var(--d-fast)}
+.rdr__svg .tk{font-size:19px;font-weight:600;font-stretch:118%;fill:var(--ink-3)}
+/* axis labels: the name (narrow) over the two values (wide), red value first */
+.rdr__svg .lab{font-size:20px;font-weight:700;font-stretch:90%;letter-spacing:.05em;text-transform:uppercase;fill:var(--ink-2);transition:fill var(--d-fast)}
+.rdr__svg .val{font-size:23px;font-weight:800;font-stretch:118%}
+.rdr__svg .val .r{fill:var(--acc)}.rdr__svg .val .b{fill:var(--blue)}.rdr__svg .val .s{fill:var(--ink-3);font-weight:600}
+.rdr__svg .ax{transition:opacity var(--d-fast)}
+.rdr__svg .mx rect{fill:var(--ink)}
+.rdr__svg .mx .lab{fill:var(--bg)}
+/* the two corners: blue solid underneath, red dashed on top */
+.rdr__svg .ar{fill:var(--acc);fill-opacity:.1;stroke:var(--acc);stroke-width:2.5;stroke-dasharray:8 6;stroke-linejoin:round}
+.rdr__svg .ab{fill:var(--blue);fill-opacity:.17;stroke:var(--blue);stroke-width:2.5;stroke-linejoin:round}
+.rdr__svg .mr{fill:var(--acc);stroke:var(--bg);stroke-width:2}
+.rdr__svg .mb{fill:var(--blue);stroke:var(--bg);stroke-width:2}
+.rdr__svg .mr,.rdr__svg .mb{transform-box:fill-box;transform-origin:center;transition:transform var(--d-fast) var(--ease-out)}
+/* the biggest gap, drawn between the two vertices on its axis */
+.rdr__svg .gap{stroke:var(--ink);stroke-width:6;stroke-linecap:butt}
+.rdr__svg .hit{fill:transparent;cursor:pointer}
+.rdr__svg .ser{transform-box:view-box}
+/* one axis lit (hover / focus, chart or table): the others step back */
+.rdr[data-on] .rdr__svg .ax:not(.on){opacity:.35}
+.rdr__svg .sp.on{stroke:var(--ink);stroke-width:2}
+.rdr__svg .ax.on .lab{fill:var(--ink)}
+.rdr__svg .ax.on.mx .lab{fill:var(--bg)}
+.rdr__svg .on.mr,.rdr__svg .on.mb{transform:scale(1.45)}
+/* legend: the line itself, so each corner reads without colour */
+.rdr__key{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s2) var(--s5);margin:var(--s3) 0 0;font:700 .95rem/1.2 var(--f-display);font-stretch:90%;letter-spacing:.04em;text-transform:uppercase;color:var(--ink)}
+.rdr__lg{display:inline-flex;align-items:center;gap:10px}
+.rdr__lg svg{width:40px;height:14px;flex:none}
+.rdr__lg--r line{stroke:var(--acc);stroke-width:2.5;stroke-dasharray:8 6}.rdr__lg--r circle{fill:var(--acc)}
+.rdr__lg--b line{stroke:var(--blue);stroke-width:2.5}.rdr__lg--b rect{fill:var(--blue)}
+/* the mirrored table */
+.rdr__side{min-width:0}
+.rdr__t{border-top:2px solid var(--ink)}
+.rdr__h{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:var(--s3);padding:var(--s3) 0;border-bottom:1px solid var(--rule)}
+.rdr__h span{display:flex;align-items:center;gap:8px;min-width:0;font:800 1.15rem/1 var(--f-display);font-stretch:78%;text-transform:uppercase}
+.rdr__h .l::before,.rdr__h .r::after{content:"";width:10px;height:10px;flex:none;transform:skewX(-12deg)}
+.rdr__h .l::before{background:var(--tally-fill)}
+.rdr__h .r{grid-column:3;justify-content:flex-end;text-align:right}.rdr__h .r::after{background:var(--blue-fill)}
+.rdr__h .c{font:600 var(--t-xs)/1 var(--f-display);font-stretch:118%;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3)}
+.rdr__r{display:grid;grid-template-columns:minmax(0,1fr) 3.4rem 8.6rem 3.4rem minmax(0,1fr);align-items:center;gap:var(--s3);min-height:58px;padding:8px 0;border-bottom:1px solid var(--rule);cursor:default;transition:background-color var(--d-fast)}
+.rdr__r:focus-visible{outline-offset:-2px}
+.rdr__r.on{background:var(--plate-2)}
+.rdr__bar{position:relative;height:12px;background:var(--plate-2)}
+.rdr__bar i{position:absolute;top:0;bottom:0;width:calc(var(--w) * 100%)}
+.rdr__bar.l i{right:0;background:var(--tally-fill);transform-origin:right}
+.rdr__bar.r i{left:0;background:var(--blue-fill);transform-origin:left}
+.rdr__bar:not(.adv) i{opacity:.5}
+.rdr__r.on .rdr__bar{background:var(--plate)}
+.rdr__v{font:700 var(--n-m)/1 var(--f-display);font-stretch:118%;color:var(--ink-2)}
+.rdr__v.l{text-align:right}
+.rdr__v.adv{color:var(--ink);font-weight:800}
+.rdr__k{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;font:700 var(--t-xs)/1.2 var(--f-display);font-stretch:118%;letter-spacing:.07em;text-transform:uppercase;color:var(--ink)}
+.rdr__k small{font:500 .78rem/1.2 var(--f-text);letter-spacing:0;text-transform:none;color:var(--ink-2)}
+.rdr__r.max .rdr__k small{padding:3px 7px 2px;background:var(--ink);color:var(--bg);font-weight:700}
+.rdr__pct{margin:var(--s4) 0 0;max-width:62ch;font-size:.95rem;color:var(--ink-2);text-wrap:pretty}
+.rdr__pct b{color:var(--ink)}
+.rdr__more{margin-top:var(--s3);border-top:1px solid var(--rule)}
+.rdr__more summary{display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer;list-style:none;font:700 .95rem/1 var(--f-cond);letter-spacing:.07em;text-transform:uppercase;color:var(--ink)}
+.rdr__more summary::-webkit-details-marker{display:none}
+.rdr__more summary .ico{transition:transform .28s var(--ease-out)}
+.rdr__more[open] summary .ico{transform:rotate(180deg)}
+.rdr__more summary:hover{text-decoration:underline;text-underline-offset:.22em}
+.rdr__more dl{display:grid;grid-template-columns:auto 1fr;gap:var(--s2) var(--s4);margin:0 0 var(--s3);font-size:.9rem;color:var(--ink-2)}
+.rdr__more dt{font:700 var(--t-xs)/1.6 var(--f-display);font-stretch:118%;letter-spacing:.07em;text-transform:uppercase;color:var(--ink)}
+.rdr__more dd{margin:0}
+/* motion, one authored moment: the web appears, both shapes grow from the centre
+   (blue, then red), the vertices land, the gap bar draws itself, the values come in axis by axis */
+@keyframes rdr-grow{from{transform:scale(.06);opacity:0}}
+@keyframes rdr-draw{from{stroke-dashoffset:var(--len,200)}}
+.rdr.in .rdr__svg .web{animation:show 500ms var(--ease-out) both}
+.rdr.in .rdr__svg .ser{animation:rdr-grow 1100ms var(--ease-out) both;animation-delay:180ms}
+.rdr.in .rdr__svg .ser--r{animation-delay:380ms}
+.rdr.in .rdr__svg .mk{animation:show 360ms var(--ease-out) both;animation-delay:1150ms}
+.rdr.in .rdr__svg .gap{animation:rdr-draw 700ms var(--ease-out) both;animation-delay:1350ms}
+.rdr.in .rdr__svg .axv{animation:show 420ms var(--ease-out) both;animation-delay:calc(650ms + var(--d,0ms))}
+.rdr.in .rdr__bar i{animation:grow 900ms var(--ease-out) both;animation-delay:var(--d,0ms)}
+@media (max-width:1100px){.rdr{grid-template-columns:1fr;gap:var(--s5)}}
+@media (max-width:640px){
+  .rdr__r{grid-template-columns:minmax(0,1fr) 2.6rem 7.4rem 2.6rem minmax(0,1fr);gap:8px}
+}
+@media (prefers-reduced-motion:reduce){.rdr .rdr__svg *,.rdr .rdr__bar i{animation:none!important}.rdr__svg .mr,.rdr__svg .mb{transition:none}}
+
+}
