@@ -592,4 +592,32 @@ test.describe("Salón de la Fama · cada pelea enlaza a SU combate (fight_id)", 
     await pelea(banda, "Anderson Silva vs. Chael Sonnen I").click();
     await expect(pagina).toHaveURL(/\/fights\/10222$/);
   });
+
+  // Until now only the reviewer's eye covered the new poster in the light
+  // theme and on a phone: here, at 390 and 768, the document does not scroll
+  // sideways, «Ir a la pelea» and «Ver el vídeo» are big enough to tap (44 px
+  // on the phone, 32 at 768) and there is still one h1.
+  test("tema claro a 390 y 768: sin desborde, táctiles del cartel ≥ 44 / ≥ 32 px y un solo h1", async ({ pagina }) => {
+    await pagina.emulateMedia({ colorScheme: "light" });
+    for (const [ancho, minimo] of [
+      [390, 44],
+      [768, 32],
+    ] as const) {
+      await pagina.setViewportSize({ width: ancho, height: 900 });
+      await abrirSalon(pagina, "?wing=fight");
+      await expect(pagina.locator("html")).not.toHaveClass(/\bdark\b/);
+      await expect(pagina.locator("h1:visible"), `a ${ancho} px`).toHaveCount(1);
+      const desborde = await pagina.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(desborde, `a ${ancho} px`).toBeLessThanOrEqual(0);
+
+      const tactiles = combate(pagina).locator(".cartel__go, .cartel__vid");
+      // 10 posters in the band, each with its link and its video button.
+      expect(await tactiles.count(), `a ${ancho} px`).toBe(20);
+      for (const alto of await tactiles.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) {
+        expect(alto, `a ${ancho} px`).toBeGreaterThanOrEqual(minimo);
+      }
+    }
+  });
 });

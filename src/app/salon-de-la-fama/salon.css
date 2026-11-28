@@ -31,6 +31,12 @@
     --hof-frame-hi: color-mix(in srgb, var(--gold) 85%, transparent);
     --hof-fade: color-mix(in srgb, var(--gold) 60%, transparent);
     --hof-fade-end: color-mix(in srgb, var(--gold) 8%, transparent);
+    /* the Fight Wing poster: label over its picture, and the two corners'
+       glow in the «cara a cara» (red corner, gold corner) */
+    --hof-scrim: color-mix(in srgb, var(--air-bg) 82%, transparent);
+    --hof-scrim-2: color-mix(in srgb, var(--air-bg) 60%, transparent);
+    --hof-glow-a: color-mix(in srgb, var(--tally-fill) 30%, transparent);
+    --hof-glow-b: color-mix(in srgb, var(--gold) 22%, transparent);
   }
 
   /* ---------- 1. homage ---------- */
@@ -651,7 +657,7 @@
     top: 6px;
     z-index: 1;
     padding: 3px 6px;
-    background: rgba(8, 8, 10, 0.82);
+    background: var(--hof-scrim);
     font: 600 0.66rem/1 var(--f-display);
     font-stretch: 110%;
     letter-spacing: 0.12em;
@@ -663,8 +669,8 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     background:
-      radial-gradient(60% 80% at 25% 100%, rgba(225, 20, 28, 0.3), transparent 70%),
-      radial-gradient(60% 80% at 75% 100%, rgba(244, 183, 64, 0.22), transparent 70%),
+      radial-gradient(60% 80% at 25% 100%, var(--hof-glow-a), transparent 70%),
+      radial-gradient(60% 80% at 75% 100%, var(--hof-glow-b), transparent 70%),
       var(--air-bg-2);
   }
   .cartel__cc-a,
@@ -699,7 +705,7 @@
     bottom: 10px;
     transform: translateX(-50%);
     padding: 3px 7px;
-    background: #08080a;
+    background: var(--air-bg);
     font: 700 0.7rem/1 var(--f-display);
     font-stretch: 118%;
     letter-spacing: 0.18em;
@@ -758,7 +764,7 @@
     margin-top: var(--s2);
     padding: 0 var(--s3);
     border: 1px solid var(--hof-rule-2);
-    background: rgba(8, 8, 10, 0.6);
+    background: var(--hof-scrim-2);
     font: 600 0.74rem/1 var(--f-display);
     font-stretch: 110%;
     letter-spacing: 0.08em;

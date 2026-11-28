@@ -511,6 +511,17 @@ describe("the fight's picture (fightPicture)", () => {
     expect(fightPicture(adesanya).kind).toBe("faces");
   });
 
+  it("the surname has to be a WHOLE word of the headline, not a piece of another one", () => {
+    // Before, a substring was enough: «Lee» inside «Kaleena», «Rua» inside «Ruas».
+    const lee = row("Dan Lee vs. Tom Smith", "Dan Lee", "Tom Smith", "UFC 999: Kaleena vs Jones", "https://ufc.com/a.jpg");
+    expect(fightPicture(lee).kind).toBe("faces");
+    const rua = row("Mauricio Rua vs. Tom Smith", "Mauricio Rua", "Tom Smith", "UFC 998: Ruas vs Jones", "https://ufc.com/a.jpg");
+    expect(fightPicture(rua).kind).toBe("faces");
+    // A surname of two words still counts, accents and case aside.
+    const santos = row("Cain Velasquez vs. Junior dos Santos", "Cain Velasquez", "Junior dos Santos", "UFC 166: Velásquez vs. Dos Santos 3", "https://ufc.com/a.jpg");
+    expect(fightPicture(santos).kind).toBe("photo");
+  });
+
   it("no image, no event or no fight stored → the two faces", () => {
     expect(fightPicture(row("Forrest Griffin vs. Stephan Bonnar I", "Forrest Griffin", "Stephan Bonnar", "The Ultimate Fighter: Team Couture vs. Team Liddell Finale", null)).kind).toBe("faces");
     expect(fightPicture(row("A Uno vs. B Dos", "A Uno", "B Dos", null, "https://ufc.com/a.jpg")).kind).toBe("faces");

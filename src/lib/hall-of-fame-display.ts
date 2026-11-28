@@ -255,13 +255,28 @@ export function fightPicture(inductee: HofInductee): FightPicture {
   }
   if (host === "upload.wikimedia.org") return { kind: "poster", src, label: "Póster" };
   const colon = inductee.fightEventName.indexOf(":");
-  const headline = colon >= 0 ? nameKey(inductee.fightEventName.slice(colon + 1)) : "";
+  const headline = colon >= 0 ? words(inductee.fightEventName.slice(colon + 1)) : [];
   const { a, b } = cornerLabels(inductee);
-  const named = [a, b].some((label) => {
-    const surname = label ? nameKey(splitName(label)[1]) : "";
-    return surname.length > 1 && headline.includes(surname);
-  });
+  const named = [a, b].some((label) => label !== null && containsWords(headline, words(splitName(label)[1])));
   return named ? { kind: "photo", src, label: "Foto de la pelea" } : FACES;
+}
+
+// The words of a headline or a surname, each through nameKey, without «vs».
+// Whole words, never a substring: «Lee» is not in «Kaleena», nor «Rua» in «Ruas».
+function words(text: string): string[] {
+  return text
+    .split(/\s+/)
+    .map(nameKey)
+    .filter((word) => word.length > 0 && word !== "vs");
+}
+
+/** Whether `needle` (one or more words) appears, in order and together, in `haystack`. */
+function containsWords(haystack: readonly string[], needle: readonly string[]): boolean {
+  if (needle.length === 0 || needle.join("").length <= 1) return false;
+  for (let i = 0; i + needle.length <= haystack.length; i++) {
+    if (needle.every((word, j) => haystack[i + j] === word)) return true;
+  }
+  return false;
 }
 
 // ── The corners' names ─────────────────────────────────────────────────────
