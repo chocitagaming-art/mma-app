@@ -45,6 +45,7 @@
   --rule:var(--air-rule); --ink:var(--air-ink); --ink-2:var(--air-ink-2); --ink-3:var(--air-ink-3);
   --acc:var(--tally-hot); --blue:var(--blue-hot); --gold-ink:var(--gold);
   --sel:rgba(255,79,86,.35);
+  --sk-shine:rgba(255,255,255,.10); /* the band of light that crosses the loading skeletons (§17) */
 
   /* three figure sizes, nothing else (owner rule) */
   --n-xl:clamp(4rem,8vw,6rem);       /* ONE per page: the protagonist figure (7/11, 4 derrotas) */
@@ -82,6 +83,7 @@
   --ink:#0b0b0d; --ink-2:#37373e; --ink-3:#55555e;   /* ink-3 5.6:1 on the worst light bg */
   --acc:#c4070d; --blue:#0a5fc2; --gold-ink:#875800;
   --sel:rgba(210,10,10,.22);
+  --sk-shine:rgba(255,255,255,.72);
 }
 @media (max-width:640px){
   :root{--img-pabellon:url("/hero/arena-movil.v1.webp");--img-malla:url("/hero/jaula-vertical.v1.webp")}
@@ -100,6 +102,7 @@
   --bg:var(--air-bg); --bg-2:var(--air-bg-2); --plate:var(--air-plate); --plate-2:var(--air-plate-2);
   --rule:var(--air-rule); --ink:var(--air-ink); --ink-2:var(--air-ink-2); --ink-3:var(--air-ink-3);
   --acc:var(--tally-hot); --blue:var(--blue-hot); --gold-ink:var(--gold); --sel:rgba(255,79,86,.35);
+  --sk-shine:rgba(255,255,255,.10);
   background:var(--bg); color:var(--ink); color-scheme:dark;
 }
 
@@ -1014,4 +1017,22 @@ textarea.inp{min-height:216px;resize:vertical}
 .est[data-st="offline"]{background:#000}
 .est[data-st="offline"] .est__mon{background:#000}
 @media (prefers-reduced-motion:reduce){.est.on .est__big{animation:none}}
+
+/* ---------- 17. LOADING SKELETONS: the shine (final/v2/carga.html, approved 28-nov) ----------
+   A soft band of light crosses every grey block of a loading.tsx, left to right, in a loop, so the
+   page reads as "loading" and not as "empty". One rule for both kinds of block: the system's own
+   .sk (fighters, clasificación; their shapes live in each page's CSS) and shadcn's <Skeleton>
+   (data-slot="skeleton", the other loading.tsx files). Only transform moves (no background-position,
+   no filter); every block runs the same 1.4 s keyframes, so they sweep in step. The band's tone is
+   --sk-shine (§1: dark, light and on air). */
+.sk,[data-slot="skeleton"]{position:relative;overflow:hidden}
+.sk::after,[data-slot="skeleton"]::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(100deg,transparent 18%,var(--sk-shine) 50%,transparent 82%);
+  transform:translateX(-100%);animation:sk-shine 1.4s cubic-bezier(.45,.05,.55,.95) infinite;will-change:transform}
+@keyframes sk-shine{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){
+  /* no sweep and no breathing: the band is hidden and the blocks stand still (shadcn's animate-pulse too) */
+  .sk::after,[data-slot="skeleton"]::after{animation:none!important;opacity:0!important}
+  .sk,[data-slot="skeleton"]{animation:none!important}
+}
 }
