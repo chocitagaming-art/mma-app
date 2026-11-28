@@ -101,7 +101,8 @@ function Countdown({ target, now }: { target: number; now: number }) {
 // a button with aria-expanded + aria-controls that shows a list of plain links.
 // Until then it imitated role=menu without the arrow keys a menu promises. Enter,
 // Space or a click toggle it; Escape closes it and gives the focus back to the
-// button; a click outside, the focus leaving it or a navigation close it.
+// button; a click outside, the focus moving to something outside it or a
+// navigation close it.
 function FightersNavFlyout({ pathname }: { pathname: string }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -138,7 +139,12 @@ function FightersNavFlyout({ pathname }: { pathname: string }) {
       ref={rootRef}
       className="dd"
       onBlur={(event) => {
-        if (!rootRef.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
+        // Only when the focus goes to a real element outside (Tab out of the
+        // list). WebKit does not focus a link on click: the button blurs with
+        // relatedTarget = null on mousedown, and closing then ate the click on
+        // «Salón de la Fama». Clicks outside are the pointerdown listener's job.
+        const next = event.relatedTarget as Node | null;
+        if (next && !rootRef.current?.contains(next)) setOpen(false);
       }}
     >
       <button

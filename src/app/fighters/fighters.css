@@ -53,7 +53,7 @@
     border: 0;
     border-radius: 0;
     cursor: pointer;
-    background: rgba(12, 12, 15, 0.9);
+    background: var(--air-field);
     box-shadow: inset 0 0 0 1px var(--rule);
     color: var(--ink);
     font: 500 1rem/1 var(--f-text);
@@ -404,6 +404,10 @@
     padding: 0 0.2em;
     color: var(--ink-3);
   }
+  /* a «…» that only a phone needs (its .pag__mid pages are hidden) */
+  .lucha .pag .pag__gap--narrow {
+    display: none;
+  }
 
   /* ---------- loading.tsx (final/carga.html): the system's own shapes ---------- */
   .lucha .sk {
@@ -543,7 +547,7 @@
       padding: 0 var(--s4);
       border: 0;
       cursor: pointer;
-      background: rgba(12, 12, 15, 0.9);
+      background: var(--air-field);
       box-shadow: inset 0 0 0 1px var(--rule);
       color: var(--ink);
       font: 700 1.02rem/1 var(--f-cond);
@@ -641,6 +645,9 @@
     }
     .lucha .pag .pag__mid {
       display: none;
+    }
+    .lucha .pag .pag__gap--narrow {
+      display: inline-grid;
     }
     .lucha .pag {
       gap: 6px;

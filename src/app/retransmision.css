@@ -30,6 +30,7 @@
   --air-ink:#f5f3ef;     /* text 18.1:1 on --air-bg */
   --air-ink-2:#c2beb7;   /* secondary 10.8:1 */
   --air-ink-3:#9a96a0;   /* tertiary 6.9:1 */
+  --air-field:rgba(12,12,15,.9); /* fields on air: search box, selects, toggles */
 
   /* signal colours: red = action / live / result only; blue = blue corner */
   --tally-fill:#d20a0a;  /* red fill, white on top 5.5:1 */
@@ -292,7 +293,7 @@
 
 /* ---------- 9. SEARCH with suggestions --------------------------------- */
 .search{position:relative;z-index:5;max-width:560px}
-.search__box{display:flex;align-items:center;gap:var(--s3);height:56px;padding:0 var(--s4);background:rgba(12,12,15,.9);box-shadow:inset 0 0 0 1px var(--rule);transition:box-shadow var(--d-fast) var(--ease-out)}
+.search__box{display:flex;align-items:center;gap:var(--s3);height:56px;padding:0 var(--s4);background:var(--air-field);box-shadow:inset 0 0 0 1px var(--rule);transition:box-shadow var(--d-fast) var(--ease-out)}
 .search__box:focus-within{box-shadow:inset 0 0 0 2px var(--acc)}
 .search__box .ico{color:var(--ink-3);width:1.25em;height:1.25em}
 .search input{flex:1;min-width:0;height:100%;border:0;background:none;font-size:1.05rem;color:var(--ink)}
@@ -490,7 +491,8 @@
 .lh .rotulo{margin-bottom:var(--s4)}
 .lh__t{margin:0;max-width:26ch}
 .lh__t small{max-width:62ch;color:var(--air-ink-2)}
-.lh__t small a{color:var(--air-ink);text-decoration:underline;text-decoration-color:var(--air-ink-3)}
+/* inline padding: a 32 px touch target (≥ 768) without moving the text */
+.lh__t small a{padding-block:8px;color:var(--air-ink);text-decoration:underline;text-decoration-color:var(--air-ink-3)}
 .lh__t small a:hover{text-decoration-color:var(--air-ink)}
 .lh__t small strong{color:var(--air-ink);font-weight:700}
 .lh__ctl{margin-top:var(--s6)}

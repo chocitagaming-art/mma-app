@@ -606,5 +606,50 @@ for (const motor of ["chromium", "webkit"] as const) {
         expect(a.posicion).toMatch(/^50% 0(%|px)$/);
       }
     });
+
+    // s22 (28-nov), the reviewer: in WebKit, «Luchadores» opened with the
+    // keyboard and then a MOUSE click on a link closed the list on mousedown
+    // (WebKit does not focus a link on click: the button blurred with
+    // relatedTarget = null) and the click never reached «Salón de la Fama».
+    test("abierto con el teclado, un clic del ratón en «Salón de la Fama» lleva allí", async ({ pagina }) => {
+      await abrir(pagina, "/fighters", 1280);
+      await esperarHidratacion(pagina);
+      const nav = pagina.locator('header nav[aria-label="Navegación principal"]:not(#mobile-nav)');
+      const boton = nav.getByRole("button", { name: "Luchadores", exact: true });
+      await boton.focus();
+      await pagina.keyboard.press("Enter");
+      await expect(boton).toHaveAttribute("aria-expanded", "true");
+      const salon = pagina.locator("#nav-luchadores").getByRole("link", { name: /Salón de la Fama/ });
+      const caja = await salon.boundingBox();
+      expect(caja, "el enlace del desplegable no se ve").not.toBeNull();
+      await pagina.mouse.click(caja!.x + caja!.width / 2, caja!.y + caja!.height / 2);
+      await pagina.waitForURL(/\/salon-de-la-fama$/);
+    });
+
+    // A phone hides the pages between 1, the current one and the last
+    // (.pag__mid): the «…» has to stand where THOSE jump (before, page 5 read
+    // «1 5 … 121» on a phone, as if they were next to each other).
+    test("en el móvil la página 5 se lee «1 … 5 … N», y en escritorio «1 2 3 4 5 6 … N»", async ({ pagina }) => {
+      const leer = () =>
+        pagina.locator(".pag").evaluate((nav) =>
+          [...nav.children]
+            .filter((el) => !el.classList.contains("pag__s") && getComputedStyle(el).display !== "none")
+            .map((el) => (el.textContent ?? "").trim())
+            .join(" "),
+        );
+      await abrir(pagina, "/fighters?page=5", 390);
+      expect(await leer()).toMatch(/^1 … 5 … \d+$/);
+      await abrir(pagina, "/fighters?page=5", 1280);
+      expect(await leer()).toMatch(/^1 2 3 4 5 6 … \d+$/);
+    });
+
+    test("el enlace al Salón de la entradilla es una diana de 32 px a 390 y a 768", async ({ pagina }) => {
+      for (const ancho of [390, 768]) {
+        await abrir(pagina, "/fighters", ancho);
+        const enlace = pagina.locator(".lh__t").getByRole("link", { name: "Salón de la Fama" });
+        const alto = await enlace.evaluate((el) => el.getBoundingClientRect().height);
+        expect(alto, `a ${ancho} px la diana mide ${alto} px`).toBeGreaterThanOrEqual(32);
+      }
+    });
   });
 }

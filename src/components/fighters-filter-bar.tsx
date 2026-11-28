@@ -28,8 +28,10 @@ type FightersFilterBarProps = {
 //
 // It is a GET form to /fighters with the same parameter names the page reads
 // (q, weightClass, nationality, stance, sort): links that come in with them keep
-// working, and Enter in the search box submits it even before hydration. With JS
-// every change pushes the new URL (empty values dropped, page reset).
+// working, and Enter in the search box submits it even before hydration (it
+// sends the selects' values too). The selects alone need JS: there is no submit
+// button, and below 901 px «Filtros y orden» needs JS to open. With JS every
+// change pushes the new URL (empty values dropped, page reset).
 //
 // The search box is a combobox (the mock-up's pattern): typing suggests fighters
 // (photo and nationality) from /api/fighters/search; ↓/↑ walk the list
