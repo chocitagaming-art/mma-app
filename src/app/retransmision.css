@@ -74,8 +74,10 @@
 
   /* real photographs of the arena */
   --img-pabellon:url("/hero/arena.v1.webp");
-  --img-malla:url("/hero/jaula-malla-cerca.v1.webp");
-  --img-frente:url("/hero/jaula-frente.v1.webp");
+  --img-malla:url("/hero/jaula-malla-cerca.v2.webp");
+  --img-frente:url("/hero/jaula-frente.v2.webp");
+  /* their real proportions: the photo layer never gets taller than this (see §12) */
+  --malla-ar:1672/941; --frente-ar:1918/820;
 }
 /* light theme: only themed bands change. Header, ticker, hero, cage bands stay on air */
 :root:not(.dark){
@@ -86,7 +88,7 @@
   --sk-shine:rgba(255,255,255,.72);
 }
 @media (max-width:640px){
-  :root{--img-pabellon:url("/hero/arena-movil.v1.webp");--img-malla:url("/hero/jaula-vertical.v1.webp")}
+  :root{--img-pabellon:url("/hero/arena-movil.v1.webp");--img-malla:url("/hero/jaula-vertical.v2.webp");--malla-ar:1024/1536}
 }
 /* Only WebP: an image-set() with an AVIF and a WebP fallback came out of the
    CSS compiler with the second url() dropped (invalid → no photo at all, 28-nov).
@@ -262,7 +264,7 @@
 .shpop .mon{aspect-ratio:9/13}
 .shpop__x{position:absolute;top:18px;right:18px;z-index:2;width:44px;height:44px;display:grid;place-items:center;border:0;background:rgba(8,8,10,.8);color:#fff;cursor:pointer}
 .mon{position:relative;background:#050506;box-shadow:inset 0 0 0 1px var(--air-rule);overflow:hidden}
-.mon__noise{position:absolute;inset:0;background:radial-gradient(70% 60% at 50% 40%,rgba(255,255,255,.07),transparent 70%),#050506 url("/hero/jaula-frente.v1.webp") center 40%/cover;opacity:.5}
+.mon__noise{position:absolute;inset:0;background:radial-gradient(70% 60% at 50% 40%,rgba(255,255,255,.07),transparent 70%),#050506 url("/hero/jaula-frente.v2.webp") center 40%/cover;opacity:.5}
 .mon__bug{position:absolute;top:12px;left:12px}
 .mon__play{position:absolute;left:50%;top:46%;width:76px;height:76px;margin:-38px 0 0 -38px;display:grid;place-items:center;border:0;cursor:pointer;color:#fff;
   background:#fff;clip-path:var(--cut-oct);transition:transform .2s var(--ease-out)}
@@ -398,8 +400,14 @@
    Content never waits for it: it is decoration. */
 .jaula{position:relative;isolation:isolate;overflow:hidden}
 .jaula__fondo{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:var(--air-bg)}
-.jaula__fondo::before{content:"";position:absolute;inset:0;background:var(--img-malla) center 30%/cover no-repeat;opacity:.22}
-.jaula__luz{position:absolute;inset:0;background:var(--img-malla) center 30%/cover no-repeat;transform-origin:50% 0;
+/* The photo layers sit at the top and are never taller than the photo itself at
+   the band's width (aspect-ratio + max-height): in a short band they cover it as
+   before; in a TALL one (a long list) `cover` would blow the 1672 px photo up
+   more than twice and show its pixels, so instead it stays at its own size and
+   fades into the plain dark background below. */
+.jaula__fondo::before{content:"";position:absolute;inset:0 0 auto 0;width:100%;aspect-ratio:var(--malla-ar);max-height:100%;background:var(--img-malla) center 30%/cover no-repeat;opacity:.22;
+  -webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+.jaula__luz{position:absolute;inset:0 0 auto 0;width:100%;aspect-ratio:var(--malla-ar);max-height:100%;background:var(--img-malla) center 30%/cover no-repeat;transform-origin:50% 0;
   -webkit-mask-image:radial-gradient(ellipse 52% 88% at 50% 0,#000 0,rgba(0,0,0,.6) 42%,transparent 76%);
           mask-image:radial-gradient(ellipse 52% 88% at 50% 0,#000 0,rgba(0,0,0,.6) 42%,transparent 76%);
   transition:opacity var(--d-foco) var(--ease-out),transform var(--d-foco) var(--ease-out)}
@@ -411,7 +419,7 @@
 .js .jaula:not(.encendida) .jaula__luz{opacity:0;transform:scale(.72)}
 .js .jaula:not(.encendida) .jaula__cono{opacity:0;transform:scaleY(.2)}
 /* the cage seen from the front (behind the face-off and the live block) */
-.jaula--frente .jaula__fondo::before,.jaula--frente .jaula__luz{background-image:var(--img-frente);background-position:center 42%}
+.jaula--frente .jaula__fondo::before,.jaula--frente .jaula__luz{background-image:var(--img-frente);background-position:center 42%;aspect-ratio:var(--frente-ar)}
 
 /* ---------- 13. RESULTS BOARD ------------------------------------------ */
 .board{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
