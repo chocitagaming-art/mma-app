@@ -1512,6 +1512,45 @@ for (const motor of ["chromium", "webkit"] as const) {
       }
     });
 
+    // Entre 901 y ~1250 px las dos listas van lado a lado y la placa dorada
+    // («Campeón · Semipesado», una línea que no se parte) se salía de su
+    // columna y tapaba el récord («15-1-0»). Lo que se mide: en cada fila
+    // visible, ningún rectángulo de la placa, el país, el nombre o el apodo
+    // pasa del borde izquierdo del récord de SU fila. A 901 el país
+    // («Emiratos Árabes Unidos») tampoco cabía en la columna de 105 px.
+    test("libra por libra: la placa, el país, el nombre y el apodo no pisan el récord, de 390 a 1440", async ({ abrir }) => {
+      test.setTimeout(180_000);
+      for (const ancho of [390, 901, 960, 1024, 1100, 1181, 1250, 1440]) {
+        const { pagina } = await abrir({ width: ancho, height: 900, dpr: 1 });
+        await pagina.goto("/clasificacion");
+        const donde = `[${motor} ${ancho}]`;
+        await esperarListas(pagina, donde);
+        const medidas = await pagina.evaluate(() =>
+          [...document.querySelectorAll<HTMLLIElement>(".rks--p4p > li.rk--mc")]
+            .filter((li) => li.getClientRects().length > 0)
+            .map((li) => {
+              const rec = li.querySelector<HTMLElement>(".rk__rec");
+              const borde = rec?.getBoundingClientRect().left ?? Number.POSITIVE_INFINITY;
+              const nombre = li.querySelector(".rk__name")?.textContent?.trim() ?? "?";
+              // Dentro de .rk__who: la placa «Nuevo» del movimiento va a la
+              // derecha del récord a propósito.
+              const pisan = [".plate", ".rk__pais", ".rk__name", ".rk__nick"].flatMap((sel) =>
+                [...li.querySelectorAll<HTMLElement>(`.rk__who ${sel}`)].flatMap((el) =>
+                  [...el.getClientRects()]
+                    .filter((r) => r.width > 0 && r.right > borde + 0.5)
+                    .map((r) => `${nombre} ${sel} +${Math.round(r.right - borde)} px sobre «${rec?.textContent ?? ""}»`),
+                ),
+              );
+              return { tieneRec: rec != null && rec.getClientRects().length > 0, pisan };
+            }),
+        );
+        expect(medidas.length, `${donde} filas medidas`).toBeGreaterThanOrEqual(10);
+        expect(medidas.every((m) => m.tieneRec), `${donde} cada fila enseña su récord`).toBe(true);
+        expect(resumen(medidas.flatMap((m) => m.pisan)), `${donde} algo pisa el récord`).toEqual([]);
+        await pagina.context().close();
+      }
+    });
+
     test("libra por libra: si la foto de cuerpo no carga, la fila enseña la cara, sin hueco roto", async ({ abrir }) => {
       const { pagina } = await abrir({ width: 1024, height: 900, dpr: 1 });
       // Registrada después del comodín de `abrir`, gana: ninguna foto de cuerpo llega.

@@ -392,13 +392,32 @@
   .clasif .rk--mc .rk__sub {
     flex-wrap: wrap;
     row-gap: 6px;
+    max-width: 100%;
     white-space: normal;
+  }
+  /* the gold plate («Campeón · Semipesado») is one unbreakable line in
+     .plate: between 901 and ~1250 px it ran out of its column and covered the
+     record. Here it shrinks to the column and wraps, as .ph__meta .plate does
+     (retransmision.css): the division drops under «Campeón» when the line
+     does not fit. e2e/clasificacion.spec.ts measures it. */
+  .clasif .rk--mc .rk__sub .plate {
+    flex-wrap: wrap;
+    row-gap: 0.2em;
+    max-width: 100%;
+    white-space: normal;
+    line-height: 1.25;
   }
   .clasif .rk__pais {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     white-space: nowrap;
+  }
+  /* «Emiratos Árabes Unidos» does not fit the 105 px column at 901 either */
+  .clasif .rk--mc .rk__pais {
+    max-width: 100%;
+    white-space: normal;
+    line-height: 1.25;
   }
   .clasif .rk--mc .rk__rec {
     font-size: 1.25rem;
