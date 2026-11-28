@@ -1449,6 +1449,67 @@ for (const motor of ["chromium", "webkit"] as const) {
       await pagina.context().close();
     });
 
+    // Revisión de la Tanda 3 (28-nov): el foco iba al primer ENLACE de las
+    // filas reveladas. Un luchador sin ficha (sin fighterId) se pinta con un
+    // <span>, y el foco saltaba a la fila 7, o a ninguna. Se simula quitando el
+    // enlace de la fila 6 antes de abrir: el foco tiene que quedar en la fila 6.
+    test("en el móvil, si la fila 6 no tiene enlace, «Ver del 6 al 15» lleva el foco a la propia fila 6", async ({
+      abrir,
+    }) => {
+      const { pagina } = await abrir({ width: 390, height: 844, dpr: 1 });
+      const donde = `[${motor} 390 fila 6 sin enlace]`;
+      await pagina.goto("/clasificacion#peso-pluma");
+      await esperarListas(pagina, donde);
+      await esperarBarraHidratada(pagina, donde);
+      await pagina.locator("#peso-pluma ol > li").nth(5).evaluate((li) => {
+        const a = li.querySelector("a");
+        if (!a) throw new Error("la fila 6 no tenía enlace");
+        const span = document.createElement("span");
+        span.className = a.className;
+        span.textContent = a.textContent;
+        a.replaceWith(span);
+      });
+      await pagina.locator('#peso-pluma button[aria-controls="peso-pluma-l"]').click();
+      expect(
+        await pagina.evaluate(() => {
+          const el = document.activeElement;
+          return el?.closest("li")?.querySelector(".rk__n")?.textContent?.trim() ?? el?.tagName ?? null;
+        }),
+        `${donde} el foco, en la fila 6`,
+      ).toBe("6");
+      await pagina.context().close();
+    });
+
+    // Revisión de la Tanda 3 (28-nov): el CSS que importa una ruta sigue
+    // cargado tras navegar en el cliente, y clasificacion.css tenía clases sin
+    // ámbito (.group, .more, .legend…). `.group + .group` daba 72 px de margen
+    // a las tarjetas de /eventos (que llevan la utilidad `group` de Tailwind)
+    // al llegar desde /clasificacion. Se compara con /eventos cargada directa.
+    if (motor === "chromium") {
+      test("navegar en el cliente de /clasificacion a /eventos no cambia los márgenes de /eventos", async ({
+        abrir,
+      }) => {
+        const { pagina } = await abrir({ width: 1440, height: 900, dpr: 1 });
+        const margenes = () =>
+          pagina.evaluate(() => [...document.querySelectorAll("main .group")].map((el) => getComputedStyle(el).marginTop));
+        await pagina.goto("/eventos");
+        await expect.poll(() => pagina.locator("main .group").count()).toBeGreaterThanOrEqual(2);
+        const directa = await margenes();
+        await pagina.goto("/clasificacion");
+        await esperarListas(pagina, "[chromium 1440 fuga de CSS]");
+        await pagina.evaluate(() => ((window as unknown as { __sinRecargar: boolean }).__sinRecargar = true));
+        await pagina.locator('header a[href="/eventos"]:visible').first().click();
+        await pagina.waitForURL(/\/eventos$/);
+        await expect.poll(() => pagina.locator("main .group").count()).toBe(directa.length);
+        expect(
+          await pagina.evaluate(() => (window as unknown as { __sinRecargar?: boolean }).__sinRecargar === true),
+          "la navegación fue en el cliente (sin recargar)",
+        ).toBe(true);
+        expect(await margenes(), "márgenes de /eventos tras venir de /clasificacion").toEqual(directa);
+        await pagina.context().close();
+      });
+    }
+
     if (motor === "webkit") {
       test("WebKit pinta la página entera: ningún cuadro sin pintar al bajar", async ({ abrir }) => {
         test.setTimeout(90_000);

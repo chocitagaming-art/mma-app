@@ -47,6 +47,7 @@ describe("/clasificacion", () => {
     expect(html.match(/<h1\b/g)).toHaveLength(1);
     expect(html).not.toContain('aria-label="Divisiones"');
     expect(html).not.toContain('data-testid="ranking-card"');
+    expect(html, "la raíz de la que cuelga clasificacion.css").toMatch(/^<div class="clasif">/);
   });
 
   it("con rankings: un h1, la fecha, la barra, las dos bandas y «Ver del 6 al N» solo en listas de más de 5", async () => {
@@ -93,5 +94,11 @@ describe("/clasificacion", () => {
     expect(html).toContain('id="peso-mosca-l"');
     // Rows 6-8 are marked for the phone fold.
     expect(html.match(/rk--x/g)).toHaveLength(3);
+    // Every rule of clasificacion.css hangs from .clasif, and no element wears
+    // a bare «group»: Tailwind's utility of that name is on the /eventos cards,
+    // and the page CSS stays loaded after a client-side navigation.
+    expect(html).toMatch(/^<div class="clasif">/);
+    expect(html).not.toMatch(/class="group[ "]/);
+    expect(html.match(/class="cl-group"/g)).toHaveLength(2);
   });
 });

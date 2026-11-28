@@ -47,7 +47,7 @@ function SkeletonList() {
 
 export default function ClasificacionLoading() {
   return (
-    <div className="cl-load" aria-busy="true">
+    <div className="clasif cl-load" aria-busy="true">
       <p className="sr" role="status">
         Cargando la clasificación…
       </p>

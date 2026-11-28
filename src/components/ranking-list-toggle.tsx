@@ -7,7 +7,10 @@ import { useState } from "react";
 // rows are always in the HTML; CSS hides them only below 701 px and only while
 // the list has no [data-open] (clasificacion.css), so from 701 px this button
 // is not even shown. Opening moves the focus to the first row it revealed, so
-// a keyboard or screen-reader user carries on from there.
+// a keyboard or screen-reader user carries on from there: to its name link,
+// or, for a fighter without a profile (a plain <span>, no link), to the row
+// itself, made focusable from script only (tabIndex -1). Never to a later
+// row's link (e2e/clasificacion.spec.ts, «si la fila 6 no tiene enlace»).
 export function RankingListToggle({ listId, from, to }: { listId: string; from: number; to: number }) {
   const [open, setOpen] = useState(false);
 
@@ -17,7 +20,12 @@ export function RankingListToggle({ listId, from, to }: { listId: string; from: 
     const next = !open;
     list.toggleAttribute("data-open", next);
     setOpen(next);
-    if (next) list.querySelector<HTMLElement>(".rk--x a")?.focus({ preventScroll: true });
+    if (!next) return;
+    const row = list.querySelector<HTMLElement>(":scope > .rk--x");
+    if (!row) return;
+    const link = row.querySelector<HTMLElement>("a");
+    if (!link) row.tabIndex = -1;
+    (link ?? row).focus({ preventScroll: true });
   };
 
   return (

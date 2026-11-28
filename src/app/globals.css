@@ -179,7 +179,7 @@
      --champion-gold is the line (frame, border, bar): amber-500 here and
      amber-400 in dark. --champion-gold-wash is the tint behind a photo:
      amber-500 in BOTH themes, because 20 % of amber-400 on the near-black card
-     came out olive (see .ranking-card). Text never takes these: it stays
+     came out olive (measured on the old /clasificacion card). Text never takes these: it stays
      amber-700 / amber-400, the pair that passes AA. */
   --champion-gold: oklch(76.9% 0.188 70.08);
   --champion-gold-wash: oklch(76.9% 0.188 70.08);
@@ -670,10 +670,10 @@
      29-oct-2026 with the face of /fighters and /clasificacion: the cut-out
      standing on the header's bottom border, a soft red halo behind it, and
      the same gold as the roster card for a current champion. The slot clips
-     at its bottom edge only, like .ranking-row-photo: the bust is cut flat on
-     the line and its shadow does not fall into the data below, while the head
-     keeps room to grow on hover. The drop-shadow sits on the img (the WebKit
-     traps, see .ranking-row-photo). */
+     at its bottom edge only: the bust is cut flat on the line and its shadow
+     does not fall into the data below, while the head keeps room to grow on
+     hover. The drop-shadow sits on the img (the WebKit traps, see the header
+     of app/clasificacion/clasificacion.css). */
   .p4p-card-photo {
     clip-path: inset(-40px -24px 0 -24px);
     background: radial-gradient(
@@ -842,8 +842,13 @@
     flex-shrink: 0;
   }
   /* The three groups (pound for pound, men, women), told apart by a short
-     rule and not by captions, which would cost the phone row a screen of
-     width; the women's «(F)» says the rest. */
+     rule and not by captions. final/clasificacion.html adds the captions
+     «LIBRA POR LIBRA», «MASCULINO», «FEMENINO» from 901 px (on a phone it
+     hides them too); left out on purpose. Measured on 28-nov (Chromium): the
+     14 links fit in one row from 1024 px (1024 of 1024, 1320 of the 1320 px
+     maximum); with the three captions the row is 1349-1379 px, so it would
+     scroll and fade at EVERY width, even 1920. The rule and the women's «(F)»
+     already say where each group starts. */
   .ranking-jumpbar-list > li[data-group-start]::before {
     content: "";
     align-self: center;
@@ -852,10 +857,6 @@
     margin-inline: 0.375rem;
     background: var(--air-rule);
   }
-  /* The header's own tab language (site-header.tsx): muted label, foreground
-     when active, and the brand red line under it. The keyboard ring is the
-     site's 2 px one drawn INSIDE the link (-outline-offset-2 in the markup):
-     outside, the row's overflow would clip it top and bottom. */
   /* final/clasificacion.html (.jump__list a): Saira Condensed, the label in
      --air-ink-2, lit in --air-ink (the one being read and the rest of its
      grid row), and a 3 px ink line under the one being read that grows from
@@ -960,7 +961,7 @@
 /* The /clasificacion cards: the same entrance, filling only backwards (the
    end state is the element's own, so it looks the same). Filling forwards,
    WebKit left a 32×32 px tile unpainted at each card's corner around the
-   faces' drop-shadow (see .ranking-row-cutout). Out of any layer, like
+   faces' drop-shadow (see the header of app/clasificacion/clasificacion.css). Out of any layer, like
    .animate-rise: a Tailwind utility (in @layer utilities) would lose to it. */
 .animate-rise.ranking-rise {
   animation-fill-mode: backwards;

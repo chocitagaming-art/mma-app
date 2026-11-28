@@ -82,7 +82,7 @@ function WeightClassGroup({
   const headline = unbeatenHeadline(divisions, female);
   const n = divisions.length;
   return (
-    <div className="group" role="group" aria-labelledby={id}>
+    <div className="cl-group" role="group" aria-labelledby={id}>
       <Rotulo
         id={id}
         title={title}
@@ -149,12 +149,14 @@ export default async function ClasificacionPage() {
 
   if (divisions.length === 0) {
     return (
-      <ListHeader
-        title="Clasificación"
-        meta={meta}
-        headline="Clasificación no disponible todavía"
-        lede="Estamos recopilando los rankings oficiales de la UFC (libra por libra y por división). Vuelve pronto: en cuanto los datos estén listos, aparecerán aquí."
-      />
+      <div className="clasif">
+        <ListHeader
+          title="Clasificación"
+          meta={meta}
+          headline="Clasificación no disponible todavía"
+          lede="Estamos recopilando los rankings oficiales de la UFC (libra por libra y por división). Vuelve pronto: en cuanto los datos estén listos, aparecerán aquí."
+        />
+      </div>
     );
   }
 
@@ -170,7 +172,9 @@ export default async function ClasificacionPage() {
   const p4pHeadline = poundForPoundHeadline(menP4p, womenP4p, champions);
 
   return (
-    <>
+    // .clasif: the root every rule of clasificacion.css hangs from (it stays
+    // loaded after a client-side navigation; see its header).
+    <div className="clasif">
       <ListHeader
         title="Clasificación"
         meta={meta}
@@ -215,6 +219,6 @@ export default async function ClasificacionPage() {
           <Legend />
         </div>
       </section>
-    </>
+    </div>
   );
 }

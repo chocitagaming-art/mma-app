@@ -16,14 +16,27 @@
    animation filling forwards around a drop-shadow left 32×32 px tiles
    unpainted (e2e/clasificacion.spec.ts). Nothing animates `filter`.
    Its own file, imported by the page and its loading.tsx, inside the same
-   layer as the system. */
+   layer as the system.
+
+   🪤 Every rule is scoped to the page root, .clasif (page.tsx and
+   loading.tsx wrap their content in it; the skeleton's own pieces hang from
+   .cl-load). Next keeps a route's CSS loaded after a client-side navigation,
+   so an unscoped `.group + .group` (also Tailwind's `group` utility) gave the
+   /eventos cards a 72 px top margin when the visitor came from here
+   (e2e/clasificacion.spec.ts, «navegar en el cliente…»). Generic names
+   (.rk, .mv, .more, .legend…) are safe only under that root.
+
+   Values off the --sN scale are the mockup's own: the 150 / 118 px champion
+   column, the drop-shadow (the system has no shadow tokens: sistema.css
+   writes its shadows out too) and the 5-7 px that make a name a 32 px target
+   without overlapping the line below (see .ch__name and .rk__name). */
 
 @layer components {
   /* ---------- 2. pound for pound ---------- */
-  .p4pband .titular {
+  .clasif .p4pband .titular {
     margin-bottom: var(--s6);
   }
-  .ppg {
+  .clasif .ppg {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: var(--s7);
@@ -31,16 +44,16 @@
   }
 
   /* ---------- 3. weight classes ---------- */
-  .divs {
+  .clasif .divs {
     padding: var(--s8) 0;
   }
-  .group + .group {
+  .clasif .cl-group + .cl-group {
     margin-top: var(--s8);
   }
-  .group .titular {
+  .clasif .cl-group .titular {
     margin-bottom: var(--s6);
   }
-  .dvg {
+  .clasif .dvg {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--s7) var(--s6);
@@ -48,7 +61,7 @@
   }
 
   /* ---------- the card ---------- */
-  .dv__h {
+  .clasif .dv__h {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
@@ -56,23 +69,23 @@
     padding-bottom: var(--s2);
     border-bottom: 2px solid var(--ink);
   }
-  .dv__h h3 {
+  .clasif .dv__h h3 {
     margin: 0;
     font: 800 1.75rem/1 var(--f-display);
     font-stretch: 72%;
     text-transform: uppercase;
     color: var(--ink);
   }
-  .dv__h h3:focus {
+  .clasif .dv__h h3:focus {
     outline: none;
   }
-  .dv__h .lbl {
+  .clasif .dv__h .lbl {
     white-space: nowrap;
   }
 
   /* champion: the gold frame; the cut-out is taller than the frame and
      stands on its bottom edge, so the head breaks out over the top */
-  .ch {
+  .clasif .ch {
     position: relative;
     display: grid;
     grid-template-columns: 150px minmax(0, 1fr);
@@ -81,7 +94,7 @@
     padding: var(--s6) 0 var(--s4);
     border-bottom: 1px solid var(--rule);
   }
-  .ch__ph {
+  .clasif .ch__ph {
     position: relative;
     display: flex;
     justify-content: center;
@@ -90,7 +103,7 @@
     overflow-x: clip;
     overflow-y: visible;
   }
-  .ch__frame {
+  .clasif .ch__frame {
     position: absolute;
     inset: 0;
     border-bottom: 2px solid var(--gold-ink);
@@ -99,22 +112,22 @@
       var(--plate);
     box-shadow: inset 0 0 0 1px var(--rule);
   }
-  .ch__cut {
+  .clasif .ch__cut {
     flex: none;
     width: 100%;
     height: 124px;
   }
-  .ch__cut img {
+  .clasif .ch__cut img {
     filter: drop-shadow(0 8px 12px rgb(0 0 0 / 0.4));
   }
-  .ch__txt {
+  .clasif .ch__txt {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 6px;
     min-width: 0;
   }
-  .ch__name {
+  .clasif .ch__name {
     display: inline-block;
     /* a 32 px tall target or more, the line box unchanged. Never more than
        the 6 px gap of .ch__txt: a link box over the nickname or the plate
@@ -129,47 +142,51 @@
     text-decoration: none;
     color: var(--ink);
   }
-  a.ch__name::after {
+  .clasif a.ch__name::after {
     content: "";
     position: absolute;
     inset: 0;
     z-index: 1;
   }
-  a.ch__name:hover {
+  .clasif a.ch__name:hover {
     text-decoration: underline;
     text-decoration-thickness: 2px;
     text-underline-offset: 0.12em;
   }
-  a.ch__name:focus-visible {
+  .clasif a.ch__name:focus-visible {
     outline: none;
   }
-  a.ch__name:focus-visible::after {
+  .clasif a.ch__name:focus-visible::after {
     outline: 2px solid var(--acc);
     outline-offset: -2px;
   }
-  .ch__nick {
+  .clasif .ch__nick {
     font-size: 0.84rem;
     color: var(--ink-3);
   }
-  .ch__rec {
+  .clasif .ch__rec {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--s2);
   }
-  :root {
+  /* The warm glow at the top of the champion's frame. A page token, as in
+     final/clasificacion.html (sistema.css has no such token, and no other
+     page paints it), so it lives on the page root, not on :root. Off on the
+     light reading band; the cage band is dark in both themes and keeps it. */
+  .clasif {
     --fc-glow: rgb(255 242 224 / 0.09);
   }
-  :root:not(.dark) .divs {
+  :root:not(.dark) .clasif .divs {
     --fc-glow: rgb(255 255 255 / 0);
   }
 
   /* rows */
-  .rks {
+  .clasif .rks {
     list-style: none;
     margin: 0;
     padding: 0;
   }
-  .rk {
+  .clasif .rk {
     position: relative;
     display: grid;
     grid-template-columns: 40px 64px minmax(0, 1fr) 52px;
@@ -180,23 +197,23 @@
     border-bottom: 1px solid var(--rule);
     transition: background-color var(--d-fast);
   }
-  .rk:hover {
+  .clasif .rk:hover {
     background: var(--plate-2);
   }
-  .rk__n {
+  .clasif .rk__n {
     text-align: right;
     color: var(--ink-3);
     transition: color 0.2s;
   }
-  .rk:hover .rk__n {
+  .clasif .rk:hover .rk__n {
     color: var(--ink);
   }
-  .rk--champ .rk__n {
+  .clasif .rk--champ .rk__n {
     color: var(--gold-ink);
   }
   /* the face stands on the row line and its head rises a touch over the
      row above: the relief. Clipped at the sides only. */
-  .rk__ph {
+  .clasif .rk__ph {
     align-self: end;
     display: flex;
     justify-content: center;
@@ -205,12 +222,12 @@
     overflow-x: clip;
     overflow-y: visible;
   }
-  .rk__cut {
+  .clasif .rk__cut {
     flex: none;
     width: 100%;
     height: 58px;
   }
-  .rk__who {
+  .clasif .rk__who {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -218,7 +235,7 @@
     min-width: 0;
     padding: 6px 0;
   }
-  .rk__name {
+  .clasif .rk__name {
     display: inline-block;
     max-width: 100%;
     /* a 32 px tall target or more (owner rule at 768), the line box
@@ -234,25 +251,25 @@
     color: var(--ink);
     overflow-wrap: anywhere;
   }
-  a.rk__name::after {
+  .clasif a.rk__name::after {
     content: "";
     position: absolute;
     inset: 0;
     z-index: 1;
   }
-  .rk:hover a.rk__name {
+  .clasif .rk:hover a.rk__name {
     text-decoration: underline;
     text-decoration-thickness: 2px;
     text-underline-offset: 0.14em;
   }
-  a.rk__name:focus-visible {
+  .clasif a.rk__name:focus-visible {
     outline: none;
   }
-  a.rk__name:focus-visible::after {
+  .clasif a.rk__name:focus-visible::after {
     outline: 2px solid var(--acc);
     outline-offset: -2px;
   }
-  .rk__sub {
+  .clasif .rk__sub {
     display: flex;
     align-items: center;
     gap: 7px;
@@ -261,37 +278,37 @@
     color: var(--ink-3);
     white-space: nowrap;
   }
-  .rk__sub .plate {
+  .clasif .rk__sub .plate {
     font-size: 0.75rem;
   }
-  .rk__r {
+  .clasif .rk__r {
     font-size: 0.84rem;
     color: var(--ink-2);
     letter-spacing: 0.01em;
     font-variant-numeric: tabular-nums;
   }
-  .rk__rec {
+  .clasif .rk__rec {
     font-stretch: 100%;
     color: var(--ink-2);
     white-space: nowrap;
   }
-  .rks--p4p .rk {
+  .clasif .rks--p4p .rk {
     grid-template-columns: 56px 72px minmax(0, 1fr) auto 56px;
     min-height: 64px;
   }
-  .rks--p4p .rk__ph {
+  .clasif .rks--p4p .rk__ph {
     height: 62px;
   }
-  .rks--p4p .rk__cut {
+  .clasif .rks--p4p .rk__cut {
     height: 70px;
   }
-  .rks--p4p .rk__name {
+  .clasif .rks--p4p .rk__name {
     font-size: 1.4rem;
   }
 
   /* movement: never colour alone. Up = filled triangle, down = hollow,
      new = a plate, same = a dash */
-  .mv {
+  .clasif .mv {
     display: inline-flex;
     align-items: center;
     justify-content: flex-end;
@@ -300,32 +317,32 @@
     font-stretch: 110%;
     color: var(--ink);
   }
-  .mv .ico {
+  .clasif .mv .ico {
     width: 0.8em;
     height: 0.8em;
     stroke-width: 2.4;
   }
-  .mv--down {
+  .clasif .mv--down {
     color: var(--ink-2);
   }
-  .mv--eq i {
+  .clasif .mv--eq i {
     display: block;
     width: 12px;
     height: 2px;
     margin-left: auto;
     background: var(--rule);
   }
-  .mv--new .plate {
+  .clasif .mv--new .plate {
     font-size: 0.75rem;
     padding: 0.38em 0.45em 0.34em;
   }
 
   /* «Ver del 6 al 15»: phones only */
-  .more {
+  .clasif .more {
     display: none;
   }
 
-  .legend {
+  .clasif .legend {
     display: flex;
     flex-wrap: wrap;
     gap: var(--s2) var(--s5);
@@ -335,95 +352,101 @@
     font-size: 0.84rem;
     color: var(--ink-2);
   }
-  .legend li {
+  .clasif .legend li {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--s2);
   }
-  .legend .mv {
+  .clasif .legend .mv {
     min-width: 28px;
   }
 
   @media (max-width: 1100px) {
-    .dvg {
+    .clasif .dvg {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   @media (max-width: 900px) {
-    .ppg {
+    .clasif .ppg {
       grid-template-columns: 1fr;
       gap: var(--s6);
     }
   }
   /* phones: compact rows and the first five; the rest one tap away */
   @media (max-width: 700px) {
-    .p4pband {
+    .clasif .p4pband {
       padding: var(--s7) 0;
     }
-    .p4pband .titular,
-    .group .titular {
+    .clasif .p4pband .titular,
+    .clasif .cl-group .titular {
       margin-bottom: var(--s5);
     }
-    .dvg {
+    .clasif .dvg {
       grid-template-columns: 1fr;
       gap: var(--s6);
     }
-    .divs {
+    .clasif .divs {
       padding: var(--s7) 0;
     }
-    .group + .group {
+    .clasif .cl-group + .cl-group {
       margin-top: var(--s7);
     }
-    .rk {
+    .clasif .rk {
       grid-template-columns: 30px 50px minmax(0, 1fr) 40px;
       gap: 0 10px;
       min-height: 50px;
       padding-right: 0;
     }
-    .rks--p4p .rk {
+    .clasif .rks--p4p .rk {
       grid-template-columns: 34px 50px minmax(0, 1fr) auto 40px;
       gap: 0 10px;
       min-height: 52px;
       padding-right: 0;
     }
-    .rk__ph,
-    .rks--p4p .rk__ph {
+    .clasif .rk__ph,
+    .clasif .rks--p4p .rk__ph {
       height: 48px;
     }
-    .rk__cut,
-    .rks--p4p .rk__cut {
+    .clasif .rk__cut,
+    .clasif .rks--p4p .rk__cut {
       height: 54px;
     }
-    .rk__name,
-    .rks--p4p .rk__name {
+    .clasif .rk__name,
+    .clasif .rks--p4p .rk__name {
       font-size: 1.08rem;
       /* still 32 px tall at the smaller size, still no overlap with the line below */
       padding: 8px 0 7px;
       margin: -8px 0 -7px;
     }
-    .rk__who {
+    .clasif .rk__who {
       gap: 7px;
     }
-    .rks--p4p .rk__n {
+    .clasif .rks--p4p .rk__n {
       font-size: 1.5rem;
     }
-    .rk__rec {
+    .clasif .rk__rec {
       font-size: 1rem;
     }
-    .rk__sub {
+    .clasif .rk__sub {
       font-size: 0.75rem;
     }
     /* «Campeón · Wélter» covered the record at 390: on phones the plate says «Campeón» only */
-    .plate__div {
+    .clasif .plate__div {
       display: none;
     }
-    .mv {
+    .clasif .mv {
       font-size: 0.85rem;
     }
-    .rks:not([data-open]) .rk--x {
+    /* Accepted (review of Tanda 3, 28-nov): the find-in-page of the browser
+       does not reach a folded row. hidden="until-found" cannot do it here: on
+       an <li> it leaves the row's own box (52 px, its rule) painted empty, so
+       the fold would need rows 6-15 in a second list (one ranking read as two
+       to a screen reader), and WebKit has no until-found, so it would still
+       need this rule. The button sits right under the five rows it opens. */
+    .clasif .rks:not([data-open]) .rk--x {
       display: none;
     }
-    .more {
+    .clasif .more {
       display: flex;
       align-items: center;
       justify-content: center;
@@ -440,29 +463,29 @@
       letter-spacing: 0.06em;
       text-transform: uppercase;
     }
-    .more:hover {
+    .clasif .more:hover {
       box-shadow: inset 0 0 0 1px var(--ink-2);
     }
-    .more .ico {
+    .clasif .more .ico {
       transition: transform 0.25s var(--ease-out);
     }
-    .more[aria-expanded="true"] .ico {
+    .clasif .more[aria-expanded="true"] .ico {
       transform: rotate(180deg);
     }
-    .ch {
+    .clasif .ch {
       grid-template-columns: 118px minmax(0, 1fr);
       padding: var(--s5) 0 var(--s3);
     }
-    .ch__ph {
+    .clasif .ch__ph {
       height: 78px;
     }
-    .ch__cut {
+    .clasif .ch__cut {
       height: 100px;
     }
-    .ch__name {
+    .clasif .ch__name {
       font-size: 1.5rem;
     }
-    .dv__h h3 {
+    .clasif .dv__h h3 {
       font-size: 1.5rem;
     }
   }
@@ -482,24 +505,24 @@
     height: 18px;
     clip-path: var(--cut-plate);
   }
-  .sk-tits {
+  .cl-load .sk-tits {
     display: grid;
     gap: 10px;
     max-width: 640px;
   }
-  .sk-tits .sk {
+  .cl-load .sk-tits .sk {
     height: clamp(1.7rem, 3vw, 2.6rem);
     width: min(640px, 82%);
   }
-  .sk-tits .sk:nth-child(2) {
+  .cl-load .sk-tits .sk:nth-child(2) {
     width: min(460px, 60%);
   }
-  .sk-tits .sk.sk--t {
+  .cl-load .sk-tits .sk.sk--t {
     height: 14px;
     width: min(520px, 70%);
     margin-top: 6px;
   }
-  .sk-tits--2 {
+  .cl-load .sk-tits--2 {
     margin-bottom: var(--s6);
   }
   .cl-load .rk:hover {
@@ -508,15 +531,15 @@
   .cl-load .rk__n {
     color: var(--ink-3);
   }
-  .sk-face {
+  .cl-load .sk-face {
     align-self: end;
     height: 56px;
   }
-  .sk-name {
+  .cl-load .sk-name {
     height: 20px;
     width: min(230px, 85%);
   }
-  .sk-rec {
+  .cl-load .sk-rec {
     width: 70px;
   }
 }
