@@ -351,7 +351,7 @@ test("la cabecera de escritorio lleva los mismos enlaces a cada lado del logo", 
   // (escritorio y #mobile-nav) y el pie tiene los mismos enlaces.
   const izquierda = page.locator('header nav[aria-label="Navegación principal"]:not(#mobile-nav)');
   const derecha = page.locator('header nav[aria-label="Navegación secundaria"]');
-  const logo = page.getByRole("link", { name: "MMA STATUS — inicio" });
+  const logo = page.getByRole("link", { name: "MMA Status, ir a la portada" });
 
   for (const ancho of [1024, 1280, 1920]) {
     await page.setViewportSize({ width: ancho, height: 900 });
@@ -373,5 +373,73 @@ test("la cabecera de escritorio lleva los mismos enlaces a cada lado del logo", 
     const centro = caja!.x + caja!.width / 2;
     const anchoUtil = await page.evaluate(() => document.documentElement.clientWidth);
     expect(Math.abs(centro - anchoUtil / 2), `logo descentrado a ${ancho} px`).toBeLessThanOrEqual(2);
+  }
+});
+
+// Logo «Piloto y placa» (s22, owner 28-nov). Before: the old wordmark as an <img>
+// (/brand/wordmark.webp), which never painted without network. Now: an inline
+// SVG named «MMA Status» (outlines, no font, no request), «MMA» in the air ink
+// (the header is always on air, so it reads in both themes), and the 3+3 still
+// on ONE line at 1024 px.
+test("la cabecera lleva el logo nuevo en línea, con su nombre y legible", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await esperarHidratacion(page);
+
+  const enlace = page.locator("header [data-header-row]").getByRole("link", { name: "MMA Status, ir a la portada" });
+  await expect(enlace).toBeVisible();
+  const marca = enlace.getByRole("img", { name: "MMA Status" });
+  await expect(marca).toBeVisible();
+  expect(await marca.evaluate((el) => el.tagName.toLowerCase())).toBe("svg");
+  await expect(enlace.locator("img")).toHaveCount(0);
+
+  // «MMA» takes the link's colour (the air ink, ~#f5f3ef) whatever the theme.
+  const tinta = await marca.evaluate((svg) => getComputedStyle(svg.querySelector("[data-ink]")!).fill);
+  const [r, g, b] = tinta.match(/\d+/g)!.map(Number);
+  expect(Math.min(r, g, b), `«MMA» no se lee sobre el negro: ${tinta}`).toBeGreaterThan(200);
+
+  if (esEscritorio(testInfo.project.name)) {
+    await page.setViewportSize({ width: 1024, height: 900 });
+    const fila = page.locator("header [data-header-row]");
+    // Vertical centres of the six entries and the logo: one line = one centre
+    // (± 3 px of rounding), and every label on a single line of text.
+    const piezas = await fila.evaluate((row) =>
+      [...row.querySelectorAll<HTMLElement>(".hdr__nav .nav-a, .logo")]
+        .filter((el) => el.offsetParent !== null)
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return { centro: r.top + r.height / 2, alto: r.height, izq: r.left, der: r.right };
+        }),
+    );
+    expect(piezas.length).toBe(7);
+    // Nothing overlaps: the wider logo pushed «Tendencias» 16 px under it at 1024.
+    const enOrden = [...piezas].sort((a, b) => a.izq - b.izq);
+    for (let i = 1; i < enOrden.length; i++) {
+      expect(enOrden[i].izq, `la pieza ${i} se monta sobre la anterior a 1024`).toBeGreaterThanOrEqual(enOrden[i - 1].der - 0.5);
+    }
+    const centros = piezas.map((p) => p.centro);
+    expect(Math.max(...centros) - Math.min(...centros), `la cabecera parte en dos líneas a 1024`).toBeLessThanOrEqual(3);
+    const textos = await fila.evaluate((row) =>
+      [...row.querySelectorAll<HTMLElement>(".hdr__nav .nav-a")].flatMap((el) =>
+        // Each visible label (text node) on one line box: one rect.
+        [...el.childNodes]
+          .filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())
+          .map((n) => {
+            const range = document.createRange();
+            range.selectNodeContents(n);
+            return [...range.getClientRects()].filter((r) => r.width > 0).length;
+          }),
+      ),
+    );
+    expect(textos.every((n) => n === 1), "algún enlace de la cabecera parte su texto").toBe(true);
+    // And nothing squeezed under 32 px (the theme button went down to 27 px).
+    const apretados = await fila.evaluate((row) =>
+      [...row.querySelectorAll<HTMLElement>("a, button")]
+        .filter((el) => el.offsetParent !== null)
+        .map((el) => el.getBoundingClientRect())
+        .filter((r) => r.width < 32 || r.height < 32).length,
+    );
+    expect(apretados, "algún control de la cabecera queda por debajo de 32 px a 1024").toBe(0);
+    const desborde = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(desborde).toBeLessThanOrEqual(0);
   }
 });

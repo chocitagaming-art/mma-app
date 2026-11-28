@@ -707,6 +707,11 @@ button.nav-a{border:0;background:none;cursor:pointer}
 .c1__ink.is-hot{background:var(--tally-fill)}
 .c1 .logo{min-width:max-content}
 .c1 .logo img{height:42px;width:auto}
+/* Logo «Piloto y placa» (s22, 28-nov; final/v2/portada.html): inline SVG, «MMA» in
+   currentColor = the air ink, so it reads on the always-dark header in both themes. */
+.c1 .logo{color:var(--air-ink)}
+.logo-ac{display:block;height:40px;width:auto;flex:none}
+@media (max-width:900px){.c1 .logo-ac{height:32px}}
 .c1 .c1__menu,.c1 .c1__tg-s,.c1 .c1__mini{display:none}
 .c1__mini{align-items:center;gap:8px;min-height:44px;padding:0 10px;text-decoration:none;white-space:nowrap;box-shadow:inset 0 0 0 1px var(--air-rule);color:var(--air-ink)}
 .c1__mini .lbl{color:var(--air-ink-3)}
@@ -725,6 +730,13 @@ button.nav-a{border:0;background:none;cursor:pointer}
 .m1__foot .c1__nx{flex-wrap:wrap;white-space:normal;gap:8px 12px}
 .m1:not([hidden]) .m1__l>li{animation:rise 420ms var(--ease-out) both}
 @media (max-width:1179px){.c1__clk{display:none}.c1 .nav-a{padding:0 10px}.c1 .logo{padding:0 var(--s4)}}
+/* 981-1179 px: the 3+3 has to keep one line beside the new mark (189 px wide at
+   40 px; at 1024 it ran 16 px over «Tendencias» and squeezed the theme button to
+   27 px). There: the phone size of the mark (32 px) and tighter links. */
+@media (min-width:981px) and (max-width:1179px){
+  .c1 .logo{padding:0 6px}.c1 .logo-ac{height:32px}
+  .c1 .hdr__nav{gap:6px}.c1 .nav-a{padding:0 6px}
+}
 @media (max-width:1099px){.c1__badge{display:none!important}}
 @media (min-width:981px){.m1{display:none!important}}
 @media (max-width:980px){

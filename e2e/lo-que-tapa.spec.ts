@@ -141,7 +141,7 @@ test.describe("el modal de vídeos", () => {
 test.describe("el menú móvil se cierra al navegar", () => {
   const hamburger = (page: Page) => page.locator('button[aria-controls="mobile-nav"]');
   const mobileMenu = (page: Page) => page.locator("#mobile-nav");
-  const logo = (page: Page) => page.getByRole("link", { name: "MMA STATUS — inicio" });
+  const logo = (page: Page) => page.getByRole("link", { name: "MMA Status, ir a la portada" });
 
   test.beforeEach(async ({ page }) => {
     // A night of an event: the header shows the EN VIVO chip.

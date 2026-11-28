@@ -13,7 +13,7 @@
 //
 // Subir SW_VERSION invalida todas las caches anteriores.
 
-const SW_VERSION = "v2"; // v2 (28-nov): remodelación s22, new header and footer
+const SW_VERSION = "v3"; // v3 (28-nov): s22 new logo, inline in the cached /offline header
 const STATIC_CACHE = `mma-static-${SW_VERSION}`;
 const OFFLINE_CACHE = `mma-offline-${SW_VERSION}`;
 const OFFLINE_URL = "/offline";

@@ -64,7 +64,9 @@ describe("turn blockers", () => {
     );
     // The logo and the chip close it too (the logo on the home is the same
     // route: no change of path to catch).
-    expect(header).toMatch(/<Link\s+href="\/"\s+aria-label="MMA STATUS — inicio"\s+onClick=\{closeMenu\}/);
+    // (s22, 28-nov: the new logo's link is named «MMA Status, ir a la portada»;
+    // before it was «MMA STATUS — inicio». Still measures that the logo closes it.)
+    expect(header).toMatch(/<Link\s+href="\/"\s+aria-label="MMA Status, ir a la portada"\s+onClick=\{closeMenu\}/);
     // Remodelación s22: the header owns the single live fetch and hands it to the chip.
     expect(header).toMatch(/<LiveNavChip payload=\{payload\} now=\{now\} onNavigate=\{closeMenu\} \/>/);
     const chip = source("../live/live-nav-chip.tsx");

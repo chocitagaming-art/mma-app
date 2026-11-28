@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
+import { BrandLogo } from "@/components/broadcast/brand-logo";
 import { LiveNavChip } from "@/components/live/live-nav-chip";
 import { useLiveNow } from "@/components/live/use-live-now";
 import { useTurnBlocker } from "@/components/playback/playback-turn-provider";
@@ -306,8 +306,10 @@ export function SiteHeader() {
       }
       const b = bar.getBoundingClientRect();
       const r = el.getBoundingClientRect();
-      ink.style.setProperty("--x", `${r.left - b.left + 10}px`);
-      ink.style.setProperty("--k", `${Math.max(0, r.width - 20) / 100}`);
+      // Under the label, not the padding (10 px, or 6 px at 981-1179 since the new logo).
+      const pad = parseFloat(getComputedStyle(el).paddingLeft) || 0;
+      ink.style.setProperty("--x", `${r.left - b.left + pad}px`);
+      ink.style.setProperty("--k", `${Math.max(0, r.width - 2 * pad) / 100}`);
       ink.style.setProperty("--o", "1");
       ink.classList.toggle("is-hot", hot);
     };
@@ -446,9 +448,10 @@ export function SiteHeader() {
               ),
             )}
           </nav>
-          {/* The logo is «Inicio» */}
-          <Link href="/" aria-label="MMA STATUS — inicio" onClick={closeMenu} className="logo">
-            <Image src="/brand/wordmark.webp" alt="" width={760} height={291} preload />
+          {/* The logo is «Inicio». Inline SVG (s22, 28-nov): it paints with no
+              network, on /offline too. */}
+          <Link href="/" aria-label="MMA Status, ir a la portada" onClick={closeMenu} className="logo">
+            <BrandLogo />
           </Link>
           <nav aria-label="Navegación secundaria" className="hdr__nav hdr__nav--r">
             {toolLinks.map(navLink)}

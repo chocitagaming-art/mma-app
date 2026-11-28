@@ -73,6 +73,18 @@ test.describe("PWA sin conexion", () => {
     // «Reintentar»: a real link (full document load), not a client navigation.
     await expect(pantalla.getByRole("link", { name: "Reintentar" })).toHaveAttribute("href", "/");
 
+    // c7 (logo part), s22 28-nov: the header logo paints with no network. Before
+    // it was an <img> of /brand/wordmark.webp, a request that fails offline; now
+    // it is an inline SVG made of outlines (no image, no font needed).
+    const logo = page.locator("header").getByRole("img", { name: "MMA Status" });
+    await expect(logo).toBeVisible();
+    expect(await logo.evaluate((el) => el.tagName.toLowerCase())).toBe("svg");
+    const caja = await logo.boundingBox();
+    expect(caja!.width, "el logo sin red no tiene ancho").toBeGreaterThan(100);
+    // The pilot (2 circles), «MMA», the plate and «STATUS» (3 paths).
+    expect(await logo.locator("path, circle").count(), "el logo sin red no tiene trazos").toBe(5);
+    await expect(page.locator("header img")).toHaveCount(0);
+
     await context.setOffline(false);
   });
 
