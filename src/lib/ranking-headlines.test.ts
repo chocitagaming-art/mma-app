@@ -8,7 +8,9 @@ import {
   movementHeadline,
   poundForPoundHeadline,
   unbeatenHeadline,
+  type RankingHeadline,
 } from "@/lib/ranking-headlines";
+import type { HeadSeg } from "@/lib/headline-segs";
 import type { DivisionRanking, RankingEntry } from "@/lib/types";
 
 // Los titulares de /clasificacion (s22): cada uno dice un hecho leído del
@@ -36,7 +38,16 @@ function division(slug: string, label: string, ranked: RankingEntry[], champion:
   return { division: slug, label, champion, ranked };
 }
 
-const text = (h: { before: string; figure: string; after: string }) => `${h.before}[${h.figure}]${h.after}`;
+// «Entonación» B (28-nov): each figure in <b> carries its tone. [x] = the key
+// figure (red), [oro:x] = a figure about belts (gold), [=x] = a figure that
+// only frames another (plain ink). Before, a headline had ONE figure and no tone.
+const segText = (segs: HeadSeg[] | null) =>
+  segs
+    ? segs
+        .map((s) => (typeof s === "string" ? s : `[${s.tone === "belt" ? "oro:" : s.tone === "plain" ? "=" : ""}${s.b}]`))
+        .join("")
+    : null;
+const text = (h: RankingHeadline) => segText(h.segs);
 
 describe("divisionInSentence y joinNames", () => {
   it("lee la división dentro de una frase", () => {
@@ -63,8 +74,10 @@ describe("movementHeadline", () => {
       ]),
       division("lightweight", "Peso Ligero", [entry("Nuevo Uno", { rankChange: 999 }), entry("Nuevo Dos", { rankChange: 900 })]),
     ]);
-    expect(h && text(h)).toBe("Garcia sube [4] puestos, hasta el #5 del pluma");
-    expect(h?.lede).toBe("En la última actualización, 3 suben, 1 baja y 2 entran en el top 15 (Uno y Dos).");
+    // The mock-up (final/v2/entonacion-titulares.html, B): the climb AND the place it reaches in red,
+    // the movement's figures in the lede in bold.
+    expect(h && text(h)).toBe("Garcia sube [4] puestos, hasta el [#5] del pluma");
+    expect(segText(h?.lede ?? null)).toBe("En la última actualización, [3] suben, [1] baja y [2] entran en el top 15 (Uno y Dos).");
   });
   it("sin subidas, lo dice", () => {
     const h = movementHeadline([division("flyweight", "Peso Mosca", [entry("A B")]), division("bantamweight", "Peso Gallo", [])]);
@@ -99,8 +112,9 @@ describe("poundForPoundHeadline", () => {
       entry("Otro Aspirante"),
     ]);
     const h = poundForPoundHeadline(men, reina(), championsById(divisiones));
-    expect(h && text(h)).toBe("[5] de los 6 primeros llevan cinturón");
-    expect(h?.lede).toBe("La excepción: Topuria. En el femenino manda Kayla Harrison, con 19-1-0.");
+    // Belts: the figure in gold, and the 6 that frames it in bold plain ink (the mock-up's «neutro»).
+    expect(h && text(h)).toBe("[oro:5] de los [=6] primeros llevan cinturón");
+    expect(segText(h?.lede ?? null)).toBe("La excepción: Topuria. En el femenino manda Kayla Harrison, con 19-1-0.");
   });
   it("si los primeros son todos campeones, la racha entera, sin excepción", () => {
     const { list: [c1, c2, c3], divisiones } = campeones(3);
@@ -112,8 +126,8 @@ describe("poundForPoundHeadline", () => {
       entry("Tampoco Cinturon"),
     ]);
     const h = poundForPoundHeadline(men, undefined, championsById(divisiones));
-    expect(h && text(h)).toBe("Los [3] primeros llevan cinturón");
-    expect(h?.lede).toBe("El número 1 es Campeon Numero1, con 17-0-0.");
+    expect(h && text(h)).toBe("Los [oro:3] primeros llevan cinturón");
+    expect(segText(h?.lede ?? null)).toBe("El número 1 es Campeon Numero1, con 17-0-0.");
   });
   it("sin racha (menos de 2 cinturones arriba), cuenta los cinturones de toda la lista", () => {
     const { list: [c1], divisiones } = campeones(1);
@@ -123,8 +137,8 @@ describe("poundForPoundHeadline", () => {
       { ...c1 },
     ]);
     const h = poundForPoundHeadline(men, reina(), championsById(divisiones));
-    expect(h && text(h)).toBe("[1] de los 3 lleva cinturón");
-    expect(h?.lede).toBe("El número 1 es Ilia Topuria, con 17-0-0. En el femenino manda Kayla Harrison, con 19-1-0.");
+    expect(h && text(h)).toBe("[oro:1] de los [=3] lleva cinturón");
+    expect(segText(h?.lede ?? null)).toBe("El número 1 es Ilia Topuria, con 17-0-0. En el femenino manda Kayla Harrison, con 19-1-0.");
   });
   it("sin lista, nada", () => {
     expect(poundForPoundHeadline(undefined, undefined, new Map())).toBeNull();
@@ -141,7 +155,7 @@ describe("unbeatenHeadline", () => {
       false,
     );
     expect(h && text(h)).toBe("[1] aspirante sigue invicto");
-    expect(h?.lede).toBe("Michael Morales (19-0-0, #3 del wélter).");
+    expect(segText(h?.lede ?? null)).toBe("Michael Morales (19-0-0, #3 del wélter).");
   });
   it("en femenino, «invictas»", () => {
     const h = unbeatenHeadline(

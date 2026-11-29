@@ -10,6 +10,7 @@ import { Racha, ResultMark } from "@/components/broadcast/result-mark";
 import { ResultsTicker } from "@/components/broadcast/results-ticker";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { TickerShorts } from "@/components/broadcast/ticker-shorts";
+import { Fig } from "@/components/broadcast/titular";
 import { CountryFlag } from "@/components/country-flag";
 import { FavoriteToggle } from "@/components/favorites/favorite-toggle";
 import { FighterFullBody } from "@/components/fighter/fighter-full-body";
@@ -1052,7 +1053,7 @@ export default async function FighterDetailPage({
             <>
               {histTitle ? (
                 <p className="titular titular--b">
-                  <b>{histTitle.figure}</b> {histTitle.text}
+                  <Fig tone={histTitle.tone}>{histTitle.figure}</Fig> {histTitle.text}
                 </p>
               ) : null}
               <Racha

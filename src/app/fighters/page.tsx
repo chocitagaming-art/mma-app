@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 
 import { BroadcastLink } from "@/components/broadcast/broadcast-link";
 import { ListHeader } from "@/components/broadcast/list-header";
-import { Titular } from "@/components/broadcast/titular";
+import { Fig, Titular } from "@/components/broadcast/titular";
 import { FighterRosterCard } from "@/components/fighter-roster-card";
 import { FightersFilterBar } from "@/components/fighters-filter-bar";
 import { RosterPagination } from "@/components/roster-pagination";
@@ -99,7 +99,7 @@ export default async function FightersPage({ searchParams }: FightersPageProps) 
     </>
   ) : champions > 0 ? (
     <>
-      <b>{champions}</b> de {total} llevan cinturón
+      <Fig tone="belt">{champions}</Fig> de {total} llevan cinturón
     </>
   ) : (
     <>

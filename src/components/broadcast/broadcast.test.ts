@@ -9,7 +9,7 @@ import { ListHeader } from "@/components/broadcast/list-header";
 import { Plate } from "@/components/broadcast/plate";
 import { Racha, ResultMark } from "@/components/broadcast/result-mark";
 import { Rotulo } from "@/components/broadcast/rotulo";
-import { Titular } from "@/components/broadcast/titular";
+import { Fig, HeadlineSegs, Titular } from "@/components/broadcast/titular";
 
 // The shared pieces of the «Retransmisión» system (s22). Their CSS lives in
 // src/app/retransmision.css; these tests pin the markup that CSS expects
@@ -78,6 +78,23 @@ describe("Titular", () => {
   it("headline with its lede; the secondary step adds titular--b", () => {
     const out = html(h(Titular, { secondary: true, lede: "Desde 2023", children: "4 derrotas seguidas" }));
     expect(out).toBe('<p class="titular titular--b">4 derrotas seguidas<small>Desde 2023</small></p>');
+  });
+
+  // «Entonación» B (owner, 28-nov): the CSS paints every figure of a headline in
+  // red; the tone is said in the markup, never guessed from the text.
+  it("Fig: the key figure is a bare <b>; belts and champions get t-belt (gold), a framing figure t-plain", () => {
+    expect(html(h(Fig, { children: "4" }))).toBe("<b>4</b>");
+    expect(html(h(Fig, { tone: "key", children: "4" }))).toBe("<b>4</b>");
+    expect(html(h(Fig, { tone: "belt", children: "5" }))).toBe('<b class="t-belt">5</b>');
+    expect(html(h(Fig, { tone: "plain", children: "6" }))).toBe('<b class="t-plain">6</b>');
+  });
+
+  it("HeadlineSegs: text as is, each figure in its <b> with its tone", () => {
+    const out = html(
+      h(HeadlineSegs, { segs: [{ b: "5", tone: "belt" }, " de los ", { b: "6", tone: "plain" }, " primeros llevan cinturón"] }),
+    );
+    expect(out).toBe('<b class="t-belt">5</b> de los <b class="t-plain">6</b> primeros llevan cinturón');
+    expect(html(h(HeadlineSegs, { segs: ["Sube ", { b: "4" }, " puestos"] }))).toBe("Sube <b>4</b> puestos");
   });
 });
 

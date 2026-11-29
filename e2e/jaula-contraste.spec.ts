@@ -114,3 +114,29 @@ for (const width of [390, 1280]) {
     }
   });
 }
+
+// «Entonación» B (s22, 28-nov): the headline's key figure turned red and the
+// belts figure gold (--gold), straight on the cage photo. Before they were the
+// headline's white, already measured; now, the new colours. With the system's
+// red as text (--tally-hot) the header figure measured 3.74:1 at 1280 and
+// 4.41:1 at 390 (the spotlight lifts the black): on the photo it is --tally-glow.
+for (const width of [390, 768, 1024, 1280, 1440]) {
+  test(`a ${width} px, las cifras de color de los titulares sobre la foto de la jaula llegan a 4,5:1 medido en píxeles`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/clasificacion");
+    const cases: Array<[string, string]> = [
+      [".lh .lh__t > b", ".lh"],
+      [".p4pband .titular > b.t-belt", ".p4pband"],
+    ];
+    for (const [selector, band] of cases) {
+      const ratio = await worstContrast(page, selector, band);
+      expect.soft(ratio, `${selector} a ${width} px: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(MIN);
+    }
+    await page.goto("/eventos/1009");
+    const ratio = await worstContrast(page, ".rh .ev-titular > b", ".rh");
+    expect.soft(ratio, `/eventos/1009 .ev-titular > b a ${width} px: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(MIN);
+  });
+}

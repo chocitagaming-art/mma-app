@@ -2,6 +2,7 @@ import type { FightResult } from "@/components/broadcast/result-mark";
 import { displayLastName } from "@/lib/fight-headline";
 import type { FinishHighlights } from "@/lib/fighter-highlights";
 import { formatDate } from "@/lib/format";
+import type { FigureTone } from "@/lib/headline-segs";
 import { SKILL_AXES, SKILL_DIVISION_LABELS, type SkillRadarEntry } from "@/lib/skill-radar";
 import type { FighterHistoryItem, FighterRateStats } from "@/lib/types";
 
@@ -119,7 +120,8 @@ export function buildRacha(history: FighterHistoryItem[]): Racha | null {
   return { count, kind, words, squares, text };
 }
 
-export type Headline = { pre?: string; figure: number | string; text: string; tail?: string };
+/** `tone`: «entonación» B (lib/headline-segs.ts); without it the figure is the key one (red). */
+export type Headline = { pre?: string; figure: number | string; text: string; tail?: string; tone?: FigureTone };
 
 /** «Cómo gana»: the main way of winning over the CAREER, or null if unknown. */
 export function finishHeadline(highlights: FinishHighlights, careerWins: number): Headline | null {
@@ -157,7 +159,8 @@ export function historyHeadline(fullHistory: FighterHistoryItem[]): Headline | n
   if (last.length === 0) return null;
   const titles = last.filter((fight) => fight.isTitleFight).length;
   if (titles > 0) {
-    return { figure: titles, text: `de sus últimas ${last.length} peleas fueron por el título` };
+    // Title fights are about belts: gold.
+    return { figure: titles, text: `de sus últimas ${last.length} peleas fueron por el título`, tone: "belt" };
   }
   const wins = last.filter((fight) => fight.result === "win").length;
   return { figure: wins, text: `victorias en sus últimas ${last.length} peleas` };

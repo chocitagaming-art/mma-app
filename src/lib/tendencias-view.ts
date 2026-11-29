@@ -1,3 +1,4 @@
+import type { HeadSeg } from "@/lib/headline-segs";
 import type { TrendingItem } from "@/lib/trending";
 import type { ChannelWithVideos } from "@/lib/youtube";
 
@@ -9,8 +10,8 @@ import type { ChannelWithVideos } from "@/lib/youtube";
 // The YouTubeVideo/ChannelWithVideos imports are types only (youtube.ts is
 // server-only at runtime).
 
-/** A piece of a headline: plain text, or the figure that goes in <b>. */
-export type HeadSeg = string | { b: string };
+/** A piece of a headline: plain text, or the figure that goes in <b> (lib/headline-segs.ts). */
+export type { HeadSeg };
 export type FeedHeadline = { segs: HeadSeg[]; lede: string };
 
 const DAY_KEY = new Intl.DateTimeFormat("en-CA", {

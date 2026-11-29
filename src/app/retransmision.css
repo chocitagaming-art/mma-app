@@ -37,6 +37,7 @@
   --tally-fill:#d20a0a;  /* red fill, white on top 5.5:1 */
   --tally-press:#b30808; /* red fill pressed/hover */
   --tally-hot:#ff4f56;   /* red as text/line on black 6.2:1 */
+  --tally-glow:#ff7a7f;  /* red as text over the cage PHOTO (headline figures): --tally-hot measured 3.7:1 under the spotlight, this 4.8:1+ */
   --blue-fill:#0a5fc2;   /* blue fill, white on top 6.1:1 */
   --blue-hot:#5aa6f5;    /* blue as text/line on black 7.8:1 */
   --gold:#f4b740;        /* titles and belts only (#1c1300 on top 10.2:1) */
@@ -136,6 +137,16 @@
 /* headline written from the data: it states the fact, it never labels it */
 .titular{margin:0 0 var(--s6);max-width:24ch;font:800 var(--t-titular)/.95 var(--f-display);font-stretch:70%;text-transform:uppercase;letter-spacing:-.005em;text-wrap:balance;color:var(--ink)}
 .titular b{font-stretch:118%;font-weight:800;letter-spacing:-.02em}
+/* «Entonación» B (owner, 28-nov, final/v2/entonacion-titulares.html): the key figure in the red as text
+   (--acc: 6.2:1 on air black, #c4070d >= 4.7:1 on the light bands), one or two per headline; a figure
+   about belts or champions in gold (b.t-belt, set by the generator, never guessed from the text); a
+   figure that only frames another one in ink (b.t-plain); the lede's figures in ink and bold. No green, no arrows. */
+.titular b{color:var(--acc)}
+.titular b.t-belt{color:var(--gold-ink)}
+.titular b.t-plain{color:var(--ink)}
+.titular small b{color:var(--ink);font-weight:700}
+/* over the cage photo the spotlight lifts the black behind the figure: the lighter red keeps 4.5:1 (e2e/jaula-contraste.spec.ts) */
+.jaula .titular>b:not(.t-belt):not(.t-plain){color:var(--tally-glow)}
 .titular small{display:block;margin-top:var(--s3);max-width:60ch;font:400 1rem/1.5 var(--f-text);text-transform:none;letter-spacing:0;color:var(--ink-2)}
 /* secondary bands: one step down so the hero and the face-off keep the full-size headline */
 .titular--b{font-size:clamp(1.5rem,2.6vw,2.2rem)}

@@ -124,7 +124,13 @@ describe("historyHeadline", () => {
       fight({ result: "win", isTitleFight: true }),
       fight({ result: "loss" }),
     ];
-    expect(historyHeadline(history)).toEqual({ figure: 2, text: "de sus últimas 3 peleas fueron por el título" });
+    // «Entonación» B: title fights are about belts, so the figure is marked gold
+    // (before: no tone, every figure the same).
+    expect(historyHeadline(history)).toEqual({
+      figure: 2,
+      text: "de sus últimas 3 peleas fueron por el título",
+      tone: "belt",
+    });
   });
 
   it("otherwise the wins among the last ten", () => {

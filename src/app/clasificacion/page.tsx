@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { JaulaBand } from "@/components/broadcast/jaula-band";
 import { ListHeader } from "@/components/broadcast/list-header";
 import { Rotulo } from "@/components/broadcast/rotulo";
-import { Titular } from "@/components/broadcast/titular";
+import { HeadlineSegs, Titular } from "@/components/broadcast/titular";
 import { RankingDivisionCard } from "@/components/ranking-division-card";
 import { RankingJumpBar } from "@/components/ranking-jump-bar";
 import { formatDate } from "@/lib/format";
@@ -34,10 +34,8 @@ export const metadata: Metadata = {
 
 function Headline({ headline, secondary = false }: { headline: RankingHeadline; secondary?: boolean }) {
   return (
-    <Titular secondary={secondary} lede={headline.lede}>
-      {headline.before}
-      <b>{headline.figure}</b>
-      {headline.after}
+    <Titular secondary={secondary} lede={headline.lede ? <HeadlineSegs segs={headline.lede} /> : undefined}>
+      <HeadlineSegs segs={headline.segs} />
     </Titular>
   );
 }
@@ -188,17 +186,9 @@ export default async function ClasificacionPage() {
         title="Clasificación"
         meta={meta}
         headline={
-          movement ? (
-            <>
-              {movement.before}
-              <b>{movement.figure}</b>
-              {movement.after}
-            </>
-          ) : (
-            "Libra por libra y por división"
-          )
+          movement ? <HeadlineSegs segs={movement.segs} /> : "Libra por libra y por división"
         }
-        lede={movement?.lede ?? undefined}
+        lede={movement?.lede ? <HeadlineSegs segs={movement.lede} /> : undefined}
       />
 
       <RankingJumpBar jumps={jumps} />
