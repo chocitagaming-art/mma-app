@@ -1,32 +1,45 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 
-import { ChannelDirectoryCard } from "@/components/channel-directory-card";
-import { SectionHeading } from "@/components/section-heading";
-import { TrendingCard } from "@/components/trending-card";
-import { buttonType } from "@/components/ui/button";
+import { ListHeader } from "@/components/broadcast/list-header";
+import { ChannelIndex } from "@/components/tendencias/channel-index";
+import { LeadStory, RiverCard, SideStory, itemKey } from "@/components/tendencias/feed";
 import { formatNewsCategory } from "@/lib/format";
 import { getNewsCategories, getTrendingNews } from "@/lib/queries/news";
 import {
-  TRENDING_STEP,
-  isFeaturedIndex,
-  mergeTrendingItems,
-  parseShowParam,
-} from "@/lib/trending";
-import { cn } from "@/lib/utils";
-import { getChannelDirectory, getUfcVideos, YOUTUBE_CATEGORIES, type YouTubeCategory } from "@/lib/youtube";
+  channelsHeadline,
+  feedHeadline,
+  feedMeta,
+  type FeedHeadline,
+  type HeadSeg,
+} from "@/lib/tendencias-view";
+import { TRENDING_STEP, mergeTrendingItems, parseShowParam, type TrendingItem } from "@/lib/trending";
+import {
+  CHANNEL_DIRECTORY,
+  getChannelDirectory,
+  getUfcVideos,
+  YOUTUBE_CATEGORIES,
+  type YouTubeCategory,
+} from "@/lib/youtube";
 
-// T3-B: Tendencias — noticias + vídeos unificados en tarjetas (sustituye al
-// chip Noticias; /news redirige aquí). La página es dinámica por searchParams,
-// pero la cuota de YouTube queda protegida por el revalidate 1800 A NIVEL DE
-// FETCH dentro de youtube.ts — jamás poner force-dynamic aquí (mismo aviso
-// que /videos). Paginación: feed fusionado EN MEMORIA con ?mostrar=N
-// acumulativo ("Cargar más"), porque los vídeos no tienen offset de API.
+import "./tendencias.css";
+
+// T3-B: Tendencias — noticias + vídeos unificados (sustituye al chip Noticias;
+// /news redirige aquí). La página es dinámica por searchParams, pero la cuota
+// de YouTube queda protegida por el revalidate 1800 A NIVEL DE FETCH dentro de
+// youtube.ts — jamás poner force-dynamic aquí. Paginación: feed fusionado EN
+// MEMORIA con ?mostrar=N acumulativo ("Cargar más"), porque los vídeos no
+// tienen offset de API.
 //
-// s22, tanda 4 (29-nov-2026): la pestaña «Canales» (?tipo=canales) es el
-// directorio que vivía en /videos (next.config.ts la redirige aquí con un 308):
-// una tarjeta por canal con sus últimos vídeos, que se reproducen aquí. No pide
-// el feed; el directorio cachea sus llamadas a YouTube 30 min en youtube.ts.
+// s22, tanda 4 (29-nov-2026, final/tendencias.html): ONE cage band (.lh) with
+// the h1, the headline written from the feed of the tab and the tabs (real
+// links, ?tipo=, «Canales» with its count); then the panel band (themed): the
+// category chips, and «Todo»/«Noticias» open with the lead story and three at
+// its side, then the river. «Canales» (?tipo=canales, the old /videos, a 308
+// from next.config.ts) is an index of channels and ONE shelf (?canal=).
+// 🪤 Every rule of tendencias.css hangs from .tnd: a route's CSS stays loaded
+// after a client navigation.
 
 export const metadata: Metadata = {
   title: "Tendencias",
@@ -57,8 +70,40 @@ const CHANNEL_VIDEOS = 6;
 
 const VIDEO_CATEGORY_KEYS = new Set(YOUTUBE_CATEGORIES.map((cat) => cat.key));
 
+function Headline({ segs }: { segs: HeadSeg[] }) {
+  return (
+    <>
+      {segs.map((seg, i) => (typeof seg === "string" ? seg : <b key={i}>{seg.b}</b>))}
+    </>
+  );
+}
+
+function EmptyBox({
+  title,
+  children,
+  back,
+}: {
+  title: string;
+  children: string;
+  back?: { href: string; label: string };
+}) {
+  return (
+    <div className="empty">
+      <b>{title}</b>
+      {children}
+      {back ? (
+        <>
+          <br />
+          <Link href={back.href}>{back.label}</Link>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 export default async function TendenciasPage({ searchParams }: TendenciasPageProps) {
   const params = await searchParams;
+  const now = new Date();
   const kind = parseKind(getSingleValue(params.tipo));
   // Alias legados de /news (la redirección del edge pasa los params tal cual):
   // ?category=X → categoría; ?page=N → mostrar acumulado equivalente.
@@ -129,6 +174,9 @@ export default async function TendenciasPage({ searchParams }: TendenciasPagePro
     { key: "videos", label: "Vídeos" },
     { key: "canales", label: "Canales" },
   ];
+  // The channels the tab holds: the ones that answered when it is open, the
+  // directory's count otherwise (the other tabs never ask YouTube for them).
+  const channelCount = kind === "canales" ? visibleChannels.length : CHANNEL_DIRECTORY.length;
 
   const secondaryChips: { key: string; label: string }[] =
     kind === "noticias"
@@ -141,133 +189,166 @@ export default async function TendenciasPage({ searchParams }: TendenciasPagePro
         : [];
 
   const activeCategory = kind === "noticias" ? newsCategory : (videoCategory ?? "");
+  const activeLabel = activeCategory
+    ? (secondaryChips.find((c) => c.key === activeCategory)?.label ?? formatNewsCategory(activeCategory))
+    : null;
 
-  return (
-    <div className="mx-auto max-w-7xl space-y-8 px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-      <SectionHeading
-        eyebrow="Tendencias"
-        title="Lo último de la MMA"
-        // The page's one h1 (it had none until s22, tanda 4: the Canales tab,
-        // the old /videos, had «Canales de MMA» as its h1).
-        as="h1"
-        description="Noticias y vídeos en español, mezclados y ordenados por fecha. Los vídeos se reproducen aquí mismo."
+  const headline: FeedHeadline | null =
+    kind === "canales" ? channelsHeadline(visibleChannels) : feedHeadline(kind, feed, now, activeLabel);
+  const meta =
+    kind === "canales"
+      ? visibleChannels.length
+        ? `${visibleChannels.length} canales de YouTube en español`
+        : null
+      : feedMeta(feed, now);
+
+  // «Todo» and «Noticias» open with the newest story big and three at its side
+  // (final/tendencias.html §2), when the first item is a story and there is a
+  // river after it.
+  const first = items[0];
+  const lead = kind !== "videos" && first?.type === "news" && items.length > 4 ? first : null;
+  const side = lead ? items.slice(1, 4) : [];
+  const river = lead ? items.slice(4) : items;
+
+  const tabs = (
+    // Real navigation links (they change the URL), not an ARIA tabs widget:
+    // nav + aria-current, not role=tablist/tab (which would promise arrow
+    // keys and a tabpanel that does not exist).
+    <nav className="ftabs" aria-label="Tipo de contenido">
+      {primaryTabs.map((tab) => (
+        <Link
+          key={tab.key}
+          className="ftab"
+          aria-current={tab.key === kind ? "page" : undefined}
+          href={createHref({ tipo: tab.key, categoria: "", mostrar: 0 })}
+        >
+          {tab.label}
+          {tab.key === "canales" && channelCount ? <small>{channelCount}</small> : null}
+        </Link>
+      ))}
+    </nav>
+  );
+
+  let body: ReactNode;
+  if (kind === "canales") {
+    body = visibleChannels.length ? (
+      <ChannelIndex
+        channels={visibleChannels}
+        selected={getSingleValue(params.canal).toLowerCase() || null}
+        now={now}
       />
-
-      <div className="space-y-3">
-        {/* Son enlaces de navegación reales (cambian la URL), no un widget de
-            tabs ARIA: nav + aria-current, no role=tablist/tab (que prometería
-            flechas y un tabpanel que no existe). */}
-        <nav className="flex flex-wrap gap-2" aria-label="Tipo de contenido">
-          {primaryTabs.map((tab) => {
-            const isActive = tab.key === kind;
-            return (
-              <Link
-                key={tab.key}
-                aria-current={isActive ? "page" : undefined}
-                href={createHref({ tipo: tab.key, categoria: "", mostrar: 0 })}
-                className={cn(
-                  // The voice of the home's P4P tabs and the Salón's (owner,
-                  // 29-oct-2026: the buttons in the UFC type). The category
-                  // chips below stay mono: they are tags, not buttons.
-                  "rounded-full border px-4 py-1.5 font-display text-sm font-semibold uppercase tracking-wide transition-colors",
-                  isActive
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground",
-                )}
-              >
-                {tab.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        {secondaryChips.length > 0 ? (
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href={createHref({ categoria: "", mostrar: 0 })}
-              className={cn(
-                "rounded-full border px-3 py-1 font-mono text-[0.65rem] uppercase tracking-[0.1em] transition-colors",
-                !activeCategory
-                  ? "border-primary/50 bg-primary/10 text-primary"
-                  : "border-border text-muted-foreground hover:text-foreground",
-              )}
-            >
-              Todas
-            </Link>
-            {secondaryChips.map((chip) => {
-              const isActive = chip.key === activeCategory;
-              return (
-                <Link
-                  key={chip.key}
-                  href={createHref({ categoria: isActive ? "" : chip.key, mostrar: 0 })}
-                  className={cn(
-                    "rounded-full border px-3 py-1 font-mono text-[0.65rem] uppercase tracking-[0.1em] transition-colors",
-                    isActive
-                      ? "border-primary/50 bg-primary/10 text-primary"
-                      : "border-border text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {chip.label}
-                </Link>
-              );
-            })}
+    ) : (
+      <EmptyBox title="Sin canales ahora mismo">No hay canales disponibles ahora mismo.</EmptyBox>
+    );
+  } else if (items.length === 0) {
+    body = activeLabel ? (
+      <EmptyBox
+        title={`Nada en «${activeLabel}» ahora mismo`}
+        back={{
+          href: createHref({ categoria: "", mostrar: 0 }),
+          label: kind === "videos" ? "Ver todos los vídeos" : "Ver todas las noticias",
+        }}
+      >
+        {kind === "videos" ? "Esta categoría no tiene vídeos recientes." : "Esta categoría no tiene noticias recientes."}
+      </EmptyBox>
+    ) : (
+      <EmptyBox title="Sin novedades ahora mismo">No hay contenido disponible ahora mismo. Vuelve en un rato.</EmptyBox>
+    );
+  } else {
+    body = (
+      <>
+        {lead && lead.type === "news" ? (
+          <div className="top">
+            <LeadStory item={lead} now={now} />
+            <div className="side">
+              {side.map((item) => (
+                <SideStory key={itemKey(item)} item={item} now={now} />
+              ))}
+            </div>
           </div>
         ) : null}
-      </div>
-
-      {kind === "canales" ? (
-        visibleChannels.length ? (
-          <div className="space-y-6">
-            {visibleChannels.map((channel) => (
-              <ChannelDirectoryCard key={channel.channelId} channel={channel} />
-            ))}
+        {river.length ? (
+          <>
+            <h2 className="sr" id="river-t">
+              {kind === "todo" ? "Más noticias y vídeos" : kind === "noticias" ? "Más noticias" : "Vídeos"}
+            </h2>
+            <ol className="river" aria-labelledby="river-t">
+              {river.map((item: TrendingItem) => (
+                <li key={itemKey(item)} data-river-item>
+                  <RiverCard item={item} now={now} />
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : null}
+        {hasMore ? (
+          <div className="more">
+            {/* scroll={false}: el feed es acumulativo (slice 0..N), así que
+                la página no salta arriba al cargar más. */}
+            <Link
+              className="btn btn--line"
+              href={createHref({ categoria: activeCategory, mostrar: shown + TRENDING_STEP })}
+              scroll={false}
+            >
+              Cargar más
+              <svg className="ico" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5v14M6 13l6 6 6-6" />
+              </svg>
+            </Link>
+            <p className="meta">
+              Ves {items.length} de {feed.length}
+            </p>
           </div>
-        ) : (
-          <p className="rounded-lg border border-dashed border-border bg-card p-10 text-center font-mono text-sm text-muted-foreground">
-            No hay canales disponibles ahora mismo.
-          </p>
-        )
-      ) : items.length ? (
-        <>
-          {/* grid-flow-row-dense: las destacadas ocupan col-span-2; en desktop
-              (3 col) una destacada que no cabe en la última columna dejaba un
-              hueco vacío. El empaquetado denso rellena esos huecos. */}
-          <div className="grid grid-flow-row-dense gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {items.map((item, i) => (
-              <TrendingCard
-                key={item.type === "news" ? `n-${item.article.id}` : `v-${item.video.videoId}`}
-                item={item}
-                featured={isFeaturedIndex(i)}
-                priority={i < 2}
-              />
-            ))}
+        ) : feed.length > TRENDING_STEP ? (
+          <div className="more">
+            <p className="meta">
+              Ya lo has visto todo: {feed.length} de {feed.length}
+            </p>
           </div>
+        ) : null}
+      </>
+    );
+  }
 
-          {hasMore ? (
-            <div className="flex justify-center pt-2">
-              {/* scroll={false}: el feed es acumulativo (slice 0..N), así que
-                  la página no salta arriba al cargar más. */}
+  return (
+    <div className="tnd">
+      <ListHeader
+        className="th"
+        title="Tendencias"
+        meta={meta ?? undefined}
+        headline={headline ? <Headline segs={headline.segs} /> : "Ahora mismo no hay novedades"}
+        lede={headline ? headline.lede : "Las noticias y los vídeos llegan solos. Vuelve en un rato."}
+        controls={tabs}
+      />
+      <section className="band panel-band" aria-label="Contenido de la pestaña">
+        <div className="wrap">
+          {secondaryChips.length > 0 ? (
+            <nav className="chips" aria-label="Categoría">
               <Link
-                href={createHref({
-                  categoria: activeCategory,
-                  mostrar: shown + TRENDING_STEP,
-                })}
-                scroll={false}
-                className={cn(
-                  buttonType,
-                  "inline-flex items-center gap-2 rounded-md border border-primary px-5 py-2.5 text-[15px] leading-4 text-primary transition-colors hover:bg-primary/10",
-                )}
+                className="chip"
+                href={createHref({ categoria: "", mostrar: 0 })}
+                aria-current={!activeCategory ? "true" : undefined}
               >
-                Cargar más
+                Todas
               </Link>
-            </div>
+              {secondaryChips.map((chip) => {
+                const isActive = chip.key === activeCategory;
+                return (
+                  <Link
+                    key={chip.key}
+                    className="chip"
+                    href={createHref({ categoria: isActive ? "" : chip.key, mostrar: 0 })}
+                    aria-current={isActive ? "true" : undefined}
+                  >
+                    {chip.label}
+                  </Link>
+                );
+              })}
+            </nav>
           ) : null}
-        </>
-      ) : (
-        <p className="rounded-lg border border-dashed border-border bg-card p-10 text-center font-mono text-sm text-muted-foreground">
-          No hay contenido disponible ahora mismo. Vuelve en un rato.
-        </p>
-      )}
+          {body}
+        </div>
+      </section>
     </div>
   );
 }

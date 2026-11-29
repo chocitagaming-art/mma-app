@@ -136,19 +136,35 @@ test("/videos redirige con un 308 a la pestaña «Canales» de Tendencias", asyn
   }
 });
 
+// s22, tanda 4 (final/tendencias.html). BEFORE: one card per channel, all open
+// at once ([data-channel-card], each with «Ver canal» and its six videos).
+// NOW: an index of the channels (real links, ?canal=) and ONE shelf with the
+// chosen one's «Ver canal» and its videos, or «No hay vídeos disponibles».
 test("la pestaña «Canales» de Tendencias es el directorio de canales de /videos", async ({ page }) => {
   await page.goto("/tendencias?tipo=canales", { waitUntil: "load" });
   await expect(page.getByRole("link", { name: /^Canales/ })).toHaveAttribute("aria-current", "page");
-  // The directory (one card per channel with «Ver canal»), or its empty state
-  // when YouTube does not answer: never the mixed feed of the other tabs.
-  const canales = page.locator("[data-channel-card]");
+  // The directory, or its empty state when YouTube does not answer: never the
+  // mixed feed of the other tabs.
+  const canales = page.locator("a[data-channel]");
   const vacio = page.getByText("No hay canales disponibles ahora mismo.");
   await expect(canales.first().or(vacio)).toBeVisible();
-  if ((await canales.count()) > 0) {
-    await expect(canales.first().getByRole("link", { name: /Ver canal|Canal/ })).toHaveAttribute(
-      "href",
-      /^https:\/\/www\.youtube\.com\//,
-    );
+  if ((await canales.count()) === 0) return;
+  await expect(page.locator("[data-river-item], [data-lead]")).toHaveCount(0);
+  const estante = page.locator("[data-channel-shelf]");
+  await expect(estante).toHaveCount(1);
+  await expect(canales.first()).toHaveAttribute("aria-current", "true");
+  await expect(estante.getByRole("link", { name: /Ver canal/ })).toHaveAttribute("href", /^https:\/\/www\.youtube\.com\//);
+  await expect(
+    estante.locator('button[aria-label^="Reproducir: "]').first().or(estante.getByText("No hay vídeos disponibles ahora mismo.")),
+  ).toBeVisible();
+  // Another channel: its link opens it in the same shelf.
+  if ((await canales.count()) > 1) {
+    const segundo = canales.nth(1);
+    const slug = await segundo.getAttribute("data-channel");
+    await segundo.click();
+    await expect(page).toHaveURL(new RegExp(`canal=${slug}`));
+    await expect(page.locator(`a[data-channel="${slug}"]`)).toHaveAttribute("aria-current", "true");
+    await expect(page.locator("[data-channel-shelf]")).toHaveCount(1);
   }
 });
 

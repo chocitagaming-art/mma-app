@@ -26,6 +26,7 @@ export function YouTubeFacade({
   sizes = "(max-width:768px) 100vw, 768px",
   priority = false,
   lightbox = false,
+  look = "default",
 }: {
   videoId: string;
   title: string;
@@ -36,6 +37,10 @@ export function YouTubeFacade({
   sizes?: string;
   priority?: boolean;
   lightbox?: boolean;
+  // "monitor" (s22, /tendencias, final/tendencias.html): no rounded frame, the
+  // thumbnail toned down and an octagon as the play mark. Styled by the page
+  // (.vm in tendencias.css); the behaviour (lightbox, focus) is the same.
+  look?: "default" | "monitor";
 }) {
   const [playing, setPlaying] = useState(false);
   // The thumbnail that failed, so a new one (another video) starts over.
@@ -80,6 +85,7 @@ export function YouTubeFacade({
     );
   }
 
+  const monitor = look === "monitor";
   return (
     <>
       <button
@@ -92,7 +98,9 @@ export function YouTubeFacade({
         // to a line; an outline pulled inside is painted UNDER the positioned
         // next/image fill, so it did not show at all (18-oct QA, 0 px changed).
         className={cn(
-          "group relative block aspect-video w-full overflow-hidden rounded-lg border border-border bg-muted",
+          monitor
+            ? "vm group"
+            : "group relative block aspect-video w-full overflow-hidden rounded-lg border border-border bg-muted",
           lightbox &&
             "focus-visible:outline-none after:pointer-events-none after:absolute after:inset-0 after:z-10 after:rounded-[inherit] focus-visible:after:ring-[3px] focus-visible:after:ring-inset focus-visible:after:ring-ring",
         )}
@@ -113,12 +121,25 @@ export function YouTubeFacade({
                 }
               : undefined
           }
-          className="object-cover transition-transform duration-300 group-hover:scale-105"
+          className={monitor ? "vm__img" : "object-cover transition-transform duration-300 group-hover:scale-105"}
         />
-        <span className="absolute inset-0 bg-black/30 transition group-hover:bg-black/45" />
-        <span className="absolute left-1/2 top-1/2 grid size-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-primary/90 text-primary-foreground shadow-lg transition group-hover:scale-110">
-          <Play className="size-6 translate-x-0.5" fill="currentColor" />
-        </span>
+        {monitor ? (
+          <>
+            <span className="vm__shade" aria-hidden="true" />
+            <span className="oct" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M8 5.5v13l11-6.5z" />
+              </svg>
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="absolute inset-0 bg-black/30 transition group-hover:bg-black/45" />
+            <span className="absolute left-1/2 top-1/2 grid size-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-primary/90 text-primary-foreground shadow-lg transition group-hover:scale-110">
+              <Play className="size-6 translate-x-0.5" fill="currentColor" />
+            </span>
+          </>
+        )}
       </button>
       {playing && lightbox && (
         <VideoModal

@@ -541,3 +541,69 @@ for (const [width, height] of [
     await expectNoHorizontalOverflow(page, `portada a ${width}×${height}`);
   });
 }
+
+// ── /tendencias (s22, tanda 4, final/tendencias.html) ──────────────────────
+// Before, the Canales tab opened every channel at once (19.000 px of
+// thumbnails on a phone). Now ONE shelf: beside the index from 900 px, and on
+// a phone right under the channel it belongs to. «Todo» opens with the lead
+// story and the three at its side; on a phone they stack. Nothing of this
+// overflows, but a shelf at the bottom of twelve channels would not either.
+for (const width of [1440, 1024]) {
+  test(`tendencias ${width}: el estante del canal va al lado del índice, arriba`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/tendencias?tipo=canales");
+    const canal = page.locator("a[data-channel]").first();
+    const hay = await canal.waitFor({ state: "visible", timeout: 10_000 }).then(() => true).catch(() => false);
+    test.skip(!hay, "YouTube no ha devuelto canales");
+    const indice = await page.locator(".chans--a").boundingBox();
+    const estante = await page.locator("[data-channel-shelf]").boundingBox();
+    expect(indice && estante).toBeTruthy();
+    expect(estante!.x, "el estante no va a la derecha del índice").toBeGreaterThan(indice!.x + indice!.width);
+    expect(Math.abs(estante!.y - indice!.y), "el estante no arranca a la altura del índice").toBeLessThanOrEqual(2);
+    await expectNoHorizontalOverflow(page, `/tendencias?tipo=canales a ${width}`);
+  });
+}
+
+test("tendencias 390: el estante se abre justo debajo de su canal", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/tendencias?tipo=canales");
+  const canales = page.locator("a[data-channel]");
+  const hay = await canales.first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true).catch(() => false);
+  test.skip(!hay || (await canales.count()) < 3, "YouTube no ha devuelto canales suficientes");
+  const tercero = canales.nth(2);
+  const slug = await tercero.getAttribute("data-channel");
+  await page.goto(`/tendencias?tipo=canales&canal=${slug}`);
+  const elegido = await page.locator(`a[data-channel="${slug}"]`).boundingBox();
+  const estante = await page.locator("[data-channel-shelf]").boundingBox();
+  const siguiente = await page.locator("a[data-channel]").nth(3).boundingBox();
+  expect(Math.abs(estante!.y - (elegido!.y + elegido!.height)), "el estante no va pegado bajo su canal").toBeLessThanOrEqual(2);
+  if (siguiente) expect(siguiente.y, "el canal siguiente no va después del estante").toBeGreaterThanOrEqual(estante!.y + estante!.height - 1);
+  expect(estante!.width, "el estante no ocupa la columna").toBeGreaterThan(390 - 2 * 16 - 2);
+  await expectNoHorizontalOverflow(page, "/tendencias?tipo=canales a 390");
+});
+
+for (const [width, height, lado] of [
+  [1440, 900, true],
+  [390, 844, false],
+] as const) {
+  test(`tendencias ${width}: la noticia principal y las tres de al lado ${lado ? "en dos columnas" : "una debajo de otra"}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/tendencias");
+    const lead = page.locator("[data-lead]");
+    const hay = await lead.waitFor({ state: "visible", timeout: 10_000 }).then(() => true).catch(() => false);
+    test.skip(!hay, "el feed de hoy no abre con una noticia");
+    const rLead = (await lead.boundingBox())!;
+    const historias = page.locator("[data-story]");
+    await expect(historias).toHaveCount(3);
+    const rPrimera = (await historias.first().boundingBox())!;
+    if (lado) {
+      expect(rPrimera.x, "las de al lado no van a la derecha").toBeGreaterThan(rLead.x + rLead.width);
+      expect(Math.abs(rPrimera.y - rLead.y), "las de al lado no arrancan arriba").toBeLessThanOrEqual(2);
+    } else {
+      expect(rPrimera.y, "en el móvil la primera de al lado no va debajo").toBeGreaterThan(rLead.y + rLead.height - 1);
+      // The lead fills the column (16 px gutters) and fits the first screen.
+      expect(rLead.width).toBeCloseTo(390 - 32, 0);
+    }
+    await expectNoHorizontalOverflow(page, `/tendencias a ${width}`);
+  });
+}

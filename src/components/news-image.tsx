@@ -8,13 +8,15 @@ type NewsImageProps = {
   src: string | null;
   alt: string;
   className?: string;
+  // The first picture of a page (the lead story of /tendencias): not lazy.
+  eager?: boolean;
 };
 
 // News thumbnails come from arbitrary third-party CDNs (espncdn, …). We use a
 // native <img> — like the event posters — to avoid allowlisting every hostname
 // in next.config, and fall back to a branded octagon placeholder when there is
 // no image or the CDN blocks hotlinking.
-export function NewsImage({ src, alt, className }: NewsImageProps) {
+export function NewsImage({ src, alt, className, eager = false }: NewsImageProps) {
   const [failed, setFailed] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
   const showImage = Boolean(src) && !failed;
@@ -42,7 +44,7 @@ export function NewsImage({ src, alt, className }: NewsImageProps) {
           ref={imgRef}
           src={src ?? undefined}
           alt={alt}
-          loading="lazy"
+          loading={eager ? "eager" : "lazy"}
           // Some news CDNs (e.g. sherdog) block hotlinking by Referer; dropping
           // the referrer lets those images load instead of 403-ing to the octagon.
           referrerPolicy="no-referrer"
