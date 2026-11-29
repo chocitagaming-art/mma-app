@@ -1,0 +1,245 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { LiveFightStats } from "@/lib/live-stats";
+import type { EventBout, EventBoutFighter, EventDetail, FightCompetitor, FightDetail } from "@/lib/types";
+
+// /eventos/[id] on the night of the event (s22, tanda 4, plan
+// «evento-en-directo-intacto»). While the event is LIVE the card is still the
+// live scoreboard's row (EventBoutRow, drawn as today: that part is tanda 6),
+// with no «Favorito de las casas» box, no foot about the odds and no «Predecir
+// esta pelea» (final/v2: on the air only «Ver en directo»), and «Ver en
+// directo» goes right under the header. 🪤 After 00:00 UTC an American card's
+// date is already «yesterday» (isUpcoming false) while the fights go on: the
+// rótulo says «En directo», not «Resultados». Once the main event is over
+// (a result, or ESPN 'post') the page is the results page again.
+// Before this file only a static test read page.tsx's source
+// (bout-row-callsites.test): it passed whatever `liveCard` was worth.
+
+vi.mock("next/cache", () => ({
+  unstable_cache: <T extends (...args: never[]) => unknown>(fn: T) => fn,
+  cacheTag: () => {},
+  revalidateTag: () => {},
+}));
+
+const data: {
+  detail: EventDetail | null;
+  fight: FightDetail | null;
+  live: Map<number, LiveFightStats>;
+} = { detail: null, fight: null, live: new Map() };
+
+vi.mock("@/lib/queries/events", () => ({
+  getEventDetail: async () => data.detail,
+  getEventWeighIns: async () => [],
+}));
+vi.mock("@/lib/queries/event-form", () => ({
+  getEventForm: async () => ({}),
+  getFighterBody: async () => null,
+}));
+vi.mock("@/lib/queries/fights", () => ({
+  getFightDetail: async () => data.fight,
+}));
+vi.mock("@/lib/queries/live", () => ({
+  getLiveFightStats: async () => data.live,
+}));
+
+const { default: EventDetailPage } = await import("@/app/eventos/[id]/page");
+
+function fighter(id: number, name: string): EventBoutFighter {
+  return {
+    id,
+    name,
+    nickname: null,
+    headshotUrl: null,
+    nationality: null,
+    wins: 20,
+    losses: 4,
+    draws: 0,
+    rank: null,
+    heightCm: null,
+    reachCm: null,
+    stance: null,
+    birthDate: null,
+  };
+}
+
+function bout(
+  fightId: number,
+  segment: string,
+  order: number,
+  red: EventBoutFighter,
+  blue: EventBoutFighter,
+  result: { winnerId: number; method: string } | null = null,
+): EventBout {
+  return {
+    fightId,
+    weightClass: "Middleweight",
+    method: result?.method ?? null,
+    endRound: result ? 1 : null,
+    endTime: result ? "2:31" : null,
+    scheduledRounds: order === 1 ? 5 : 3,
+    winnerId: result?.winnerId ?? null,
+    boutOrder: order,
+    cardSegment: segment,
+    status: null,
+    isTitleFight: false,
+    oddsRed: 1.6,
+    oddsBlue: 2.4,
+    red,
+    blue,
+  } as EventBout;
+}
+
+function corner(id: number, name: string): FightCompetitor {
+  return {
+    id,
+    name,
+    nickname: null,
+    headshotUrl: null,
+    nationality: null,
+    stance: "Orthodox",
+    heightCm: 190,
+    reachCm: 200,
+    wins: 20,
+    losses: 4,
+    draws: 0,
+  };
+}
+
+/**
+ * An event with three bouts: the main event (order 1) and the co-main still
+ * to go, and a prelim already decided (it gives the bookmakers' box something
+ * to count once the night is a results page).
+ */
+function setEvent(times: { eventDate: string; prelims: string; main: string }, mainResult = false) {
+  const bouts = [
+    bout(1, "main", 1, fighter(10, "Israel Adesanya"), fighter(11, "Shara Magomedov"),
+      mainResult ? { winnerId: 10, method: "KO/TKO" } : null),
+    bout(2, "main", 2, fighter(12, "Islam Dulatov"), fighter(13, "Levan Chokheli")),
+    bout(3, "prelims", 3, fighter(14, "Luke Riley"), fighter(15, "Gabriel Santos"), { winnerId: 14, method: "Decision - Unanimous" }),
+  ];
+  data.detail = {
+    id: 1105,
+    name: "UFC Fight Night: Adesanya vs. Magomedov",
+    eventDate: times.eventDate,
+    location: "Las Vegas, Estados Unidos",
+    status: "upcoming",
+    startTime: times.main,
+    prelimsTime: times.prelims,
+    earlyPrelimsTime: null,
+    imageUrl: "https://ufc.com/poster.jpg",
+    faceoffVideoId: null,
+    faceoffVideoTitle: null,
+    // 'off': no YouTube detection in a unit test.
+    liveVideoId: "off",
+    liveVideoTitle: null,
+    weighinVideoId: null,
+    weighinVideoTitle: null,
+    pressVideoId: null,
+    pressVideoTitle: null,
+    broadcast: null,
+    ticketUrl: null,
+    tagline: null,
+    headliner: null,
+    source: null,
+    sourceId: null,
+    bouts,
+    cancelledBouts: [],
+  };
+  data.fight = {
+    id: 1,
+    eventId: 1105,
+    eventName: "UFC Fight Night",
+    eventDate: times.eventDate,
+    location: "Las Vegas",
+    weightClass: "Middleweight",
+    scheduledRounds: 5,
+    method: null,
+    endRound: null,
+    endTime: null,
+    referee: null,
+    winnerId: null,
+    status: null,
+    videoUrl: null,
+    oddsRed: 1.6,
+    oddsBlue: 2.4,
+    red: corner(10, "Israel Adesanya"),
+    blue: corner(11, "Shara Magomedov"),
+    redStats: null,
+    blueStats: null,
+    scorecards: [],
+  } as FightDetail;
+}
+
+// A European card: prelims 15:00 UTC, main card 18:00 UTC on the 5th.
+const EUROPE = { eventDate: "2026-12-05", prelims: "2026-12-05 15:00:00+00", main: "2026-12-05 18:00:00+00" };
+// An American card: prelims 23:00 UTC on the 5th, main card 03:00 UTC on the 6th.
+const AMERICA = { eventDate: "2026-12-05", prelims: "2026-12-05 23:00:00+00", main: "2026-12-06 03:00:00+00" };
+
+async function renderAt(iso: string) {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(iso));
+  return renderToStaticMarkup(await EventDetailPage({ params: Promise.resolve({ id: "1105" }) }));
+}
+
+const texto = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+
+afterEach(() => {
+  vi.useRealTimers();
+  data.detail = null;
+  data.fight = null;
+  data.live = new Map();
+});
+
+describe("/eventos/[id] on the night of the event", () => {
+  it("on the air, same UTC day: the face-off, «Ver en directo», no «Predecir» and the card with the live row", async () => {
+    setEvent(EUROPE);
+    const html = await renderAt("2026-12-05T19:10:00Z");
+    const t = texto(html);
+    expect(html.match(/<h1[ >]/g)).toHaveLength(1);
+    expect(html).toMatch(/<a class="btn btn--go" href="\/en-vivo">[\s\S]*?Ver en directo/);
+    expect(t).not.toContain("Predecir esta pelea");
+    // The card: the scoreboard's row for all three bouts, not the event's own.
+    expect(html.match(/data-testid="bout-row"/g)).toHaveLength(3);
+    expect(html).not.toMatch(/data-card-row=/);
+    // No foot about the odds and no odds headline over the card.
+    expect(html).not.toContain('class="res-foot"');
+    expect(html).not.toContain('class="card-top"');
+  });
+
+  it("on the air after 00:00 UTC (the date is already «yesterday»): «En directo», no bookmakers' box and «Ver en directo» under the header", async () => {
+    setEvent(AMERICA);
+    const html = await renderAt("2026-12-06T01:30:00Z");
+    const t = texto(html);
+    expect(html.match(/<h1[ >]/g)).toHaveLength(1);
+    expect(t).toContain("En directo");
+    expect(t).not.toContain("Resultados");
+    expect(html).not.toContain('class="acierto"');
+    expect(t).not.toContain("Favorito de las casas");
+    expect(t).not.toContain("Predecir esta pelea");
+    // «Ver en directo» right under the header, before the poster's block.
+    const go = html.indexOf('href="/en-vivo"');
+    const resTop = html.search(/class="res-top/);
+    expect(go).toBeGreaterThan(html.indexOf('id="h1"'));
+    expect(resTop).toBeGreaterThan(-1);
+    expect(go).toBeLessThan(resTop);
+    expect(html.match(/data-testid="bout-row"/g)).toHaveLength(3);
+    expect(html).not.toMatch(/data-card-row=/);
+    expect(html).not.toContain('class="res-foot"');
+  });
+
+  it("main event over inside the live window (ESPN 'post'): the results page again, no «Ver en directo»", async () => {
+    setEvent(AMERICA);
+    data.live = new Map([
+      [1, { fightId: 1, state: "post", statusName: "STATUS_FINAL", statusDetail: null, period: 3, displayClock: "5:00", updatedAt: null, byFighter: {} }],
+    ]);
+    const html = await renderAt("2026-12-06T05:30:00Z");
+    const t = texto(html);
+    expect(t).toContain("Resultados");
+    expect(html).not.toContain('href="/en-vivo"');
+    expect(html.match(/data-card-row=/g)).toHaveLength(3);
+    expect(html).not.toContain('data-testid="bout-row"');
+    expect(html).toContain('class="acierto"');
+    expect(html).toContain('class="res-foot"');
+  });
+});
