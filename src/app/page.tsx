@@ -94,7 +94,9 @@ export default async function HomePage() {
     nextEvent && mainFightId != null ? getEventDetail(nextEvent.id) : Promise.resolve(null),
   ]);
   const coMain = nextCard && mainFightId != null ? coMainOf(nextCard.bouts, mainFightId) : null;
-  const ticker = buildResultsTicker(lastEvent);
+  // Without a recent event with results the ticker still carries «▶ Shorts»
+  // (1.9: the home always had its shorts), under its own label.
+  const ticker = buildResultsTicker(lastEvent) ?? { label: "Shorts de la UFC", detail: undefined, items: [] };
 
   // Pestañas solo si hay algo que alternar. Con una sola rejilla (el femenino
   // vacío) se pinta tal cual, sin una pestaña «Masculino» huérfana.
@@ -129,18 +131,16 @@ export default async function HomePage() {
       {/* The results ticker (cinta, retransmision.css §8) with «▶ Shorts»
           (decision 1 of 27-nov): it replaces the short next to the headline,
           at every width. Same data as the fighter page's (getLastEventResults). */}
-      {ticker ? (
-        <ResultsTicker
-          label={ticker.label}
-          detail={ticker.detail}
-          items={ticker.items}
-          slot={
-            <Suspense fallback={null}>
-              <ShortsSlot shorts={shortsPromise} />
-            </Suspense>
-          }
-        />
-      ) : null}
+      <ResultsTicker
+        label={ticker.label}
+        detail={ticker.detail}
+        items={ticker.items}
+        slot={
+          <Suspense fallback={null}>
+            <ShortsSlot shorts={shortsPromise} />
+          </Suspense>
+        }
+      />
 
       {/* The hero «Cabecera C» (tanda 5, final/v2/portada.html §1): the next
           main event's face-off, ONCE (it merges the old hero and UpNextHero),
@@ -171,6 +171,15 @@ export default async function HomePage() {
         <HomeLiveSlot nextEvent={nextEvent} />
       </Suspense>
 
+      {/* Acaba de pasar (FE10): resultados del último evento completado.
+          s22, tanda 5: por delante de la banda de cifras, como en
+          final/v2/portada.html (hero, comparativa, Resultados, cifras). Va
+          DESPUÉS del hueco de directos, que se queda donde estaba: la noche de
+          velada el directo sigue justo bajo el hero. */}
+      {lastEvent && lastEvent.bouts.length > 0 ? (
+        <LastEventSection event={lastEvent} />
+      ) : null}
+
       {/* La base de datos (final/v2/portada.html §4; decision 6 of 27-nov):
           a cage band whose headline says the figure, «17.914 registros de
           estadísticas detrás de cada predicción», in the red of «entonación»
@@ -193,12 +202,6 @@ export default async function HomePage() {
       {/* Tus favoritos (isla client): solo se pinta si el navegador tiene
           favoritos guardados; no toca el ISR/caché de datos de la home. */}
       <FavoritesStrip />
-
-      {/* Acaba de pasar (FE10): resultados del último evento completado. Va
-          tras la franja de stats para encadenar con el bloque de noticias. */}
-      {lastEvent && lastEvent.bouts.length > 0 ? (
-        <LastEventSection event={lastEvent} />
-      ) : null}
 
       {/* Noticias y vídeos (R10): 6 noticias + 3 vídeos mezclados, a todo el
           ancho, y los botones de «Más noticias y vídeos» y carteleras. */}

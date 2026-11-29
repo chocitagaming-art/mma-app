@@ -407,3 +407,19 @@ for (const motor of ["chromium", "webkit"] as const) {
     });
   });
 }
+
+// s22, tanda 5: el orden de final/v2/portada.html — hero (con su comparativa),
+// Resultados del último evento y DESPUÉS la banda de cifras. ANTES el «Último
+// evento» iba detrás de las cifras y de los favoritos.
+test("orden-v2: el «Último evento» va antes de la banda de cifras", async ({ page }) => {
+  await page.goto("/", { waitUntil: "load" });
+  const ultimo = page.locator("section").filter({ hasText: /Último evento/i }).first();
+  test.skip((await ultimo.count()) === 0, "la base no trae un último evento con resultados");
+  const banda = cifras(page);
+  await expect(banda).toHaveCount(1);
+  const antes = await ultimo.evaluate(
+    (a, b) => (a.compareDocumentPosition(b as Node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+    await banda.elementHandle(),
+  );
+  expect(antes, "el «Último evento» no va antes de la banda de cifras").toBe(true);
+});
