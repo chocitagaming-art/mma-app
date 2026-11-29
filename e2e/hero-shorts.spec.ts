@@ -1,9 +1,17 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { fakeYouTubeEmbeds, needsUfcTvLoop, whyNoUfcTvLoop } from "./helpers";
+import { esperarHidratacion, fakeYouTubeEmbeds, needsUfcTvLoop, whyNoUfcTvLoop } from "./helpers";
 
-// ── The home hero's shorts and the turn manager, in a real browser ─────────
+// ── The home's shorts and the turn manager, in a real browser ──────────────
 //
+// s22, tanda 5 (29-nov, final/v2/portada.html; decision 1 of 27-nov): the
+// short LEFT the hero. The shorts are the ticker's «▶ Shorts» (a monitor with
+// a LINK to YouTube, no player of its own), at every width. What is below
+// about the hero's poster, its ▶ and «Siguiente ›» is history: the tests that
+// measured it now measure the ticker, and those about the hero's short making
+// way for UFC TV went with it. UFC TV's own rules stay as they were.
+//
+// Before:
 // The owner's decision of 30-sep-2026 (night): the hero short NEVER starts on
 // its own. The hero shows the poster of the most recent short; a short plays
 // only when the visitor taps its ▶ or «Siguiente ›», and when it ends no other
@@ -54,8 +62,6 @@ import { fakeYouTubeEmbeds, needsUfcTvLoop, whyNoUfcTvLoop } from "./helpers";
 const FIRST_SHORT = "fixShort-01";
 const SECOND_SHORT = "fixShort-02";
 const THIRD_SHORT = "fixShort-03";
-// fixShort-01: 15 s + 2.5 s from the iframe's load (shorts-carousel.ts).
-const FIRST_TIMER_MS = 17_500;
 
 test.beforeEach(async ({ page, baseURL }, testInfo) => {
   test.skip(
@@ -83,38 +89,21 @@ test.beforeEach(async ({ page, baseURL }, testInfo) => {
   await fakeYouTubeEmbeds(page);
 });
 
-const hero = (page: Page) => page.locator('[data-turn="hero"]');
+// The hero (the section with the h1): no player may live in it any more.
+const heroPlayers = (page: Page) =>
+  page.locator("section:has(h1)").first().locator('[data-turn], iframe, [data-testid="hero-short"]');
 const tv = (page: Page) => page.locator("section[data-ufc-tv] [data-turn]");
 const autoplaying = (page: Page) => page.locator('iframe[src*="autoplay=1"]');
-// The frame's column (HeroFrame): it carries the entrance animation.
-const heroFrame = (page: Page) => page.getByTestId("hero-short").locator("..");
-// The poster's ▶ once React runs: before, it is a plain link to YouTube.
-const heroPoster = (page: Page) =>
-  hero(page).getByRole("button", { name: /^Toca para (ver|reproducir)\. Short de la UFC: / });
-const nextButton = (page: Page) => page.getByRole("button", { name: "Siguiente short" });
+// The ticker's «▶ Shorts» and the monitor it opens.
+const shortsButton = (page: Page) => page.locator("main .ticker__sh, .ticker__sh").first();
+const monitor = (page: Page) => page.getByRole("dialog", { name: "Shorts del canal oficial de la UFC" });
 
-async function heroShortId(page: Page): Promise<string | null> {
-  const src = await hero(page).locator("iframe").getAttribute("src");
-  return src ? new URL(src).pathname.split("/").pop() ?? null : null;
-}
-
-async function expectHeroShort(page: Page, id: string) {
-  await expect(hero(page).locator("iframe")).toHaveAttribute("src", new RegExp(`/embed/${id}\\?`));
-}
-
-/** The short the poster shows: its link goes to that short on YouTube. */
-async function expectHeroPosterShows(page: Page, id: string) {
-  await expect(hero(page).locator(":scope > a")).toHaveAttribute(
-    "href",
-    `https://www.youtube.com/shorts/${id}`,
-  );
-}
-
-/** Load the home page at this size and wait for the hero's frame. */
+/** Load the home page at this size and wait for the ticker's «▶ Shorts» (hydrated). */
 async function openHome(page: Page, width: number, height: number) {
   await page.setViewportSize({ width, height });
   await page.goto("/");
-  await expect(hero(page)).toBeVisible();
+  await expect(shortsButton(page)).toBeVisible();
+  await esperarHidratacion(page);
 }
 
 /**
@@ -138,7 +127,7 @@ async function watchIframes(page: Page) {
     w.__samples = 0;
     const count = () => {
       const n = document.querySelectorAll('iframe[src*="autoplay=1"]').length;
-      const inHero = document.querySelectorAll('[data-turn="hero"] iframe').length;
+      const inHero = document.querySelectorAll('section:has(h1) iframe').length;
       w.__maxIframes = Math.max(w.__maxIframes, n);
       w.__heroIframes = Math.max(w.__heroIframes, inHero);
       w.__samples += 1;
@@ -212,19 +201,21 @@ type Stop = {
 };
 
 for (const [width, height] of VIEWPORTS) {
-  test(`a saltos a ${width}x${height}: el short del hero nunca arranca solo; UFC TV sí, con más de la mitad a la vista; uno a la vez, nunca bajo 200x200`, async ({
+  // s22, tanda 5. ANTES: «el short del hero nunca arranca solo» (además del
+  // resto) y, al final, se pulsaba el póster del hero para ver que el
+  // vigilante sí lo contaba. AHORA no hay short en el hero: los shorts van en
+  // la cinta («▶ Shorts», un monitor con un ENLACE a YouTube, sin
+  // reproductor). Se mide lo mismo de UFC TV, que en el hero no hay NINGÚN
+  // reproductor, y que abrir los Shorts no monta ninguno.
+  test(`a saltos a ${width}x${height}: en el hero no hay vídeo; UFC TV arranca solo, con más de la mitad a la vista; uno a la vez, nunca bajo 200x200`, async ({
     page,
   }) => {
     test.setTimeout(240_000);
     await openHome(page, width, height);
-    // Without UFC TV (the slot silenced, or the event's broadcast pinned in
-    // its place) the scroll still runs: the hero's checks do not need it.
     const tvLoops = await ufcTvLoops(page);
     await watchIframes(page);
-    // The hero is on the first screen at every one of these sizes, fully in
-    // view for far longer than the dwell: it stays its poster.
     await page.waitForTimeout(1_500);
-    await expect(hero(page)).toHaveAttribute("data-turn-state", "poster");
+    await expect(heroPlayers(page), "un reproductor en el hero").toHaveCount(0);
 
     const maxScroll = await page.evaluate(
       () => document.documentElement.scrollHeight - window.innerHeight,
@@ -241,10 +232,8 @@ for (const [width, height] of VIEWPORTS) {
     let autoStops = 0;
     for (const y of stops) {
       await page.evaluate((top) => window.scrollTo(0, top), y);
-      // Longer than the 400 ms dwell, as in the mockup's check.
       await page.waitForTimeout(800);
       const stop: Stop = await page.evaluate((top) => {
-        // The same header the provider takes off the top (its default selector).
         const header = document.querySelector("header")!.getBoundingClientRect();
         const vw = document.documentElement.clientWidth;
         const vh = window.innerHeight;
@@ -277,7 +266,7 @@ for (const [width, height] of VIEWPORTS) {
       for (const f of stop.frames) {
         seen.add(`${f.turn}:${f.state}`);
         if (f.turn == null) violations.push(`y=${y}: un iframe con autoplay fuera del turnero`);
-        if (f.turn === "hero") violations.push(`y=${y}: el short del hero montado sin que nadie lo pulsara`);
+        if (f.turn === "hero") violations.push(`y=${y}: un short montado en el hero`);
         if (f.w < 200 || f.h < 200) {
           violations.push(`y=${y}: ${f.turn} montado a ${f.w}x${f.h}, menos de 200x200`);
         }
@@ -301,324 +290,113 @@ for (const [width, height] of VIEWPORTS) {
     expect(violations, violations.join("\n")).toEqual([]);
     expect(watch.samples, "the iframe watcher never ran").toBeGreaterThan(0);
     expect(watch.max, "two autoplaying iframes at once between two stops").toBeLessThanOrEqual(1);
-    expect(watch.hero, "the hero mounted a short on its own between two stops").toBe(0);
+    expect(watch.hero, "a player in the hero between two stops").toBe(0);
     if (tvLoops) {
-      // UFC TV did play on the way, on its own: a run that mounted nothing at
-      // all would pass every check above.
       expect(autoStops, "no automatic player at any stop").toBeGreaterThan(0);
       expect([...seen], "UFC TV never played on its own").toContain("tv-bucle:playing-auto");
     }
-    // And the watcher does see the hero's short when there is one (a tap):
-    // «never on its own» above is not a watcher that sees nothing.
-    await heroPoster(page).click();
-    await expect
-      .poll(async () => (await watched(page)).hero, { message: "the watcher missed the hero's short" })
-      .toBe(1);
+    // Opening the ticker's Shorts mounts no player either.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await shortsButton(page).click();
+    await expect(monitor(page)).toBeVisible();
+    await page.waitForTimeout(1_000);
+    expect((await watched(page)).hero, "the Shorts mounted a player in the hero").toBe(0);
+    await expect(monitor(page).locator("iframe")).toHaveCount(0);
   });
 }
 
-// ── The hero: its poster, its ▶, «Siguiente ›», the end of a short ──────────
+// ── The ticker's «▶ Shorts» (components/broadcast/ticker-shorts.tsx) ───────
+//
+// s22, tanda 5. ANTES, aquí: el póster del short del hero, su ▶, «Siguiente ›»,
+// el fin de un short (vuelve al póster del siguiente), el short tocado por
+// dentro, el que sigue fuera de la vista como PiP y el ▶ durante la entrada
+// del hero. AHORA el short no tiene reproductor propio en la portada: el
+// botón de la cinta abre un monitor con la miniatura ENTERA del short, que es
+// un enlace a YouTube en otra pestaña, y «Siguiente» cambia de short. Nunca
+// arranca nada.
 
-test("al cargar, el hero enseña el póster del short más reciente y no monta nada, aunque se quede a la vista", async ({
+test("movil-shorts: a 390 el «▶ Shorts» de la cinta sustituye al vídeo de al lado del titular", async ({ page }) => {
+  await openHome(page, 390, 844);
+  await watchIframes(page);
+  await expect(shortsButton(page)).toBeVisible();
+  // In the first screen, above the hero, and nothing playable next to the h1.
+  const caja = await shortsButton(page).boundingBox();
+  expect(caja, "el botón no tiene caja").not.toBeNull();
+  expect(caja!.y + caja!.height, "«▶ Shorts» fuera de la primera pantalla").toBeLessThanOrEqual(844);
+  expect(Math.min(caja!.width, caja!.height), "«▶ Shorts» más pequeño que 32 px").toBeGreaterThanOrEqual(32);
+  await expect(heroPlayers(page)).toHaveCount(0);
+  await expect(page.getByTestId("hero-short")).toHaveCount(0);
+  await page.waitForTimeout(2_000);
+  expect((await watched(page)).hero, "a player in the hero").toBe(0);
+});
+
+test("pulsar «▶ Shorts» abre el monitor con el short más reciente: un enlace a YouTube en otra pestaña, sin reproductor", async ({
   page,
 }) => {
   await openHome(page, 1280, 800);
   await watchIframes(page);
-  // Hydrated: the ▶ plays here, so it is announced as a button.
-  await expect(heroPoster(page)).toBeVisible();
-  await expect(heroPoster(page)).toHaveAccessibleName(/Short de la UFC: Fixture short one/);
-  await expectHeroPosterShows(page, FIRST_SHORT);
-  // Far longer than the 400 ms dwell, fully in view.
-  await page.waitForTimeout(3_000);
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "poster");
-  await expect(hero(page).locator("iframe")).toHaveCount(0);
-  expect((await watched(page)).hero, "the hero mounted a short on its own").toBe(0);
-  // «Siguiente ›» is shown once React runs (before, it would do nothing).
-  await expect(nextButton(page)).toBeVisible();
-});
-
-test("pulsar el ▶ reproduce aquí el short del póster, del visitante y sin sonido (mute=1, medido)", async ({
-  page,
-}) => {
-  await openHome(page, 1280, 800);
-  await heroPoster(page).click();
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "playing-user");
-  await expectHeroShort(page, FIRST_SHORT);
-  const src = new URL((await hero(page).locator("iframe").getAttribute("src"))!);
-  // mute=1: measured on 30-sep-2026 with the real YouTube, a strict autoplay
-  // policy leaves an unmuted short black and stopped after the tap.
-  expect(Object.fromEntries(src.searchParams)).toEqual({ autoplay: "1", mute: "1", playsinline: "1" });
-  await expect(autoplaying(page)).toHaveCount(1);
-  // Nothing animates over the player: the frame dropped its entrance class.
-  await expect(heroFrame(page)).not.toHaveClass(/animate-rise/);
-});
-
-test("«Siguiente ›» reproduce el siguiente: al entrar, el de después del que enseña el póster; con uno sonando, el de después de ese", async ({
-  page,
-}) => {
-  await openHome(page, 1280, 800);
-  await expectHeroPosterShows(page, FIRST_SHORT);
-  await nextButton(page).click();
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "playing-user");
-  await expectHeroShort(page, SECOND_SHORT);
-  await nextButton(page).click();
-  await expectHeroShort(page, THIRD_SHORT);
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "playing-user");
-  await expect(autoplaying(page)).toHaveCount(1);
-});
-
-test("al acabar un short sin tocarlo, vuelve al póster, que enseña el siguiente, y el hero no arranca nada solo", async ({
-  page,
-}) => {
-  test.setTimeout(90_000);
-  await openHome(page, 1280, 800);
-  await heroPoster(page).click();
-  await expectHeroShort(page, FIRST_SHORT);
-
-  // Its timer: 15 s + 2.5 s from the iframe's load, plus margin. Until
-  // 30-sep-2026 the next short started here on its own ("playing-auto").
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "poster", {
-    timeout: FIRST_TIMER_MS + 10_000,
-  });
-  await expectHeroPosterShows(page, SECOND_SHORT);
-  await expect(heroPoster(page)).toHaveAccessibleName(/Fixture short two/);
-  // Fully in view for far longer than the dwell: nothing starts, and the
-  // entrance animation does not replay.
-  await page.waitForTimeout(3_000);
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "poster");
-  await expect(hero(page).locator("iframe")).toHaveCount(0);
-  await expect(heroFrame(page)).not.toHaveClass(/animate-rise/);
-
-  // Its ▶ plays the one it shows.
-  await heroPoster(page).click();
-  await expectHeroShort(page, SECOND_SHORT);
-});
-
-// What the owner was told on 30-sep-2026 (night): when a short ends nothing
-// starts, and to see more the visitor taps «Siguiente ›», which plays the
-// next one. Until the review of that night it played the one AFTER the
-// poster's, so letting each short end and tapping it skipped every other one.
-test("al acabar un short, «Siguiente ›» reproduce el que enseña el póster, el siguiente: no se salta ninguno", async ({
-  page,
-}) => {
-  test.setTimeout(90_000);
-  await openHome(page, 1280, 800);
-  await heroPoster(page).click();
-  await expectHeroShort(page, FIRST_SHORT);
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "poster", {
-    timeout: FIRST_TIMER_MS + 10_000,
-  });
-  await expectHeroPosterShows(page, SECOND_SHORT);
-
-  await nextButton(page).click();
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "playing-user");
-  await expectHeroShort(page, SECOND_SHORT);
-  // And with that one playing, the one after it.
-  await nextButton(page).click();
-  await expectHeroShort(page, THIRD_SHORT);
-  await expect(autoplaying(page)).toHaveCount(1);
-});
-
-test("un short tocado por dentro es del visitante: al acabar se queda como estaba", async ({ page }) => {
-  test.setTimeout(90_000);
-  await openHome(page, 1280, 800);
-  await heroPoster(page).click();
-  await expectHeroShort(page, FIRST_SHORT);
-  const started = Date.now();
-
-  // A tap INSIDE the player (sound, pause, full screen on the real one): the
-  // window blurs and the iframe keeps the focus. Nothing is sent to YouTube.
+  await expect(monitor(page)).toBeHidden();
+  await shortsButton(page).click();
+  await expect(shortsButton(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(monitor(page)).toBeVisible();
+  const enlace = monitor(page).getByRole("link", { name: /^Ver en YouTube: / });
+  await expect(enlace).toHaveAttribute("href", `https://www.youtube.com/shorts/${FIRST_SHORT}`);
+  await expect(enlace).toHaveAttribute("target", "_blank");
   await page.waitForTimeout(1_500);
-  await clickCenter(hero(page).locator("iframe"), page);
-  await markIframe(hero(page));
-
-  // Well past the moment an untouched short goes back to its poster.
-  await page.waitForTimeout(Math.max(0, FIRST_TIMER_MS + 3_500 - (Date.now() - started)));
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "playing-user");
-  await expect(markedIframe(hero(page))).toHaveCount(1);
-  expect(await heroShortId(page)).toBe(FIRST_SHORT);
-
-  // «Siguiente ›» still moves it on.
-  await nextButton(page).click();
-  await expectHeroShort(page, SECOND_SHORT);
+  await expect(monitor(page).locator("iframe")).toHaveCount(0);
+  expect((await watched(page)).max, "something started on its own").toBeLessThanOrEqual(1);
 });
 
-// In PiP, or with the sound on while reading further down: what the visitor
-// put on is theirs, out of view too (DECISIONS.md, 30-sep-2026). Only an
-// automatic player goes when it drops to half or less in view. The jump to
-// the foot of the page passes UFC TV by without stopping on it: seen, it
-// would take the turn from the short (21-oct-2026, further down).
-test("el short que el visitante pone sigue montado fuera de la vista, como en PiP", async ({ page }) => {
+test("«Siguiente» enseña el short siguiente, y Escape cierra el monitor y devuelve el foco al botón", async ({ page }) => {
   await openHome(page, 1280, 800);
-  await heroPoster(page).click();
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "playing-user");
-  await markIframe(hero(page));
-
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await expect(hero(page)).not.toBeInViewport();
-  if ((await tv(page).count()) > 0) await expect(tv(page)).not.toBeInViewport();
-  await page.waitForTimeout(1_500);
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "playing-user");
-  await expect(markedIframe(hero(page))).toHaveCount(1);
-  await expect(autoplaying(page)).toHaveCount(1);
+  await shortsButton(page).click();
+  const enlace = monitor(page).getByRole("link", { name: /^Ver en YouTube: / });
+  await expect(enlace).toHaveAttribute("href", `https://www.youtube.com/shorts/${FIRST_SHORT}`);
+  await monitor(page).getByRole("button", { name: /Siguiente/ }).click();
+  await expect(enlace).toHaveAttribute("href", `https://www.youtube.com/shorts/${SECOND_SHORT}`);
+  await monitor(page).getByRole("button", { name: /Siguiente/ }).click();
+  await expect(enlace).toHaveAttribute("href", `https://www.youtube.com/shorts/${THIRD_SHORT}`);
+  await page.keyboard.press("Escape");
+  await expect(monitor(page)).toBeHidden();
+  await expect(shortsButton(page)).toBeFocused();
+  // And the ✕ closes it too.
+  await shortsButton(page).click();
+  await monitor(page).getByRole("button", { name: "Cerrar los shorts" }).click();
+  await expect(monitor(page)).toBeHidden();
+  await expect(shortsButton(page)).toBeFocused();
 });
 
-// Until 30-sep-2026 the hero took no start until its headline's font had
-// loaded and its entrance animation was over (up to 1.5 s, or the font's
-// download on a slow network): the ▶ answered "not-ready" and did nothing.
-// Now the poster is THE way to watch a short, and a tap never waits.
-test("el ▶ del short funciona durante la entrada del hero, con la fuente del titular aún sin llegar", async ({
-  page,
-}) => {
-  // The headline's font never arrives (a slow network)...
-  await page.route(/\/_next\/static\/media\/[^/]+\.woff2$/, () => {
-    // Never answered: document.fonts stays "loading".
-  });
-  // ...and the entrance animation lasts two minutes instead of 0.7 s.
-  await page.addInitScript(() => {
-    const add = () => {
-      const style = document.createElement("style");
-      style.textContent = ".animate-rise{animation-duration:120s!important}";
-      document.head.append(style);
-    };
-    if (document.head) {
-      add();
-      return;
-    }
-    new MutationObserver((_, observer) => {
-      if (!document.head) return;
-      observer.disconnect();
-      add();
-    }).observe(document, { childList: true, subtree: true });
-  });
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
-
-  // Hydrated (the poster is a button), and still in the entrance.
-  const poster = heroPoster(page);
-  await expect(poster).toBeVisible();
-  await expect(heroFrame(page)).toHaveClass(/animate-rise/);
-  expect(
-    await heroFrame(page).evaluate((el) => el.getAnimations().some((a) => a.playState === "running")),
-    "the entrance animation is not running any more",
-  ).toBe(true);
-  expect(await page.evaluate(() => document.fonts.status), "the headline's font arrived").toBe("loading");
-
-  // A real tap on a poster still rising (a locator click would wait for it
-  // to stop moving).
-  await clickCenter(poster, page);
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "playing-user");
-  await expectHeroShort(page, FIRST_SHORT);
-  // Nothing animates over the player: the frame dropped the class at once.
-  await expect(heroFrame(page)).not.toHaveClass(/animate-rise/);
-});
-
-// ── UFC TV and the visitor's short: one at a time ──────────────────────────
+// ── UFC TV: one at a time ───────────────────────────────────────────────────
 //
 // UFC TV and the event's live broadcast are the same player
 // (live-embed-player.tsx), so UFC TV stands for the Saturday broadcast here.
+// s22, tanda 5: the halves about the hero's short (it made way for UFC TV and
+// back, on a tall screen it waited) went with the short; what is UFC TV's own
+// stays.
 
-test("UFC TV arranca solo cuando se ve, se aparta si el visitante pone un short, y vuelve solo cuando ese short acaba sin tocarlo", async ({
-  page,
-}) => {
+test("UFC TV arranca solo cuando se ve, y abrir los Shorts de la cinta no lo quita", async ({ page }) => {
   test.setTimeout(90_000);
-  // Tall enough to see the hero and UFC TV at once, with no scroll.
   await openHome(page, 1280, 2400);
   await needsUfcTvLoop(page);
   await watchIframes(page);
   await expect(tv(page)).toHaveAttribute("data-turn-state", "playing-auto");
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "poster");
-
-  await heroPoster(page).click();
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "playing-user");
-  await expect(tv(page)).toHaveAttribute("data-turn-state", "poster");
-  // Fully in view for far longer than the dwell, UFC TV waits: the short is
-  // the visitor's.
+  await markIframe(tv(page));
+  // The ticker's monitor is a link, not a player: UFC TV keeps the turn.
+  await shortsButton(page).click();
+  await expect(monitor(page)).toBeVisible();
   await page.waitForTimeout(2_000);
-  await expect(tv(page)).toHaveAttribute("data-turn-state", "poster");
+  await expect(markedIframe(tv(page))).toHaveCount(1);
   await expect(autoplaying(page)).toHaveCount(1);
-
-  // The short ends untouched: back to its poster, and UFC TV, in view, starts
-  // on its own in the same render.
-  await expect(tv(page)).toHaveAttribute("data-turn-state", "playing-auto", {
-    timeout: FIRST_TIMER_MS + 10_000,
-  });
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "poster");
-  await expectHeroPosterShows(page, SECOND_SHORT);
-  await expect(autoplaying(page)).toHaveCount(1);
-  const watch = await watched(page);
-  expect(watch.max, "two autoplaying iframes at once").toBeLessThanOrEqual(1);
-});
-
-// The owner, 21-oct-2026: «cuando haga scroll hacia abajo y llegue al UFC TV
-// en directo, que se pare el vídeo de arriba y se ponga el directo sin
-// pulsar». Until then UFC TV waited here, in full view, with its ▶.
-test("con el short del visitante fuera de la vista, UFC TV arranca solo al verse y quita el short, cuyo póster enseña el mismo short", async ({
-  page,
-}) => {
-  await openHome(page, 1280, 800);
-  await needsUfcTvLoop(page);
-  await watchIframes(page);
-  await nextButton(page).click();
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "playing-user");
-  await expectHeroShort(page, SECOND_SHORT);
-
-  // Down to UFC TV: no click, it starts on its own (muted, as every
-  // automatic start) and the short is gone.
-  await tv(page).evaluate((el) => el.scrollIntoView({ block: "center" }));
-  await expect(tv(page)).toHaveAttribute("data-turn-state", "playing-auto");
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "poster");
-  await expect(hero(page).locator("iframe")).toHaveCount(0);
-  await expect(autoplaying(page)).toHaveCount(1);
-  await expect(tv(page).locator("iframe")).toHaveAttribute("src", /[?&]mute=1(&|$)/);
-  // Cut, not ended: its poster shows that same short.
-  await expectHeroPosterShows(page, SECOND_SHORT);
-
-  // Back up: nothing starts on its own, and «Siguiente ›» plays the one after.
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(1_500);
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "poster");
-  await expect(autoplaying(page)).toHaveCount(0);
   expect((await watched(page)).max, "two autoplaying iframes at once").toBeLessThanOrEqual(1);
-  await nextButton(page).click();
-  await expectHeroShort(page, THIRD_SHORT);
 });
 
-// What did not change on 21-oct-2026: a short still more than half in view
-// keeps the turn, and picking UFC TV is picking another player.
-test("en una pantalla alta, UFC TV espera con su ▶ mientras el short del visitante se ve, y elegirlo quita el short", async ({
-  page,
-}) => {
-  await openHome(page, 1280, 2400);
-  await needsUfcTvLoop(page);
-  await expect(tv(page)).toHaveAttribute("data-turn-state", "playing-auto");
-  await nextButton(page).click();
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "playing-user");
-  await expectHeroShort(page, SECOND_SHORT);
-  await markIframe(hero(page));
-
-  // UFC TV fully in view for far longer than the dwell: it does not start.
-  await page.waitForTimeout(1_500);
-  await expect(markedIframe(hero(page))).toHaveCount(1);
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "playing-user");
-  await expect(tv(page)).toHaveAttribute("data-turn-state", "poster");
-  await expect(autoplaying(page)).toHaveCount(1);
-
-  // Picking UFC TV is picking another player: the short goes, one at a time.
-  await tv(page).getByRole("button", { name: /^Toca para ver\. UFC TV/ }).click();
-  await expect(tv(page)).toHaveAttribute("data-turn-state", "playing-user");
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "poster");
-  await expect(autoplaying(page)).toHaveCount(1);
-});
-
-test("UFC TV tocado por dentro es del visitante: sigue con la pestaña oculta y fuera de la vista, hasta que pone un short", async ({
+test("UFC TV tocado por dentro es del visitante: sigue con la pestaña oculta y fuera de la vista", async ({
   page,
 }) => {
   await openHome(page, 1280, 800);
   await needsUfcTvLoop(page);
   await tv(page).evaluate((el) => el.scrollIntoView({ block: "center" }));
   await expect(tv(page)).toHaveAttribute("data-turn-state", "playing-auto");
-  // A tap INSIDE the automatic player (sound, full screen, PiP on the real one).
   await clickCenter(tv(page).locator("iframe"), page);
   await expect(tv(page)).toHaveAttribute("data-turn-state", "playing-user");
   await markIframe(tv(page));
@@ -628,17 +406,10 @@ test("UFC TV tocado por dentro es del visitante: sigue con la pestaña oculta y 
   await expect(markedIframe(tv(page))).toHaveCount(1);
   await setTabHidden(page, false);
 
-  // Back to the top: UFC TV out of view, the hero fully in view.
+  // Back to the top: UFC TV out of view, and still the same iframe.
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(1_500);
   await expect(markedIframe(tv(page))).toHaveCount(1);
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "poster");
-  await expect(autoplaying(page)).toHaveCount(1);
-
-  // The visitor picks the short: UFC TV goes.
-  await heroPoster(page).click();
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "playing-user");
-  await expect(tv(page)).toHaveAttribute("data-turn-state", "poster");
   await expect(autoplaying(page)).toHaveCount(1);
 });
 
@@ -659,25 +430,6 @@ test("la pestaña oculta quita UFC TV (automático), que vuelve solo", async ({ 
   await expect(tv(page)).toHaveAttribute("data-turn-state", "playing-auto");
 });
 
-test("con la pestaña oculta, el short que puso el visitante sigue montado, el mismo iframe", async ({
-  page,
-}) => {
-  await openHome(page, 1280, 800);
-  // It stays while hidden (sound in the background, PiP), and it is the same
-  // iframe when the tab comes back.
-  await heroPoster(page).click();
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "playing-user");
-  await expectHeroShort(page, FIRST_SHORT);
-  await markIframe(hero(page));
-  await setTabHidden(page, true);
-  await page.waitForTimeout(1_500);
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "playing-user");
-  await expect(markedIframe(hero(page))).toHaveCount(1);
-  await setTabHidden(page, false);
-  await page.waitForTimeout(1_000);
-  await expect(markedIframe(hero(page))).toHaveCount(1);
-  await expect(autoplaying(page)).toHaveCount(1);
-});
 
 // A pagehide that is not a real unload: the page goes into the back/forward
 // cache and may come back as it was. It is a hidden tab and nothing more.
@@ -734,36 +486,18 @@ test("a 390 px, el menú móvil quita UFC TV (automático), que vuelve al cerrar
   await expect(tv(page)).toHaveAttribute("data-turn-state", "playing-auto");
 });
 
-test("a 390 px, el menú móvil no quita el short que el visitante puso: el mismo iframe, abierto y cerrado", async ({
-  page,
-}) => {
-  await openHome(page, 390, 844);
-  const menu = mobileMenu(page);
-  await heroPoster(page).click();
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "playing-user");
-  await markIframe(hero(page));
-  await hamburger(page).click();
-  await expect(menu).toBeVisible();
-  await page.waitForTimeout(1_000);
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "playing-user");
-  await expect(markedIframe(hero(page))).toHaveCount(1);
-  await page.keyboard.press("Escape");
-  await expect(menu).toBeHidden();
-  await expect(markedIframe(hero(page))).toHaveCount(1);
-  await expect(autoplaying(page)).toHaveCount(1);
-});
 
 // ── prefers-reduced-motion ─────────────────────────────────────────────────
 
+// s22, tanda 5. ANTES: también el póster del short del hero, que al tocarlo
+// sonaba. AHORA en el hero no hay vídeo: con menos movimiento nada arranca solo
+// en toda la página, y tocar el póster de UFC TV es el play del visitante.
 test("con menos movimiento solo hay pósters, hasta que el visitante toca", async ({ page }) => {
   test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openHome(page, 1280, 800);
   const tvLoops = await ufcTvLoops(page);
   await watchIframes(page);
-  await expect(
-    hero(page).getByRole("button", { name: /^Toca para reproducir\. Short de la UFC: / }),
-  ).toBeVisible();
 
   // Down the whole page and back: nothing ever starts on its own.
   const maxScroll = await page.evaluate(
@@ -773,21 +507,20 @@ test("con menos movimiento solo hay pósters, hasta que el visitante toca", asyn
     await page.evaluate((top) => window.scrollTo(0, top), y);
     await page.waitForTimeout(500);
   }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(1_000);
+  expect((await watched(page)).max, "something started on its own with reduced motion").toBe(0);
+  await expect(heroPlayers(page)).toHaveCount(0);
+
   if (tvLoops) {
     await tv(page).evaluate((el) => el.scrollIntoView({ block: "center" }));
     await page.waitForTimeout(1_000);
     await expect(tv(page)).toHaveAttribute("data-turn-state", "poster");
-    await expect(tv(page).getByRole("button", { name: /^Toca para reproducir\. / })).toBeVisible();
+    // A tap is the visitor's play.
+    await tv(page).getByRole("button", { name: /^Toca para reproducir\. / }).click();
+    await expect(tv(page)).toHaveAttribute("data-turn-state", "playing-user");
+    await expect(autoplaying(page)).toHaveCount(1);
   }
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(1_000);
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "poster");
-  expect((await watched(page)).max, "something started on its own with reduced motion").toBe(0);
-
-  // A tap is the visitor's play.
-  await hero(page).getByRole("button", { name: /^Toca para reproducir\./ }).click();
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "playing-user");
-  await expect(autoplaying(page)).toHaveCount(1);
 });
 
 // ── The keyboard focus ring on the posters (WCAG 2.4.7) ────────────────────
@@ -850,16 +583,12 @@ async function focusByKeyboard(page: Page, button: Locator) {
   ).toBe(true);
 }
 
-// One test per poster: the short's does not skip when the base leaves UFC TV
-// out of the home.
-for (const [name, slotOf] of [
-  ["del short del hero", hero],
-  ["de UFC TV", tv],
-] as const) {
+// s22, tanda 5: the hero's poster left with the short; UFC TV's stays.
+for (const [name, slotOf] of [["de UFC TV", tv]] as const) {
   test(`el anillo del foco del teclado se ve dentro del póster ${name}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openHome(page, 1280, 800);
-    if (slotOf === tv) await needsUfcTvLoop(page);
+    await needsUfcTvLoop(page);
     const slot = slotOf(page);
 
     await slot.evaluate((el) => el.scrollIntoView({ block: "center" }));
@@ -877,20 +606,29 @@ for (const [name, slotOf] of [
   });
 }
 
-// «Siguiente ›» is a button outside the frame: the global ring, 2 px outside
-// it, is not clipped by anything. Checked with the keyboard, on its style.
-test("«Siguiente ›» se alcanza con el teclado y enseña el anillo del foco", async ({ page }) => {
+// s22, tanda 5. ANTES: «Siguiente ›» del hero, que con Intro reproducía el
+// siguiente short. AHORA: «▶ Shorts» de la cinta y el «Siguiente» de su
+// monitor se alcanzan con el teclado, enseñan el anillo, y Intro abre / cambia.
+test("«▶ Shorts» y «Siguiente» se alcanzan con el teclado y enseñan el anillo del foco", async ({ page }) => {
   await openHome(page, 1280, 800);
-  const next = nextButton(page);
-  await expect(next).toBeVisible();
-  await focusByKeyboard(page, next);
-  const outline = await next.evaluate((el) => {
+  const boton = shortsButton(page);
+  await focusByKeyboard(page, boton);
+  const anillo = (el: Element) => {
     const style = getComputedStyle(el);
     return { style: style.outlineStyle, width: parseFloat(style.outlineWidth) };
-  });
-  expect(outline.style, "no outline on the focused «Siguiente ›»").not.toBe("none");
-  expect(outline.width).toBeGreaterThanOrEqual(2);
-  // Enter plays the next short, as a click does.
+  };
+  const delBoton = await boton.evaluate(anillo);
+  expect(delBoton.style, "no outline on the focused «▶ Shorts»").not.toBe("none");
+  expect(delBoton.width).toBeGreaterThanOrEqual(2);
   await page.keyboard.press("Enter");
-  await expectHeroShort(page, SECOND_SHORT);
+  await expect(monitor(page)).toBeVisible();
+  const siguiente = monitor(page).getByRole("button", { name: /Siguiente/ });
+  await focusByKeyboard(page, siguiente);
+  const delSiguiente = await siguiente.evaluate(anillo);
+  expect(delSiguiente.style, "no outline on the focused «Siguiente»").not.toBe("none");
+  await page.keyboard.press("Enter");
+  await expect(monitor(page).getByRole("link", { name: /^Ver en YouTube: / })).toHaveAttribute(
+    "href",
+    `https://www.youtube.com/shorts/${SECOND_SHORT}`,
+  );
 });

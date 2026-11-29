@@ -254,7 +254,10 @@
 
 /* ---------- 8. TICKER (results; red light only when a card is live) ---- */
 .tkwrap{position:relative;z-index:30}
-.ticker{display:flex;align-items:stretch;height:45px;background:var(--air-bg-2);color:var(--air-ink);border-bottom:1px solid var(--air-rule);overflow:hidden;position:relative}
+.ticker{display:flex;align-items:stretch;height:45px;background:var(--air-bg-2);color:var(--air-ink);border-bottom:1px solid var(--air-rule);overflow-x:clip;overflow-y:visible;position:relative}
+/* overflow-y VISIBLE (tanda 5): the «Shorts» monitor hangs below the ticker; with `hidden` it was clipped
+   away whole and a click fell on the band underneath. Sideways it still clips (`clip`, unlike `hidden`,
+   does not turn the other axis into a scroller): a long label never widens the page. */
 .ticker__lbl{display:flex;align-items:center;gap:.5em;margin:0;padding:0 28px 0 var(--gut);background:var(--air-plate-2);color:var(--air-ink);
   font:800 .8rem/1 var(--f-display);font-stretch:118%;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%)}
 .ticker[data-live="true"] .ticker__lbl{background:var(--tally-fill);color:#fff}
@@ -1257,4 +1260,98 @@ textarea.inp{min-height:216px;resize:vertical}
 .mm__res:focus{outline:none}
 .mm__res:focus-visible{outline:2px solid var(--air-ink);outline-offset:4px}
 .mm__more{min-height:44px;display:inline-flex;align-items:center;gap:.5em;font:700 .9rem/1 var(--f-cond);letter-spacing:.06em;text-transform:uppercase;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+
+/* ---------- 21. PORTADA «Cabecera C» (tanda 5, final/v2/portada.html §1) ----------
+   components/home/home-hero.tsx: the §20 face-off (variant «portada», .cara--portada) over the
+   ARENA (the original photo, enmienda fondos 28-nov), always dark (.air + .dark). From 901 px
+   the corners run the whole stage and the top (h1, search, buttons) and the panel share the
+   middle column (the face-off's inner grid goes `display:contents`); below, the §20 phone
+   order: the top, the two corners cut at the waist, the panel. No entrance animation: nothing
+   here moves, so nothing to still under prefers-reduced-motion. */
+.cara--portada{--stage:clamp(600px,calc(100svh - 106px),860px)}
+.cara--portada .cara__fondo{background:var(--img-pabellon) center 36%/cover no-repeat}
+.cara--portada .cara__fondo::before{background:linear-gradient(100deg,rgba(210,10,10,.5),rgba(210,10,10,.1) 62%,transparent)}
+.cara--portada .cara__fondo::after{background:linear-gradient(260deg,rgba(10,95,194,.54),rgba(10,95,194,.1) 62%,transparent)}
+.cara--portada .cara__velo{background:
+  radial-gradient(34% 50% at 50% 42%,rgba(8,8,10,.74),rgba(8,8,10,.32) 72%,transparent),
+  linear-gradient(180deg,rgba(8,8,10,.62),rgba(8,8,10,.18) 28%,rgba(8,8,10,.3) 68%,rgba(8,8,10,.96))}
+.hh__top{text-align:center}
+.hh__h{margin:0;font:800 var(--t-display)/.86 var(--f-display);font-stretch:66%;text-transform:uppercase;letter-spacing:-.012em;color:var(--air-ink);text-shadow:0 2px 30px rgba(0,0,0,.6)}
+.hh__h .ln{display:block;padding-bottom:.04em}
+.hh__h em{font-style:normal;color:var(--tally-hot)}
+.hh__p{margin:var(--s3) auto 0;font-size:1rem;line-height:1.5;color:var(--air-ink-2)}
+/* z-index: the suggestions hang over the panel and the corners below */
+.hh__search{position:relative;z-index:20;max-width:560px;margin:var(--s4) auto 0;text-align:left}
+.hh__act{display:flex;justify-content:center;flex-wrap:wrap;gap:var(--s3) var(--s4);margin-top:var(--s4)}
+.hh__act .btn{padding:.75em 1.15em}
+/* the date links to /ufc-hoy (1.12): underlined always, a 32 px target */
+.hh__when{display:inline-flex;align-items:center;min-height:32px;color:inherit;text-decoration:underline dotted;text-underline-offset:4px}
+.hh__when:hover{text-decoration-style:solid}
+.cara--portada .panel .rotulo{justify-content:center;margin:0 0 var(--s3);gap:6px var(--s3);align-items:center}
+.cara--portada .panel .rotulo--major .rotulo__t{font-size:1.65rem}
+.cara--portada .panel .rotulo__m{margin:0;text-align:center;font-size:.78rem}
+/* the tape's foot: the co-main and the two buttons (final/v2/portada.html §2) */
+.cfoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s5);margin-top:var(--s5)}
+.co{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3) var(--s4)}
+.co__m{font:700 1.15rem/1.2 var(--f-display);font-stretch:85%;text-transform:uppercase;letter-spacing:.02em}
+.co__m a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:32px}
+.co__m a:hover{text-decoration:underline}
+.co__m small{white-space:nowrap;font:500 .9rem var(--f-text);color:var(--ink-3);text-transform:none;letter-spacing:0}
+.co__m .vsx{color:var(--ink-3);margin:0 .4em;font-weight:600}
+.acts{display:flex;flex-wrap:wrap;gap:var(--s4) var(--s5)}
+/* no card yet: the top and the panel alone on the stage */
+.cara--solo .cara__head{padding:var(--s7) var(--gut) var(--s5)}
+.cara__solo{padding-bottom:var(--s7)}
+.cara__solo .panel{max-width:500px;margin:0 auto;background:var(--air-panel)}
+@media (min-width:901px){
+  .cara--portada:not(.cara--solo){display:grid;grid-template-columns:minmax(0,1fr) minmax(430px,500px) minmax(0,1fr);grid-template-rows:auto 1fr auto}
+  .cara--portada:not(.cara--solo)>.cara__head{grid-column:2;grid-row:1;position:relative;z-index:6;width:100%;max-width:none;padding:var(--s6) 0 0}
+  .cara--portada>.cara__grid{display:contents}
+  .cara--portada .cara__c{grid-row:1/3;z-index:1}
+  .cara--portada .cara__c--r{grid-column:1}
+  .cara--portada .cara__c--b{grid-column:3}
+  .cara--portada .cara__mid{grid-column:2;grid-row:2;align-self:end;padding:var(--s5) 0 var(--s6)}
+  .cara--portada>.cara__base{grid-column:1/-1;grid-row:3}
+  .cara--portada .cara__c .cara__ph{height:min(calc(var(--stage) * .92),760px)}
+  /* the search (with «Explorar plantilla» beside it) a little wider than the column: its hint fits whole */
+  .cara--portada:not(.cara--solo) .hh__search{max-width:none;margin-inline:-56px}
+}
+@media (max-width:900px){
+  .cara--portada .cara__head{padding-top:var(--s4)}
+  .hh__h{font-size:min(17vw,4.4rem);font-stretch:60%;line-height:.84}
+  .hh__p{display:none}
+  .cara--portada .hide-s{display:none}
+  .hh__act{gap:var(--s3)}
+  /* the corners cut at the waist (the maquette's 170 px window on a taller photo). !important:
+     FighterFullBody sets `items-end` and `h-full` as Tailwind utilities, a later layer than this one */
+  .cara--portada .cara__c .cara__ph{height:320px}
+  .cara--portada .cara__c .cara__ph{align-items:flex-start!important}
+  .cara--portada .cara__c .cara__ph>img{height:165%!important}
+  .cfoot .acts{width:100%}.cfoot .acts .btn{flex:1 1 220px}
+}
+@media (max-width:600px){
+  .hh__act .btn{flex:1 1 100%;font-size:1rem}
+  .cara--portada .cara__c .cara__ph{height:200px}
+}
+
+/* the database band (final/v2/portada.html §4): the headline, then three counts as a scoreboard */
+.score{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:var(--s5);border-top:1px solid var(--air-rule)}
+.score__c{padding:var(--s5) var(--s5) 0;border-left:1px solid var(--air-rule)}
+.score__c:first-child{border-left:0;padding-left:0}
+.score__c p{margin:10px 0 0;font-size:.95rem;line-height:1.35;color:var(--air-ink-2)}
+.hdb .titular{margin:0;max-width:24ch}
+@media (max-width:900px){
+  .score{grid-template-columns:1fr}
+  .score__c{display:flex;align-items:baseline;gap:var(--s4);padding:var(--s4) 0;border-left:0;border-top:1px solid var(--air-rule)}
+  .score__c:first-child{border-top:0}
+  .score__c p{margin:0}
+}
+
+/* «▶ Shorts» before React runs would be a dead button: it keeps its room, unseen (tanda 5) */
+.ticker__sh:not([data-ready]){visibility:hidden}
+
+/* a long label («Resultados · UFC Fight Night: Prochazka vs. Stirling · 21 nov 2026» at 768) gives way with
+   an ellipsis instead of pushing «Shorts» and the pause button off the edge (tanda 5) */
+.ticker__lbl{min-width:0;flex:0 1 auto}
+.ticker__lbl [data-tk-txt]{min-width:0;overflow:hidden;text-overflow:ellipsis}
 }

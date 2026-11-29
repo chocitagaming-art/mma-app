@@ -23,11 +23,8 @@ import { expectNoHorizontalOverflow, fakeYouTubeEmbeds } from "./helpers";
 // GEOMETRÍA: dónde cae cada caja y cuánto mide.
 //
 // Corre en UN proyecto: cada test fija su viewport y el tema no cambia ninguna
-// medida. Y sin red de fuera: los shorts del hero salen enlatados
-// (UFC_SHORTS_FIXTURE=list en playwright.config.ts) y su iframe carga el
-// YouTube falso de helpers.ts: se mide el MARCO del short
-// (data-testid="hero-short"), esté el póster o el reproductor dentro,
-// las imágenes de terceros se sirven con un PNG de relleno y el resto se corta.
+// medida. Y sin red de fuera: UFC TV sale enlatado y su iframe carga el
+// YouTube falso de helpers.ts; las imágenes de terceros se sirven con un PNG de relleno y el resto se corta.
 // 🪤 La foto de la ficha se RELLENA, no se corta: si no carga, el componente
 // cae al headshot y la caja que se mide deja de existir.
 //
@@ -66,166 +63,92 @@ test.beforeEach(async ({ page, baseURL }, testInfo) => {
   await fakeYouTubeEmbeds(page);
 });
 
-type Caja = { left: number; right: number; top: number; bottom: number; width: number };
+type Caja = { left: number; right: number; top: number; bottom: number; width: number; height: number };
 
+// s22, tanda 5 (29-nov), «Cabecera C» (final/v2/portada.html §1). ANTES se medía
+// el hero de dos columnas con el short de YouTube (200 px pegado al borde a 390,
+// ~280 en tablet, 330 en escritorio, la rejilla 1.05/0.95 de d3f8fd1). AHORA el
+// hero es el cara a cara del próximo estelar: desde 901 px tres columnas, las
+// dos esquinas a toda altura a los lados y, en medio, el titular arriba y el
+// panel «Próxima velada» debajo; hasta 900, el titular, las dos esquinas una al
+// lado de la otra (cortadas a la cintura) y el panel debajo. Los shorts se
+// fueron a la cinta. Se mide la geometría de eso.
 type HeroMedido = {
   anchoUtil: number;
   alto: number;
   h1: Caja;
-  // El TEXTO del titular, medido con un Range: la caja del h1 puede ser más
-  // ancha que sus letras, o las letras salirse de la caja.
-  textoH1: Caja;
   palabra: string;
   inteligencia: Caja;
-  // null en móvil, donde el div del texto es `display: contents` y no tiene caja.
-  bloqueTexto: Caja | null;
-  video: Caja;
-  // Borde derecho del contenido de la rejilla (sin su relleno).
-  finRejilla: number;
+  rojo: Caja;
+  azul: Caja;
+  panel: Caja;
   seccion: Caja;
 };
 
-/**
- * Carga la portada a ese tamaño y mide el hero.
- *
- * 🪤 Se espera a que el titular sea VISIBLE, no al `load`: nada más cargar, el
- * contenido que llega en streaming aún no tiene caja y todo mide 0 (visto el
- * 29-sep-2026). Y luego a que acaben las animaciones FINITAS: animate-rise
- * baja cada bloque 18 px durante 0,7 s, con retrasos de hasta 320 ms, y medir
- * a mitad daría los bordes movidos. El punto «en vivo» late sin fin: se ignora.
- */
-async function medirHero(page: Page, width: number, height: number): Promise<HeroMedido> {
+async function medirHero(page: Page, width: number, height: number): Promise<HeroMedido | null> {
   await page.setViewportSize({ width, height });
   await page.goto("/");
-
   const h1 = page.getByRole("heading", { level: 1 });
   await expect(h1).toBeVisible();
-  await expect(page.locator("section", { has: h1 }).getByTestId("hero-short")).toBeVisible();
+  if ((await page.locator('[data-face-off="home-hero"]').count()) === 0) return null;
   await page.waitForFunction(() =>
     document
       .getAnimations()
-      .every(
-        (a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity,
-      ),
+      .every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity),
   );
-  // Y a la fuente del titular: la de reserva mide un 14 % más y a 360 px
-  // cambiaría las cajas (font-display: swap).
   await page.evaluate(() => document.fonts.ready);
 
   return h1.evaluate((titular) => {
-    const caja = (r: DOMRect) => ({
-      left: r.left,
-      right: r.right,
-      top: r.top,
-      bottom: r.bottom,
-      width: r.width,
-    });
+    const caja = (r: DOMRect) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height });
     const seccion = titular.closest("section") as HTMLElement;
-    const rejilla = seccion.firstElementChild as HTMLElement;
-    // The short's frame: the poster or the iframe sit inside it, at its size.
-    const video = seccion.querySelector('[data-testid="hero-short"]') as HTMLElement;
-    const bloque = titular.parentElement as HTMLElement;
-
-    const rangoTitular = document.createRange();
-    rangoTitular.selectNodeContents(titular);
-    // «Inteligencia» es el primer texto del h1, antes del <br>.
-    const nodoPalabra = Array.from(titular.childNodes).find(
-      (nodo) => nodo.nodeType === Node.TEXT_NODE && nodo.textContent?.trim(),
-    ) as Text;
-    const rangoPalabra = document.createRange();
-    rangoPalabra.selectNodeContents(nodoPalabra);
-
+    const linea = titular.querySelector(".ln") as HTMLElement;
+    const rango = document.createRange();
+    rango.selectNodeContents(linea);
+    const foto = (esquina: string) =>
+      seccion.querySelector(`[data-face-off-corner="${esquina}"] .cara__ph`) as HTMLElement;
     return {
       anchoUtil: document.documentElement.clientWidth,
       alto: window.innerHeight,
       h1: caja(titular.getBoundingClientRect()),
-      textoH1: caja(rangoTitular.getBoundingClientRect()),
-      palabra: (nodoPalabra.textContent ?? "").trim().toUpperCase(),
-      inteligencia: caja(rangoPalabra.getBoundingClientRect()),
-      bloqueTexto:
-        getComputedStyle(bloque).display === "contents"
-          ? null
-          : caja(bloque.getBoundingClientRect()),
-      video: caja(video.getBoundingClientRect()),
-      finRejilla:
-        rejilla.getBoundingClientRect().right - parseFloat(getComputedStyle(rejilla).paddingRight),
+      palabra: (linea.textContent ?? "").trim().toUpperCase(),
+      inteligencia: caja(rango.getBoundingClientRect()),
+      rojo: caja(foto("red").getBoundingClientRect()),
+      azul: caja(foto("blue").getBoundingClientRect()),
+      panel: caja((seccion.querySelector(".cara__mid .panel") as HTMLElement).getBoundingClientRect()),
       seccion: caja(seccion.getBoundingClientRect()),
     };
   });
 }
 
-test("portada 390×844: el short de 200 px va a la derecha del titular, pegado al borde, y el hero cabe en la primera pantalla", async ({
-  page,
-}) => {
-  const m = await medirHero(page, 390, 844);
+function sinCaraACara(m: HeroMedido | null): m is null {
+  if (m == null) {
+    test.info().annotations.push({ type: "sin cara a cara", description: "la base no trae estelar con las dos esquinas" });
+    return true;
+  }
+  return false;
+}
 
-  expect(
-    m.video.left,
-    "el vídeo no está a la derecha del titular (¿vuelve a ir encima?)",
-  ).toBeGreaterThan(m.textoH1.right);
-  expect(
-    Math.abs(m.video.top - m.h1.top),
-    `el borde de arriba del vídeo (${m.video.top}) no casa con el del titular (${m.h1.top})`,
-  ).toBeLessThanOrEqual(12);
-  // 200 px: YouTube's minimum player (200x200). Not one pixel less.
-  expect(Math.abs(m.video.width - 200), `ancho del short en móvil (${m.video.width})`).toBeLessThanOrEqual(0.5);
-  expect(
-    Math.abs(m.video.right - m.anchoUtil),
-    `el short no está pegado al borde derecho (${m.video.right} de ${m.anchoUtil})`,
-  ).toBeLessThanOrEqual(0.5);
-  expect(m.h1.bottom, "el titular queda por debajo del pliegue").toBeLessThanOrEqual(m.alto);
-  // Lo aprobado: el hero ENTERO en la primera pantalla, y asoma lo de debajo.
-  expect(m.seccion.bottom, "el hero no cabe en la primera pantalla").toBeLessThan(m.alto);
-  await expectNoHorizontalOverflow(page, "portada a 390×844");
-});
-
-test("portada 360×800: «INTELIGENCIA» cabe en su columna y deja el short de 200 px a su derecha", async ({
-  page,
-}) => {
-  const m = await medirHero(page, 360, 800);
-
-  expect(m.palabra, "el titular ha cambiado: revisa qué palabra medir").toBe("INTELIGENCIA");
-  // El texto REAL, no la caja: es lo que se vería salirse.
-  expect(m.inteligencia.right, "«INTELIGENCIA» se sale de su columna").toBeLessThanOrEqual(
-    m.h1.right + 0.5,
-  );
-  expect(
-    m.inteligencia.right,
-    "«INTELIGENCIA» no deja sitio al vídeo a su derecha",
-  ).toBeLessThanOrEqual(m.video.left);
-  // La columna del texto es `1fr`: si la palabra no cupiera, empujaría el
-  // vídeo fuera de la rejilla en vez de montarse. Eso también es un fallo.
-  expect(m.video.right, "el titular empuja el vídeo fuera de la rejilla").toBeLessThanOrEqual(
-    m.finRejilla + 0.5,
-  );
-  expect(Math.abs(m.video.width - 200), `ancho del short a 360 (${m.video.width})`).toBeLessThanOrEqual(0.5);
-  await expectNoHorizontalOverflow(page, "portada a 360×800");
-});
-
-// 768 es el primer ancho de tablet y el más justo para «INTELIGENCIA» a 72 px.
 for (const [width, height] of [
+  [360, 800],
+  [390, 844],
   [768, 1024],
   [820, 1180],
 ] as const) {
-  test(`portada ${width}×${height}: dos columnas, texto a la izquierda y vídeo de ~280 px a la derecha`, async ({
+  test(`portada ${width}×${height}: el titular entero arriba, las dos esquinas una al lado de la otra y el panel debajo`, async ({
     page,
   }) => {
     const m = await medirHero(page, width, height);
-
-    expect(m.bloqueTexto, "el texto no es un bloque en tablet").not.toBeNull();
-    const texto = m.bloqueTexto as Caja;
-    expect(m.video.left, "el vídeo no está a la derecha del texto").toBeGreaterThanOrEqual(
-      texto.right,
-    );
-    expect(Math.abs(m.video.width - 280), `ancho del short en tablet (${m.video.width})`).toBeLessThanOrEqual(0.5);
-    expect(m.inteligencia.right, "«INTELIGENCIA» se sale de su columna").toBeLessThanOrEqual(
-      texto.right + 0.5,
-    );
-    // Centrados en vertical el uno con el otro.
-    expect(
-      Math.abs((m.video.top + m.video.bottom) / 2 - (texto.top + texto.bottom) / 2),
-      "el texto y el vídeo no están centrados en vertical",
-    ).toBeLessThanOrEqual(2);
+    if (sinCaraACara(m)) return;
+    expect(m.palabra, "el titular ha cambiado: revisa qué palabra medir").toBe("INTELIGENCIA");
+    expect(m.inteligencia.left, "«INTELIGENCIA» se sale por la izquierda").toBeGreaterThanOrEqual(0);
+    expect(m.inteligencia.right, "«INTELIGENCIA» se sale de la pantalla").toBeLessThanOrEqual(m.anchoUtil);
+    expect(m.h1.bottom, "el titular queda por debajo del pliegue").toBeLessThanOrEqual(m.alto);
+    // The two corners side by side, their photo boxes level (CLS 0, same height).
+    expect(m.rojo.right, "la roja no está a la izquierda de la azul").toBeLessThanOrEqual(m.azul.left + 0.5);
+    expect(Math.abs(m.rojo.top - m.azul.top), "las dos fotos no empiezan a la misma altura").toBeLessThanOrEqual(1);
+    expect(Math.abs(m.rojo.height - m.azul.height), "las dos cajas de foto no miden igual").toBeLessThanOrEqual(1);
+    expect(m.rojo.top, "las esquinas no van debajo del titular").toBeGreaterThanOrEqual(m.h1.bottom);
+    expect(m.panel.top, "el panel no va debajo de las esquinas").toBeGreaterThanOrEqual(m.rojo.bottom - 0.5);
     await expectNoHorizontalOverflow(page, `portada a ${width}×${height}`);
   });
 }
@@ -233,43 +156,25 @@ for (const [width, height] of [
 for (const [width, height] of [
   [1024, 768],
   [1280, 800],
+  [1440, 900],
 ] as const) {
-  test(`portada ${width}×${height}: el escritorio de siempre, vídeo de 330 px a la derecha del texto`, async ({
+  test(`portada ${width}×${height}: tres columnas, las esquinas a toda altura a los lados y el titular y el panel en medio`, async ({
     page,
   }) => {
     const m = await medirHero(page, width, height);
-
-    expect(m.bloqueTexto, "el texto no es un bloque en escritorio").not.toBeNull();
-    const texto = m.bloqueTexto as Caja;
-    expect(m.video.left, "el vídeo no está a la derecha del texto").toBeGreaterThanOrEqual(
-      texto.right,
-    );
-    expect(Math.abs(m.video.width - 330), `ancho del short en escritorio (${m.video.width})`).toBeLessThanOrEqual(0.5);
-    expect(m.inteligencia.right, "«INTELIGENCIA» se sale de su columna").toBeLessThanOrEqual(
-      texto.right + 0.5,
-    );
+    if (sinCaraACara(m)) return;
+    expect(m.palabra).toBe("INTELIGENCIA");
+    // The headline centred in the page, between the two corners' columns.
+    const centro = (m.inteligencia.left + m.inteligencia.right) / 2;
+    expect(Math.abs(centro - m.anchoUtil / 2), "el titular no va centrado").toBeLessThanOrEqual(3);
+    expect(m.rojo.right, "la esquina roja no queda a la izquierda del panel").toBeLessThanOrEqual(m.panel.left + 0.5);
+    expect(m.azul.left, "la esquina azul no queda a la derecha del panel").toBeGreaterThanOrEqual(m.panel.right - 0.5);
+    expect(m.panel.top, "el panel no va debajo del titular").toBeGreaterThan(m.h1.bottom);
+    // The corners run the stage: their photo boxes reach above the panel, level.
+    expect(m.rojo.top, "la foto roja no sube hasta la altura del titular").toBeLessThan(m.panel.top);
+    expect(Math.abs(m.rojo.top - m.azul.top), "las dos fotos no empiezan a la misma altura").toBeLessThanOrEqual(1);
+    expect(m.rojo.height, "foto del escritorio demasiado baja").toBeGreaterThanOrEqual(540);
     await expectNoHorizontalOverflow(page, `portada a ${width}×${height}`);
-
-    if (width === 1280) {
-      // «El escritorio de siempre» fijado con las cifras de main (d3f8fd1,
-      // medidas el 29-sep-2026): un retoque del móvil sobre la misma rejilla
-      // que mueva el escritorio tiene que ponerse en rojo aquí.
-      const fijo = await page.getByRole("heading", { level: 1 }).evaluate((titular) => {
-        const rejilla = (titular.closest("section") as HTMLElement).firstElementChild as HTMLElement;
-        const estilo = getComputedStyle(rejilla);
-        return {
-          gap: parseFloat(estilo.columnGap),
-          columnas: estilo.gridTemplateColumns.split(" ").map(parseFloat),
-          h1: parseFloat(getComputedStyle(titular).fontSize),
-        };
-      });
-      expect(fijo.gap, "hueco entre columnas en escritorio").toBe(24);
-      expect(fijo.columnas, "proporción 1.05/0.95 en escritorio").toHaveLength(2);
-      expect(Math.abs(fijo.columnas[0] - 625.8), "columna del texto en escritorio").toBeLessThanOrEqual(1);
-      expect(Math.abs(fijo.columnas[1] - 566.2), "columna del vídeo en escritorio").toBeLessThanOrEqual(1);
-      expect(fijo.h1, "tamaño del titular en escritorio").toBe(96);
-      expect(m.video.width, "ancho del vídeo en escritorio").toBeCloseTo(330, 0);
-    }
   });
 }
 

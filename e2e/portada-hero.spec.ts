@@ -2,8 +2,15 @@ import { expect, test as base, type Browser, type BrowserContext, type Page } fr
 
 import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } from "./helpers";
 
-// ── Portada: hero siempre oscuro, sin avatar y contadores en una fila ──────
+// ── Portada: hero siempre oscuro, sin avatar y la franja de cifras ─────────
 //
+// s22, tanda 5 (29-nov), «Cabecera C» (final/v2/portada.html): el hero ES el
+// cara a cara del próximo estelar sobre el pabellón (components/home/home-hero.tsx,
+// .cara--portada); la foto es la capa .cara__fondo, no ::before de la sección.
+// Los cuatro contadores pasan a la banda de jaula con su titular «N registros de
+// estadísticas detrás de cada predicción» y tres cifras (decisión 6 del 27-nov).
+//
+// Lo de antes:
 // El rediseño del 17-oct-2026, validado por el dueño sobre un prototipo
 // (docs ARCHIVO/planes/rediseno-2026-10-17, apartados 1-3):
 //   1. El hero va SIEMPRE en oscuro, también con el tema claro, con la foto
@@ -30,7 +37,6 @@ const ANCHOS = [360, 390, 768, 1024, 1280, 1920];
 
 // Lo que pintan los tokens de globals.css: --background y --foreground de .dark,
 // y el --card del tema claro.
-const FONDO_OSCURO = "rgb(11, 11, 13)";
 const TEXTO_OSCURO = "rgb(250, 250, 250)";
 const POPOVER_OSCURO = "rgb(22, 22, 25)";
 
@@ -97,12 +103,14 @@ function hero(page: Page) {
   return page.locator("section").filter({ has: page.locator("h1") }).first();
 }
 
-/** La franja de los cuatro contadores. */
-function contadores(page: Page) {
-  return page
-    .locator("section")
-    .filter({ has: page.getByText("Registros de stats", { exact: true }) })
-    .last();
+/** La banda de las cifras (antes, la franja de los cuatro contadores). */
+function cifras(page: Page) {
+  return page.locator("section").filter({ has: page.locator("[data-cifras]") });
+}
+
+/** La sección del libra por libra: sigue el tema elegido. */
+function libraPorLibra(page: Page) {
+  return page.locator("section").filter({ has: page.getByRole("heading", { name: "Mejores libra por libra" }) });
 }
 
 /** Luminancia relativa (0 negro, 1 blanco) de un `rgb(...)`/`rgba(...)`. */
@@ -120,96 +128,65 @@ for (const motor of ["chromium", "webkit"] as const) {
   test.describe(motor, () => {
     test.use({ motor });
 
+    // hero-oscuro (s22, tanda 5). ANTES: la foto era el ::before de la sección
+    // con opacidad 0,7/0,75 y dos degradados en ::after, sobre --background de
+    // .dark (rgb 11,11,13). AHORA: la sección es .cara--portada (.air + .dark),
+    // fondo de plató rgb(8, 8, 10), y la foto ORIGINAL del pabellón es la capa
+    // .cara__fondo, con el velo .cara__velo encima. Lo demás se mide igual: la
+    // foto pedida es UNA y la de su tamaño, caché inmutable, y lo de después
+    // del hero sigue el tema elegido.
     test("con el tema claro el hero sale oscuro, con el pabellón detrás, y lo de después sigue claro", async ({
       abrir,
     }) => {
       for (const width of [390, 1280]) {
         for (const tema of ["light", "dark"] as const) {
           const donde = `[${motor}] ${width} px, tema ${tema}`;
-          // The phone gets its own crop (the LCP, see globals.css). AVIF where
-          // the browser decodes it and webp elsewhere: Playwright's WebKit on
-          // Windows has no AVIF and takes the webp from the image-set().
-          const movil = width < 768;
+          // The phone gets its own crop (≤ 640 px, retransmision.css --img-pabellon).
+          const movil = width <= 640;
           const foto = movil ? "/hero/arena-movil.v" : "/hero/arena.v";
-          const fotoPedida = movil
-            ? /^\/hero\/arena-movil\.v\d+\.(avif|webp)$/
-            : /^\/hero\/arena\.v\d+\.(avif|webp)$/;
+          const fotoPedida = movil ? /^\/hero\/arena-movil\.v\d+\.webp$/ : /^\/hero\/arena\.v\d+\.webp$/;
           const page = await abrir(tema, width);
           await abrirPortada(page);
           const seccion = hero(page);
+          await expect(seccion, `${donde}: el hero no es el escenario del pabellón`).toHaveClass(/cara--portada/);
 
           const medida = await seccion.evaluate((el) => {
             const estilo = getComputedStyle(el);
-            const capa = getComputedStyle(el, "::before");
-            const degradados = getComputedStyle(el, "::after");
+            const capaEl = el.querySelector(":scope > .cara__fondo");
+            const veloEl = el.querySelector(":scope > .cara__velo");
+            const capa = capaEl ? getComputedStyle(capaEl) : null;
             const input = el.querySelector<HTMLElement>('[role="combobox"]');
             const titular = el.querySelector("h1");
             return {
               fondo: estilo.backgroundColor,
               esquema: estilo.colorScheme,
               texto: titular ? getComputedStyle(titular).color : "",
-              capaImagen: capa.backgroundImage,
-              capaEncuadre: capa.backgroundPosition,
-              capaOpacidad: capa.opacity,
-              capaZ: capa.zIndex,
-              capaPosicion: capa.position,
-              degradadosImagen: degradados.backgroundImage,
-              degradadosZ: degradados.zIndex,
+              capaImagen: capa?.backgroundImage ?? "",
+              capaZ: capa?.zIndex ?? "",
+              capaPosicion: capa?.position ?? "",
+              velo: veloEl ? getComputedStyle(veloEl).backgroundImage : "",
               inputTexto: input ? getComputedStyle(input).color : "",
             };
           });
-          expect(medida.fondo, `${donde}: fondo del hero`).toBe(FONDO_OSCURO);
-          expect(medida.texto, `${donde}: color del titular`).toBe(TEXTO_OSCURO);
+          expect(medida.fondo, `${donde}: fondo del hero`).toBe("rgb(8, 8, 10)");
+          expect(medida.texto, `${donde}: color del titular`).toBe("rgb(245, 243, 239)");
           expect(medida.inputTexto, `${donde}: texto del buscador del hero`).toBe(TEXTO_OSCURO);
-          // Native controls (the dropdown's scrollbar, the caret) dark as well,
-          // not only the tokens.
           expect(medida.esquema, `${donde}: color-scheme del hero`).toBe("dark");
-          // La foto es una capa decorativa DETRÁS del contenido.
           expect(medida.capaImagen, `${donde}: imagen de la capa`).toContain(foto);
           expect(medida.capaPosicion, `${donde}: capa absoluta`).toBe("absolute");
           expect(medida.capaZ, `${donde}: capa detrás del contenido`).toBe("-1");
-          expect(Number(medida.capaOpacidad), `${donde}: opacidad de la foto`).toBeCloseTo(
-            movil ? 0.75 : 0.7,
-            2,
-          );
-          // The framing: on the phone higher (center 25 %), so the photo stays
-          // in the top part.
-          expect(medida.capaEncuadre, `${donde}: encuadre de la foto`).toBe(movil ? "50% 25%" : "50% 40%");
-          // Over the photo, the fades to the background colour. On the phone,
-          // the top-to-bottom one (180deg, the default, which the browsers
-          // serialize WITHOUT the angle) that reaches the solid background at
-          // 72 % is what leaves the search box and the buttons on plain dark:
-          // without it the mesh crossed the search text.
-          expect(medida.degradadosZ, `${donde}: degradados detrás del contenido`).toBe("-1");
-          expect(medida.degradadosImagen, `${donde}: degradado izquierda→derecha`).toContain(
-            "linear-gradient(90deg",
-          );
-          if (movil) {
-            expect(medida.degradadosImagen, `${donde}: degradado vertical del móvil`).toMatch(
-              /linear-gradient\((180deg, )?rgba\(0, 0, 0, 0\) 0%.*rgb\(11, 11, 13\) 72%\)$/,
-            );
-          } else {
-            expect(medida.degradadosImagen, `${donde}: el de abajo a arriba`).toContain(
-              "linear-gradient(0deg",
-            );
-          }
+          expect(medida.velo, `${donde}: el velo oscuro sobre la foto`).toContain("linear-gradient");
 
-          // Cargada de verdad: el navegador la pidió (desde el CSS) y decodifica.
           const pedidas = () =>
             page.evaluate(() =>
               performance
                 .getEntriesByType("resource")
                 .map((entrada) => new URL(entrada.name).pathname)
-                // The hero's own photo (arena*). Since the remodel (s22, 28-nov)
-                // /hero/ also holds the cage photos of the footer, requested when
-                // the visitor gets near it: they are not the hero's.
                 .filter((ruta) => ruta.startsWith("/hero/arena")),
             );
           await expect
             .poll(pedidas, { message: `${donde}: el navegador no pidió la foto del hero` })
             .toHaveLength(1);
-          // Only ONE, the matching one: the phone never downloads the big
-          // photo, and of the image-set only the format the browser takes.
           const [pedida] = await pedidas();
           expect(pedida, `${donde}: foto del hero descargada`).toMatch(fotoPedida);
           const tamano = await page.evaluate(async (src) => {
@@ -219,35 +196,54 @@ for (const motor of ["chromium", "webkit"] as const) {
             return { w: img.naturalWidth, h: img.naturalHeight };
           }, pedida);
           expect(tamano.w, `${donde}: la foto no decodifica`).toBeGreaterThan(700);
-          // A year of immutable cache (next.config.ts): it is the LCP element,
-          // and with /public's default max-age=0 every visit revalidated it.
           const respuesta = await page.request.get(pedida);
           expect(respuesta.headers()["cache-control"], `${donde}: caché de la foto`).toContain("immutable");
 
-          // Lo de después sigue el tema elegido: los contadores van sobre
-          // --card, blanco en claro y casi negro en oscuro.
-          const fondoContadores = await contadores(page).evaluate(
-            (el) => getComputedStyle(el).backgroundColor,
-          );
+          // Lo de después sigue el tema elegido: el libra por libra no cae en .dark.
+          const p4p = await libraPorLibra(page).evaluate((el) => ({
+            color: getComputedStyle(el.querySelector("h2") ?? el).color,
+            dentroDeDark: Boolean(el.closest(".dark")),
+          }));
           if (tema === "light") {
-            expect(luminancia(fondoContadores), `${donde}: contadores ${fondoContadores}`).toBeGreaterThan(0.9);
+            expect(p4p.dentroDeDark, `${donde}: el libra por libra cae dentro de .dark`).toBe(false);
+            expect(luminancia(p4p.color), `${donde}: texto del libra por libra`).toBeLessThan(0.1);
           } else {
-            expect(luminancia(fondoContadores), `${donde}: contadores ${fondoContadores}`).toBeLessThan(0.05);
-          }
-          // Y la sección que sigue al hero no hereda el oscuro.
-          const siguiente = await seccion.evaluate((el) => {
-            const otro = el.nextElementSibling as HTMLElement | null;
-            return otro
-              ? { color: getComputedStyle(otro).color, dentroDeDark: Boolean(otro.closest(".dark")) }
-              : null;
-          });
-          expect(siguiente, `${donde}: no hay nada detrás del hero`).not.toBeNull();
-          if (tema === "light") {
-            expect(siguiente!.dentroDeDark, `${donde}: la sección siguiente cae dentro de .dark`).toBe(false);
-            expect(luminancia(siguiente!.color), `${donde}: texto de la sección siguiente`).toBeLessThan(0.1);
+            expect(luminancia(p4p.color), `${donde}: texto del libra por libra`).toBeGreaterThan(0.8);
           }
           await page.context().close();
         }
+      }
+    });
+
+    // una-protagonista (s22, tanda 5): el cara a cara del próximo estelar UNA
+    // vez (UpNextHero fundido en el hero) y un solo botón rojo, «Predecir
+    // <estelar>» con la pelea ya cargada. Nada se reproduce en el hero: los
+    // shorts se fueron a la cinta.
+    test("una-protagonista: un solo cara a cara y un solo botón rojo, con la pelea cargada", async ({ abrir }) => {
+      for (const width of [390, 1280]) {
+        const donde = `[${motor}] ${width} px`;
+        const page = await abrir("light", width);
+        await abrirPortada(page);
+        const seccion = hero(page);
+        await expect(page.locator("[data-face-off]"), `${donde}: cara a cara en la portada`).toHaveCount(1);
+        await expect(page.getByText("PRÓXIMO EVENTO", { exact: true }), `${donde}: la tarjeta vieja`).toHaveCount(0);
+        await expect(seccion.locator(".btn--go"), `${donde}: botones rojos en el hero`).toHaveCount(1);
+        await expect(
+          seccion.locator('[data-turn], iframe, [data-testid="hero-short"]'),
+          `${donde}: un vídeo en el hero`,
+        ).toHaveCount(0);
+        const caraACara = await page.locator('[data-face-off="home-hero"]').count();
+        const rojo = seccion.locator(".btn--go");
+        if (caraACara === 1) {
+          await expect(seccion.locator("[data-face-off-corner]")).toHaveCount(2);
+          await expect(rojo).toHaveAttribute("href", /^\/enfrentamiento\?red=\d+&blue=\d+$/);
+          await expect(rojo).toHaveText(/^Predecir .+ vs .+$/);
+        } else {
+          test.info().annotations.push({ type: "sin cara a cara", description: "la base no tiene estelar con las dos esquinas" });
+          await expect(rojo).toHaveAttribute("href", "/enfrentamiento");
+          await expect(rojo).toHaveText(/Predecir una pelea/);
+        }
+        await page.context().close();
       }
     });
 
@@ -293,55 +289,42 @@ for (const motor of ["chromium", "webkit"] as const) {
       }
     });
 
-    test("contadores: una fila de cuatro y ≤ 100 px en el móvil, y miles con punto en todos los tamaños", async ({
+    // franja-cifras (s22, tanda 5, decisión 6 del 27-nov). ANTES: una franja de
+    // cuatro contadores (el cuarto, «Registros de stats»), una fila ≤ 100 px en
+    // el móvil y 2×2 en la tablet. AHORA: una banda de jaula con el titular
+    // «N registros de estadísticas detrás de cada predicción» (la cifra en <b>,
+    // la entonación B) y tres cifras; los miles, con punto en todos los tamaños.
+    test("franja-cifras: «registros de estadísticas» en el titular, tres cifras y miles con punto", async ({
       abrir,
     }) => {
       for (const width of ANCHOS) {
         const donde = `[${motor}] ${width} px`;
         const page = await abrir("light", width);
         await abrirPortada(page);
-        const franja = contadores(page);
-        await franja.scrollIntoViewIfNeeded();
-
-        const medida = await franja.evaluate((el) => {
-          const rejilla = el.firstElementChild as HTMLElement;
-          const celdas = Array.from(rejilla.children) as HTMLElement[];
-          return {
-            alto: el.getBoundingClientRect().height,
-            // offsetTop and NOT getBoundingClientRect: the tiles come in with a
-            // staggered animate-rise (translateY), and mid-animation each one
-            // is at a different height although they share a row.
-            arribas: celdas.map((c) => c.offsetTop),
-            numeros: celdas.map((c) => (c.querySelector("p")?.textContent ?? "").trim()),
-          };
-        });
-
-        expect(medida.numeros, `${donde}: cuatro contadores`).toHaveLength(4);
-        for (const numero of medida.numeros) {
+        const banda = cifras(page);
+        await expect(banda, `${donde}: la banda de las cifras`).toHaveCount(1);
+        await banda.scrollIntoViewIfNeeded();
+        const titular = banda.locator("[data-cifras]");
+        await expect(titular).toHaveText(/^[\d.]+ registros de estadísticas detrás de cada predicción$/);
+        const medida = await banda.evaluate((el) => ({
+          clave: (el.querySelector("[data-cifras] b")?.textContent ?? "").trim(),
+          numeros: [...el.querySelectorAll(".score__c .num")].map((n) => (n.textContent ?? "").trim()),
+          oscuro: getComputedStyle(el).backgroundColor,
+        }));
+        expect(medida.numeros, `${donde}: tres cifras`).toHaveLength(3);
+        for (const numero of [medida.clave, ...medida.numeros]) {
           expect(numero, `${donde}: «${numero}» no es un número`).toMatch(/^[\d.]+$/);
-          const valor = Number(numero.replace(/\./g, ""));
-          if (valor >= 1000) {
+          if (Number(numero.replace(/\./g, "")) >= 1000) {
             expect(numero, `${donde}: «${numero}» sin el punto de miles`).toMatch(/^\d{1,3}(\.\d{3})+$/);
           }
         }
-
-        const filas = new Set(medida.arribas).size;
-        if (width < 768) {
-          expect(filas, `${donde}: contadores en ${filas} filas (arribas ${medida.arribas})`).toBe(1);
-          expect(medida.alto, `${donde}: alto de la franja`).toBeLessThanOrEqual(100);
-        } else if (width < 1024) {
-          // Tablet: como siempre, 2×2.
-          expect(filas, `${donde}: la tablet sigue en 2×2`).toBe(2);
-        } else {
-          // Escritorio: como siempre, una fila de cuatro grandes.
-          expect(filas, `${donde}: escritorio en una fila`).toBe(1);
-          expect(medida.alto, `${donde}: alto en escritorio`).toBeGreaterThan(100);
-        }
+        // Una banda de jaula: siempre en el aire, también con el tema claro.
+        expect(luminancia(medida.oscuro), `${donde}: fondo de la banda ${medida.oscuro}`).toBeLessThan(0.02);
         await page.context().close();
       }
     });
 
-    test("el desplegable del buscador del hero cuelga por debajo del hero, oscuro y sin cortarse", async ({
+    test("el desplegable del buscador del hero se ve entero, encima del cara a cara y oscuro", async ({
       abrir,
     }) => {
       // Resultados enlatados: el buscador real gasta cupo del limitador, y aquí
@@ -382,25 +365,31 @@ for (const motor of ["chromium", "webkit"] as const) {
         const lista = page.getByRole("listbox", { name: "Resultados de búsqueda" });
         await expect(lista.getByRole("option")).toHaveCount(12);
 
+        // s22, tanda 5. ANTES el buscador iba al pie del hero y la lista colgaba
+        // POR DEBAJO de él (lo que se medía es que no la cortara el borde). AHORA
+        // va arriba del cara a cara y la lista cae encima de las esquinas y del
+        // panel: se mide que se ve entera y por encima de lo que tapa (el punto
+        // de su pie y el de su centro son de la lista), y que va oscura.
+        await page.getByRole("option").last().scrollIntoViewIfNeeded();
         const medida = await seccion.evaluate((el) => {
           const caja = el.querySelector('[role="listbox"]')!.parentElement as HTMLElement;
           const r = caja.getBoundingClientRect();
-          const finHero = el.getBoundingClientRect().bottom;
-          // Un punto de la lista POR DEBAJO del hero (y dentro de la ventana):
-          // ¿quién se ve ahí, la lista o lo que viene después?
-          const y = Math.min(finHero + 40, r.bottom - 4, window.innerHeight - 4);
-          const arriba = document.elementFromPoint(r.left + r.width / 2, y);
+          const x = r.left + r.width / 2;
+          const enLista = (y: number) => {
+            const arriba = document.elementFromPoint(x, y);
+            return Boolean(arriba && caja.contains(arriba));
+          };
+          const pie = Math.min(r.bottom - 4, window.innerHeight - 4);
           return {
-            finLista: r.bottom,
-            finHero,
-            yProbada: y,
-            seVeLaLista: Boolean(arriba && caja.contains(arriba)),
+            pie: enLista(pie),
+            centro: enLista(Math.min(r.top + r.height / 2, window.innerHeight - 4)),
+            dentroDelHero: r.bottom <= el.getBoundingClientRect().bottom,
             fondo: getComputedStyle(caja).backgroundColor,
           };
         });
-        expect(medida.finLista, `${donde}: la lista no pasa del hero`).toBeGreaterThan(medida.finHero);
-        expect(medida.yProbada, `${donde}: punto fuera del hero`).toBeGreaterThan(medida.finHero);
-        expect(medida.seVeLaLista, `${donde}: la lista queda cortada o tapada bajo el hero`).toBe(true);
+        expect(medida.dentroDelHero, `${donde}: la lista se sale del hero (lo corta su overflow)`).toBe(true);
+        expect(medida.pie, `${donde}: el pie de la lista queda tapado`).toBe(true);
+        expect(medida.centro, `${donde}: el centro de la lista queda tapado`).toBe(true);
         expect(medida.fondo, `${donde}: fondo de la lista`).toBe(POPOVER_OSCURO);
         await page.context().close();
       }

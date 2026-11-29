@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 
@@ -23,7 +23,17 @@ function PlayIcon() {
   );
 }
 
+const emptySubscribe = () => () => {};
+
 export function TickerShorts({ shorts }: { shorts: TickerShort[] }) {
+  // Hydrated? Until React runs the button would be dead (no bundles, a slow
+  // network): it keeps its room but is not shown (retransmision.css §8,
+  // `.ticker__sh:not([data-ready])`), as «Siguiente ›» did in the old hero.
+  const ready = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
@@ -52,6 +62,7 @@ export function TickerShorts({ shorts }: { shorts: TickerShort[] }) {
         type="button"
         aria-expanded={open}
         aria-controls={popId}
+        data-ready={ready ? "" : undefined}
         onClick={() => setOpen((value) => !value)}
       >
         <PlayIcon />

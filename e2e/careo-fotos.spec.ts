@@ -14,7 +14,8 @@ import { esperarHidratacion, fakeYouTubeEmbeds } from "./helpers";
 // vertical y con el móvil tumbado, con nombres largos reales.
 //
 // Dónde hay dos fotos enfrentadas (data-face-off):
-//   · home-hero  la portada (up-next-hero.tsx)
+//   · home-hero  la portada: desde la tanda 5 de s22 (29-nov), el MISMO
+//                cara a cara (variante «portada», components/home/home-hero.tsx)
 //   · fight      /fights/[id]           ┐ since s22 (tanda 4) the SAME
 //   · matchup    /enfrentamiento        │ component, broadcast/face-off.tsx
 //   · ficha      /fighters/[id], next   ┘ (before: tale-of-the-tape.tsx and
@@ -560,12 +561,9 @@ const ESCENARIOS: Escenario[] = [
     red: { nombre: "Petr Yan", apodo: "No Mercy", rango: true },
     blue: { nombre: "Douglas Silva de Andrade", apodo: "D Silva", rango: false },
   },
-  {
-    titulo: "bandera sola en su línea, y la otra esquina sin bandera ni ranking",
-    red: { nombre: "Zabit Magomedsharipov", apodo: null, bandera: true, rango: false },
-    blue: { nombre: "SuYoung You", apodo: null, bandera: false, rango: false },
-    banderaSolaEn: "red",
-  },
+  // s22, tanda 5: «bandera sola en su línea» se fue con la tarjeta vieja. En el
+  // cara a cara único el país va en TEXTO en el rótulo de abajo (no hay
+  // bandera junto al nombre), y la foto tiene su caja fija: el texto no la mueve.
 ];
 
 function cambiarEsquinas(escenario: Escenario): Escenario {
@@ -623,8 +621,11 @@ async function escribirEscenario(pagina: Page, escenario: Escenario): Promise<vo
       // Igual que el componente: el apodo entre comillas, y el párrafo siempre.
       if (lado.apodo !== undefined) apodo.textContent = lado.apodo ? `“${lado.apodo}”` : "";
       if (lado.rango !== undefined) {
-        linea.querySelectorAll('[data-testid="face-off-rank"]').forEach((badge) => badge.remove());
-        if (lado.rango) linea.append(rangoModelo.cloneNode(true));
+        // s22, tanda 5: en el cara a cara único el ranking va en la placa de la
+        // esquina («Esquina roja · #9»), no junto al nombre: se quita de toda la
+        // esquina y se pone en su placa (antes, en la línea del nombre).
+        rincon.querySelectorAll('[data-testid="face-off-rank"]').forEach((badge) => badge.remove());
+        if (lado.rango) (rincon.querySelector(".l3 .plate") ?? linea).append(rangoModelo.cloneNode(true));
       }
       if (lado.bandera !== undefined) {
         linea.querySelectorAll("img").forEach((bandera) => bandera.remove());
@@ -639,10 +640,12 @@ async function escribirEscenario(pagina: Page, escenario: Escenario): Promise<vo
 async function abrirPortada(pagina: Page): Promise<void> {
   await pagina.goto("/");
   await expect(pagina.getByRole("heading", { level: 1 })).toBeVisible();
-  const estelar = await pagina.getByText("Combate estelar").count();
+  // s22, tanda 5: ANTES se buscaba el rótulo «Combate estelar» de la tarjeta
+  // vieja; AHORA, el cara a cara del hero.
+  const estelar = await pagina.locator('[data-face-off="home-hero"]').count();
   test.skip(
     estelar === 0,
-    "la portada no tiene «Combate estelar» (sin evento próximo o sin cartelera): no hay cara a cara",
+    "la portada no tiene cara a cara (sin evento próximo o sin las dos esquinas del estelar)",
   );
   await esperarFotos(pagina, "home-hero");
   await esperarHidratacion(pagina);
@@ -813,10 +816,12 @@ for (const motor of ["chromium", "webkit"] as const) {
     test("cartelera del próximo evento (con rankings)", async ({ pagina }) => {
       await pagina.goto("/");
       await expect(pagina.getByRole("heading", { level: 1 })).toBeVisible();
-      // El «Ver cartelera» del bloque «PRÓXIMO EVENTO», no el de otra sección.
+      // El «Ver la cartelera del …» del hero (s22, tanda 5: antes, el «Ver
+      // cartelera» de la tarjeta «PRÓXIMO EVENTO», que se fundió en el hero).
       const enlace = pagina
-        .locator("section", { has: pagina.getByText("PRÓXIMO EVENTO", { exact: true }) })
-        .getByRole("link", { name: /Ver cartelera/ });
+        .locator("section:has(h1)")
+        .first()
+        .getByRole("link", { name: /^Ver la cartelera del / });
       test.skip(
         (await enlace.count()) === 0,
         "la portada no tiene próximo evento: no hay cartelera próxima que medir",

@@ -592,13 +592,17 @@ test(`${DOHA}: al desplegar, la racha antes de la velada, la más reciente a la 
   }
 });
 
-/** El próximo evento, por el «Ver cartelera» del «PRÓXIMO EVENTO» de la portada. */
+/**
+ * El próximo evento, por el «Ver la cartelera del …» del hero de la portada
+ * (s22, tanda 5: antes, el «Ver cartelera» de la tarjeta «PRÓXIMO EVENTO»).
+ */
 async function proximoEvento(page: Page): Promise<string | null> {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const enlace = page
-    .locator("section", { has: page.getByText("PRÓXIMO EVENTO", { exact: true }) })
-    .getByRole("link", { name: /Ver cartelera/ });
+    .locator("section:has(h1)")
+    .first()
+    .getByRole("link", { name: /^Ver la cartelera del / });
   if ((await enlace.count()) === 0) return null;
   const href = await enlace.first().getAttribute("href");
   expect(href, "el enlace «Ver cartelera» no lleva a un evento").toMatch(/^\/eventos\/\d+$/);

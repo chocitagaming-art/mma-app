@@ -105,7 +105,9 @@ const facadeDe = (pieza: Locator) => pieza.locator('button[aria-label^="Reproduc
 const dialogo = (page: Page) => page.getByRole("dialog");
 const reproductorDelModal = (page: Page) => dialogo(page).locator("[data-turn]");
 const tv = (page: Page) => page.locator("section[data-ufc-tv] [data-turn]");
-const hero = (page: Page) => page.locator('[data-turn="hero"]');
+// s22, tanda 5: the hero has no player (its short went to the ticker).
+const hero = (page: Page) => page.locator("section:has(h1)").first();
+const shorts = (page: Page) => page.locator(".ticker__sh").first();
 const hamburguesa = (page: Page) => page.locator('button[aria-controls="mobile-nav"]');
 const autoplay = (page: Page) => page.locator('iframe[src*="autoplay=1"]');
 
@@ -428,13 +430,16 @@ for (const motor of ["chromium", "webkit"] as const) {
       await expect(tv(pagina)).toHaveAttribute("data-turn-state", "playing-user");
     });
 
-    test("uno a la vez: el short del hero vuelve a su póster al abrir un vídeo, y nunca hay dos con autoplay", async ({
+    // s22, tanda 5. ANTES: el visitante ponía el short del hero, y al abrir un
+    // vídeo el short volvía a su póster. AHORA el short no tiene reproductor en
+    // la portada (los «▶ Shorts» de la cinta son un enlace a YouTube): con su
+    // monitor abierto y cerrado, el vídeo del modal suena solo y nunca hay dos.
+    test("uno a la vez: con los Shorts de la cinta, el vídeo del modal suena solo y nunca hay dos con autoplay", async ({
       pagina,
     }) => {
       await pagina.emulateMedia({ reducedMotion: "reduce" });
       await abrirPortada(pagina, 390, 844);
       await necesitaVideos(pagina);
-      // Cuenta en cada cambio del DOM (y cada 40 ms) los iframes con autoplay.
       await pagina.evaluate(() => {
         const w = window as unknown as { __max: number };
         w.__max = 0;
@@ -444,19 +449,22 @@ for (const motor of ["chromium", "webkit"] as const) {
         new MutationObserver(contar).observe(document.body, { childList: true, subtree: true });
         window.setInterval(contar, 40);
       });
-      await hero(pagina).getByRole("button", { name: /^Toca para (ver|reproducir)\. Short de la UFC: / }).click();
-      await expect(hero(pagina)).toHaveAttribute("data-turn-state", "playing-user");
+      await shorts(pagina).click();
+      await expect(pagina.getByRole("dialog", { name: "Shorts del canal oficial de la UFC" })).toBeVisible();
+      await expect(pagina.locator("iframe")).toHaveCount(0);
+      await pagina.keyboard.press("Escape");
+      await expect(pagina.getByRole("dialog")).toHaveCount(0);
 
       await facadeDe(videos(pagina).first()).evaluate((el) => (el as HTMLButtonElement).click());
       await expect(dialogo(pagina)).toBeVisible();
-      await expect(hero(pagina)).toHaveAttribute("data-turn-state", "poster");
       await expect(reproductorDelModal(pagina)).toHaveAttribute("data-turn-state", "playing-user");
+      await expect(hero(pagina).locator("iframe")).toHaveCount(0);
       await pagina.keyboard.press("Escape");
       await expect(dialogo(pagina)).toHaveCount(0);
       await pagina.waitForTimeout(1_000);
-      await expect(hero(pagina)).toHaveAttribute("data-turn-state", "poster");
       const maximo = await pagina.evaluate(() => (window as unknown as { __max: number }).__max);
       expect(maximo, "dos reproductores con autoplay a la vez").toBe(1);
     });
+
   });
 }

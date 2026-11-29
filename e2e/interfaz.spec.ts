@@ -264,7 +264,9 @@ test("desde la home se llega a /ufc-hoy sin tocar el menú ni el pie", async ({ 
   // La tarjeta la pinta `src/app/page.tsx:124` SOLO si hay próximo evento en la
   // BD. Si un día no lo hay no es una regresión de este cambio: se dice y se
   // salta, en vez de teñir de rojo algo que no se ha tocado.
-  const tarjeta = page.locator("section").filter({ hasText: "PRÓXIMO EVENTO" }).first();
+  // s22, tanda 5: la tarjeta «PRÓXIMO EVENTO» se fundió en el hero; la fecha de
+  // «Próxima velada», en su panel, es ahora el enlace (función 1.12).
+  const tarjeta = page.locator("section").filter({ hasText: "Próxima velada" }).first();
   const hayTarjeta = await tarjeta
     .waitFor({ state: "visible", timeout: 10_000 })
     .then(() => true)
@@ -299,8 +301,11 @@ test("«UFC hoy» ya no está en el nav de arriba pero sigue en el pie", async (
   // 🪤 El nav móvil está SIEMPRE en el DOM (lleva el atributo `hidden`, no se
   // desmonta), así que aquí se cuenta presencia y no visibilidad: toHaveCount,
   // nunca toBeVisible. Por eso este test no depende del viewport.
+  // s22, tanda 5: ANTES `header a[...]`, que ahora también casaría con el
+  // <header class="rotulo"> de «Próxima velada» del hero, cuya fecha SÍ enlaza
+  // a /ufc-hoy a propósito (función 1.12). La cabecera del sitio es el banner.
   await expect(
-    page.locator('header a[href="/ufc-hoy"]'),
+    page.getByRole("banner").locator('a[href="/ufc-hoy"]'),
     "sigue habiendo un «UFC hoy» en la cabecera",
   ).toHaveCount(0);
   await expect(

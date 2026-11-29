@@ -13,7 +13,6 @@ import { useRouter } from "next/navigation";
 
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { useFavorites } from "@/components/favorites/use-favorites";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatDate } from "@/lib/format";
 import type { GlobalSearchResults } from "@/lib/types";
@@ -272,9 +271,12 @@ export function SearchHero() {
             and the placeholder fits whole from 912 px (916 before the UFC
             voice; e2e/botones.spec.ts).
             Below 640 it is full width and the padding does not show. */}
-        <Button type="submit" size="lg" className="h-12 px-4.5">
+        {/* s22, tanda 5: in line, not red. The home hero has ONE red button
+            («Predecir <estelar>», final/v2/portada.html §1); this one still
+            sends the search to /fighters (function 1.7). */}
+        <button type="submit" className="btn btn--line h-12 shrink-0 px-4.5">
           Explorar plantilla
-        </Button>
+        </button>
       </form>
       {listboxVisible ? (
         <div className="absolute z-30 mt-2 w-full overflow-hidden rounded-lg border border-border bg-popover py-2 shadow-xl">

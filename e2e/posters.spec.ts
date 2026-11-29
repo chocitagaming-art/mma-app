@@ -4,6 +4,13 @@ import { fakeYouTubeEmbeds, needsUfcTvLoop } from "./helpers";
 
 // ── The players' posters: a real link, and the keyboard focus ──────────────
 //
+// s22, tanda 5 (29-nov): the home's short left the hero for the ticker
+// («▶ Shorts», a monitor whose thumbnail is a LINK to YouTube: no player). The
+// hero short's own tests here (its link without JavaScript, its 320 px link and
+// own poster, its thumbnail never under 120x70, «Siguiente ›» hidden until
+// React runs, Enter putting the focus in it) now measure the ticker's monitor:
+// the same rules (YouTube's RMF, no dead button), the new place. UFC TV's stay.
+//
 // The hero short, UFC TV and the event's live broadcast show a poster (▶)
 // until the turn manager mounts their <iframe> (components/playback). Two
 // things fixed before shipping the shorts (BACKLOG, «Desplegar los shorts»):
@@ -63,7 +70,10 @@ test.beforeEach(async ({ page, baseURL }, testInfo) => {
   await fakeYouTubeEmbeds(page);
 });
 
-const hero = (page: Page) => page.locator('[data-turn="hero"]');
+// The hero (the section with the h1): no player may live in it any more.
+const hero = (page: Page) => page.locator("section:has(h1)").first();
+const shortsButton = (page: Page) => page.locator(".ticker__sh").first();
+const monitor = (page: Page) => page.getByRole("dialog", { name: "Shorts del canal oficial de la UFC" });
 const tv = (page: Page) => page.locator("section[data-ufc-tv] [data-turn]");
 // The poster is the only thing the server renders inside the turn's box.
 const posterOf = (slot: Locator) => slot.locator(":scope > a");
@@ -71,7 +81,7 @@ const posterOf = (slot: Locator) => slot.locator(":scope > a");
 async function openHome(page: Page, width = 1280, height = 800) {
   await page.setViewportSize({ width, height });
   await page.goto("/");
-  await expect(hero(page)).toBeVisible();
+  await expect(shortsButton(page)).toBeVisible();
 }
 
 async function focusByKeyboard(page: Page, target: Locator) {
@@ -114,17 +124,13 @@ test.describe("sin JavaScript", () => {
     });
   }
 
-  test("el póster del short del hero es un enlace a YouTube, en otra pestaña (hoy tapado por el esqueleto)", async ({
-    page,
-  }) => {
+  // ANTES: el póster del short del hero era un enlace a YouTube en otra pestaña.
+  // AHORA el hero no tiene short: sin JavaScript no hay en él ni póster ni iframe.
+  test("en el hero no hay ningún reproductor ni póster de short, tampoco sin JavaScript", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/");
-
-    const poster = posterOf(hero(page));
-    await expect(poster).toHaveAttribute("href", FIRST_SHORT_URL);
-    await expectNewTabLink(poster);
+    await expect(hero(page).locator('[data-turn], iframe, [data-testid="hero-short"]')).toHaveCount(0);
     await expect(page.locator("iframe")).toHaveCount(0);
-    await noteIfSeen(poster, "del hero");
   });
 
   test("el póster de UFC TV es un enlace a YouTube, en otra pestaña (hoy tapado por el esqueleto)", async ({
@@ -202,19 +208,18 @@ test("con JavaScript, el clic monta el reproductor aquí, del primer vídeo del 
   expect(opened, "the click opened YouTube as well as playing here").toBe(false);
 });
 
-test("a 320 px el póster del short es un enlace que abre YouTube, también con la fuente del titular sin llegar", async ({
+// ── The Shorts' thumbnail: never under 120x70, a link to YouTube ─────────
+//
+// YouTube's RMF: «Any YouTube thumbnail that initiates a playback must be at
+// least 120 pixels wide and 70 pixels tall». ANTES se medía la miniatura del
+// hero (y bajo 340 px, nuestro póster con «Ver en YouTube»). AHORA la miniatura
+// es la del monitor de la cinta, entera (no se recorta), y abre el short en
+// YouTube en otra pestaña, a cualquier ancho.
+
+test("la miniatura de los Shorts mide al menos 120x70 de 320 a 1280 px y abre el short en YouTube", async ({
   page,
   context,
 }) => {
-  // Under 340 px of screen the hero's box is ~120 px wide: no legal inline
-  // player (200x200), so its poster only opens the short on YouTube. It used
-  // to ask the turn manager first, which answered "not-ready" during the
-  // hero's intro (or "blocked", with the menu open) BEFORE it looked at the
-  // size: the tap did nothing. Here the headline's font never arrives (a slow
-  // network), which is what held the hero back for longest.
-  await page.route(/\/_next\/static\/media\/[^/]+\.woff2$/, () => {
-    // Never answered: document.fonts stays "loading".
-  });
   await context.route("https://www.youtube.com/**", (route) =>
     route.fulfill({
       status: 200,
@@ -222,133 +227,45 @@ test("a 320 px el póster del short es un enlace que abre YouTube, también con 
       body: "<!doctype html><title>YouTube (e2e stub)</title>",
     }),
   );
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.setViewportSize({ width: 320, height: 700 });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
-
-  // Hydrated and measured: only then does the label say where it goes.
-  const poster = hero(page).getByRole("link", { name: /^Ver en YouTube\. Short de la UFC: / });
-  await expect(poster).toBeVisible();
-  expect(await page.evaluate(() => document.fonts.status), "the headline's font arrived").toBe("loading");
-  const href = await poster.getAttribute("href");
-  expect(href).toMatch(/^https:\/\/www\.youtube\.com\/shorts\/[\w-]+$/);
-
-  const [tab] = await Promise.all([
-    context.waitForEvent("page", { timeout: 5_000 }),
-    poster.click(),
-  ]);
-  await expect(tab).toHaveURL(href!);
-  // Nothing mounts here: there is no legal player at this size. And under
-  // 200x200 there is no «Siguiente ›» either (only the link).
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "poster");
-  await expect(hero(page).locator("iframe")).toHaveCount(0);
-  await expect(page.locator('button[aria-label="Siguiente short"]')).toBeHidden();
+  const sizes: string[] = [];
+  for (const width of [320, 360, 390, 768, 1024, 1280]) {
+    await openHome(page, width, 800);
+    await shortsButton(page).click();
+    const enlace = monitor(page).getByRole("link", { name: /^Ver en YouTube: / });
+    await expect(enlace, `${width} px: no monitor`).toBeVisible();
+    await expect(enlace).toHaveAttribute("href", FIRST_SHORT_URL);
+    const box = await enlace.locator("img").boundingBox();
+    expect(box, `${width} px: no thumbnail box`).not.toBeNull();
+    sizes.push(`${width}:${Math.round(box!.width)}x${Math.round(box!.height)}`);
+    expect(box!.width, `${width} px: ${box!.width} wide`).toBeGreaterThanOrEqual(120);
+    expect(box!.height, `${width} px: ${box!.height} high`).toBeGreaterThanOrEqual(70);
+  }
+  test.info().annotations.push({ type: "info", description: `miniatura: ${sizes.join(" · ")}` });
+  const enlace = monitor(page).getByRole("link", { name: /^Ver en YouTube: / });
+  await expect(enlace).toHaveAttribute("target", "_blank");
+  const [tab] = await Promise.all([context.waitForEvent("page", { timeout: 20_000 }), enlace.click()]);
+  await expect(tab).toHaveURL(FIRST_SHORT_URL);
+  await expect(page.locator("iframe")).toHaveCount(0);
 });
 
-// ── The hero's thumbnail: never under 120x70 ────────────────────────────
-//
-// YouTube's RMF: «Any YouTube thumbnail that initiates a playback must be at
-// least 120 pixels wide and 70 pixels tall». Under 340 px of screen the hero's
-// box is ~120 px wide and the official thumbnail measured 99x74 (and under 70
-// px high while the headline's font loaded). There the poster shows OUR poster
-// (no YouTube image) with «Ver en YouTube», and the link is the same. CSS does
-// it before React runs; React, once it has measured the box (tooSmall).
-
-// The official thumbnail is the poster's only 480x360 <img>.
-const heroThumbnail = (page: Page) => hero(page).locator('a img[width="480"]');
-const heroOwnPoster = (page: Page) => hero(page).locator("a [data-own-poster]");
-
-test("a 320 px el póster del short no enseña la miniatura de YouTube sino la nuestra, con «Ver en YouTube»", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 320, height: 700 });
-  await page.goto("/");
-  const poster = hero(page).getByRole("link", { name: /^Ver en YouTube\. Short de la UFC: / });
-  await expect(poster).toBeVisible();
-  await expect(poster).toHaveAttribute("href", /^https:\/\/www\.youtube\.com\/shorts\/[\w-]+$/);
-  await expect(heroThumbnail(page)).toHaveCount(0);
-  await expect(heroOwnPoster(page)).toBeVisible();
-  await expect(poster).toContainText("Ver en YouTube");
-});
-
-// 339 px too: the column only widens from 340 (min-[340px]), so the CSS that
-// hides the thumbnail has to cover everything under 340, not under 339.
-for (const width of [320, 339]) {
-  test(`a ${width} px, sin los bundles (antes de hidratar), la miniatura tampoco se ve: la oculta el CSS`, async ({
-    page,
-  }) => {
-    await page.route(/\/_next\/static\/chunks\/.+\.js(\?.*)?$/, (route) => route.abort());
-    await page.setViewportSize({ width, height: 700 });
-    await page.goto("/");
-    const poster = posterOf(hero(page));
-    await expect(poster).toBeVisible();
-    await expect(heroThumbnail(page)).toBeHidden();
-    await expect(heroOwnPoster(page)).toBeVisible();
-    await expect(poster).toContainText("Ver en YouTube");
-  });
-}
-
-for (const fontArrives of [true, false]) {
-  test(`de 340 px en adelante la miniatura del short mide al menos 120x70${fontArrives ? "" : ", también con la fuente del titular sin llegar"}`, async ({
-    page,
-  }) => {
-    if (!fontArrives) {
-      await page.route(/\/_next\/static\/media\/[^/]+\.woff2$/, () => {
-        // Never answered: document.fonts stays "loading".
-      });
-    }
-    const sizes: string[] = [];
-    for (const width of [340, 360, 390, 768, 1024, 1280]) {
-      await page.setViewportSize({ width, height: 800 });
-      await page.goto("/", { waitUntil: fontArrives ? "load" : "domcontentloaded" });
-      const thumb = heroThumbnail(page);
-      await expect(thumb, `${width} px: no thumbnail`).toBeVisible();
-      await expect(heroOwnPoster(page), `${width} px: our poster shows`).toBeHidden();
-      // Measured before and after React runs (the poster may change then).
-      for (const moment of ["antes", "después"]) {
-        if (moment === "después") {
-          await expect(hero(page).getByRole("button", { name: /^Toca para (ver|reproducir)\. / })).toBeVisible();
-        }
-        const box = await thumb.boundingBox();
-        expect(box, `${width} px: no box`).not.toBeNull();
-        sizes.push(`${width}:${moment}:${Math.round(box!.width)}x${Math.round(box!.height)}`);
-        expect(box!.width, `${width} px (${moment}): ${box!.width} wide`).toBeGreaterThanOrEqual(120);
-        expect(box!.height, `${width} px (${moment}): ${box!.height} high`).toBeGreaterThanOrEqual(70);
-      }
-      if (!fontArrives) {
-        expect(await page.evaluate(() => document.fonts.status), "the headline's font arrived").toBe("loading");
-      }
-    }
-    test.info().annotations.push({ type: "info", description: `miniatura: ${sizes.join(" · ")}` });
-  });
-}
-
-// «Siguiente ›» is a plain button that only React understands: without the
-// app's bundles it would be a dead button next to a poster that works. Until
-// React runs it is not shown (visibility: hidden: its room is kept, and it is
-// out of the tab order and of screen readers).
-test("con JavaScript pero sin los bundles, «Siguiente ›» no se enseña: sería un botón muerto", async ({
-  page,
-}) => {
+// «▶ Shorts» is a plain button that only React understands: without the
+// app's bundles it would be a dead button. ANTES lo era «Siguiente ›» del hero;
+// AHORA, el botón de la cinta: hasta que React corre no se enseña (visibility:
+// hidden, guarda su sitio y sale del orden del tabulador).
+test("con JavaScript pero sin los bundles, «▶ Shorts» no se enseña: sería un botón muerto", async ({ page }) => {
   await page.route(/\/_next\/static\/chunks\/.+\.js(\?.*)?$/, (route) => route.abort());
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
-  // The content is in place (the streaming's inline scripts), React is not.
-  const poster = hero(page).getByRole("link", { name: /^Toca para ver\. Short de la UFC: / });
-  await expect(poster).toBeVisible();
-  const next = page.locator('button[aria-label="Siguiente short"]');
-  await expect(next).toHaveCount(1);
-  await expect(next).toBeHidden();
-  // The attribution under the frame is a real link: that one is shown.
-  const column = page.getByTestId("hero-short").locator("..");
-  await expect(column.getByRole("link", { name: "YouTube", exact: true })).toBeVisible();
+  await expect(page.locator("h1")).toBeVisible();
+  const boton = page.locator(".ticker__sh");
+  await expect(boton).toHaveCount(1);
+  await expect(boton).toBeHidden();
 });
 
-test("con JavaScript, «Siguiente ›» se enseña en cuanto React corre", async ({ page }) => {
+test("con JavaScript, «▶ Shorts» se enseña en cuanto React corre", async ({ page }) => {
   await openHome(page);
-  // Hydrated: the poster turned button.
-  await expect(hero(page).getByRole("button", { name: /^Toca para ver\. / })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Siguiente short" })).toBeVisible();
+  await expect(shortsButton(page)).toBeVisible();
+  await expect(shortsButton(page)).toHaveAccessibleName(/Shorts/);
 });
 
 // ── (5) The keyboard focus ────────────────────────────────────────────────
@@ -378,19 +295,6 @@ for (const key of ["Enter", "Space"] as const) {
     expect(opened, `${key} opened YouTube as well as playing here`).toBe(false);
   });
 }
-
-test("Enter en el póster del short del hero: el foco entra en el short que monta", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await openHome(page);
-  const slot = hero(page);
-  // No wait for the headline's font or the intro: a start never waits.
-  const poster = slot.getByRole("button", { name: /^Toca para reproducir\. Short de la UFC: / });
-
-  await focusByKeyboard(page, poster);
-  await page.keyboard.press("Enter");
-  await expect(slot).toHaveAttribute("data-turn-state", "playing-user");
-  await expect.poll(() => focusIsOnPlayer(slot), { message: "the focus is not on the short" }).toBe(true);
-});
 
 test("con el ratón el foco no se mueve al reproductor", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -448,10 +352,11 @@ test("con el foco del teclado en el póster de UFC TV, no arranca solo; al salir
 test("un montaje automático nunca se lleva el foco", async ({ page }) => {
   await openHome(page);
   await needsUfcTvLoop(page);
-  // Nothing plays at the top (the hero short waits for a tap); UFC TV waits
-  // below the fold. The focus sits on «Siguiente ›», which is only focused.
-  await expect(hero(page)).toHaveAttribute("data-turn-state", "poster");
-  const next = page.getByRole("button", { name: "Siguiente short" });
+  // Nothing plays at the top (the hero has no player); UFC TV waits below the
+  // fold. The focus sits on the ticker's «▶ Shorts» (s22, tanda 5: before, on
+  // the hero's «Siguiente ›»), which is only focused.
+  await expect(hero(page).locator("iframe")).toHaveCount(0);
+  const next = shortsButton(page);
   await next.focus();
 
   // A scroll (not the keyboard) brings UFC TV in: an automatic mount.

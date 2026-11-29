@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
+import { Titular } from "@/components/broadcast/titular";
 import { EventBoutRow } from "@/components/event-bout-row";
 import { SectionHeading } from "@/components/section-heading";
 import { Button } from "@/components/ui/button";
+import { mainBoutOf, mainResultHeadline } from "@/lib/event-card";
 import { formatRelativeDate } from "@/lib/format";
 import type { LastEventResults } from "@/lib/types";
 
@@ -22,6 +24,11 @@ export function LastEventSection({ event }: { event: LastEventResults }) {
   ]
     .filter(Boolean)
     .join(" · ");
+  // s22, tanda 5: the headline written from the main event's result, as in
+  // /eventos/[id] («Stirling tumba a Prochazka a 2 segundos del final…»),
+  // with «entonación» B (the key figure in red). Only a KNOWN main event.
+  const main = mainBoutOf(event.bouts);
+  const headline = main ? mainResultHeadline(main) : null;
 
   return (
     <section className="mx-auto max-w-7xl space-y-7 px-4 pt-12 sm:px-6 lg:px-8">
@@ -34,6 +41,14 @@ export function LastEventSection({ event }: { event: LastEventResults }) {
             : "Resultados de la cartelera estelar."
         }
       />
+
+      {headline ? (
+        <Titular secondary lede={headline.lede || undefined} className="home-res-titular">
+          {headline.pre}
+          {headline.figure ? <b>{headline.figure}</b> : null}
+          {headline.post}
+        </Titular>
+      ) : null}
 
       <div className="overflow-hidden rounded-lg border border-border bg-card">
         {event.bouts.map((bout) => (

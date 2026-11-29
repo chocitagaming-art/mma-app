@@ -44,6 +44,8 @@ type FighterFullBodyProps = {
   // the first screen (the next bout on the fighter page); the headshot fallback
   // is a next/image, lazy already unless it has priority.
   loading?: "lazy" | "eager";
+  /** «high» for the photo that is the first screen's LCP (the home hero). */
+  fetchPriority?: "high" | "low" | "auto";
   className?: string;
 };
 
@@ -67,6 +69,7 @@ export function FighterFullBody({
   preference = "full-first",
   variant = "embed",
   loading,
+  fetchPriority,
   className,
 }: FighterFullBodyProps) {
   const [imageFailed, setImageFailed] = useState(false);
@@ -250,6 +253,7 @@ export function FighterFullBody({
           src={photoUrl}
           alt={altText}
           loading={loading}
+          fetchPriority={fetchPriority}
           data-testid="face-off-photo"
           data-photo-corner={corner}
           className={cn(

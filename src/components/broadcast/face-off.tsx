@@ -19,7 +19,7 @@ import type { TapeRow } from "@/lib/tale-tape";
 // "fight" (pelea), "matchup" (enfrentamiento), "ficha" and "event" (the main
 // event of an upcoming card, /eventos/[id]).
 
-export type FaceOffVariant = "ficha" | "pelea" | "enfrentamiento" | "evento";
+export type FaceOffVariant = "ficha" | "pelea" | "enfrentamiento" | "evento" | "portada";
 
 export type FaceOffFighter = {
   id: number | null;
@@ -45,6 +45,8 @@ const DATA_FACE_OFF: Record<FaceOffVariant, string> = {
   pelea: "fight",
   enfrentamiento: "matchup",
   evento: "event",
+  // The home hero (tanda 5): the name careo-fotos.spec.ts already measured for up-next-hero.tsx.
+  portada: "home-hero",
 };
 
 function lastName(name: string): string {
@@ -58,12 +60,14 @@ function Corner({
   outcome,
   preference,
   loading,
+  fetchPriority,
 }: {
   corner: "red" | "blue";
   fighter: FaceOffFighter;
   outcome: "win" | "lose" | null;
   preference: BodyPhotoPreference;
   loading?: "lazy" | "eager";
+  fetchPriority?: "high" | "auto";
 }) {
   const isRed = corner === "red";
   // Only a real record links (an upcoming bout can have a TBD rival).
@@ -83,6 +87,7 @@ function Corner({
       corner={corner}
       preference={preference}
       loading={loading}
+      fetchPriority={fetchPriority}
       // Fixed height per breakpoint (§20): CLS 0 and the two heads level.
       className={[
         "cara__ph",
@@ -109,7 +114,12 @@ function Corner({
       <div className={["l3", isRed ? "l3--r" : "l3--b", outcome === "lose" ? "l3--lose" : null].filter(Boolean).join(" ")}>
         <span className={isRed ? "plate plate--tally" : "plate plate--blue"}>
           Esquina {isRed ? "roja" : "azul"}
-          {fighter.rank ? <span className="l3__rk"> · {fighter.rank}</span> : null}
+          {fighter.rank ? (
+            <span className="l3__rk" data-testid="face-off-rank">
+              {" "}
+              · {fighter.rank}
+            </span>
+          ) : null}
         </span>
         {outcome === "win" ? (
           <span className="plate plate--win">
@@ -119,10 +129,19 @@ function Corner({
             Gana {lastName(fighter.name)}
           </span>
         ) : null}
-        <p className="l3__name">{href ? <Link href={href}>{fighter.name}</Link> : fighter.name}</p>
+        <p className="l3__name">
+          {href ? (
+            <Link href={href} data-testid="face-off-name">
+              {fighter.name}
+            </Link>
+          ) : (
+            <span data-testid="face-off-name">{fighter.name}</span>
+          )}
+        </p>
         <p className="l3__sub">
           <span className="l3__nk">
-            {nick}
+            {/* data-testid: e2e/careo-fotos.spec.ts writes long real nicknames here. */}
+            <span data-testid="face-off-nickname">{nick}</span>
             {country ?? "País desconocido"} ·{" "}
           </span>
           <b>{fighter.record}</b>
@@ -177,6 +196,7 @@ export function FaceOff({
   id,
   labelledBy,
   loading,
+  fetchPriority,
 }: {
   variant: FaceOffVariant;
   red: FaceOffFighter;
@@ -194,11 +214,20 @@ export function FaceOff({
   labelledBy?: string;
   /** «lazy» when the face-off sits below the first screen (the fighter page). */
   loading?: "lazy" | "eager";
+  /** «high» when the photos are the first screen's LCP (the home hero). */
+  fetchPriority?: "high" | "auto";
 }) {
   const outcome = (corner: "red" | "blue") => (winner == null ? null : winner === corner ? "win" : "lose");
   return (
     <section
-      className={variant === "pelea" && winner != null ? "cara cara--res air" : "cara air"}
+      className={
+        variant === "pelea" && winner != null
+          ? "cara cara--res air"
+          : variant === "portada"
+            ? // `dark`: the shadcn tokens of the search box inside go dark too, also with the light theme.
+              "cara cara--portada air dark"
+            : "cara air"
+      }
       data-face-off={DATA_FACE_OFF[variant]}
       id={id}
       aria-labelledby={labelledBy}
@@ -207,12 +236,26 @@ export function FaceOff({
       <div className="cara__velo" aria-hidden="true"></div>
       <div className="wrap cara__head">{head}</div>
       <div className="wrap cara__grid cara__grid--io">
-        <Corner corner="red" fighter={red} outcome={outcome("red")} preference={preference} loading={loading} />
+        <Corner
+          corner="red"
+          fighter={red}
+          outcome={outcome("red")}
+          preference={preference}
+          loading={loading}
+          fetchPriority={fetchPriority}
+        />
         <div className="cara__mid">
           <VsGlove size={58} className="vs" />
           <div className="panel">{panel}</div>
         </div>
-        <Corner corner="blue" fighter={blue} outcome={outcome("blue")} preference={preference} loading={loading} />
+        <Corner
+          corner="blue"
+          fighter={blue}
+          outcome={outcome("blue")}
+          preference={preference}
+          loading={loading}
+          fetchPriority={fetchPriority}
+        />
       </div>
       <div className="cara__base">
         <div className="wrap cara__foot">

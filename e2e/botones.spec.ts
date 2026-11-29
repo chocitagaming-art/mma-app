@@ -153,7 +153,10 @@ test("portada: los CTA de la home en Saira, mayúsculas y con su flecha centrada
     { nombre: "Próximas carteleras", target: feed.getByRole("link", { name: /Próximas carteleras/ }), flecha: true, minSize: 16 },
     { nombre: "Ver clasificación", target: page.getByRole("link", { name: /Ver clasificación/, includeHidden: true }), flecha: true, minSize: 16 },
     { nombre: "Explorar plantilla", target: page.getByRole("button", { name: "Explorar plantilla" }), flecha: false, minSize: 16 },
-    { nombre: "Predecir una pelea", target: page.getByRole("link", { name: "Predecir una pelea" }), flecha: false, minSize: 16 },
+    // s22, tanda 5: el botón rojo del hero dice a quién predice («Predecir
+    // Adesanya vs Magomedov»; sin cartelera, «Predecir una pelea») y lleva su
+    // flecha, como todo botón del sistema. Antes: «Predecir una pelea», sin flecha.
+    { nombre: "Predecir (hero)", target: page.locator("[data-hero-predict]"), flecha: true, minSize: 16 },
   ];
   const resultados = page.getByRole("link", { name: /Ver resultados completos/ });
   if ((await resultados.count()) > 0) {
@@ -161,11 +164,11 @@ test("portada: los CTA de la home en Saira, mayúsculas y con su flecha centrada
   } else {
     testInfo.annotations.push({ type: "info", description: "sin último evento en la base: «Ver resultados completos» no sale" });
   }
-  // «Ver cartelera» va a 15: comparte fila con «Ver en directo (hoy)» en día
-  // de velada (ver «la fila de la cartelera», abajo).
-  const cartelera = page.getByRole("link", { name: /Ver cartelera/ });
+  // s22, tanda 5: «Ver cartelera» de la tarjeta vieja es ahora «Ver la cartelera
+  // del sábado», al lado del rojo del hero (enmienda T5).
+  const cartelera = page.getByRole("link", { name: /^Ver la cartelera del / });
   if ((await cartelera.count()) > 0) {
-    ctas.push({ nombre: "Ver cartelera", target: cartelera.first(), flecha: true, minSize: 15 });
+    ctas.push({ nombre: "Ver la cartelera del …", target: cartelera.first(), flecha: true, minSize: 15 });
   }
 
   for (const ancho of anchosDe(testInfo.project.name)) {
@@ -354,43 +357,39 @@ test.describe("lo que un botón más ancho le quita al vecino", () => {
     }
   });
 
-  test("portada: en día de velada, «Ver en directo» y «Ver cartelera» caben en una fila donde ya cabían", async ({
+  // s22, tanda 5. ANTES: en día de velada «Ver en directo» (rojo) se ponía al
+  // lado de «Ver cartelera» y se medía que cupieran en una fila a 390 y 414.
+  // AHORA el hero tiene UN botón rojo («Predecir …»): «Ver en directo» va en
+  // línea, y en el móvil cada botón ocupa su fila. Se mide que sale, que no es
+  // rojo, que sigue habiendo un solo rojo, la voz y que nada desborda.
+  test("portada: en día de velada, «Ver en directo» sale en línea, sin un segundo botón rojo y sin desbordar", async ({
     page,
   }) => {
-    // El CTA de directo solo sale con la velada a menos de 24 h: se le da la
-    // fase con /api/live/now. Donde ya no cabían en producción (360 px, y 390
-    // con «(mañana)») se apilan como antes, sin desbordar.
     let directo = { phase: "pre", live: false, daysUntil: 0 as number | null };
     await page.route("**/api/live/now", (route) =>
       route.fulfill({ status: 200, json: { ...directo, eventId: null, eventName: null } }),
     );
     await abrir(page, "/");
-    const cartelera = page.getByRole("link", { name: /Ver cartelera/ });
-    test.skip((await cartelera.count()) === 0, "no hay próximo evento en la base");
-
     const casos = [
-      { fase: { phase: "pre", live: false, daysUntil: 0 }, etiqueta: "Ver en directo (hoy)", anchos: [390, 414] },
-      { fase: { phase: "pre", live: false, daysUntil: 1 }, etiqueta: "Ver en directo (mañana)", anchos: [414] },
-      { fase: { phase: "live", live: true, daysUntil: 0 }, etiqueta: "Ver en directo", anchos: [360, 390, 414] },
+      { fase: { phase: "pre", live: false, daysUntil: 0 }, etiqueta: "Ver en directo (hoy)" },
+      { fase: { phase: "pre", live: false, daysUntil: 1 }, etiqueta: "Ver en directo (mañana)" },
+      { fase: { phase: "live", live: true, daysUntil: 0 }, etiqueta: "Ver en directo" },
     ];
+    const hero = page.locator("section:has(h1)").first();
     for (const caso of casos) {
       directo = caso.fase;
-      // sessionStorage guarda la fase anterior: se borra para no leerla.
       await page.evaluate(() => sessionStorage.removeItem("mma-live-now"));
       await abrir(page, "/");
-      const enDirecto = page.getByRole("link", { name: caso.etiqueta, exact: true });
+      const enDirecto = hero.getByRole("link", { name: caso.etiqueta, exact: true });
       await expect(enDirecto, `el CTA «${caso.etiqueta}»`).toBeVisible();
-      for (const ancho of caso.anchos) {
+      await expect(enDirecto).toHaveClass(/btn--line/);
+      await expect(hero.locator(".btn--go"), "botones rojos en el hero").toHaveCount(1);
+      for (const ancho of [360, 390, 414, 1280]) {
         await page.setViewportSize({ width: ancho, height: 900 });
-        const a = (await enDirecto.boundingBox())!;
-        const b = (await cartelera.first().boundingBox())!;
-        expect(
-          Math.abs(a.y - b.y),
-          `a ${ancho} px «${caso.etiqueta}» (${a.width.toFixed(1)} px) y «Ver cartelera» (${b.width.toFixed(1)} px) ya no caben en una fila`,
-        ).toBeLessThanOrEqual(4);
         await expectVozUfc(enDirecto, `${caso.etiqueta} a ${ancho} px`);
         await expectNoHorizontalOverflow(page, `portada con el CTA de directo a ${ancho} px`);
       }
     }
   });
+
 });
