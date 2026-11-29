@@ -166,7 +166,10 @@ describe("HomeHero", () => {
   // inside the link to /ufc-hoy.
   it("panel-fecha: «Sáb 5 dic · 16:00» inside the link and the short venue", () => {
     const html = render({ event: event(), fight: fight(), coMain: null });
-    expect(html).toMatch(/<a class="hh__when" href="\/ufc-hoy"><span class="sr">Horarios en España: <\/span><b>Sáb 5 dic<\/b> · 16:00<\/a>/);
+    // The space before «·» is a NO-BREAK one: the link is a flex box (32 px
+    // target) and flex drops a leading ordinary space of its text run, which
+    // read «SÁB 5 DIC· 16:00» (Chromium and WebKit, 390 and 1440).
+    expect(html).toMatch(/<a class="hh__when" href="\/ufc-hoy"><span class="sr">Horarios en España: <\/span><b>Sáb 5 dic<\/b> · 16:00<\/a>/);
     expect(html).toContain(" · The Venue, Riad");
     expect(html).not.toContain("Saudi Arabia");
   });

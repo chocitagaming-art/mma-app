@@ -109,7 +109,8 @@ function NextPanel({ event, fight }: { event: NextEventHero; fight: FightDetail 
             <Link className="hh__when" href="/ufc-hoy">
               <span className="sr">Horarios en España: </span>
               <b>{when?.day ?? formatDate(event.eventDate)}</b>
-              {when?.time ? ` · ${when.time}` : null}
+              {/*  : the link is a flex box and flex drops a leading ordinary space */}
+              {when?.time ? ` · ${when.time}` : null}
             </Link>
             {series ? <span className="hide-s"> · {series}</span> : null}
             {/* 1.13: the venue, short («The Venue, Riad»). The broadcast channel left for good (i9, 29-nov). */}
@@ -214,6 +215,9 @@ export function HomeHero({
 }) {
   const main = event?.mainEvent ?? null;
   const predict = predictLink(main);
+  // Known limit, accepted: the page is ISR (revalidate 1800), so on entering or
+  // leaving the 24 h window this can run up to 30 min late: an empty 48 px row,
+  // or a small shift when the button arrives. Only around that edge.
   const liveReserve = event != null && resolveLivePhase(event, now) !== "none";
   const top = <Top predict={predict} event={event} liveReserve={liveReserve} />;
 
