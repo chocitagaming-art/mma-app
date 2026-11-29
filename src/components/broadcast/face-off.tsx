@@ -142,7 +142,8 @@ function Corner({
           <span className="l3__nk">
             {/* data-testid: e2e/careo-fotos.spec.ts writes long real nicknames here. */}
             <span data-testid="face-off-nickname">{nick}</span>
-            {country ?? "País desconocido"} ·{" "}
+            {/* A corner still to be named has no country to say. */}
+            {href ? `${country ?? "País desconocido"} · ` : null}
           </span>
           <b>{fighter.record}</b>
           {fighter.recordNote ? <small>{fighter.recordNote}</small> : null}
@@ -259,10 +260,13 @@ export function FaceOff({
       </div>
       <div className="cara__base">
         <div className="wrap cara__foot">
-          <TaleTape
-            rows={tape}
-            label={`Cara a cara: ${red.name} a la izquierda (cuadro rojo), ${blue.name} a la derecha (cuadro azul)`}
-          />
+          {/* No rows (the home hero against a corner still to be named): no tape. */}
+          {tape.length > 0 ? (
+            <TaleTape
+              rows={tape}
+              label={`Cara a cara: ${red.name} a la izquierda (cuadro rojo), ${blue.name} a la derecha (cuadro azul)`}
+            />
+          ) : null}
           {actions ? <div className="cara__acts">{actions}</div> : null}
           {after}
         </div>

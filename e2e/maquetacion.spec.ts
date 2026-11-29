@@ -178,6 +178,42 @@ for (const [width, height] of [
   });
 }
 
+// s22, tanda 5 (revisión del 29-nov): la maqueta v2 pone los dos nombres y la
+// cuenta atrás DENTRO de la primera pantalla. Medido antes del arreglo: la placa
+// del nombre acababa en y=918 a 1440×900 y en y=909 a 1366×768, y la cuenta
+// atrás quedaba cortada a 1366×768 (746-800): el --stage suponía 106 px de
+// cabecera y la real mide 158, y la columna del centro estiraba la rejilla.
+for (const [width, height] of [
+  [1440, 900],
+  [1366, 768],
+] as const) {
+  test(`portada ${width}×${height}: los nombres de las dos esquinas y la cuenta atrás caben en la primera pantalla`, async ({
+    page,
+  }) => {
+    const m = await medirHero(page, width, height);
+    if (sinCaraACara(m)) return;
+    const cajas = await page.evaluate(() => {
+      const caja = (el: Element | null) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { top: r.top + window.scrollY, bottom: r.bottom + window.scrollY };
+      };
+      const careo = document.querySelector('[data-face-off="home-hero"]') as HTMLElement;
+      return {
+        nombres: [...careo.querySelectorAll(".l3__name")].map(caja),
+        reloj: caja(careo.querySelector('[role="timer"]')),
+      };
+    });
+    expect(cajas.nombres, "no hay dos nombres en el cara a cara").toHaveLength(2);
+    for (const nombre of cajas.nombres) {
+      expect(nombre!.bottom, "el nombre de una esquina cae fuera de la primera pantalla").toBeLessThanOrEqual(height);
+    }
+    if (cajas.reloj) {
+      expect(cajas.reloj.bottom, "la cuenta atrás queda cortada por el pliegue").toBeLessThanOrEqual(height);
+    }
+  });
+}
+
 type FotoMedida = { marco: Caja & { height: number }; columna: Caja; escenario: Caja & { height: number } };
 
 /**

@@ -109,6 +109,41 @@ describe("HomeHero", () => {
     expect(html).not.toContain("PRÓXIMO EVENTO");
   });
 
+  // BEFORE the corners took the standing photo (ufc.com's whole figure, 185×649):
+  // small figures with room to spare on desktop, and a blurry crop at the waist.
+  // NOW the maquette's portrait (final/v2/portada.html §1): ufc.com's
+  // athlete_bio_full_body cut, head to waist at 460×700, when there is one.
+  it("retrato-v2: the corners take the bio portrait (head to waist) over the standing figure", () => {
+    const bio = "https://www.ufc.com/images/styles/athlete_bio_full_body/s3/2026-03/ADESANYA_ISRAEL_L_03-28.png";
+    const standing = "https://www.ufc.com/images/styles/event_fight_card_upper_body_of_standing_athlete/s3/2026-03/ADESANYA_ISRAEL_L_03-28.png";
+    const html = render({
+      event: event(),
+      fight: fight({ red: { ...competitor(1, "Israel Adesanya"), fullBodyUrl: bio, standingBodyUrl: standing, standingBodyUrlL: standing } }),
+      coMain: null,
+    });
+    expect(html).toContain(`src="${bio}"`);
+    expect(html).not.toContain(`src="${standing}"`);
+    expect(html).toContain('data-photo-kind="bio"');
+    // without a bio cut, the standing figure as before
+    const onlyStanding = render({
+      event: event(),
+      fight: fight({ red: { ...competitor(1, "Israel Adesanya"), fullBodyUrl: null, standingBodyUrlL: standing } }),
+      coMain: null,
+    });
+    expect(onlyStanding).toContain(`src="${standing}"`);
+  });
+
+  // lcp-portada: the LCP is the arena, a CSS background the browser finds late.
+  // BEFORE nothing preloaded it and the «high» went to the two fighters' photos.
+  it("lcp-portada: the arena preloaded with high priority, per width; the photos eager but not «high»", () => {
+    for (const html of [render({ event: event(), fight: fight(), coMain: null }), render({ event: null, fight: null, coMain: null })]) {
+      expect(html).toMatch(/<link rel="preload" as="image" href="\/hero\/arena-movil\.v1\.webp" media="\(max-width: 640px\)" fetchPriority="high"\/>/);
+      expect(html).toMatch(/<link rel="preload" as="image" href="\/hero\/arena\.v1\.webp" media="\(min-width: 641px\)" fetchPriority="high"\/>/);
+    }
+    const html = render({ event: event(), fight: fight(), coMain: null });
+    expect(html).not.toMatch(/<img[^>]*fetchPriority="high"[^>]*data-testid="face-off-photo"/);
+  });
+
   it("hero-oscuro: on air and .dark whatever the theme, over the arena (.cara--portada)", () => {
     const html = render({ event: event(), fight: fight(), coMain: null });
     expect(html).toMatch(/<section class="cara cara--portada air dark"/);
@@ -125,6 +160,27 @@ describe("HomeHero", () => {
     expect(html).toContain("Favorito de las casas");
   });
 
+  // BEFORE: «5 dic 2026 · UFC Fight Night · The Venue, Riyadh, Saudi Arabia»,
+  // two lines at 1024 and 1440, and the link carried only the date. NOW the
+  // maquette's «Sáb 5 dic · … · The Venue, Riad», with the first segment's time
+  // inside the link to /ufc-hoy.
+  it("panel-fecha: «Sáb 5 dic · 16:00» inside the link and the short venue", () => {
+    const html = render({ event: event(), fight: fight(), coMain: null });
+    expect(html).toMatch(/<a class="hh__when" href="\/ufc-hoy"><span class="sr">Horarios en España: <\/span><b>Sáb 5 dic<\/b> · 16:00<\/a>/);
+    expect(html).toContain(" · The Venue, Riad");
+    expect(html).not.toContain("Saudi Arabia");
+  });
+
+  // «Ver en directo» comes after mounting (/api/live/now). Within 24 h of the
+  // card, or during it, its row is kept from the server: it no longer pushes
+  // the corners and the panel down when it arrives (CLS).
+  it("directo-sin-salto: the live button's row is reserved only near the card", () => {
+    const near = render({ event: event(), fight: fight(), coMain: null, now: new Date("2026-12-05T10:00:00Z") });
+    expect(near).toMatch(/<div class="hh__live" data-reserve="true">/);
+    const far = render({ event: event(), fight: fight(), coMain: null, now: new Date("2026-11-29T10:00:00Z") });
+    expect(far).toMatch(/<div class="hh__live" data-reserve="false">/);
+  });
+
   it("cuenta-atras: without a real time, or without an event, no countdown", () => {
     const noTime = render({
       event: event({ startTime: null, prelimsTime: null, earlyPrelimsTime: null }),
@@ -139,14 +195,35 @@ describe("HomeHero", () => {
     expect(none).toMatch(/href="\/enfrentamiento"[^>]*>Predecir una pelea/);
   });
 
-  it("a rival still to be named: no face-off, «Predecir una pelea», the panel stays", () => {
+  // BEFORE: a rival still to be named dropped the face-off («home-hero-solo»)
+  // and with it the known fighter's corner. NOW the face-off stays, with the
+  // empty corner «Por confirmar» (as the fight page, 6.15) and no tape.
+  it("a rival still to be named: the face-off with an empty «Por confirmar» corner, «Predecir una pelea»", () => {
     const html = render({
       event: event({ mainEvent: { fightId: 77, weightClass: null, red: heroFighter(1, "Israel Adesanya", 9), blue: heroFighter(null, "TBD", null) } }),
       fight: fight({ blue: competitor(null, "TBD") }),
       coMain: null,
     });
-    expect(html).toContain('data-face-off="home-hero-solo"');
+    expect(html).toContain('data-face-off="home-hero"');
+    expect(count(html, /data-face-off-corner="/g)).toBe(2);
+    expect(html).toMatch(/href="\/fighters\/1"[^>]*>Israel Adesanya</);
+    expect(html).toMatch(/data-testid="face-off-name">Por confirmar</);
+    expect(html).not.toContain(">TBD<");
+    // the known corner keeps its line; the empty one says no country, and no market against «TBD»
+    expect(count(html, /País desconocido/g)).toBe(1);
+    expect(html).not.toContain("Favorito de las casas");
+    expect(html).not.toContain("ctape");
     expect(html).toContain("Predecir una pelea");
+    expect(html).toContain("Próxima velada");
+  });
+
+  it("both rivals still to be named: no face-off, the panel stays", () => {
+    const html = render({
+      event: event({ mainEvent: { fightId: 77, weightClass: null, red: heroFighter(null, "TBD", null), blue: heroFighter(null, "TBD", null) } }),
+      fight: fight({ red: competitor(null, "TBD"), blue: competitor(null, "TBD") }),
+      coMain: null,
+    });
+    expect(html).toContain('data-face-off="home-hero-solo"');
     expect(html).toContain("Próxima velada");
   });
 });
