@@ -76,7 +76,8 @@ const MAPA: Record<string, "large" | "default"> = {
   "app/eventos/[id]/page.tsx · section.bouts": "large",
   // Las canceladas de la ficha: plegadas, al 70 % y PEQUEÑAS a propósito.
   "app/eventos/[id]/page.tsx · event.cancelledBouts": "default",
-  // /ufc-hoy, la cartelera de la velada (30-oct).
+  // /ufc-hoy, la cartelera de la velada (30-oct), SOLO mientras la velada está
+  // en directo (s22, tanda 4): fuera del directo pinta EventCardRow, como la ficha.
   "app/ufc-hoy/page.tsx · seccion.bouts": "large",
   // /en-vivo, el marcador del directo (30-oct por la noche).
   "app/en-vivo/page.tsx · section.bouts": "large",

@@ -1,20 +1,37 @@
 import type { Metadata } from "next";
 import { unstable_cache } from "next/cache";
-import Link from "next/link";
+import type { CSSProperties } from "react";
 
+import { BroadcastLink } from "@/components/broadcast/broadcast-link";
+import { JaulaBand } from "@/components/broadcast/jaula-band";
+import { Rotulo } from "@/components/broadcast/rotulo";
+import { Titular } from "@/components/broadcast/titular";
 import { EventBoutRow } from "@/components/event-bout-row";
-import { EventWatchOptions } from "@/components/event-watch-options";
-import { buttonType } from "@/components/ui/button";
+import { EventCardRow } from "@/components/evento/card-row";
+import { FighterHeadshot } from "@/components/fighter-headshot";
+import { EventCountdown } from "@/components/home/event-countdown";
+import { cardHeadline, mainBoutOf } from "@/lib/event-card";
 import { groupBoutsBySegment } from "@/lib/event-sections";
+import { displayLastName } from "@/lib/fight-headline";
+import { formatDate, formatWeightClass } from "@/lib/format";
+import { resolveLivePhase } from "@/lib/live-event";
+import { getEventForm } from "@/lib/queries/event-form";
 import { getEventDetail } from "@/lib/queries/events";
 import { getLiveEventCandidate } from "@/lib/queries/live";
 import {
   claveDiaLogico,
   formatMadridDate,
+  formatMadridDateFromDate,
   formatMadridTime,
   resolveUfcToday,
 } from "@/lib/ufc-today";
-import { cn } from "@/lib/utils";
+import { WATCH_OPTIONS_NOTE, buildWatchOptions } from "@/lib/watch-options";
+import type { EventBout } from "@/lib/types";
+
+// The card reuses the event page's own row (EventCardRow) and its rules,
+// which hang from .evd (wrapped around the card below).
+import "../eventos/[id]/evento.css";
+import "./ufc-hoy.css";
 
 // FASE 7. La pregunta se repite cada semana en el buscador y hoy no la responde
 // nadie en español con la hora peninsular delante.
@@ -23,6 +40,16 @@ import { cn } from "@/lib/utils";
 // Google es el de su última pasada, así que un <title> dinámico enseñaría "No,
 // hoy no hay UFC" seis días de cada siete — justo lo contrario de lo que
 // buscamos que lea quien tiene dudas.
+//
+// s22, tanda 4 (29-nov-2026, final/v2/ufc-hoy.html, approved 28-nov): the
+// answer on the cage seen from the front (the verdict word on a white plate:
+// red would say «live» even on a NO), the evening in Spanish time in the side
+// panel with the main event's two faces, «Dónde verlo en España» in its own
+// band and the card with the event page's own row (the face of every fighter;
+// no photo → silhouette). While the event is LIVE the card is the scoreboard's
+// row, drawn exactly as before (plan «evento-en-directo-intacto»: tanda 6).
+// 🪤 ufc-hoy.css hangs from .uh (a route's CSS stays loaded after a client
+// navigation).
 export const metadata: Metadata = {
   title: "¿Hay UFC hoy?",
   description:
@@ -52,6 +79,39 @@ const cargarVelada = unstable_cache(
   { revalidate: 300, tags: ["home"] },
 );
 
+function DownIcon() {
+  return (
+    <svg className="ico" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 5v14M6 13l6 6 6-6" />
+    </svg>
+  );
+}
+
+function OutIcon() {
+  return (
+    <svg className="ico" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M7 17 17 7M8 7h9v9" />
+    </svg>
+  );
+}
+
+/** One face of the main event, in the side panel (the corner's rule at the bottom). */
+function MainFace({ bout, side }: { bout: EventBout; side: "r" | "b" }) {
+  const f = side === "r" ? bout.red : bout.blue;
+  return (
+    <span className={`vel__face vel__face--${side}`} aria-hidden="true">
+      <FighterHeadshot
+        name={f.name}
+        headshotUrl={f.headshotUrl}
+        division={bout.weightClass}
+        size="lg"
+        sizes="154px"
+        priority
+      />
+    </span>
+  );
+}
+
 // Nunca notFound(): en esta versión de Next devuelve HTTP 200, así que Google
 // indexaría una página de error como si fuera contenido. "Hoy no hay UFC" es
 // una respuesta legítima y se sirve como tal.
@@ -61,189 +121,316 @@ export default async function UfcHoyPage() {
   const resultado = resolveUfcToday(candidato, ahora);
 
   const hayUfc = resultado.verdict !== "no";
+  const enDirecto = resultado.verdict === "en-directo";
+  const terminada = resultado.verdict === "hoy" && resultado.finished;
   const secciones = detalle ? groupBoutsBySegment(detalle.bouts) : [];
+  // The card is the scoreboard's row while the event is live (as the event
+  // page does: live phase and the main event not over yet).
+  const liveCard = candidato != null && !candidato.mainEventFinished && resolveLivePhase(candidato, ahora) === "live";
 
   const horaPrimerTramo =
     formatMadridTime(candidato?.earlyPrelimsTime ?? null) ??
     formatMadridTime(candidato?.prelimsTime ?? null) ??
     formatMadridTime(candidato?.startTime ?? null);
-  const horaEstelar = formatMadridTime(candidato?.startTime ?? null);
   const fechaVelada = formatMadridDate(
     candidato?.earlyPrelimsTime ?? candidato?.prelimsTime ?? candidato?.startTime ?? null,
   );
+  const hoyEs = formatMadridDateFromDate(ahora);
+
+  const veredicto =
+    resultado.verdict === "en-directo"
+      ? "Hay UFC ahora mismo, en directo."
+      : resultado.verdict === "hoy" && !resultado.finished
+        ? "Hoy hay UFC."
+        : terminada
+          ? "Hoy ha habido UFC. La velada ya ha terminado."
+          : resultado.verdict === "esta-madrugada"
+            ? `Esta madrugada hay UFC${horaPrimerTramo ? `, a las ${horaPrimerTramo}` : ""}.`
+            : "Hoy no hay UFC.";
+
+  // Horas de cada tramo, ya en hora peninsular. Se formatean en el SERVIDOR:
+  // la zona es fija, así que no hace falta el baile de hidratación de
+  // EventStartTime y Google indexa la hora correcta.
+  const tramos = candidato
+    ? [
+        { label: "Preliminares iniciales", hora: formatMadridTime(candidato.earlyPrelimsTime) },
+        { label: "Preliminares", hora: formatMadridTime(candidato.prelimsTime) },
+        { label: "Cartelera estelar", hora: formatMadridTime(candidato.startTime) },
+      ].filter((t): t is { label: string; hora: string } => t.hora != null)
+    : [];
+  const sectionTimes: Record<string, string | null> = {
+    main: candidato?.startTime ?? null,
+    prelims: candidato?.prelimsTime ?? null,
+    early_prelims: candidato?.earlyPrelimsTime ?? null,
+    cartelera: candidato?.earlyPrelimsTime ?? candidato?.prelimsTime ?? candidato?.startTime ?? null,
+  };
+
+  const panelTitle = !hayUfc
+    ? "Próxima velada"
+    : enDirecto
+      ? "En el aire"
+      : terminada
+        ? "Ya terminó"
+        : resultado.verdict === "esta-madrugada"
+          ? "Esta madrugada"
+          : "Hoy";
+  // «Lo destacado»: the main event, only when it is KNOWN and both are named.
+  const main = detalle ? mainBoutOf(detalle.bouts) : null;
+  const mainKnown = main && main.red.name && main.blue.name ? main : null;
+  const hasTime = tramos.length > 0;
+
+  const fighterIds = detalle
+    ? [
+        ...new Set(
+          detalle.bouts.flatMap((b) => [b.red.id, b.blue.id]).filter((id): id is number => id != null),
+        ),
+      ]
+    : [];
+  const form = detalle && !liveCard ? await getEventForm(detalle.id, fighterIds) : null;
+  const past = terminada;
+  const titularCartelera = detalle && !liveCard && !past ? cardHeadline(detalle.bouts) : null;
+  const combates = detalle?.bouts.length ?? 0;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-      <h1 className="font-display text-3xl font-bold uppercase tracking-tight sm:text-4xl">
-        ¿Hay UFC hoy?
-      </h1>
-      <p className="mt-2 font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground">
-        Horarios de España (península)
-      </p>
+    <div className="uh">
+      <JaulaBand frente className="hoy" labelledBy="h1">
+        <div className="hoy__g">
+          <div className="dh">
+            <h1 className="dh__h" id="h1">
+              ¿Hay UFC hoy?
+            </h1>
+            <p className="dh__sub">
+              Hoy es {hoyEs} · Horarios de España (península)
+            </p>
+            {/* El veredicto, que es a lo que se viene. */}
+            <div className="ver">
+              <p className="ver__w">{hayUfc ? "Sí" : "No"}</p>
+              {enDirecto ? (
+                <span className="plate plate--tally ver__live">
+                  <span className="dot" aria-hidden="true" />
+                  En directo
+                </span>
+              ) : null}
+            </div>
+            <h2 className="ver__t">{veredicto}</h2>
+            {candidato ? (
+              <p className="ver__s">
+                {hayUfc ? (
+                  <>
+                    <b>{candidato.name}</b>
+                    {candidato.location ? ` · ${candidato.location}` : null}
+                  </>
+                ) : (
+                  <>
+                    La próxima velada es <b>{candidato.name}</b>
+                    {fechaVelada ? `, el ${fechaVelada}` : null}
+                    {resultado.daysUntil != null && resultado.daysUntil > 0
+                      ? ` — dentro de ${resultado.daysUntil} ${resultado.daysUntil === 1 ? "día" : "días"}`
+                      : null}
+                    .
+                  </>
+                )}
+              </p>
+            ) : (
+              <p className="ver__s">Ahora mismo no hay ninguna velada anunciada en el calendario.</p>
+            )}
+            <div className="hoy__acts">
+              {!candidato ? (
+                <BroadcastLink href="/eventos" variant="line">
+                  Ver el calendario
+                </BroadcastLink>
+              ) : (
+                <>
+                  {/* One red action per screen: follow it live, or open the card. */}
+                  {enDirecto ? (
+                    <BroadcastLink href="/en-vivo" variant="go">
+                      Seguirlo en directo
+                    </BroadcastLink>
+                  ) : (
+                    <BroadcastLink href={`/eventos/${candidato.id}`} variant="go">
+                      Ver la velada
+                    </BroadcastLink>
+                  )}
+                  <a className="btn btn--line" href="#ver">
+                    Dónde verlo
+                    <DownIcon />
+                  </a>
+                </>
+              )}
+            </div>
+          </div>
 
-      {/* El veredicto, que es a lo que se viene. */}
-      <div
-        className={`mt-6 rounded-xl border p-6 sm:p-8 ${
-          hayUfc ? "border-primary/40 bg-primary/5" : "border-border bg-card"
-        }`}
-      >
-        <p
-          className={`font-display text-5xl font-bold uppercase leading-none sm:text-7xl ${
-            hayUfc ? "text-primary" : "text-muted-foreground"
-          }`}
-        >
-          {hayUfc ? "Sí" : "No"}
-        </p>
-
-        <p className="mt-3 text-lg font-semibold sm:text-xl">
-          {resultado.verdict === "en-directo"
-            ? "Hay UFC ahora mismo, en directo."
-            : null}
-          {resultado.verdict === "hoy" && !resultado.finished
-            ? "Hoy hay UFC."
-            : null}
-          {resultado.verdict === "hoy" && resultado.finished
-            ? "Hoy ha habido UFC. La velada ya ha terminado."
-            : null}
-          {resultado.verdict === "esta-madrugada"
-            ? `Esta madrugada hay UFC${horaPrimerTramo ? `, a las ${horaPrimerTramo}` : ""}.`
-            : null}
-          {resultado.verdict === "no" ? "Hoy no hay UFC." : null}
-        </p>
-
-        {candidato ? (
-          <p className="mt-1 text-sm text-muted-foreground">
-            {hayUfc ? (
+          <aside className="panel vel" aria-labelledby="vel-t">
+            {!candidato ? (
               <>
-                <span className="font-medium text-foreground">{candidato.name}</span>
-                {candidato.location ? ` · ${candidato.location}` : null}
+                <Rotulo title="Calendario" id="vel-t" />
+                <p className="vel__now">
+                  Cuando la UFC anuncie la próxima velada saldrá aquí, con la hora de España y la cuenta atrás.
+                </p>
               </>
             ) : (
               <>
-                La próxima velada es{" "}
-                <span className="font-medium text-foreground">{candidato.name}</span>
-                {fechaVelada ? `, el ${fechaVelada}` : null}
-                {resultado.daysUntil != null && resultado.daysUntil > 0
-                  ? ` — dentro de ${resultado.daysUntil} ${
-                      resultado.daysUntil === 1 ? "día" : "días"
-                    }`
-                  : null}
-                .
+                <Rotulo title={panelTitle} id="vel-t" major={!hayUfc} />
+                <p className="vel__n">{candidato.name}</p>
+                <p className="vel__m">
+                  {fechaVelada ? <b className="first-letter:uppercase inline-block">{fechaVelada}</b> : null}
+                  {fechaVelada && candidato.location ? " · " : null}
+                  {candidato.location}
+                </p>
+                {tramos.length ? (
+                  <dl className="horas" style={{ "--cols": tramos.length } as CSSProperties}>
+                    {tramos.map((t) => (
+                      <div key={t.label}>
+                        <dt className="lbl">{t.label}</dt>
+                        <dd className="num num-l">{t.hora}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : null}
+                {enDirecto ? (
+                  <p className="vel__now">
+                    <b>La velada está en el aire.</b> Los resultados caen en directo, combate a combate.
+                  </p>
+                ) : terminada ? (
+                  <p className="vel__now">
+                    <b>La velada ha terminado.</b> Los resultados, combate a combate, en la ficha del evento.
+                  </p>
+                ) : hasTime ? (
+                  <EventCountdown
+                    look="clock"
+                    eventDate={null}
+                    startTime={candidato.startTime}
+                    prelimsTime={candidato.prelimsTime}
+                    earlyPrelimsTime={candidato.earlyPrelimsTime}
+                  />
+                ) : null}
+                {mainKnown ? (
+                  <div className="vel__x">
+                    <MainFace bout={mainKnown} side="r" />
+                    <p className="vel__xm">
+                      <b>{displayLastName(mainKnown.red.name) || mainKnown.red.name}</b>
+                      <span className="vs-t">vs.</span>
+                      <b>{displayLastName(mainKnown.blue.name) || mainKnown.blue.name}</b>
+                      <small>Combate estelar · {formatWeightClass(mainKnown.weightClass)}</small>
+                    </p>
+                    <MainFace bout={mainKnown} side="b" />
+                    <span className="sr">
+                      {mainKnown.red.name} en la esquina roja, {mainKnown.blue.name} en la azul
+                    </span>
+                  </div>
+                ) : null}
               </>
             )}
-          </p>
-        ) : (
-          <p className="mt-1 text-sm text-muted-foreground">
-            Ahora mismo no hay ninguna velada anunciada en el calendario.
-          </p>
-        )}
-
-        {/* Horas de cada tramo, ya en hora peninsular. Se formatean en el
-            SERVIDOR: la zona es fija, así que no hace falta el baile de
-            hidratación de EventStartTime (que pinta UTC en SSR y la zona del
-            visitante al montar) y Google indexa la hora correcta. */}
-        {candidato ? (
-          <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-3 border-t border-border/60 pt-5">
-            {candidato.earlyPrelimsTime ? (
-              <div>
-                <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
-                  Preliminares iniciales
-                </dt>
-                <dd className="font-display text-xl font-bold">
-                  {formatMadridTime(candidato.earlyPrelimsTime)}
-                </dd>
-              </div>
-            ) : null}
-            {candidato.prelimsTime ? (
-              <div>
-                <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
-                  Preliminares
-                </dt>
-                <dd className="font-display text-xl font-bold">
-                  {formatMadridTime(candidato.prelimsTime)}
-                </dd>
-              </div>
-            ) : null}
-            {horaEstelar ? (
-              <div>
-                <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
-                  Cartelera estelar
-                </dt>
-                <dd className="font-display text-xl font-bold">{horaEstelar}</dd>
-              </div>
-            ) : null}
-            {!hayUfc && fechaVelada ? (
-              <div>
-                <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
-                  Día
-                </dt>
-                {/* first-letter y no `capitalize`: este pone mayúscula en CADA
-                    palabra y deja "1 De Agosto". */}
-                <dd className="font-display text-xl font-bold first-letter:uppercase">
-                  {fechaVelada}
-                </dd>
-              </div>
-            ) : null}
-          </dl>
-        ) : null}
-
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          {resultado.verdict === "en-directo" ? (
-            <Link
-              href="/en-vivo"
-              className={cn(
-                buttonType,
-                "inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-[15px] leading-4 text-primary-foreground transition-opacity hover:opacity-90",
-              )}
-            >
-              <span className="live-dot inline-block size-1.5 rounded-full bg-white" />
-              Seguirlo en directo
-            </Link>
-          ) : null}
-          {candidato && resultado.verdict !== "en-directo" ? (
-            <Link
-              href={`/eventos/${candidato.id}`}
-              className={cn(
-                buttonType,
-                "inline-flex items-center rounded-md border border-border px-4 py-2 text-[15px] leading-4 transition-colors hover:bg-accent",
-              )}
-            >
-              Ver la velada
-            </Link>
-          ) : null}
-          {/* Dónde verlo en España. Config estática (S2-F): en España los
-              derechos no cambian por evento. */}
-          {candidato ? (
-            <EventWatchOptions hasEarlyPrelims={Boolean(candidato.earlyPrelimsTime)} />
-          ) : null}
+          </aside>
         </div>
-      </div>
+      </JaulaBand>
 
-      {secciones.length > 0 ? (
-        <div className="mt-10 space-y-8">
-          <h2 className="font-display text-xl font-bold uppercase tracking-tight">
-            {hayUfc ? "La cartelera" : "Cartelera de la próxima velada"}
-          </h2>
-          {secciones.map((seccion) => (
-            <section key={seccion.key}>
-              <h3 className="mb-3 font-display text-sm font-bold uppercase tracking-[0.12em] text-muted-foreground">
-                {seccion.label}
-              </h3>
-              <div className="overflow-hidden rounded-lg border border-border bg-card">
-                {seccion.bouts.map((bout) => (
-                  <EventBoutRow
-                    key={bout.fightId}
-                    bout={bout}
-                    showRanks
-                    eventDate={detalle?.eventDate ?? null}
-                    // Caras grandes, como en la ficha del evento (el dueño, 30-oct-2026).
-                    headshotSize="large"
-                  />
-                ))}
+      {/* Dónde verlo en España. Config estática (S2-F): en España los derechos
+          no cambian por evento, y la base no sabe qué canal emite cada velada
+          (i9): cada opción dice lo que ha ofrecido, sin prometer esta. */}
+      {candidato ? (
+        <section className="band" id="ver" aria-labelledby="watch-t">
+          <div className="wrap">
+            <Rotulo title="Dónde verlo en España" meta="Gratis y de pago" id="watch-t" />
+            <ul className="watch">
+              {buildWatchOptions({ hasEarlyPrelims: Boolean(candidato.earlyPrelimsTime) }).map((o) => (
+                <li key={o.label}>
+                  <a href={o.url} target="_blank" rel="noopener noreferrer">
+                    <span className={o.kind === "free" ? "plate" : "plate plate--line"}>
+                      {o.kind === "free" ? "Gratis" : "De pago"}
+                    </span>
+                    <span>
+                      <b>{o.label}</b>
+                      <span className="d">{o.detail}</span>
+                    </span>
+                    <OutIcon />
+                    <span className="sr"> (se abre en otra pestaña)</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <p className="watch__note">{WATCH_OPTIONS_NOTE} MMA STATUS no cobra por ninguno.</p>
+          </div>
+        </section>
+      ) : null}
+
+      {secciones.length > 0 && candidato ? (
+        <section className="band band--2" id="cartelera" aria-labelledby="card-t">
+          <div className="wrap evd">
+            <Rotulo
+              title={hayUfc ? "La cartelera" : "Cartelera de la próxima velada"}
+              id="card-t"
+              meta={
+                <>
+                  <b>{combates === 1 ? "1 combate" : `${combates} combates`}</b>
+                  {fechaVelada ? ` · ${fechaVelada}` : null}
+                </>
+              }
+            />
+            {titularCartelera ? (
+              <div className="card-top">
+                <Titular secondary lede={titularCartelera.lede || undefined}>
+                  {titularCartelera.pre}
+                  <b>{titularCartelera.figure}</b>
+                  {titularCartelera.post}
+                </Titular>
               </div>
-            </section>
-          ))}
-        </div>
+            ) : null}
+            {secciones.map((seccion) => (
+              <section key={seccion.key} aria-label={seccion.label}>
+                <div className="grp">
+                  <h3>{seccion.label}</h3>
+                  <p>
+                    {formatMadridTime(sectionTimes[seccion.key] ?? null) ? (
+                      <span className="grp__time">{formatMadridTime(sectionTimes[seccion.key] ?? null)}</span>
+                    ) : null}
+                    {formatMadridTime(sectionTimes[seccion.key] ?? null) ? " · " : null}
+                    {seccion.bouts.length === 1 ? "1 combate" : `${seccion.bouts.length} combates`}
+                  </p>
+                </div>
+                {liveCard ? (
+                  // Live: the scoreboard's row, exactly as before (tanda 6).
+                  <div className="overflow-hidden rounded-lg border border-border bg-card">
+                    {seccion.bouts.map((bout) => (
+                      <EventBoutRow
+                        key={bout.fightId}
+                        bout={bout}
+                        showRanks
+                        eventDate={detalle?.eventDate ?? null}
+                        // Caras grandes, como en la ficha del evento (el dueño, 30-oct-2026).
+                        headshotSize="large"
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <ol className={past ? "board" : "board board--next"} aria-label={seccion.label}>
+                    {seccion.bouts.map((bout) => (
+                      <EventCardRow
+                        key={bout.fightId}
+                        bout={bout}
+                        past={past}
+                        showRanks={!past}
+                        eventDate={detalle?.eventDate ?? null}
+                        form={form}
+                        formCutoff={past && detalle?.eventDate ? formatDate(detalle.eventDate) : null}
+                      />
+                    ))}
+                  </ol>
+                )}
+              </section>
+            ))}
+            <div className="card__foot">
+              <p>
+                {liveCard
+                  ? "Los resultados caen en directo, combate a combate."
+                  : "«Favorito de las casas»: lo que las cuotas de apuestas dan a su favorito. Es el mercado, no el modelo. Abre cada combate con su flecha para ver cómo llega cada luchador."}
+              </p>
+              <BroadcastLink href={`/eventos/${candidato.id}`} variant="line">
+                Ficha del evento
+              </BroadcastLink>
+            </div>
+          </div>
+        </section>
       ) : null}
     </div>
   );

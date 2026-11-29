@@ -21,7 +21,8 @@ import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } fro
 //     izquierda, antes de la velada y sin la pelea cancelada.
 //   · El próximo evento: caras a color, «Favorito de las casas», el póster.
 //   · Las canceladas, plegadas, siguen a 36/48 px con la fila de siempre.
-//   · /ufc-hoy y /en-vivo, con la fila grande del directo.
+//   · /ufc-hoy con la fila propia (la del directo solo en directo) y /en-vivo,
+//     con la fila grande del directo.
 //   · El esqueleto de carga de la ficha cae donde cae la página.
 //
 // 🪤 /ufc-hoy, /en-vivo y el próximo evento cambian cada semana: se buscan por
@@ -716,21 +717,53 @@ test("las «Peleas canceladas» de un evento futuro siguen pequeñas (36/48 px)"
   }
 });
 
-test("/ufc-hoy: la cartelera de la velada con las caras grandes", async ({ page }) => {
-  const estado = await abrir(page, "/ufc-hoy");
+// s22, tanda 4 (final/v2/ufc-hoy.html). BEFORE: /ufc-hoy drew the live row
+// every day (caras de 72/96 con el original). NOW, out of the live window, the
+// event page's own row (EventCardRow: the face of every fighter, 40/36 px, no
+// photo → silhouette) and the main event's two faces in the side panel; with
+// the event LIVE it is still the scoreboard's row, measured as before (tanda 6).
+test("/ufc-hoy: la cartelera con la cara de cada luchador y el estelar con sus dos caras", async ({ page }) => {
+  await page.goto("/ufc-hoy");
+  await esperarHidratacion(page);
+  const directo = page.locator('[data-testid="bout-row"]:visible').first();
+  const tarjeta = page.locator('[data-testid="card-row"]:visible').first();
+  const vacio = page.locator("p:visible").filter({ hasText: SIN_CARTELERA["/ufc-hoy"] }).first();
+  await expect(directo.or(tarjeta).or(vacio).first(), "/ufc-hoy no pinta cartelera ni dice que no haya velada").toBeVisible({
+    timeout: 15_000,
+  });
   test.skip(
-    estado === "vacia",
+    await vacio.isVisible(),
     "/ufc-hoy dice «Ahora mismo no hay ninguna velada anunciada en el calendario.»: no pinta cartelera",
   );
-  for (const width of ANCHOS_CORTOS) {
-    await comprobarFilasGrandes(page, "/ufc-hoy", width);
+  await page.evaluate(() => document.fonts.ready);
+  if (await directo.isVisible()) {
+    // La velada en directo: la fila del directo, igual que antes.
+    for (const width of ANCHOS_CORTOS) await comprobarFilasGrandes(page, "/ufc-hoy", width);
+    return;
   }
-  const m = await medir(page, "cartelera");
-  if (!m.caras.some((c) => GUARDADA.test(c.src))) {
-    test.info().annotations.push({
-      type: "aviso",
-      description: "/ufc-hoy no tiene caras de ufc.com del estilo event_results: el srcset no se ha probado",
-    });
+  for (const width of ANCHOS_TARJETA) {
+    await asentar(page, width);
+    const m = await medirTarjeta(page);
+    const donde = `/ufc-hoy a ${width}`;
+    expect(m.filas, `${donde}: sin filas`).toBeGreaterThan(0);
+    expect(m.caras, `${donde}: no se midieron las dos caras de cada fila`).toHaveLength(m.filas * 2);
+    expect.soft(m.fallos, `${donde}: piezas fuera de su sitio`).toEqual([]);
+    for (const cara of m.caras) {
+      expect.soft(cara.ancho, `${donde}: ${cara.donde} mide ${cara.ancho} px`).toBeCloseTo(CARA_TARJETA(width), 0);
+    }
+    // Lo destacado: el estelar con sus dos caras (foto o silueta), si se sabe cuál es.
+    const estelar = page.locator(".vel__x");
+    if ((await estelar.count()) > 0) {
+      const caras = await page.locator(".vel__face").evaluateAll((els) =>
+        els.map((el) => ({ img: !!el.querySelector("img"), ancho: el.getBoundingClientRect().width })),
+      );
+      expect.soft(caras, `${donde}: el estelar sin sus dos caras`).toHaveLength(2);
+      for (const c of caras) {
+        expect.soft(c.img, `${donde}: una cara del estelar sin <img>`).toBe(true);
+        expect.soft(c.ancho, `${donde}: cara del estelar`).toBeCloseTo(width <= 640 ? 80 : 96, 0);
+      }
+    }
+    await expectNoHorizontalOverflow(page, donde);
   }
 });
 

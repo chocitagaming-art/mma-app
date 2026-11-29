@@ -48,6 +48,10 @@ import { expectNoHorizontalOverflow } from "./helpers";
 // pasada (1093, UFC 333: titular, ganador, caja de las casas, bonos, Título,
 // caras en gris) y una próxima lejana (1101, feb-2027: póster junto a los
 // botones, «Favorito de las casas» por fila).
+// s22 (tanda 4, «tendencias-ufchoy», 29-nov): Tendencias (la noticia principal,
+// el río y las pestañas sobre la jaula), su pestaña «Canales» (índice y un
+// estante) y ¿Hay UFC hoy? (el veredicto en placa blanca, el panel, «Dónde
+// verlo» y la cartelera con la fila propia).
 const FICHAS = [
   { url: "/fights/14232", que: "los tres bloques" },
   { url: "/fights/3821", que: "sin película" },
@@ -55,6 +59,9 @@ const FICHAS = [
   { url: "/fighters/9133", que: "ficha de un debutante" },
   { url: "/eventos/1093", que: "evento pasado" },
   { url: "/eventos/1101", que: "evento próximo" },
+  { url: "/tendencias", que: "tendencias" },
+  { url: "/tendencias?tipo=canales", que: "tendencias, canales" },
+  { url: "/ufc-hoy", que: "hay UFC hoy" },
 ] as const;
 
 // Las reglas se declaran por etiqueta y no por nombre: así, cuando axe añada

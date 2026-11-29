@@ -1,0 +1,386 @@
+/* /ufc-hoy in the Retransmisión design (s22, tanda 4, final/v2/ufc-hoy.html).
+
+   1. The answer (.hoy, the cage seen from the front): the h1, today and the
+      Spanish-time note, the verdict word on a white plate (.ver__w: an answer at
+      a glance, with no colour; red would say «live» even on a NO), the sentence,
+      the event and the actions; beside it the evening in Spanish time (.vel,
+      a .panel) with the segments, the countdown and the main event's faces.
+   2. Where to watch it in Spain (.watch).
+   3. The card: the event page's own row, whose rules (.board, .fr, .grp…) hang
+      from .evd in eventos/[id]/evento.css (the card's .wrap carries .evd).
+
+   🪤 Every rule hangs from .uh: a route's CSS stays loaded after a client
+   navigation. Motion: the plate is stamped once (transform/opacity), the
+   panel slides in; nothing waits for it and reduced motion stops it all. */
+
+@layer components {
+  .uh :is(a, button):focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 3px;
+  }
+  .uh .btn:focus-visible {
+    outline-offset: 5px;
+  }
+
+  /* ---------- 1. the answer ---------- */
+  .uh .hoy {
+    padding: var(--s7) 0 var(--s8);
+  }
+  .uh .hoy .jaula__fondo::before {
+    opacity: 0.3;
+  }
+  .uh .hoy__g {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 430px;
+    gap: var(--s7);
+    align-items: end;
+  }
+  .uh .hoy .dh__h {
+    font-size: clamp(2rem, 3.2vw, 2.8rem);
+    font-stretch: 70%;
+  }
+  .uh .hoy .dh__sub {
+    margin-top: var(--s2);
+    font: 600 0.78rem/1.3 var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--air-ink-3);
+  }
+  .uh .ver {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--s3) var(--s4);
+    margin: var(--s5) 0;
+  }
+  .uh .ver__w {
+    display: inline-block;
+    margin: 0;
+    padding: 0.1em 0.3em 0 0.14em;
+    background: var(--air-ink);
+    color: var(--air-bg);
+    font: 800 clamp(6rem, 11vw, 9rem)/0.8 var(--f-display);
+    font-stretch: 60%;
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 0.14em) 100%, 0 100%);
+    animation: uh-stamp 620ms var(--ease-out) 120ms both;
+  }
+  .uh .ver__live {
+    margin-bottom: 0.6em;
+  }
+  .uh .ver__t {
+    margin: 0;
+    font: 800 clamp(1.55rem, 2.5vw, 2.2rem)/1 var(--f-display);
+    font-stretch: 70%;
+    text-transform: uppercase;
+    text-wrap: balance;
+    color: var(--air-ink);
+  }
+  .uh .ver__s {
+    margin: var(--s3) 0 0;
+    max-width: 56ch;
+    font-size: 1.06rem;
+    color: var(--air-ink-2);
+  }
+  .uh .ver__s b {
+    font-weight: 700;
+    color: var(--air-ink);
+  }
+  .uh .ver__t,
+  .uh .ver__s {
+    animation: fadeup 600ms var(--ease-out) 380ms both;
+  }
+  .uh .hoy__acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s3) var(--s5);
+    margin-top: var(--s6);
+  }
+
+  /* the evening, in Spanish time (right column) */
+  .uh .vel {
+    animation: slide-r 700ms var(--ease-out) 300ms both;
+  }
+  .uh .vel .rotulo {
+    margin-bottom: var(--s3);
+  }
+  .uh .vel__n {
+    margin: 0;
+    font: 800 1.5rem/1 var(--f-display);
+    font-stretch: 70%;
+    text-transform: uppercase;
+    color: var(--air-ink);
+  }
+  .uh .vel__m {
+    margin: 6px 0 0;
+    font-size: 0.88rem;
+    color: var(--air-ink-2);
+  }
+  .uh .vel__m b {
+    font-weight: 700;
+    color: var(--air-ink);
+  }
+  .uh .horas {
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+    margin: var(--s4) 0 0;
+    border-top: 1px solid var(--air-rule);
+    border-bottom: 1px solid var(--air-rule);
+  }
+  .uh .horas div {
+    min-width: 0;
+    padding: var(--s3) 0 var(--s3) var(--s3);
+    border-left: 1px solid var(--air-rule);
+  }
+  .uh .horas div:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .uh .horas dt {
+    margin-bottom: 8px;
+    color: var(--air-ink-3);
+  }
+  .uh .horas dd {
+    margin: 0;
+    color: var(--air-ink);
+  }
+  .uh .vel .clock {
+    margin-top: var(--s4);
+  }
+  .uh .vel__now {
+    margin: var(--s4) 0 0;
+    padding: var(--s3) var(--s4);
+    box-shadow: inset 0 0 0 1px var(--air-rule);
+    font-size: 0.92rem;
+    color: var(--air-ink-2);
+  }
+  .uh .vel__now b {
+    color: var(--air-ink);
+  }
+  /* the main event: two faces either side of the names */
+  .uh .vel__x {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: end;
+    gap: var(--s3);
+    margin-top: var(--s4);
+    padding-top: var(--s3);
+    border-top: 1px solid var(--air-rule);
+  }
+  .uh .vel__face {
+    position: relative;
+    display: block;
+    flex: none;
+    width: 96px;
+    height: 88px;
+    overflow: hidden;
+    background: var(--air-plate);
+    box-shadow: inset 0 0 0 1px var(--air-rule);
+  }
+  .uh .vel__face > div {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .uh .vel__face::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+    height: 3px;
+  }
+  .uh .vel__face--r::after {
+    background: var(--tally-fill);
+  }
+  .uh .vel__face--b::after {
+    background: var(--blue-fill);
+  }
+  .uh .vel__xm {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    margin: 0;
+    padding-bottom: 6px;
+    text-align: center;
+  }
+  .uh .vel__xm b {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    font: 800 1.2rem/1 var(--f-display);
+    font-stretch: 80%;
+    text-transform: uppercase;
+    color: var(--air-ink);
+  }
+  .uh .vel__xm .vs-t {
+    font: 600 var(--t-xs)/1 var(--f-display);
+    font-stretch: 110%;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--air-ink-3);
+  }
+  .uh .vel__xm small {
+    margin-top: 2px;
+    font-size: 0.82rem;
+    color: var(--air-ink-2);
+  }
+
+  /* ---------- 2. where to watch it in Spain ---------- */
+  .uh .watch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--s7);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 2px solid var(--ink);
+  }
+  .uh .watch li {
+    border-bottom: 1px solid var(--rule);
+  }
+  .uh .watch a {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr) auto;
+    gap: var(--s4);
+    align-items: start;
+    padding: var(--s4) 0;
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .uh .watch .plate {
+    justify-self: start;
+    margin-top: 3px;
+  }
+  .uh .watch b {
+    display: block;
+    font: 800 1.3rem/1.05 var(--f-display);
+    font-stretch: 76%;
+    text-transform: uppercase;
+  }
+  .uh .watch span.d {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.92rem;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .uh .watch .ico {
+    margin-top: 4px;
+    color: var(--ink-3);
+    transition: transform 0.22s var(--ease-out);
+  }
+  .uh .watch a:hover .ico {
+    transform: translate(2px, -2px);
+    color: var(--ink);
+  }
+  .uh .watch a:hover b {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+  }
+  .uh .watch__note {
+    margin: var(--s4) 0 0;
+    max-width: 70ch;
+    font-size: 0.86rem;
+    color: var(--ink-3);
+  }
+
+  /* ---------- 3. the card ---------- */
+  .uh #cartelera .rotulo__m b {
+    color: var(--ink);
+  }
+  .uh .card__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s4);
+    margin-top: var(--s5);
+    font-size: 0.86rem;
+    color: var(--ink-3);
+  }
+  .uh .card__foot p {
+    margin: 0;
+    max-width: 62ch;
+  }
+
+  @keyframes uh-stamp {
+    0% {
+      opacity: 0;
+      transform: scale(1.14);
+    }
+    60% {
+      opacity: 1;
+      transform: scale(0.985);
+    }
+    100% {
+      transform: none;
+    }
+  }
+
+  @media (max-width: 1100px) {
+    .uh .hoy__g {
+      grid-template-columns: minmax(0, 1fr) 380px;
+      gap: var(--s6);
+    }
+  }
+  @media (max-width: 900px) {
+    .uh .hoy {
+      padding: var(--s5) 0 var(--s7);
+    }
+    .uh .hoy__g {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .uh .watch {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 640px) {
+    .uh .ver {
+      margin: var(--s4) 0;
+    }
+    .uh .ver__w {
+      font-size: clamp(6rem, 30vw, 7.5rem);
+    }
+    .uh .hoy__acts {
+      margin-top: var(--s5);
+    }
+    .uh .hoy__acts .btn {
+      flex: 1 1 100%;
+    }
+    .uh .watch a {
+      grid-template-columns: 76px minmax(0, 1fr) auto;
+      gap: var(--s3);
+    }
+    .uh .vel__face {
+      width: 80px;
+      height: 74px;
+    }
+    .uh .horas div {
+      padding-left: var(--s2);
+    }
+    .uh .horas dd {
+      font-size: 1.6rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .uh .ver__w,
+    .uh .ver__t,
+    .uh .ver__s,
+    .uh .vel {
+      animation: none;
+    }
+    .uh .watch .ico {
+      transition: none;
+    }
+    .uh .watch a:hover .ico {
+      transform: none;
+    }
+  }
+}
