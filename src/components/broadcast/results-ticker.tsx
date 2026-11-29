@@ -23,7 +23,10 @@ export function ResultsTicker({
   slot?: ReactNode;
 }) {
   const [paused, setPaused] = useState(false);
-  if (items.length === 0) return null;
+  // No results but a slot (the home's «▶ Shorts», 1.9): the label and the slot
+  // alone, nothing to run and nothing to pause. Neither: nothing at all.
+  const empty = items.length === 0;
+  if (empty && slot == null) return null;
 
   const set = (hidden: boolean) => (
     <ul className="ticker__set" aria-hidden={hidden ? "true" : undefined}>
@@ -49,24 +52,30 @@ export function ResultsTicker({
             {detail ? <span className="lg"> · {detail}</span> : null}
           </span>
         </p>
-        <div className="ticker__track" role="region" aria-labelledby="tk">
-          <div className="ticker__run">
-            {set(false)}
-            {set(true)}
+        {empty ? (
+          <span className="ticker__gap" aria-hidden="true"></span>
+        ) : (
+          <div className="ticker__track" role="region" aria-labelledby="tk">
+            <div className="ticker__run">
+              {set(false)}
+              {set(true)}
+            </div>
           </div>
-        </div>
+        )}
         {slot}
-        <button
-          className="ticker__pause"
-          type="button"
-          aria-label="Pausar titulares"
-          aria-pressed={paused}
-          onClick={() => setPaused((p) => !p)}
-        >
-          <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
-            {paused ? <path d="M7 5l12 7-12 7z" /> : <path d="M8 5v14M16 5v14" />}
-          </svg>
-        </button>
+        {empty ? null : (
+          <button
+            className="ticker__pause"
+            type="button"
+            aria-label="Pausar titulares"
+            aria-pressed={paused}
+            onClick={() => setPaused((p) => !p)}
+          >
+            <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
+              {paused ? <path d="M7 5l12 7-12 7z" /> : <path d="M8 5v14M16 5v14" />}
+            </svg>
+          </button>
+        )}
       </div>
     </div>
   );

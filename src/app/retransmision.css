@@ -1349,6 +1349,8 @@ textarea.inp{min-height:216px;resize:vertical}
 
 /* «▶ Shorts» before React runs would be a dead button: it keeps its room, unseen (tanda 5) */
 .ticker__sh:not([data-ready]){visibility:hidden}
+/* no results to run (the home without a recent event): the label, a gap and «▶ Shorts» (1.9) */
+.ticker__gap{flex:1}
 
 /* a long label («Resultados · UFC Fight Night: Prochazka vs. Stirling · 21 nov 2026» at 768) gives way with
    an ellipsis instead of pushing «Shorts» and the pause button off the edge (tanda 5) */

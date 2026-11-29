@@ -30,8 +30,22 @@ describe("ResultsTicker", () => {
     expect(out).not.toMatch(/En vivo/i);
   });
 
-  it("no items → nothing at all", () => {
+  it("no items and no slot → nothing at all", () => {
     expect(renderToStaticMarkup(h(ResultsTicker, { label: "Resultados", items: [] }))).toBe("");
+  });
+
+  // s22, tanda 5 (función 1.9): without a recent event the home still has its
+  // shorts. The ticker keeps its label and «▶ Shorts», with no track to run
+  // and so no pause button.
+  it("no items but a slot → the label and the slot alone, no track and no pause", () => {
+    const out = renderToStaticMarkup(
+      h(ResultsTicker, { label: "Shorts de la UFC", items: [], slot: h("button", { className: "ticker__sh" }, "Shorts") }),
+    );
+    expect(out).toContain('<p class="ticker__lbl" id="tk">');
+    expect(out).toContain("Shorts de la UFC");
+    expect(out).toContain('class="ticker__sh"');
+    expect(out).not.toContain("ticker__track");
+    expect(out).not.toContain("ticker__pause");
   });
 
   it("renders the slot after the track (the «Shorts» button comes from the page)", () => {
