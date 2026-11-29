@@ -23,7 +23,8 @@ export function formatWeight(weightGrams: number | null) {
     return "—";
   }
 
-  return `${(weightGrams / 1000).toFixed(1)} kg`;
+  // Spanish decimal comma: «70,3 kg», not «70.3 kg».
+  return `${(weightGrams / 1000).toFixed(1).replace(".", ",")} kg`;
 }
 
 // 🪤 `useGrouping: "always"` IS the fix. With the default ("auto" in es-ES,

@@ -59,7 +59,17 @@ describe("buildTapeRows: the one tale of the tape", () => {
     expect(byLabel["Pierna"]).toMatchObject({ red: "104 cm", blue: "—", adv: null });
     expect(byLabel["Edad"]).toMatchObject({ red: "30", blue: "26", adv: null });
     expect(byLabel["Guardia"]).toMatchObject({ red: "Ortodoxa", blue: "Zurda", adv: null });
-    expect(byLabel["Peso"]).toMatchObject({ red: "70.3 kg", adv: null });
+    // 29-nov: «70,3 kg», with a decimal comma (the mock-up's «93,0 kg»); it was «70.3 kg».
+    expect(byLabel["Peso"]).toMatchObject({ red: "70,3 kg", adv: null });
+  });
+
+  it("a stance the source leaves as «--» is «—», like every other missing value", () => {
+    // 29-nov: /fights/14232 drew Miranda's stance as «--» (UFCStats' blank),
+    // next to rows that say «—».
+    for (const blank of ["--", "-", " -- ", ""]) {
+      const rows = buildTapeRows(side({ stance: blank }), side({ stance: null }), { ref: REF });
+      expect(rows.find((r) => r.label === "Guardia")).toMatchObject({ red: "—", blue: "—" });
+    }
   });
 
   it("última pelea keeps its colour per side (win / loss / no contest) and «—» without data", () => {

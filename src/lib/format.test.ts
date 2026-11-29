@@ -94,9 +94,11 @@ describe("formatReach", () => {
 });
 
 describe("formatWeight", () => {
-  it("formats grams as kilograms with one decimal", () => {
-    expect(formatWeight(70300)).toBe("70.3 kg");
-    expect(formatWeight(120000)).toBe("120.0 kg");
+  // 29-nov: a Spanish decimal comma («70,3 kg», as in the mock-ups). Until
+  // then it measured «70.3 kg», with the English point.
+  it("formats grams as kilograms with one decimal and a decimal comma", () => {
+    expect(formatWeight(70300)).toBe("70,3 kg");
+    expect(formatWeight(120000)).toBe("120,0 kg");
   });
 
   it("returns the placeholder for null/zero (missing data)", () => {

@@ -559,7 +559,9 @@ export async function getFighterComparisonDetail(
         `select
           fi.id as fight_id,
           e.name as event_name,
-          e.event_date,
+          -- ::text: pg makes a DATE a JS Date at LOCAL midnight («5 dic» -> «4 dic»
+          -- outside UTC). Same cast as getFightDetail.
+          e.event_date::text as event_date,
           fi.winner_id,
           fi.method,
           fi.end_round,

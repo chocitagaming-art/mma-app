@@ -77,6 +77,11 @@ function higher(red: number | null | undefined, blue: number | null | undefined)
   return red > blue ? "red" : "blue";
 }
 
+/** UFCStats leaves a blank stance as «--»: in the tape it is «—», like every other gap. */
+function tapeStance(stance: string | null | undefined): string {
+  return stance == null || /^[\s-]*$/.test(stance) ? "—" : formatStance(stance);
+}
+
 function hasAny(...values: unknown[]): boolean {
   return values.some((v) => v != null && v !== "");
 }
@@ -168,8 +173,8 @@ export function buildTapeRows(
   rows.push({
     key: "stance",
     label: "Guardia",
-    red: formatStance(red.stance),
-    blue: formatStance(blue.stance),
+    red: tapeStance(red.stance),
+    blue: tapeStance(blue.stance),
     adv: null,
     text: true,
   });
