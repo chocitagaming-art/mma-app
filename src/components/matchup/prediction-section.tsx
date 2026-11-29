@@ -138,7 +138,9 @@ export function PredictionSection({
             </p>
           )}
 
-          <div className={shown.lowConfidence ? "pred pred--low" : "pred"}>
+          {/* Never faded on low confidence: a fade dimmed the white figures
+              under 3:1 in the light theme. The «Baja confianza» plate says it. */}
+          <div className="pred">
             <div className="pred__h">
               <span className="lbl">Probabilidad de victoria</span>
               {shown.context.weightClass ? (

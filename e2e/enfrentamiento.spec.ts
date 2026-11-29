@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "@playwright/test";
 
 import { fakeYouTubeEmbeds } from "./helpers";
@@ -182,7 +183,7 @@ test("con predicción, pinta las probabilidades y la esquina favorita", async ({
 
 test("con poca confianza lo avisa como estimación de referencia y no nombra favorito", async ({ page }) => {
   // 7.14 (funciones.md): a debutant or a thin history. The note is said, the
-  // bar stays (faded) and there is no «Favorito del modelo».
+  // bar stays (not faded: see the axe test below) and there is no «Favorito del modelo».
   await page.route("**/api/predict", (route) =>
     route.fulfill({ status: 200, json: { ...PREDICCION, lowConfidence: true } }),
   );
@@ -194,6 +195,31 @@ test("con poca confianza lo avisa como estimación de referencia y no nombra fav
   await expect(page.getByText("Estimación de referencia.")).toBeVisible();
   await expect(page.getByText("Probabilidad de victoria")).toHaveCount(1);
   await expect(page.getByText("Favorito del modelo")).toHaveCount(0);
+});
+
+test("con poca confianza las cifras de la barra siguen legibles (axe, tema claro)", async ({ page }) => {
+  // s22 (tanda 4, review). Until 29-nov `.pred--low .pred__bar` faded the WHOLE
+  // bar to 0.55, figures included: in the light theme the white «65 %» and
+  // «35 %» stood at 2.9:1 and 2.6:1 on pink and light blue (axe
+  // color-contrast). The low confidence is said by the «Baja confianza» plate,
+  // as on the fight page; the bar is never faded. Only this project runs (light).
+  await page.route("**/api/predict", (route) =>
+    route.fulfill({ status: 200, json: { ...PREDICCION, lowConfidence: true } }),
+  );
+
+  await page.goto(PAREJA);
+  await expect(page.locator("html")).toHaveClass(/(^|\s)light(\s|$)/);
+  await page.getByRole("button", { name: "Predecir resultado" }).click();
+  await expect(page.getByText("Baja confianza · datos insuficientes")).toBeVisible();
+  // Let the bar's grow animation (transform only) finish before measuring.
+  await page.waitForTimeout(1_600);
+
+  const { violations } = await new AxeBuilder({ page })
+    .include("#prediccion")
+    .withRules(["color-contrast"])
+    .analyze();
+  const nodos = violations.flatMap((v) => v.nodes.map((n) => `${n.target.join(" ")} · ${n.failureSummary ?? ""}`));
+  expect(nodos, "texto de #prediccion por debajo del contraste mínimo").toEqual([]);
 });
 
 test("un factor sin valor (null) se pinta como «N/D» y no tumba la predicción", async ({ page }) => {

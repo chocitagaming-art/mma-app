@@ -197,9 +197,6 @@
     align-items: center;
     gap: var(--s2) var(--s3);
   }
-  .enf .pred--low .pred__bar {
-    opacity: 0.55;
-  }
   .enf .pr__names {
     display: flex;
     justify-content: space-between;
@@ -494,7 +491,8 @@
     min-height: 240px;
     padding: var(--s5);
     border: 0;
-    background: rgba(8, 8, 10, 0.62);
+    /* the mockup's rgba(8,8,10,.62), from the token: the same --air-bg at 62% */
+    background: color-mix(in srgb, var(--air-bg) 62%, transparent);
     box-shadow: inset 0 0 0 1px var(--air-rule);
     color: var(--air-ink);
     font: inherit;
