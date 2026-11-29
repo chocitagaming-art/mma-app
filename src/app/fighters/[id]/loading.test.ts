@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -14,9 +16,19 @@ describe("/fighters/[id]: el esqueleto de carga", () => {
   const html = renderToStaticMarkup(createElement(FighterDetailLoading));
 
   it("es la presentación de la ficha, con la caja de la foto reservada", () => {
-    expect(html).toContain('class="ficha"');
+    // The page's root class, plus `ficha--carga` (it fills the screen).
+    expect(html).toMatch(/class="ficha[ "]/);
     expect(html).toContain("band jaula air encendida fh");
     expect(html).toContain('class="fh__frame sk"');
+  });
+
+  // Review of 29-nov: CLS 0,137 at 1024 and 1440. The skeleton is only the
+  // hero, so the footer showed at y≈728, inside the first screen, and the real
+  // content streaming in pushed it down. Now the skeleton fills the screen.
+  it("ocupa al menos la pantalla entera, para que el pie no asome y luego salte", () => {
+    expect(html).toMatch(/^<div class="ficha ficha--carga"/);
+    const css = readFileSync(join(process.cwd(), "src/app/fighters/[id]/ficha.css"), "utf8");
+    expect(css).toMatch(/\.ficha\.ficha--carga\s*\{[^}]*min-height:\s*100svh/);
   });
 
   it("dice que carga, sin h1 y sin listas de verdad", () => {

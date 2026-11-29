@@ -22,6 +22,12 @@
     outline-offset: 5px;
   }
 
+  /* the loading skeleton (loading.tsx) is only the hero: it fills the screen
+     so the footer never shows in the first screen and then jumps (CLS) */
+  .ficha.ficha--carga {
+    min-height: 100svh;
+  }
+
   /* ---------- 1 · presentation: the fighter at full height ---------- */
   .ficha .fh {
     --stage: clamp(600px, calc(100svh - 181px), 800px);

@@ -5,10 +5,13 @@ import "./ficha.css";
 // and the same photo box (.fh__frame) as the page, so nothing jumps when it
 // swaps in. No h1 (it does not know the fighter yet: the page's one h1 is his
 // name) and no lists (loading.test.ts): the specs wait for the real ones.
+// `.ficha--carga` fills the screen (review of 29-nov, CLS 0,137 at 1024/1440):
+// with only the hero, the footer showed inside the first screen and the real
+// content pushed it down when it streamed in.
 
 export default function FighterDetailLoading() {
   return (
-    <div className="ficha" aria-busy="true">
+    <div className="ficha ficha--carga" aria-busy="true">
       <p className="sr" role="status">
         Cargando la ficha del luchador…
       </p>
