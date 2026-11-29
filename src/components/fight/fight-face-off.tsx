@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { FaceOff, type FaceOffFighter } from "@/components/broadcast/face-off";
@@ -12,6 +12,7 @@ import {
   formatWeightClass,
   isDecisionMethod,
 } from "@/lib/format";
+import { marketFavorite } from "@/lib/odds";
 import { buildTapeRows } from "@/lib/tale-tape";
 import type { FightCompetitor, FightDetail } from "@/lib/types";
 import { parseYouTubeId, resolveFightVideoUrl } from "@/lib/video";
@@ -239,17 +240,54 @@ export function FightPageFaceOff({ fight }: { fight: FightDetail }) {
   );
 }
 
+/**
+ * «Favorito de las casas» (final/ficha.html §2): the odds without the
+ * bookmaker's margin, red left and blue right. Plan rule `rotulo-casas`: a bar
+ * that comes from the odds says so; «Predicción del modelo» only where the
+ * figure comes from /api/predict.
+ */
+function CasasBar({ fight }: { fight: FightDetail }) {
+  const market = marketFavorite(fight.oddsRed, fight.oddsBlue);
+  if (!market) return null;
+  const redPct = Math.round(market.redImplied * 100);
+  const bluePct = 100 - redPct;
+  return (
+    <div className="pred">
+      <div className="pred__h">
+        <span className="lbl">Favorito de las casas</span>
+        {fight.weightClass ? <span className="lbl">{formatWeightClass(fight.weightClass)}</span> : null}
+      </div>
+      <div
+        className="pred__bar"
+        role="img"
+        aria-label={`Las casas de apuestas dan a ${fight.red.name} un ${redPct} % y a ${fight.blue.name} un ${bluePct} %`}
+      >
+        <span className="pred__r" style={{ "--w": `${redPct}%` } as CSSProperties}>
+          <b>{redPct} %</b>
+        </span>
+        <span className="pred__b" style={{ "--w": `${bluePct}%` } as CSSProperties}>
+          <b>{bluePct} %</b>
+        </span>
+      </div>
+      <p className="pred__nota">Probabilidad de las cuotas, sin el margen de la casa. Es el mercado, no el modelo.</p>
+    </div>
+  );
+}
+
 /** Fighter page: the next bout as the face-off (function 3.38). */
 export function NextBoutFaceOff({
   fight,
   count,
+  ranks,
 }: {
   fight: FightDetail;
   /** Bouts announced in total (the rest are listed under it). */
   count: number;
+  /** «#9» / «C» per corner, from the current rankings (fighterRankLabel). */
+  ranks?: { red: string | null; blue: string | null };
 }) {
-  const red = fightCompetitorToFaceOff(fight.red, fight.weightClass);
-  const blue = fightCompetitorToFaceOff(fight.blue, fight.weightClass);
+  const red = { ...fightCompetitorToFaceOff(fight.red, fight.weightClass), rank: ranks?.red ?? null };
+  const blue = { ...fightCompetitorToFaceOff(fight.blue, fight.weightClass), rank: ranks?.blue ?? null };
   const canPredict = fight.red.id != null && fight.blue.id != null;
   return (
     <FaceOff
@@ -304,6 +342,7 @@ export function NextBoutFaceOff({
               ) : null}
             </p>
           </div>
+          <CasasBar fight={fight} />
         </>
       }
       tape={buildTapeRows(fight.red, fight.blue, { lastFight: true })}

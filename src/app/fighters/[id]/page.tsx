@@ -60,8 +60,10 @@ import {
   getFighterStrikeProfile,
   getFighterUpcomingBouts,
 } from "@/lib/queries/fighters";
+import { fighterRankLabel } from "@/lib/fighter-rank";
+import { nextBoutDetail } from "@/lib/next-bout-detail";
 import { getFightDetail } from "@/lib/queries/fights";
-import { getFighterRankingHistory } from "@/lib/queries/rankings";
+import { getFighterRankingHistory, getRankings } from "@/lib/queries/rankings";
 import { getSkillRadarEntries } from "@/lib/queries/skill-radar";
 import { buildResultsTicker } from "@/lib/results-ticker";
 import { parseId } from "@/lib/route-params";
@@ -204,14 +206,24 @@ export default async function FighterDetailPage({
   // YouTube can take up to 5 s cold: the shorts go in their own Suspense and
   // nothing else waits for them (same pattern as the home's hero).
   const shortsPromise = getUfcShorts();
-  const [detail, strikeProfile, upcomingBouts, rankingHistory, lastEvent, radarEntries] =
+  const upcomingPromise = getFighterUpcomingBouts(fighterId);
+  // s22 «cara-a-cara-unico»: the next bout is drawn as THE face-off, from the
+  // same FightDetail as /fights/[id] (cached 60 s there too: not raised). It is
+  // chained to the bouts INSIDE the Promise.all (not one more trip after it),
+  // and if it fails the page does not: the next bout goes back to the
+  // UpcomingBouts list, as before the face-off.
+  const nextFightPromise = nextBoutDetail(upcomingPromise, getFightDetail);
+  const [detail, strikeProfile, upcomingBouts, rankingHistory, lastEvent, radarEntries, nextFight, rankings] =
     await Promise.all([
       getFighterDetail(fighterId),
       getFighterStrikeProfile(fighterId),
-      getFighterUpcomingBouts(fighterId),
+      upcomingPromise,
       getFighterRankingHistory(fighterId),
       getLastEventResults(),
       getSkillRadarEntries(),
+      nextFightPromise,
+      // Cached 1 h and never throws (empty on failure): the «· #9» of the plates.
+      getRankings(),
     ]);
 
   if (!detail) {
@@ -240,9 +252,6 @@ export default async function FighterDetailPage({
   const isRegionalLastFight = lastFight?.origin === "espn";
   const lastFightBadge = lastFight && isRegionalLastFight ? promotionBadge(lastFight) : null;
   const nextBout = upcomingBouts[0] ?? null;
-  // s22 «cara-a-cara-unico»: the next bout is drawn as THE face-off, from the
-  // same FightDetail as /fights/[id] (cached 60 s there too: not raised).
-  const nextFight = nextBout ? await getFightDetail(nextBout.fightId) : null;
   const division = detail.latestWeightClass ? formatWeightClass(detail.latestWeightClass) : null;
   // «Campeona» / «la campeona» on a woman's page (owner, 30-oct-2026).
   const isFemale = inferFighterGender(fighter.name, detail.latestWeightClass) === "female";
@@ -667,7 +676,14 @@ export default async function FighterDetailPage({
           first one is the face-off (final/ficha.html §2): the same component
           as the fight page and /enfrentamiento. The rest, listed under it. */}
       {nextFight ? (
-        <NextBoutFaceOff fight={nextFight} count={upcomingBouts.length} />
+        <NextBoutFaceOff
+          fight={nextFight}
+          count={upcomingBouts.length}
+          ranks={{
+            red: fighterRankLabel(rankings, nextFight.red.id, nextFight.weightClass),
+            blue: fighterRankLabel(rankings, nextFight.blue.id, nextFight.weightClass),
+          }}
+        />
       ) : null}
       {upcomingBouts.length > (nextFight ? 1 : 0) ? (
         <section className="band band--2" id={nextFight ? "mas-combates" : "proximo"} aria-labelledby="px2-t">
