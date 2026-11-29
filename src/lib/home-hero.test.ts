@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { carteleraLabel, coMainOf, predictLink, weekdayOfVelada } from "@/lib/home-hero";
+import { carteleraLabel, coMainOf, panelWhen, predictLink, weekdayOfVelada } from "@/lib/home-hero";
 import type { EventBout, EventBoutFighter } from "@/lib/types";
 
 // The home hero (s22, tanda 5, final/v2/portada.html §1): ONE red button,
@@ -76,6 +76,30 @@ describe("weekdayOfVelada / carteleraLabel", () => {
     expect(carteleraLabel({ eventDate: null, earlyPrelimsTime: null, prelimsTime: null, startTime: null })).toBe(
       "Ver la cartelera",
     );
+  });
+});
+
+// The panel's date (final/v2/portada.html §1: «Sáb 5 dic»), the link to
+// /ufc-hoy, with the first segment's time in Spain inside it (1.12).
+describe("panelWhen", () => {
+  it("«Sáb 5 dic» and the first segment's time in Spain", () => {
+    expect(
+      panelWhen({ eventDate: "2026-12-05", earlyPrelimsTime: null, prelimsTime: "2026-12-05 15:00:00+00", startTime: "2026-12-05 18:00:00+00" }),
+    ).toEqual({ day: "Sáb 5 dic", time: "16:00" });
+  });
+
+  it("Las Vegas: Saturday 23:00 in Spain, its early prelims", () => {
+    expect(
+      panelWhen({ eventDate: "2026-12-12", earlyPrelimsTime: "2026-12-12 22:00:00+00", prelimsTime: null, startTime: "2026-12-13 02:00:00+00" }),
+    ).toEqual({ day: "Sáb 12 dic", time: "23:00" });
+  });
+
+  it("no time: the day of event_date, no time; no date at all: null", () => {
+    expect(panelWhen({ eventDate: "2026-12-05", earlyPrelimsTime: null, prelimsTime: null, startTime: null })).toEqual({
+      day: "Sáb 5 dic",
+      time: null,
+    });
+    expect(panelWhen({ eventDate: null, earlyPrelimsTime: null, prelimsTime: null, startTime: null })).toBeNull();
   });
 });
 

@@ -1,5 +1,5 @@
 import { displayLastName } from "@/lib/fight-headline";
-import type { LiveEventTimes } from "@/lib/live-event";
+import { firstSegmentStart, type LiveEventTimes } from "@/lib/live-event";
 import { diaLogicoDeVelada } from "@/lib/ufc-today";
 import type { EventBout } from "@/lib/types";
 
@@ -28,6 +28,27 @@ const WEEKDAY = new Intl.DateTimeFormat("es-ES", { weekday: "long", timeZone: "U
 export function weekdayOfVelada(times: LiveEventTimes): string | null {
   const day = diaLogicoDeVelada(times);
   return day ? WEEKDAY.format(new Date(`${day}T00:00:00Z`)) : null;
+}
+
+const PANEL_DAY = new Intl.DateTimeFormat("es-ES", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const SPAIN_TIME = new Intl.DateTimeFormat("es-ES", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "Europe/Madrid",
+});
+
+/**
+ * The hero panel's date (final/v2/portada.html §1): «Sáb 5 dic», the velada's
+ * day in Spain, and the first segment's time in Spain («16:00»), which goes
+ * inside the link to /ufc-hoy (1.12). Without any time, the day alone.
+ */
+export function panelWhen(times: LiveEventTimes): { day: string; time: string | null } | null {
+  const dia = diaLogicoDeVelada(times);
+  if (!dia) return null;
+  const raw = PANEL_DAY.format(new Date(`${dia}T00:00:00Z`)).replace(/\./g, "").replace(",", "");
+  const first = firstSegmentStart(times);
+  return { day: raw.charAt(0).toUpperCase() + raw.slice(1), time: first ? SPAIN_TIME.format(first) : null };
 }
 
 /** «Ver la cartelera del sábado» (enmienda T5, it was «Explorar plantilla»). */

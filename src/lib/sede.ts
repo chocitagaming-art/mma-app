@@ -45,3 +45,16 @@ export function ciudadDeLaSede(location: string | null | undefined): string | nu
   const city = parts.length > 1 && VENUE.test(parts[0]) ? parts[1] : parts[0];
   return ES[city.toLowerCase()] ?? city;
 }
+
+/**
+ * The venue and the city, short and in Spanish, for one line: «The Venue,
+ * Riad» (final/v2/portada.html §1, the home hero's panel), not «The Venue,
+ * Riyadh, Saudi Arabia». Without a venue in front, the city alone.
+ */
+export function sedeCorta(location: string | null | undefined): string | null {
+  const city = ciudadDeLaSede(location);
+  if (!city) return null;
+  const first = (location ?? "").split(",")[0].trim();
+  const isVenue = first !== "" && VENUE.test(first) && ES[first.toLowerCase()] == null;
+  return isVenue && first !== city ? `${first}, ${city}` : city;
+}
