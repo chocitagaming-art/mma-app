@@ -555,7 +555,7 @@ export default async function FighterDetailPage({
               <>
                 {racha.kind ? (
                   <h2 className="titular racha-t" aria-label={`${racha.count} ${racha.words}`}>
-                    <b className="num num-xl t-plain">{racha.count}</b>
+                    <b className="num num-xl">{racha.count}</b>
                     <span>{racha.words}</span>
                   </h2>
                 ) : (

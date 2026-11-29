@@ -139,12 +139,14 @@ test.describe("entonación de los titulares (opción B)", () => {
   });
 
   // The streak on the fighter page («2 victorias seguidas», the page's only XL
-  // figure) is not a headline of the mock-up: it stays the approved ink.
-  test("/fighters/6493: la cifra de la racha sigue en tinta, no en rojo", async ({ page }, testInfo) => {
+  // figure) is the key figure of its headline: red, like every other one (the
+  // owner, 29-nov; until then it stayed ink, `t-plain`).
+  test("/fighters/6493: la cifra de la racha va en rojo", async ({ page }, testInfo) => {
     await page.goto("/fighters/6493");
     const where = `/fighters/6493 (${testInfo.project.name})`;
     const figs = await figures(page, ".fh .racha-t > b");
     expect(figs.length, `${where}: la ficha no tiene racha`).toBe(1);
-    expect(figs[0].color, `${where}: racha «${figs[0].titular}»`).toBe(INK_ON_AIR);
+    expect(figs[0].cls, `${where}: la racha no debe ir en tinta`).not.toContain("t-plain");
+    expect(figs[0].color, `${where}: racha «${figs[0].titular}»`).toBe(RED_ON_PHOTO);
   });
 });
