@@ -64,8 +64,16 @@ export function cardPick(bout: EventBout): CardPick {
   };
 }
 
-export type TallyCell = "hit" | "miss" | "even" | "none";
-export type FavoriteTally = { ok: number; n: number; even: number; noOdds: number; cells: TallyCell[] };
+/** «nodecision»: odds and a favourite, but nobody won (a draw, a no contest). */
+export type TallyCell = "hit" | "miss" | "even" | "none" | "nodecision";
+export type FavoriteTally = {
+  ok: number;
+  n: number;
+  even: number;
+  noOdds: number;
+  noDecision: number;
+  cells: TallyCell[];
+};
 
 /** How many fights the bookmakers' favourite won (past event). null with nothing to count. */
 export function favoriteTally(bouts: EventBout[]): FavoriteTally | null {
@@ -74,7 +82,7 @@ export function favoriteTally(bouts: EventBout[]): FavoriteTally | null {
     const pick = cardPick(b);
     if (pick.kind === "none") cells.push("none");
     else if (pick.kind === "even") cells.push("even");
-    else if (pick.hit == null) cells.push("none");
+    else if (pick.hit == null) cells.push("nodecision");
     else cells.push(pick.hit ? "hit" : "miss");
   }
   const ok = cells.filter((c) => c === "hit").length;
@@ -85,8 +93,28 @@ export function favoriteTally(bouts: EventBout[]): FavoriteTally | null {
     n,
     even: cells.filter((c) => c === "even").length,
     noOdds: cells.filter((c) => c === "none").length,
+    noDecision: cells.filter((c) => c === "nodecision").length,
     cells,
   };
+}
+
+/**
+ * The main event, only when it is KNOWN (the same rule as isMainEventFinished
+ * in lib/live-event.ts). With bout_order, the lowest one. Without it (most of
+ * the history) the list falls back to fights.id, and the first by id is not
+ * the main event in 42 of 331 completed events with a title fight (UFC 48
+ * opened with Shamrock vs. Leopoldo; its main event was Mir vs. Sylvia): then
+ * only the ONE title fight of the card says which it was. No title fight, or
+ * two (UFC 306) → null: no headline and no winner photo rather than a false one.
+ */
+export function mainBoutOf(bouts: EventBout[]): EventBout | null {
+  let main: EventBout | null = null;
+  for (const b of bouts) {
+    if (b.boutOrder != null && (main == null || b.boutOrder < (main.boutOrder as number))) main = b;
+  }
+  if (main) return main;
+  const titles = bouts.filter((b) => b.isTitleFight);
+  return titles.length === 1 ? titles[0] : null;
 }
 
 /** «4:58» → seconds, or null. */
@@ -195,8 +223,21 @@ export type FormFight = {
   opponent: string | null;
   method: string | null;
 };
-/** A fighter's last UFC fights before the event: newest first, at most five. */
-export type FighterForm = { fights: FormFight[]; total: number };
+/**
+ * A fighter's last UFC fights before the event: newest first, at most five.
+ * `streak`: how many fights in a row end like the newest one, counted over ALL
+ * of them (the SQL), so a 6-0 reads «6 victorias seguidas» with five squares.
+ */
+export type FighterForm = { fights: FormFight[]; total: number; streak?: number };
+
+/** The current run; without the SQL's figure, the one the squares show. */
+function streakOf(form: FighterForm): number {
+  if (form.streak != null && form.streak > 0) return form.streak;
+  const first = form.fights[0]?.result;
+  let run = 0;
+  while (run < form.fights.length && form.fights[run].result === first) run++;
+  return run;
+}
 
 /** «Llegaba con 2 victorias seguidas · sus 3 combates en la UFC». null without fights. */
 export function formSummary(
@@ -206,8 +247,7 @@ export function formSummary(
   const { fights, total } = form;
   if (fights.length === 0) return null;
   const first = fights[0].result;
-  let run = 0;
-  while (run < fights.length && fights[run].result === first) run++;
+  const run = streakOf(form);
   const verb = when === "past" ? "Llegaba" : "Llega";
   let lead: string;
   let strong: string;
@@ -258,4 +298,100 @@ export function formSquares(fights: FormFight[]): FormSquare[] {
       label: `${RESULT_WORD[f.result]} contra ${f.opponent ?? "rival desconocido"}${long}${how}`,
     };
   });
+}
+
+/** «llega con 4 derrotas seguidas» split so the number can be the headline's figure. */
+function arrival(form: FighterForm): { lead: string; figure: string; tail: string } {
+  if (form.fights.length === 0) return { lead: "debuta en la UFC", figure: "", tail: "" };
+  const first = form.fights[0].result;
+  const run = streakOf(form);
+  if (first === "win" || first === "loss") {
+    const noun = first === "win" ? "victoria" : "derrota";
+    return run > 1
+      ? { lead: "llega con ", figure: String(run), tail: ` ${noun}s seguidas` }
+      : { lead: `llega de una ${noun}`, figure: "", tail: "" };
+  }
+  return { lead: "llega de un combate sin ganador", figure: "", tail: "" };
+}
+
+/**
+ * The headline of an upcoming event, from how each corner of its main event
+ * arrives (final/v2/evento-proximo.html: «Adesanya llega con 4 derrotas
+ * seguidas; Magomedov, …»), and the bookmakers in the lede. null without the
+ * streak (the query failed) or with a rival still to be named: nothing invented.
+ */
+export function upcomingMainHeadline(
+  bout: EventBout,
+  form: Record<number, FighterForm> | null,
+): ResultHeadline | null {
+  if (!form || bout.red.id == null || bout.blue.id == null) return null;
+  const redForm = form[bout.red.id];
+  const blueForm = form[bout.blue.id];
+  if (!redForm || !blueForm) return null;
+  const red = displayLastName(bout.red.name) || bout.red.name;
+  const blue = displayLastName(bout.blue.name) || bout.blue.name;
+  const a = arrival(redForm);
+  const b = arrival(blueForm);
+  // The blue corner after a «;»: «Magomedov, con 3 …» / «Magomedov debuta …».
+  const blueLead = b.lead === "debuta en la UFC" ? ` ${b.lead}` : `, ${b.lead.replace(/^llega /, "")}`;
+  const pick = cardPick(bout);
+  const lede =
+    pick.kind === "fav"
+      ? `Las casas dan a ${pick.name} un ${pick.pct} %.`
+      : pick.kind === "even"
+        ? "Las casas lo ven igualado."
+        : "Las casas aún no tienen cuota.";
+  if (a.figure) {
+    return {
+      pre: `${red} ${a.lead}`,
+      figure: a.figure,
+      post: `${a.tail}; ${blue}${blueLead}${b.figure}${b.tail}`,
+      lede,
+      winnerCorner: null,
+    };
+  }
+  return {
+    pre: `${red} ${a.lead}; ${blue}${blueLead}`,
+    figure: b.figure,
+    post: b.tail,
+    lede,
+    winnerCorner: null,
+  };
+}
+
+/**
+ * The headline over an upcoming card, from the odds (rotulo-casas): the
+ * clearest favourite of the night, and in the lede the bouts with no line yet
+ * and the closest one. null with fewer than two favourites.
+ */
+export function cardHeadline(bouts: EventBout[]): ResultHeadline | null {
+  const picks = bouts.map((b) => ({ b, pick: cardPick(b) }));
+  const favs = picks.filter(
+    (p): p is { b: EventBout; pick: Extract<CardPick, { kind: "fav" }> } => p.pick.kind === "fav",
+  );
+  if (favs.length < 2) return null;
+  const top = favs.reduce((best, p) => (p.pick.pct > best.pick.pct ? p : best));
+  const under = top.pick.corner === "red" ? top.b.blue : top.b.red;
+  const priced = picks
+    .filter((p) => p.b !== top.b && (p.pick.kind === "fav" || p.pick.kind === "even"))
+    .map((p) => ({ b: p.b, pct: p.pick.kind === "fav" ? p.pick.pct : 50 }));
+  const closest = priced.length ? priced.reduce((best, p) => (p.pct < best.pct ? p : best)) : null;
+  const noOdds = picks.filter((p) => p.pick.kind === "none").length;
+  const lede = [
+    noOdds > 0 ? `En ${noOdds} de los ${bouts.length} combates las casas aún no tienen cuota.` : null,
+    closest
+      ? `El más igualado: ${displayLastName(closest.b.red.name) || closest.b.red.name} contra ${
+          displayLastName(closest.b.blue.name) || closest.b.blue.name
+        } (${closest.pct} %).`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return {
+    pre: `${displayLastName(top.pick.name) || top.pick.name}, el favorito más claro de la noche: `,
+    figure: String(top.pick.pct),
+    post: ` % ante ${under.name}`,
+    lede,
+    winnerCorner: null,
+  };
 }

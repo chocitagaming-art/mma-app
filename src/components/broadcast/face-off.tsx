@@ -16,9 +16,10 @@ import type { TapeRow } from "@/lib/tale-tape";
 // the same everywhere.
 //
 // `data-face-off` keeps the names e2e/careo-fotos.spec.ts already measured:
-// "fight" (pelea), "matchup" (enfrentamiento) and now "ficha".
+// "fight" (pelea), "matchup" (enfrentamiento), "ficha" and "event" (the main
+// event of an upcoming card, /eventos/[id]).
 
-export type FaceOffVariant = "ficha" | "pelea" | "enfrentamiento";
+export type FaceOffVariant = "ficha" | "pelea" | "enfrentamiento" | "evento";
 
 export type FaceOffFighter = {
   id: number | null;
@@ -43,6 +44,7 @@ const DATA_FACE_OFF: Record<FaceOffVariant, string> = {
   ficha: "ficha",
   pelea: "fight",
   enfrentamiento: "matchup",
+  evento: "event",
 };
 
 function lastName(name: string): string {
@@ -170,6 +172,7 @@ export function FaceOff({
   panel,
   tape,
   actions,
+  after,
   preference = "standing-first",
   id,
   labelledBy,
@@ -184,6 +187,8 @@ export function FaceOff({
   panel: ReactNode;
   tape: TapeRow[];
   actions?: ReactNode;
+  /** Free content at the end of the foot, under the tape and the actions (the event's poster and buttons). */
+  after?: ReactNode;
   preference?: BodyPhotoPreference;
   id?: string;
   labelledBy?: string;
@@ -216,6 +221,7 @@ export function FaceOff({
             label={`Cara a cara: ${red.name} a la izquierda (cuadro rojo), ${blue.name} a la derecha (cuadro azul)`}
           />
           {actions ? <div className="cara__acts">{actions}</div> : null}
+          {after}
         </div>
       </div>
     </section>

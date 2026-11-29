@@ -30,6 +30,11 @@ describe("EVENT_FORM_SQL", () => {
     expect(EVENT_FORM_SQL).toMatch(/ORDER BY e\.event_date DESC, fi\.id DESC/);
     expect(EVENT_FORM_SQL).toContain("rn <= 5");
   });
+  it("also gives the WHOLE current streak (to the first change of result), not only the five squares", () => {
+    expect(EVENT_FORM_SQL).toMatch(/FIRST_VALUE\(result\) OVER \(PARTITION BY fighter_id ORDER BY rn\)/);
+    expect(EVENT_FORM_SQL).toMatch(/MIN\(rn\) FILTER \(WHERE result <> first_result\) OVER \(PARTITION BY fighter_id\)/);
+    expect(EVENT_FORM_SQL).toContain("AS streak");
+  });
   it("uses the shared no-contest rule (never «Empate» for an overturned fight)", () => {
     expect(EVENT_FORM_SQL).toContain("then 'nc'");
     expect(EVENT_FORM_SQL).toContain("when fi.winner_id = ids.fid then 'win'");
@@ -39,18 +44,19 @@ describe("EVENT_FORM_SQL", () => {
 describe("getEventForm", () => {
   it("maps the rows per fighter, newest first, and gives a debutant an empty form", async () => {
     sqlMock.mockResolvedValueOnce([
-      { fighter_id: 6667, event_date: "2026-08-01", opponent: "Jan Blachowicz", method: "KO/TKO", result: "win", total: "6" },
-      { fighter_id: 6667, event_date: "2026-06-20", opponent: "Ion Cutelaba", method: "KO/TKO", result: "win", total: "6" },
+      { fighter_id: 6667, event_date: "2026-08-01", opponent: "Jan Blachowicz", method: "KO/TKO", result: "win", total: "6", streak: "6" },
+      { fighter_id: 6667, event_date: "2026-06-20", opponent: "Ion Cutelaba", method: "KO/TKO", result: "win", total: "6", streak: "6" },
     ] as never);
     const form = await getEventForm(1100, [6667, 9157]);
     expect(form?.[6667]).toEqual({
       total: 6,
+      streak: 6,
       fights: [
         { result: "win", date: "2026-08-01", opponent: "Jan Blachowicz", method: "KO/TKO" },
         { result: "win", date: "2026-06-20", opponent: "Ion Cutelaba", method: "KO/TKO" },
       ],
     });
-    expect(form?.[9157]).toEqual({ fights: [], total: 0 });
+    expect(form?.[9157]).toEqual({ fights: [], total: 0, streak: 0 });
     expect(sqlMock).toHaveBeenCalledWith(EVENT_FORM_SQL, [1100, [6667, 9157]]);
   });
   it("a failing database gives null, never an exception that takes the page down", async () => {

@@ -2,17 +2,28 @@
 // V = filled, D = hollow, draw and no contest = hollow on the rule colour.
 export type FightResult = "win" | "loss" | "draw" | "nc";
 
-const MARK: Record<FightResult, { cls: string; letter: string; label: string }> = {
+export const MARK: Record<FightResult, { cls: string; letter: string; label: string }> = {
   win: { cls: "res res--v", letter: "V", label: "Victoria" },
   loss: { cls: "res res--d", letter: "D", label: "Derrota" },
   draw: { cls: "res res--n", letter: "E", label: "Empate" },
   nc: { cls: "res res--n", letter: "NC", label: "Sin resultado" },
 };
 
-export function ResultMark({ result }: { result: FightResult }) {
+/** `label` / `title` override the mark's own word (a streak square says rival and date). */
+export function ResultMark({
+  result,
+  label,
+  title,
+  role,
+}: {
+  result: FightResult;
+  label?: string;
+  title?: string;
+  role?: "img";
+}) {
   const m = MARK[result];
   return (
-    <span className={m.cls} aria-label={m.label}>
+    <span className={m.cls} role={role} title={title} aria-label={label ?? m.label}>
       {m.letter}
     </span>
   );

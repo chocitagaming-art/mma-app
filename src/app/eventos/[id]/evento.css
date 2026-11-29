@@ -117,7 +117,9 @@
     transform: translateX(-50%);
     -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent);
     mask-image: linear-gradient(to bottom, #000 72%, transparent);
-    animation: evd-rise 900ms var(--ease-out) 150ms both;
+    /* Rises with transform only, from the first frame: it is the LCP of a
+       past event, and an opacity 0 + delay start held the LCP back. */
+    animation: evd-rise 700ms var(--ease-out) both;
   }
   .evd .rh__win figcaption {
     position: absolute;
@@ -139,11 +141,9 @@
   }
   @keyframes evd-rise {
     from {
-      opacity: 0;
       transform: translateX(-50%) translateY(24px);
     }
     to {
-      opacity: 1;
       transform: translateX(-50%);
     }
   }
@@ -259,7 +259,23 @@
     margin-top: 0;
   }
 
+  /* ---------- 1c · upcoming with a known main event: the face-off ---------- */
+  .evd .cara__head .ev-titular {
+    margin-top: var(--s4);
+    max-width: 36ch;
+  }
+  .evd .cara__foot .ev-act {
+    margin-top: var(--s5);
+  }
+
   /* ---------- 2 · the card ---------- */
+  .evd .card-top {
+    margin: 0 0 var(--s6);
+  }
+  .evd .card-top .titular {
+    margin: 0;
+    max-width: 34ch;
+  }
   .evd .grp {
     display: flex;
     flex-wrap: wrap;
@@ -316,6 +332,11 @@
   }
   .evd .fr__n small i {
     font-style: normal;
+  }
+  /* 5.11: the corner's flag before the rank and the record. */
+  .evd .fr__n .fr__flag {
+    margin-inline-end: 6px;
+    vertical-align: -2px;
   }
   .evd .board .fr:hover .fr__f.win .fr__nm {
     text-decoration: underline;
@@ -393,10 +414,8 @@
     background: none;
     cursor: pointer;
     color: var(--ink-2);
+    /* No transition: only transform/opacity move (the chevron turns). */
     box-shadow: inset 0 0 0 1px var(--rule);
-    transition:
-      box-shadow var(--d-fast),
-      color var(--d-fast);
   }
   .evd .tog:hover {
     color: var(--ink);

@@ -477,6 +477,19 @@ test(`${EVENTO_FIJO} (UFC 333, con resultados): la cara de cada luchador, el per
   const bonos = page.locator("[data-bonos]");
   await expect(bonos).toContainText("Pelea de la noche");
   await expect(bonos).toContainText("Actuación de la noche");
+  // La 1093 tiene bout_order: el estelar se sabe, y con él el titular y la foto del ganador.
+  await expect(page.locator(".rh .ev-titular")).toHaveCount(1);
+  await expect(page.locator(".rh__win")).toHaveCount(1);
+  // 5.11: la bandera de cada esquina (desde 640: en el móvil se oculta, F4 del dueño).
+  await asentar(page, 1280);
+  const banderas = await page.locator('[data-testid="card-row"] .fr__f').evaluateAll((esquinas) =>
+    esquinas.map((e) => {
+      const img = e.querySelector<HTMLImageElement>(".fr__n img.fr__flag");
+      return { nombre: e.querySelector(".fr__nm")?.textContent ?? "", ok: !!img && img.checkVisibility() };
+    }),
+  );
+  expect(banderas.length, "sin esquinas que medir").toBeGreaterThan(10);
+  expect(banderas.filter((b) => !b.ok).map((b) => b.nombre), "esquinas sin bandera a 1280").toEqual([]);
   for (const width of ANCHOS_TARJETA) {
     await asentar(page, width);
     const m = await medirTarjeta(page);
@@ -503,6 +516,22 @@ test(`${EVENTO_FIJO} (UFC 333, con resultados): la cara de cada luchador, el per
     expect.soft(m.potn, `${donde}: ninguna «Actuación de la noche»`).toBeGreaterThan(0);
     await expectNoHorizontalOverflow(page, donde);
   }
+});
+
+// UFC 48 (1009): los ocho combates con bout_order a NULL, y el primero por id
+// (Shamrock contra Leopoldo) NO es el estelar. El estelar fue la única pelea
+// por el título, Mir contra Sylvia: el titular y la foto salen de ella. Antes
+// la cabecera titulaba «Shamrock tumba a Leopoldo» con Shamrock de cuerpo entero.
+test("/eventos/1009 (UFC 48, sin bout_order): el titular y el ganador salen de la pelea por el título, no de la primera", async ({
+  page,
+}) => {
+  await abrirTarjeta(page, "/eventos/1009");
+  const titular = page.locator(".rh .ev-titular");
+  await expect(titular).toContainText("Mir");
+  await expect(titular).not.toContainText("Shamrock");
+  await expect(page.locator(".rh__win figcaption")).toContainText("Frank Mir");
+  // Sin récord en el pie: el de la fila no es el que le dejó la victoria.
+  await expect(page.locator(".rh__win figcaption")).not.toContainText(/\d+-\d+-\d+/);
 });
 
 // UFC Doha (1100), fija: Brian Ortega tenía un combate con Moicano el 19-sep
@@ -579,6 +608,12 @@ test("el próximo evento: las caras a color, «Favorito de las casas» en cada f
     expect.soft(m.marcas, `${donde}: marcas V/D en una velada sin disputar`).toBe(0);
     await expectNoHorizontalOverflow(page, donde);
   }
+  // 5.12: el ranking (#n o C) sigue pegado al nombre en la fila del próximo.
+  const rangos = await page.locator('[data-testid="card-row"] .fr__n small i').allTextContents();
+  expect(
+    rangos.filter((t) => /^(#\d+|C) · $/.test(t)).length,
+    `${href}: ninguna fila enseña el ranking (#n o C) junto al nombre`,
+  ).toBeGreaterThan(0);
   // rotulo-casas: lo que sale de las cuotas dice «Favorito de las casas».
   const filas = page.locator('[data-testid="card-row"]');
   const total = await filas.count();
@@ -595,6 +630,39 @@ test("el próximo evento: las caras a color, «Favorito de las casas» en cada f
   expect(p && b, "sin póster o sin botones").toBeTruthy();
   expect(b!.x, "los botones no van a la derecha del póster").toBeGreaterThan(p!.x + p!.width);
   expect(b!.y, "los botones no van a la altura del póster").toBeLessThan(p!.y + p!.height);
+});
+
+// final/v2/evento-proximo.html §1: el estelar del próximo evento, en el cara a
+// cara único (data-face-off="event"), con el h1 dentro, las dos fotos a la
+// misma altura, «Próxima velada» y «Predecir esta pelea» con la pareja cargada.
+test("el próximo evento: el estelar en cara a cara, con «Próxima velada» y «Predecir esta pelea»", async ({ page }) => {
+  const href = await proximoEvento(page);
+  test.skip(href === null, "la portada no tiene próximo evento: no hay estelar que medir");
+  await abrirTarjeta(page, href!);
+  const cara = page.locator('[data-face-off="event"]');
+  test.skip(
+    (await cara.count()) === 0,
+    `${href}: sin estelar conocido o con un rival por anunciar, la cabecera va sin cara a cara`,
+  );
+  await expect(page.locator("h1")).toHaveCount(1);
+  await expect(cara.locator("h1")).toHaveCount(1);
+  await expect(cara.getByRole("heading", { level: 2, name: "Próxima velada" })).toBeVisible();
+  const predecir = cara.getByRole("link", { name: /Predecir esta pelea/ });
+  await expect(predecir).toHaveAttribute("href", /^\/enfrentamiento\?red=\d+&blue=\d+$/);
+  await expect(cara.locator(".ev-poster img")).toHaveAttribute("loading", "lazy");
+  for (const width of [390, 768, 1024, 1440]) {
+    await asentar(page, width);
+    const fotos = await cara.locator(".cara__ph").evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { top: Math.round(r.top), alto: Math.round(r.height) };
+      }),
+    );
+    expect(fotos, `${href} a ${width}: no hay dos fotos`).toHaveLength(2);
+    expect(Math.abs(fotos[0].top - fotos[1].top), `${href} a ${width}: las cabezas no van a la par`).toBeLessThanOrEqual(1);
+    expect(fotos[0].alto, `${href} a ${width}`).toBe(fotos[1].alto);
+    await expectNoHorizontalOverflow(page, `${href} (cara a cara) a ${width}`);
+  }
 });
 
 test("las «Peleas canceladas» de un evento futuro siguen pequeñas (36/48 px)", async ({ page }) => {

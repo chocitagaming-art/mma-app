@@ -1,7 +1,8 @@
 import Link from "next/link";
 
-import type { FightResult } from "@/components/broadcast/result-mark";
+import { ResultMark, type FightResult } from "@/components/broadcast/result-mark";
 import { MirrorTable } from "@/components/broadcast/mirror-table";
+import { CountryFlag } from "@/components/country-flag";
 import { CardRowShell } from "@/components/evento/card-row-shell";
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import {
@@ -36,13 +37,6 @@ import type { EventBout, EventBoutFighter } from "@/lib/types";
 // favourite, and the fold with each one's last five UFC fights (newest on the
 // LEFT, DESIGN.md §6) and the physical comparison (5.19). The whole row links
 // to the fight (5.18).
-
-const MARK: Record<FightResult, { cls: string; letter: string; label: string }> = {
-  win: { cls: "res res--v", letter: "V", label: "Victoria" },
-  loss: { cls: "res res--d", letter: "D", label: "Derrota" },
-  draw: { cls: "res res--n", letter: "E", label: "Empate" },
-  nc: { cls: "res res--n", letter: "NC", label: "Sin resultado" },
-};
 
 function BonoIcon() {
   return (
@@ -108,11 +102,7 @@ function Corner({
   const rank = showRank && fighter.rank != null ? (fighter.rank === 0 ? "C" : `#${fighter.rank}`) : null;
   return (
     <span className={cls} data-corner={side === "r" ? "red" : "blue"}>
-      {result ? (
-        <span className={MARK[result].cls} role="img" aria-label={MARK[result].label}>
-          {MARK[result].letter}
-        </span>
-      ) : null}
+      {result ? <ResultMark result={result} role="img" /> : null}
       <span className="fr__av">
         <FighterHeadshot
           name={fighter.name}
@@ -126,6 +116,9 @@ function Corner({
       <span className="fr__n">
         <span className="fr__nm">{fighter.name}</span>
         <small>
+          {/* 5.11: the flag of each corner, as EventBoutRow drew it (hidden
+              on a phone, the owner's F4: the name needs the width). */}
+          <CountryFlag nationality={fighter.nationality} className="fr__flag hidden sm:inline-block" />
           {rank ? <i>{rank} · </i> : null}
           <span className="whitespace-nowrap">{formatRecord(fighter.wins, fighter.losses, fighter.draws)}</span>
           {american ? <i className="whitespace-nowrap"> · {american.replace("-", "−")}</i> : null}
@@ -239,9 +232,7 @@ function FormBlock({
           >
             {squares.map((sq, i) => (
               <li key={i} data-date={form?.fights[i]?.date ?? undefined}>
-                <span className={MARK[sq.result].cls} role="img" title={sq.label} aria-label={sq.label}>
-                  {MARK[sq.result].letter}
-                </span>
+                <ResultMark result={sq.result} role="img" title={sq.label} label={sq.label} />
                 <small aria-hidden="true">{sq.short}</small>
               </li>
             ))}

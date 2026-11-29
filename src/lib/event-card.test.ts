@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import {
   bonusSummary,
+  cardHeadline,
   cardPick,
   favoriteTally,
   formSquares,
   formSummary,
+  mainBoutOf,
   mainResultHeadline,
   splitEventName,
+  upcomingMainHeadline,
 } from "@/lib/event-card";
 import type { EventBout, EventBoutFighter } from "@/lib/types";
 
@@ -99,7 +102,15 @@ describe("favoriteTally (the «Favorito de las casas» box of a past event)", ()
       bout({ fightId: 3, oddsRed: 1.92, oddsBlue: 1.91, winnerId: 6611, method: "SUB" }),
       bout({ fightId: 4, winnerId: 6611, method: "KO/TKO" }),
     ]);
-    expect(t).toEqual({ ok: 1, n: 2, even: 1, noOdds: 1, cells: ["hit", "miss", "even", "none"] });
+    expect(t).toEqual({ ok: 1, n: 2, even: 1, noOdds: 1, noDecision: 0, cells: ["hit", "miss", "even", "none"] });
+  });
+  it("a fight WITH odds that ended in a draw or no contest is «sin ganador», never «sin cuota»", () => {
+    const t = favoriteTally([
+      bout({ fightId: 1, oddsRed: 2.58, oddsBlue: 1.59, winnerId: 6667, method: "KO/TKO" }),
+      bout({ fightId: 2, oddsRed: 1.5, oddsBlue: 2.7, method: "M-DEC" }),
+      bout({ fightId: 3, oddsRed: 1.5, oddsBlue: 2.7, method: "Overturned" }),
+    ]);
+    expect(t).toEqual({ ok: 1, n: 1, even: 0, noOdds: 0, noDecision: 2, cells: ["hit", "nodecision", "nodecision"] });
   });
   it("nothing to count → null (the box is not drawn)", () => {
     expect(favoriteTally([bout({ winnerId: 6611, method: "KO/TKO" })])).toBeNull();
@@ -160,6 +171,116 @@ describe("mainResultHeadline (the titular of a past event, from its main event)"
   });
 });
 
+describe("mainBoutOf (which bout is the main event: only when it is known)", () => {
+  it("with bout_order, the lowest one, wherever it comes in the list", () => {
+    const main = bout({ fightId: 9, boutOrder: 1 });
+    expect(mainBoutOf([bout({ fightId: 8, boutOrder: 2 }), main, bout({ fightId: 7, boutOrder: null })])).toBe(main);
+  });
+  it("every bout_order NULL and ONE title fight that is not the first (UFC 48: Mir vs. Sylvia) → the title fight", () => {
+    const title = bout({ fightId: 11222, boutOrder: null, isTitleFight: true });
+    const bouts = [bout({ fightId: 11220, boutOrder: null }), bout({ fightId: 11221, boutOrder: null }), title];
+    expect(mainBoutOf(bouts)).toBe(title);
+  });
+  it("every bout_order NULL and the title fight not the first → the headline never comes from the first by id", () => {
+    const first = bout({
+      fightId: 11220,
+      boutOrder: null,
+      red: fighter(1, "Ken Shamrock"),
+      blue: fighter(2, "Kimo Leopoldo"),
+      winnerId: 1,
+      method: "KO/TKO",
+      endRound: 1,
+      endTime: "1:26",
+    });
+    const title = bout({
+      fightId: 11222,
+      boutOrder: null,
+      isTitleFight: true,
+      red: fighter(3, "Frank Mir"),
+      blue: fighter(4, "Tim Sylvia"),
+      winnerId: 3,
+      method: "Submission",
+      endRound: 1,
+      endTime: "0:50",
+    });
+    const main = mainBoutOf([first, title]);
+    const h = main ? mainResultHeadline(main) : null;
+    expect(`${h?.pre}${h?.figure}${h?.post}`).toBe("Mir somete a Sylvia en el 1.º asalto");
+  });
+  it("every bout_order NULL and no title fight, or two (UFC 306) → unknown: no headline and no winner photo", () => {
+    expect(mainBoutOf([bout({ fightId: 1, boutOrder: null, winnerId: 6611, method: "KO/TKO" }), bout({ fightId: 2, boutOrder: null })])).toBeNull();
+    expect(
+      mainBoutOf([
+        bout({ fightId: 3821, boutOrder: null, isTitleFight: true }),
+        bout({ fightId: 3822, boutOrder: null, isTitleFight: true }),
+        bout({ fightId: 3823, boutOrder: null }),
+      ]),
+    ).toBeNull();
+    expect(mainBoutOf([])).toBeNull();
+  });
+});
+
+describe("upcomingMainHeadline (the titular of an upcoming event, from its main event)", () => {
+  const win = { result: "win" as const, date: "2026-01-01", opponent: "X", method: "KO/TKO" };
+  const loss = { ...win, result: "loss" as const };
+  const adesanya = fighter(1, "Israel Adesanya");
+  const magomedov = fighter(2, "Shara Magomedov");
+  const main = bout({ red: adesanya, blue: magomedov, oddsRed: 1.61, oddsBlue: 2.35 });
+  it("«Adesanya llega con 4 derrotas seguidas; Magomedov, de una victoria», with the bookmakers in the lede", () => {
+    const h = upcomingMainHeadline(main, {
+      1: { fights: [loss, loss, loss, loss, win], total: 15, streak: 4 },
+      2: { fights: [win, loss, win], total: 3, streak: 1 },
+    });
+    expect(h).toEqual({
+      pre: "Adesanya llega con ",
+      figure: "4",
+      post: " derrotas seguidas; Magomedov, de una victoria",
+      lede: "Las casas dan a Israel Adesanya un 59 %.",
+      winnerCorner: null,
+    });
+  });
+  it("the streak counts past the five squares (the SQL gives it whole); a debutant «debuta en la UFC»", () => {
+    const h = upcomingMainHeadline(bout({ red: adesanya, blue: magomedov }), {
+      1: { fights: [win, win, win, win, win], total: 6, streak: 6 },
+      2: { fights: [], total: 0, streak: 0 },
+    });
+    expect(`${h?.pre}${h?.figure}${h?.post}`).toBe("Adesanya llega con 6 victorias seguidas; Magomedov debuta en la UFC");
+    expect(h?.lede).toBe("Las casas aún no tienen cuota.");
+  });
+  it("the figure goes to the blue corner when only it has a run", () => {
+    const h = upcomingMainHeadline(main, {
+      1: { fights: [win], total: 1, streak: 1 },
+      2: { fights: [win, win, win], total: 3, streak: 3 },
+    });
+    expect(h).toMatchObject({ pre: "Adesanya llega de una victoria; Magomedov, con ", figure: "3", post: " victorias seguidas" });
+  });
+  it("no form (the query failed) or a rival to be named → null", () => {
+    expect(upcomingMainHeadline(main, null)).toBeNull();
+    expect(upcomingMainHeadline(bout({ blue: fighter(0, "TBD", { id: null }) }), {})).toBeNull();
+  });
+});
+
+describe("cardHeadline (the titular over an upcoming card, from the odds)", () => {
+  it("«Abdullaev, el favorito más claro de la noche: 72 % ante Mairon Santos», with the gaps and the closest in the lede", () => {
+    const h = cardHeadline([
+      bout({ fightId: 1, oddsRed: 1.61, oddsBlue: 2.35 }),
+      bout({ fightId: 2, red: fighter(3, "Nurullo Abdullaev"), blue: fighter(4, "Mairon Santos"), oddsRed: 1.33, oddsBlue: 3.45 }),
+      bout({ fightId: 3, red: fighter(5, "Satybaldiev"), blue: fighter(6, "Gnizditskiy"), oddsRed: 1.8, oddsBlue: 2.05 }),
+      bout({ fightId: 4 }),
+    ]);
+    expect(h).toEqual({
+      pre: "Abdullaev, el favorito más claro de la noche: ",
+      figure: "72",
+      post: " % ante Mairon Santos",
+      lede: "En 1 de los 4 combates las casas aún no tienen cuota. El más igualado: Satybaldiev contra Gnizditskiy (53 %).",
+      winnerCorner: null,
+    });
+  });
+  it("fewer than two favourites → null (there is no «más claro» to name)", () => {
+    expect(cardHeadline([bout({ oddsRed: 1.5, oddsBlue: 2.7 }), bout()])).toBeNull();
+  });
+});
+
 describe("bonusSummary (fight_bonuses: never invented)", () => {
   it("no flagged bout → null, the line is not drawn", () => {
     expect(bonusSummary([bout()])).toBeNull();
@@ -191,6 +312,14 @@ describe("formSummary and formSquares (the streak in the unfolded row)", () => {
     expect(s).toEqual({ lead: "Llega de una ", strong: "derrota", count: "su único combate en la UFC" });
     const nine = formSummary({ fights: [...fights, ...fights.slice(0, 2)], total: 9 }, "upcoming");
     expect(nine?.count).toBe("los 5 últimos de sus 9 combates en la UFC");
+  });
+  it("the streak from the SQL counts past the five squares: Stirling 6-0 in the UFC → «6 victorias seguidas»", () => {
+    const five = Array.from({ length: 5 }, () => ({ ...fights[0] }));
+    expect(formSummary({ fights: five, total: 6, streak: 6 }, "past")).toEqual({
+      lead: "Llegaba con ",
+      strong: "6 victorias seguidas",
+      count: "los 5 últimos de sus 6 combates en la UFC",
+    });
   });
   it("no UFC fight → null (the debut text is the page's)", () => {
     expect(formSummary({ fights: [], total: 0 }, "past")).toBeNull();

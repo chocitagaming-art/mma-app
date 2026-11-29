@@ -483,3 +483,84 @@ export function NextBoutFaceOff({
     />
   );
 }
+
+/**
+ * /eventos/[id], an upcoming card: its main event as the face-off
+ * (final/v2/evento-proximo.html §1). The page's header (back, rótulo, h1 and
+ * the headline) goes in the head; the centre panel is «Próxima velada» with the
+ * countdown (only with a real time) and «Favorito de las casas»; the poster and
+ * the buttons (`after`) close the foot, under the tape. Same corners and tape
+ * as the fighter page (ranks in the plates, the line in «Favorito de las
+ * casas»: enmienda T4 · cara a cara).
+ */
+export function EventMainFaceOff({
+  fight,
+  head,
+  after,
+  ranks,
+  dateLabel,
+}: {
+  fight: FightDetail;
+  head: ReactNode;
+  after?: ReactNode;
+  ranks?: { red: string | null; blue: string | null };
+  /** «Sáb 5 dic 2026», the rótulo's date in Spain's time. */
+  dateLabel: string;
+}) {
+  const red = { ...fightCompetitorToFaceOff(fight.red, fight.weightClass), rank: ranks?.red ?? null };
+  const blue = { ...fightCompetitorToFaceOff(fight.blue, fight.weightClass), rank: ranks?.blue ?? null };
+  const times = {
+    startTime: fight.startTime ?? null,
+    prelimsTime: fight.prelimsTime ?? null,
+    earlyPrelimsTime: fight.earlyPrelimsTime ?? null,
+  };
+  const hasTime = firstSegmentStart({ eventDate: null, ...times }) != null;
+  const market = marketFavorite(fight.oddsRed, fight.oddsBlue);
+  return (
+    <FaceOff
+      variant="evento"
+      id="estelar"
+      labelledBy="h1"
+      // The first screen: the photos are the LCP, never lazy.
+      loading="eager"
+      red={red}
+      blue={blue}
+      head={head}
+      panel={
+        <>
+          <Rotulo
+            as="h2"
+            major
+            title="Próxima velada"
+            meta={
+              <>
+                <b>{dateLabel}</b> · hora de España
+              </>
+            }
+          />
+          {hasTime ? <EventCountdown look="clock" eventDate={null} {...times} /> : null}
+          {market ? (
+            <CasasBar fight={fight} />
+          ) : (
+            <div className="fin">
+              <div className="fin__m">
+                <span className="plate plate--dim">Estelar</span>
+                {weightPlate(fight)}
+              </div>
+              <p className="fin__p">
+                {fight.scheduledRounds ? (
+                  <>
+                    Combate a <b>{fight.scheduledRounds} asaltos</b>.{" "}
+                  </>
+                ) : null}
+                Las casas aún no tienen cuota.
+              </p>
+            </div>
+          )}
+        </>
+      }
+      tape={buildTapeRows(fight.red, fight.blue, { lastFight: true })}
+      after={after}
+    />
+  );
+}

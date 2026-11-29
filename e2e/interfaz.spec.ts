@@ -226,24 +226,25 @@ test("el acordeón de la cartelera despliega la comparativa", async ({ page }, t
 
   await page.goto("/eventos/357");
 
-  // Hay uno por combate (10 en este evento): siempre .first().
-  const toggle = page.getByRole("button", { name: "Ver comparativa física" }).first();
+  // s22, tanda 4, «evento»: ANTES el botón «Ver comparativa física» de
+  // EventBoutRow (panel con aria-hidden, animación de grid). AHORA la fila
+  // propia de la cartelera (EventCardRow): su botón de 44 px se llama «Cómo
+  // llegaban … y …» y el panel (racha + comparativa física, 5.19) va con
+  // `hidden` mientras está cerrado. Uno por combate: siempre .first().
+  const toggle = page.getByRole("button", { name: /^Cómo llegaban / }).first();
   await expect(toggle).toBeVisible();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
 
   // El id del panel lo genera useId(): se LEE, nunca se escribe a mano.
   const idPanel = await toggle.getAttribute("aria-controls");
   expect(idPanel).toBeTruthy();
-  const panel = page.locator(`#${idPanel}`);
-
-  // El panel NO se desmonta al cerrarse (es una animación de grid): el aserto
-  // bueno es aria-hidden, no toHaveCount(0).
-  await expect(panel).toHaveAttribute("aria-hidden", "true");
+  const panel = page.locator(`[id="${idPanel}"]`);
+  await expect(panel).toBeHidden();
 
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(panel).toHaveAttribute("aria-hidden", "false");
   await expect(panel).toBeVisible();
+  await expect(panel.getByRole("table", { name: /^Comparativa física/ })).toBeVisible();
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

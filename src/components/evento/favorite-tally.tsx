@@ -10,13 +10,15 @@ export function FavoriteTallyBox({ tally, sections }: { tally: FavoriteTally; se
   const extra = [
     tally.even > 0 ? `${tally.even === 1 ? "Una igualada" : `${tally.even} igualadas`}` : null,
     tally.noOdds > 0 ? `${tally.noOdds === 1 ? "una sin cuota" : `${tally.noOdds} sin cuota`}` : null,
+    // With odds but nobody won (a draw, a no contest): not «sin cuota».
+    tally.noDecision > 0 ? `${tally.noDecision === 1 ? "una sin ganador" : `${tally.noDecision} sin ganador`}` : null,
   ].filter(Boolean);
   const bouts = sections.flatMap((s) => s.bouts);
   const splits = sections
     .map((s) => ({ label: s.label, t: favoriteTally(s.bouts) }))
     .filter((s): s is { label: string; t: FavoriteTally } => s.t != null);
   const extraText = extra.length
-    ? ` ${extra.join(" y ").replace(/^./, (c) => c.toUpperCase())}.`
+    ? ` ${(extra.length > 1 ? `${extra.slice(0, -1).join(", ")} y ${extra.at(-1)}` : extra[0]!).replace(/^./, (c) => c.toUpperCase())}.`
     : "";
   return (
     <aside className="acierto" aria-labelledby="ac-t">
@@ -43,7 +45,9 @@ export function FavoriteTallyBox({ tally, sections }: { tally: FavoriteTally; se
                 ? `${who}: sorpresa`
                 : cell === "even"
                   ? `${who}: cuotas igualadas`
-                  : `${who}: sin cuota`;
+                  : cell === "nodecision"
+                    ? `${who}: sin ganador`
+                    : `${who}: sin cuota`;
           return (
             <li key={i}>
               <span

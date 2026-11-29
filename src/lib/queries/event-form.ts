@@ -18,6 +18,7 @@ type FormRow = {
   method: string | null;
   result: FormFight["result"] | "scheduled";
   total: string | number;
+  streak: string | number;
 };
 
 // 🪤 `fightResultCaseSql` with the fighter as `ids.fid`: the same rule as the
@@ -44,9 +45,20 @@ export const EVENT_FORM_SQL = `WITH ev AS (SELECT event_date FROM events WHERE i
          AND fi.status IS DISTINCT FROM 'cancelled'
          AND e.tier IS DISTINCT FROM 'road_to_ufc'
          AND NOT (fi.winner_id IS NULL AND fi.method IS NULL)
+     ),
+     g AS (
+       SELECT f.*, FIRST_VALUE(result) OVER (PARTITION BY fighter_id ORDER BY rn) AS first_result FROM f
+     ),
+     -- The whole current run (Stirling 6-0 in the UFC: 6, not the 5 squares):
+     -- up to the first fight that ended otherwise, or all of them.
+     h AS (
+       SELECT g.*,
+              COALESCE(MIN(rn) FILTER (WHERE result <> first_result) OVER (PARTITION BY fighter_id), total + 1) - 1
+                AS streak
+       FROM g
      )
-SELECT fighter_id, event_date, opponent, method, result, total
-FROM f WHERE rn <= 5
+SELECT fighter_id, event_date, opponent, method, result, total, streak
+FROM h WHERE rn <= 5
 ORDER BY fighter_id, rn`;
 
 async function getEventFormUncached(
@@ -54,13 +66,14 @@ async function getEventFormUncached(
   fighterIds: number[],
 ): Promise<Record<number, FighterForm>> {
   const out: Record<number, FighterForm> = {};
-  for (const id of fighterIds) out[id] = { fights: [], total: 0 };
+  for (const id of fighterIds) out[id] = { fights: [], total: 0, streak: 0 };
   if (fighterIds.length === 0) return out;
   const rows = await sql<FormRow>(EVENT_FORM_SQL, [eventId, fighterIds]);
   for (const row of rows) {
     if (row.result === "scheduled") continue;
-    const form = (out[row.fighter_id] ??= { fights: [], total: 0 });
+    const form = (out[row.fighter_id] ??= { fights: [], total: 0, streak: 0 });
     form.total = Number(row.total);
+    form.streak = Number(row.streak);
     form.fights.push({
       result: row.result,
       date: row.event_date ? row.event_date.slice(0, 10) : null,

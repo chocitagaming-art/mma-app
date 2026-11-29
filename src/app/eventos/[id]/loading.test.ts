@@ -130,4 +130,16 @@ describe("el esqueleto de /eventos/[id], con la forma de la página real", () =>
     expect(poster.padres.some((n) => clases(n.el).includes("ev-act"))).toBe(true);
     for (const n of arbol) expect(clases(n.el)).not.toContain("max-w-3xl");
   });
+
+  it("🔴 el estelar, en cara a cara (final/v2/evento-proximo.html §1): dos cajas de foto .cara__ph y el póster en el pie", () => {
+    const cara = arbol.find((n) => clases(n.el).includes("cara"));
+    expect(cara, "el esqueleto no dibuja el cara a cara del estelar").toBeDefined();
+    const dentro = arbol.filter((n) => n.padres.some((p) => p === cara));
+    expect(dentro.filter((n) => clases(n.el).includes("cara__ph"))).toHaveLength(2);
+    // El h1 del esqueleto no es un h1 (no hay dos), pero va en la cabeza del cara a cara.
+    const cabeza = dentro.find((n) => clases(n.el).includes("cara__head"));
+    expect(arbol.some((n) => clases(n.el).includes("dh__h") && n.padres.includes(cabeza!))).toBe(true);
+    const poster = arbol.find((n) => n.el.props && (n.el.props as Record<string, unknown>)["data-skeleton-poster"]);
+    expect(poster?.padres.some((n) => clases(n.el).includes("cara__foot"))).toBe(true);
+  });
 });

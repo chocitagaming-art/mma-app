@@ -16,22 +16,27 @@ import { EventWatchOptions } from "@/components/event-watch-options";
 import { EventWeighInsSection } from "@/components/event-weigh-ins";
 import { BonusPlate, EventCardRow } from "@/components/evento/card-row";
 import { FavoriteTallyBox } from "@/components/evento/favorite-tally";
+import { EventMainFaceOff } from "@/components/fight/fight-face-off";
 import { FightVideoPlayer } from "@/components/fight-video-player";
 import { FighterFullBody } from "@/components/fighter/fighter-full-body";
 import {
   bonusSummary,
+  cardHeadline,
   favoriteTally,
+  mainBoutOf,
   mainResultHeadline,
   splitEventName,
+  upcomingMainHeadline,
 } from "@/lib/event-card";
 import { groupBoutsBySegment } from "@/lib/event-sections";
 import { listEs } from "@/lib/ficha-view";
-import { formatDate, formatMethod, formatRecord } from "@/lib/format";
+import { formatDate, formatMethod } from "@/lib/format";
 import { formatFechaVeladaCorta } from "@/lib/ufc-today";
 import { isMainEventFinished, resolveLivePhase } from "@/lib/live-event";
 import { isCancelledLiveStatus, type LiveFightStats } from "@/lib/live-stats";
 import { getEventForm, getFighterBody } from "@/lib/queries/event-form";
 import { getEventDetail, getEventWeighIns } from "@/lib/queries/events";
+import { getFightDetail } from "@/lib/queries/fights";
 import { getLiveFightStats } from "@/lib/queries/live";
 import { parseId } from "@/lib/route-params";
 import { buildEventJsonLd, serializeJsonLd } from "@/lib/structured-data";
@@ -202,7 +207,10 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
   // Of…») is no longer drawn (ajustes.md §5, DESIGN.md): it stays in the JSON-LD.
   const { series, title } = splitEventName(event.name);
   const dateLabel = (isUpcoming ? formatFechaVeladaCorta(event) : null) ?? formatDate(event.eventDate);
-  const mainBout = sections[0]?.bouts[0] ?? null;
+  // Only a KNOWN main event writes a headline or gets the face-off: with every
+  // bout_order NULL the first bout by id is not the main event in 42 of 331
+  // past cards with a title fight (UFC 48 titled «Shamrock tumba a Leopoldo»).
+  const mainBout = mainBoutOf(event.bouts);
   const headline = !isUpcoming && mainBout ? mainResultHeadline(mainBout) : null;
   const tally = !isUpcoming ? favoriteTally(sections.flatMap((section) => section.bouts)) : null;
   const bonuses = !isUpcoming ? bonusSummary(event.bouts) : null;
@@ -220,183 +228,231 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
       event.bouts.flatMap((bout) => [bout.red.id, bout.blue.id]).filter((id): id is number => id != null),
     ),
   ];
-  const [form, winnerBody] = await Promise.all([
-    liveCard ? Promise.resolve(null) : getEventForm(event.id, fighterIds),
+  // An upcoming card with a known main event and both corners named: that
+  // bout is the face-off on top (final/v2/evento-proximo.html §1).
+  const faceOffBout =
+    isUpcoming && mainBout && mainBout.red.id != null && mainBout.blue.id != null ? mainBout : null;
+  const [form, winnerBody, mainFight] = await Promise.all([
+    liveCard && !faceOffBout ? Promise.resolve(null) : getEventForm(event.id, fighterIds),
     winner?.id != null ? getFighterBody(winner.id) : Promise.resolve(null),
+    faceOffBout ? getFightDetail(faceOffBout.fightId) : Promise.resolve(null),
   ]);
+  const withFaceOff = faceOffBout != null && mainFight != null;
+  const nextHeadline = withFaceOff ? upcomingMainHeadline(faceOffBout, form) : null;
+  const cardTitular = isUpcoming && !liveCard ? cardHeadline(event.bouts) : null;
+  const rankLabel = (rank: number | null) => (rank == null ? null : rank === 0 ? "C" : `#${rank}`);
   const formCutoff = !isUpcoming && event.eventDate ? formatDate(event.eventDate) : null;
   const showActions = isUpcoming || (livePhase !== "none" && !eventOver);
+
+  const actions = showActions ? (
+    <div className={event.imageUrl && isUpcoming ? "ev-act" : "ev-act ev-act--noposter"}>
+      {/* 5.2 (the owner, 28-nov): the official poster inside the event,
+          beside the buttons (under the face-off's tape when there is one). */}
+      {event.imageUrl && isUpcoming ? (
+        <figure className="ev-poster">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={event.imageUrl}
+            alt={`Póster de ${event.name}`}
+            width={1280}
+            height={720}
+            // Eager in the first screen; under the face-off it is
+            // a screen down and the photos are the LCP.
+            loading={withFaceOff ? "lazy" : "eager"}
+            fetchPriority={withFaceOff ? "auto" : "high"}
+          />
+          <figcaption>Póster oficial de la UFC para esta velada.</figcaption>
+        </figure>
+      ) : null}
+      <div>
+        <div className="ev-when">
+          {/* The main card's local time (FE5a) and each segment's (FE5b). */}
+          {/* With prelims the segment line already says the main
+              card's time: the lone start time would repeat it. */}
+          {event.prelimsTime || event.earlyPrelimsTime ? (
+            <EventScheduleLine
+              earlyPrelimsTime={event.earlyPrelimsTime}
+              prelimsTime={event.prelimsTime}
+              startTime={event.startTime}
+            />
+          ) : (
+            <EventStartTime startTime={event.startTime} />
+          )}
+        </div>
+        <div className="ev-act__btns">
+          {/* final/v2/evento-proximo.html: «Predecir esta pelea» for the
+              main event (the same /enfrentamiento as the fighter page). */}
+          {withFaceOff ? (
+            <Link
+              className={livePhase === "live" ? "btn btn--line" : "btn btn--go"}
+              href={`/enfrentamiento?red=${faceOffBout.red.id}&blue=${faceOffBout.blue.id}`}
+            >
+              Predecir esta pelea
+              <ArrowIcon />
+            </Link>
+          ) : null}
+          {/* T3-A: in progress or < 24 h → /en-vivo; never once it is
+              over. In `pre` no pulsing dot and no «directo» promise. */}
+          {livePhase !== "none" && !eventOver ? (
+            <Link className={livePhase === "live" ? "btn btn--go" : "btn btn--line"} href="/en-vivo">
+              {livePhase === "live" ? (
+                <>
+                  <span className="live-dot inline-block size-1.5 rounded-full bg-white" />
+                  Ver en directo
+                </>
+              ) : (
+                "Seguir la velada"
+              )}
+              <ArrowIcon />
+            </Link>
+          ) : null}
+          {isUpcoming && event.ticketUrl ? (
+            <a className="btn btn--line" href={event.ticketUrl} target="_blank" rel="noopener noreferrer">
+              Entradas
+              <ArrowIcon />
+            </a>
+          ) : null}
+          {/* S2-F: where to watch it in Spain (free and paid). */}
+          {isUpcoming ? <EventWatchOptions hasEarlyPrelims={Boolean(event.earlyPrelimsTime)} /> : null}
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+  const header = (
+    <div className="dh">
+      <Link
+        className="back"
+        href={isUpcoming ? "/eventos?view=proximos" : "/eventos?view=pasados"}
+        aria-label={isUpcoming ? "Volver a Eventos" : "Volver a Eventos pasados"}
+      >
+        <ArrowIcon />
+        {isUpcoming ? "Eventos" : "Eventos pasados"}
+      </Link>
+      {/* With the face-off, «Próxima velada» is its centre panel's plate
+          (final/v2/evento-proximo.html): the header's rótulo names the series. */}
+      <Rotulo
+        major={!withFaceOff}
+        as="p"
+        title={withFaceOff ? (series ?? "Cartelera") : isUpcoming ? "Próxima velada" : "Resultados"}
+        meta={
+          <>
+            {series && !withFaceOff ? <b>{series}</b> : null}
+            {series && !withFaceOff ? " · " : null}
+            {withFaceOff ? <b>{dateLabel}</b> : dateLabel}
+            {event.location ? ` · ${event.location}` : null}
+            {event.bouts.length > 0 ? ` · ${fightsLabel(event.bouts.length)}` : null}
+          </>
+        }
+      />
+      <h1 className="dh__h" id="h1">
+        {series ? <span className="sr">{series}: </span> : null}
+        {title}
+      </h1>
+      {bonuses ? (
+        <p className="bonos" data-bonos>
+          <BonusPlate long="Bonos de la noche" />
+          {bonuses.fotn.length > 0 ? (
+            <span>
+              Pelea de la noche: <b>{bonuses.fotn.join(", ")}</b>
+            </span>
+          ) : null}
+          {bonuses.fotn.length > 0 && bonuses.potn.length > 0 ? <span aria-hidden="true">·</span> : null}
+          {bonuses.potn.length > 0 ? (
+            <span>
+              Actuación de la noche: <b>{listEs(bonuses.potn)}</b>
+            </span>
+          ) : null}
+        </p>
+      ) : null}
+      {nextHeadline ? (
+        <Titular secondary lede={nextHeadline.lede || undefined} className="ev-titular">
+          {nextHeadline.pre}
+          {nextHeadline.figure ? <b>{nextHeadline.figure}</b> : null}
+          {nextHeadline.post}
+        </Titular>
+      ) : null}
+    </div>
+  );
 
   return (
     <div className="evd">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
 
-      {/* 1 · The header, on the cage: back (5.1, ≥ 44 px), rótulo with the
-          date, venue and bouts (5.4), the h1 and, on a past event, the
-          bonuses of the night (5.17, only from fight_bonuses). */}
-      <JaulaBand className="rh" labelledBy="h1">
-        <div className="dh">
-          <Link
-            className="back"
-            href={isUpcoming ? "/eventos?view=proximos" : "/eventos?view=pasados"}
-            aria-label={isUpcoming ? "Volver a Eventos" : "Volver a Eventos pasados"}
-          >
-            <ArrowIcon />
-            {isUpcoming ? "Eventos" : "Eventos pasados"}
-          </Link>
-          <Rotulo
-            major
-            as="p"
-            title={isUpcoming ? "Próxima velada" : "Resultados"}
-            meta={
-              <>
-                {series ? <b>{series}</b> : null}
-                {series ? " · " : null}
-                {dateLabel}
-                {event.location ? ` · ${event.location}` : null}
-                {event.bouts.length > 0 ? ` · ${fightsLabel(event.bouts.length)}` : null}
-              </>
-            }
-          />
-          <h1 className="dh__h" id="h1">
-            {series ? <span className="sr">{series}: </span> : null}
-            {title}
-          </h1>
-          {bonuses ? (
-            <p className="bonos" data-bonos>
-              <BonusPlate long="Bonos de la noche" />
-              {bonuses.fotn.length > 0 ? (
-                <span>
-                  Pelea de la noche: <b>{bonuses.fotn.join(", ")}</b>
-                </span>
-              ) : null}
-              {bonuses.fotn.length > 0 && bonuses.potn.length > 0 ? <span aria-hidden="true">·</span> : null}
-              {bonuses.potn.length > 0 ? (
-                <span>
-                  Actuación de la noche: <b>{listEs(bonuses.potn)}</b>
-                </span>
-              ) : null}
-            </p>
-          ) : null}
-        </div>
-
-        {!isUpcoming && (headline || tally || event.imageUrl) ? (
-          <div className={winner ? "res-top" : "res-top res-top--nowin"}>
-            {headline ? (
-              <Titular lede={headline.lede || undefined} className="ev-titular">
-                {headline.pre}
-                {headline.figure ? <b>{headline.figure}</b> : null}
-                {headline.post}
-              </Titular>
-            ) : (
-              <span />
-            )}
-            {winner ? (
-              <figure className="rh__win" aria-labelledby="rh-win-c">
-                <FighterFullBody
-                  name={winner.name}
-                  fullBodyUrl={winnerBody?.fullBodyUrl ?? null}
-                  standingBodyUrl={winnerBody?.standingBodyUrl ?? null}
-                  headshotUrl={winner.headshotUrl}
-                  division={mainBout?.weightClass ?? null}
-                  preference="full-first"
-                  loading="eager"
-                  className="rh__ph"
-                />
-                <figcaption id="rh-win-c">
-                  <span className="plate plate--tally">Gana</span>
-                  <b>{winner.name}</b>
-                  <span>
-                    {formatRecord(winner.wins, winner.losses, winner.draws)}
-                    {mainBout?.method ? ` · ${formatMethod(mainBout.method)}` : ""}
-                  </span>
-                </figcaption>
-              </figure>
-            ) : null}
-            <div className="res-side">
-              {tally ? <FavoriteTallyBox tally={tally} sections={sections} /> : null}
-              {/* 5.2: the official poster stays inside a past event too, under
-                  the bookmakers' box (lazy: on a phone it is below the fold). */}
-              {event.imageUrl ? (
-                <figure className="ev-poster">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={event.imageUrl}
-                    alt={`Póster de ${event.name}`}
-                    width={1280}
-                    height={720}
-                    loading="lazy"
-                    decoding="async"
+      {/* 1 · The header. An upcoming card with a known main event: that bout
+          as the face-off (final/v2/evento-proximo.html §1), the header in its
+          head and the poster and buttons in its foot. Otherwise, on the cage:
+          back (5.1, >= 44 px), rótulo with the date, venue and bouts (5.4), the
+          h1 and, on a past event, the bonuses of the night (5.17, only from
+          fight_bonuses), the headline and the winner. */}
+      {withFaceOff ? (
+        <EventMainFaceOff
+          fight={mainFight}
+          head={header}
+          after={actions}
+          dateLabel={dateLabel ?? ""}
+          ranks={{ red: rankLabel(faceOffBout.red.rank), blue: rankLabel(faceOffBout.blue.rank) }}
+        />
+      ) : (
+        <JaulaBand className="rh" labelledBy="h1">
+          {header}
+          {!isUpcoming && (headline || tally || event.imageUrl) ? (
+            <div className={winner ? "res-top" : "res-top res-top--nowin"}>
+              {headline ? (
+                <Titular lede={headline.lede || undefined} className="ev-titular">
+                  {headline.pre}
+                  {headline.figure ? <b>{headline.figure}</b> : null}
+                  {headline.post}
+                </Titular>
+              ) : (
+                <span />
+              )}
+              {winner ? (
+                <figure className="rh__win" aria-labelledby="rh-win-c">
+                  <FighterFullBody
+                    name={winner.name}
+                    fullBodyUrl={winnerBody?.fullBodyUrl ?? null}
+                    standingBodyUrl={winnerBody?.standingBodyUrl ?? null}
+                    headshotUrl={winner.headshotUrl}
+                    division={mainBout?.weightClass ?? null}
+                    preference="full-first"
+                    loading="eager"
+                    className="rh__ph"
                   />
-                  <figcaption>Póster oficial de la UFC para esta velada.</figcaption>
+                  <figcaption id="rh-win-c">
+                    <span className="plate plate--tally">Gana</span>
+                    <b>{winner.name}</b>
+                    {/* No record: the row's is the stored one, not the one
+                        the win left him with («Gana … 12-0-0» read wrong). */}
+                    {mainBout?.method ? <span>{formatMethod(mainBout.method)}</span> : null}
+                  </figcaption>
                 </figure>
               ) : null}
+              <div className="res-side">
+                {tally ? <FavoriteTallyBox tally={tally} sections={sections} /> : null}
+                {/* 5.2: the official poster stays inside a past event too, under
+                    the bookmakers' box (lazy: on a phone it is below the fold). */}
+                {event.imageUrl ? (
+                  <figure className="ev-poster">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={event.imageUrl}
+                      alt={`Póster de ${event.name}`}
+                      width={1280}
+                      height={720}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <figcaption>Póster oficial de la UFC para esta velada.</figcaption>
+                  </figure>
+                ) : null}
+              </div>
             </div>
-          </div>
-        ) : null}
+          ) : null}
 
-        {showActions ? (
-          <div className={event.imageUrl && isUpcoming ? "ev-act" : "ev-act ev-act--noposter"}>
-            {/* 5.2 (the owner, 28-nov): the official poster inside the event,
-                beside the buttons. Eager: it is in the first screen. */}
-            {event.imageUrl && isUpcoming ? (
-              <figure className="ev-poster">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={event.imageUrl}
-                  alt={`Póster de ${event.name}`}
-                  width={1280}
-                  height={720}
-                  loading="eager"
-                  fetchPriority="high"
-                />
-                <figcaption>Póster oficial de la UFC para esta velada.</figcaption>
-              </figure>
-            ) : null}
-            <div>
-              <div className="ev-when">
-                {/* The main card's local time (FE5a) and each segment's (FE5b). */}
-                {/* With prelims the segment line already says the main
-                    card's time: the lone start time would repeat it. */}
-                {event.prelimsTime || event.earlyPrelimsTime ? (
-                  <EventScheduleLine
-                    earlyPrelimsTime={event.earlyPrelimsTime}
-                    prelimsTime={event.prelimsTime}
-                    startTime={event.startTime}
-                  />
-                ) : (
-                  <EventStartTime startTime={event.startTime} />
-                )}
-              </div>
-              <div className="ev-act__btns">
-                {/* T3-A: in progress or < 24 h → /en-vivo; never once it is
-                    over. In `pre` no pulsing dot and no «directo» promise. */}
-                {livePhase !== "none" && !eventOver ? (
-                  <Link className={livePhase === "live" ? "btn btn--go" : "btn btn--line"} href="/en-vivo">
-                    {livePhase === "live" ? (
-                      <>
-                        <span className="live-dot inline-block size-1.5 rounded-full bg-white" />
-                        Ver en directo
-                      </>
-                    ) : (
-                      "Seguir la velada"
-                    )}
-                    <ArrowIcon />
-                  </Link>
-                ) : null}
-                {isUpcoming && event.ticketUrl ? (
-                  <a className="btn btn--line" href={event.ticketUrl} target="_blank" rel="noopener noreferrer">
-                    Entradas
-                    <ArrowIcon />
-                  </a>
-                ) : null}
-                {/* S2-F: where to watch it in Spain (free and paid). */}
-                {isUpcoming ? <EventWatchOptions hasEarlyPrelims={Boolean(event.earlyPrelimsTime)} /> : null}
-              </div>
-            </div>
-          </div>
-        ) : null}
-      </JaulaBand>
+          {actions}
+        </JaulaBand>
+      )}
 
       {/* 2 · The card (5.10-5.21). */}
       <section className="band" aria-labelledby="card-t">
@@ -404,6 +460,17 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           <h2 className="sr" id="card-t">
             {isUpcoming ? "Cartelera" : "Cartelera con resultados"}
           </h2>
+          {/* final/v2/evento-proximo.html §2: the headline over the card,
+              from the odds (the clearest favourite, the gaps, the closest). */}
+          {cardTitular ? (
+            <div className="card-top">
+              <Titular secondary lede={cardTitular.lede || undefined}>
+                {cardTitular.pre}
+                <b>{cardTitular.figure}</b>
+                {cardTitular.post}
+              </Titular>
+            </div>
+          ) : null}
           {sections.length > 0 ? (
             sections.map((section) => (
               <section key={section.key} aria-label={section.label}>
