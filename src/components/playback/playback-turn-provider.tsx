@@ -41,7 +41,7 @@ import { cn } from "@/lib/utils";
 // Wired: UFC TV and the event's live broadcast through their shared 16:9
 // player (components/playback/live-embed-player.tsx: the home, /en-vivo and
 // the event page), the only players that start on their own (autoStart); and
-// the home hero's short (components/home/shorts-hero.tsx), which only plays
+// the home hero's short (shorts-hero.tsx, removed in s22 tanda 5), which only plays
 // when the visitor starts it and is in the turn so that there is still ONE
 // player at a time; scrolled out of view, it makes way for the home's slot
 // when that one may start (yieldsToAuto, the owner, 21-oct-2026). Nothing

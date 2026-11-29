@@ -79,7 +79,7 @@
 //     could move it out of view. On leaving it, the rule as always. An
 //     iPhone's own video player is not seen by the page: it is not covered.
 // Back up, the short does not start again on its own: its poster shows that
-// same short (shorts-hero.tsx, onYield), for a tap. With the keyboard focus
+// same short (shorts-hero.tsx, onYield; removed in s22 tanda 5), for a tap. With the keyboard focus
 // inside its iframe (a tap inside, a start with Enter) the focus goes to the
 // box of the player that took the turn, with no scroll: it used to fall on
 // <body>, and the next Tab went back up to the hero (turn-controller.ts).

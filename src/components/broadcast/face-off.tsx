@@ -45,7 +45,7 @@ const DATA_FACE_OFF: Record<FaceOffVariant, string> = {
   pelea: "fight",
   enfrentamiento: "matchup",
   evento: "event",
-  // The home hero (tanda 5): the name careo-fotos.spec.ts already measured for up-next-hero.tsx.
+  // The home hero (tanda 5): the name careo-fotos.spec.ts already measured for the old up-next-hero.tsx.
   portada: "home-hero",
 };
 

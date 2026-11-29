@@ -173,7 +173,7 @@ describe("/privacidad cuenta lo que hace el reproductor de YouTube", () => {
     expect(vineta).toMatch(/directo de la velada/);
     expect(vineta).toMatch(/sin sonido/);
     // Since 30-sep-2026 (night) the home hero's shorts never start on their
-    // own (components/home/shorts-hero.tsx: no autoStart): this line lied.
+    // own (the old components/home/shorts-hero.tsx: no autoStart): this line lied.
     expect(vineta).not.toMatch(/shorts/);
   });
 

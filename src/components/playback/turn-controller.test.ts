@@ -1430,17 +1430,18 @@ describe("source guards of the turn manager", () => {
     expect(files[0][1]).toMatch(/autoStart: reg\.autoStart \?\? false/);
   });
 
-  // The owner's 21-oct-2026 rule is for the hero short and nothing else: the
+  // The owner's 21-oct-2026 rule was for the hero short and nothing else: the
   // videos modal, a Hall of Fame fight or UFC TV the visitor put on still
-  // stay out of view (DECISIONS.md, 30-sep-2026).
-  it("TurnSlot registers yieldsToAuto (false unless asked) and only the hero short asks for it", () => {
+  // stay out of view (DECISIONS.md, 30-sep-2026). s22, tanda 5: the hero
+  // short is gone (the shorts are the ticker's «▶ Shorts», a link to YouTube
+  // with no player), so no player asks for it today; the option stays.
+  it("TurnSlot registers yieldsToAuto (false unless asked) and no other player asks for it", () => {
     const provider = files[1][1];
     expect(provider).toMatch(/yieldsToAuto\?: boolean;/);
     expect(provider).toMatch(/yieldsToAuto = false,/);
     expect(provider).toMatch(/controller\.register\(\{[\s\S]*?\byieldsToAuto,[\s\S]*?\}\)/);
     expect(files[0][1]).toMatch(/yieldsToAuto: reg\.yieldsToAuto \?\? false/);
     const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
-    expect(read("../home/shorts-hero.tsx")).toMatch(/<TurnSlot[\s\S]*?\byieldsToAuto\b[\s\S]*?\/>/);
     for (const path of ["./live-embed-player.tsx", "./click-to-play.tsx", "../video-modal.tsx"]) {
       expect(read(path), path).not.toMatch(/yieldsToAuto/);
     }

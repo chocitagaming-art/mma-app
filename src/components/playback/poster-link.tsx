@@ -18,8 +18,7 @@ import {
 } from "@/components/playback/poster-activation";
 import type { PlayerView, StartResult } from "@/components/playback/turn-controller";
 
-// The poster (▶) of a player under the turn manager: the hero short
-// (components/home/shorts-hero.tsx), and UFC TV and the event's broadcast
+// The poster (▶) of a player under the turn manager: UFC TV and the event's broadcast
 // (live-embed-player.tsx). The rules are in poster-activation.ts, with tests.
 //
 // Progressive enhancement, as a facade should be:
