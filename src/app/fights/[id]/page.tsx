@@ -11,7 +11,7 @@ import { FightOfficials } from "@/components/fight/officials";
 import { FightTimeline } from "@/components/fight/fight-timeline";
 import { RoundByRound } from "@/components/fight/round-by-round";
 import { SkillRadarChart } from "@/components/fight/skill-radar";
-import { MarketModelComparison } from "@/components/market-model-comparison";
+import { FightPredictionProvider, MarketModelComparison } from "@/components/market-model-comparison";
 import { marketFavorite } from "@/lib/odds";
 import { getFightGripStats } from "@/lib/queries/fight-grip";
 import { getFightDetail, getFightRoundStats } from "@/lib/queries/fights";
@@ -96,11 +96,11 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   // «Favorito de las casas» (#41): the odds without the bookmaker's margin.
   const favorite = marketFavorite(fight.oddsRed, fight.oddsBlue);
 
-  // s22, tanda 4 · «pelea-pasada»: an UPCOMING bout with a line keeps its
-  // odds-vs-model block («Predecir con el modelo», /api/predict) right under
-  // the face-off; a finished or cancelled one sends the odds to the bottom, in
-  // one line (FightOddsLine). Until 29-nov the big market card sat under the
-  // result of every fight that had odds.
+  // s22, tanda 4 · «pelea-pasada»: an UPCOMING bout with a line has its odds
+  // and «Predecir con el modelo» (/api/predict) in the face-off's centre panel
+  // and the long reading right under it; a finished or cancelled one sends the
+  // odds to the bottom, in one line (FightOddsLine). Until 29-nov the big
+  // market card sat under the result of every fight that had odds.
   const showComparison = showsModelBlock(fight);
 
   // Fight stats as mirrored rows: only finished fights with a record (6.16).
@@ -117,25 +117,22 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
           fight is its card, not the events list) and the page's only h1. The
           same component draws the fighter page's next bout and /enfrentamiento
           (components/broadcast/face-off.tsx). */}
-      <FightPageFaceOff fight={fight} />
-
-      {showComparison &&
-      favorite &&
-      fight.red.id != null &&
-      fight.blue.id != null &&
-      fight.oddsRed != null &&
-      fight.oddsBlue != null ? (
-        <MarketModelComparison
-          fightId={fightId}
-          redFighterId={fight.red.id}
-          blueFighterId={fight.blue.id}
-          redName={fight.red.name}
-          blueName={fight.blue.name}
-          oddsRed={fight.oddsRed}
-          oddsBlue={fight.oddsBlue}
-          market={favorite}
-        />
-      ) : null}
+      {showComparison && favorite && fight.red.id != null && fight.blue.id != null ? (
+        // The face-off's centre panel (odds + «Predecir con el modelo») and the
+        // band under it (the long reading) share ONE /api/predict call.
+        <FightPredictionProvider fightId={fightId} redFighterId={fight.red.id} blueFighterId={fight.blue.id}>
+          <FightPageFaceOff fight={fight} />
+          <MarketModelComparison
+            redFighterId={fight.red.id}
+            blueFighterId={fight.blue.id}
+            redName={fight.red.name}
+            blueName={fight.blue.name}
+            market={favorite}
+          />
+        </FightPredictionProvider>
+      ) : (
+        <FightPageFaceOff fight={fight} />
+      )}
 
       {/* Official video embedded (6.9). Without one, the face-off's button
           searches YouTube (6.10). */}

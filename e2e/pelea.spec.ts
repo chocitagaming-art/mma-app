@@ -74,7 +74,13 @@ test("pelea terminada sin cuotas (3821): no hay línea de cuotas", async ({ page
   await expect(page.locator("main")).not.toContainText("Favorito de las casas");
 });
 
-test("pelea por disputar con cuotas: casas y modelo justo debajo del cara a cara, y cada barra con su rótulo", async ({
+// Review of 29-nov (final/pelea.html «futura»: «Las cuotas y el botón Predecir
+// están en el centro del cara a cara»). Until then the bars and the button
+// lived in the band #prediccion, and this test looked for them THERE: measured
+// on /fights/21245, the button started at y=1418 px at 1440×900 and at y=1617
+// at 390×900. Now they are looked for in the face-off's centre panel, and the
+// band keeps the long reading (factors).
+test("pelea por disputar con cuotas: casas y «Predecir» en el centro del cara a cara, y cada barra con su rótulo", async ({
   page,
 }) => {
   const id = await combateAnunciadoCuotas(true);
@@ -85,21 +91,66 @@ test("pelea por disputar con cuotas: casas y modelo justo debajo del cara a cara
   expect(orden.slice(0, 2), `orden: ${orden.join(", ")}`).toEqual(["cara", "prediccion"]);
   await expect(page.locator("#cuotas"), "en una previa no hay línea de cuotas abajo").toHaveCount(0);
 
-  const bloque = page.locator("#prediccion");
+  const bloque = page.locator("section.cara .cara__mid [data-model-panel]");
+  await expect(bloque).toHaveCount(1);
   // The label of every block that draws a % bar (the model's waits for its
   // button with its label and no bar, as in final/pelea.html).
   const rotulos = () =>
     bloque.locator(".pred", { has: page.locator(".pred__bar") }).locator(".pred__h .lbl:first-child").allTextContents();
   expect(await rotulos()).toEqual(["Favorito de las casas"]);
-  await expect(bloque.locator(".pred__bar")).toHaveCount(1);
+  await expect(page.locator("main .pred__bar"), "una sola barra de cuotas en la página").toHaveCount(1);
 
   await bloque.getByRole("button", { name: "Predecir con el modelo" }).click();
-  await expect(bloque.getByText("Predicción del modelo", { exact: true }).first()).toBeVisible();
-  await expect(bloque.locator(".pred__bar")).toHaveCount(2);
-  expect(await rotulos()).toEqual(["Favorito de las casas", "Predicción del modelo"]);
   await expect(bloque.locator('.pred__bar[aria-label^="El modelo da a "]')).toHaveCount(1);
+  expect(await rotulos()).toEqual(["Favorito de las casas", "Predicción del modelo"]);
   await expect(bloque.locator('.pred__bar[aria-label^="Las casas de apuestas dan a "]')).toHaveCount(1);
-  await expect(bloque.getByText("Factores del modelo")).toBeVisible();
+  // The long reading stays in the band right under the face-off.
+  await expect(page.locator("#prediccion").getByText("Factores del modelo")).toBeVisible();
+});
+
+for (const ancho of [1440, 390]) {
+  test(`pelea por disputar con cuotas: a ${ancho} «Predecir con el modelo» está dentro del cara a cara y arriba`, async ({
+    page,
+  }) => {
+    const id = await combateAnunciadoCuotas(true);
+    test.skip(id == null, "hoy no hay ningún combate anunciado con cuotas");
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await abrir(page, `/fights/${id}`);
+    const boton = page.getByRole("button", { name: "Predecir con el modelo" });
+    await expect(boton).toHaveCount(1);
+    await expect(page.locator("section.cara").getByRole("button", { name: "Predecir con el modelo" })).toHaveCount(1);
+    const caja = (await boton.boundingBox())!;
+    const pantallas = ancho === 1440 ? 1 : 2;
+    // At 1440 it is in the first screen; at 390 the two photos go first, as in
+    // the mock-up, and it still has to be within the second screen (it was at
+    // 1617 px under the face-off's whole tape).
+    expect(caja.y + caja.height, `el botón acaba en y=${Math.round(caja.y + caja.height)}`).toBeLessThanOrEqual(900 * pantallas);
+  });
+}
+
+// Review of 29-nov: with the keyboard, Enter on the button sent the focus to
+// <body> (the button went `disabled`, then away), also when the service is down.
+test("pelea por disputar con cuotas: con el teclado el foco pasa a la respuesta, y con el servicio caído se queda en «Reintentar»", async ({
+  page,
+}) => {
+  const id = await combateAnunciadoCuotas(true);
+  test.skip(id == null, "hoy no hay ningún combate anunciado con cuotas");
+  await abrir(page, `/fights/${id}`);
+  const boton = page.getByRole("button", { name: "Predecir con el modelo" });
+  await boton.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-model-result]")).toBeFocused();
+
+  await page.unroute("**/api/predict");
+  await page.route("**/api/predict", (route) => route.fulfill({ status: 503, json: { error: "no disponible" } }));
+  await page.reload();
+  const otraVez = page.getByRole("button", { name: "Predecir con el modelo" });
+  await otraVez.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toContainText("Modelo no disponible");
+  await expect(page.getByRole("button", { name: "Reintentar" })).toBeFocused();
+  // One live announcement, not two: no aria-live wrapping the role=status.
+  await expect(page.locator("[data-model-panel] [aria-live], [data-model-panel][aria-live]")).toHaveCount(0);
 });
 
 test("pelea por disputar sin cuotas: «Predecir esta pelea» va arriba, en el cara a cara", async ({ page }) => {
@@ -117,7 +168,11 @@ test("volver: «Cartelera · <evento>» encima del título y de 44 px o más a 3
   await page.setViewportSize({ width: 390, height: 844 });
   const volver = page.getByRole("link", { name: /^Volver a / });
   await expect(volver).toHaveCount(1);
-  await expect(volver).toHaveText("Cartelera · UFC Fight Night");
+  // Review of 29-nov: this asserted «Cartelera · UFC Fight Night», the same for
+  // every Fight Night. Now a numbered card says its number and any other its
+  // city (14232 is a Fight Night).
+  await expect(volver).toHaveText(/^Cartelera · UFC \S/);
+  await expect(volver).not.toHaveText(/Fight Night/);
   const caja = await volver.boundingBox();
   const titulo = await page.locator("main h1").boundingBox();
   expect(caja!.height, "el volver mide menos de 44 px a 390").toBeGreaterThanOrEqual(44);

@@ -1,10 +1,12 @@
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { FaceOff, type FaceOffFighter } from "@/components/broadcast/face-off";
 import { Rotulo } from "@/components/broadcast/rotulo";
+import { CasasPred } from "@/components/broadcast/split-bar";
 import { EventCountdown } from "@/components/home/event-countdown";
+import { ModelPanel } from "@/components/market-model-comparison";
 import {
   formatControlTime,
   formatDate,
@@ -15,6 +17,7 @@ import {
 } from "@/lib/format";
 import { firstSegmentStart } from "@/lib/live-event";
 import { marketFavorite } from "@/lib/odds";
+import { ciudadDeLaSede } from "@/lib/sede";
 import { buildTapeRows } from "@/lib/tale-tape";
 import type { FightCompetitor, FightDetail } from "@/lib/types";
 import { parseYouTubeId, resolveFightVideoUrl } from "@/lib/video";
@@ -125,9 +128,10 @@ function CancelledPanel({ fight }: { fight: FightDetail }) {
 }
 
 /**
- * An upcoming bout with a line and both corners: its odds-vs-model block goes
- * right under the face-off (MarketModelComparison, «Predecir con el modelo»).
- * Same rule in the page and here, so the face-off does not repeat its button.
+ * An upcoming bout with a line and both corners: the odds and «Predecir con el
+ * modelo» go in the face-off's centre panel (ModelPanel) and the long reading
+ * in the band right under it (MarketModelComparison). Same rule in the page
+ * and here.
  */
 export function showsModelBlock(fight: Pick<FightDetail, "status" | "winnerId" | "method" | "oddsRed" | "oddsBlue" | "red" | "blue">): boolean {
   return (
@@ -138,11 +142,26 @@ export function showsModelBlock(fight: Pick<FightDetail, "status" | "winnerId" |
   );
 }
 
-/** «UFC 306: Riyadh Season…» → «UFC 306»: the card's short name for the back link. */
-export function cardShortName(eventName: string | null): string | null {
-  if (!eventName) return null;
-  const short = eventName.split(":")[0].trim();
-  return short || eventName.trim() || null;
+/**
+ * The card's short name for the back link, one that tells cards apart
+ * (final/pelea.html §1, «Cartelera · UFC Doha»):
+ *   · a numbered event → its number: «Polymarket UFC 334: Gane vs. Hokit» → «UFC 334»;
+ *   · any other (Fight Night, Noche UFC, TUF finales…) → its city, in Spanish:
+ *     «UFC Fight Night: Adesanya vs. Magomedov» in Riyadh → «UFC Riad»;
+ *   · no city → its headliners: «UFC · Adesanya vs Magomedov».
+ * Until 29-nov it cut at the colon, and every Fight Night (most cards) read
+ * «UFC Fight Night».
+ */
+export function cardShortName(eventName: string | null, location?: string | null): string | null {
+  const name = eventName?.trim();
+  if (!name) return null;
+  const numbered = /\bUFC (\d+)\b/i.exec(name);
+  if (numbered) return `UFC ${numbered[1]}`;
+  const city = ciudadDeLaSede(location);
+  if (city) return `UFC ${city}`;
+  const colon = name.indexOf(":");
+  const headliners = colon >= 0 ? name.slice(colon + 1).replace(/\bvs\./gi, "vs").trim() : "";
+  return headliners ? `UFC · ${headliners}` : name;
 }
 
 function winnerCorner(fight: FightDetail): "red" | "blue" | null {
@@ -168,7 +187,9 @@ export function FightPageFaceOff({ fight }: { fight: FightDetail }) {
         ? "Cara a cara y comparativa de ambos luchadores antes del combate."
         : "Resultado oficial y comparación lado a lado de las estadísticas registradas.";
 
-  const card = cardShortName(fight.eventName);
+  const card = cardShortName(fight.eventName, fight.location);
+  const market = marketFavorite(fight.oddsRed, fight.oddsBlue);
+  const modelBlock = showsModelBlock(fight) && market != null;
   const backHref = fight.eventId != null ? `/eventos/${fight.eventId}` : "/eventos";
   const backLabel = fight.eventId != null ? (card ? `Cartelera · ${card}` : "Cartelera") : "Eventos";
 
@@ -243,13 +264,19 @@ export function FightPageFaceOff({ fight }: { fight: FightDetail }) {
       </>
     ) : state === "upcoming" ? (
       // «pelea-pasada», upcoming half: «Predecir» stays at the top. With a line
-      // the model block right below has the button; without one, it is here
-      // (6.22); with a rival still to be named, it says so (6.23).
+      // it is in the centre panel (ModelPanel, final/pelea.html «futura»);
+      // without one, it is here (6.22); with a rival still to be named, it
+      // says so (6.23).
       !canCompare ? (
         <p>
           El rival aún está <b>por confirmar</b>. Vuelve cuando se anuncie el emparejamiento completo.
         </p>
-      ) : showsModelBlock(fight) ? null : (
+      ) : modelBlock ? (
+        <p>
+          Las cuotas y el botón <b>Predecir con el modelo</b> están en el centro del cara a cara; debajo, si el modelo
+          coincide con las casas y por qué.
+        </p>
+      ) : (
         <>
           <p>
             ¿Quién se lleva la victoria? El modelo lo estima con <b>sus historiales en la UFC</b>: es una estimación,
@@ -278,8 +305,15 @@ export function FightPageFaceOff({ fight }: { fight: FightDetail }) {
         ) : state === "upcoming" ? (
           <>
             <PreviewPanel fight={fight} />
-            {/* The odds of a bout without its model block (a rival to be named). */}
-            {!showsModelBlock(fight) ? <CasasBar fight={fight} /> : null}
+            {/* final/pelea.html «futura»: the odds and «Predecir con el modelo»
+                in the centre of the face-off (it shares its state with the
+                band #prediccion, FightPredictionProvider in the page). A bout
+                with a rival to be named keeps only the odds. */}
+            {modelBlock ? (
+              <ModelPanel redName={fight.red.name} blueName={fight.blue.name} market={market} />
+            ) : (
+              <CasasBar fight={fight} />
+            )}
           </>
         ) : (
           <CancelledPanel fight={fight} />
@@ -301,28 +335,13 @@ export function FightPageFaceOff({ fight }: { fight: FightDetail }) {
 function CasasBar({ fight }: { fight: FightDetail }) {
   const market = marketFavorite(fight.oddsRed, fight.oddsBlue);
   if (!market) return null;
-  const redPct = Math.round(market.redImplied * 100);
-  const bluePct = 100 - redPct;
   return (
-    <div className="pred">
-      <div className="pred__h">
-        <span className="lbl">Favorito de las casas</span>
-        {fight.weightClass ? <span className="lbl">{formatWeightClass(fight.weightClass)}</span> : null}
-      </div>
-      <div
-        className="pred__bar"
-        role="img"
-        aria-label={`Las casas de apuestas dan a ${fight.red.name} un ${redPct} % y a ${fight.blue.name} un ${bluePct} %`}
-      >
-        <span className="pred__r" style={{ "--w": `${redPct}%` } as CSSProperties}>
-          <b>{redPct} %</b>
-        </span>
-        <span className="pred__b" style={{ "--w": `${bluePct}%` } as CSSProperties}>
-          <b>{bluePct} %</b>
-        </span>
-      </div>
-      <p className="pred__nota">Probabilidad de las cuotas, sin el margen de la casa. Es el mercado, no el modelo.</p>
-    </div>
+    <CasasPred
+      redImplied={market.redImplied}
+      redName={fight.red.name}
+      blueName={fight.blue.name}
+      aside={fight.weightClass ? formatWeightClass(fight.weightClass) : null}
+    />
   );
 }
 

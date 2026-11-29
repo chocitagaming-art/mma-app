@@ -2,7 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { FightPageFaceOff, NextBoutFaceOff } from "@/components/fight/fight-face-off";
+import { cardShortName, FightPageFaceOff, NextBoutFaceOff } from "@/components/fight/fight-face-off";
+import { FightPredictionProvider } from "@/components/market-model-comparison";
 import type { FightCompetitor, FightDetail } from "@/lib/types";
 
 // The fighter page's next bout in the one face-off (s22, tanda 4). Against
@@ -150,6 +151,27 @@ describe("FightPageFaceOff (pelea)", () => {
     expect(back![1]).toContain('aria-label="Volver a Cartelera · UFC 306"');
   });
 
+  // Review of 29-nov: cutting at the colon made every Fight Night (most cards)
+  // «Cartelera · UFC Fight Night», which tells no card from another.
+  it("cardShortName: the number of a numbered event, else its city in Spanish, else its headliners", () => {
+    expect(cardShortName("UFC 306: Riyadh Season Noche UFC", "Sphere, Las Vegas, NV, United States")).toBe("UFC 306");
+    expect(cardShortName("Polymarket UFC 334: Gane vs. Hokit", "Madison Square Garden, New York, NY, United States")).toBe(
+      "UFC 334",
+    );
+    expect(cardShortName("UFC Fight Night: Adesanya vs. Magomedov", "The Venue, Riyadh, Saudi Arabia")).toBe("UFC Riad");
+    expect(cardShortName("UFC Fight Night: Prochazka vs. Stirling", "ABHA Arena, Doha, Qatar")).toBe("UFC Doha");
+    expect(cardShortName("Noche UFC: Silva vs. Delgado", "Desert Diamond Arena, Glendale, AZ, United States")).toBe(
+      "UFC Glendale",
+    );
+    expect(cardShortName("Road To UFC: Maheshate vs. Flowers", null)).toBe("UFC · Maheshate vs Flowers");
+    expect(cardShortName(null, "ABHA Arena, Doha, Qatar")).toBeNull();
+  });
+
+  it("a Fight Night's back link names its city: «Cartelera · UFC Riad»", () => {
+    const html = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: fight() }));
+    expect(texto(/<a class="back"[^>]*>(.*?)<\/a>/.exec(html)![1])).toBe("Cartelera · UFC Riad");
+  });
+
   it("an event name without a colon goes whole; without an event, back to «Eventos»", () => {
     const html = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: fight({ eventName: "UFC 300" }) }));
     expect(texto(html)).toContain("Cartelera · UFC 300");
@@ -169,12 +191,25 @@ describe("FightPageFaceOff (pelea)", () => {
     );
   });
 
-  it("upcoming with odds: the face-off has no «Predecir» of its own (the model block right below has it)", () => {
+  // Review of 29-nov (final/pelea.html «futura»: «Las cuotas y el botón
+  // Predecir están en el centro del cara a cara»). Until then this test
+  // asserted the opposite: no red button in the face-off, the odds and the
+  // button in a band under it, 1,5 screens down at 1440 and 1,8 at 390.
+  it("upcoming with odds: the centre panel has «Favorito de las casas» and «Predecir con el modelo»", () => {
     const html = renderToStaticMarkup(
-      createElement(FightPageFaceOff, { fight: fight({ oddsRed: 1.62, oddsBlue: 2.35 }) }),
+      createElement(
+        FightPredictionProvider,
+        { fightId: 21245, redFighterId: 1, blueFighterId: 2 },
+        createElement(FightPageFaceOff, { fight: fight({ oddsRed: 1.62, oddsBlue: 2.35 }) }),
+      ),
     );
+    const mid = /<div class="cara__mid"[\s\S]*?data-model-panel[\s\S]*$/.exec(html);
+    expect(mid, "el bloque de casas y modelo está en el centro del cara a cara").not.toBeNull();
+    expect(texto(mid![0])).toContain("Favorito de las casas");
+    expect(html).toMatch(/<button[^>]*class="btn btn--go"[^>]*>Predecir con el modelo/);
     expect(texto(html)).not.toContain("Predecir esta pelea");
-    expect(html).not.toContain("btn--go");
+    // One odds bar only: the panel's, not the panel's and the one of «Previa».
+    expect(html.match(/class="pred__bar"/g) ?? []).toHaveLength(1);
   });
 
   it("upcoming with a rival to be confirmed: says so (6.23) and offers no prediction", () => {

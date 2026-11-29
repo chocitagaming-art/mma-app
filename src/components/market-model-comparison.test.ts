@@ -1,8 +1,14 @@
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { MarketModelComparison, PredictionOutcome } from "@/components/market-model-comparison";
+import {
+  FightPredictionProvider,
+  MarketModelComparison,
+  ModelPanel,
+  PredictionBreakdown,
+  PredictionOutcome,
+} from "@/components/market-model-comparison";
 import { marketFavorite } from "@/lib/odds";
 import type { PredictionResponse } from "@/lib/prediction";
 
@@ -13,20 +19,18 @@ import type { PredictionResponse } from "@/lib/prediction";
 // «Modelo» mini-bars, and its button read «Comparar con el modelo» while its
 // accessible name was «Comparar las cuotas del mercado con el modelo de IA»
 // (WCAG 2.5.3: the name did not contain the visible label).
+//
+// Review of 29-nov: the odds and the button go in the face-off's centre panel
+// (ModelPanel), as the mock-up puts them; the band #prediccion keeps the long
+// reading. Both share one state (FightPredictionProvider).
 
 const market = marketFavorite(1.608, 2.357)!;
-const props = {
-  fightId: 21245,
-  redFighterId: 7090,
-  blueFighterId: 6914,
-  redName: "Israel Adesanya",
-  blueName: "Shara Magomedov",
-  oddsRed: 1.608,
-  oddsBlue: 2.357,
-  market,
-};
+const ids = { fightId: 21245, redFighterId: 7090, blueFighterId: 6914 };
+const names = { redName: "Israel Adesanya", blueName: "Shara Magomedov" };
 
 const texto = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+const conEstado = (child: ReactElement) =>
+  renderToStaticMarkup(createElement(FightPredictionProvider, ids, child));
 
 function prediction(extra: Partial<PredictionResponse> = {}): PredictionResponse {
   return {
@@ -42,9 +46,11 @@ function prediction(extra: Partial<PredictionResponse> = {}): PredictionResponse
   } as PredictionResponse;
 }
 
-describe("MarketModelComparison (before predicting)", () => {
+describe("ModelPanel (the face-off's centre, before predicting)", () => {
+  const panel = () => conEstado(createElement(ModelPanel, { ...names, market }));
+
   it("the odds bar says «Favorito de las casas» (59/41) and the model's block waits for its button", () => {
-    const html = renderToStaticMarkup(createElement(MarketModelComparison, props));
+    const html = panel();
     const t = texto(html);
     expect(t).toContain("Favorito de las casas");
     expect(html).toMatch(/class="pred__r"[^>]*--w:59%/);
@@ -54,43 +60,75 @@ describe("MarketModelComparison (before predicting)", () => {
     expect(html.match(/class="pred__bar"/g) ?? []).toHaveLength(1);
   });
 
-  it("«Predecir con el modelo» is the page's red button and its name is its visible text", () => {
-    const html = renderToStaticMarkup(createElement(MarketModelComparison, props));
-    const boton = /<button[^>]*class="btn btn--go[^"]*"[^>]*>(.*?)<\/button>/.exec(html);
+  it("«Predecir con el modelo» is the red button and its name is its visible text", () => {
+    const boton = /<button[^>]*class="btn btn--go[^"]*"[^>]*>(.*?)<\/button>/.exec(panel());
     expect(boton).not.toBeNull();
     expect(texto(boton![1])).toBe("Predecir con el modelo");
     expect(boton![0]).not.toContain("aria-label");
   });
 
-  it("keeps «Ver desglose completo» towards /enfrentamiento (function 6.5)", () => {
-    const html = renderToStaticMarkup(createElement(MarketModelComparison, props));
-    expect(html).toMatch(/href="\/enfrentamiento\?red=7090&amp;blue=6914"[^>]*>[^<]*Ver desglose completo/);
+  // Review of 29-nov: with the keyboard the focus fell to <body> (the button
+  // went `disabled`, then away), and aria-live wrapped the whole block, which
+  // has role=status and role=alert inside: the notice was read twice.
+  it("never `disabled` (it would drop the focus) and no aria-live around the block", () => {
+    const html = panel();
+    expect(/<button[^>]*>/.exec(html)![0]).not.toMatch(/\sdisabled/);
+    expect(html).not.toContain("aria-live");
   });
 });
 
-describe("PredictionOutcome (after /api/predict)", () => {
-  const outcome = (p: PredictionResponse) =>
-    renderToStaticMarkup(
-      createElement(PredictionOutcome, { prediction: p, market, redName: props.redName, blueName: props.blueName }),
-    );
+describe("MarketModelComparison (the band under the face-off)", () => {
+  const banda = () => conEstado(createElement(MarketModelComparison, { ...names, redFighterId: 7090, blueFighterId: 6914, market }));
 
-  it("the model's bar is labelled «Predicción del modelo», with its own figures (42/58)", () => {
+  it("draws no bar of its own (the odds are in the face-off) and points to the button", () => {
+    const html = banda();
+    expect(html).not.toContain('class="pred__bar"');
+    expect(texto(html)).toContain("Pulsa Predecir con el modelo en el cara a cara");
+  });
+
+  it("keeps «Ver desglose completo» towards /enfrentamiento (function 6.5)", () => {
+    expect(banda()).toMatch(/href="\/enfrentamiento\?red=7090&amp;blue=6914"[^>]*>[^<]*Ver desglose completo/);
+  });
+
+  it("outside its provider it says so instead of drawing a button that does nothing", () => {
+    expect(() =>
+      renderToStaticMarkup(createElement(MarketModelComparison, { ...names, redFighterId: 1, blueFighterId: 2, market })),
+    ).toThrow(/FightPredictionProvider/);
+  });
+});
+
+describe("PredictionOutcome (in the face-off, after /api/predict)", () => {
+  const outcome = (p: PredictionResponse) =>
+    renderToStaticMarkup(createElement(PredictionOutcome, { prediction: p, market, ...names }));
+
+  it("the model's bar has its own figures (42/58) and the odds' label is not on it", () => {
     const html = outcome(prediction());
-    expect(texto(html)).toContain("Predicción del modelo");
     expect(texto(html)).not.toContain("Favorito de las casas");
     expect(html).toMatch(/class="pred__r"[^>]*--w:42%/);
     expect(html).toContain("El modelo da a Israel Adesanya un 42 % y a Shara Magomedov un 58 %");
   });
 
-  it("says whether model and odds agree (6.4) and lists the model's factors (6.5)", () => {
-    const html = outcome(prediction());
-    expect(texto(html)).toMatch(/El modelo discrepa de las casas|Modelo y casas coinciden/);
-    expect(texto(html)).toContain("Factores del modelo");
+  it("says whether model and odds agree (6.4); low confidence gives no verdict (6.6)", () => {
+    expect(texto(outcome(prediction()))).toMatch(/El modelo discrepa de las casas|Modelo y casas coinciden/);
+    const baja = texto(outcome(prediction({ lowConfidence: true })));
+    expect(baja).toContain("Baja confianza");
+    expect(baja).not.toMatch(/coinciden|discrepa/);
+  });
+});
+
+describe("PredictionBreakdown (in the band, after /api/predict)", () => {
+  const breakdown = (p: PredictionResponse) =>
+    renderToStaticMarkup(createElement(PredictionBreakdown, { prediction: p, market, ...names }));
+
+  it("the points against the odds (6.4) and the model's factors (6.5)", () => {
+    const t = texto(breakdown(prediction()));
+    expect(t).toMatch(/El modelo da \+\d+ puntos a (Israel Adesanya|Shara Magomedov) frente a las casas|menos de 1 punto/);
+    expect(t).toContain("Factores del modelo");
   });
 
   it("low confidence: the debutant notice (6.6) and no verdict against the odds", () => {
-    const html = outcome(prediction({ lowConfidence: true }));
-    expect(texto(html)).toContain("Uno de los peleadores tiene poco historial en la UFC");
-    expect(texto(html)).not.toMatch(/coinciden|discrepa/);
+    const t = texto(breakdown(prediction({ lowConfidence: true })));
+    expect(t).toContain("Uno de los peleadores tiene poco historial en la UFC");
+    expect(t).not.toMatch(/coinciden|discrepa/);
   });
 });

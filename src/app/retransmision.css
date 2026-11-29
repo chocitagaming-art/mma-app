@@ -1231,5 +1231,15 @@ textarea.inp{min-height:216px;resize:vertical}
 .mm__note{margin:0;padding:var(--s3) var(--s4);border-left:3px solid var(--rule);font-size:.9rem;line-height:1.5;color:var(--ink-2)}
 .mm__note b{color:var(--ink)}
 .mm__sub{margin:0 0 var(--s3)}
+/* …in the face-off's centre panel (final/pelea.html `.panel.mm`): on the dark
+   stage, so its inks are the «air» ones, and the red button fills the panel. */
+.mm--panel{gap:var(--s4);margin-top:var(--s4);text-align:left}
+.panel .mm__p{color:var(--air-ink-2)}
+.panel .mm__p b,.panel .mm__note b{color:var(--air-ink)}
+.panel .mm__note{border-left-color:var(--air-rule);color:var(--air-ink-2)}
+.mm--panel .mm__go .btn{width:100%;justify-content:center}
+.mm--panel .btn[aria-disabled="true"]{cursor:progress}
+.mm__res:focus{outline:none}
+.mm__res:focus-visible{outline:2px solid var(--air-ink);outline-offset:4px}
 .mm__more{min-height:44px;display:inline-flex;align-items:center;gap:.5em;font:700 .9rem/1 var(--f-cond);letter-spacing:.06em;text-transform:uppercase;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
 }

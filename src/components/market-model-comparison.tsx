@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type CSSProperties } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { Rotulo } from "@/components/broadcast/rotulo";
+import { CasasPred, SplitBar } from "@/components/broadcast/split-bar";
 import { MethodBars } from "@/components/matchup/method-bars";
 import { ShapBarsChart } from "@/components/matchup/shap-bars";
 import { LOW_CONFIDENCE_NOTE } from "@/lib/low-confidence";
@@ -13,12 +14,17 @@ import { buildPredictRequestBody } from "@/lib/predict-request";
 import type { PredictionResponse } from "@/lib/prediction";
 
 // s22, tanda 4 (final/pelea.html, «futura»): an upcoming fight's odds against
-// the model, right under the face-off. Plan rule `rotulo-casas`: the bar from
-// the odds says «Favorito de las casas»; «Predicción del modelo» only on the
-// figure /api/predict returns. Until 29-nov this was «Mercado vs Modelo» with
-// two tiles of «Mercado» / «Modelo» mini-bars.
+// the model. Plan rule `rotulo-casas`: the bar from the odds says «Favorito de
+// las casas»; «Predicción del modelo» only on the figure /api/predict returns.
+//
+// Two places, one state (review of 29-nov): the face-off's centre panel has
+// the odds bar and the red «Predecir con el modelo» (ModelPanel), as the
+// mock-up puts them, «en el centro del cara a cara»; the band #prediccion
+// under it has the long reading (points against the odds, factors, method,
+// «Ver desglose completo»). Until then the whole block was the band, 1,5
+// screens below the top at 1440 and 1,8 at 390.
 
-type MarketModelComparisonProps = {
+type PredictionIds = {
   // The fight this card belongs to. The model is asked for THIS fight, so the
   // service anchors to its own date and conditions and its result can never
   // leak in, even if the page was opened before the fight and the button is
@@ -26,117 +32,34 @@ type MarketModelComparisonProps = {
   fightId: number;
   redFighterId: number;
   blueFighterId: number;
-  redName: string;
-  blueName: string;
-  oddsRed: number;
-  oddsBlue: number;
-  market: MarketFavorite;
 };
 
-/** Red left, blue right, adding up to 100 (the same bar as the fighter page's). */
-function SplitBar({ red, label }: { red: number; label: string }) {
-  const redPct = Math.round(red * 100);
-  const bluePct = 100 - redPct;
-  return (
-    <div className="pred__bar" role="img" aria-label={label.replace("{r}", `${redPct}`).replace("{b}", `${bluePct}`)}>
-      <span className="pred__r" style={{ "--w": `${redPct}%` } as CSSProperties}>
-        <b>{redPct} %</b>
-      </span>
-      <span className="pred__b" style={{ "--w": `${bluePct}%` } as CSSProperties}>
-        <b>{bluePct} %</b>
-      </span>
-    </div>
-  );
+type PredictionState = {
+  prediction: PredictionResponse | null;
+  loading: boolean;
+  error: string | null;
+  /** 503 (service down): a calm «unavailable» note, the odds stay (6.7). */
+  unavailable: boolean;
+  predict: () => void;
+};
+
+const PredictionContext = createContext<PredictionState | null>(null);
+
+function usePrediction(): PredictionState {
+  const state = useContext(PredictionContext);
+  if (!state) throw new Error("ModelPanel y MarketModelComparison van dentro de FightPredictionProvider.");
+  return state;
 }
 
-/** What the model said, once /api/predict has answered (functions 6.4-6.6). */
-export function PredictionOutcome({
-  prediction,
-  market,
-  redName,
-  blueName,
-}: {
-  prediction: PredictionResponse;
-  market: MarketFavorite;
-  redName: string;
-  blueName: string;
-}) {
-  const comparison = compareModelVsMarket(
-    { redImplied: market.redImplied, blueImplied: market.blueImplied },
-    { redProbability: prediction.redProbability, blueProbability: prediction.blueProbability },
-  );
-  const total = prediction.redProbability + prediction.blueProbability;
-  const red = total > 0 ? prediction.redProbability / total : 0.5;
-  const lowConfidence = prediction.lowConfidence;
-  const valueName = comparison.valueCorner === "red" ? redName : blueName;
-  const valuePoints = Math.round(comparison.valueEdge * 100);
-
-  return (
-    <>
-      <div className="pred">
-        <div className="pred__h">
-          <span className="lbl">Predicción del modelo</span>
-          <span className="lbl">{lowConfidence ? "baja confianza" : "con sus historiales UFC"}</span>
-        </div>
-        <SplitBar red={red} label={`El modelo da a ${redName} un {r} % y a ${blueName} un {b} %`} />
-      </div>
-      {lowConfidence ? (
-        // 6.6: a debutant. No verdict against the odds on a figure it does not trust.
-        <p className="mm__note">
-          <b>Baja confianza · datos insuficientes.</b> {LOW_CONFIDENCE_NOTE} Por eso no se compara con las casas.
-        </p>
-      ) : (
-        <>
-          <p className="mm__p">
-            <b>{comparison.agree ? "Modelo y casas coinciden." : "El modelo discrepa de las casas."}</b>{" "}
-            {valuePoints >= 1 ? (
-              <>
-                El modelo da <b>+{valuePoints} puntos</b> a <b>{valueName}</b> frente a las casas.
-              </>
-            ) : (
-              "La diferencia con las casas es de menos de 1 punto."
-            )}
-          </p>
-          {prediction.topFeatures.length > 0 ? (
-            <div>
-              <p className="lbl mm__sub">Factores del modelo</p>
-              <ShapBarsChart
-                compact
-                topFeatures={prediction.topFeatures}
-                featureContributions={prediction.featureContributions}
-                redName={redName}
-                blueName={blueName}
-              />
-            </div>
-          ) : null}
-          {prediction.methodPrediction ? (
-            <div>
-              <p className="lbl mm__sub">¿Cómo acaba?</p>
-              <MethodBars compact method={prediction.methodPrediction} lowConfidence={lowConfidence} />
-            </div>
-          ) : null}
-        </>
-      )}
-    </>
-  );
-}
-
-export function MarketModelComparison({
-  fightId,
-  redFighterId,
-  blueFighterId,
-  redName,
-  blueName,
-  market,
-}: MarketModelComparisonProps) {
+/** Holds the one /api/predict call the face-off and the band share. */
+export function FightPredictionProvider({ fightId, redFighterId, blueFighterId, children }: PredictionIds & { children?: ReactNode }) {
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Separate, non-destructive state for a 503 (service down): a calm
-  // "unavailable" note instead of a hard error, keeping the odds visible (6.7).
   const [unavailable, setUnavailable] = useState(false);
 
-  async function handleCompare() {
+  async function predict() {
+    if (loading) return;
     setLoading(true);
     setError(null);
     setUnavailable(false);
@@ -173,6 +96,191 @@ export function MarketModelComparison({
   }
 
   return (
+    <PredictionContext.Provider value={{ prediction, loading, error, unavailable, predict: () => void predict() }}>
+      {children}
+    </PredictionContext.Provider>
+  );
+}
+
+function modelShare(prediction: PredictionResponse): number {
+  const total = prediction.redProbability + prediction.blueProbability;
+  return total > 0 ? prediction.redProbability / total : 0.5;
+}
+
+/** What the model said, in the face-off: its bar and the verdict (6.4, 6.6). */
+export function PredictionOutcome({
+  prediction,
+  market,
+  redName,
+  blueName,
+}: {
+  prediction: PredictionResponse;
+  market: MarketFavorite;
+  redName: string;
+  blueName: string;
+}) {
+  const comparison = compareModelVsMarket(
+    { redImplied: market.redImplied, blueImplied: market.blueImplied },
+    { redProbability: prediction.redProbability, blueProbability: prediction.blueProbability },
+  );
+  return (
+    <>
+      <SplitBar
+        red={modelShare(prediction)}
+        label={(r, b) => `El modelo da a ${redName} un ${r} % y a ${blueName} un ${b} %`}
+      />
+      <p className="mm__p">
+        {prediction.lowConfidence ? (
+          // 6.6: a debutant. No verdict against the odds on a figure it does not trust.
+          <b>Baja confianza · datos insuficientes.</b>
+        ) : (
+          <b>{comparison.agree ? "Modelo y casas coinciden." : "El modelo discrepa de las casas."}</b>
+        )}
+      </p>
+    </>
+  );
+}
+
+/** The long reading, in the band under the face-off (6.4-6.6). */
+export function PredictionBreakdown({
+  prediction,
+  market,
+  redName,
+  blueName,
+}: {
+  prediction: PredictionResponse;
+  market: MarketFavorite;
+  redName: string;
+  blueName: string;
+}) {
+  const comparison = compareModelVsMarket(
+    { redImplied: market.redImplied, blueImplied: market.blueImplied },
+    { redProbability: prediction.redProbability, blueProbability: prediction.blueProbability },
+  );
+  const lowConfidence = prediction.lowConfidence;
+  const valueName = comparison.valueCorner === "red" ? redName : blueName;
+  const valuePoints = Math.round(comparison.valueEdge * 100);
+
+  if (lowConfidence) {
+    return (
+      <p className="mm__note">
+        <b>Baja confianza · datos insuficientes.</b> {LOW_CONFIDENCE_NOTE} Por eso no se compara con las casas.
+      </p>
+    );
+  }
+  return (
+    <>
+      <p className="mm__p">
+        <b>{comparison.agree ? "Modelo y casas coinciden." : "El modelo discrepa de las casas."}</b>{" "}
+        {valuePoints >= 1 ? (
+          <>
+            El modelo da <b>+{valuePoints} puntos</b> a <b>{valueName}</b> frente a las casas.
+          </>
+        ) : (
+          "La diferencia con las casas es de menos de 1 punto."
+        )}
+      </p>
+      {prediction.topFeatures.length > 0 ? (
+        <div>
+          <p className="lbl mm__sub">Factores del modelo</p>
+          <ShapBarsChart
+            compact
+            topFeatures={prediction.topFeatures}
+            featureContributions={prediction.featureContributions}
+            redName={redName}
+            blueName={blueName}
+          />
+        </div>
+      ) : null}
+      {prediction.methodPrediction ? (
+        <div>
+          <p className="lbl mm__sub">¿Cómo acaba?</p>
+          <MethodBars compact method={prediction.methodPrediction} lowConfidence={lowConfidence} />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The face-off's centre panel of an upcoming bout with a line (final/pelea.html
+ * `.panel.mm[data-var=futura]`): «Favorito de las casas» and the red
+ * «Predecir con el modelo»; once it answers, the model's own bar.
+ */
+export function ModelPanel({ redName, blueName, market }: { redName: string; blueName: string; market: MarketFavorite }) {
+  const { prediction, loading, error, unavailable, predict } = usePrediction();
+  const result = useRef<HTMLDivElement>(null);
+  const had = useRef(false);
+
+  // Keyboard: the button goes away when the answer arrives, and the focus
+  // would fall to <body> (review of 29-nov). It moves to the answer, which a
+  // screen reader then reads; that is why there is no aria-live around it.
+  useEffect(() => {
+    if (prediction && !had.current) result.current?.focus();
+    had.current = prediction != null;
+  }, [prediction]);
+
+  return (
+    <div className="mm mm--panel" data-model-panel>
+      <CasasPred redImplied={market.redImplied} redName={redName} blueName={blueName} aside="sin margen" />
+      <div className="pred">
+        <div className="pred__h">
+          <span className="lbl">Predicción del modelo</span>
+          {prediction ? (
+            <span className="lbl">{prediction.lowConfidence ? "baja confianza" : "con sus historiales UFC"}</span>
+          ) : null}
+        </div>
+        {prediction ? (
+          <div ref={result} tabIndex={-1} className="mm__res" data-model-result>
+            <PredictionOutcome prediction={prediction} market={market} redName={redName} blueName={blueName} />
+          </div>
+        ) : (
+          <div className="mm__go">
+            <button
+              type="button"
+              className="btn btn--go"
+              onClick={predict}
+              // aria-disabled, not disabled: a disabled button drops the focus.
+              aria-disabled={loading || undefined}
+              data-busy={loading ? "" : undefined}
+            >
+              {loading ? "Calculando…" : unavailable ? "Reintentar" : "Predecir con el modelo"}
+              <ArrowIcon />
+            </button>
+          </div>
+        )}
+        {unavailable ? (
+          <p role="status" className="mm__note mm__p">
+            <b>Modelo no disponible por ahora.</b> El servicio de predicción está fuera de línea temporalmente. El
+            favorito de las casas sigue arriba; vuelve a intentarlo más tarde.
+          </p>
+        ) : null}
+        {error ? (
+          <p role="alert" className="mm__note mm__p">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** The band under the face-off: the long reading and «Ver desglose completo» (6.5). */
+export function MarketModelComparison({
+  redFighterId,
+  blueFighterId,
+  redName,
+  blueName,
+  market,
+}: {
+  redFighterId: number;
+  blueFighterId: number;
+  redName: string;
+  blueName: string;
+  market: MarketFavorite;
+}) {
+  const { prediction } = usePrediction();
+  return (
     <section className="band band--2" id="prediccion" aria-labelledby="pr-t">
       <div className="wrap">
         <Rotulo
@@ -184,52 +292,14 @@ export function MarketModelComparison({
             </>
           }
         />
-        <div className="mm" aria-live="polite">
-          <div className="pred">
-            <div className="pred__h">
-              <span className="lbl">Favorito de las casas</span>
-              <span className="lbl">sin margen</span>
-            </div>
-            <SplitBar
-              red={market.redImplied}
-              label={`Las casas de apuestas dan a ${redName} un {r} % y a ${blueName} un {b} %`}
-            />
-            <p className="pred__nota">Probabilidad de las cuotas, sin el margen de la casa. Es el mercado, no el modelo.</p>
-          </div>
-
+        <div className="mm">
           {prediction ? (
-            <PredictionOutcome prediction={prediction} market={market} redName={redName} blueName={blueName} />
+            <PredictionBreakdown prediction={prediction} market={market} redName={redName} blueName={blueName} />
           ) : (
-            <div className="pred">
-              <div className="pred__h">
-                <span className="lbl">Predicción del modelo</span>
-              </div>
-              <div className="mm__go">
-                <button
-                  type="button"
-                  className="btn btn--go"
-                  onClick={handleCompare}
-                  disabled={loading}
-                  data-busy={loading ? "" : undefined}
-                >
-                  {loading ? "Calculando…" : unavailable ? "Reintentar" : "Predecir con el modelo"}
-                  <ArrowIcon />
-                </button>
-              </div>
-              {unavailable ? (
-                <p role="status" className="mm__note mm__p">
-                  <b>Modelo no disponible por ahora.</b> El servicio de predicción está fuera de línea temporalmente. El
-                  favorito de las casas sigue arriba; vuelve a intentarlo más tarde.
-                </p>
-              ) : null}
-              {error ? (
-                <p role="alert" className="mm__note mm__p">
-                  {error}
-                </p>
-              ) : null}
-            </div>
+            <p className="mm__p">
+              Pulsa <b>Predecir con el modelo</b> en el cara a cara: aquí sale si coincide con las casas y por qué.
+            </p>
           )}
-
           <div>
             <Link className="mm__more" href={`/enfrentamiento?red=${redFighterId}&blue=${blueFighterId}`}>
               Ver desglose completo
