@@ -89,6 +89,38 @@ const PREDICCION = {
   explanationSource: "fallback",
 };
 
+// s22 (tanda 4, «enfrentamiento-desplegable»). Until 29-nov each combobox
+// started with the chosen name as its query, so 300 ms after landing on
+// ?red=&blue= both searched for it and OPENED their list over the page (the
+// production bug of ajustes.md §5), and spent two requests of the limiter. A
+// name that is already chosen is not a search: no request, no open list.
+test("con ?red=&blue= ningún desplegable se abre solo ni se busca al cargar", async ({ page }) => {
+  const busquedas: string[] = [];
+  await page.route("**/api/fighters/search*", (route) => {
+    busquedas.push(route.request().url());
+    return route.fulfill({
+      json: [{ id: TERCERO.id, name: TERCERO.nombre, headshotUrl: null, nationality: "Australia" }],
+    });
+  });
+
+  await page.goto(PAREJA);
+  await expect(page.getByRole("combobox", { name: "Esquina roja" })).toHaveValue(ROJO.nombre);
+  // 300 ms is the debounce; a full second covers it plus the (mocked) answer.
+  await page.waitForTimeout(1_000);
+
+  await expect(page.locator('[role="listbox"]:visible')).toHaveCount(0);
+  for (const esquina of ["Esquina roja", "Esquina azul"]) {
+    await expect(page.getByRole("combobox", { name: esquina })).toHaveAttribute("aria-expanded", "false");
+  }
+  expect(busquedas, "buscó el nombre ya elegido al cargar").toEqual([]);
+
+  // Typing something else still searches and opens the list.
+  await page.getByRole("combobox", { name: "Esquina roja" }).fill(TERCERO.nombre);
+  await expect(
+    page.getByRole("listbox", { name: "Resultados de búsqueda para Esquina roja" }),
+  ).toBeVisible();
+});
+
 test("el cara a cara pinta las dos esquinas y sus medidas", async ({ page }) => {
   await page.goto(PAREJA);
 
@@ -132,13 +164,36 @@ test("con predicción, pinta las probabilidades y la esquina favorita", async ({
   await page.goto(PAREJA);
   await page.getByRole("button", { name: "Predecir resultado" }).click();
 
-  // Una barra por esquina: son DOS nodos a propósito.
-  await expect(page.getByText("Probabilidad de victoria")).toHaveCount(2);
-  // El badge se pinta en la tarjeta de la esquina con más probabilidad, y con
-  // 0,65 vs 0,35 tiene que ser la roja.
+  // s22 (tanda 4): until 29-nov there was one bar per corner (TWO nodes «Probabilidad
+  // de victoria»). Now it is ONE red/blue bar, the system's SplitBar, as in
+  // final/enfrentamiento.html §3 and the fight page, named with both figures.
+  await expect(page.getByText("Probabilidad de victoria")).toHaveCount(1);
+  await expect(
+    page.getByRole("img", {
+      name: `El modelo da a ${ROJO.nombre} un 65 % y a ${AZUL.nombre} un 35 %`,
+    }),
+  ).toBeVisible();
+  // «Favorito del modelo» once, and with 0,65 vs 0,35 it names the red corner.
   await expect(page.getByText("Favorito del modelo")).toHaveCount(1);
+  await expect(page.locator(".pr__fav")).toContainText(ROJO.nombre);
   await expect(page.getByText("Explicación de mentira para el test.")).toBeVisible();
   await expect(page.getByText("Predicción no disponible por ahora.")).toHaveCount(0);
+});
+
+test("con poca confianza lo avisa como estimación de referencia y no nombra favorito", async ({ page }) => {
+  // 7.14 (funciones.md): a debutant or a thin history. The note is said, the
+  // bar stays (faded) and there is no «Favorito del modelo».
+  await page.route("**/api/predict", (route) =>
+    route.fulfill({ status: 200, json: { ...PREDICCION, lowConfidence: true } }),
+  );
+
+  await page.goto(PAREJA);
+  await page.getByRole("button", { name: "Predecir resultado" }).click();
+
+  await expect(page.getByText("Baja confianza · datos insuficientes")).toBeVisible();
+  await expect(page.getByText("Estimación de referencia.")).toBeVisible();
+  await expect(page.getByText("Probabilidad de victoria")).toHaveCount(1);
+  await expect(page.getByText("Favorito del modelo")).toHaveCount(0);
 });
 
 test("un factor sin valor (null) se pinta como «N/D» y no tumba la predicción", async ({ page }) => {

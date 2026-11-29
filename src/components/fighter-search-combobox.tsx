@@ -1,6 +1,5 @@
 "use client";
 
-import { Search, Swords, X } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -10,22 +9,25 @@ import {
   type KeyboardEvent,
 } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { FighterHeadshot } from "@/components/fighter-headshot";
-import { Input } from "@/components/ui/input";
 import { cleanNationality } from "@/lib/format";
+import { shouldSearchFighter } from "@/lib/fighter-search";
 import type { FighterSearchResult } from "@/lib/types";
 
 type FighterSearchComboboxProps = {
   label: string;
+  /** The corner it fills: paints its plate (red tally or blue). */
+  corner: "red" | "blue";
   value: FighterSearchResult | null;
   onSelect: (fighter: FighterSearchResult | null) => void;
   excludeId?: number | null;
 };
 
+// One corner of /enfrentamiento's picker (final/enfrentamiento.html §1, `.pick__c`):
+// the plate, the search box (§9 of the system) and its suggestions (`.sugg`).
 export function FighterSearchCombobox({
   label,
+  corner,
   value,
   onSelect,
   excludeId,
@@ -38,12 +40,15 @@ export function FighterSearchCombobox({
   const [activeIndex, setActiveIndex] = useState(-1);
   const abortRef = useRef<AbortController | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const selectedName = value?.name ?? "";
   const trimmedQuery = query.trim();
-  const results =
-    trimmedQuery.length < 1
-      ? []
-      : fetchedResults.filter((fighter) => fighter.id !== excludeId);
+  // s22: the name already chosen (from ?red=&blue= or a pick) is not a search.
+  // Until 29-nov it was, and 300 ms after loading both lists opened on their own.
+  const searching = shouldSearchFighter(query, selectedName);
+  const results = searching
+    ? fetchedResults.filter((fighter) => fighter.id !== excludeId)
+    : [];
 
   // ids estables para wiring ARIA (label <-> combobox <-> listbox <-> options).
   const baseId = useId();
@@ -63,9 +68,9 @@ export function FighterSearchCombobox({
   }, []);
 
   useEffect(() => {
-    // Con el campo vacío no hay nada que buscar; la limpieza del estado la hace
-    // el onChange del input (evita setState síncrono dentro del efecto).
-    if (trimmedQuery.length < 1) {
+    // Nothing to look for: an empty box (its state is cleared by onChange) or
+    // the chosen fighter's own name.
+    if (!searching) {
       return;
     }
 
@@ -105,14 +110,15 @@ export function FighterSearchCombobox({
       abortRef.current?.abort();
       window.clearTimeout(timeoutId);
     };
-  }, [trimmedQuery]);
+  }, [searching, trimmedQuery]);
 
   const showEmpty = useMemo(
-    () => query.trim().length >= 1 && !loading && results.length === 0,
-    [loading, query, results.length],
+    () => searching && !loading && results.length === 0,
+    [loading, searching, results.length],
   );
 
-  const listboxVisible = open && (results.length > 0 || loading || showEmpty);
+  const listboxVisible =
+    searching && open && (results.length > 0 || loading || showEmpty);
 
   // Mantener visible la opción activa dentro del scroll del listbox.
   useEffect(() => {
@@ -174,125 +180,118 @@ export function FighterSearchCombobox({
     }
   };
 
+  const cornerWord = corner === "red" ? "roja" : "azul";
+
   return (
-    <div ref={rootRef} className="relative space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <label
-          htmlFor={inputId}
-          className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground"
-        >
-          {label}
-        </label>
-        {value ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="text-muted-foreground hover:bg-accent hover:text-foreground"
-            onClick={() => {
-              onSelect(null);
-              setQuery("");
-              setFetchedResults([]);
-              setOpen(false);
-              setLoading(false);
-              setActiveIndex(-1);
+    <div ref={rootRef} className="pick__c" data-corner={corner}>
+      <label
+        htmlFor={inputId}
+        className={corner === "red" ? "plate plate--tally" : "plate plate--blue"}
+      >
+        {label}
+      </label>
+      <div className="search">
+        <div className="search__box">
+          <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="m20 20-4.2-4.2" />
+          </svg>
+          <input
+            ref={inputRef}
+            id={inputId}
+            type="search"
+            autoComplete="off"
+            spellCheck={false}
+            value={selectedName || query}
+            onChange={(event) => {
+              const nextValue = event.target.value;
+              setQuery(nextValue);
+              if (value && nextValue !== value.name) {
+                onSelect(null);
+              }
+              // Campo vacío: se limpia el estado del listbox aquí, en el handler,
+              // en lugar de reaccionar con un efecto.
+              if (!nextValue.trim()) {
+                setFetchedResults([]);
+                setOpen(false);
+                setLoading(false);
+                setActiveIndex(-1);
+              }
             }}
-          >
-            <X />
-            Limpiar
-          </Button>
-        ) : null}
+            onFocus={() => {
+              if (results.length) {
+                setOpen(true);
+              }
+            }}
+            onKeyDown={handleKeyDown}
+            role="combobox"
+            aria-expanded={listboxVisible}
+            aria-controls={listboxId}
+            aria-activedescendant={
+              listboxVisible && activeIndex >= 0 ? optionId(activeIndex) : undefined
+            }
+            aria-autocomplete="list"
+            aria-haspopup="listbox"
+            placeholder="Buscar luchador…"
+          />
+          {value || query ? (
+            <button
+              type="button"
+              className="pick__x"
+              aria-label={`Quitar a la esquina ${cornerWord}`}
+              onClick={() => {
+                onSelect(null);
+                setQuery("");
+                setFetchedResults([]);
+                setOpen(false);
+                setLoading(false);
+                setActiveIndex(-1);
+                inputRef.current?.focus();
+              }}
+            >
+              <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
+          ) : null}
+        </div>
+        <ul
+          className="sugg"
+          id={listboxId}
+          role="listbox"
+          aria-label={`Resultados de búsqueda para ${label}`}
+          hidden={!listboxVisible}
+        >
+          {loading ? <li className="sugg__empty" role="option" aria-selected={false} aria-disabled="true">Buscando luchadores…</li> : null}
+          {results.map((fighter, index) => (
+            <li key={fighter.id} role="none">
+              <button
+                id={optionId(index)}
+                role="option"
+                aria-selected={index === activeIndex}
+                type="button"
+                tabIndex={-1}
+                onMouseMove={() => setActiveIndex(index)}
+                onClick={() => selectFighter(fighter)}
+              >
+                <span className="sg__who">
+                  <FighterHeadshot
+                    name={fighter.name}
+                    headshotUrl={fighter.headshotUrl}
+                    size="sm"
+                    className="size-9 shrink-0"
+                  />
+                  <b>{fighter.name}</b>
+                </span>
+                <span>
+                  {cleanNationality(fighter.nationality) ?? "Nacionalidad no disponible"}
+                </span>
+              </button>
+            </li>
+          ))}
+          {showEmpty ? <li className="sugg__empty" role="option" aria-selected={false} aria-disabled="true">No se encontraron luchadores</li> : null}
+        </ul>
       </div>
-      <div className="relative">
-        <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          id={inputId}
-          value={selectedName || query}
-          onChange={(event) => {
-            const nextValue = event.target.value;
-            setQuery(nextValue);
-            if (value && nextValue !== value.name) {
-              onSelect(null);
-            }
-            // Campo vacío: se limpia el estado del listbox aquí, en el handler,
-            // en lugar de reaccionar con un efecto.
-            if (!nextValue.trim()) {
-              setFetchedResults([]);
-              setOpen(false);
-              setLoading(false);
-              setActiveIndex(-1);
-            }
-          }}
-          onFocus={() => {
-            if (results.length) {
-              setOpen(true);
-            }
-          }}
-          onKeyDown={handleKeyDown}
-          role="combobox"
-          aria-expanded={listboxVisible}
-          aria-controls={listboxId}
-          aria-activedescendant={
-            activeIndex >= 0 ? optionId(activeIndex) : undefined
-          }
-          aria-autocomplete="list"
-          aria-haspopup="listbox"
-          placeholder="Buscar luchador..."
-          className="h-12 rounded-2xl border-border bg-background pl-11 text-foreground placeholder:text-muted-foreground"
-        />
-      </div>
-      {listboxVisible ? (
-        <Card className="absolute z-30 mt-2 w-full border-border bg-popover py-2 text-popover-foreground shadow-2xl backdrop-blur-xl">
-          <div
-            id={listboxId}
-            role="listbox"
-            aria-label={`Resultados de búsqueda para ${label}`}
-            className="max-h-80 overflow-y-auto px-2"
-          >
-            {loading ? (
-              <div className="px-3 py-4 text-sm text-muted-foreground">Buscando luchadores…</div>
-            ) : null}
-            {results.map((fighter, index) => {
-              const isActive = index === activeIndex;
-              return (
-                <button
-                  key={fighter.id}
-                  id={optionId(index)}
-                  role="option"
-                  aria-selected={isActive}
-                  type="button"
-                  className={`flex w-full items-center justify-between rounded-xl px-3 py-3 text-left transition hover:bg-accent ${
-                    isActive ? "bg-accent" : ""
-                  }`}
-                  onMouseMove={() => setActiveIndex(index)}
-                  onClick={() => selectFighter(fighter)}
-                >
-                  <div className="flex items-center gap-3">
-                    <FighterHeadshot
-                      name={fighter.name}
-                      headshotUrl={fighter.headshotUrl}
-                      size="sm"
-                      className="size-10 shrink-0"
-                    />
-                    <div className="space-y-1">
-                      <p className="font-display text-sm font-bold uppercase tracking-tight text-foreground">{fighter.name}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {cleanNationality(fighter.nationality) ?? "Nacionalidad no disponible"}
-                      </p>
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-            {showEmpty ? (
-              <div className="flex items-center gap-2 px-3 py-4 text-sm text-muted-foreground">
-                <Swords className="size-4 text-muted-foreground" />
-                No se encontraron luchadores
-              </div>
-            ) : null}
-          </div>
-        </Card>
-      ) : null}
     </div>
   );
 }

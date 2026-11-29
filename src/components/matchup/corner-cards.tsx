@@ -1,11 +1,12 @@
 import { formatPercentage } from "@/lib/format";
 import type { FighterHistorySummary } from "@/lib/prediction";
-import { cn } from "@/lib/utils";
 
 import { formatSignalPercent } from "./helpers";
 
 // Señales que YA calcula el modelo por esquina (context.redHistory/blueHistory),
 // no diffs. Se diferencian visualmente de "Factores clave" (que son red-blue).
+// s22 (tanda 4): one column of `.sig` (final/enfrentamiento.html §3), with the
+// corner's square before the name; until 29-nov, a shadcn card.
 export function CornerSignals({
   corner,
   name,
@@ -15,10 +16,9 @@ export function CornerSignals({
   name: string;
   history: FighterHistorySummary;
 }) {
-  const isRed = corner === "red";
   const rows: { label: string; value: string }[] = [
     { label: "Racha de victorias", value: `${history.win_streak}` },
-    { label: "Victorias (últ. 5)", value: `${history.wins_last_5} / 5` },
+    { label: "Victorias en las últimas 5", value: `${history.wins_last_5} de 5` },
     {
       label: "Calidad del rival",
       value: formatSignalPercent(history.avg_opponent_prior_win_rate),
@@ -38,33 +38,16 @@ export function CornerSignals({
   }
 
   return (
-    <div
-      className={cn(
-        "rounded-2xl border bg-muted/40 p-5",
-        isRed ? "border-corner-red/30" : "border-corner-blue/30",
-      )}
-    >
-      <p
-        className={cn(
-          "font-mono text-[0.7rem] font-semibold uppercase tracking-[0.18em]",
-          isRed ? "text-corner-red" : "text-corner-blue",
-        )}
-      >
-        Esquina {isRed ? "roja" : "azul"}
-      </p>
-      <p className="mt-1 font-display text-lg font-bold uppercase leading-tight tracking-tight text-foreground">
+    <div data-corner={corner}>
+      <h4>
+        <span className="sr">Esquina {corner === "red" ? "roja" : "azul"}: </span>
         {name}
-      </p>
-      <dl className="mt-4 space-y-2.5">
+      </h4>
+      <dl>
         {rows.map((row) => (
-          <div
-            key={row.label}
-            className="flex items-center justify-between gap-3 border-b border-border/60 pb-2.5 last:border-b-0 last:pb-0"
-          >
-            <dt className="text-sm text-muted-foreground">{row.label}</dt>
-            <dd className="tabular text-sm font-semibold text-foreground">
-              {row.value}
-            </dd>
+          <div key={row.label}>
+            <dt>{row.label}</dt>
+            <dd>{row.value}</dd>
           </div>
         ))}
       </dl>

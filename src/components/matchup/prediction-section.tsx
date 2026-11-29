@@ -1,19 +1,21 @@
-import { Brain, Info, Loader2, Sparkles, Swords, TrendingUp } from "lucide-react";
-
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { VsGlove } from "@/components/vs-glove";
+import { ArrowIcon } from "@/components/broadcast/arrow-icon";
+import { Rotulo } from "@/components/broadcast/rotulo";
+import { SplitBar } from "@/components/broadcast/split-bar";
 import { formatModelDate, formatWeightClass } from "@/lib/format";
 import { LOW_CONFIDENCE_NOTE } from "@/lib/low-confidence";
 import type { PredictionResponse } from "@/lib/prediction";
-import { cn } from "@/lib/utils";
 
 import { CornerSignals } from "./corner-cards";
 import { METHOD_ACCURACY_LABEL, MODEL_ACCURACY_LABEL } from "./helpers";
 import { MethodBars } from "./method-bars";
-import { ProbabilityBar } from "./probability-bar";
 import { ShapBarsChart } from "./shap-bars";
+
+// /enfrentamiento's prediction band (s22, tanda 4; final/enfrentamiento.html §3
+// «Predicción del modelo»): the red button, its waiting and failure notes, and
+// once /api/predict answers, ONE red/blue bar (the system's SplitBar, the same
+// as the fight page) and the breakdown in `.predx` boxes: method, factors,
+// signals per corner and the explanation (7.11-7.18). Until 29-nov it was
+// shadcn cards with one bar per corner.
 
 type PredictionSectionProps = {
   loading: boolean;
@@ -28,6 +30,10 @@ type PredictionSectionProps = {
   hypothetical?: boolean;
 };
 
+function pct(value: number): string {
+  return `${Math.round(value * 100)} %`;
+}
+
 export function PredictionSection({
   loading,
   unavailable,
@@ -38,312 +44,182 @@ export function PredictionSection({
   handlePredict,
   hypothetical = false,
 }: PredictionSectionProps) {
+  const shown = showPrediction && prediction ? prediction : null;
+  const red = shown?.fighters.red.name ?? "";
+  const blue = shown?.fighters.blue.name ?? "";
+  const total = shown ? shown.redProbability + shown.blueProbability : 0;
+  const redShare = shown && total > 0 ? shown.redProbability / total : 0.5;
+  const favoriteName = favorite === "red" ? red : favorite === "blue" ? blue : null;
+
   return (
-    <section className="space-y-6">
-      <Card className="border-border bg-card">
-        <CardContent className="flex flex-col items-center gap-5 p-6 text-center sm:p-8">
-          <div className="space-y-1.5">
-            <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-primary">
-              Predicción IA
-            </p>
-            <h2 className="font-display text-3xl font-bold uppercase leading-none tracking-tight text-foreground sm:text-4xl">
-              ¿Quién gana este enfrentamiento?
-            </h2>
-            <p className="mx-auto max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-              Ejecuta el modelo entrenado para obtener probabilidades por
-              esquina, los factores más influyentes y una explicación en
-              español.
-            </p>
-          </div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-border bg-muted px-3 py-1.5 font-mono text-[0.7rem] font-semibold uppercase tracking-[0.15em] text-muted-foreground">
-            <Info className="size-3.5 text-primary" />
-            Precisión del modelo {MODEL_ACCURACY_LABEL} · estimación con incertidumbre
-          </div>
-          <Button
+    <div className="pr">
+      <Rotulo
+        id="pr-t"
+        title="Predicción del modelo"
+        meta={
+          shown?.modelTrainedAt ? (
+            <>
+              <b>Modelo entrenado el {formatModelDate(shown.modelTrainedAt)}</b> · precisión{" "}
+              {MODEL_ACCURACY_LABEL}
+            </>
+          ) : (
+            <>
+              <b>Precisión {MODEL_ACCURACY_LABEL}</b> · una estimación con incertidumbre
+            </>
+          )
+        }
+      />
+
+      <div className="pr__go">
+        <p className="mm__p">
+          ¿Quién gana? El modelo acierta <b>{MODEL_ACCURACY_LABEL}</b> de las peleas en sus pruebas: es una
+          estimación, no una certeza. Da probabilidades por esquina, los factores que más pesan y una
+          explicación en español.
+        </p>
+        <div className="mm__go">
+          <button
             type="button"
-            onClick={handlePredict}
-            disabled={loading}
-            className="h-12 rounded-2xl bg-primary px-6 text-primary-foreground hover:ring-3 hover:ring-primary/40 disabled:bg-muted disabled:text-muted-foreground"
+            className="btn btn--go"
+            onClick={() => {
+              if (!loading) handlePredict();
+            }}
+            // aria-disabled, not disabled: a disabled button drops the focus.
+            aria-disabled={loading || undefined}
+            data-busy={loading ? "" : undefined}
           >
-            {loading ? (
-              <Loader2 className="animate-spin" />
-            ) : unavailable ? (
-              <Info />
-            ) : (
-              <Brain />
-            )}
-            {loading
-              ? "Prediciendo..."
-              : unavailable
-                ? "Reintentar"
-                : "Predecir resultado"}
-          </Button>
-          {loading ? (
-            <p className="font-mono text-[0.7rem] uppercase tracking-[0.15em] text-muted-foreground">
-              Despertando el motor… puede tardar hasta 1 minuto la primera vez
-            </p>
-          ) : null}
-          {unavailable ? (
-            <div className="flex w-full items-start gap-3 rounded-2xl border border-border bg-muted px-4 py-3 text-left text-sm text-muted-foreground">
-              <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              <span>
-                <span className="font-semibold text-foreground">
-                  Predicción no disponible por ahora.
-                </span>{" "}
-                El servicio de predicción está fuera de línea
-                temporalmente. Vuelve a intentarlo más tarde.
-              </span>
-            </div>
-          ) : null}
-          {error ? (
-            <div className="w-full rounded-2xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-              {error}
-            </div>
-          ) : null}
-        </CardContent>
-      </Card>
+            {loading ? "Prediciendo…" : unavailable ? "Reintentar" : "Predecir resultado"}
+            <ArrowIcon />
+          </button>
+        </div>
+        {loading ? (
+          <p className="pr__wait" role="status">
+            <span className="bars3" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            <span>Despertando el motor… la primera vez puede tardar hasta un minuto.</span>
+          </p>
+        ) : null}
+        {unavailable ? (
+          <p role="status" className="mm__note">
+            <b>Predicción no disponible por ahora.</b> El servicio de predicción está fuera de línea
+            temporalmente. Vuelve a intentarlo más tarde.
+          </p>
+        ) : null}
+        {error ? (
+          <p role="alert" className="mm__note">
+            {error}
+          </p>
+        ) : null}
+      </div>
 
-      {showPrediction && prediction ? (
-        <>
+      {shown ? (
+        <div className="pr__res">
           {hypothetical ? (
-            <div className="flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-foreground">
-              <Info className="mt-0.5 size-4 shrink-0 text-amber-500" />
-              <span>
-                <span className="font-semibold">Enfrentamiento hipotético:</span>{" "}
-                los dos luchadores compiten en divisiones distintas, así que esta
-                pelea no se daría en la realidad. La predicción es solo un
-                ejercicio estadístico.
-              </span>
-            </div>
-          ) : null}
-          {prediction.context.weightClass ? (
-            <div className="flex justify-center">
-              <span className="inline-flex items-center rounded-full border border-border bg-muted px-4 py-1.5 font-mono text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                {formatWeightClass(prediction.context.weightClass)}
-              </span>
-            </div>
-          ) : null}
-          {prediction.lowConfidence ? (
-            <div className="flex justify-center">
-              <span className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-4 py-1.5 font-mono text-xs font-semibold uppercase tracking-[0.18em] text-amber-700 dark:text-amber-400">
-                <Info className="size-3.5" />
-                Baja confianza · datos insuficientes
-              </span>
-            </div>
-          ) : null}
-          <div
-            className={cn(
-              "mx-auto flex max-w-2xl items-start gap-3 rounded-2xl border px-4 py-3 text-left text-sm leading-6 text-muted-foreground",
-              prediction.lowConfidence
-                ? "border-amber-500/30 bg-amber-500/5"
-                : "border-border bg-muted",
-            )}
-          >
-            <Info
-              className={cn(
-                "mt-0.5 size-4 shrink-0",
-                prediction.lowConfidence
-                  ? "text-amber-600 dark:text-amber-400"
-                  : "text-primary",
-              )}
-            />
-            {prediction.lowConfidence ? (
-              <span>
-                <span className="font-semibold text-foreground">
-                  Estimación de referencia.
-                </span>{" "}
-                {LOW_CONFIDENCE_NOTE}
-              </span>
-            ) : (
-              <span>
-                <span className="font-semibold text-foreground">
-                  Precisión del modelo {MODEL_ACCURACY_LABEL}.
-                </span>{" "}
-                Estas probabilidades son una estimación con incertidumbre,
-                no una certeza: en MMA hasta un favorito claro puede caer.
-              </span>
-            )}
-          </div>
-          {prediction.modelTrainedAt ? (
-            <p className="text-center font-mono text-[0.7rem] uppercase tracking-[0.18em] text-muted-foreground">
-              Modelo entrenado el {formatModelDate(prediction.modelTrainedAt)}
+            <p className="mm__note">
+              <b>Enfrentamiento hipotético.</b> Los dos compiten en divisiones distintas, así que esta pelea no
+              se daría en la realidad: la predicción es solo un ejercicio estadístico.
             </p>
           ) : null}
-          <div className="grid gap-6 xl:grid-cols-[1fr_auto_1fr] xl:items-stretch">
-            <Card className="border-border bg-card">
-              <CardContent className="space-y-6 p-6">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="font-mono text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-corner-red">
-                    Esquina roja
-                  </p>
-                  {!prediction.lowConfidence && favorite === "red" ? (
-                    <Badge className="border-win/20 bg-win/10 text-win">
-                      Favorito del modelo
-                    </Badge>
-                  ) : null}
-                </div>
-                <p className="font-display text-2xl font-extrabold uppercase leading-none tracking-tight text-foreground">
-                  {prediction.fighters.red.name}
-                </p>
-                <ProbabilityBar
-                  label="Probabilidad de victoria"
-                  value={prediction.redProbability}
-                  colorClass={
-                    prediction.lowConfidence
-                      ? "bg-corner-red/40"
-                      : "bg-corner-red"
-                  }
-                />
-              </CardContent>
-            </Card>
+          {shown.lowConfidence ? (
+            // 7.14: a debutant or a thin history. Neutral, not amber: it is
+            // information, not an action (DESIGN.md).
+            <p className="mm__note pr__low">
+              <span className="plate plate--dim">Baja confianza · datos insuficientes</span>
+              <span>
+                <b>Estimación de referencia.</b> {LOW_CONFIDENCE_NOTE}
+              </span>
+            </p>
+          ) : (
+            <p className="mm__note">
+              <b>Precisión del modelo {MODEL_ACCURACY_LABEL}.</b> Estas probabilidades son una estimación con
+              incertidumbre, no una certeza: en MMA hasta un favorito claro puede caer.
+            </p>
+          )}
 
-            <div className="flex items-center justify-center">
-              <VsGlove size={56} className="size-14" />
+          <div className={shown.lowConfidence ? "pred pred--low" : "pred"}>
+            <div className="pred__h">
+              <span className="lbl">Probabilidad de victoria</span>
+              {shown.context.weightClass ? (
+                <span className="lbl">{formatWeightClass(shown.context.weightClass)}</span>
+              ) : null}
+            </div>
+            <SplitBar red={redShare} label={(r, b) => `El modelo da a ${red} un ${r} % y a ${blue} un ${b} %`} />
+            <div className="pr__names" aria-hidden="true">
+              <span>{red}</span>
+              <span>{blue}</span>
+            </div>
+          </div>
+          {!shown.lowConfidence && favoriteName ? (
+            <p className="pr__fav">
+              <span className={favorite === "red" ? "plate plate--tally" : "plate plate--blue"}>
+                Favorito del modelo
+              </span>
+              <b>{favoriteName}</b>
+            </p>
+          ) : null}
+
+          <div className="predx">
+            {shown.methodPrediction ? (
+              <div className="predx__b">
+                <h3 className="sub">¿Cómo acaba?</h3>
+                <p>
+                  Probabilidad de cada final, gane quien gane. Base histórica UFC: decisión ~50 %, KO/TKO ~31 %,
+                  sumisión ~19 %: lo interesante es cuánto se desvía este cruce.
+                </p>
+                <MethodBars method={shown.methodPrediction} lowConfidence={shown.lowConfidence} />
+                <p className="predx__note">
+                  El método es lo más difícil de anticipar: el modelo acierta la etiqueta exacta{" "}
+                  {METHOD_ACCURACY_LABEL} de las veces. Léelo como tendencia.
+                </p>
+              </div>
+            ) : null}
+
+            <div className="predx__b">
+              <h3 className="sub">Factores clave</h3>
+              <p>Qué inclina la predicción y hacia quién. Lo largo de la barra es cuánto empuja.</p>
+              <ShapBarsChart
+                topFeatures={shown.topFeatures}
+                featureContributions={shown.featureContributions}
+                redName={red}
+                blueName={blue}
+              />
+              <p className="predx__note">
+                En conjunto:{" "}
+                <b>
+                  {redShare >= 0.5 ? `${pct(shown.redProbability)} ${red}` : `${pct(shown.blueProbability)} ${blue}`}
+                </b>{" "}
+                · {redShare >= 0.5 ? `${pct(shown.blueProbability)} ${blue}` : `${pct(shown.redProbability)} ${red}`}
+              </p>
             </div>
 
-            <Card className="border-border bg-card">
-              <CardContent className="space-y-6 p-6">
-                <div className="flex items-center justify-between gap-3">
-                  {!prediction.lowConfidence && favorite === "blue" ? (
-                    <Badge className="border-win/20 bg-win/10 text-win">
-                      Favorito del modelo
-                    </Badge>
-                  ) : (
-                    <span />
-                  )}
-                  <p className="font-mono text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-corner-blue">
-                    Esquina azul
+            {shown.context.redHistory && shown.context.blueHistory ? (
+              <div className="predx__b">
+                <h3 className="sub">Señales por esquina</h3>
+                <p>
+                  Lo de cada uno, no la diferencia entre los dos. «Calidad del rival» es el % medio de victorias
+                  de sus rivales.
+                </p>
+                <div className="sig">
+                  <CornerSignals corner="red" name={red} history={shown.context.redHistory} />
+                  <CornerSignals corner="blue" name={blue} history={shown.context.blueHistory} />
+                </div>
+                {shown.context.matchupDate ? (
+                  <p className="predx__note">
+                    Señales calculadas a fecha de {formatModelDate(shown.context.matchupDate)}.
                   </p>
-                </div>
-                <p className="text-right font-display text-2xl font-extrabold uppercase leading-none tracking-tight text-foreground">
-                  {prediction.fighters.blue.name}
-                </p>
-                <ProbabilityBar
-                  label="Probabilidad de victoria"
-                  value={prediction.blueProbability}
-                  colorClass={
-                    prediction.lowConfidence
-                      ? "bg-corner-blue/40"
-                      : "bg-corner-blue"
-                  }
-                />
-              </CardContent>
-            </Card>
+                ) : null}
+              </div>
+            ) : null}
+
+            <div className="predx__b">
+              <h3 className="sub">Explicación</h3>
+              <p className="expl">{shown.explanation}</p>
+            </div>
           </div>
-
-          {prediction.methodPrediction ? (
-            <Card className="border-border bg-card">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-foreground">
-                  <Swords className="size-5 text-primary" />
-                  ¿Cómo acaba la pelea?
-                </CardTitle>
-                <p className="text-sm text-muted-foreground">
-                  Probabilidad de cada método de victoria, gane quien gane.
-                  Base histórica UFC: decisión ~50%, KO/TKO ~31%, sumisión
-                  ~19% — lo interesante es cuánto se desvía este cruce de esa
-                  base.
-                </p>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <MethodBars
-                  method={prediction.methodPrediction}
-                  lowConfidence={prediction.lowConfidence}
-                />
-                <p className="border-t border-border pt-3 text-sm text-muted-foreground">
-                  El método es lo más difícil de anticipar: el modelo acierta
-                  la etiqueta exacta {METHOD_ACCURACY_LABEL} de las veces en
-                  test. Lee las probabilidades como tendencia, no como certeza.
-                </p>
-              </CardContent>
-            </Card>
-          ) : null}
-
-          {prediction.context.redHistory &&
-          prediction.context.blueHistory ? (
-            <Card className="border-border bg-card">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-foreground">
-                  <TrendingUp className="size-5 text-primary" />
-                  Señales por esquina
-                </CardTitle>
-                <p className="text-sm text-muted-foreground">
-                  Indicadores propios de cada peleador (no son diferencias
-                  entre esquinas). &quot;Calidad del rival&quot; es el % medio de
-                  victorias de los oponentes que ha enfrentado.
-                </p>
-              </CardHeader>
-              <CardContent className="grid gap-4 sm:grid-cols-2">
-                <CornerSignals
-                  corner="red"
-                  name={prediction.fighters.red.name}
-                  history={prediction.context.redHistory}
-                />
-                <CornerSignals
-                  corner="blue"
-                  name={prediction.fighters.blue.name}
-                  history={prediction.context.blueHistory}
-                />
-              </CardContent>
-              {prediction.context.matchupDate ? (
-                <p className="px-6 pb-5 text-center font-mono text-[0.7rem] uppercase tracking-[0.14em] text-muted-foreground">
-                  Señales calculadas a fecha de{" "}
-                  {formatModelDate(prediction.context.matchupDate)}
-                </p>
-              ) : null}
-            </Card>
-          ) : null}
-
-          <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
-            <Card className="border-border bg-card">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-foreground">
-                  <TrendingUp className="size-5 text-primary" />
-                  Factores clave del modelo
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-sm text-muted-foreground">
-                  Qué inclina la predicción y hacia quién · el largo de cada
-                  barra es cuánto empuja (unidades del modelo)
-                </p>
-                <ShapBarsChart
-                  topFeatures={prediction.topFeatures}
-                  featureContributions={prediction.featureContributions}
-                  redName={prediction.fighters.red.name}
-                  blueName={prediction.fighters.blue.name}
-                />
-                <p className="border-t border-border pt-3 text-sm text-muted-foreground">
-                  En conjunto:{" "}
-                  <span className="font-semibold text-foreground">
-                    {prediction.redProbability >= prediction.blueProbability
-                      ? `${Math.round(prediction.redProbability * 100)}% ${prediction.fighters.red.name}`
-                      : `${Math.round(prediction.blueProbability * 100)}% ${prediction.fighters.blue.name}`}
-                  </span>{" "}
-                  ·{" "}
-                  {prediction.redProbability >= prediction.blueProbability
-                    ? `${Math.round(prediction.blueProbability * 100)}% ${prediction.fighters.blue.name}`
-                    : `${Math.round(prediction.redProbability * 100)}% ${prediction.fighters.red.name}`}
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card className="border-border bg-card">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-foreground">
-                  <Sparkles className="size-5 text-primary" />
-                  Explicación IA
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="whitespace-pre-line rounded-2xl border border-border bg-muted p-5 text-sm leading-7 text-muted-foreground">
-                  {prediction.explanation}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </>
+        </div>
       ) : null}
-    </section>
+    </div>
   );
 }

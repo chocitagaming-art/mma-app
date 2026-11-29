@@ -7,6 +7,8 @@ import {
 } from "@/lib/queries/fighters";
 import type { FighterSearchResult } from "@/lib/types";
 
+import "./enfrentamiento.css";
+
 type EnfrentamientoPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
@@ -64,12 +66,10 @@ export default async function EnfrentamientoPage({
     : soloBlue;
 
   return (
-    <div className="py-12">
-      <MatchupClient
-        initialRedFighter={initialRedFighter}
-        initialBlueFighter={initialBlueFighter}
-        comparison={comparison}
-      />
-    </div>
+    <MatchupClient
+      initialRedFighter={initialRedFighter}
+      initialBlueFighter={initialBlueFighter}
+      comparison={comparison}
+    />
   );
 }

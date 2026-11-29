@@ -593,18 +593,27 @@ describe("badges de desenlace: sólidos, y por eso inmunes al hover", () => {
     }
   }
 
-  it("y el componente los consume: nada de tinte transparente", () => {
+  // s22 (tanda 4): until 29-nov this read the shadcn badges («bg-win
+  // text-win-foreground», «bg-nc text-nc-foreground») in matchup-client.tsx.
+  // The rows of «Enfrentamientos previos» now carry the system's plates, both
+  // opaque (retransmision.css: `.plate--win` ink on bg, `.plate--dim`
+  // --plate-2), so it measures the same two things on them: solid plates, and
+  // never a corner colour on the outcome.
+  it("y el componente los consume: placas opacas, nada de tinte transparente", () => {
     const src = readFileSync(
       fileURLToPath(new URL("../components/matchup-client.tsx", import.meta.url)),
       "utf8",
     );
-    expect(src).toContain("bg-win text-win-foreground");
-    expect(src).toContain("bg-nc text-nc-foreground");
+    const start = src.indexOf('className="hd__r"');
+    expect(start, "la fila del historial directo (.hd__r)").toBeGreaterThan(-1);
+    const row = src.slice(start, src.indexOf("</Link>", start));
+    expect(row).toContain('"plate plate--win"');
+    expect(row).toContain('"plate plate--dim"');
+    expect(row).not.toMatch(/bg-\w+\/\d+/);
     // 🪤 Y NO puede volver el color de esquina: 'redWin' es la ranura del
     // formulario, no la esquina del combate, asi que pintarlo de rojo publica
     // un dato falso que cambia si intercambias a los dos luchadores.
-    expect(src).not.toContain("bg-corner-red text-corner-red-foreground");
-    expect(src).not.toContain("bg-corner-blue text-corner-blue-foreground");
+    expect(row).not.toMatch(/plate--tally|plate--blue|corner-red|corner-blue/);
   });
 });
 
