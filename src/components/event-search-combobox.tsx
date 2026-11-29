@@ -1,58 +1,72 @@
 "use client";
 
-import { CalendarDays, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
-import { Input } from "@/components/ui/input";
 import { formatDate } from "@/lib/format";
 import type { EventSearchResult } from "@/lib/types";
 
-// FE7: "salto a evento" en /eventos. Misma arquitectura que
-// FighterSearchCombobox (debounce + fetch abortable a una API route + listbox
-// ARIA con navegación por teclado), pero al elegir un evento navega directo a
-// su cartelera (/eventos/[id]) en vez de guardar la selección en estado.
+// «Ir a un evento» (FE7) in the Retransmisión design (s22, final/eventos.html,
+// form.search): debounce + an abortable fetch to /api/eventos/search + an ARIA
+// listbox walked with the keyboard; choosing an event goes straight to its card.
+//
+// i10 (29-nov), the iPhone: tapping a suggestion went nowhere. Safari does not
+// focus a <button> on click, so the input's blur arrived with relatedTarget =
+// null, the old onBlur read that as «focus left the box», closed the list and
+// React unmounted the option BEFORE its click fired. Now:
+//   · a pointer press inside the list is preventDefault-ed (the input keeps its
+//     focus, there is no blur at all), and
+//   · blur only closes when focus really went somewhere else (relatedTarget set
+//     and outside: a Tab); a click outside closes through the mousedown below.
+//   · the options are real links (<a href>): even a navigation the script
+//     misses still lands on the event.
+
 export function EventSearchCombobox() {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<EventSearchResult[]>([]);
-  // Índice de la opción activa para navegación por teclado (-1 = ninguna).
+  // The active option for the keyboard (-1 = none).
   const [activeIndex, setActiveIndex] = useState(-1);
   const abortRef = useRef<AbortController | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const trimmedQuery = query.trim();
 
-  // ids estables para wiring ARIA (combobox <-> listbox <-> options).
   const baseId = useId();
   const inputId = `${baseId}-input`;
   const listboxId = `${baseId}-listbox`;
   const optionId = (index: number) => `${baseId}-opt-${index}`;
 
   useEffect(() => {
-    const handleClick = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
+    const handleDown = (event: MouseEvent | TouchEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
+    window.addEventListener("mousedown", handleDown);
+    window.addEventListener("touchstart", handleDown, { passive: true });
+    return () => {
+      window.removeEventListener("mousedown", handleDown);
+      window.removeEventListener("touchstart", handleDown);
+    };
+  }, []);
 
-    window.addEventListener("mousedown", handleClick);
-    return () => window.removeEventListener("mousedown", handleClick);
+  // «/» anywhere on the page jumps to the box (the mock-up's kbd).
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) return;
+      event.preventDefault();
+      inputRef.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   }, []);
 
   useEffect(() => {
-    // Con el campo vacío no hay nada que buscar; la limpieza del estado la hace
-    // el onChange del input (evita setState síncrono dentro del efecto).
-    if (trimmedQuery.length < 1) {
-      return;
-    }
+    // An empty box has nothing to look for; onChange clears the state.
+    if (trimmedQuery.length < 1) return;
 
     const timeoutId = window.setTimeout(async () => {
       abortRef.current?.abort();
@@ -61,15 +75,10 @@ export function EventSearchCombobox() {
       setLoading(true);
 
       try {
-        const response = await fetch(
-          `/api/eventos/search?q=${encodeURIComponent(trimmedQuery)}`,
-          { signal: controller.signal },
-        );
-
-        if (!response.ok) {
-          throw new Error("La búsqueda falló");
-        }
-
+        const response = await fetch(`/api/eventos/search?q=${encodeURIComponent(trimmedQuery)}`, {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("La búsqueda falló");
         const data = (await response.json()) as EventSearchResult[];
         setResults(data);
         setOpen(true);
@@ -77,6 +86,7 @@ export function EventSearchCombobox() {
       } catch (error) {
         if (!(error instanceof DOMException && error.name === "AbortError")) {
           setResults([]);
+          setOpen(true);
           setActiveIndex(-1);
         }
       } finally {
@@ -94,24 +104,21 @@ export function EventSearchCombobox() {
   const showEmpty = trimmedQuery.length >= 1 && !loading && visibleResults.length === 0;
   const listboxVisible = open && (visibleResults.length > 0 || loading || showEmpty);
 
-  // Mantener visible la opción activa dentro del scroll del listbox.
   useEffect(() => {
     if (activeIndex < 0) return;
-    const node = document.getElementById(optionId(activeIndex));
-    node?.scrollIntoView({ block: "nearest" });
-    // optionId depende solo de baseId (estable).
+    document.getElementById(optionId(activeIndex))?.scrollIntoView({ block: "nearest" });
+    // optionId depends only on baseId (stable).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIndex]);
 
-  const selectEvent = (event: EventSearchResult) => {
+  const go = (event: EventSearchResult) => {
     setOpen(false);
     setActiveIndex(-1);
     router.push(`/eventos/${event.id}`);
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    // Escape se maneja ANTES del guard: debe cerrar el popup también en los
-    // estados vacío/cargando (sin opciones navegables).
+    // Escape first: it closes the list also when it is empty or loading.
     if (event.key === "Escape") {
       if (listboxVisible) {
         event.preventDefault();
@@ -133,15 +140,11 @@ export function EventSearchCombobox() {
     switch (event.key) {
       case "ArrowDown":
         event.preventDefault();
-        setActiveIndex((index) =>
-          index >= visibleResults.length - 1 ? 0 : index + 1,
-        );
+        setActiveIndex((index) => (index >= visibleResults.length - 1 ? 0 : index + 1));
         break;
       case "ArrowUp":
         event.preventDefault();
-        setActiveIndex((index) =>
-          index <= 0 ? visibleResults.length - 1 : index - 1,
-        );
+        setActiveIndex((index) => (index <= 0 ? visibleResults.length - 1 : index - 1));
         break;
       case "Home":
         event.preventDefault();
@@ -154,7 +157,7 @@ export function EventSearchCombobox() {
       case "Enter":
         if (activeIndex >= 0 && activeIndex < visibleResults.length) {
           event.preventDefault();
-          selectEvent(visibleResults[activeIndex]);
+          go(visibleResults[activeIndex]);
         }
         break;
       default:
@@ -165,93 +168,99 @@ export function EventSearchCombobox() {
   return (
     <div
       ref={rootRef}
-      className="relative"
+      className="search"
+      role="search"
+      aria-label="Ir a un evento"
       onBlur={(event) => {
-        // Cerrar al tabular fuera: si el nuevo foco no está dentro del root.
-        if (!event.currentTarget.contains(event.relatedTarget as Node)) {
-          setOpen(false);
-        }
+        // Only a real move of the focus (Tab) closes it here. Safari gives
+        // relatedTarget = null on a tap: that is NOT «focus left» (i10).
+        const next = event.relatedTarget as Node | null;
+        if (next && !event.currentTarget.contains(next)) setOpen(false);
       }}
     >
-      <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-      <Input
-        id={inputId}
-        value={query}
-        onChange={(event) => {
-          const nextValue = event.target.value;
-          setQuery(nextValue);
-          // Campo vacío: se limpia el estado del listbox aquí, en el handler,
-          // en lugar de reaccionar con un efecto.
-          if (!nextValue.trim()) {
-            setResults([]);
-            setOpen(false);
-            setLoading(false);
+      <label className="sr" htmlFor={inputId}>
+        Ir a un evento
+      </label>
+      <div className="search__box">
+        <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="m20 20-4.2-4.2" />
+        </svg>
+        <input
+          ref={inputRef}
+          id={inputId}
+          type="search"
+          autoComplete="off"
+          spellCheck={false}
+          enterKeyHint="go"
+          value={query}
+          onChange={(event) => {
+            const nextValue = event.target.value;
+            setQuery(nextValue);
             setActiveIndex(-1);
-          }
-        }}
-        onFocus={() => {
-          if (visibleResults.length) {
-            setOpen(true);
-          }
-        }}
-        onKeyDown={handleKeyDown}
-        role="combobox"
-        aria-expanded={listboxVisible}
-        aria-controls={listboxId}
-        aria-activedescendant={activeIndex >= 0 ? optionId(activeIndex) : undefined}
-        aria-autocomplete="list"
-        aria-haspopup="listbox"
-        aria-label="Buscar evento por nombre"
-        placeholder="Ir a un evento..."
-        className="h-10 border-border bg-card pl-9 text-foreground placeholder:text-muted-foreground"
-      />
-      {listboxVisible ? (
-        <div className="absolute z-30 mt-2 w-full overflow-hidden rounded-lg border border-border bg-popover py-2 shadow-xl">
-          <div
-            id={listboxId}
-            role="listbox"
-            aria-label="Resultados de búsqueda de eventos"
-            className="max-h-80 overflow-y-auto px-2"
-          >
-            {loading ? (
-              <div className="px-3 py-4 text-sm text-muted-foreground">
-                Buscando eventos…
-              </div>
-            ) : null}
-            {visibleResults.map((event, index) => {
-              const isActive = index === activeIndex;
-              return (
-                <button
-                  key={event.id}
-                  id={optionId(index)}
-                  role="option"
-                  aria-selected={isActive}
-                  type="button"
-                  className={`flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left transition-colors hover:bg-muted ${
-                    isActive ? "bg-muted" : ""
-                  }`}
-                  onMouseMove={() => setActiveIndex(index)}
-                  onClick={() => selectEvent(event)}
-                >
-                  <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
-                  <div className="min-w-0">
-                    <p className="truncate font-display text-sm font-bold uppercase tracking-tight text-foreground">{event.name}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {formatDate(event.eventDate)}
-                      {event.location ? ` · ${event.location}` : ""}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-            {showEmpty ? (
-              <div className="px-3 py-4 text-sm text-muted-foreground">
-                No se encontraron eventos
-              </div>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
+            if (!nextValue.trim()) {
+              setResults([]);
+              setOpen(false);
+              setLoading(false);
+            }
+          }}
+          onFocus={() => {
+            if (visibleResults.length) setOpen(true);
+          }}
+          onKeyDown={handleKeyDown}
+          role="combobox"
+          aria-expanded={listboxVisible}
+          aria-controls={listboxId}
+          aria-activedescendant={listboxVisible && activeIndex >= 0 ? optionId(activeIndex) : undefined}
+          aria-autocomplete="list"
+          aria-label="Buscar evento por nombre"
+          placeholder="Ir a un evento: nombre, número o sede…"
+        />
+        <kbd aria-hidden="true">/</kbd>
+      </div>
+      <ul
+        className="sugg"
+        id={listboxId}
+        role="listbox"
+        aria-label="Resultados de búsqueda de eventos"
+        hidden={!listboxVisible}
+        // The input keeps its focus while a suggestion is pressed (i10).
+        onMouseDown={(event) => event.preventDefault()}
+      >
+        {loading && visibleResults.length === 0 ? (
+          <li className="sugg__empty" role="option" aria-selected={false} aria-disabled="true">
+            Buscando eventos…
+          </li>
+        ) : null}
+        {visibleResults.map((event, index) => (
+          <li key={event.id} role="none">
+            <a
+              id={optionId(index)}
+              role="option"
+              aria-selected={index === activeIndex}
+              href={`/eventos/${event.id}`}
+              tabIndex={-1}
+              onMouseMove={() => setActiveIndex(index)}
+              onClick={(click) => {
+                if (click.metaKey || click.ctrlKey || click.shiftKey || click.button !== 0) return;
+                click.preventDefault();
+                go(event);
+              }}
+            >
+              <b>{event.name}</b>
+              <span>
+                {formatDate(event.eventDate)}
+                {event.location ? ` · ${event.location}` : ""}
+              </span>
+            </a>
+          </li>
+        ))}
+        {showEmpty ? (
+          <li className="sugg__empty" role="option" aria-selected={false} aria-disabled="true">
+            Ningún evento con «{trimmedQuery}». Prueba con el apellido de un luchador o el número (335).
+          </li>
+        ) : null}
+      </ul>
     </div>
   );
 }

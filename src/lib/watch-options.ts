@@ -1,12 +1,18 @@
-// Dónde ver UFC en España (S2-F). Config ESTÁTICA es-ES: en España los
-// derechos 2026 no varían por evento (HBO Max emite todas las veladas con el
-// Complemento Deportes; Eurosport 2 una selección en TV de pago; UFC Fight
-// Pass los early prelims + biblioteca; el canal oficial de YouTube emite en
-// abierto los early prelims de algunos eventos y los resúmenes), así que no
-// hace falta dato por evento en BD — la única regla por evento es mostrar la
-// opción de early prelims solo cuando el evento los tiene programados.
-// Investigado el 11-jul-2026 (Eurosport, La Jaula MMA, MMA Magazine, HBO Max).
-// Solo fuentes oficiales/legales.
+// Dónde ver UFC en España (S2-F). Config ESTÁTICA es-ES, investigada el
+// 11-jul-2026 (Eurosport, La Jaula MMA, MMA Magazine, HBO Max) y no comprobada
+// desde entonces. Solo fuentes oficiales/legales.
+//
+// i9 (29-nov-2026): NO sabemos qué canal emite cada velada (la base no lo
+// tiene: su `broadcast` lo adivina el scraper). Hasta esa fecha esto prometía
+// «Todas las veladas de UFC en directo» en HBO Max y los «Early prelims en
+// directo» en Fight Pass. Ahora cada opción dice lo que esa plataforma ha
+// ofrecido, en español, y WATCH_OPTIONS_NOTE avisa de que hay que comprobarlo.
+// La única regla por evento: nombrar las preliminares tempranas solo cuando el
+// evento las tiene programadas.
+
+/** The note under the options: what we know, and from when. */
+export const WATCH_OPTIONS_NOTE =
+  "Lo que cada plataforma ofrecía en julio de 2026: no sabemos cuál emite esta velada. Compruébalo en su web antes de pagar.";
 
 export type WatchOption = {
   label: string;
@@ -24,14 +30,14 @@ export function buildWatchOptions({
     {
       label: "YouTube de UFC",
       detail: hasEarlyPrelims
-        ? "Early prelims en abierto (según el evento) y resúmenes oficiales."
-        : "Resúmenes y mejores momentos oficiales tras el evento.",
+        ? "Resúmenes oficiales y, en algunas veladas, las preliminares tempranas en abierto."
+        : "Resúmenes y mejores momentos oficiales tras la velada.",
       url: "https://www.youtube.com/@UFC",
       kind: "free",
     },
     {
       label: "HBO Max",
-      detail: "Todas las veladas de UFC en directo con el Complemento Deportes; también bajo demanda al terminar.",
+      detail: "Ha emitido las veladas de la UFC con el Complemento Deportes; también bajo demanda al terminar.",
       url: "https://www.hbomax.com/es/es/sports/ufc",
       kind: "paid",
     },
@@ -43,7 +49,7 @@ export function buildWatchOptions({
     },
     {
       label: "UFC Fight Pass",
-      detail: "Early prelims en directo y la biblioteca completa de combates de UFC.",
+      detail: "La biblioteca de combates de la UFC y, en algunas veladas, las preliminares tempranas.",
       url: "https://ufcfightpass.com/",
       kind: "paid",
     },

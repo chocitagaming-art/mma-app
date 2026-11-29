@@ -1766,16 +1766,22 @@ for (const motor of ["chromium", "webkit"] as const) {
       }) => {
         const { pagina } = await abrir({ width: 1440, height: 900, dpr: 1 });
         const margenes = () =>
-          pagina.evaluate(() => [...document.querySelectorAll("main .group")].map((el) => getComputedStyle(el).marginTop));
+          pagina.evaluate(() =>
+            [...document.querySelectorAll("main [data-event-row], main .month")].map((el) => getComputedStyle(el).marginTop),
+          );
+        // s22, tanda 4 (29-nov): /eventos is rows and month headings now, not
+        // the cards with Tailwind's `group`; the leak it watches is the same.
         await pagina.goto("/eventos");
-        await expect.poll(() => pagina.locator("main .group").count()).toBeGreaterThanOrEqual(2);
+        await expect.poll(() => pagina.locator("main [data-event-row]").count()).toBeGreaterThanOrEqual(2);
         const directa = await margenes();
         await pagina.goto("/clasificacion");
         await esperarListas(pagina, "[chromium 1440 fuga de CSS]");
         await pagina.evaluate(() => ((window as unknown as { __sinRecargar: boolean }).__sinRecargar = true));
         await pagina.locator('header a[href="/eventos"]:visible').first().click();
         await pagina.waitForURL(/\/eventos$/);
-        await expect.poll(() => pagina.locator("main .group").count()).toBe(directa.length);
+        await expect
+          .poll(() => pagina.locator("main [data-event-row], main .month").count())
+          .toBe(directa.length);
         expect(
           await pagina.evaluate(() => (window as unknown as { __sinRecargar?: boolean }).__sinRecargar === true),
           "la navegación fue en el cliente (sin recargar)",

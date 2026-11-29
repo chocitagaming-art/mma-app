@@ -31,7 +31,8 @@ function formatTime(date: Date, mounted: boolean, withZone: boolean): string {
 }
 
 // Línea de horarios bajo el hero del evento:
-// "Early Prelims 00:00 · Prelims 02:00 · Estelar 04:00 CEST".
+// "Preliminares tempranas 00:00 · Preliminares 02:00 · Estelar 04:00 CEST"
+// (in Spanish since 29-nov, s12: it said «Early Prelims» and «Prelims»).
 // Solo se pinta si existe algún tramo previo (early/prelims): con únicamente
 // start_time la línea duplicaría el EventStartTime de la cabecera.
 export function EventScheduleLine({
@@ -46,8 +47,8 @@ export function EventScheduleLine({
   const mounted = useMounted();
 
   const segments = [
-    { label: "Early Prelims", date: parseEventTimestamp(earlyPrelimsTime) },
-    { label: "Prelims", date: parseEventTimestamp(prelimsTime) },
+    { label: "Preliminares tempranas", date: parseEventTimestamp(earlyPrelimsTime) },
+    { label: "Preliminares", date: parseEventTimestamp(prelimsTime) },
     { label: "Estelar", date: parseEventTimestamp(startTime) },
   ].filter(
     (segment): segment is { label: string; date: Date } => segment.date != null,

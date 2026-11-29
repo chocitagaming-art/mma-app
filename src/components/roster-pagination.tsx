@@ -16,6 +16,8 @@ type RosterPaginationProps = {
   page: number;
   totalPages: number;
   createHref: (page: number) => string;
+  /** The nav's accessible name (/eventos reuses it for «Pasados»). */
+  label?: string;
 };
 
 /** The pages to show: 1, 2, 3, the neighbours of the current one and the last. */
@@ -63,7 +65,12 @@ function LeftIcon() {
   );
 }
 
-export function RosterPagination({ page, totalPages, createHref }: RosterPaginationProps) {
+export function RosterPagination({
+  page,
+  totalPages,
+  createHref,
+  label: navLabel = "Páginas de la plantilla",
+}: RosterPaginationProps) {
   if (totalPages <= 1) return null;
   const items = paginationItems(page, totalPages);
 
@@ -91,7 +98,7 @@ export function RosterPagination({ page, totalPages, createHref }: RosterPaginat
   };
 
   return (
-    <nav className="pag" aria-label="Páginas de la plantilla">
+    <nav className="pag" aria-label={navLabel}>
       {side(page - 1, "Anterior", page <= 1, "Ir a la página anterior", true)}
       {items.map(({ page: value, mid, gap }) => (
         <Fragment key={value}>

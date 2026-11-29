@@ -631,12 +631,23 @@ test("el esqueleto de la ficha cae donde cae la página: póster, primera fila y
     // esqueleto dibuja siempre el póster y las filas, y una velada sin póster
     // (1 de las 9 próximas el 29-oct) o «por confirmar» no tiene con qué
     // compararse. Cuál es la primera cambia cada semana: se elige, no se exige.
-    const tarjeta = page
-      .locator("div.group")
+    // s22, tanda 4 (29-nov): /eventos is a list of rows ([data-event-row], the
+    // whole row is the link .ev__go) with the poster's thumbnail, and the card
+    // of the week above them ([data-week], its poster in .wk__poster). Until
+    // then a grid of cards (div.group). The row first; with none, the week's.
+    const fila = page
+      .locator("[data-event-row]")
       .filter({ has: page.locator('img[alt^="Póster de"]') })
       .filter({ hasNotText: "Cartelera por confirmar" })
-      .locator('a[href^="/eventos/"]')
+      .locator("a.ev__go")
       .first();
+    const semana = page
+      .locator("[data-week]")
+      .filter({ has: page.locator(".wk__poster") })
+      .filter({ hasNotText: "Cartelera por confirmar" })
+      .locator(".wk__name a")
+      .first();
+    const tarjeta = (await fila.count()) > 0 ? fila : semana;
     test.skip(
       (await tarjeta.count()) === 0,
       "ninguna velada de «Próximos» tiene póster y cartelera: el esqueleto no tiene con qué compararse",

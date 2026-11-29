@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, Clapperboard, MapPin, Ticket, Tv } from "lucide-react";
+import { CalendarDays, Clapperboard, MapPin, Ticket } from "lucide-react";
 
 import { BackLink } from "@/components/back-link";
 import { EventBoutRow } from "@/components/event-bout-row";
@@ -23,6 +23,7 @@ import { getLiveFightStats } from "@/lib/queries/live";
 import { parseId } from "@/lib/route-params";
 import { buildEventJsonLd, serializeJsonLd } from "@/lib/structured-data";
 import { getLivePick, needsLiveDetection, resolveEventVideo } from "@/lib/ufc-tv";
+import { fightsLabel } from "@/lib/eventos-lista";
 import { cn } from "@/lib/utils";
 
 type EventDetailPageProps = {
@@ -238,20 +239,12 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
               </span>
             ) : null}
             {event.bouts.length > 0 ? (
-              <span className="tabular">{event.bouts.length} peleas</span>
+              <span className="tabular">{fightsLabel(event.bouts.length)}</span>
             ) : null}
-            {/* El broadcast NO viene de ufc.com: lo deduce el scraper de mma-ingesta
-                por heurística (numerado → PPV, resto → ESPN+ / Fight Pass). Lo
-                etiquetamos como ESTIMACIÓN para no presentarlo como dato oficial. */}
-            {event.broadcast ? (
-              <span className="flex items-center gap-1.5">
-                <Tv className="size-3.5" />
-                <span>Emisión: {event.broadcast}</span>
-                <span className="rounded-sm border border-border bg-muted px-1.5 py-0.5 text-[0.625rem] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-                  estimada
-                </span>
-              </span>
-            ) : null}
+            {/* No broadcast channel (i9, 29-nov): it does NOT come from ufc.com,
+                the mma-ingesta scraper guesses it from the name (numbered → PPV,
+                the rest → ESPN+ / Fight Pass), and that is not where a Spanish
+                viewer watches the card. Even labelled «estimada» it read as data. */}
           </div>
 
           {/* FE5b: línea de horarios por tramo (hora local del visitante).

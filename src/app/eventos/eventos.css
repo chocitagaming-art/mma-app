@@ -1,0 +1,673 @@
+/* /eventos in the Retransmisión design (s22, tanda 4, final/eventos.html).
+
+   1. The list header over the cage (.lh.evh, ListHeader): the Próximos /
+      Pasados links (.seg) and the search (.search, retransmision.css §9) in
+      .evh__ctl; then, in «Próximos», the card of the week (.wk) in the SAME
+      band, separated by a rule.
+   2. The schedule (.month + ol.evl > li.ev) and the past view (.past-h with
+      the year, the rows, the pages .pag).
+
+   🪤 Every rule hangs from the page root, .evts (page.tsx and loading.tsx
+   wrap their content in it): Next keeps a route's CSS loaded after a client
+   navigation, and generic names (.ev, .month, .seg, .year, .empty, .pag) would
+   reach other pages.
+
+   Values off the --sN scale are the mock-up's own (76 / 72 px columns of the
+   row, 48 px controls). Animations: none of their own; the hover of the poster
+   is a transform and stops with reduced motion. */
+
+@layer components {
+  /* ---------- 1. header: links and search ---------- */
+  .evts .seg {
+    display: inline-flex;
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  .evts .seg a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    min-height: 48px;
+    padding: 0 1.4em;
+    text-decoration: none;
+    color: var(--ink-2);
+    font: 700 1.02rem/1 var(--f-cond);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    transition:
+      color var(--d-fast),
+      background-color var(--d-fast);
+  }
+  .evts .seg a small {
+    font: 700 0.78rem/1 var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: 0;
+    color: var(--ink-3);
+  }
+  .evts .seg a:hover {
+    color: var(--ink);
+    background: var(--plate-2);
+  }
+  .evts .seg a[aria-current="page"] {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .evts .seg a[aria-current="page"] small {
+    color: var(--bg);
+    opacity: 0.75;
+  }
+  .evts .evh .lh__t {
+    margin-bottom: 0;
+  }
+  .evts .evh__ctl {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s4);
+    padding-top: var(--s5);
+    border-top: 1px solid var(--rule);
+  }
+  .evts .evh .search {
+    flex: 0 1 420px;
+  }
+  .evts .evh .search__box {
+    height: 48px;
+    background: var(--plate);
+  }
+  .evts .evh .search input {
+    font-size: 1rem;
+  }
+  /* iOS zooms into a field under 16 px: the box stays at 16 px (1rem) */
+
+  /* ---------- the card of the week, in the cage band ---------- */
+  .evts .wk {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: var(--s7);
+    align-items: center;
+    margin-top: var(--s7);
+    padding-top: var(--s7);
+    border-top: 1px solid var(--air-rule);
+  }
+  .evts .wk:not(:has(.wk__poster)) {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 760px;
+  }
+  .evts .wk__poster {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    background: #000;
+    box-shadow: 0 40px 80px -40px rgba(0, 0, 0, 0.95);
+  }
+  .evts .wk__poster img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+    transition: transform 900ms var(--ease-out);
+  }
+  .evts .wk__poster:hover img {
+    transform: scale(1.03);
+  }
+  .evts .wk__poster .plate {
+    position: absolute;
+    left: 0;
+    bottom: var(--s4);
+  }
+  .evts .wk .rotulo--major {
+    margin-bottom: var(--s4);
+  }
+  .evts .wk__name {
+    margin: 0;
+    font: 800 clamp(2.4rem, 4.4vw, 3.9rem) / 0.9 var(--f-display);
+    font-stretch: 66%;
+    text-transform: uppercase;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .evts .wk__name a {
+    text-decoration: none;
+    color: var(--air-ink);
+  }
+  .evts .wk__name a.wk__tbd {
+    color: var(--air-ink-2);
+  }
+  .evts .wk__name a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 0.1em;
+  }
+  .evts .wk__sub {
+    margin: var(--s2) 0 0;
+    font-size: 0.92rem;
+    color: var(--air-ink-2);
+  }
+  .evts .wk__cd {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--s4);
+    margin: var(--s5) 0 var(--s2);
+    padding-top: var(--s4);
+    border-top: 1px solid var(--air-rule);
+  }
+  .evts .wk__cd .num-xl {
+    line-height: 0.8;
+  }
+  .evts .wk__cd p {
+    margin: 0 0 0.3em;
+    font: 800 1.5rem/1 var(--f-display);
+    font-stretch: 72%;
+    text-transform: uppercase;
+  }
+  .evts .wk__cd p small {
+    display: block;
+    margin-top: 6px;
+    font: 400 0.9rem/1.35 var(--f-text);
+    text-transform: none;
+    color: var(--air-ink-2);
+  }
+  .evts .wk__bouts {
+    list-style: none;
+    margin: var(--s4) 0 0;
+    padding: 0;
+    border-top: 1px solid var(--air-rule);
+  }
+  .evts .wk__bouts li {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: var(--s3);
+    align-items: baseline;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--air-rule);
+  }
+  .evts .wk__bouts .lbl {
+    color: var(--air-ink-3);
+  }
+  .evts .wk__bouts b {
+    font: 800 1.2rem/1.1 var(--f-display);
+    font-stretch: 78%;
+    text-transform: uppercase;
+  }
+  .evts .wk__bouts b small {
+    font: 600 0.82rem var(--f-text);
+    text-transform: none;
+    color: var(--air-ink-3);
+  }
+  /* gold only for a belt (DESIGN.md rule): the champion's word */
+  .evts .wk__bouts b small.wk__champ {
+    color: var(--gold);
+  }
+  .evts .wk .pred {
+    margin-top: var(--s4);
+  }
+  .evts .wk .pred__h .lbl {
+    color: var(--air-ink-2);
+  }
+  .evts .wk__acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s4) var(--s5);
+    margin-top: var(--s5);
+  }
+
+  /* ---------- 2. the schedule: one row per event, grouped by month ---------- */
+  .evts .band > .wrap > .rotulo {
+    margin-bottom: var(--s6);
+  }
+  .evts .month {
+    display: flex;
+    align-items: baseline;
+    gap: var(--s3);
+    margin: 0 0 var(--s3);
+    font: 800 1.5rem/1 var(--f-display);
+    font-stretch: 72%;
+    text-transform: uppercase;
+  }
+  .evts .month small {
+    font: 600 0.82rem/1 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: 0.05em;
+    color: var(--ink-3);
+  }
+  .evts div + div > .month {
+    margin-top: var(--s7);
+  }
+  .evts .evl {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 2px solid var(--ink);
+  }
+  .evts .ev {
+    position: relative;
+    display: grid;
+    grid-template-columns: 76px 72px minmax(0, 1fr) 170px 150px;
+    gap: var(--s5);
+    align-items: center;
+    padding: var(--s4) var(--s3);
+    border-bottom: 1px solid var(--rule);
+    transition: background-color var(--d-fast);
+  }
+  .evts .ev:hover {
+    background: var(--plate-2);
+  }
+  .evts .ev__go {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+  .evts .ev__go:focus-visible {
+    outline-offset: -3px;
+  }
+  .evts .ev__d {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .evts .ev__d span {
+    white-space: nowrap;
+    font: 700 var(--t-xs)/1 var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  /* the badge where the poster would go; with a poster, its thumbnail */
+  .evts .ev__k {
+    display: grid;
+    place-items: center;
+    width: 72px;
+    height: 72px;
+    background: var(--plate);
+    box-shadow: inset 0 0 0 1px var(--rule);
+    text-align: center;
+    line-height: 1;
+  }
+  .evts .ev__k b {
+    display: block;
+    font: 800 1.5rem/1 var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: -0.02em;
+  }
+  .evts .ev__k small {
+    display: block;
+    margin-top: 4px;
+    font: 700 0.75rem/1 var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .evts .ev__k--ppv {
+    background: var(--ink);
+    color: var(--bg);
+    box-shadow: none;
+  }
+  .evts .ev__k--ppv small {
+    color: var(--bg);
+    opacity: 0.72;
+  }
+  /* the reserved square while the lazy thumbnail arrives: the badge's plate */
+  .evts img.ev__k--img {
+    display: block;
+    object-fit: cover;
+    object-position: center;
+    background: var(--plate-2);
+  }
+  .evts .ev__m {
+    min-width: 0;
+  }
+  .evts .ev__tier {
+    margin: 0 0 4px;
+    color: var(--ink-2);
+  }
+  .evts .ev__n {
+    margin: 0;
+    font: 800 1.55rem/1 var(--f-display);
+    font-stretch: 72%;
+    text-transform: uppercase;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .evts .ev:hover .ev__n {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.14em;
+  }
+  .evts .ev__n--tbd {
+    color: var(--ink-3);
+  }
+  .evts .ev__s {
+    margin: 5px 0 0;
+    font-size: 0.88rem;
+    line-height: 1.35;
+    color: var(--ink-2);
+  }
+  .evts .ev__c {
+    font: 700 0.98rem/1.15 var(--f-display);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .evts .ev__c--tbd {
+    color: var(--ink-3);
+    font-weight: 600;
+  }
+  .evts .ev__t {
+    position: relative;
+    z-index: 2;
+    justify-self: end;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    min-height: 44px;
+    padding: 0 0.2em;
+    text-decoration: none;
+    color: var(--ink);
+    font: 700 0.98rem/1 var(--f-cond);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .evts .ev__t--none {
+    min-height: 0;
+  }
+  .evts .ev__t .ico {
+    width: 0.95em;
+    height: 0.95em;
+    transition: transform 0.22s var(--ease-out);
+  }
+  .evts a.ev__t:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+  }
+  .evts a.ev__t:hover .ico {
+    transform: translateX(3px);
+  }
+  .evts .note {
+    margin: var(--s5) 0 0;
+    max-width: 80ch;
+    font-size: 0.84rem;
+    color: var(--ink-3);
+  }
+
+  /* ---------- past view: count, year, pages ---------- */
+  .evts .past-h {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s4);
+    margin-bottom: var(--s5);
+  }
+  .evts .past-h p {
+    margin: 0;
+    color: var(--ink-2);
+  }
+  .evts .past-h p b {
+    margin-right: 0.2em;
+    font: 800 1.5rem/1 var(--f-display);
+    font-stretch: 118%;
+    color: var(--ink);
+  }
+  .evts .year {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s3);
+  }
+  .evts .year label {
+    font: 700 0.95rem/1 var(--f-cond);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .evts .year select {
+    min-height: 48px;
+    padding: 0 2.4em 0 1em;
+    border: 0;
+    border-radius: 0;
+    cursor: pointer;
+    background-color: var(--plate);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--rule);
+    font: 700 1rem/1 var(--f-display);
+    font-stretch: 110%;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image:
+      linear-gradient(45deg, transparent 50%, currentColor 50%),
+      linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-position:
+      calc(100% - 18px) 50%,
+      calc(100% - 13px) 50%;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+  }
+  .evts .year select:hover {
+    box-shadow: inset 0 0 0 1px var(--ink-3);
+  }
+  .evts .empty {
+    padding: var(--s7) var(--s5);
+    border-top: 2px solid var(--ink);
+  }
+  .evts .empty .titular {
+    margin-bottom: 0;
+  }
+  .evts .pag {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--s2);
+    margin-top: var(--s6);
+  }
+  .evts .pag a,
+  .evts .pag > span {
+    display: inline-grid;
+    place-items: center;
+    min-width: 48px;
+    height: 48px;
+    padding: 0 0.8em;
+    text-decoration: none;
+    color: var(--ink-2);
+    font: 700 1rem/1 var(--f-display);
+    font-stretch: 110%;
+  }
+  .evts .pag a {
+    box-shadow: inset 0 0 0 1px var(--rule);
+    transition:
+      box-shadow var(--d-fast),
+      color var(--d-fast);
+  }
+  .evts .pag a:hover {
+    box-shadow: inset 0 0 0 1px var(--ink-2);
+    color: var(--ink);
+  }
+  .evts .pag a[aria-current="page"] {
+    background: var(--ink);
+    color: var(--bg);
+    box-shadow: none;
+  }
+  .evts .pag .pag__s {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    font: 700 1rem/1 var(--f-cond);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .evts .pag span.pag__s[aria-disabled="true"] {
+    box-shadow: inset 0 0 0 1px var(--rule);
+    opacity: 0.4;
+  }
+  .evts .pag .pag__gap {
+    min-width: 0;
+    padding: 0 0.2em;
+    color: var(--ink-3);
+  }
+  .evts .pag .pag__gap--narrow {
+    display: none;
+  }
+
+  /* ---------- loading.tsx ---------- */
+  .evts .evs {
+    display: grid;
+    gap: 0;
+    border-top: 2px solid var(--ink);
+  }
+  .evts .evs > div {
+    display: grid;
+    grid-template-columns: 76px 72px minmax(0, 1fr) 170px;
+    gap: var(--s5);
+    align-items: center;
+    padding: var(--s4) var(--s3);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 1100px) {
+    .evts .wk {
+      grid-template-columns: 1fr 1fr;
+      gap: var(--s6);
+    }
+    .evts .ev {
+      grid-template-columns: 64px 64px minmax(0, 1fr) 150px;
+      grid-template-areas: "d k m c" "d k m t";
+    }
+    .evts .ev__d {
+      grid-area: d;
+    }
+    .evts .ev__k {
+      grid-area: k;
+      width: 64px;
+      height: 64px;
+    }
+    .evts .ev__k small {
+      font-size: 0.62rem;
+      letter-spacing: 0.04em;
+    }
+    .evts .ev__m {
+      grid-area: m;
+    }
+    .evts .ev__c {
+      grid-area: c;
+      justify-self: end;
+      text-align: right;
+    }
+    .evts .ev__t {
+      grid-area: t;
+    }
+  }
+  @media (max-width: 900px) {
+    .evts .evh__ctl {
+      padding-top: var(--s4);
+    }
+    .evts .evh .search {
+      flex: 1 1 100%;
+      order: -1;
+      max-width: none;
+    }
+    .evts .evh .search kbd {
+      display: none;
+    }
+    .evts .seg {
+      display: flex;
+      width: 100%;
+    }
+    .evts .seg a {
+      flex: 1;
+      justify-content: center;
+    }
+    .evts .wk {
+      grid-template-columns: 1fr;
+      gap: var(--s5);
+      margin-top: var(--s6);
+      padding-top: var(--s6);
+    }
+    .evts .wk__poster {
+      order: 2;
+    }
+    .evts .wk__poster img {
+      aspect-ratio: 16 / 10;
+    }
+    .evts .wk__acts .btn {
+      flex: 1 1 200px;
+    }
+    /* the poster (or badge) stays on the phone, smaller, at the right (4.3) */
+    .evts .ev {
+      grid-template-columns: 56px minmax(0, 1fr) 56px;
+      grid-template-areas: "d m k" "d c k" "d t k";
+      gap: 6px var(--s4);
+      padding: var(--s4) 0;
+    }
+    .evts .ev__k {
+      width: 56px;
+      height: 56px;
+      align-self: start;
+    }
+    .evts .ev__k b {
+      font-size: 1.15rem;
+    }
+    .evts .ev__k small {
+      font-size: 0.62rem;
+    }
+    .evts .ev__c {
+      justify-self: start;
+      text-align: left;
+      font-size: 0.9rem;
+    }
+    .evts .ev__t {
+      justify-self: start;
+      margin-top: -6px;
+    }
+    .evts .ev__t--none {
+      display: none;
+    }
+    .evts .ev__n {
+      font-size: 1.35rem;
+    }
+    .evts .past-h {
+      align-items: flex-start;
+    }
+    .evts .year {
+      width: 100%;
+    }
+    .evts .year select {
+      flex: 1;
+    }
+    .evts .evs > div {
+      grid-template-columns: 56px minmax(0, 1fr) 56px;
+    }
+  }
+  @media (max-width: 640px) {
+    .evts .pag .pag__s span {
+      display: none;
+    }
+    .evts .pag .pag__mid {
+      display: none;
+    }
+    .evts .pag .pag__gap--narrow {
+      display: inline-grid;
+    }
+    .evts .pag {
+      gap: 6px;
+    }
+  }
+  @media (max-width: 420px) {
+    .evts .wk__bouts li {
+      grid-template-columns: 1fr;
+      gap: 4px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .evts .wk__poster img,
+    .evts .ev__t .ico {
+      transition: none;
+    }
+    .evts .wk__poster:hover img {
+      transform: none;
+    }
+  }
+}

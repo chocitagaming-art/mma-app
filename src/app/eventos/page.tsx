@@ -1,21 +1,33 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, MapPin, Tv, Ticket } from "lucide-react";
 
+import { ListHeader } from "@/components/broadcast/list-header";
+import { Rotulo } from "@/components/broadcast/rotulo";
+import { Titular } from "@/components/broadcast/titular";
 import { EventSearchCombobox } from "@/components/event-search-combobox";
+import { EventRow } from "@/components/eventos/event-row";
+import { WeekCard } from "@/components/eventos/week-card";
 import { EventosYearFilter } from "@/components/eventos-year-filter";
-import { PaginationControls } from "@/components/pagination-controls";
-import { SectionHeading } from "@/components/section-heading";
-import { Card, CardContent } from "@/components/ui/card";
-import { ETIQUETA_TIER } from "@/lib/event-tier";
-import { formatDate } from "@/lib/format";
-import {
-  getEventYears,
-  getPastEvents,
-  getUpcomingEvents,
-} from "@/lib/queries/events";
+import { RosterPagination } from "@/components/roster-pagination";
+import { civilDay, groupByMonth, monthName, pickFeatured, splitEventName, veladasLabel } from "@/lib/eventos-lista";
+import { formatCount } from "@/lib/format";
+import { getEventDetail, getEventYears, getPastEvents, getUpcomingEvents } from "@/lib/queries/events";
 import { parsePageParam } from "@/lib/route-params";
-import { cn } from "@/lib/utils";
+
+import "./eventos.css";
+
+// /eventos in the Retransmisión design (s22, tanda 4, final/eventos.html):
+//   1. ONE cage band (.lh, ListHeader) with the h1 «Eventos», the headline from
+//      the data («9 veladas anunciadas hasta febrero» / «795 veladas
+//      celebradas»), the Próximos / Pasados links with their number (.seg, real
+//      links, ?view=pasados) and «Ir a un evento» (the search, i10). In
+//      «Próximos» the card of the week goes INSIDE the same band (WeekCard).
+//   2. Próximos: the other cards by month (EventRow). Pasados: the count, the
+//      year (?anio=), the rows and the pages, which keep the year.
+// No broadcast channel anywhere (i9): the base's guess is not data.
+//
+// 🪤 Every rule of eventos.css hangs from .evts: a route's CSS stays loaded
+// after a client navigation, and .ev, .month, .seg, .year… would reach others.
 
 export const metadata: Metadata = {
   title: "Eventos",
@@ -27,15 +39,11 @@ function getSingleValue(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
-// ?anio=2024 (FE7): solo un año de 4 cifras es un filtro válido; cualquier otra
-// cosa (texto, vacío, años imposibles) cae al listado completo sin filtrar.
+// ?anio=2024 (FE7): only a 4-digit year filters; anything else (text, empty)
+// falls back to the whole list.
 function parseYearParam(value: string | string[] | undefined): number | undefined {
   const raw = getSingleValue(value)?.trim();
-
-  if (!raw || !/^\d{4}$/.test(raw)) {
-    return undefined;
-  }
-
+  if (!raw || !/^\d{4}$/.test(raw)) return undefined;
   return Number(raw);
 }
 
@@ -43,243 +51,209 @@ type EventosPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-const TABS = [
-  { key: "proximos", label: "Próximos", href: "/eventos" },
-  { key: "pasados", label: "Pasados", href: "/eventos?view=pasados" },
-] as const;
+const MADRID_TODAY = new Intl.DateTimeFormat("es-ES", {
+  timeZone: "Europe/Madrid",
+  weekday: "long",
+  day: "numeric",
+  month: "short",
+});
+
+/** «viernes 27 nov» (Intl puts a comma after the weekday). */
+function madridToday(now: Date): string {
+  const parts: Record<string, string> = {};
+  for (const part of MADRID_TODAY.formatToParts(now)) parts[part.type] = part.value;
+  return `${parts.weekday} ${parts.day} ${parts.month.replace(/\.$/, "")}`;
+}
 
 export default async function EventosPage({ searchParams }: EventosPageProps) {
   const params = await searchParams;
-  // Default to upcoming events; past events require an explicit ?view=pasados.
+  // Upcoming by default; past events need an explicit ?view=pasados.
   const view = getSingleValue(params.view) === "pasados" ? "pasados" : "proximos";
   const page = parsePageParam(params.page);
   const year = parseYearParam(params.anio);
+  const now = new Date();
 
-  // Vista "Pasados": listado (filtrado por año si lo hay) + años disponibles
-  // para el select, en paralelo (son queries independientes).
-  const [result, years] =
-    view === "pasados"
-      ? await Promise.all([getPastEvents(page, year), getEventYears()])
-      : [null, null];
-  const upcoming = view === "proximos" ? await getUpcomingEvents() : null;
+  // Both views say both numbers (the links carry them), so both lists are
+  // asked for; each is cached on its own (10 min upcoming, 1 h past).
+  const [upcoming, past, latestPast, years] = await Promise.all([
+    getUpcomingEvents(),
+    view === "pasados" ? getPastEvents(page, year) : getPastEvents(1),
+    view === "pasados" && (year != null || page > 1) ? getPastEvents(1) : null,
+    view === "pasados" ? getEventYears() : Promise.resolve([] as number[]),
+  ]);
+  const pastTotal = (latestPast ?? past).total;
+  const { featured, rest } = pickFeatured(upcoming);
+  const detail = view === "proximos" && featured ? await getEventDetail(featured.id) : null;
+
+  const tabs = (
+    <nav className="seg" aria-label="Qué eventos ver">
+      <Link aria-current={view === "proximos" ? "page" : undefined} href="/eventos">
+        Próximos <small>{upcoming.length}</small>
+      </Link>
+      <Link aria-current={view === "pasados" ? "page" : undefined} href="/eventos?view=pasados">
+        Pasados <small>{formatCount(pastTotal)}</small>
+      </Link>
+    </nav>
+  );
+
+  const lastUpcoming = civilDay(upcoming.at(-1)?.eventDate ?? null);
+  const latest = (latestPast ?? past).events[0] ?? null;
+  const latestDay = latest ? civilDay(latest.eventDate) : null;
+
+  const headline =
+    view === "pasados" ? (
+      <>
+        <b>{formatCount(pastTotal)}</b> {veladasLabel(pastTotal)} celebradas
+      </>
+    ) : upcoming.length ? (
+      <>
+        <b>{upcoming.length}</b> {veladasLabel(upcoming.length)} {upcoming.length === 1 ? "anunciada" : "anunciadas"}
+        {lastUpcoming ? ` hasta ${monthName(lastUpcoming.monthIndex).toLowerCase()}` : null}
+      </>
+    ) : (
+      <>Ninguna velada anunciada todavía</>
+    );
+
+  const lede =
+    view === "pasados" ? (
+      <>
+        Con la cartelera, el resultado y el método de cada pelea.
+        {latest ? (
+          <>
+            {" "}
+            La última, <strong>{splitEventName(latest.name).headline}</strong>
+            {latestDay ? ` (${latestDay.day} ${latestDay.month})` : ""}.
+          </>
+        ) : null}
+      </>
+    ) : (
+      <>
+        Y <strong>{formatCount(pastTotal)}</strong> ya celebradas, con sus resultados.
+        {featured ? " La próxima va primero; toca cualquier fila para ver la cartelera." : null}
+      </>
+    );
+
+  const pastHref = (target: number) => {
+    // Keeps the year while paging (FE7).
+    const query = new URLSearchParams({ view: "pasados" });
+    if (year != null) query.set("anio", String(year));
+    if (target > 1) query.set("page", String(target));
+    return `/eventos?${query.toString()}`;
+  };
+
+  const groups = groupByMonth(rest);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-      <SectionHeading
-        eyebrow="Cartelera UFC"
+    <div className="evts">
+      <ListHeader
         title="Eventos"
-        description="Próximos eventos y resultados de los eventos ya celebrados."
-      />
-
-      <div className="mt-6 flex flex-wrap items-end gap-1 border-b border-border">
-        {TABS.map((tab) => {
-          const active = view === tab.key;
-          return (
-            <Link
-              key={tab.key}
-              href={tab.href}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "border-b-2 px-4 py-2.5 font-display text-sm font-semibold uppercase tracking-wide transition-colors",
-                active
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {tab.label}
-            </Link>
-          );
-        })}
-        {/* Salto a evento (FE7): buscar cualquier evento por nombre y navegar
-            directo a su cartelera, sin paginar entre 700 eventos pasados. */}
-        <div className="ml-auto w-full pb-2 sm:w-72">
-          <EventSearchCombobox />
-        </div>
-      </div>
+        className="evh"
+        meta={
+          <>
+            Calendario y resultados de la UFC · <b>hoy, {madridToday(now)}</b>
+          </>
+        }
+        headline={headline}
+        lede={lede}
+        controls={
+          <div className="evh__ctl">
+            {tabs}
+            <EventSearchCombobox />
+          </div>
+        }
+      >
+        {view === "proximos" && featured ? <WeekCard event={featured} detail={detail} now={now} /> : null}
+      </ListHeader>
 
       {view === "proximos" ? (
-        upcoming && upcoming.length > 0 ? (
-          <div className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {upcoming.map((event, i) => (
-              <div
-                key={event.id}
-                style={{ animationDelay: `${Math.min(i, 10) * 45}ms` }}
-                className="animate-rise group relative flex flex-col overflow-hidden rounded-lg border border-border bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-lg hover:shadow-foreground/5"
-              >
-                {event.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={event.imageUrl}
-                    alt={`Póster de ${event.name}`}
-                    loading="lazy"
-                    className="aspect-[16/9] w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex aspect-[16/9] w-full items-center justify-center bg-muted">
-                    <CalendarDays className="size-8 text-muted-foreground" />
-                  </div>
-                )}
-
-                <div className="flex flex-1 flex-col gap-3 p-5">
-                  <div className="space-y-1">
-                    {/* El rótulo del formato secundario. Estos eventos SIGUEN
-                        saliendo en la lista —sacarlos sería dejarlos
-                        inaccesibles—, pero rotulados: un torneo de cantera de
-                        dos combates no debe parecer la velada de la semana. */}
-                    {ETIQUETA_TIER[event.tier] ? (
-                      <p className="font-mono text-[0.65rem] uppercase tracking-widest text-muted-foreground">
-                        {ETIQUETA_TIER[event.tier]}
-                      </p>
-                    ) : null}
-                    <Link
-                      href={`/eventos/${event.id}`}
-                      className="font-display text-lg font-bold uppercase leading-tight tracking-tight text-foreground transition-colors after:absolute after:inset-0 group-hover:text-primary"
-                    >
-                      {event.name}
-                    </Link>
-                    {event.headliner ? (
-                      <p className="font-display text-xs font-bold uppercase tracking-tight text-muted-foreground">
-                        {event.headliner}
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <div className="mt-auto space-y-1 font-mono text-xs text-muted-foreground">
-                    <p className="flex items-center gap-1.5">
-                      <CalendarDays className="size-3.5 shrink-0" />
-                      {formatDate(event.eventDate)}
-                    </p>
-                    {event.location ? (
-                      <p className="flex items-center gap-1.5">
-                        <MapPin className="size-3.5 shrink-0" />
-                        <span className="truncate">{event.location}</span>
-                      </p>
-                    ) : null}
-                    {event.broadcast ? (
-                      <p className="flex items-center gap-1.5">
-                        <Tv className="size-3.5 shrink-0" />
-                        <span className="truncate">{event.broadcast}</span>
-                      </p>
-                    ) : null}
-                    <p className="tabular">
-                      {event.fightCount === 0
-                        ? "Cartelera por confirmar"
-                        : `${event.fightCount} peleas`}
-                    </p>
-                  </div>
-
-                  {event.ticketUrl ? (
-                    <a
-                      href={event.ticketUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="relative z-10 inline-flex w-fit items-center gap-1 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-primary transition-colors hover:text-foreground"
-                    >
-                      <Ticket className="size-3.5" />
-                      Entradas →
-                    </a>
-                  ) : null}
-                </div>
+        <section className="band" aria-labelledby="pr-t">
+          <div className="wrap">
+            {upcoming.length === 0 ? (
+              <div className="empty">
+                <h2 className="sr" id="pr-t">
+                  Próximos eventos
+                </h2>
+                <Titular secondary lede="Aún no hay próximos eventos en la cartelera. Mientras tanto, mira los resultados en «Pasados».">
+                  Próximos eventos en camino
+                </Titular>
               </div>
-            ))}
-          </div>
-        ) : (
-          <Card className="mt-8 border-dashed border-border bg-card">
-            <CardContent className="flex flex-col items-center gap-3 px-6 py-16 text-center">
-              <p className="font-display text-2xl font-bold uppercase tracking-tight text-foreground">
-                Próximos eventos en camino
-              </p>
-              <p className="max-w-md text-sm leading-6 text-muted-foreground">
-                Aún no hay próximos eventos en la cartelera. Mientras tanto, explora los
-                resultados en la pestaña “Pasados”.
-              </p>
-            </CardContent>
-          </Card>
-        )
-      ) : result ? (
-        <>
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">
-              {/* Con filtro el encabezado dice el año ("Eventos de 2024"). */}
-              {year != null ? (
-                <span className="mr-2 font-display text-sm font-bold uppercase tracking-wide text-foreground">
-                  Eventos de {year} ·
-                </span>
-              ) : null}
-              <span className="tabular font-semibold text-foreground">
-                {result.total.toLocaleString("es")}
-              </span>{" "}
-              eventos celebrados
-            </p>
-            <EventosYearFilter years={years ?? []} current={year ?? null} />
-          </div>
-
-          {result.events.length > 0 ? (
-            <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {result.events.map((event, i) => (
-                <Link
-                  key={event.id}
-                  href={`/eventos/${event.id}`}
-                  style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }}
-                  className="animate-rise group flex flex-col overflow-hidden rounded-lg border border-border bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-lg hover:shadow-foreground/5"
-                >
-                  {event.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={event.imageUrl}
-                      alt={`Póster de ${event.name}`}
-                      loading="lazy"
-                      className="aspect-[16/9] w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex aspect-[16/9] w-full items-center justify-center bg-muted">
-                      <CalendarDays className="size-8 text-muted-foreground" />
-                    </div>
-                  )}
-                  <div className="flex flex-1 flex-col gap-3 p-5">
-                    <p className="font-display text-lg font-bold uppercase leading-tight tracking-tight text-foreground transition-colors group-hover:text-primary">
-                      {event.name}
-                    </p>
-                    <div className="mt-auto space-y-1 font-mono text-xs text-muted-foreground">
-                      <p className="flex items-center gap-1.5">
-                        <CalendarDays className="size-3.5 shrink-0" />
-                        {formatDate(event.eventDate)}
-                      </p>
-                      {event.location ? (
-                        <p className="flex items-center gap-1.5">
-                          <MapPin className="size-3.5 shrink-0" />
-                          <span className="truncate">{event.location}</span>
-                        </p>
-                      ) : null}
-                      <p className="tabular">{event.fightCount} peleas</p>
-                    </div>
+            ) : (
+              <>
+                <Rotulo
+                  title={featured ? "Después" : "Próximas veladas"}
+                  id="pr-t"
+                  meta={
+                    rest.length ? (
+                      <>
+                        {featured ? `${rest.length} ${veladasLabel(rest.length)} más` : `${rest.length} ${veladasLabel(rest.length)}`}
+                      </>
+                    ) : (
+                      "No hay más veladas anunciadas por ahora"
+                    )
+                  }
+                />
+                {groups.map((group) => (
+                  <div key={group.key}>
+                    <h3 className="month">
+                      {group.month} {group.year ? <small>{group.year}</small> : null}
+                    </h3>
+                    <ol className="evl">
+                      {group.events.map((event) => (
+                        <EventRow key={event.id} event={event} />
+                      ))}
+                    </ol>
                   </div>
-                </Link>
-              ))}
+                ))}
+                <p className="note">
+                  Las fechas son las de la sede. Una velada en Las Vegas o Toronto empieza de madrugada en España: la
+                  hora exacta está en la ficha de cada evento.
+                </p>
+              </>
+            )}
+          </div>
+        </section>
+      ) : (
+        <section className="band" aria-labelledby="pa-t">
+          <div className="wrap">
+            <h2 className="sr" id="pa-t">
+              Eventos pasados
+            </h2>
+            <div className="past-h">
+              <p>
+                {year != null ? (
+                  <>
+                    Eventos de <b>{year}</b> · {formatCount(past.total)} celebrados
+                  </>
+                ) : (
+                  <>
+                    <b>{formatCount(past.total)}</b> eventos celebrados
+                  </>
+                )}
+              </p>
+              <EventosYearFilter years={years} current={year ?? null} />
             </div>
-          ) : (
-            <p className="mt-8 text-sm text-muted-foreground">No hay eventos para mostrar.</p>
-          )}
-
-          <div className="mt-8">
-            <PaginationControls
-              page={result.page}
-              totalPages={result.totalPages}
-              createHref={(target) => {
-                // Conserva el filtro de año al paginar (FE7).
-                const query = new URLSearchParams({ view: "pasados" });
-                if (year != null) {
-                  query.set("anio", String(year));
-                }
-                if (target > 1) {
-                  query.set("page", String(target));
-                }
-                return `/eventos?${query.toString()}`;
-              }}
+            {past.events.length ? (
+              <ol className="evl">
+                {past.events.map((event) => (
+                  <EventRow key={event.id} event={event} past />
+                ))}
+              </ol>
+            ) : (
+              <div className="empty">
+                <Titular secondary lede="Prueba con otro año o vuelve a todos los años.">
+                  No hay eventos para mostrar
+                </Titular>
+              </div>
+            )}
+            <RosterPagination
+              page={past.page}
+              totalPages={past.totalPages}
+              createHref={pastHref}
+              label="Páginas de eventos pasados"
             />
           </div>
-        </>
-      ) : null}
+        </section>
+      )}
     </div>
   );
 }

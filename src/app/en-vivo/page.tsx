@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, MapPin, Tv } from "lucide-react";
+import { CalendarDays, MapPin } from "lucide-react";
 
 import { EventBoutRow } from "@/components/event-bout-row";
 import { EventStartTime } from "@/components/event-start-time";
@@ -319,12 +319,8 @@ export default async function LivePage() {
             {event.location}
           </span>
         ) : null}
-        {event.broadcast ? (
-          <span className="flex items-center gap-1.5">
-            <Tv className="size-3.5" />
-            Emisión: {event.broadcast}
-          </span>
-        ) : null}
+        {/* No broadcast channel (i9, 29-nov): the base's `broadcast` is the
+            scraper's guess from the name, not data. */}
       </div>
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-5">

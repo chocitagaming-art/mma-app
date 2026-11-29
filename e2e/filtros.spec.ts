@@ -162,19 +162,25 @@ test("elegir una nacionalidad en el desplegable filtra de verdad", async ({ page
 test("/eventos filtra por año", async ({ page }) => {
   await page.goto("/eventos?view=pasados&anio=2019");
 
-  // El trigger del año solo existe en la vista de pasados (eventos/page.tsx:204).
-  // `toContainText` por el chevron que base-ui mete como texto ("2019▼").
-  await expect(page.locator("#filter-anio")).toContainText("2019");
+  // The year filter only exists in «Pasados». Since s22, tanda 4 (29-nov) it is
+  // a NATIVE <select> (final/eventos.html): its value is the year. Until then a
+  // base-ui popup whose trigger read «2019▼» (toContainText).
+  await expect(page.locator("#filter-anio")).toHaveValue("2019");
   await expect(page.getByText(/Eventos de\s+2019/)).toBeVisible();
 
-  // Inside the page content only: since the remodel (s22, 28-nov) the header's
-  // strip links the next card («Próxima velada · Sáb 5 dic»), which is not 2019.
-  const tarjetas = page.locator('#main-content a[href^="/eventos/"]');
-  const textos = await tarjetas.allTextContents();
-  expect(textos.length, "sin tarjetas que comprobar").toBeGreaterThan(0);
-  for (const [i, texto] of textos.entries()) {
-    // La fecha se pinta como "21 dic 2019": el año está en el texto de la tarjeta.
-    expect(texto, `la tarjeta ${i} no es de 2019: ${texto.slice(0, 70)}`).toContain("2019");
+  // The rows of the list (s22, tanda 4: one row per event, [data-event-row];
+  // the link that covers it, .ev__go, has no text of its own: its name is an
+  // aria-label). Until 29-nov, the cards' links inside #main-content.
+  // Each row's date is a <time datetime="2019-12-21"> (it reads «Sáb 21 dic 19»):
+  // the year is in the attribute. Until 29-nov, «21 dic 2019» in the card's text.
+  const fechas = await page
+    .locator("#main-content [data-event-row] time.ev__d")
+    .evaluateAll((ts) => ts.map((t) => t.getAttribute("datetime") ?? ""));
+  const filas = await page.locator("#main-content [data-event-row]").count();
+  expect(filas, "sin filas que comprobar").toBeGreaterThan(0);
+  expect(fechas, "una fila sin fecha").toHaveLength(filas);
+  for (const [i, fecha] of fechas.entries()) {
+    expect(fecha, `la fila ${i} no es de 2019: ${fecha}`).toMatch(/^2019-/);
   }
 });
 

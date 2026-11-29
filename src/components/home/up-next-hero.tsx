@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CalendarDays, MapPin, Tv } from "lucide-react";
+import { ArrowRight, CalendarDays, MapPin } from "lucide-react";
 
 import { CountryFlag } from "@/components/country-flag";
 import { EventStartTime } from "@/components/event-start-time";
@@ -198,16 +198,7 @@ export function UpNextHero({ event }: { event: NextEventHero }) {
             {event.location}
           </span>
         ) : null}
-        {/* La emisión es una heurística del scraper, no dato oficial (ver /eventos/[id]). */}
-        {event.broadcast ? (
-          <span className="flex items-center gap-1.5">
-            <Tv className="size-3.5" />
-            {event.broadcast}
-            <span className="rounded-sm border border-border bg-muted px-1.5 py-0.5 text-[0.625rem] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-              estimada
-            </span>
-          </span>
-        ) : null}
+        {/* No broadcast channel (i9, 29-nov): the scraper's guess, not data. */}
       </div>
 
       {main ? (

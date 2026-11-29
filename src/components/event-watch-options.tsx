@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ChevronDown, Tv } from "lucide-react";
 
 import { buttonType } from "@/components/ui/button";
-import { buildWatchOptions } from "@/lib/watch-options";
+import { WATCH_OPTIONS_NOTE, buildWatchOptions } from "@/lib/watch-options";
 import { cn } from "@/lib/utils";
 
 // Botón "Ver el combate" (S2-F) para eventos próximos: despliega el módulo
@@ -73,8 +73,8 @@ export function EventWatchOptions({ hasEarlyPrelims }: { hasEarlyPrelims: boolea
               </li>
             ))}
           </ul>
-          <p className="mt-3 font-mono text-[0.65rem] uppercase tracking-[0.14em] text-muted-foreground">
-            Según la emisión oficial de UFC en España · Horarios en hora local arriba
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">
+            {WATCH_OPTIONS_NOTE} Los horarios, en tu hora local, arriba.
           </p>
         </div>
       ) : null}

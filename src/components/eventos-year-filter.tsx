@@ -2,22 +2,15 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-
 type EventosYearFilterProps = {
   years: number[];
   current: number | null;
 };
 
-// FE7: filtro de año de la vista "Pasados" de /eventos. Mismo patrón que
-// FightersFilterBar: select client que reescribe los searchParams con
-// router.push; cambiar de año elimina ?page (resetea la paginación).
+// FE7: the year filter of «Pasados» on /eventos, in the Retransmisión design
+// (s22, final/eventos.html, .year select): a NATIVE <select> (48 px, the
+// phone's own wheel), not the base-ui popup. Changing the year rewrites the
+// search params with router.push and drops ?page (back to the first page).
 export function EventosYearFilter({ years, current }: EventosYearFilterProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -25,52 +18,31 @@ export function EventosYearFilter({ years, current }: EventosYearFilterProps) {
 
   function updateYear(value: string) {
     const next = new URLSearchParams(searchParams.toString());
-
-    if (!value || value === "all") {
+    next.set("view", "pasados");
+    if (!value) {
       next.delete("anio");
     } else {
       next.set("anio", value);
     }
-
     next.delete("page");
-    router.push(
-      `${pathname ?? "/eventos"}${next.toString() ? `?${next.toString()}` : ""}`,
-    );
+    router.push(`${pathname ?? "/eventos"}?${next.toString()}`);
   }
 
-  const items = {
-    all: "Todos los años",
-    ...Object.fromEntries(years.map((year) => [String(year), String(year)])),
-  };
-
   return (
-    <div className="flex items-center gap-2.5">
-      <label
-        htmlFor="filter-anio"
-        className="font-mono text-xs uppercase tracking-[0.18em] text-muted-foreground"
+    <div className="year">
+      <label htmlFor="filter-anio">Año</label>
+      <select
+        id="filter-anio"
+        value={current != null ? String(current) : ""}
+        onChange={(event) => updateYear(event.target.value)}
       >
-        Año
-      </label>
-      <Select
-        items={items}
-        value={current != null ? String(current) : "all"}
-        onValueChange={(value) => updateYear(value ?? "all")}
-      >
-        <SelectTrigger
-          id="filter-anio"
-          className="h-9 w-40 border-border bg-card text-foreground"
-        >
-          <SelectValue placeholder="Año" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">Todos los años</SelectItem>
-          {years.map((year) => (
-            <SelectItem key={year} value={String(year)}>
-              {year}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        <option value="">Todos los años</option>
+        {years.map((year) => (
+          <option key={year} value={String(year)}>
+            {year}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }

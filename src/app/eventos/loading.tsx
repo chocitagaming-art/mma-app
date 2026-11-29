@@ -1,42 +1,50 @@
+import { ListHeader } from "@/components/broadcast/list-header";
 import { Skeleton } from "@/components/ui/skeleton";
 
-// Loading UI for /eventos. Mirrors the heading, the Próximos/Pasados tab bar and
-// the responsive grid of event cards (poster + title + meta lines).
+import "./eventos.css";
+
+// Loading UI for /eventos (final/carga.html, «Cargando el calendario…»): the
+// real h1 inside the same cage band, the two links' frame and the search box,
+// then the rows of the schedule in their own grid (date, badge, name, fights),
+// so nothing jumps when the page swaps in. The blocks are shadcn's <Skeleton>
+// (data-slot="skeleton"), which wears the system's shine (e2e/carga-brillo).
 export default function EventosLoading() {
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-      <div className="space-y-2">
-        <Skeleton className="h-4 w-36" />
-        <Skeleton className="h-9 w-56" />
-        <Skeleton className="h-4 w-full max-w-2xl" />
-      </div>
-
-      {/* Tabs */}
-      <div className="mt-6 flex items-center gap-4 border-b border-border pb-3">
-        <Skeleton className="h-5 w-24" />
-        <Skeleton className="h-5 w-20" />
-      </div>
-
-      {/* Event cards */}
-      <div className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <div
-            key={i}
-            className="flex flex-col overflow-hidden rounded-lg border border-border bg-card"
-          >
-            <Skeleton className="aspect-[16/9] w-full rounded-none" />
-            <div className="flex flex-1 flex-col gap-3 p-5">
-              <Skeleton className="h-6 w-3/4" />
-              <Skeleton className="h-3 w-1/2" />
-              <div className="mt-auto space-y-2">
-                <Skeleton className="h-3 w-40" />
-                <Skeleton className="h-3 w-32" />
-                <Skeleton className="h-3 w-24" />
-              </div>
-            </div>
+    <div className="evts" aria-busy="true">
+      <p className="sr" role="status">
+        Cargando el calendario…
+      </p>
+      <ListHeader
+        title="Eventos"
+        className="evh"
+        meta="Calendario y resultados de la UFC"
+        headline={<Skeleton className="h-10 w-full max-w-xl rounded-none" />}
+        lede={<Skeleton className="mt-2 h-4 w-full max-w-md rounded-none" />}
+        controls={
+          <div className="evh__ctl" aria-hidden="true">
+            <Skeleton className="h-12 w-full max-w-72 rounded-none" />
+            <Skeleton className="h-12 w-full max-w-[420px] rounded-none" />
           </div>
-        ))}
-      </div>
+        }
+      />
+      <section className="band" aria-hidden="true">
+        <div className="wrap">
+          <Skeleton className="mb-6 h-7 w-40 rounded-none" />
+          <div className="evs">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i}>
+                <Skeleton className="h-12 w-12 rounded-none" />
+                <Skeleton className="h-14 w-14 rounded-none" />
+                <span className="grid gap-2">
+                  <Skeleton className="h-6 w-3/4 rounded-none" />
+                  <Skeleton className="h-3 w-1/2 rounded-none" />
+                </span>
+                <Skeleton className="h-4 w-20 rounded-none" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
