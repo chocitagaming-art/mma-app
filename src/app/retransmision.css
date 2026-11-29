@@ -1109,7 +1109,16 @@ textarea.inp{min-height:216px;resize:vertical}
 .fin__r span{color:var(--air-ink-3);font-weight:700}
 .fin__p{margin:var(--s3) 0 0;font-size:.9rem;line-height:1.45;color:var(--air-ink-2)}
 .fin__p b{color:var(--air-ink)}
-.fin__p a{color:var(--air-ink);text-underline-offset:.2em;display:inline-flex;align-items:center;min-height:32px}
+/* WCAG 1.4.1: a link in the panel is told apart by more than its colour (the text around it is
+   only ~1.5:1 dimmer), so it is underlined: a global reset takes the underline off every <a>. */
+.fin__p a{color:var(--air-ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em;display:inline-flex;align-items:center;min-height:32px}
+.fin__p a:hover{text-decoration-thickness:2px}
+/* the fighter page's countdown (EventCountdown look="clock", final/ficha.html §2): §10 .clock with
+   the «air» inks of the panel, a rule under it before the preview */
+.cara .clock{padding:0 0 var(--s3);margin-bottom:var(--s3);border-bottom:1px solid var(--air-rule)}
+.panel .clock__u small,.panel .clock__sep{color:var(--air-ink-3)}
+.panel .clock__sub{color:var(--air-ink-2)}.panel .clock__sub b{color:var(--air-ink)}
+.clock__now{margin:0;font:800 1.6rem/1.1 var(--f-display);font-stretch:88%;text-transform:uppercase;color:var(--air-ink)}
 .fin__dl{display:grid;grid-template-columns:1fr 1fr;margin:var(--s4) 0 0;padding-top:var(--s3);border-top:1px solid var(--air-rule);text-align:left}
 .fin__dl div+div{padding-left:var(--s3);border-left:1px solid var(--air-rule)}
 .fin__dl dt{font:600 var(--t-xs)/1.2 var(--f-display);font-stretch:118%;letter-spacing:.07em;text-transform:uppercase;color:var(--air-ink-3)}
@@ -1165,7 +1174,8 @@ textarea.inp{min-height:216px;resize:vertical}
   .cara__grid--io .cara__mid{order:3;grid-column:1/-1;padding:var(--s5) 0 0}
   .cara__acts div{width:100%}.cara__acts .btn{flex:1 1 240px}
 }
-@media (max-width:480px){.cara__c .cara__ph,.cara--res .cara__c .cara__ph{height:240px}.cara__c .l3__sub{font-size:.72rem}}
+@media (max-width:900px){.cara .clock__u{min-width:54px}}
+@media (max-width:480px){.cara__c .cara__ph,.cara--res .cara__c .cara__ph{height:240px}.cara__c .l3__sub{font-size:.72rem}.cara .clock__u{min-width:48px}}
 
 /* mirrored rows: one bar per corner, red left and blue right; who takes the figure, full bar + ink */
 .mir{border-top:2px solid var(--ink)}

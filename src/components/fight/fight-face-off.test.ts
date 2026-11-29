@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { NextBoutFaceOff } from "@/components/fight/fight-face-off";
+import { FightPageFaceOff, NextBoutFaceOff } from "@/components/fight/fight-face-off";
 import type { FightCompetitor, FightDetail } from "@/lib/types";
 
 // The fighter page's next bout in the one face-off (s22, tanda 4). Against
@@ -84,5 +84,56 @@ describe("NextBoutFaceOff (ficha)", () => {
     expect(texto(html)).toContain("Esquina azul · C");
     const sin = renderToStaticMarkup(createElement(NextBoutFaceOff, { fight: fight(), count: 1 }));
     expect(sin).not.toContain("l3__rk");
+  });
+
+  // Review of 29-nov: on the fighter page the face-off starts ~1.900 px down at
+  // 390, and its two <img> loaded eagerly, competing with the hero's LCP.
+  it("its photos load lazily: it sits far below the first screen", () => {
+    const html = renderToStaticMarkup(createElement(NextBoutFaceOff, { fight: fight(), count: 1 }));
+    const fotos = html.match(/<img[^>]*data-testid="face-off-photo"[^>]*>/g) ?? [];
+    expect(fotos).toHaveLength(2);
+    for (const foto of fotos) expect(foto).toContain('loading="lazy"');
+  });
+
+  // final/ficha.html §2 and function 3.38: the panel has the countdown to the
+  // first segment with a known time, and the times of the segments under it.
+  it("with the event's times, the panel has the countdown (EventCountdown) and «Preliminares … · Estelar …»", () => {
+    const html = renderToStaticMarkup(
+      createElement(NextBoutFaceOff, {
+        fight: fight({ prelimsTime: "2026-12-05 15:00:00+00", startTime: "2026-12-05 18:00:00+00" }),
+        count: 1,
+      }),
+    );
+    expect(html).toContain('class="clock"');
+    expect(html).toMatch(/class="clock__row"[^>]*role="timer"/);
+    expect(texto(html)).toMatch(/Preliminares \d{2}:\d{2} · Estelar \d{2}:\d{2}/);
+  });
+
+  it("without any time there is no countdown (not even to midnight of the day)", () => {
+    const html = renderToStaticMarkup(createElement(NextBoutFaceOff, { fight: fight(), count: 1 }));
+    expect(html).not.toContain('class="clock"');
+    expect(html).not.toContain('role="timer"');
+  });
+});
+
+describe("FightPageFaceOff (pelea)", () => {
+  it("its photos are NOT lazy: there the face-off is the first screen", () => {
+    const html = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: fight() }));
+    const fotos = html.match(/<img[^>]*data-testid="face-off-photo"[^>]*>/g) ?? [];
+    expect(fotos).toHaveLength(2);
+    for (const foto of fotos) expect(foto).not.toContain('loading="lazy"');
+  });
+
+  // WCAG 2.5.3: the accessible name contains the visible label. Until 29-nov
+  // the button read «Buscar el combate en YouTube» and was named «Ver el combate …».
+  it("the video button's accessible name starts with its visible text", () => {
+    const html = renderToStaticMarkup(
+      createElement(FightPageFaceOff, { fight: fight({ winnerId: 1, method: "KO/TKO", endRound: 1, endTime: "2:10" }) }),
+    );
+    const boton = /<a class="btn btn--go"[^>]*aria-label="([^"]*)"[^>]*>(.*?)<\/a>/.exec(html);
+    expect(boton).not.toBeNull();
+    const visible = texto(boton![2]);
+    expect(visible).toBe("Buscar el combate en YouTube");
+    expect(boton![1].startsWith(visible)).toBe(true);
   });
 });

@@ -271,3 +271,48 @@ test("ficha: el próximo combate es el cara a cara, con «Predecir esta pelea» 
   );
   await expect(cara.getByRole("link", { name: /Ver la velada/ })).toHaveAttribute("href", /^\/eventos\/\d+$/);
 });
+
+// Review of 29-nov. On the fighter page the face-off sits ~1.900 px below the
+// top at 390, and its two photos loaded eagerly (loading="auto", complete at
+// once): two ufc.com PNGs competing with the hero's LCP. There they are lazy;
+// on /fights and /enfrentamiento the face-off IS the first screen and they are not.
+test("ficha: las fotos del cara a cara cargan en diferido; en la pelea, no", async ({ page }) => {
+  const a = await combateAnunciado();
+  await abrir(page, `/fighters/${a.redId}`);
+  const fotos = page.locator('[data-face-off="ficha"] img[data-testid="face-off-photo"]');
+  await expect(fotos.first()).toBeAttached();
+  for (const foto of await fotos.all()) await expect(foto).toHaveAttribute("loading", "lazy");
+
+  await abrir(page, `/fights/${a.fightId}`);
+  const arriba = page.locator('[data-face-off="fight"] img[data-testid="face-off-photo"]');
+  await expect(arriba.first()).toBeAttached();
+  for (const foto of await arriba.all()) await expect(foto).not.toHaveAttribute("loading", "lazy");
+});
+
+// WCAG 1.4.1: «Ver la previa» (/enfrentamiento) and the event's name (fighter
+// page) were told apart from the text around them only by colour (~1,5:1),
+// because a global reset took the underline off. Now they are underlined.
+for (const caso of [
+  // The announced pair: its «Combate programado» line carries «Ver la previa».
+  {
+    url: async () => {
+      const a = await combateAnunciado();
+      return `/enfrentamiento?red=${a.redId}&blue=${a.blueId}`;
+    },
+    que: "enfrentamiento",
+  },
+  { url: async () => `/fighters/${(await combateAnunciado()).redId}`, que: "ficha" },
+]) {
+  test(`${caso.que}: los enlaces del panel central van subrayados`, async ({ page }) => {
+    await abrir(page, await caso.url());
+    const enlaces = page.locator(".cara .fin__p a");
+    await expect(enlaces.first(), "el panel no tiene ningún enlace que medir").toBeAttached();
+    const sinSubrayar = await enlaces.evaluateAll((todos) =>
+      todos
+        .filter((a) => !getComputedStyle(a).textDecorationLine.includes("underline"))
+        .map((a) => (a.textContent ?? "").trim()),
+    );
+    expect(sinSubrayar, "enlaces del panel sin subrayar").toEqual([]);
+  });
+}
+

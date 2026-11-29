@@ -305,6 +305,9 @@ async function esperarFotos(pagina: Page, careo: string): Promise<void> {
   // VISIBLES, no solo en el DOM: ver la trampa del <div hidden> en medirPar.
   await expect(fotos.first(), `la primera foto de ${careo} no se ve`).toBeVisible();
   await expect(fotos.last(), `la segunda foto de ${careo} no se ve`).toBeVisible();
+  // The fighter page's face-off is far down and its photos are lazy (29-nov):
+  // they only load once on screen, so they are brought there first.
+  await fotos.first().scrollIntoViewIfNeeded();
   await expect
     .poll(
       () =>

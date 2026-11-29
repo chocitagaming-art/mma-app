@@ -4,6 +4,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { FaceOff, type FaceOffFighter } from "@/components/broadcast/face-off";
 import { Rotulo } from "@/components/broadcast/rotulo";
+import { EventCountdown } from "@/components/home/event-countdown";
 import {
   formatControlTime,
   formatDate,
@@ -12,6 +13,7 @@ import {
   formatWeightClass,
   isDecisionMethod,
 } from "@/lib/format";
+import { firstSegmentStart } from "@/lib/live-event";
 import { marketFavorite } from "@/lib/odds";
 import { buildTapeRows } from "@/lib/tale-tape";
 import type { FightCompetitor, FightDetail } from "@/lib/types";
@@ -176,6 +178,7 @@ export function FightPageFaceOff({ fight }: { fight: FightDetail }) {
     </div>
   );
 
+  const videoLabel = fight.videoUrl ? "Ver combate" : "Buscar el combate en YouTube";
   const actions =
     state === "finished" ? (
       <>
@@ -201,9 +204,10 @@ export function FightPageFaceOff({ fight }: { fight: FightDetail }) {
               href={resolveFightVideoUrl(fight.videoUrl, fight.red.name, fight.blue.name, fight.eventName ?? undefined)}
               target="_blank"
               rel="noreferrer"
-              aria-label={`Ver el combate ${fight.red.name} vs ${fight.blue.name}`}
+              // WCAG 2.5.3: the name starts with the visible label.
+              aria-label={`${videoLabel}: ${fight.red.name} vs ${fight.blue.name}`}
             >
-              {fight.videoUrl ? "Ver combate" : "Buscar el combate en YouTube"}
+              {videoLabel}
               <ArrowIcon />
             </a>
           ) : null}
@@ -289,10 +293,20 @@ export function NextBoutFaceOff({
   const red = { ...fightCompetitorToFaceOff(fight.red, fight.weightClass), rank: ranks?.red ?? null };
   const blue = { ...fightCompetitorToFaceOff(fight.blue, fight.weightClass), rank: ranks?.blue ?? null };
   const canPredict = fight.red.id != null && fight.blue.id != null;
+  // The countdown only with a real time (final/ficha.html §2): without one,
+  // EventCountdown would fall back to midnight UTC of the day, a guess.
+  const times = {
+    startTime: fight.startTime ?? null,
+    prelimsTime: fight.prelimsTime ?? null,
+    earlyPrelimsTime: fight.earlyPrelimsTime ?? null,
+  };
+  const hasTime = firstSegmentStart({ eventDate: null, ...times }) != null;
   return (
     <FaceOff
       variant="ficha"
       id="proximo"
+      // ~1.900 px below the top at 390: its photos must not compete with the hero's LCP.
+      loading="lazy"
       labelledBy="px-t"
       red={red}
       blue={blue}
@@ -323,6 +337,7 @@ export function NextBoutFaceOff({
               </>
             }
           />
+          {hasTime ? <EventCountdown look="clock" eventDate={null} {...times} /> : null}
           <div className="fin">
             <div className="fin__m">
               <span className="plate plate--dim">Previa</span>

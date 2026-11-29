@@ -40,6 +40,10 @@ type FighterFullBodyProps = {
   // "hero": hero de la ficha (next/image, alturas propias, sombra de suelo).
   // "embed": el caller fija la altura vía className (anti-CLS), <img> nativo.
   variant?: "hero" | "stage" | "embed";
+  // "embed" only: the native <img>'s loading. "lazy" when the box sits below
+  // the first screen (the next bout on the fighter page); the headshot fallback
+  // is a next/image, lazy already unless it has priority.
+  loading?: "lazy" | "eager";
   className?: string;
 };
 
@@ -62,6 +66,7 @@ export function FighterFullBody({
   division = null,
   preference = "full-first",
   variant = "embed",
+  loading,
   className,
 }: FighterFullBodyProps) {
   const [imageFailed, setImageFailed] = useState(false);
@@ -244,6 +249,7 @@ export function FighterFullBody({
           key={photoUrl}
           src={photoUrl}
           alt={altText}
+          loading={loading}
           data-testid="face-off-photo"
           data-photo-corner={corner}
           className={cn(

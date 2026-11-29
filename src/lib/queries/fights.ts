@@ -16,6 +16,9 @@ type FightRow = {
   event_id: number | null;
   event_name: string | null;
   event_date: string | null;
+  start_time: string | null;
+  prelims_time: string | null;
+  early_prelims_time: string | null;
   location: string | null;
   weight_class: string | null;
   scheduled_rounds: number | null;
@@ -224,6 +227,9 @@ async function getFightDetailUncached(
       fi.event_id,
       e.name as event_name,
       e.event_date::text as event_date,
+      e.start_time::text as start_time,
+      e.prelims_time::text as prelims_time,
+      e.early_prelims_time::text as early_prelims_time,
       e.location,
       fi.weight_class,
       fi.scheduled_rounds,
@@ -351,6 +357,9 @@ async function getFightDetailUncached(
     eventId: fight.event_id,
     eventName: fight.event_name,
     eventDate: fight.event_date,
+    startTime: fight.start_time,
+    prelimsTime: fight.prelims_time,
+    earlyPrelimsTime: fight.early_prelims_time,
     location: fight.location,
     weightClass: fight.weight_class,
     scheduledRounds: fight.scheduled_rounds,

@@ -150,7 +150,9 @@ describe("mirror tables built from the same rows everywhere", () => {
     expect(rows[5]).toMatchObject({ red: "—", blue: "—", redNum: null, blueNum: null });
   });
 
-  it("averages per fight for /enfrentamiento, with one decimal", () => {
+  // Until 29-nov this measured «69.1» (toFixed's point): on the same page the
+  // tape already said «83,9 kg». Now it measures the Spanish comma, like the tape.
+  it("averages per fight for /enfrentamiento, with one decimal and a Spanish comma", () => {
     const agg = {
       sigStrikesLandedPerFight: 69.12,
       sigStrikeAccuracy: 0.48,
@@ -171,7 +173,9 @@ describe("mirror tables built from the same rows everywhere", () => {
       "Intentos de sumisión",
       "Tiempo de control",
     ]);
-    expect(rows[0].red).toBe("69.1");
+    expect(rows[0].red).toBe("69,1");
+    expect(rows[2].red).toBe("0,7");
+    expect(rows[3].red).toBe("0,1");
     expect(rows[6]).toMatchObject({ red: "0:32", blue: "—", blueNum: null });
   });
 

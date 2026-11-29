@@ -691,13 +691,17 @@ export default async function FighterDetailPage({
             <Rotulo
               id="px2-t"
               title={nextFight ? "Más combates anunciados" : "Próximos combates"}
+              // With the face-off above, the total is already in ITS meta: here
+              // the count is of the cards listed under this title.
               meta={
-                <>
-                  <b>
-                    {upcomingBouts.length} {upcomingBouts.length === 1 ? "anunciado" : "anunciados"}
-                  </b>{" "}
-                  · según el calendario actual
-                </>
+                nextFight ? undefined : (
+                  <>
+                    <b>
+                      {upcomingBouts.length} {upcomingBouts.length === 1 ? "anunciado" : "anunciados"}
+                    </b>{" "}
+                    · según el calendario actual
+                  </>
+                )
               }
             />
             {/* Older card components keep the card surface they were

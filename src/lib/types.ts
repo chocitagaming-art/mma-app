@@ -685,6 +685,11 @@ export type FightDetail = {
   eventId: number | null;
   eventName: string | null;
   eventDate: string | null;
+  // The event's segment times (timestamptz ::text), for the countdown of the
+  // fighter page's next bout (s22). Optional: fixtures built before them.
+  startTime?: string | null;
+  prelimsTime?: string | null;
+  earlyPrelimsTime?: string | null;
   location: string | null;
   weightClass: string | null;
   scheduledRounds: number | null;

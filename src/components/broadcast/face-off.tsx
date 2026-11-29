@@ -55,11 +55,13 @@ function Corner({
   fighter,
   outcome,
   preference,
+  loading,
 }: {
   corner: "red" | "blue";
   fighter: FaceOffFighter;
   outcome: "win" | "lose" | null;
   preference: BodyPhotoPreference;
+  loading?: "lazy" | "eager";
 }) {
   const isRed = corner === "red";
   // Only a real record links (an upcoming bout can have a TBD rival).
@@ -78,6 +80,7 @@ function Corner({
       // F1: each corner picks its directional photo so the two face each other.
       corner={corner}
       preference={preference}
+      loading={loading}
       // Fixed height per breakpoint (§20): CLS 0 and the two heads level.
       className={[
         "cara__ph",
@@ -170,6 +173,7 @@ export function FaceOff({
   preference = "standing-first",
   id,
   labelledBy,
+  loading,
 }: {
   variant: FaceOffVariant;
   red: FaceOffFighter;
@@ -183,6 +187,8 @@ export function FaceOff({
   preference?: BodyPhotoPreference;
   id?: string;
   labelledBy?: string;
+  /** «lazy» when the face-off sits below the first screen (the fighter page). */
+  loading?: "lazy" | "eager";
 }) {
   const outcome = (corner: "red" | "blue") => (winner == null ? null : winner === corner ? "win" : "lose");
   return (
@@ -196,12 +202,12 @@ export function FaceOff({
       <div className="cara__velo" aria-hidden="true"></div>
       <div className="wrap cara__head">{head}</div>
       <div className="wrap cara__grid cara__grid--io">
-        <Corner corner="red" fighter={red} outcome={outcome("red")} preference={preference} />
+        <Corner corner="red" fighter={red} outcome={outcome("red")} preference={preference} loading={loading} />
         <div className="cara__mid">
           <VsGlove size={58} className="vs" />
           <div className="panel">{panel}</div>
         </div>
-        <Corner corner="blue" fighter={blue} outcome={outcome("blue")} preference={preference} />
+        <Corner corner="blue" fighter={blue} outcome={outcome("blue")} preference={preference} loading={loading} />
       </div>
       <div className="cara__base">
         <div className="wrap cara__foot">

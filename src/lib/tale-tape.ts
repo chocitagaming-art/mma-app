@@ -272,7 +272,8 @@ export function buildFightStatRows(
   ];
 }
 
-const oneDecimal = (value: number) => value.toFixed(1);
+// Spanish decimal comma, like the tape on the same page («83,9 kg»).
+const oneDecimal = (value: number) => value.toFixed(1).replace(".", ",");
 
 /** Averages per UFC fight with stats (/enfrentamiento «Comparativa»). */
 export function buildAverageRows(

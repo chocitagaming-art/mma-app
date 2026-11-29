@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
 
+import { parseEventTimestamp } from "@/lib/event-time";
 import { firstSegmentStart } from "@/lib/live-event";
 
 // Cuenta atrás del módulo "Up Next" (FE1): días/horas/min/seg hasta el inicio
@@ -11,6 +12,38 @@ import { firstSegmentStart } from "@/lib/live-event";
 // "--" idéntico en ambos lados y, ya montados, el intervalo pinta el tiempo
 // real cada segundo (sin mismatch de hidratación).
 const emptySubscribe = () => () => {};
+
+// prefers-reduced-motion as an external store (false in SSR): with it the
+// «clock» look refreshes once a minute instead of ticking every second
+// (final/ficha.html does the same: `if(!still)setInterval(tick,1000)`).
+const REDUCED = "(prefers-reduced-motion: reduce)";
+function subscribeReduced(onChange: () => void) {
+  if (typeof window === "undefined" || !window.matchMedia) return () => {};
+  const query = window.matchMedia(REDUCED);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+const reducedNow = () => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia(REDUCED).matches : false);
+
+// «16:00» in the visitor's zone once mounted; UTC in SSR and on hydration (same
+// rule as event-start-time.tsx), so server and client agree.
+function hourMinute(date: Date, mounted: boolean): string {
+  return new Intl.DateTimeFormat("es-ES", {
+    hour: "2-digit",
+    minute: "2-digit",
+    ...(mounted ? {} : { timeZone: "UTC" }),
+  }).format(date);
+}
+function zoneName(date: Date, mounted: boolean): string {
+  const part = new Intl.DateTimeFormat("es-ES", {
+    hour: "2-digit",
+    timeZoneName: "short",
+    ...(mounted ? {} : { timeZone: "UTC" }),
+  })
+    .formatToParts(date)
+    .find((p) => p.type === "timeZoneName");
+  return part?.value ?? "";
+}
 
 // Objetivo de la cuenta atrás: el PRIMER TRAMO con horario conocido (early
 // prelims → prelims → estelar); si no hay ninguno, medianoche UTC del día del
@@ -45,6 +78,7 @@ export function EventCountdown({
   eventDate,
   prelimsTime = null,
   earlyPrelimsTime = null,
+  look = "boxes",
 }: {
   startTime: string | null;
   eventDate: string | null;
@@ -52,18 +86,25 @@ export function EventCountdown({
   // estelar, que es el comportamiento de siempre.
   prelimsTime?: string | null;
   earlyPrelimsTime?: string | null;
+  // "boxes": home and /en-vivo (Tailwind boxes, as always). "clock": the
+  // broadcast face-off of the fighter page (retransmision.css §10 `.clock`,
+  // final/ficha.html §2), with the segment times under it.
+  look?: "boxes" | "clock";
 }) {
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false,
   );
+  const reduced = useSyncExternalStore(subscribeReduced, reducedNow, () => false);
   const [now, setNow] = useState(() => Date.now());
 
+  // Only the «clock» look slows down: the home's boxes keep their second.
+  const step = look === "clock" && reduced ? 60_000 : 1000;
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
+    const id = setInterval(() => setNow(Date.now()), step);
     return () => clearInterval(id);
-  }, []);
+  }, [step]);
 
   const target = targetTime({ startTime, eventDate, prelimsTime, earlyPrelimsTime });
   if (target == null) {
@@ -78,6 +119,16 @@ export function EventCountdown({
   // ya terminó — no se pinta nada.
   if (remaining != null && remaining <= -12 * 3_600_000) {
     return null;
+  }
+
+  if (look === "clock") {
+    return (
+      <ClockLook
+        remaining={remaining}
+        mounted={mounted}
+        times={{ earlyPrelimsTime, prelimsTime, startTime }}
+      />
+    );
   }
 
   // Cuenta a cero: el evento es HOY (o ya está en marcha).
@@ -130,6 +181,76 @@ export function EventCountdown({
           </span>
         </div>
       ))}
+    </div>
+  );
+}
+
+const SEGMENTS = [
+  { key: "earlyPrelimsTime", label: "Preliminares tempranas" },
+  { key: "prelimsTime", label: "Preliminares" },
+  { key: "startTime", label: "Estelar" },
+] as const;
+
+function ClockLook({
+  remaining,
+  mounted,
+  times,
+}: {
+  remaining: number | null;
+  mounted: boolean;
+  times: { earlyPrelimsTime: string | null; prelimsTime: string | null; startTime: string | null };
+}) {
+  const segments = SEGMENTS.flatMap(({ key, label }) => {
+    const date = parseEventTimestamp(times[key]);
+    return date ? [{ label, date }] : [];
+  });
+  const sub =
+    segments.length > 0 ? (
+      <p className="clock__sub">
+        {segments.map((segment, i) => (
+          <span key={segment.label}>
+            {i > 0 ? " · " : null}
+            {segment.label} <b>{hourMinute(segment.date, mounted)}</b>
+          </span>
+        ))}{" "}
+        ({zoneName(segments[0].date, mounted)})
+      </p>
+    ) : null;
+
+  if (remaining != null && remaining <= 0) {
+    return (
+      <div className="clock">
+        <p className="clock__now">¡Es hoy!</p>
+        {sub}
+      </div>
+    );
+  }
+
+  const total = remaining != null ? Math.floor(remaining / 1000) : null;
+  const units = [
+    { label: "días", value: total != null ? Math.floor(total / 86_400) : null },
+    { label: "horas", value: total != null ? Math.floor(total / 3_600) % 24 : null },
+    { label: "min", value: total != null ? Math.floor(total / 60) % 60 : null },
+    { label: "seg", value: total != null ? total % 60 : null },
+  ];
+  return (
+    <div className="clock">
+      <div className="clock__row" role="timer" aria-label="Cuenta atrás para el evento">
+        {units.map((unit, i) => (
+          <Fragment key={unit.label}>
+            {i > 0 ? (
+              <span className="clock__sep" aria-hidden="true">
+                :
+              </span>
+            ) : null}
+            <span className="clock__u">
+              <span className="num">{unit.value != null ? String(unit.value).padStart(2, "0") : "--"}</span>
+              <small>{unit.label}</small>
+            </span>
+          </Fragment>
+        ))}
+      </div>
+      {sub}
     </div>
   );
 }
