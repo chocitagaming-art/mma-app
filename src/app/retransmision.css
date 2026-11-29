@@ -37,7 +37,6 @@
   --tally-fill:#d20a0a;  /* red fill, white on top 5.5:1 */
   --tally-press:#b30808; /* red fill pressed/hover */
   --tally-hot:#ff4f56;   /* red as text/line on black 6.2:1 */
-  --tally-glow:#ff7a7f;  /* red as text over the cage PHOTO (headline figures): --tally-hot measured 3.7:1 under the spotlight, this 4.8:1+ */
   --blue-fill:#0a5fc2;   /* blue fill, white on top 6.1:1 */
   --blue-hot:#5aa6f5;    /* blue as text/line on black 7.8:1 */
   --gold:#f4b740;        /* titles and belts only (#1c1300 on top 10.2:1) */
@@ -145,8 +144,12 @@
 .titular b.t-belt{color:var(--gold-ink)}
 .titular b.t-plain{color:var(--ink)}
 .titular small b{color:var(--ink);font-weight:700}
-/* over the cage photo the spotlight lifts the black behind the figure: the lighter red keeps 4.5:1 (e2e/jaula-contraste.spec.ts) */
-.jaula .titular>b:not(.t-belt):not(.t-plain){color:var(--tally-glow)}
+/* Over the cage PHOTO the spotlight and the cage's lit top rail can sit right behind a figure (measured
+   1.32:1 for the red, 4.46:1 even for white, /salon-de-la-fama and the fighter's streak at 1440): a dark,
+   blurred veil behind every headline of a cage band keeps the mock-up's red at >= 5.4:1 in pixels
+   (e2e/jaula-contraste.spec.ts). Static paint: no animation. */
+.jaula .titular{position:relative}
+.jaula .titular::before{content:"";position:absolute;z-index:-1;inset:-.9em -1.4em -.1em;background:rgba(8,8,10,.9);filter:blur(28px);pointer-events:none}
 .titular small{display:block;margin-top:var(--s3);max-width:60ch;font:400 1rem/1.5 var(--f-text);text-transform:none;letter-spacing:0;color:var(--ink-2)}
 /* secondary bands: one step down so the hero and the face-off keep the full-size headline */
 .titular--b{font-size:clamp(1.5rem,2.6vw,2.2rem)}
@@ -517,7 +520,8 @@
        <div class="lh__ctl">…</div>
      </div>
    </section> */
-.lh{padding:var(--s7) 0;overflow:visible;z-index:2}
+/* overflow-x clip: the headline's veil (§3) reaches past the gutter and must not scroll the page sideways */
+.lh{padding:var(--s7) 0;overflow:visible;overflow-x:clip;z-index:2}
 .lh .rotulo{margin-bottom:var(--s4)}
 .lh__t{margin:0;max-width:26ch}
 .lh__t small{max-width:62ch;color:var(--air-ink-2)}

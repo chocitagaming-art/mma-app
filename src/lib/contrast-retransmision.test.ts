@@ -46,7 +46,7 @@ for (const fg of ["--ink", "--ink-2", "--ink-3", "--acc", "--gold-ink", "--blue"
 }
 
 const AIR_TEXT: Array<[string, string]> = [];
-for (const fg of ["--air-ink", "--air-ink-2", "--air-ink-3", "--tally-hot", "--tally-glow", "--blue-hot", "--gold", "--win-hot", "--nc-hot"]) {
+for (const fg of ["--air-ink", "--air-ink-2", "--air-ink-3", "--tally-hot", "--blue-hot", "--gold", "--win-hot", "--nc-hot"]) {
   for (const bg of ["--air-bg", "--air-bg-2", "--air-plate", "--air-plate-2", "--air-panel"]) AIR_TEXT.push([fg, bg]);
 }
 

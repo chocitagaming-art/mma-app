@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 import { ListHeader } from "@/components/broadcast/list-header";
+import { HeadlineSegs } from "@/components/broadcast/titular";
 import { ChannelIndex } from "@/components/tendencias/channel-index";
 import { LeadStory, RiverCard, SideStory, itemKey } from "@/components/tendencias/feed";
 import { formatNewsCategory } from "@/lib/format";
@@ -12,7 +13,6 @@ import {
   feedHeadline,
   feedMeta,
   type FeedHeadline,
-  type HeadSeg,
 } from "@/lib/tendencias-view";
 import { TRENDING_STEP, mergeTrendingItems, parseShowParam, type TrendingItem } from "@/lib/trending";
 import {
@@ -69,14 +69,6 @@ function parseKind(value: string): FeedKind {
 const CHANNEL_VIDEOS = 6;
 
 const VIDEO_CATEGORY_KEYS = new Set(YOUTUBE_CATEGORIES.map((cat) => cat.key));
-
-function Headline({ segs }: { segs: HeadSeg[] }) {
-  return (
-    <>
-      {segs.map((seg, i) => (typeof seg === "string" ? seg : <b key={i}>{seg.b}</b>))}
-    </>
-  );
-}
 
 function EmptyBox({
   title,
@@ -316,7 +308,7 @@ export default async function TendenciasPage({ searchParams }: TendenciasPagePro
         className="th"
         title="Tendencias"
         meta={meta ?? undefined}
-        headline={headline ? <Headline segs={headline.segs} /> : "Ahora mismo no hay novedades"}
+        headline={headline ? <HeadlineSegs segs={headline.segs} /> : "Ahora mismo no hay novedades"}
         lede={headline ? headline.lede : "Las noticias y los vídeos llegan solos. Vuelve en un rato."}
         controls={tabs}
       />

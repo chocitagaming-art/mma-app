@@ -117,9 +117,9 @@ for (const width of [390, 1280]) {
 
 // «Entonación» B (s22, 28-nov): the headline's key figure turned red and the
 // belts figure gold (--gold), straight on the cage photo. Before they were the
-// headline's white, already measured; now, the new colours. With the system's
-// red as text (--tally-hot) the header figure measured 3.74:1 at 1280 and
-// 4.41:1 at 390 (the spotlight lifts the black): on the photo it is --tally-glow.
+// headline's white, already measured; now, the new colours. Bare, the system's
+// red as text (--tally-hot) measured 3.74:1 at 1280 and 4.41:1 at 390 (the
+// spotlight lifts the black): every cage headline has a dark veil behind it.
 for (const width of [390, 768, 1024, 1280, 1440]) {
   test(`a ${width} px, las cifras de color de los titulares sobre la foto de la jaula llegan a 4,5:1 medido en píxeles`, async ({
     page,
@@ -139,4 +139,30 @@ for (const width of [390, 768, 1024, 1280, 1440]) {
     const ratio = await worstContrast(page, ".rh .ev-titular > b", ".rh");
     expect.soft(ratio, `/eventos/1009 .ev-titular > b a ${width} px: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(MIN);
   });
+}
+
+// Review of 29-nov: the two pages above were not enough. Every list header
+// (.lh) and the streak figure of the fighter page sit on the cage photo too,
+// and where the cage's light bar falls behind the figure it measured 1.32:1
+// (/salon-de-la-fama at 1440) and 1.96:1 (the streak at 1440).
+const MORE_CAGE_FIGURES: Array<[string, string, string]> = [
+  ["/salon-de-la-fama", ".lh .lh__t > b", ".lh"],
+  ["/eventos", ".lh .lh__t > b", ".lh"],
+  ["/fighters", ".lh .lh__t > b", ".lh"],
+  ["/tendencias", ".lh .lh__t > b", ".lh"],
+  ["/fighters/6493", ".fh .racha-t > b", ".fh"],
+];
+for (const [path, selector, band] of MORE_CAGE_FIGURES) {
+  for (const width of [390, 768, 1024, 1280, 1440]) {
+    test(`a ${width} px, las cifras de la cabecera de ${path} sobre la foto de la jaula llegan a 4,5:1 medido en píxeles`, async ({
+      page,
+    }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto(path);
+      const ratio = await worstContrast(page, selector, band);
+      expect(ratio, `${path} ${selector} a ${width} px: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(MIN);
+    });
+  }
 }

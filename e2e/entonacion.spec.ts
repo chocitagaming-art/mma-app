@@ -4,7 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
 // chose option B on 28-nov, final/v2/entonacion-titulares.html):
 //   · the key figure of a headline (`.titular > b`) in red: --acc, the red as
 //     text (--tally-hot on black, #c4070d on a light themed band; over the
-//     cage photo --tally-glow), one or two per headline at most;
+//     cage photo too, with a dark veil behind the headline), one or two per
+//     headline at most;
 //   · a figure about belts or champions in gold (`b.t-belt`, said in the
 //     markup by the generator, never guessed from the text);
 //   · a figure that only frames another one (`b.t-plain`, «de los 6») in ink;
@@ -15,9 +16,11 @@ import { expect, test, type Page } from "@playwright/test";
 // jaula-contraste.spec.ts; here, the computed colours and the themed band.
 
 const RED_ON_AIR = "rgb(255, 79, 86)"; // --tally-hot
-// On the cage PHOTO bands (.jaula) the spotlight lifts the black behind the
-// figure: --tally-hot measured 3.74:1 there, so those figures use --tally-glow.
-const RED_ON_PHOTO = "rgb(255, 122, 127)"; // --tally-glow
+// On the cage PHOTO bands (.jaula) the figures are the mock-up's red too
+// (until the review of 29-nov they were a lighter red, --tally-glow #ff7a7f,
+// not approved by the owner and still short on the lit top rail): what keeps
+// 4.5:1 there is a dark veil behind the headline (jaula-contraste.spec.ts).
+const RED_ON_PHOTO = RED_ON_AIR; // --tally-hot
 const RED_ON_LIGHT = "rgb(196, 7, 13)"; // --acc in :root:not(.dark)
 const GOLD_ON_AIR = "rgb(244, 183, 64)"; // --gold
 const INK_ON_AIR = "rgb(245, 243, 239)"; // --air-ink
@@ -133,5 +136,15 @@ test.describe("entonación de los titulares (opción B)", () => {
     expect(figs.length, `${where}: el titular no tiene cifra`).toBe(1);
     expect(figs[0].color, `${where}: «${figs[0].titular}»`).toBe(RED_ON_PHOTO);
     await expectToneRules(page, where);
+  });
+
+  // The streak on the fighter page («2 victorias seguidas», the page's only XL
+  // figure) is not a headline of the mock-up: it stays the approved ink.
+  test("/fighters/6493: la cifra de la racha sigue en tinta, no en rojo", async ({ page }, testInfo) => {
+    await page.goto("/fighters/6493");
+    const where = `/fighters/6493 (${testInfo.project.name})`;
+    const figs = await figures(page, ".fh .racha-t > b");
+    expect(figs.length, `${where}: la ficha no tiene racha`).toBe(1);
+    expect(figs[0].color, `${where}: racha «${figs[0].titular}»`).toBe(INK_ON_AIR);
   });
 });
