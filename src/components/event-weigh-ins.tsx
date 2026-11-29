@@ -110,8 +110,10 @@ export function EventWeighInsSection({
                     <span className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
                       {weighIn.missedWeight ? (
                         // Badge rojo: no alcanzó el límite de su categoría.
+                        // text-red-700 in the light theme: the destructive red
+                        // on its own 10 % wash was 4.13:1 (axe, /eventos/1093).
                         <span
-                          className="inline-flex shrink-0 items-center rounded-sm border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 font-mono text-[0.6rem] font-bold uppercase tracking-[0.1em] text-destructive"
+                          className="inline-flex shrink-0 items-center rounded-sm border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 font-mono text-[0.6rem] font-bold uppercase tracking-[0.1em] text-red-700 dark:text-destructive"
                           title="No alcanzó el límite de peso de su categoría"
                         >
                           No dio el peso

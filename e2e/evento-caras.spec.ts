@@ -5,28 +5,24 @@ import { expect, test, type Page, type Request } from "@playwright/test";
 
 import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } from "./helpers";
 
-// ── Las caras grandes en la cartelera: /eventos/[id] y /ufc-hoy ─────────────
+// ── Las caras en la cartelera: /eventos/[id], /ufc-hoy y /en-vivo ────────
 //
 // El dueño, el 30-oct-2026: las caras grandes del «Último evento» de la portada
-// (72 px en el móvil y 96 desde 640, con el original de ufc.com, la cara encima
-// del nombre por debajo de 1024) también en la cartelera de /eventos/[id] y en
-// /ufc-hoy, y esa misma noche en /en-vivo. Las «Peleas canceladas» de la ficha,
-// pequeñas. Lo que se vigila aquí, con la página servida de verdad:
-//   · /eventos/1093 (UFC 333: fijo, con resultados, TÍTULO, FOTN, POTN y GANA),
-//     de 360 a 1920: caras de 72/96, cada pieza dentro de su esquina, el
-//     resultado y las insignias dentro del centro, el chevron con la altura de
-//     su fila y sin desbordar. Un nombre que no cabe nunca tiene la cara al
-//     lado, y desde 768 no se corta ninguno.
-//   · El próximo evento (con rankings): cada ranking pegado a su nombre. Con la
-//     esquina apilada y el nombre con flex-1, el «#12» se iba a 27-135 px,
-//     debajo del VS (/eventos/1099, 29-oct).
-//   · Las canceladas, plegadas, siguen a 36/48 px.
-//   · /ufc-hoy, con las caras grandes.
-//   · /en-vivo, el marcador del directo, con las caras grandes: el chip de
-//     estado encima de cada fila, el panel del combate en curso abierto, y el
-//     refresco de cada 20 s no mueve nada.
-//   · El esqueleto de carga de la ficha cae donde cae la página: el póster, la
-//     primera fila y la caja de las caras.
+// (72 px en el móvil y 96 desde 640, con el original de ufc.com) también en
+// /ufc-hoy y /en-vivo; las «Peleas canceladas» de la ficha, pequeñas. Desde el
+// 29-nov (s22, tanda 4, «evento», maquetas final/v2 aprobadas el 28-nov) la
+// cartelera de /eventos/[id] tiene su fila propia (EventCardRow) con la cara de
+// CADA luchador a 40 px, el perdedor en gris, los bonos de fight_bonuses y la
+// racha al desplegar; la fila del directo solo sale en la ficha con la velada
+// en directo. Lo que se vigila aquí, con la página servida de verdad:
+//   · /eventos/1093 (UFC 333: fijo, con resultados, Título, FOTN y POTN), de
+//     360 a 1920: cada pieza en su esquina, caras de 40/36, gris el perdedor.
+//   · /eventos/1100 (Doha, fija): la racha al desplegar, la más reciente a la
+//     izquierda, antes de la velada y sin la pelea cancelada.
+//   · El próximo evento: caras a color, «Favorito de las casas», el póster.
+//   · Las canceladas, plegadas, siguen a 36/48 px con la fila de siempre.
+//   · /ufc-hoy y /en-vivo, con la fila grande del directo.
+//   · El esqueleto de carga de la ficha cae donde cae la página.
 //
 // 🪤 /ufc-hoy, /en-vivo y el próximo evento cambian cada semana: se buscan por
 // estructura, y cuando no hay qué medir el test se SALTA diciendo por qué
@@ -44,7 +40,6 @@ const ORIGINAL = /^https:\/\/www\.ufc\.com\/images\/(?!styles\/)/;
 const GUARDADA = /\/images\/styles\/event_results_athlete_headshot\//;
 
 const EVENTO_FIJO = "/eventos/1093";
-const ANCHOS = [360, 390, 414, 768, 820, 1024, 1280, 1440, 1920];
 const ANCHOS_CORTOS = [360, 390, 414, 768, 1024, 1280];
 // sm de Tailwind: desde aquí, caras de 96 y chevron de 40.
 const SM = 640;
@@ -53,12 +48,6 @@ const LADO_PEQUENO = (ancho: number) => (ancho >= SM ? 48 : 36);
 const CHEVRON = (ancho: number) => (ancho >= SM ? 40 : 36);
 // (72 − 2) × 1,6 y (96 − 2) × 1,6: el ancho al que se pinta la cara de ufc.com.
 const SIZES = "(min-width: 640px) 150px, 112px";
-// Desde aquí no se corta ningún nombre en la 1093. Medido el 30-oct con el
-// cambio, con decimales: a 360 y 390 se cortan dos (Volkanovski 97,8 y 112,8
-// de 125 px; Yakhyaev 117,8 y 132,8 de 135,1) y a 414 uno, por 0,2 px
-// (Volkanovski, 124,8 de 125: ya sale con «…»), siempre con la cara ENCIMA,
-// no al lado. Con la fila de siempre eran 19 a 360 y 11 a 390.
-const SIN_CORTES_DESDE = 768;
 // gap-1.5 entre el nombre y su ranking: 6 px. Con flex-1 eran 27-135.
 const RANGO_MAX_PX = 8;
 const TOLERANCIA_PX = 1;
@@ -361,24 +350,200 @@ async function comprobarFilasGrandes(page: Page, donde: string, width: number): 
   return m;
 }
 
-test(`${EVENTO_FIJO} (UFC 333, con resultados): caras grandes y todo en su sitio, de 360 a 1920`, async ({
+// ── s22, tanda 4, «evento» (29-nov): la cartelera de /eventos/[id] ─────────
+//
+// ANTES, las tres pruebas de aquí medían en la ficha la fila del directo
+// (EventBoutRow grande): caras de 72/96 px con el original, el chevron con la
+// altura de su fila y TÍTULO/FOTN/POTN/GANA en el centro. AHORA la ficha pinta
+// su variante propia (EventCardRow, final/v2/evento-pasado.html y
+// evento-proximo.html, aprobadas el 28-nov): la cara de CADA luchador a 40 px
+// (36 hasta 700), el ganador a color y el perdedor en gris, «Título» y los
+// bonos de fight_bonuses en placas, el botón de desplegar de 44 px y, abierto,
+// la racha de los 5 últimos combates en la UFC con el más reciente a la
+// IZQUIERDA. La fila del directo se sigue midiendo en /ufc-hoy y /en-vivo, más
+// abajo, y en la ficha solo sale con la velada en directo (tanda 6).
+
+const CARA_TARJETA = (ancho: number) => (ancho <= 700 ? 36 : 40);
+const ANCHOS_TARJETA = [360, 390, 768, 1024, 1280, 1440, 1920];
+
+type CaraTarjeta = { donde: string; ancho: number; alto: number; gris: boolean; gana: boolean | null };
+type MedidaTarjeta = {
+  filas: number;
+  caras: CaraTarjeta[];
+  fallos: string[];
+  togs: { ancho: number; alto: number }[];
+  titulos: number;
+  fotn: number;
+  potn: number;
+  marcas: number;
+};
+
+async function medirTarjeta(page: Page): Promise<MedidaTarjeta> {
+  return page.evaluate((tolerancia) => {
+    const fallos: string[] = [];
+    const caras: CaraTarjeta[] = [];
+    const togs: { ancho: number; alto: number }[] = [];
+    let marcas = 0;
+    const caja = (el: Element) => el.getBoundingClientRect();
+    const dentro = (a: DOMRect, b: DOMRect) =>
+      a.left >= b.left - tolerancia &&
+      a.right <= b.right + tolerancia &&
+      a.top >= b.top - tolerancia &&
+      a.bottom <= b.bottom + tolerancia;
+    const pisa = (a: DOMRect, b: DOMRect) =>
+      Math.min(a.right, b.right) - Math.max(a.left, b.left) > tolerancia &&
+      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > tolerancia;
+    const filas = [...document.querySelectorAll<HTMLElement>('[data-testid="card-row"]')].filter(
+      (fila) => !fila.closest("details") && fila.checkVisibility(),
+    );
+    for (const fila of filas) {
+      const rFila = caja(fila);
+      const esquinas = [...fila.querySelectorAll<HTMLElement>(":scope > [data-corner]")];
+      const vs = fila.querySelector(".fr__vs");
+      if (esquinas.length !== 2 || !vs) {
+        fallos.push(`fila sin sus dos esquinas y su «vs»: «${fila.textContent?.slice(0, 60)}»`);
+        continue;
+      }
+      const combate = esquinas.map((e) => e.querySelector(".fr__nm")?.textContent?.trim() ?? "?").join(" vs ");
+      if (pisa(caja(esquinas[0]), caja(esquinas[1]))) fallos.push(`${combate}: las dos esquinas se pisan`);
+      for (const esquina of esquinas) {
+        const lado = esquina.dataset.corner ?? "?";
+        const donde = `${esquina.querySelector(".fr__nm")?.textContent?.trim()} (${lado})`;
+        const rEsq = caja(esquina);
+        if (!dentro(rEsq, rFila)) fallos.push(`${donde}: la esquina se sale de la fila`);
+        if (pisa(rEsq, caja(vs))) fallos.push(`${donde}: la esquina pisa el «vs»`);
+        const cara = esquina.querySelector<HTMLElement>(".fr__av");
+        const nombre = esquina.querySelector<HTMLElement>(".fr__n");
+        if (!cara || !nombre) {
+          fallos.push(`${donde}: sin cara o sin nombre`);
+          continue;
+        }
+        const rCara = caja(cara);
+        if (rCara.width === 0) {
+          fallos.push(`${donde}: la cara no tiene caja`); // sin caja = verde falso
+          continue;
+        }
+        if (!dentro(rCara, rEsq)) fallos.push(`${donde}: la cara se sale de su esquina`);
+        if (!dentro(caja(nombre), rEsq)) fallos.push(`${donde}: el nombre se sale de su esquina`);
+        if (pisa(rCara, caja(nombre))) fallos.push(`${donde}: la cara pisa el nombre`);
+        if (esquina.querySelector(":scope > .res")) marcas += 1;
+        const img = cara.querySelector("img");
+        if (!img) fallos.push(`${donde}: la cara sin <img> (ni foto ni silueta)`);
+        caras.push({
+          donde,
+          ancho: rCara.width,
+          alto: rCara.height,
+          gris: img ? getComputedStyle(img).filter.includes("grayscale") : false,
+          gana: esquina.classList.contains("win") ? true : esquina.classList.contains("lose") ? false : null,
+        });
+      }
+      const tog = fila.querySelector<HTMLElement>(".tog");
+      if (tog) {
+        const r = caja(tog);
+        togs.push({ ancho: r.width, alto: r.height });
+        if (!dentro(r, rFila)) fallos.push(`${combate}: el botón de desplegar se sale de la fila`);
+      }
+    }
+    const contar = (sel: string) =>
+      [...document.querySelectorAll<HTMLElement>(sel)].filter((el) => el.checkVisibility()).length;
+    return {
+      filas: filas.length,
+      caras,
+      fallos,
+      togs,
+      titulos: contar('[data-testid="card-row"] .fr__div .plate--gold'),
+      fotn: contar('[data-testid="card-row"] .fr__div .plate--bono'),
+      potn: contar('[data-testid="card-row"] .fr__bono .plate--bono'),
+      marcas,
+    };
+  }, TOLERANCIA_PX);
+}
+
+async function abrirTarjeta(page: Page, url: string): Promise<void> {
+  await page.goto(url);
+  await expect(page.locator('[data-testid="card-row"]:visible').first(), `${url} no pinta su cartelera`).toBeVisible({
+    timeout: 15_000,
+  });
+  await esperarHidratacion(page);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+test(`${EVENTO_FIJO} (UFC 333, con resultados): la cara de cada luchador, el perdedor en gris, «Título» y los bonos, de 360 a 1920`, async ({
   page,
 }) => {
-  expect(await abrir(page, EVENTO_FIJO), `${EVENTO_FIJO} no pinta su cartelera`).toBe("filas");
-  for (const width of ANCHOS) {
-    const m = await comprobarFilasGrandes(page, EVENTO_FIJO, width);
-    expect.soft(m.chevrons, `${EVENTO_FIJO} a ${width}: filas sin chevron`).toBe(m.filas);
-    // La 1093 tiene de todo: si algo falta, la prueba no ha medido lo que dice.
-    for (const [insignia, cuantas] of Object.entries(m.insignias)) {
-      expect.soft(cuantas, `${EVENTO_FIJO} a ${width}: ningún ${insignia} a la vista`).toBeGreaterThan(0);
+  await abrirTarjeta(page, EVENTO_FIJO);
+  await expect(page.locator("h1")).toHaveCount(1);
+  // Los bonos de la noche salen de fight_bonuses (la 1093 tiene FOTN y dos POTN).
+  const bonos = page.locator("[data-bonos]");
+  await expect(bonos).toContainText("Pelea de la noche");
+  await expect(bonos).toContainText("Actuación de la noche");
+  for (const width of ANCHOS_TARJETA) {
+    await asentar(page, width);
+    const m = await medirTarjeta(page);
+    const donde = `${EVENTO_FIJO} a ${width}`;
+    expect(m.filas, `${donde}: sin filas`).toBeGreaterThan(5);
+    expect(m.caras, `${donde}: no se midieron las dos caras de cada fila`).toHaveLength(m.filas * 2);
+    expect.soft(m.fallos, `${donde}: piezas fuera de su sitio`).toEqual([]);
+    for (const cara of m.caras) {
+      expect.soft(cara.ancho, `${donde}: ${cara.donde} mide ${cara.ancho} px`).toBeCloseTo(CARA_TARJETA(width), 0);
+      expect.soft(cara.alto, `${donde}: ${cara.donde} mide ${cara.alto} px de alto`).toBeCloseTo(CARA_TARJETA(width), 0);
+      if (cara.gana === true) expect.soft(cara.gris, `${donde}: ${cara.donde} ganó y sale en gris`).toBe(false);
+      if (cara.gana === false) expect.soft(cara.gris, `${donde}: ${cara.donde} perdió y sale a color`).toBe(true);
     }
-    if (width >= SIN_CORTES_DESDE) {
-      expect.soft(m.cortados, `${EVENTO_FIJO} a ${width}: nombres cortados`).toEqual([]);
+    expect.soft(m.caras.filter((c) => c.gana === true).length, `${donde}: ningún ganador`).toBeGreaterThan(5);
+    expect.soft(m.marcas, `${donde}: sin las marcas V/D`).toBe(m.filas * 2);
+    expect.soft(m.togs, `${donde}: filas sin botón de desplegar`).toHaveLength(m.filas);
+    for (const tog of m.togs) {
+      expect.soft(tog.ancho, `${donde}: el botón de desplegar`).toBeCloseTo(44, 0);
+      expect.soft(tog.alto, `${donde}: el botón de desplegar`).toBeCloseTo(44, 0);
     }
-    console.log(
-      `${EVENTO_FIJO} a ${width}: ${m.filas} filas, ${m.cortados.length} nombres cortados` +
-        (m.cortados.length ? ` (${m.cortados.map((c) => `${c.donde} ${c.visible}/${c.total}`).join(", ")})` : ""),
+    // La 1093 tiene de todo: si algo falta, la prueba no mide lo que dice.
+    expect.soft(m.titulos, `${donde}: ningún «Título»`).toBeGreaterThan(0);
+    expect.soft(m.fotn, `${donde}: ninguna «Pelea de la noche»`).toBeGreaterThan(0);
+    expect.soft(m.potn, `${donde}: ninguna «Actuación de la noche»`).toBeGreaterThan(0);
+    await expectNoHorizontalOverflow(page, donde);
+  }
+});
+
+// UFC Doha (1100), fija: Brian Ortega tenía un combate con Moicano el 19-sep
+// que se canceló (status='cancelled') y NO puede salir en su racha; y ninguna
+// pelea suya del 21-nov o después (sería mirar al futuro). En Doha no hay filas
+// en fight_bonuses (fallo de datos aparte, 28-nov): ni línea de bonos ni placas.
+const DOHA = "/eventos/1100";
+
+test(`${DOHA}: al desplegar, la racha antes de la velada, la más reciente a la IZQUIERDA y sin la cancelada`, async ({
+  page,
+}) => {
+  await abrirTarjeta(page, DOHA);
+  await expect(page.locator("[data-bonos]"), "Doha no tiene bonos en la base: no se inventan").toHaveCount(0);
+  await expect(page.locator(".plate--bono:visible")).toHaveCount(0);
+  for (const width of [390, 1440]) {
+    await asentar(page, width);
+    const fila = page.locator('[data-card-row]').filter({ hasText: "Brian Ortega" });
+    const boton = fila.locator(".tog");
+    if ((await boton.getAttribute("aria-expanded")) !== "true") await boton.click();
+    await expect(boton).toHaveAttribute("aria-expanded", "true");
+    const panel = fila.locator('[data-testid="card-row-panel"]');
+    await expect(panel).toBeVisible();
+    const cuadros = await panel.locator(".rx__f--b .racha li[data-date]").evaluateAll((lis) =>
+      lis.map((li) => ({ fecha: li.getAttribute("data-date") ?? "", x: li.getBoundingClientRect().left })),
     );
+    expect(cuadros.length, `a ${width}: Ortega sin cuadros de racha`).toBeGreaterThan(1);
+    expect(cuadros.length).toBeLessThanOrEqual(5);
+    // Más reciente a la izquierda: de izquierda a derecha, las fechas bajan.
+    const porX = [...cuadros].sort((a, b) => a.x - b.x).map((c) => c.fecha);
+    expect(porX, `a ${width}: la racha no va de la más reciente (izquierda) a la más antigua`).toEqual(
+      [...porX].sort().reverse(),
+    );
+    for (const c of cuadros) {
+      expect(c.fecha < "2026-11-21", `a ${width}: ${c.fecha} es de la velada o posterior`).toBe(true);
+      expect(c.fecha, "la pelea cancelada con Moicano (19-sep) cuenta en la racha").not.toBe("2026-09-19");
+    }
+    // Y la comparativa física (5.19) sigue en el mismo desplegable.
+    await expect(panel.getByRole("table", { name: /^Comparativa física/ })).toBeVisible();
+    await expectNoHorizontalOverflow(page, `${DOHA} desplegado a ${width}`);
+    await boton.click();
+    await expect(panel).toBeHidden();
   }
 });
 
@@ -395,16 +560,41 @@ async function proximoEvento(page: Page): Promise<string | null> {
   return href;
 }
 
-test("el próximo evento (con rankings): cada ranking pegado a su nombre, de 360 a 1280", async ({ page }) => {
+test("el próximo evento: las caras a color, «Favorito de las casas» en cada fila y el póster junto a los botones", async ({
+  page,
+}) => {
   const href = await proximoEvento(page);
-  test.skip(href === null, "la portada no tiene próximo evento: no hay rankings que medir");
-  expect(await abrir(page, href!), `${href} no pinta su cartelera`).toBe("filas");
-  let vistos = 0;
-  for (const width of ANCHOS_CORTOS) {
-    const m = await comprobarFilasGrandes(page, href!, width);
-    vistos += m.rangos.length;
+  test.skip(href === null, "la portada no tiene próximo evento: no hay cartelera próxima que medir");
+  await abrirTarjeta(page, href!);
+  for (const width of [390, 768, 1024, 1440]) {
+    await asentar(page, width);
+    const m = await medirTarjeta(page);
+    const donde = `${href} a ${width}`;
+    expect(m.caras, `${donde}: no se midieron las dos caras de cada fila`).toHaveLength(m.filas * 2);
+    expect.soft(m.fallos, `${donde}: piezas fuera de su sitio`).toEqual([]);
+    for (const cara of m.caras) {
+      expect.soft(cara.gris, `${donde}: ${cara.donde} en gris en una velada sin disputar`).toBe(false);
+      expect.soft(cara.ancho, `${donde}: ${cara.donde}`).toBeCloseTo(CARA_TARJETA(width), 0);
+    }
+    expect.soft(m.marcas, `${donde}: marcas V/D en una velada sin disputar`).toBe(0);
+    await expectNoHorizontalOverflow(page, donde);
   }
-  test.skip(vistos === 0, `${href} no enseña ningún ranking: no hay hueco que medir`);
+  // rotulo-casas: lo que sale de las cuotas dice «Favorito de las casas».
+  const filas = page.locator('[data-testid="card-row"]');
+  const total = await filas.count();
+  await expect(filas.locator(".fr__fav", { hasText: "Favorito de las casas" })).toHaveCount(total);
+  await expect(page.locator('[data-testid="card-row"]', { hasText: "Favorito del mercado" })).toHaveCount(0);
+  // El póster (5.2), si lo hay, dentro del evento y AL LADO de los botones.
+  const poster = page.locator(".ev-poster img");
+  if ((await poster.count()) === 0) {
+    test.info().annotations.push({ type: "aviso", description: `${href} no tiene póster: no se ha medido` });
+    return;
+  }
+  await asentar(page, 1280);
+  const [p, b] = await Promise.all([poster.boundingBox(), page.locator(".ev-act__btns").boundingBox()]);
+  expect(p && b, "sin póster o sin botones").toBeTruthy();
+  expect(b!.x, "los botones no van a la derecha del póster").toBeGreaterThan(p!.x + p!.width);
+  expect(b!.y, "los botones no van a la altura del póster").toBeLessThan(p!.y + p!.height);
 });
 
 test("las «Peleas canceladas» de un evento futuro siguen pequeñas (36/48 px)", async ({ page }) => {
@@ -422,7 +612,7 @@ test("las «Peleas canceladas» de un evento futuro siguen pequeñas (36/48 px)"
     }
   }
   test.skip(conCanceladas === null, "ningún evento de «Próximos» tiene peleas canceladas");
-  expect(await abrir(page, conCanceladas!)).toBe("filas");
+  await abrirTarjeta(page, conCanceladas!);
   await page.locator("summary", { hasText: "Peleas canceladas" }).click();
   for (const width of [390, 1280]) {
     await asentar(page, width);
@@ -433,10 +623,12 @@ test("las «Peleas canceladas» de un evento futuro siguen pequeñas (36/48 px)"
       expect.soft(cara.ancho, `${conCanceladas} a ${width}: cancelada ${cara.donde}`).toBeCloseTo(LADO_PEQUENO(width), 0);
       expect.soft(cara.srcset, `${conCanceladas}: cancelada ${cara.donde} sin original`).toBeNull();
     }
-    // Y la cartelera de al lado, grande.
-    const cartelera = await medir(page, "cartelera");
+    // Y la cartelera de al lado, con su fila propia (s22, tanda 4: antes la
+    // fila grande de 72/96 px; ahora la cara de 40 px, 36 hasta 700).
+    const cartelera = await medirTarjeta(page);
+    expect(cartelera.caras.length).toBeGreaterThan(0);
     for (const cara of cartelera.caras) {
-      expect.soft(cara.ancho, `${conCanceladas} a ${width}: ${cara.donde}`).toBeCloseTo(LADO(width), 0);
+      expect.soft(cara.ancho, `${conCanceladas} a ${width}: ${cara.donde}`).toBeCloseTo(CARA_TARJETA(width), 0);
     }
   }
 });
@@ -567,74 +759,56 @@ test("/en-vivo: el marcador con las caras grandes (72/96 px), el chip encima, el
 // navegación RSC RETENIDA (la cabecera rsc, sin next-router-prefetch):
 // mientras, se ve loading.tsx. Se mide y se suelta.
 //
-// 🪤 TOLERANCIA DECLARADA de la primera fila: el esqueleto no sabe qué evento
-// llega, y la cabecera real cambia con él (un nombre de una o dos líneas, el
-// lema de una a tres, la emisión, los horarios por tramo). Medido el 30-oct en
-// los seis eventos de «Próximos»: a 390 la primera fila cae entre y=692 y
-// y=785 (93 px de un evento a otro); a 768, entre 846 y 894; a 1280, entre 869
-// y 897. El esqueleto se dibuja con la cabecera de una Fight Night con
-// preliminares (el caso de casi todas las semanas), y la tolerancia cubre la
-// mitad de ese abanico con margen. Antes de este cambio el salto era de 175 px
-// a 390 y de 534 a 1280.
-// 🪤 Y en las 24 h antes de la velada la cabecera crece: sale «Seguir la
-// velada» (a /en-vivo) y a 390 los botones parten en dos filas. Medido el
-// 30-oct a las 22:40 con la 1099 al día siguiente: la real en y=811 y el
-// esqueleto en 748, 62 px (a 768, 20; a 1280, 0,3). El abanico de 390 pasa a
-// 692-811, y la tolerancia a 70.
-const TOLERANCIA_PRIMERA_FILA: Record<number, number> = { 390: 70, 768: 40, 1280: 30 };
-// La altura de una fila: la real crece si el récord parte de línea (140-158 px
-// a 390); el esqueleto dibuja la de una línea.
-const TOLERANCIA_ALTO_FILA = 20;
+// s22, tanda 4, «evento» (29-nov). ANTES se medían el póster grande encima del
+// título, la fila grande (caras de 72/96) y la columna del chevron. AHORA: el
+// póster pequeño junto a los botones (.ev-poster), la primera fila de la
+// cartelera (.fr), la cara de 40/36 px (.fr__av) y el botón de 44 px (.tog).
+//
+// 🪤 TOLERANCIA DECLARADA de la primera fila y del póster: el esqueleto no sabe
+// qué evento llega y dibuja un h1 de una línea y una fila de botones; un
+// nombre de dos líneas o los botones partidos en el móvil mueven la cartelera.
+// Medido el 29-nov con la 1097 (UFC 335): sin la línea de la sede el
+// esqueleto caía 48 px arriba a 390, 47 a 768 y 12 a 1280.
+const TOLERANCIA_PRIMERA_FILA: Record<number, number> = { 390: 60, 768: 40, 1280: 30 };
+// La altura de una fila: la real crece si un nombre parte de línea.
+const TOLERANCIA_ALTO_FILA = 40;
 
 type MedidaCarga = {
   poster: { left: number; top: number; width: number; height: number } | null;
   primeraFila: number | null;
   altoFila: number | null;
   cara: number | null;
-  chevron: number | null;
+  boton: number | null;
 };
 
 async function medirCarga(page: Page, que: "esqueleto" | "real"): Promise<MedidaCarga> {
   return page.evaluate((que) => {
     const visible = (el: Element) => (el as HTMLElement).checkVisibility();
-    const filas = [
-      ...document.querySelectorAll<HTMLElement>(
-        que === "real" ? '[data-testid="bout-row"]' : '[class*="grid-cols-[1fr_auto_1fr]"]:not([data-testid="bout-row"])',
-      ),
-    ].filter((f) => visible(f) && !f.closest("details"));
-    const fila = filas[0];
-    const poster = [
-      ...document.querySelectorAll(que === "real" ? 'img[alt^="Póster de"]' : '[class*="aspect-[16/9]"]'),
+    const fila = [
+      ...document.querySelectorAll(que === "real" ? '[data-testid="card-row"]' : "[data-skeleton-row]"),
     ].find(visible);
-    const r = poster?.getBoundingClientRect();
-    const cara = fila?.querySelector(":scope > div > :first-child")?.getBoundingClientRect();
-    const chevron = fila?.parentElement?.nextElementSibling?.getBoundingClientRect();
+    const posterEl = [
+      ...document.querySelectorAll(que === "real" ? ".ev-poster img" : "[data-skeleton-poster] > :first-child"),
+    ].find(visible);
+    const r = posterEl?.getBoundingClientRect();
     return {
-      poster: r
-        ? { left: r.left, top: r.top + window.scrollY, width: r.width, height: r.height }
-        : null,
+      poster: r ? { left: r.left, top: r.top + window.scrollY, width: r.width, height: r.height } : null,
       primeraFila: fila ? fila.getBoundingClientRect().top + window.scrollY : null,
       altoFila: fila ? fila.getBoundingClientRect().height : null,
-      cara: cara ? cara.width : null,
-      chevron: chevron ? chevron.width : null,
+      cara: fila?.querySelector(".fr__av")?.getBoundingClientRect().width ?? null,
+      boton: fila?.querySelector(".tog")?.getBoundingClientRect().width ?? null,
     };
   }, que);
 }
 
-test("el esqueleto de la ficha cae donde cae la página: póster, primera fila y caras, a 390, 768 y 1280", async ({
+test("el esqueleto de la ficha cae donde cae la página: póster, primera fila, caras y botón, a 390, 768 y 1280", async ({
   page,
 }) => {
   for (const width of [390, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/eventos");
-    // La primera tarjeta de «Próximos» CON póster y con cartelera: el
-    // esqueleto dibuja siempre el póster y las filas, y una velada sin póster
-    // (1 de las 9 próximas el 29-oct) o «por confirmar» no tiene con qué
-    // compararse. Cuál es la primera cambia cada semana: se elige, no se exige.
-    // s22, tanda 4 (29-nov): /eventos is a list of rows ([data-event-row], the
-    // whole row is the link .ev__go) with the poster's thumbnail, and the card
-    // of the week above them ([data-week], its poster in .wk__poster). Until
-    // then a grid of cards (div.group). The row first; with none, the week's.
+    // La primera velada de «Próximos» CON póster y con cartelera: el esqueleto
+    // dibuja siempre el póster y las filas. Cuál es cambia cada semana.
     const fila = page
       .locator("[data-event-row]")
       .filter({ has: page.locator('img[alt^="Póster de"]') })
@@ -670,13 +844,13 @@ test("el esqueleto de la ficha cae donde cae la página: póster, primera fila y
     await page.waitForTimeout(800); // que llegue el prefetch del esqueleto
     await tarjeta.click();
     await expect(
-      page.locator('[class*="grid-cols-[1fr_auto_1fr]"]:not([data-testid="bout-row"]):visible').first(),
+      page.locator("[data-skeleton-row]:visible").first(),
       `${href} a ${width}: no sale el esqueleto de la ficha`,
     ).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
     const esqueleto = await medirCarga(page, "esqueleto");
     soltar();
-    await expect(page.locator('[data-testid="bout-row"]:visible').first()).toBeVisible();
+    await expect(page.locator('[data-testid="card-row"]:visible').first()).toBeVisible();
     await esperarHidratacion(page);
     await page.evaluate(() => document.fonts.ready);
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -687,15 +861,17 @@ test("el esqueleto de la ficha cae donde cae la página: póster, primera fila y
     console.log(`${donde}: esqueleto ${JSON.stringify(esqueleto)} · real ${JSON.stringify(real)}`);
     expect(esqueleto.poster, `${donde}: el esqueleto sin póster`).not.toBeNull();
     expect(real.poster, `${donde}: la tarjeta tenía póster y la ficha no`).not.toBeNull();
-    for (const k of ["left", "top", "width", "height"] as const) {
+    for (const k of ["left", "width", "height"] as const) {
       expect.soft(Math.abs(esqueleto.poster![k] - real.poster![k]), `${donde}: póster, ${k}`).toBeLessThanOrEqual(1);
     }
+    expect
+      .soft(Math.abs(esqueleto.poster!.top - real.poster!.top), `${donde}: póster, top`)
+      .toBeLessThanOrEqual(TOLERANCIA_PRIMERA_FILA[width]);
     expect.soft(esqueleto.cara, `${donde}: la cara del esqueleto`).toBeCloseTo(real.cara ?? 0, 0);
-    expect.soft(esqueleto.chevron, `${donde}: la columna del chevron`).toBeCloseTo(real.chevron ?? 0, 0);
+    expect.soft(esqueleto.boton, `${donde}: el botón de desplegar`).toBeCloseTo(real.boton ?? 0, 0);
     expect
       .soft(Math.abs((esqueleto.altoFila ?? 0) - (real.altoFila ?? 0)), `${donde}: alto de la primera fila`)
       .toBeLessThanOrEqual(TOLERANCIA_ALTO_FILA);
-    // Soft: un ancho que se pasa no deja sin medir los otros dos.
     expect
       .soft(
         Math.abs((esqueleto.primeraFila ?? 0) - (real.primeraFila ?? 0)),

@@ -730,37 +730,36 @@ for (const motor of ["chromium", "webkit"] as const) {
       await recorrerTamanos(pagina, "ficha", `[${motor}] /fighters/${redId}`);
     });
 
-    // ── Filas de cartelera: los dos headshots de cada fila a la misma altura.
-    // Desde el 30-oct la ficha pinta la fila grande (ROW_LAYOUTS.large): por
-    // debajo de lg cada esquina se apila con la cara ARRIBA y la fila va con
-    // items-start, así que una línea de récord que parte en dos crece hacia
-    // abajo y no mueve la cara; desde lg vuelven a ir centradas (items-center).
-    // Aquí se vigila que siga así, con los datos reales y metiendo texto de más
-    // en una esquina.
+    // ── Filas de cartelera: las dos caras de cada fila a la misma altura.
+    // s22, tanda 4, «evento» (29-nov): ANTES se medía la fila grande del
+    // directo (EventBoutRow, [data-testid="bout-row"], el primer hijo de cada
+    // [data-bout-corner]). AHORA la ficha del evento pinta su fila propia
+    // (EventCardRow, [data-testid="card-row"]) y se mide la caja de la cara
+    // (.fr__av) de cada esquina ([data-corner]): con los datos reales y
+    // metiendo texto de más en la roja (un nombre largo que parte en dos
+    // líneas, la cuota y la placa de «Actuación de la noche»), las dos caras
+    // siguen arrancando a la misma altura.
 
     async function medirCartelera(pagina: Page, url: string): Promise<void> {
       await pagina.goto(url);
-      const filas = pagina.locator('[data-testid="bout-row"]');
+      const filas = pagina.locator('[data-testid="card-row"]');
       await expect(filas.first(), `${url} no tiene filas de cartelera`).toBeVisible();
       const total = await filas.count();
       await esperarQueAsiente(pagina);
 
       const pasadas = [
         { nombre: "datos reales", meterTexto: false },
-        // En /eventos/1098 no hay bonos en la base (11-oct): se mete a mano
-        // «GANA + POTN + cuota» y un nombre largo en la esquina roja.
-        { nombre: "con GANA, POTN, cuota y nombre largo en la roja", meterTexto: true },
+        { nombre: "con cuota, POTN y nombre largo en la roja", meterTexto: true },
       ];
       for (const pasada of pasadas) {
         if (pasada.meterTexto) {
           await pagina.evaluate(() => {
-            for (const fila of document.querySelectorAll('[data-testid="bout-row"]')) {
-              const textos = fila.querySelector('[data-bout-corner="red"] > :last-child');
-              const lineas = textos?.querySelectorAll("p");
-              if (!lineas || lineas.length < 2) continue;
-              const nombre = lineas[0].querySelector("span.truncate");
+            for (const fila of document.querySelectorAll('[data-testid="card-row"]')) {
+              const roja = fila.querySelector('[data-corner="red"] .fr__n');
+              if (!roja) continue;
+              const nombre = roja.querySelector(".fr__nm");
               if (nombre) nombre.textContent = "Abdul-Kareem Al-Selwady de Andrade";
-              lineas[1].append(" +250 GANA POTN Actuación de la Noche");
+              roja.querySelector("small")?.append(" · +250 · Actuación de la Noche");
             }
           });
         }
@@ -769,13 +768,12 @@ for (const motor of ["chromium", "webkit"] as const) {
           await pagina.setViewportSize({ width, height: 900 });
           await dosFrames(pagina);
           const filasMedidas = await pagina.evaluate(() =>
-            Array.from(document.querySelectorAll('[data-testid="bout-row"]')).map((fila) => {
+            Array.from(document.querySelectorAll('[data-testid="card-row"]')).map((fila) => {
               const arriba = (esquina: string) => {
-                const caja = (
-                  fila.querySelector(`[data-bout-corner="${esquina}"] > :first-child`) as HTMLElement
-                ).getBoundingClientRect();
+                const cara = fila.querySelector(`[data-corner="${esquina}"] .fr__av`);
+                const caja = cara?.getBoundingClientRect();
                 // Sin caja, y=0 en las dos esquinas: verde falso (ver medirPar).
-                if (caja.height === 0) throw new Error(`headshot ${esquina} sin caja en una fila`);
+                if (!caja || caja.height === 0) throw new Error(`cara ${esquina} sin caja en una fila`);
                 return caja.top;
               };
               return {
@@ -792,7 +790,7 @@ for (const motor of ["chromium", "webkit"] as const) {
             expect
               .soft(
                 diferencia,
-                `[${motor}] ${url} (${pasada.nombre}) a ${width}: «${fila.texto}» — headshot rojo en ` +
+                `[${motor}] ${url} (${pasada.nombre}) a ${width}: «${fila.texto}» — cara roja en ` +
                   `y=${fila.red.toFixed(1)} y azul en y=${fila.blue.toFixed(1)}`,
               )
               .toBeLessThanOrEqual(TOLERANCIA_PX);

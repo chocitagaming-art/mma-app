@@ -18,10 +18,9 @@ import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } fro
 //     ganador no lo corta la tarjeta. Sin desbordar la página.
 //   · Las dos caras de cada fila arrancan a la misma altura, y un nombre que no
 //     cabe NUNCA tiene la cara a su lado: la cara grande no le come el ancho.
-//   · La ficha del mismo evento, con las MISMAS caras grandes (el dueño,
-//     30-oct: la fila grande también en la cartelera de /eventos/[id],
-//     /ufc-hoy y /en-vivo; lo mide además e2e/evento-caras.spec.ts) y las
-//     mismas reglas.
+//   · La ficha del mismo evento tiene la cara de cada luchador de la portada
+//     (desde el 29-nov en su fila propia, de 40 px: s22, tanda 4, «evento»;
+//     la mide a fondo e2e/evento-caras.spec.ts).
 //
 // 🪤 SIN NOMBRES FIJOS: el «Último evento» cambia cada semana. Todo se mide por
 // estructura, y el evento de la ficha se saca del «Ver resultados completos».
@@ -339,9 +338,14 @@ test("portada: el mismo barrido a 360, 414, 820, 1024, 1440 y 1920", async ({ pa
   }
 });
 
-// Invertido a propósito el 30-oct (antes: «la ficha del mismo evento no cambia:
-// sus caras siguen a 36/48 px y sin el original»): el dueño pidió la fila
-// grande también en la cartelera de /eventos/[id].
+// Cambiado otra vez el 29-nov (s22, tanda 4, «evento», maquetas final/v2
+// aprobadas el 28-nov). ANTES (desde el 30-oct): la ficha del mismo evento
+// pintaba la MISMA fila grande que la portada (caras de 72/96 px, el original
+// en el srcset) y se medía con las mismas reglas que la portada. AHORA la ficha
+// tiene su fila propia (EventCardRow, [data-testid="card-row"]): la cara de
+// CADA luchador de la portada sigue estando en la ficha, a 40 px (36 hasta
+// 700), dos por fila y sin desbordar. Su geometría la mide a fondo
+// e2e/evento-caras.spec.ts; la fila grande de la portada, este fichero arriba.
 async function abrirFichaDelUltimoEvento(page: Page): Promise<{ href: string; nombres: string[] }> {
   const seccion = await abrirPortada(page);
   const enlace = seccion.getByRole("link", { name: /Ver resultados completos/ });
@@ -351,22 +355,44 @@ async function abrirFichaDelUltimoEvento(page: Page): Promise<{ href: string; no
     imgs.map((img) => img.getAttribute("alt") ?? ""),
   );
   await page.goto(href!);
-  await expect(page.locator('[data-testid="bout-row"]:visible').first()).toBeVisible();
+  await expect(page.locator('[data-testid="card-row"]:visible').first()).toBeVisible();
   await esperarHidratacion(page);
   await page.evaluate(() => document.fonts.ready);
   return { href: href!, nombres };
 }
 
-test("la ficha del mismo evento, con las mismas caras grandes y las mismas reglas", async ({ page }) => {
+/** Las caras de la cartelera de la ficha: dos por fila, de 40 px (36 hasta 700). */
+async function comprobarFicha(page: Page, href: string, width: number): Promise<void> {
+  await asentar(page, width);
+  const m = await page.evaluate(() => {
+    const filas = [...document.querySelectorAll<HTMLElement>('[data-testid="card-row"]')].filter((f) =>
+      f.checkVisibility(),
+    );
+    return {
+      filas: filas.length,
+      caras: filas.flatMap((f) =>
+        [...f.querySelectorAll<HTMLElement>(".fr__av")].map((c) => c.getBoundingClientRect().width),
+      ),
+    };
+  });
+  const lado = width <= 700 ? 36 : 40;
+  expect(m.filas, `${href} a ${width}: sin filas`).toBeGreaterThan(0);
+  expect(m.caras, `${href} a ${width}: no hay dos caras por fila`).toHaveLength(m.filas * 2);
+  for (const ancho of m.caras) expect.soft(ancho, `${href} a ${width}: una cara`).toBeCloseTo(lado, 0);
+  await expectNoHorizontalOverflow(page, `${href} a ${width}`);
+}
+
+test("la ficha del mismo evento, con la cara de cada luchador de la portada", async ({ page }) => {
   const { href, nombres } = await abrirFichaDelUltimoEvento(page);
-  // Las mismas caras que la portada están aquí: se compara lo mismo.
+  // Las mismas caras que la portada están aquí.
   const aqui = new Set(
-    await page.locator('[data-bout-corner] img[alt^="Foto de "]').evaluateAll((imgs) =>
+    await page.locator('[data-testid="card-row"] .fr__av img[alt^="Foto de "]').evaluateAll((imgs) =>
       imgs.map((img) => img.getAttribute("alt") ?? ""),
     ),
   );
+  expect(nombres.length, "la portada no tiene caras que comparar").toBeGreaterThan(0);
   expect(nombres.filter((n) => !aqui.has(n)), `${href}: caras de la portada que no están en la ficha`).toEqual([]);
-  await comprobar(page, page.viewportSize()?.width ?? 0, "evento");
+  await comprobarFicha(page, href, page.viewportSize()?.width ?? 0);
 });
 
 test("la ficha del mismo evento: el mismo barrido a 360, 414, 820, 1024, 1440 y 1920", async ({ page }, testInfo) => {
@@ -374,8 +400,8 @@ test("la ficha del mismo evento: el mismo barrido a 360, 414, 820, 1024, 1440 y 
     testInfo.project.name !== "escritorio-light",
     "cada ancho se fija a mano y el tema no cambia la geometría: basta un proyecto",
   );
-  await abrirFichaDelUltimoEvento(page);
+  const { href } = await abrirFichaDelUltimoEvento(page);
   for (const width of OTROS_ANCHOS) {
-    await comprobar(page, width, "evento");
+    await comprobarFicha(page, href, width);
   }
 });

@@ -62,7 +62,7 @@ test.beforeEach(async ({ page, baseURL }, testInfo) => {
 });
 
 type Caja = { left: number; right: number };
-type Medida = { contenido: Caja; poster: Caja; bloques: Record<string, Caja> };
+type Medida = { contenido: Caja; bloques: Record<string, Caja> };
 
 async function abrir(page: Page): Promise<void> {
   await page.goto(EVENTO);
@@ -109,7 +109,6 @@ async function medir(page: Page, width: number): Promise<Medida> {
         left: c.left + parseFloat(estilo.paddingLeft),
         right: c.right - parseFloat(estilo.paddingRight),
       },
-      poster: caja(document.querySelector('img[alt^="Póster de"]'), "el póster"),
       bloques: {
         "el rótulo del careo": caja(careo.h2, "el rótulo del careo"),
         "el vídeo del careo": caja(video(careo.sec), "el vídeo del careo"),
@@ -122,20 +121,24 @@ async function medir(page: Page, width: number): Promise<Medida> {
   });
 }
 
+// s22, tanda 4, «evento» (29-nov): ANTES la columna se medía contra el póster,
+// que iba grande y centrado encima del título con el mismo ancho (768 px).
+// AHORA el póster va pequeño en la cabecera (junto a los botones o bajo la caja
+// de las casas, final/v2) y ya no sirve de regla: careo y pesaje se miden
+// contra la columna en sí, 768 px y centrada en el contenido de la página.
+const COLUMNA_PX = 768;
+
 test(`${EVENTO} en escritorio: careo y pesaje en la columna del directo (768 px, centrada)`, async ({ page }) => {
   await abrir(page);
   for (const width of ESCRITORIO) {
     const m = await medir(page, width);
+    const ancho = m.contenido.right - m.contenido.left;
     // Si la columna no dejara hueco a los lados, el test no probaría nada.
-    expect(m.poster.left - m.contenido.left, `a ${width}: el póster ya no deja margen`).toBeGreaterThan(30);
+    expect(ancho - COLUMNA_PX, `a ${width}: el contenido ya no deja margen a la columna`).toBeGreaterThan(60);
     const centro = (m.contenido.left + m.contenido.right) / 2;
     for (const [que, c] of Object.entries(m.bloques)) {
-      expect.soft(Math.abs(c.left - m.poster.left),
-        `a ${width}: ${que} empieza en x=${c.left.toFixed(1)}; el directo y el póster, en x=${m.poster.left.toFixed(1)}`,
-      ).toBeLessThanOrEqual(TOLERANCIA_PX);
-      expect.soft(Math.abs(c.right - m.poster.right),
-        `a ${width}: ${que} acaba en x=${c.right.toFixed(1)}; el directo y el póster, en x=${m.poster.right.toFixed(1)}`,
-      ).toBeLessThanOrEqual(TOLERANCIA_PX);
+      expect.soft(Math.abs(c.right - c.left - COLUMNA_PX), `a ${width}: ${que} mide ${(c.right - c.left).toFixed(1)} px`)
+        .toBeLessThanOrEqual(TOLERANCIA_PX);
       expect.soft(Math.abs((c.left + c.right) / 2 - centro), `a ${width}: ${que} no está centrado`)
         .toBeLessThanOrEqual(TOLERANCIA_PX);
     }
@@ -162,7 +165,7 @@ type Lineas = { revisadas: number; ocultas: number; ganas: number; partidas: str
 // Solo hace falta la cartelera (no el careo ni el pesaje de los otros tests).
 async function abrirCartelera(page: Page, evento: string): Promise<void> {
   await page.goto(evento);
-  await expect(page.locator('[data-testid="bout-row"]').first()).toBeVisible();
+  await expect(page.locator('[data-testid="card-row"]').first()).toBeVisible();
   await esperarHidratacion(page);
   await page.evaluate(() => document.fonts.ready);
 }
@@ -187,7 +190,11 @@ async function medirLineas(page: Page, width: number): Promise<Lineas> {
     let revisadas = 0;
     let ocultas = 0;
     let ganas = 0;
-    for (const esquina of document.querySelectorAll("[data-bout-corner]")) {
+    // s22, tanda 4, «evento»: la fila propia de la ficha (EventCardRow). ANTES
+    // [data-bout-corner] y su segundo <p>; AHORA [data-corner] y la línea del
+    // récord (.fr__n small), dentro de la columna del nombre (.fr__n). «GANA»
+    // ya no es texto: el ganador es la esquina .win (con su marca V).
+    for (const esquina of document.querySelectorAll("[data-corner]")) {
       // Plegada o sin pintar: no se ve, no cuenta (ver el encabezado). El
       // selector va aparte de checkVisibility() para no depender de cómo
       // pliegue cada navegador el <details>.
@@ -195,16 +202,16 @@ async function medirLineas(page: Page, width: number): Promise<Lineas> {
         ocultas += 1;
         continue;
       }
-      const lado = esquina.getAttribute("data-bout-corner");
-      const columna = esquina.lastElementChild?.getBoundingClientRect();
-      const linea = esquina.querySelectorAll("p")[1];
+      const lado = esquina.getAttribute("data-corner");
+      const columna = esquina.querySelector(".fr__n")?.getBoundingClientRect();
+      const linea = esquina.querySelector(".fr__n small");
       if (!columna || !linea) continue;
+      if (esquina.classList.contains("win")) ganas += 1;
       for (const nodo of linea.childNodes) {
         const texto = nodo.textContent?.trim() ?? "";
         const rects = fragmentos(nodo);
         if (!texto || rects.length === 0) continue; // sin caja no cuenta como revisada
         revisadas += 1;
-        if (texto === "GANA") ganas += 1;
         if (new Set(rects.map((r) => Math.round(r.top))).size > 1) partidas.push(`«${texto}» (${lado})`);
         const sale = rects.some((r) => r.left < columna.left - 1 || r.right > columna.right + 1);
         if (sale) fuera.push(`«${texto}» (${lado})`);
@@ -220,7 +227,7 @@ async function expectLineasEnteras(page: Page, m: Lineas, que: string): Promise<
   await expectNoHorizontalOverflow(page, que);
 }
 
-test(`${EVENTO} en el móvil: el récord, la cuota y GANA nunca se parten por dentro ni se salen de su esquina`, async ({ page }) => {
+test(`${EVENTO} en el móvil: el récord y la cuota nunca se parten por dentro ni se salen de su esquina`, async ({ page }) => {
   await abrirCartelera(page, EVENTO);
   for (const width of MOVILES) {
     const m = await medirLineas(page, width);
@@ -236,14 +243,14 @@ test(`${EVENTO} en el móvil: lo plegado en un <details> no se mide; desplegado,
   // Una COPIA (no la fila de React) de la primera fila, en un <details> cerrado
   // justo debajo de ella: mismo ancho, como las canceladas de la página.
   const record = await page.evaluate(() => {
-    const fila = document.querySelector('[data-testid="bout-row"]');
+    const fila = document.querySelector('[data-testid="card-row"]');
     if (!fila) throw new Error("no encuentro la primera fila");
     const plegado = document.createElement("details");
     plegado.dataset.e2e = "plegado";
     plegado.innerHTML = "<summary>Peleas canceladas (1)</summary>";
     plegado.append(fila.cloneNode(true));
     fila.after(plegado);
-    const pieza = plegado.querySelector<HTMLElement>('[data-bout-corner="red"] p:nth-of-type(2) > span');
+    const pieza = plegado.querySelector<HTMLElement>('[data-corner="red"] .fr__n small > span');
     if (!pieza?.textContent) throw new Error("la copia no tiene récord");
     // Fuera de su columna (pisa el VS): si se midiera, sería un rojo.
     pieza.dataset.e2e = "fuera";
@@ -252,7 +259,7 @@ test(`${EVENTO} en el móvil: lo plegado en un <details> no se mide; desplegado,
     return pieza.textContent.trim();
   });
   const plegado = page.locator('details[data-e2e="plegado"]');
-  const esquinas = await plegado.locator("[data-bout-corner]").count();
+  const esquinas = await plegado.locator("[data-corner]").count();
   expect(esquinas, "la copia plegada no trae sus dos esquinas").toBe(2);
   const cerrado = new Map<number, number>();
   for (const width of MOVILES) {

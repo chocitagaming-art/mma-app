@@ -70,12 +70,14 @@ const CASOS: CasoVolver[] = [
   {
     nombre: "ficha de evento → listado de eventos",
     ficha: "/eventos/357",
-    padre: "/eventos",
-    // Las pestañas Próximos/Pasados son del listado y de nadie más. Se elige la
-    // pestaña "Pasados" porque su href lleva el parámetro y no se confunde con
-    // los "Eventos" del menú ni del pie.
-    marca: (page) => page.locator('main a[href="/eventos?view=pasados"]'),
-    descripcionMarca: 'la pestaña "Pasados" del listado',
+    // s22, tanda 4, «evento» (29-nov, función 5.1): ANTES el volver de un
+    // evento PASADO iba a "/eventos", que abre la pestaña «Próximos»; AHORA va a
+    // la pestaña de los pasados, como dice la maqueta («Eventos pasados»).
+    padre: "/eventos?view=pasados",
+    // Las pestañas Próximos/Pasados son del listado y de nadie más: se llega
+    // con «Pasados» marcada como la página actual.
+    marca: (page) => page.locator('main a[href="/eventos?view=pasados"][aria-current="page"]'),
+    descripcionMarca: 'la pestaña "Pasados" del listado, abierta',
     selectorHermanos: 'main a[href^="/eventos/"]',
     // A propósito 1 y no 3: la pestaña por defecto es "Próximos" y el número de
     // veladas anunciadas lo decide el calendario de la UFC, no nosotros. Poner
@@ -122,9 +124,10 @@ for (const caso of CASOS) {
 
     // waitForURL con la ruta EXACTA: `**/fighters` también casaría con
     // /fighters/6493, y entonces "no haber navegado" pasaría por bueno.
-    await page.waitForURL((url) => url.pathname === caso.padre);
+    // Con su parámetro (la pestaña de /eventos va en ?view=).
+    await page.waitForURL((url) => url.pathname + url.search === caso.padre);
     expect(
-      new URL(page.url()).pathname,
+      new URL(page.url()).pathname + new URL(page.url()).search,
       `el volver de ${caso.ficha} no acabó en ${caso.padre}`,
     ).toBe(caso.padre);
 

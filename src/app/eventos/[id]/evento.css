@@ -1,0 +1,710 @@
+/* /eventos/[id] in the Retransmisión design (s22, tanda 4, part «evento»,
+   final/v2/evento-pasado.html and evento-proximo.html). The system pieces
+   (.band, .jaula, .dh, .rotulo, .titular, .plate, .res, .racha, .board, .fr,
+   .hit, .btn, .mir…) live in retransmision.css; this file holds what only the
+   event page draws, ported from the mock-ups.
+
+   🪤 Every rule is scoped to the page root, .evd (page.tsx and loading.tsx wrap
+   their content in it): Next keeps a route's CSS loaded after a client
+   navigation, and .fr/.board are also the system's.
+
+   Motion: only transform/opacity (the winner rising, the panel fading in), and
+   nothing waits for it; with reduced motion, nothing moves. */
+
+@layer components {
+  .evd :is(a, button, summary):focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 3px;
+  }
+  .evd .btn:focus-visible {
+    outline-offset: 5px;
+  }
+
+  /* ---------- 1 · header (both): back, rótulo, h1, bonus line ---------- */
+  .evd .rh {
+    padding: var(--s6) 0 var(--s7);
+  }
+  .evd .rh .dh__h {
+    max-width: 20ch;
+  }
+  .evd .ev-when {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 18px;
+    margin: var(--s3) 0 0;
+    font: 500 0.88rem/1.4 var(--f-text);
+    color: var(--ink-2);
+  }
+  .evd .ev-when p {
+    margin: 0;
+    color: inherit;
+  }
+  .evd .bonos {
+    position: relative;
+    z-index: 3;
+    max-width: min(100%, 620px);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin: var(--s4) 0 0;
+    font: 600 0.9rem/1.35 var(--f-display);
+    font-stretch: 108%;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .evd .bonos b {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  /* the bonus plate: an outline in gold ink (v2, approved 28-nov) */
+  .evd .plate--bono {
+    background: none;
+    clip-path: none;
+    color: var(--gold-ink);
+    box-shadow: inset 0 0 0 1px currentColor;
+    padding: 0.38em 0.7em 0.34em;
+    white-space: nowrap;
+  }
+  .evd .plate--bono svg {
+    width: 1.05em;
+    height: 1.05em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+  }
+  /* in a row the plate reads «Actuación» (the full name stays for screen
+     readers): «Actuación de la noche» does not fit a phone's corner nor the
+     desktop column, and the plate never breaks in two */
+  .evd .plate--bono .b-l {
+    display: none;
+  }
+
+  /* ---------- 1a · past: headline, the main event winner, the bookmakers' box ---------- */
+  .evd .res-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 250px 340px;
+    gap: var(--s5);
+    align-items: start;
+    margin-top: var(--s5);
+  }
+  .evd .res-top--nowin {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+  .evd .res-top .titular {
+    position: relative;
+    z-index: 2;
+    margin: 0;
+    max-width: 22ch;
+  }
+  .evd .rh__win {
+    position: relative;
+    z-index: 1;
+    align-self: end;
+    margin: 0;
+    height: 100%;
+    min-height: 330px;
+  }
+  .evd .rh__win .rh__ph {
+    position: absolute;
+    bottom: calc(-1 * var(--s7));
+    left: 50%;
+    width: 300px;
+    height: 460px;
+    transform: translateX(-50%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent);
+    mask-image: linear-gradient(to bottom, #000 72%, transparent);
+    animation: evd-rise 900ms var(--ease-out) 150ms both;
+  }
+  .evd .rh__win figcaption {
+    position: absolute;
+    right: 0;
+    bottom: -6px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    white-space: nowrap;
+    font: 500 0.82rem/1 var(--f-text);
+    color: var(--ink-2);
+  }
+  .evd .rh__win figcaption b {
+    font: 800 1.05rem/1 var(--f-display);
+    font-stretch: 85%;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  @keyframes evd-rise {
+    from {
+      opacity: 0;
+      transform: translateX(-50%) translateY(24px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(-50%);
+    }
+  }
+
+  .evd .res-side {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    gap: var(--s4);
+    align-content: start;
+  }
+  .evd .acierto {
+    position: relative;
+    z-index: 2;
+    padding: var(--s5);
+    background: var(--air-panel, var(--plate));
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  .evd .acierto__k {
+    margin: 0;
+  }
+  .evd .acierto__n {
+    margin: var(--s2) 0 0;
+    font: 800 var(--n-xl, 4.5rem) / 0.9 var(--f-display);
+    font-stretch: 118%;
+    color: var(--ink);
+  }
+  .evd .acierto__de {
+    font-size: 0.45em;
+    color: var(--ink-3);
+  }
+  .evd .acierto__t {
+    margin: var(--s3) 0;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .evd .acierto__cells {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .evd .acierto__cells .res {
+    width: 1.6em;
+    height: 1.6em;
+    font-size: 0.8rem;
+  }
+  .evd .acierto__cells svg {
+    width: 0.95em;
+    height: 0.95em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+  }
+
+  .evd .acierto__split {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    margin: var(--s4) 0 0;
+    padding-top: var(--s3);
+    border-top: 1px solid var(--rule);
+  }
+  .evd .acierto__split div + div {
+    padding-left: var(--s3);
+    border-left: 1px solid var(--rule);
+  }
+  .evd .acierto__split dd {
+    margin: 4px 0 0;
+    font: 800 1.1rem/1 var(--f-display);
+    font-stretch: 110%;
+    color: var(--ink);
+  }
+
+  /* ---------- 1b · upcoming: the official poster beside the actions ---------- */
+  .evd .ev-act {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: var(--s5);
+    align-items: start;
+    margin-top: var(--s6);
+  }
+  .evd .ev-act--noposter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .evd .ev-poster {
+    margin: 0;
+  }
+  .evd .ev-poster img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  .evd .ev-poster figcaption {
+    margin-top: 6px;
+    font-size: 0.78rem;
+    color: var(--ink-3);
+  }
+  .evd .ev-act__btns {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s3) var(--s4);
+    margin-top: var(--s4);
+  }
+  .evd .ev-act .ev-when {
+    margin-top: 0;
+  }
+
+  /* ---------- 2 · the card ---------- */
+  .evd .grp {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s2) var(--s4);
+    margin: var(--s7) 0 var(--s3);
+  }
+  .evd .grp {
+    margin-top: 0;
+  }
+  .evd .board + .grp,
+  .evd section + section > .grp {
+    margin-top: var(--s7);
+  }
+  .evd .fr__p .hit {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+  .evd .fr__p .hit small {
+    flex-basis: 100%;
+    margin-top: 1px;
+  }
+  .evd .grp h3 {
+    margin: 0;
+    font: 800 1.5rem/1 var(--f-display);
+    font-stretch: 72%;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .evd .grp p {
+    margin: 0;
+    font: 600 0.82rem/1.3 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .evd .board > li {
+    list-style: none;
+  }
+  .evd .fr__go {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+  .evd .fr__go:focus-visible {
+    outline-offset: -3px;
+  }
+  .evd .fr__f {
+    position: relative;
+  }
+  .evd .fr__n {
+    display: block;
+  }
+  .evd .fr__n small i {
+    font-style: normal;
+  }
+  .evd .board .fr:hover .fr__f.win .fr__nm {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.14em;
+  }
+  .evd .board--next .fr__n {
+    color: var(--ink);
+    font-weight: 800;
+  }
+  .evd .fr__av {
+    position: relative;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    overflow: hidden;
+    background: var(--plate-2);
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  .evd .fr__av > div {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .evd .fr__f.lose .fr__av img {
+    filter: grayscale(0.85) brightness(0.82);
+    opacity: 0.75;
+  }
+  .evd .fr__f.win .fr__av {
+    box-shadow:
+      inset 0 -3px 0 var(--ink),
+      inset 0 0 0 1px var(--rule);
+  }
+  .evd .fr__div .plate {
+    margin-top: 7px;
+  }
+  .evd .fr__bono {
+    display: block;
+    margin-top: 7px;
+  }
+  .evd .fr__fav {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .evd .fr__fav b {
+    font: 800 1.02rem/1.1 var(--f-display);
+    font-stretch: 90%;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .evd .fr__fav b.none {
+    font-weight: 600;
+    color: var(--ink-3);
+  }
+  .evd .fr .hit svg {
+    width: 1.05em;
+    height: 1.05em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+  }
+
+  /* the fold button (44 px) and its panel */
+  .evd .tog {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    color: var(--ink-2);
+    box-shadow: inset 0 0 0 1px var(--rule);
+    transition:
+      box-shadow var(--d-fast),
+      color var(--d-fast);
+  }
+  .evd .tog:hover {
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--ink-3);
+  }
+  .evd .tog svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    transition: transform 0.24s var(--ease-out);
+  }
+  .evd .tog[aria-expanded="true"] {
+    color: var(--bg);
+    background: var(--ink);
+    box-shadow: none;
+  }
+  .evd .tog[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+  .evd .frx {
+    padding: var(--s4) var(--s3) var(--s5);
+    border-bottom: 1px solid var(--rule);
+    background: var(--plate);
+  }
+  .evd .frx[hidden] {
+    display: none;
+  }
+  .evd .frx.open {
+    animation: fadeup 240ms var(--ease-out) both;
+  }
+  .evd .rx {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s5) var(--s7);
+  }
+  .evd .rx__f--b {
+    text-align: right;
+  }
+  .evd .rx__n {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font: 800 1.15rem/1 var(--f-display);
+    font-stretch: 80%;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .evd .rx__f--b .rx__n {
+    flex-direction: row-reverse;
+  }
+  .evd .cm {
+    width: 10px;
+    height: 10px;
+    flex: none;
+  }
+  .evd .cm--r {
+    background: var(--tally-fill);
+  }
+  .evd .cm--b {
+    background: var(--blue-fill);
+  }
+  .evd .rx__t {
+    margin: 6px 0 var(--s3);
+    font-size: 0.9rem;
+    line-height: 1.4;
+    color: var(--ink-2);
+  }
+  .evd .rx__t b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .evd .rx .racha li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+  .evd .rx .racha small {
+    font: 600 0.75rem/1 var(--f-display);
+    font-stretch: 110%;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+  .evd .rx__f--b .racha {
+    justify-content: flex-end;
+  }
+  .evd .rx__e {
+    margin: 6px 0 0;
+    max-width: 44ch;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    color: var(--ink-3);
+  }
+  .evd .rx__f--b .rx__e {
+    margin-left: auto;
+  }
+  .evd .frx .mir {
+    margin-top: var(--s5);
+  }
+  /* «Cambiante» does not fit the system's 5.6rem value column */
+  .evd .frx .mir__r {
+    grid-template-columns: minmax(0, 1fr) minmax(5.6rem, auto) 7rem minmax(5.6rem, auto) minmax(0, 1fr);
+  }
+  .evd .rx__foot {
+    margin: var(--s4) 0 0;
+    padding-top: var(--s3);
+    border-top: 1px solid var(--rule);
+    font-size: 0.84rem;
+    color: var(--ink-3);
+  }
+  .evd .res-foot {
+    max-width: 70ch;
+    margin: var(--s6) 0 0;
+    font-size: 0.84rem;
+    line-height: 1.5;
+    color: var(--ink-3);
+  }
+  .evd .ev-empty {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--ink-2);
+  }
+
+  /* cancelled bouts (5.21): folded, the old small row inside */
+  .evd .ev-cancel {
+    margin-top: var(--s6);
+  }
+  .evd .ev-cancel summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    min-height: 44px;
+    cursor: pointer;
+    list-style: none;
+    font: 700 0.95rem/1 var(--f-display);
+    font-stretch: 100%;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .evd .ev-cancel summary::-webkit-details-marker {
+    display: none;
+  }
+  .evd .ev-cancel summary:hover {
+    color: var(--ink);
+  }
+  .evd .ev-cancel[open] .ev-cancel__chev {
+    transform: rotate(90deg);
+  }
+  .evd .ev-cancel__chev {
+    display: inline-block;
+    transition: transform 0.2s var(--ease-out);
+  }
+
+  /* the videos below the card keep their 768 px column (evento-columna.spec) */
+  .evd .evd__videos {
+    padding-bottom: var(--s8);
+  }
+
+  /* ---------- the desktop rows (≥ 1101 px): one line per fight ---------- */
+  @media (min-width: 1101px) {
+    .evd .board .fr {
+      grid-template-columns: 110px minmax(0, 1fr) 30px minmax(0, 1fr) 150px 84px 170px 44px;
+    }
+    .evd .board--next .fr {
+      grid-template-columns: 110px minmax(0, 1fr) 30px minmax(0, 1fr) 200px 44px;
+    }
+  }
+  @media (max-width: 1100px) {
+    /* stacked corners: both start at the top of their row, so the two faces
+       stay level when one name takes two lines (careo-fotos.spec) */
+    .evd .fr__f {
+      align-self: start;
+      align-items: flex-start;
+    }
+    .evd .fr__info .tog {
+      margin-left: auto;
+    }
+    .evd .fr__info .fr__p {
+      order: 3;
+    }
+    .evd .board--next .fr__info .fr__p {
+      order: 0;
+      flex-basis: auto;
+    }
+  }
+  @media (max-width: 1180px) {
+    .evd .res-top {
+      grid-template-columns: minmax(0, 1fr) 200px 300px;
+    }
+    .evd .res-top--nowin {
+      grid-template-columns: minmax(0, 1fr) 300px;
+    }
+  }
+  @media (max-width: 900px) {
+    .evd .res-top,
+    .evd .res-top--nowin {
+      grid-template-columns: 1fr;
+    }
+    .evd .rh__win {
+      height: 340px;
+      min-height: 0;
+      margin: 0 0 calc(-1 * var(--s6));
+    }
+    .evd .rh__win .rh__ph {
+      bottom: 0;
+      height: 340px;
+      width: 240px;
+    }
+    .evd .rh__win figcaption {
+      right: auto;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 44px;
+    }
+    .evd .ev-act {
+      grid-template-columns: 200px minmax(0, 1fr);
+    }
+    /* one column: the bookmakers' box and the poster side by side */
+    .evd .res-side {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 280px);
+      align-items: start;
+    }
+  }
+  @media (max-width: 700px) {
+    .evd .fr__f {
+      flex-wrap: wrap;
+      gap: 6px 8px;
+    }
+    .evd .fr__f .fr__n {
+      flex-basis: 100%;
+    }
+    .evd .fr__av {
+      width: 36px;
+      height: 36px;
+    }
+    .evd .rx {
+      grid-template-columns: 1fr;
+    }
+    .evd .rx__f--b {
+      text-align: left;
+    }
+    .evd .rx__f--b .rx__n {
+      flex-direction: row;
+    }
+    .evd .rx__f--b .racha {
+      justify-content: flex-start;
+    }
+    .evd .rx__f--b .rx__e {
+      margin-left: 0;
+    }
+    .evd .ev-act {
+      grid-template-columns: 1fr;
+    }
+    .evd .ev-poster {
+      max-width: 360px;
+    }
+    .evd .res-side {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .evd .frx .mir__r {
+      grid-template-columns: minmax(0, 1fr) auto 4.6rem auto minmax(0, 1fr);
+      gap: var(--s2);
+    }
+    .evd .frx .mir__v {
+      font-size: 1rem;
+    }
+  }
+  @media (pointer: coarse), (hover: none) {
+    .evd .rx__hov {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .evd .rh__win .rh__ph {
+      animation: none;
+    }
+    .evd .frx.open {
+      animation: none;
+    }
+    .evd .tog svg,
+    .evd .ev-cancel__chev {
+      transition: none;
+    }
+  }
+}
+
+/* Outside the layer on purpose: the schedule line (EventScheduleLine) carries
+   Tailwind utilities (mt-3, text-muted-foreground, text-foreground), and
+   utilities beat @layer components. On the cage band those page colours
+   vanish in the light theme (dark text on black), so here they follow the
+   band's ink. */
+.evd .ev-when > p {
+  margin: 0;
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--ink-2);
+}
+.evd .ev-when .text-foreground {
+  color: var(--ink);
+}
+/* The section's local time (EventSectionTime, text-muted-foreground/80):
+   4.1:1 on the light band; the rótulo's own ink-3 is 4.5:1 or more. */
+.evd .grp p > span {
+  color: var(--ink-2);
+}

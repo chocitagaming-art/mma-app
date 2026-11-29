@@ -44,11 +44,17 @@ import { expectNoHorizontalOverflow } from "./helpers";
 // de agarre queda pegado a "Asalto a asalto" sin nada en medio.
 // s22 (tanda 4): la ficha del luchador en el diseño nuevo, con la de un
 // debutante sin peleas (9133, Kropschot: estados vacíos, nunca ceros).
+// s22 (tanda 4, «evento», 29-nov): la ficha del evento en el diseño nuevo, una
+// pasada (1093, UFC 333: titular, ganador, caja de las casas, bonos, Título,
+// caras en gris) y una próxima lejana (1101, feb-2027: póster junto a los
+// botones, «Favorito de las casas» por fila).
 const FICHAS = [
   { url: "/fights/14232", que: "los tres bloques" },
   { url: "/fights/3821", que: "sin película" },
   { url: "/fighters/6493", que: "ficha del luchador" },
   { url: "/fighters/9133", que: "ficha de un debutante" },
+  { url: "/eventos/1093", que: "evento pasado" },
+  { url: "/eventos/1101", que: "evento próximo" },
 ] as const;
 
 // Las reglas se declaran por etiqueta y no por nombre: así, cuando axe añada

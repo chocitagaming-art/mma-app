@@ -70,7 +70,9 @@ function sitiosDe(ruta: string): Sitio[] {
 const MAPA: Record<string, "large" | "default"> = {
   // La portada, «Último evento» (29-oct).
   "components/home/last-event-section.tsx · event.bouts": "large",
-  // La cartelera de la ficha del evento (30-oct).
+  // La cartelera de la ficha del evento (30-oct) SOLO mientras la velada está
+  // en directo (s22, tanda 4, «evento-en-directo-intacto»): fuera del directo
+  // la ficha pinta su variante propia, EventCardRow (components/evento/).
   "app/eventos/[id]/page.tsx · section.bouts": "large",
   // Las canceladas de la ficha: plegadas, al 70 % y PEQUEÑAS a propósito.
   "app/eventos/[id]/page.tsx · event.cancelledBouts": "default",
