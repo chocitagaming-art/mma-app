@@ -180,4 +180,37 @@ describe("requestPrediction (the call behind «Predecir con el modelo»)", () =>
       message: "Peleador no encontrado",
     });
   });
+
+  // Review of 29-nov: a 500 that is an HTML page made `response.json()` throw,
+  // and the parser's message reached the notice as it was: «Unexpected token
+  // '<', "<!DOCTYPE "... is not valid JSON», in English and technical.
+  it("a 500 with an HTML page is a notice in Spanish, never the parser's message", async () => {
+    const f = (async () =>
+      new Response("<!DOCTYPE html><html><body>Internal Server Error</body></html>", {
+        status: 500,
+        headers: { "Content-Type": "text/html" },
+      })) as typeof fetch;
+    await expect(requestPrediction(body, { fetchImpl: f, timeoutMs: 1000 })).resolves.toEqual({
+      kind: "error",
+      message: "No se pudo calcular la predicción. Inténtalo de nuevo.",
+    });
+  });
+
+  it("a network failure is the same notice, not the browser's «Failed to fetch»", async () => {
+    const f = (async () => {
+      throw new TypeError("Failed to fetch");
+    }) as typeof fetch;
+    await expect(requestPrediction(body, { fetchImpl: f, timeoutMs: 1000 })).resolves.toEqual({
+      kind: "error",
+      message: "No se pudo calcular la predicción. Inténtalo de nuevo.",
+    });
+  });
+
+  it("a JSON error without `error` is the same notice", async () => {
+    const f = (async () => new Response(JSON.stringify({ detail: "boom" }), { status: 500 })) as typeof fetch;
+    await expect(requestPrediction(body, { fetchImpl: f, timeoutMs: 1000 })).resolves.toEqual({
+      kind: "error",
+      message: "No se pudo calcular la predicción. Inténtalo de nuevo.",
+    });
+  });
 });

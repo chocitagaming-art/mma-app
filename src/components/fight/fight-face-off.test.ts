@@ -110,6 +110,25 @@ describe("NextBoutFaceOff (ficha)", () => {
     expect(texto(html)).toMatch(/Preliminares \d{2}:\d{2} · Estelar \d{2}:\d{2}/);
   });
 
+  // Review of 29-nov (final/ficha.html §2): the timer's name says what it
+  // counts down to. It was «Cuenta atrás para el evento», which does not tell
+  // the prelims from the main card. In SSR the hour is UTC (event-start-time).
+  it("the timer's name says the segment it counts to, its day and its hour", () => {
+    const html = renderToStaticMarkup(
+      createElement(NextBoutFaceOff, {
+        fight: fight({ prelimsTime: "2026-12-05 15:00:00+00", startTime: "2026-12-05 18:00:00+00" }),
+        count: 1,
+      }),
+    );
+    expect(html).toContain(
+      'role="timer" aria-label="Cuenta atrás hasta las preliminares del sábado 5 de diciembre a las 15:00"',
+    );
+    const soloEstelar = renderToStaticMarkup(
+      createElement(NextBoutFaceOff, { fight: fight({ startTime: "2026-12-06 03:00:00+00" }), count: 1 }),
+    );
+    expect(soloEstelar).toContain('aria-label="Cuenta atrás hasta el estelar del domingo 6 de diciembre a las 03:00"');
+  });
+
   it("without any time there is no countdown (not even to midnight of the day)", () => {
     const html = renderToStaticMarkup(createElement(NextBoutFaceOff, { fight: fight(), count: 1 }));
     expect(html).not.toContain('class="clock"');

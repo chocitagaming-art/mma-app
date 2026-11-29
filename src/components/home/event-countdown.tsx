@@ -185,11 +185,30 @@ export function EventCountdown({
   );
 }
 
+// `target`: how the timer's name says it (final/ficha.html §2: «Cuenta atrás
+// hasta las preliminares del sábado 5 de diciembre a las 16:00").
 const SEGMENTS = [
-  { key: "earlyPrelimsTime", label: "Preliminares tempranas" },
-  { key: "prelimsTime", label: "Preliminares" },
-  { key: "startTime", label: "Estelar" },
+  { key: "earlyPrelimsTime", label: "Preliminares tempranas", target: "las preliminares tempranas" },
+  { key: "prelimsTime", label: "Preliminares", target: "las preliminares" },
+  { key: "startTime", label: "Estelar", target: "el estelar" },
 ] as const;
+
+// «sábado 5 de diciembre», with the same zone rule as hourMinute.
+function dayName(date: Date, mounted: boolean): string {
+  const parts = new Intl.DateTimeFormat("es-ES", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    ...(mounted ? {} : { timeZone: "UTC" }),
+  }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("weekday")} ${part("day")} de ${part("month")}`;
+}
+
+function timerName(segment: { target: string; date: Date } | undefined, mounted: boolean): string {
+  if (!segment) return "Cuenta atrás para el evento";
+  return `Cuenta atrás hasta ${segment.target} del ${dayName(segment.date, mounted)} a las ${hourMinute(segment.date, mounted)}`;
+}
 
 function ClockLook({
   remaining,
@@ -200,9 +219,9 @@ function ClockLook({
   mounted: boolean;
   times: { earlyPrelimsTime: string | null; prelimsTime: string | null; startTime: string | null };
 }) {
-  const segments = SEGMENTS.flatMap(({ key, label }) => {
+  const segments = SEGMENTS.flatMap(({ key, label, target }) => {
     const date = parseEventTimestamp(times[key]);
-    return date ? [{ label, date }] : [];
+    return date ? [{ label, target, date }] : [];
   });
   const sub =
     segments.length > 0 ? (
@@ -235,7 +254,15 @@ function ClockLook({
   ];
   return (
     <div className="clock">
-      <div className="clock__row" role="timer" aria-label="Cuenta atrás para el evento">
+      {/* the earliest segment is the one targetTime (firstSegmentStart) counts to */}
+      <div
+        className="clock__row"
+        role="timer"
+        aria-label={timerName(
+          segments.reduce<(typeof segments)[number] | undefined>((min, s) => (!min || s.date < min.date ? s : min), undefined),
+          mounted,
+        )}
+      >
         {units.map((unit, i) => (
           <Fragment key={unit.label}>
             {i > 0 ? (

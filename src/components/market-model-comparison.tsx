@@ -55,6 +55,9 @@ function usePrediction(): PredictionState {
 /** How long «Calculando…» may last before it is treated as the service down. */
 export const PREDICT_TIMEOUT_MS = 15_000;
 
+/** The notice for any failure that does not bring our API's own message. */
+export const PREDICT_FAILED = "No se pudo calcular la predicción. Inténtalo de nuevo.";
+
 export type PredictionResult =
   | { kind: "ok"; prediction: PredictionResponse }
   | { kind: "unavailable" }
@@ -82,14 +85,30 @@ export async function requestPrediction(
     // 503 = service not deployed / unreachable.
     if (response.status === 503) return { kind: "unavailable" };
 
-    const data = (await response.json()) as PredictionResponse | { error: string };
-    if (!response.ok || "error" in data) {
-      return { kind: "error", message: "error" in data ? data.error : "La predicción falló." };
+    // Review of 29-nov: a 500 that is an HTML page made `response.json()`
+    // throw and the parser's English message reached the notice. A body that
+    // is not JSON counts as no body, and only its own `error` (our API's
+    // Spanish message) is ever shown.
+    let data: unknown = null;
+    try {
+      data = JSON.parse(await response.text());
+    } catch {
+      data = null;
     }
-    return { kind: "ok", prediction: data };
-  } catch (caughtError) {
+    // The time limit can also run out while the body is being read.
     if (controller.signal.aborted) return { kind: "unavailable" };
-    return { kind: "error", message: caughtError instanceof Error ? caughtError.message : "La predicción falló." };
+    const apiError =
+      data && typeof data === "object" && "error" in data && typeof data.error === "string" && data.error.trim()
+        ? data.error
+        : null;
+    if (!response.ok || apiError || !data) {
+      return { kind: "error", message: apiError ?? PREDICT_FAILED };
+    }
+    return { kind: "ok", prediction: data as PredictionResponse };
+  } catch {
+    if (controller.signal.aborted) return { kind: "unavailable" };
+    // Never the exception's own message («Failed to fetch», a parser's…).
+    return { kind: "error", message: PREDICT_FAILED };
   } finally {
     clearTimeout(timer);
   }
