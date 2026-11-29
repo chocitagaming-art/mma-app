@@ -33,7 +33,9 @@ const ROUTES = [
   "/salon-de-la-fama",
   "/tendencias",
   "/ufc-hoy",
-  "/videos",
+  // /videos is no longer a page (s22, tanda 4, 29-nov): a 308 to the «Canales»
+  // tab of Tendencias, with its own test below. Its directory is measured here.
+  "/tendencias?tipo=canales",
 ];
 
 // The home page, /en-vivo and the event pages mount YouTube players on their
@@ -112,6 +114,43 @@ for (const ruta of ["/maestro", "/maestro/historial", "/gimnasios", "/gimnasios/
     expect(destino.origin, `${ruta} se va a otro dominio`).toBe(new URL(res.url()).origin);
   });
 }
+
+// s22, tanda 4 (29-nov-2026): /videos, the channel directory, became the
+// «Canales» tab of Tendencias (DESIGN.md rule 1: «Vídeos» left the header and is
+// a tab of Tendencias). The old URL is linked from outside and bookmarked: a
+// REAL 308 from next.config.ts, read with a GET and WITHOUT following it (a
+// followed redirect ends in a 200 and could not tell a 308 from a page). The
+// query of an old link travels with it.
+test("/videos redirige con un 308 a la pestaña «Canales» de Tendencias", async ({ request }) => {
+  for (const [ruta, query] of [
+    ["/videos", ""],
+    ["/videos?utm_source=x", "utm_source=x"],
+  ] as const) {
+    const res = await request.get(ruta, { maxRedirects: 0 });
+    expect(res.status(), `HTTP ${res.status()} en GET ${ruta}`).toBe(308);
+    const destino = new URL(res.headers()["location"] ?? "", res.url());
+    expect(destino.origin, `${ruta} se va a otro dominio`).toBe(new URL(res.url()).origin);
+    expect(destino.pathname, `${ruta} no lleva a Tendencias`).toBe("/tendencias");
+    expect(destino.searchParams.get("tipo"), `${ruta} no abre la pestaña Canales`).toBe("canales");
+    if (query) expect(destino.search, `${ruta} pierde sus parámetros`).toContain(query);
+  }
+});
+
+test("la pestaña «Canales» de Tendencias es el directorio de canales de /videos", async ({ page }) => {
+  await page.goto("/tendencias?tipo=canales", { waitUntil: "load" });
+  await expect(page.getByRole("link", { name: /^Canales/ })).toHaveAttribute("aria-current", "page");
+  // The directory (one card per channel with «Ver canal»), or its empty state
+  // when YouTube does not answer: never the mixed feed of the other tabs.
+  const canales = page.locator("[data-channel-card]");
+  const vacio = page.getByText("No hay canales disponibles ahora mismo.");
+  await expect(canales.first().or(vacio)).toBeVisible();
+  if ((await canales.count()) > 0) {
+    await expect(canales.first().getByRole("link", { name: /Ver canal|Canal/ })).toHaveAttribute(
+      "href",
+      /^https:\/\/www\.youtube\.com\//,
+    );
+  }
+});
 
 // FASE 9. El desglose por asaltos existe para 8.738 combates, pero si un día se
 // cayera de la ficha (un cambio en la query, un `return null` de más) la página
@@ -266,8 +305,10 @@ test("el pie enlaza las rutas que antes no tenían ni un enlace interno", async 
   // Remodelación s22: on a card night the footer adds «Ir al directo», a
   // second link to /en-vivo; what matters is that the index links it.
   await expect(footer.locator('nav a[href="/en-vivo"]')).toHaveCount(1);
+  // s22, tanda 4: «Vídeos (en Tendencias)» → /tendencias?tipo=videos (it was
+  // /videos, now a 308 to the Canales tab).
   for (const href of [
-    "/videos",
+    "/tendencias?tipo=videos",
     "/salon-de-la-fama",
     "/aviso-legal",
     "/privacidad",
@@ -282,13 +323,13 @@ test("el pie enlaza las rutas que antes no tenían ni un enlace interno", async 
 
 // /maestro y /gimnasios se quitaron el 11-oct-2026: un enlace que quedara en la
 // cabecera, el pie o la portada llevaría a un 308 de vuelta a la portada.
-test("ni la portada, ni la cabecera, ni el pie enlazan /maestro o /gimnasios", async ({ page }) => {
+test("ni la portada, ni la cabecera, ni el pie enlazan /maestro, /gimnasios o /videos", async ({ page }) => {
   await page.goto("/");
   // Contar cero enlaces en una página que no ha pintado también da cero: antes,
   // la prueba de que la cabecera y el pie están ahí.
   await expect(page.locator('header a[href="/enfrentamiento"]').first()).toBeAttached();
-  await expect(page.locator('footer a[href="/videos"]')).toHaveCount(1);
-  for (const ruta of ["/maestro", "/gimnasios"]) {
+  await expect(page.locator('footer a[href="/tendencias?tipo=videos"]')).toHaveCount(1);
+  for (const ruta of ["/maestro", "/gimnasios", "/videos"]) {
     await expect(
       page.locator(`a[href="${ruta}"], a[href^="${ruta}/"], a[href^="${ruta}?"]`),
       `queda un enlace a ${ruta}`,
@@ -326,7 +367,6 @@ test("el sitemap lista las rutas nuevas y sigue callando las que debe", async ({
   );
 
   for (const ruta of [
-    "/videos",
     "/salon-de-la-fama",
     "/creditos",
     "/aviso-legal",
@@ -347,6 +387,8 @@ test("el sitemap lista las rutas nuevas y sigue callando las que debe", async ({
     "/predict",
     "/maestro",
     "/gimnasios",
+    // A 308 to /tendencias?tipo=canales since s22, tanda 4 (29-nov).
+    "/videos",
   ]) {
     expect(rutas, `${prohibida} NO debería estar en el sitemap`).not.toContain(prohibida);
   }

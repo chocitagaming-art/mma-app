@@ -12,8 +12,8 @@ import { FooterShow } from "@/components/footer-show";
 // The index keeps every route the old footer linked (they were added on 2-ago
 // because half the site had no internal link: see src/app/sitemap.ts). Left out
 // on purpose: /estado (hidden; linking it would announce it), /offline (served
-// by the service worker), /compare and /predict (redirects). /videos (the
-// channel directory) moves into Tendencias in batch 4, with its 308.
+// by the service worker), /compare, /predict and /videos (redirects: the
+// channel directory is the «Canales» tab of Tendencias since batch 4, 29-nov).
 //
 // Credits (owner, 28-nov): fighter photos and data only. The arena and cage
 // backgrounds are images generated with AI and are not credited (DECISIONS 28-nov).
@@ -34,7 +34,7 @@ const INDEX: { title: string; links: { href: string; label: string }[] }[] = [
       { href: "/en-vivo", label: "En directo" },
       { href: "/ufc-hoy", label: "¿Hay UFC hoy?" },
       { href: "/tendencias", label: "Tendencias" },
-      { href: "/videos", label: "Vídeos" },
+      { href: "/tendencias?tipo=videos", label: "Vídeos (en Tendencias)" },
     ],
   },
   {

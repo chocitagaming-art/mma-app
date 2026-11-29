@@ -11,7 +11,8 @@ const SUBS_FMT = new Intl.NumberFormat("es-ES", {
   maximumFractionDigits: 1,
 });
 
-// Tarjeta de un canal en el directorio de /videos: cabecera (avatar + nombre +
+// Tarjeta de un canal en el directorio de canales (pestaña «Canales» de
+// /tendencias; hasta el 29-nov, la página /videos): cabecera (avatar + nombre +
 // suscriptores + "Ver canal") y sus últimos vídeos ya filtrados, jugables en el
 // sitio (YtLite = facade con lightbox). Server component; YtLite es el único
 // trozo cliente.
@@ -21,7 +22,7 @@ export function ChannelDirectoryCard({
   channel: ChannelWithVideos;
 }) {
   return (
-    <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+    <section className="rounded-xl border border-border bg-card p-5 sm:p-6" data-channel-card>
       <div className="flex items-center gap-4">
         {channel.avatar ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -54,7 +55,7 @@ export function ChannelDirectoryCard({
           rel="noopener noreferrer"
           className={cn(
             buttonType,
-            "inline-flex shrink-0 items-center gap-1.5 rounded-md border border-primary px-3 py-1.5 text-[15px] leading-4 text-primary transition-colors hover:bg-primary/10",
+            "inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md border border-primary px-3 py-1.5 text-[15px] leading-4 text-primary transition-colors hover:bg-primary/10",
           )}
         >
           <ExternalLink className="size-3.5" />

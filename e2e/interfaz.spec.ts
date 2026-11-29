@@ -157,7 +157,8 @@ test("el modal de vídeo se abre, bloquea el scroll y se cierra con Escape", asy
   // YouTube responda. El atributo src sigue estando para poder asertarlo.
   await page.route("https://www.youtube-nocookie.com/**", (route) => route.abort());
 
-  await page.goto("/videos");
+  // The channel directory (/videos until s22, tanda 4; now a 308 to this tab).
+  await page.goto("/tendencias?tipo=canales");
 
   const reproducir = page.locator('button[aria-label^="Reproducir: "]').first();
   // Los vídeos vienen de la API de YouTube: si ese día no devuelve nada, no hay

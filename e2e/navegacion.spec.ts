@@ -193,7 +193,8 @@ const PRIMER_NIVEL = [
   "/clasificacion",
   "/tendencias",
   "/ufc-hoy",
-  "/videos",
+  // /videos is a 308 to this tab since s22, tanda 4 (29-nov).
+  "/tendencias?tipo=canales",
   "/salon-de-la-fama",
   "/enfrentamiento",
   "/en-vivo",

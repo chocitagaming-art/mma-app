@@ -66,6 +66,11 @@ const nextConfig: NextConfig = {
       // 308 para siempre; si alguna vuelve, quien ya pasó seguirá saltando aquí.
       { source: "/maestro/:path*", destination: "/", permanent: true },
       { source: "/gimnasios/:path*", destination: "/", permanent: true },
+      // s22, tanda 4 (29-nov-2026): the channel directory that lived in /videos
+      // is the «Canales» tab of Tendencias (DESIGN.md rule 1: «Vídeos» left the
+      // header). A real 308, like /news; an old link's query travels with it
+      // (Next appends it to the destination's ?tipo=canales).
+      { source: "/videos", destination: "/tendencias?tipo=canales", permanent: true },
     ];
   },
   // Cabeceras de seguridad ESTÁTICAS (HSTS, nosniff, …) a toda respuesta. La CSP NO

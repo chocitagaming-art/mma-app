@@ -27,7 +27,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Estaban construidas y sin una sola entrada de sitemap: Google no tenía
     // por dónde llegar. Son las MISMAS que le faltaban al pie de página, por
     // eso las dos cosas se arreglaron a la vez (ver `site-footer.tsx`).
-    { url: `${SITE}/videos`, changeFrequency: "weekly", priority: 0.6 },
     { url: `${SITE}/salon-de-la-fama`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE}/creditos`, changeFrequency: "yearly", priority: 0.3 },
     { url: `${SITE}/contacto`, changeFrequency: "yearly", priority: 0.4 },
@@ -35,6 +34,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE}/privacidad`, changeFrequency: "yearly", priority: 0.3 },
   ];
   // ⚠️ NO AÑADIR AQUÍ, y cada exclusión tiene su motivo:
+  //  · `/videos` — desde la tanda 4 de s22 (29-nov-2026) es un 308 a la pestaña
+  //    «Canales» de /tendencias (next.config.ts): un sitemap no lista redirecciones.
   //  · `/estado` — está oculto a propósito; meterlo en el sitemap sería
   //    exactamente el cartel que evita no ponerlo en robots.txt.
   //  · `/offline` — la sirve el service worker cuando no hay red; indexarla

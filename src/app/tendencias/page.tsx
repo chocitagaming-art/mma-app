@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 
+import { ChannelDirectoryCard } from "@/components/channel-directory-card";
 import { SectionHeading } from "@/components/section-heading";
 import { TrendingCard } from "@/components/trending-card";
 import { buttonType } from "@/components/ui/button";
@@ -13,7 +14,7 @@ import {
   parseShowParam,
 } from "@/lib/trending";
 import { cn } from "@/lib/utils";
-import { getUfcVideos, YOUTUBE_CATEGORIES, type YouTubeCategory } from "@/lib/youtube";
+import { getChannelDirectory, getUfcVideos, YOUTUBE_CATEGORIES, type YouTubeCategory } from "@/lib/youtube";
 
 // T3-B: Tendencias — noticias + vídeos unificados en tarjetas (sustituye al
 // chip Noticias; /news redirige aquí). La página es dinámica por searchParams,
@@ -21,6 +22,11 @@ import { getUfcVideos, YOUTUBE_CATEGORIES, type YouTubeCategory } from "@/lib/yo
 // FETCH dentro de youtube.ts — jamás poner force-dynamic aquí (mismo aviso
 // que /videos). Paginación: feed fusionado EN MEMORIA con ?mostrar=N
 // acumulativo ("Cargar más"), porque los vídeos no tienen offset de API.
+//
+// s22, tanda 4 (29-nov-2026): la pestaña «Canales» (?tipo=canales) es el
+// directorio que vivía en /videos (next.config.ts la redirige aquí con un 308):
+// una tarjeta por canal con sus últimos vídeos, que se reproducen aquí. No pide
+// el feed; el directorio cachea sus llamadas a YouTube 30 min en youtube.ts.
 
 export const metadata: Metadata = {
   title: "Tendencias",
@@ -40,11 +46,14 @@ function getSingleValue(value: string | string[] | undefined) {
 const NEWS_POOL = 48;
 const VIDEO_POOL = 24;
 
-type FeedKind = "todo" | "noticias" | "videos";
+type FeedKind = "todo" | "noticias" | "videos" | "canales";
 
 function parseKind(value: string): FeedKind {
-  return value === "noticias" || value === "videos" ? value : "todo";
+  return value === "noticias" || value === "videos" || value === "canales" ? value : "todo";
 }
+
+/** Last videos per channel in «Canales» (the 6 of the old /videos). */
+const CHANNEL_VIDEOS = 6;
 
 const VIDEO_CATEGORY_KEYS = new Set(YOUTUBE_CATEGORIES.map((cat) => cat.key));
 
@@ -68,11 +77,16 @@ export default async function TendenciasPage({ searchParams }: TendenciasPagePro
       ? (rawCategory as YouTubeCategory)
       : undefined;
 
+  const channels = kind === "canales" ? await getChannelDirectory(CHANNEL_VIDEOS) : [];
+  // A channel shows with videos or at least its avatar (its identity); only the
+  // ones that failed entirely (API down, no metadata) are left out.
+  const visibleChannels = channels.filter((c) => c.videos.length > 0 || c.avatar);
+
   const [news, videos, newsCategories] = await Promise.all([
-    kind === "videos"
+    kind === "videos" || kind === "canales"
       ? Promise.resolve([])
       : getTrendingNews(NEWS_POOL, newsCategory),
-    kind === "noticias"
+    kind === "noticias" || kind === "canales"
       ? Promise.resolve([])
       : // getUfcVideos ya degrada por canal, pero un fallo total (API caída
         // sin fallback RSS) no debe tumbar Tendencias: solo-noticias.
@@ -113,6 +127,7 @@ export default async function TendenciasPage({ searchParams }: TendenciasPagePro
     { key: "todo", label: "Todo" },
     { key: "noticias", label: "Noticias" },
     { key: "videos", label: "Vídeos" },
+    { key: "canales", label: "Canales" },
   ];
 
   const secondaryChips: { key: string; label: string }[] =
@@ -132,6 +147,9 @@ export default async function TendenciasPage({ searchParams }: TendenciasPagePro
       <SectionHeading
         eyebrow="Tendencias"
         title="Lo último de la MMA"
+        // The page's one h1 (it had none until s22, tanda 4: the Canales tab,
+        // the old /videos, had «Canales de MMA» as its h1).
+        as="h1"
         description="Noticias y vídeos en español, mezclados y ordenados por fecha. Los vídeos se reproducen aquí mismo."
       />
 
@@ -197,7 +215,19 @@ export default async function TendenciasPage({ searchParams }: TendenciasPagePro
         ) : null}
       </div>
 
-      {items.length ? (
+      {kind === "canales" ? (
+        visibleChannels.length ? (
+          <div className="space-y-6">
+            {visibleChannels.map((channel) => (
+              <ChannelDirectoryCard key={channel.channelId} channel={channel} />
+            ))}
+          </div>
+        ) : (
+          <p className="rounded-lg border border-dashed border-border bg-card p-10 text-center font-mono text-sm text-muted-foreground">
+            No hay canales disponibles ahora mismo.
+          </p>
+        )
+      ) : items.length ? (
         <>
           {/* grid-flow-row-dense: las destacadas ocupan col-span-2; en desktop
               (3 col) una destacada que no cabe en la última columna dejaba un
