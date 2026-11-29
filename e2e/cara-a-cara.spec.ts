@@ -213,6 +213,52 @@ test("enfrentamiento: la comparativa por pelea va en filas en espejo", async ({ 
   await expect(page.locator("#comparativa")).toContainText("Golpes sig.");
 });
 
+// The mirrored tables under the face-off. On 29-nov, at 390 px, the middle
+// label of /fights/14232 («Golpes significativos», «Knockdowns») and of
+// /enfrentamiento («Knockdowns») ran out of its 6.2rem column onto the blue
+// figure: «SIGNIFICATIVOS» reached the «46». Same measure as the tape: the
+// painted text (a Range) against its own box, and against the two figures.
+for (const url of ["/fights/14232", "/enfrentamiento?red=7090&blue=6914", "/enfrentamiento?red=9152&blue=6543"]) {
+  test(`tablas en espejo (${url}): la etiqueta y las cifras caben en su columna a 390 y 768`, async ({ page }) => {
+    await abrir(page, url);
+    await expect(page.locator(".mir__r").first()).toBeVisible();
+    for (const width of [390, 768] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      const malas = await page.locator(".mir__r").evaluateAll((filas) => {
+        const ink = (el: Element) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return range.getBoundingClientRect();
+        };
+        const out: string[] = [];
+        for (const fila of filas) {
+          const k = fila.querySelector(".mir__k");
+          const l = fila.querySelector(".mir__v.l");
+          const r = fila.querySelector(".mir__v.r");
+          if (!k || !l || !r) continue;
+          const nombre = (k.textContent ?? "?").trim();
+          for (const el of [k, l, r]) {
+            const caja = el.getBoundingClientRect();
+            const t = ink(el);
+            if ((el as HTMLElement).scrollWidth > (el as HTMLElement).clientWidth + 1) {
+              out.push(`${nombre}: «${el.textContent}» no cabe en su caja`);
+            }
+            if (t.left < caja.left - 1 || t.right > caja.right + 1) {
+              out.push(`${nombre}: «${el.textContent}» se sale de su columna`);
+            }
+          }
+          const [tk, tl, tr] = [ink(k), ink(l), ink(r)];
+          if (tl.right > tk.left + 1 || tk.right > tr.left + 1) {
+            out.push(`${nombre}: la etiqueta se monta sobre una cifra`);
+          }
+        }
+        return out;
+      });
+      expect(malas, `${url} a ${width}: tabla en espejo recortada o pisada`).toEqual([]);
+    }
+  });
+}
+
 test("ficha: el próximo combate es el cara a cara, con «Predecir esta pelea» y «Ver la velada»", async ({ page }) => {
   const a = await combateAnunciado();
   await abrir(page, `/fighters/${a.redId}`);

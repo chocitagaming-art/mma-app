@@ -336,6 +336,11 @@
 .pred__r{background:var(--tally-fill);justify-content:flex-start;padding-left:10px;transform-origin:left}
 .pred__b{background:var(--blue-fill);justify-content:flex-end;padding-right:10px;transform-origin:right}
 .pred__bar b{font:800 var(--n-m)/1 var(--f-display);font-stretch:118%;color:#fff;white-space:nowrap}
+.pred{margin-top:var(--s3)}
+.pred__nota{margin:6px 0 0;font-size:.75rem;line-height:1.4;color:var(--ink-3)}
+/* inside the face-off's panel (always dark, both themes): the «air» inks */
+.panel .pred__h .lbl{color:var(--air-ink-2)}
+.panel .pred__nota{color:var(--air-ink-3)}
 /* tale of the tape as a broadcast strip: red square = left fighter, blue square = right */
 .ctape{display:grid;grid-template-columns:repeat(7,minmax(max-content,1fr));border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
 .ctape__c{display:grid;grid-template-columns:1fr 1fr;grid-template-areas:"k k" "l r";gap:6px 10px;padding:var(--s4) var(--s3);border-left:1px solid var(--rule)}
@@ -1184,7 +1189,11 @@ textarea.inp{min-height:216px;resize:vertical}
 .mir__cap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--s2) var(--s4);margin:var(--s3) 0 0;font-size:.84rem;color:var(--ink-3)}
 .mir__note{margin:var(--s3) 0 0;font-size:.88rem;color:var(--ink-2)}
 @media (max-width:640px){
-  .mir__r{grid-template-columns:minmax(0,1fr) 3.9rem 6.2rem 3.9rem minmax(0,1fr);gap:8px}
+  /* The label column fits its longest word (29-nov: «SIGNIFICATIVOS» and
+     «KNOCKDOWNS» ran onto the blue figure at 390): a wider column, the
+     condensed face without the wide tracking, and a break as the last resort. */
+  .mir__r{grid-template-columns:minmax(0,1fr) 3.9rem 6.8rem 3.9rem minmax(0,1fr);gap:6px}
   .mir__v{font-size:1.1rem}
+  .mir__k{font-stretch:100%;letter-spacing:.02em;overflow-wrap:anywhere;hyphens:auto}
 }
 }
