@@ -34,7 +34,11 @@ export function FightOddsLine({
   const redPct = Math.round(market.redImplied * 100);
   const bluePct = 100 - redPct;
   const winner = cancelled || winnerId == null ? null : winnerId === redId ? "red" : winnerId === blueId ? "blue" : null;
-  const hit = winner == null ? null : winner === market.favorite;
+  // 1,92 / 1,91 rounds to 50 % / 50 %: calling one side the favourite (and
+  // the other's win a «Sorpresa») would contradict the numbers on the line.
+  const even = redPct === bluePct;
+  const favorite = even ? null : market.favorite;
+  const hit = winner == null || favorite == null ? null : winner === favorite;
 
   return (
     <section className="band band--tight" id="cuotas" aria-labelledby="od-t">
@@ -42,14 +46,16 @@ export function FightOddsLine({
         <div className="odds">
           <h2 id="od-t">Favorito de las casas</h2>
           <p className="odds__l">
-            <span className={market.favorite === "red" ? "l fav" : "l"}>
+            <span className={favorite === "red" ? "l fav" : "l"}>
               {displayLastName(redName)} <b>{redPct} %</b> · cuota {decimal(oddsRed)}
             </span>
-            <span className={market.favorite === "blue" ? "r fav" : "r"}>
+            <span className={favorite === "blue" ? "r fav" : "r"}>
               {displayLastName(blueName)} <b>{bluePct} %</b> · cuota {decimal(oddsBlue)}
             </span>
           </p>
-          {hit == null ? null : hit ? (
+          {even && winner != null ? (
+            <span className="hit">Igualada</span>
+          ) : hit == null ? null : hit ? (
             <span className="hit hit--ok">
               <svg className="ico" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="m4.5 12.5 5 5 10-11" />

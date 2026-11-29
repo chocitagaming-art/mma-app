@@ -8,6 +8,8 @@ import {
   ModelPanel,
   PredictionBreakdown,
   PredictionOutcome,
+  PREDICT_TIMEOUT_MS,
+  requestPrediction,
 } from "@/components/market-model-comparison";
 import { marketFavorite } from "@/lib/odds";
 import type { PredictionResponse } from "@/lib/prediction";
@@ -120,15 +122,62 @@ describe("PredictionBreakdown (in the band, after /api/predict)", () => {
   const breakdown = (p: PredictionResponse) =>
     renderToStaticMarkup(createElement(PredictionBreakdown, { prediction: p, market, ...names }));
 
-  it("the points against the odds (6.4) and the model's factors (6.5)", () => {
+  // Review of 29-nov: the verdict («El modelo discrepa de las casas.») and
+  // «Baja confianza · datos insuficientes.» were said twice in a row, in the
+  // face-off (PredictionOutcome) and again at the start of this band: a screen
+  // reader read them twice. Until then this test only asked for the points;
+  // now it also asks that the band starts with them, without the verdict.
+  it("the points against the odds (6.4), without repeating the face-off's verdict, and the model's factors (6.5)", () => {
     const t = texto(breakdown(prediction()));
-    expect(t).toMatch(/El modelo da \+\d+ puntos a (Israel Adesanya|Shara Magomedov) frente a las casas|menos de 1 punto/);
+    expect(t).toMatch(/^El modelo da \+\d+ puntos a (Israel Adesanya|Shara Magomedov) frente a las casas|^La diferencia con las casas es de menos de 1 punto/);
+    expect(t).not.toMatch(/coinciden|discrepa/);
     expect(t).toContain("Factores del modelo");
   });
 
-  it("low confidence: the debutant notice (6.6) and no verdict against the odds", () => {
+  it("low confidence: the debutant notice (6.6), no verdict against the odds and no second «Baja confianza»", () => {
     const t = texto(breakdown(prediction({ lowConfidence: true })));
     expect(t).toContain("Uno de los peleadores tiene poco historial en la UFC");
     expect(t).not.toMatch(/coinciden|discrepa/);
+    expect(t).not.toContain("Baja confianza");
+  });
+});
+
+// Review of 29-nov: /api/predict had no time limit. Against the real service
+// the button stayed in «Calculando…» for more than 8 s with no notice and no
+// way to retry. Now, after PREDICT_TIMEOUT_MS, it is «unavailable» (the calm
+// note with role=status and «Reintentar»), the same as a 503.
+describe("requestPrediction (the call behind «Predecir con el modelo»)", () => {
+  const body = { red: 1 };
+  // A fetch that never answers unless it is aborted, like a hung service.
+  const colgado = ((_url: string, init?: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+    })) as typeof fetch;
+
+  it("waits about 15 s, no more", () => {
+    expect(PREDICT_TIMEOUT_MS).toBe(15_000);
+  });
+
+  it("a service that does not answer in time is «unavailable», not an endless «Calculando…»", async () => {
+    await expect(requestPrediction(body, { fetchImpl: colgado, timeoutMs: 20 })).resolves.toEqual({ kind: "unavailable" });
+  });
+
+  it("503 is «unavailable»", async () => {
+    const f = (async () => new Response(JSON.stringify({ error: "x" }), { status: 503 })) as typeof fetch;
+    await expect(requestPrediction(body, { fetchImpl: f, timeoutMs: 1000 })).resolves.toEqual({ kind: "unavailable" });
+  });
+
+  it("an answer in time is the prediction", async () => {
+    const p = prediction();
+    const f = (async () => new Response(JSON.stringify(p), { status: 200 })) as typeof fetch;
+    await expect(requestPrediction(body, { fetchImpl: f, timeoutMs: 1000 })).resolves.toEqual({ kind: "ok", prediction: p });
+  });
+
+  it("an error with a message keeps its message", async () => {
+    const f = (async () => new Response(JSON.stringify({ error: "Peleador no encontrado" }), { status: 400 })) as typeof fetch;
+    await expect(requestPrediction(body, { fetchImpl: f, timeoutMs: 1000 })).resolves.toEqual({
+      kind: "error",
+      message: "Peleador no encontrado",
+    });
   });
 });

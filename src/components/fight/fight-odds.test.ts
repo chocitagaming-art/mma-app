@@ -42,6 +42,22 @@ describe("FightOddsLine", () => {
     expect(texto(html)).not.toContain("Acertó");
   });
 
+  it("even line (1,92 / 1,91 → 50 % / 50 %): no favourite in bold and no «Sorpresa», a neutral «Igualada»", () => {
+    // /fights/18726 (Albazi vs Costa): the line read 50 % · 50 %, bolded Costa
+    // as the favourite and, as Albazi won, said «Sorpresa».
+    const html = renderToStaticMarkup(
+      createElement(FightOddsLine, { ...base, oddsRed: 1.92, oddsBlue: 1.91, winnerId: 1, cancelled: false }),
+    );
+    const t = texto(html);
+    expect(t).toContain("Gamrot 50 % · cuota 1,92");
+    expect(t).toContain("Salkilld 50 % · cuota 1,91");
+    expect(html).not.toContain("fav");
+    expect(html).not.toContain("hit--");
+    expect(t).not.toContain("Sorpresa");
+    expect(t).not.toContain("Acertó");
+    expect(t).toContain("Igualada");
+  });
+
   it("no official winner (draw, no contest): no mark", () => {
     const html = renderToStaticMarkup(createElement(FightOddsLine, { ...base, winnerId: null, cancelled: false }));
     expect(html).not.toContain("hit--");

@@ -52,6 +52,49 @@ function usePrediction(): PredictionState {
 }
 
 /** Holds the one /api/predict call the face-off and the band share. */
+/** How long «Calculando…» may last before it is treated as the service down. */
+export const PREDICT_TIMEOUT_MS = 15_000;
+
+export type PredictionResult =
+  | { kind: "ok"; prediction: PredictionResponse }
+  | { kind: "unavailable" }
+  | { kind: "error"; message: string };
+
+/**
+ * POST /api/predict with a time limit (review of 29-nov: without one, a hung
+ * service left the button in «Calculando…» with no notice and no retry). A 503
+ * or a timeout is «unavailable»: the calm note and «Reintentar».
+ */
+export async function requestPrediction(
+  body: unknown,
+  { fetchImpl = fetch, timeoutMs = PREDICT_TIMEOUT_MS }: { fetchImpl?: typeof fetch; timeoutMs?: number } = {},
+): Promise<PredictionResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetchImpl("/api/predict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+
+    // 503 = service not deployed / unreachable.
+    if (response.status === 503) return { kind: "unavailable" };
+
+    const data = (await response.json()) as PredictionResponse | { error: string };
+    if (!response.ok || "error" in data) {
+      return { kind: "error", message: "error" in data ? data.error : "La predicción falló." };
+    }
+    return { kind: "ok", prediction: data };
+  } catch (caughtError) {
+    if (controller.signal.aborted) return { kind: "unavailable" };
+    return { kind: "error", message: caughtError instanceof Error ? caughtError.message : "La predicción falló." };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function FightPredictionProvider({ fightId, redFighterId, blueFighterId, children }: PredictionIds & { children?: ReactNode }) {
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -64,35 +107,13 @@ export function FightPredictionProvider({ fightId, redFighterId, blueFighterId, 
     setError(null);
     setUnavailable(false);
 
-    try {
-      // Pure model: only ids (fighters and fight) are sent; the odds never
-      // reach the model, only this visual comparison.
-      const response = await fetch("/api/predict", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(buildPredictRequestBody(redFighterId, blueFighterId, fightId)),
-      });
-
-      // 503 = service not deployed / unreachable.
-      if (response.status === 503) {
-        setPrediction(null);
-        setUnavailable(true);
-        return;
-      }
-
-      const data = (await response.json()) as PredictionResponse | { error: string };
-
-      if (!response.ok || "error" in data) {
-        throw new Error("error" in data ? data.error : "La predicción falló.");
-      }
-
-      setPrediction(data);
-    } catch (caughtError) {
-      setPrediction(null);
-      setError(caughtError instanceof Error ? caughtError.message : "La predicción falló.");
-    } finally {
-      setLoading(false);
-    }
+    // Pure model: only ids (fighters and fight) are sent; the odds never
+    // reach the model, only this visual comparison.
+    const result = await requestPrediction(buildPredictRequestBody(redFighterId, blueFighterId, fightId));
+    setPrediction(result.kind === "ok" ? result.prediction : null);
+    setUnavailable(result.kind === "unavailable");
+    setError(result.kind === "error" ? result.message : null);
+    setLoading(false);
   }
 
   return (
@@ -164,14 +185,16 @@ export function PredictionBreakdown({
   if (lowConfidence) {
     return (
       <p className="mm__note">
-        <b>Baja confianza · datos insuficientes.</b> {LOW_CONFIDENCE_NOTE} Por eso no se compara con las casas.
+        {/* «Baja confianza» is already said in the face-off (PredictionOutcome). */}
+        {LOW_CONFIDENCE_NOTE} Por eso no se compara con las casas.
       </p>
     );
   }
   return (
     <>
+      {/* The verdict is already said in the face-off (PredictionOutcome): said
+          again here, a screen reader read it twice (review of 29-nov). */}
       <p className="mm__p">
-        <b>{comparison.agree ? "Modelo y casas coinciden." : "El modelo discrepa de las casas."}</b>{" "}
         {valuePoints >= 1 ? (
           <>
             El modelo da <b>+{valuePoints} puntos</b> a <b>{valueName}</b> frente a las casas.

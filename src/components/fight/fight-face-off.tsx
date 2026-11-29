@@ -152,12 +152,31 @@ export function showsModelBlock(fight: Pick<FightDetail, "status" | "winnerId" |
  * Until 29-nov it cut at the colon, and every Fight Night (most cards) read
  * «UFC Fight Night».
  */
-export function cardShortName(eventName: string | null, location?: string | null): string | null {
+// Most Fight Nights are at the Apex: «UFC Las Vegas» alone tells no card from
+// another, so there the short date goes with it («UFC Las Vegas · 14 jun»).
+function shortDate(date: string | null | undefined): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(date ?? "");
+  if (!m) return null;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: "UTC" })
+    .format(d)
+    .replace(".", "");
+}
+
+export function cardShortName(
+  eventName: string | null,
+  location?: string | null,
+  eventDate?: string | null,
+): string | null {
   const name = eventName?.trim();
   if (!name) return null;
   const numbered = /\bUFC (\d+)\b/i.exec(name);
   if (numbered) return `UFC ${numbered[1]}`;
   const city = ciudadDeLaSede(location);
+  if (city === "Las Vegas") {
+    const day = shortDate(eventDate);
+    return day ? `UFC ${city} · ${day}` : `UFC ${city}`;
+  }
   if (city) return `UFC ${city}`;
   const colon = name.indexOf(":");
   const headliners = colon >= 0 ? name.slice(colon + 1).replace(/\bvs\./gi, "vs").trim() : "";
@@ -187,7 +206,7 @@ export function FightPageFaceOff({ fight }: { fight: FightDetail }) {
         ? "Cara a cara y comparativa de ambos luchadores antes del combate."
         : "Resultado oficial y comparación lado a lado de las estadísticas registradas.";
 
-  const card = cardShortName(fight.eventName, fight.location);
+  const card = cardShortName(fight.eventName, fight.location, fight.eventDate);
   const market = marketFavorite(fight.oddsRed, fight.oddsBlue);
   const modelBlock = showsModelBlock(fight) && market != null;
   const backHref = fight.eventId != null ? `/eventos/${fight.eventId}` : "/eventos";

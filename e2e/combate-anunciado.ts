@@ -80,7 +80,7 @@ async function leerCuotas(conCuotas: boolean): Promise<number | null> {
           AND fi.status IS DISTINCT FROM 'cancelled'
           AND fi.fighter_red_id IS NOT NULL
           AND fi.fighter_blue_id IS NOT NULL
-          AND ${conCuotas ? "fi.odds_red > 1 AND fi.odds_blue > 1" : "(fi.odds_red IS NULL OR fi.odds_blue IS NULL)"}
+          AND ${conCuotas ? "fi.odds_red > 1 AND fi.odds_blue > 1" : "NOT (COALESCE(fi.odds_red, 0) > 1 AND COALESCE(fi.odds_blue, 0) > 1)"}
         ORDER BY e.event_date, fi.id
         LIMIT 1`,
     );

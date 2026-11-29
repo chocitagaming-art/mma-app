@@ -167,6 +167,21 @@ describe("FightPageFaceOff (pelea)", () => {
     expect(cardShortName(null, "ABHA Arena, Doha, Qatar")).toBeNull();
   });
 
+  // Review of 29-nov (2): every Fight Night at the Apex gave «Cartelera · UFC
+  // Las Vegas» (seen on /fights/18659), and most cards are of that kind: the
+  // same problem as «UFC Fight Night», somewhere else. Las Vegas carries the
+  // short date; a numbered event or another city does not need it.
+  it("cardShortName: a card in Las Vegas carries its short date («UFC Las Vegas · 14 jun»)", () => {
+    const apex = "UFC APEX, Las Vegas, NV, United States";
+    expect(cardShortName("UFC Fight Night: Usman vs. Buckley", apex, "2026-06-14")).toBe("UFC Las Vegas · 14 jun");
+    expect(cardShortName("UFC Fight Night: Royval vs. Kape", apex, "2026-03-01")).toBe("UFC Las Vegas · 1 mar");
+    expect(cardShortName("UFC Fight Night: Royval vs. Kape", apex, null)).toBe("UFC Las Vegas");
+    expect(cardShortName("UFC 306: Riyadh Season Noche UFC", "Sphere, Las Vegas, NV, United States", "2024-09-14")).toBe(
+      "UFC 306",
+    );
+    expect(cardShortName("UFC Fight Night: Prochazka vs. Stirling", "ABHA Arena, Doha, Qatar", "2026-06-14")).toBe("UFC Doha");
+  });
+
   it("a Fight Night's back link names its city: «Cartelera · UFC Riad»", () => {
     const html = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: fight() }));
     expect(texto(/<a class="back"[^>]*>(.*?)<\/a>/.exec(html)![1])).toBe("Cartelera · UFC Riad");

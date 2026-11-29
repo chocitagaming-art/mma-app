@@ -178,3 +178,23 @@ test("volver: «Cartelera · <evento>» encima del título y de 44 px o más a 3
   expect(caja!.height, "el volver mide menos de 44 px a 390").toBeGreaterThanOrEqual(44);
   expect(caja!.y, "el volver no está encima del título").toBeLessThan(titulo!.y);
 });
+
+// Review of 29-nov (2): every card at the Apex read «Cartelera · UFC Las
+// Vegas». 18659 (Allen vs Duncan, Meta APEX, 10-oct-2026) carries its date.
+test("volver de una cartelera del Apex (18659): «Cartelera · UFC Las Vegas · 10 oct»", async ({ page }) => {
+  await abrir(page, "/fights/18659");
+  await expect(page.getByRole("link", { name: /^Volver a / })).toHaveText("Cartelera · UFC Las Vegas · 10 oct");
+});
+
+// Review of 29-nov (2): 18726 (Albazi vs Costa, Doha) has odds 1,92 / 1,91.
+// The line read «50 % · 50 %», bolded Costa as the favourite and, as Albazi
+// won, said «Sorpresa». An even line names no favourite and no surprise.
+test("cuotas igualadas (18726, 1,92 / 1,91): sin favorito en negrita ni «Sorpresa», «Igualada»", async ({ page }) => {
+  await abrir(page, "/fights/18726");
+  const cuotas = page.locator("#cuotas");
+  await expect(cuotas).toContainText("50 % · cuota 1,92");
+  await expect(cuotas).toContainText("50 % · cuota 1,91");
+  await expect(cuotas.locator(".fav")).toHaveCount(0);
+  await expect(cuotas).not.toContainText(/Sorpresa|Acertó/);
+  await expect(cuotas).toContainText("Igualada");
+});
