@@ -1339,7 +1339,10 @@ textarea.inp{min-height:216px;resize:vertical}
   .cara--portada:not(.cara--solo) .hh__search,
   .cara--portada:not(.cara--solo) .hh__act{max-width:none;margin-inline:-56px}
   .cara--portada:not(.cara--solo) .hh__act{flex-wrap:nowrap}
-  .cara--portada:not(.cara--solo) .hh__act .btn{font-size:.92rem;padding:.7em 1em;white-space:nowrap}
+  /* 1rem, the phone's size (≤ 600 px below): .92rem made 14.7 px, under the 16 px of the
+     system's buttons (e2e/botones.spec.ts); at 1rem the two still fit in one row (303 + 264 px
+     in 612 at 1024-1440, measured 29-nov) and the stage keeps its height */
+  .cara--portada:not(.cara--solo) .hh__act .btn{font-size:1rem;padding:.7em 1em;white-space:nowrap}
   /* the middle column never makes the stage taller than the first screen */
   .cara--portada:not(.cara--solo)>.cara__head{padding-top:var(--s5)}
   .cara--portada .cara__mid{padding:var(--s3) 0 var(--s5)}
