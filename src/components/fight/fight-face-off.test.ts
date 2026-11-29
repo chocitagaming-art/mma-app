@@ -136,4 +136,51 @@ describe("FightPageFaceOff (pelea)", () => {
     expect(visible).toBe("Buscar el combate en YouTube");
     expect(boton![1].startsWith(visible)).toBe(true);
   });
+
+  // Function 6.1 (final/pelea.html §1, «Cartelera · UFC Doha»): the back link
+  // names ITS card. Until 29-nov it read just «Cartelera», for every fight.
+  it("the back link names its card: «Cartelera · UFC 306», and its accessible name contains it", () => {
+    const html = renderToStaticMarkup(
+      createElement(FightPageFaceOff, { fight: fight({ eventName: "UFC 306: Riyadh Season Noche UFC" }) }),
+    );
+    const back = /<a class="back"([^>]*)>(.*?)<\/a>/.exec(html);
+    expect(back).not.toBeNull();
+    expect(back![1]).toContain('href="/eventos/900"');
+    expect(texto(back![2])).toBe("Cartelera · UFC 306");
+    expect(back![1]).toContain('aria-label="Volver a Cartelera · UFC 306"');
+  });
+
+  it("an event name without a colon goes whole; without an event, back to «Eventos»", () => {
+    const html = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: fight({ eventName: "UFC 300" }) }));
+    expect(texto(html)).toContain("Cartelera · UFC 300");
+    const sin = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: fight({ eventId: null }) }));
+    const back = /<a class="back"([^>]*)>/.exec(sin);
+    expect(back![1]).toContain('href="/eventos"');
+    expect(back![1]).toContain('aria-label="Volver a Eventos"');
+  });
+
+  // «pelea-pasada», the upcoming half: «Predecir» stays at the top. Until
+  // 29-nov, an upcoming bout WITHOUT odds had its «Predecir esta pelea con IA»
+  // at the very bottom of the page, under the radar.
+  it("upcoming without odds: «Predecir esta pelea» is the face-off's red button, towards /enfrentamiento (6.22)", () => {
+    const html = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: fight() }));
+    expect(html).toMatch(
+      /<a class="btn btn--go" href="\/enfrentamiento\?red=1&amp;blue=2">Predecir esta pelea/,
+    );
+  });
+
+  it("upcoming with odds: the face-off has no «Predecir» of its own (the model block right below has it)", () => {
+    const html = renderToStaticMarkup(
+      createElement(FightPageFaceOff, { fight: fight({ oddsRed: 1.62, oddsBlue: 2.35 }) }),
+    );
+    expect(texto(html)).not.toContain("Predecir esta pelea");
+    expect(html).not.toContain("btn--go");
+  });
+
+  it("upcoming with a rival to be confirmed: says so (6.23) and offers no prediction", () => {
+    const tbd = { ...fight().blue, id: null, name: "Por confirmar" };
+    const html = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: fight({ blue: tbd }) }));
+    expect(texto(html)).toContain("El rival aún está por confirmar");
+    expect(texto(html)).not.toContain("Predecir");
+  });
 });

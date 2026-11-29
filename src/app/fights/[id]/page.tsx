@@ -1,20 +1,17 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { Sparkles } from "lucide-react";
 
 import { MirrorTable } from "@/components/broadcast/mirror-table";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { FightVideoPlayer } from "@/components/fight-video-player";
-import { FightPageFaceOff } from "@/components/fight/fight-face-off";
+import { FightPageFaceOff, showsModelBlock } from "@/components/fight/fight-face-off";
+import { FightOddsLine } from "@/components/fight/fight-odds";
 import { FightGrip } from "@/components/fight/fight-grip";
 import { FightOfficials } from "@/components/fight/officials";
 import { FightTimeline } from "@/components/fight/fight-timeline";
 import { RoundByRound } from "@/components/fight/round-by-round";
 import { SkillRadarChart } from "@/components/fight/skill-radar";
-import { MarketOnlyCard } from "@/components/market-corner-tile";
 import { MarketModelComparison } from "@/components/market-model-comparison";
-import { Button } from "@/components/ui/button";
 import { marketFavorite } from "@/lib/odds";
 import { getFightGripStats } from "@/lib/queries/fight-grip";
 import { getFightDetail, getFightRoundStats } from "@/lib/queries/fights";
@@ -95,24 +92,16 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   const isUpcoming = !isCancelled && !fight.winnerId && !fight.method;
   // Vídeo curado de YouTube -> reproductor embebido; si no, botón (#43, Fase 10).
   const youTubeId = isUpcoming ? null : parseYouTubeId(fight.videoUrl);
-  // La predicción necesita ambas fichas; un rival TBD (id null) no es comparable.
-  const canPredict = fight.red.id != null && fight.blue.id != null;
 
-  // Favorito del mercado según las cuotas de las casas de apuestas (#41).
+  // «Favorito de las casas» (#41): the odds without the bookmaker's margin.
   const favorite = marketFavorite(fight.oddsRed, fight.oddsBlue);
 
-  // La comparación inline Mercado vs Modelo es una feature de combates POR
-  // DISPUTARSE: necesita cuotas válidas (favorite), ambas fichas (canPredict) y
-  // que la pelea siga pendiente (isUpcoming). Cuando se muestra, ella es el CTA
-  // de predicción primario, así que el hero no duplica su botón "Predecir con IA".
-  // Una pelea ya finalizada con cuotas registradas cae al MarketOnlyCard estático.
-  const showComparison =
-    isUpcoming &&
-    favorite != null &&
-    fight.red.id != null &&
-    fight.blue.id != null &&
-    fight.oddsRed != null &&
-    fight.oddsBlue != null;
+  // s22, tanda 4 · «pelea-pasada»: an UPCOMING bout with a line keeps its
+  // odds-vs-model block («Predecir con el modelo», /api/predict) right under
+  // the face-off; a finished or cancelled one sends the odds to the bottom, in
+  // one line (FightOddsLine). Until 29-nov the big market card sat under the
+  // result of every fight that had odds.
+  const showComparison = showsModelBlock(fight);
 
   // Fight stats as mirrored rows: only finished fights with a record (6.16).
   const statRows =
@@ -130,41 +119,35 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
           (components/broadcast/face-off.tsx). */}
       <FightPageFaceOff fight={fight} />
 
-      <div className="mx-auto max-w-5xl space-y-8 px-4 py-10 empty:hidden sm:px-6 lg:px-8 lg:py-14">
-      {favorite && fight.oddsRed != null && fight.oddsBlue != null ? (
-        showComparison && fight.red.id != null && fight.blue.id != null ? (
-          <MarketModelComparison
-            fightId={fightId}
-            redFighterId={fight.red.id}
-            blueFighterId={fight.blue.id}
-            redName={fight.red.name}
-            blueName={fight.blue.name}
-            oddsRed={fight.oddsRed}
-            oddsBlue={fight.oddsBlue}
-            market={favorite}
-          />
-        ) : (
-          <MarketOnlyCard
-            redName={fight.red.name}
-            blueName={fight.blue.name}
-            oddsRed={fight.oddsRed}
-            oddsBlue={fight.oddsBlue}
-            market={favorite}
-          />
-        )
+      {showComparison &&
+      favorite &&
+      fight.red.id != null &&
+      fight.blue.id != null &&
+      fight.oddsRed != null &&
+      fight.oddsBlue != null ? (
+        <MarketModelComparison
+          fightId={fightId}
+          redFighterId={fight.red.id}
+          blueFighterId={fight.blue.id}
+          redName={fight.red.name}
+          blueName={fight.blue.name}
+          oddsRed={fight.oddsRed}
+          oddsBlue={fight.oddsBlue}
+          market={favorite}
+        />
       ) : null}
 
       {/* Official video embedded (6.9). Without one, the face-off's button
           searches YouTube (6.10). */}
       {!isUpcoming && !isCancelled && youTubeId ? (
-        <div className="mx-auto w-full max-w-3xl">
-          <FightVideoPlayer
-            videoId={youTubeId}
-            title={`${fight.red.name} vs ${fight.blue.name}`}
-          />
-        </div>
+        <section className="band band--tight" id="video" aria-label={`Vídeo del combate: ${fight.red.name} vs ${fight.blue.name}`}>
+          <div className="wrap">
+            <div className="mx-auto w-full max-w-3xl">
+              <FightVideoPlayer videoId={youTubeId} title={`${fight.red.name} vs ${fight.blue.name}`} />
+            </div>
+          </div>
+        </section>
       ) : null}
-      </div>
 
       {/* Fight stats (6.16) + the judges' cards (BE8, 6.13), under the result. */}
       {!isUpcoming && !isCancelled && (statRows.length > 0 || fight.scorecards.length > 0) ? (
@@ -210,45 +193,10 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
         </section>
       ) : null}
 
-      {/* Skill radar (percentiles by division, 6.17). With one side it draws
-          that side and says what is missing (6.18); with none, the section
-          stays with the explanation: until 25-jul it vanished without a word
-          and the reader could not tell «no data» from «this site is broken». */}
-      <section className="band band--2" id="radar" aria-labelledby="rd-t">
-        <div className="wrap">
-          <Rotulo
-            id="rd-t"
-            title="Radar de habilidades"
-            meta={
-              <>
-                <b>Percentil 0–100</b> · frente a {radar.divisionLabel ?? "su división"} (peleas UFC con
-                estadísticas)
-              </>
-            }
-          />
-          {hasRadarData ? (
-            <>
-              <SkillRadarChart radar={radar} redName={fight.red.name} blueName={fight.blue.name} />
-              <div className="mt-6">
-                <MirrorTable
-                  rows={buildRadarRows(radar)}
-                  redName={fight.red.name}
-                  blueName={fight.blue.name}
-                  column="Percentil"
-                  label={`Radar de habilidades: ${fight.red.name} a la izquierda, ${fight.blue.name} a la derecha`}
-                />
-              </div>
-            </>
-          ) : null}
-          {!radar.red || !radar.blue ? (
-            <p className="mir__note" data-radar-notice>
-              {skillRadarNotice(radar, fight.red, fight.blue)}
-            </p>
-          ) : null}
-        </div>
-      </section>
-
-      <div className="mx-auto max-w-5xl space-y-8 px-4 py-10 empty:hidden sm:px-6 lg:px-8 lg:py-14">
+      {/* final/pelea.html §3: the film and the grip, under the stats. Their
+          insides are tanda 6's («La película con vida»). An empty section (no
+          samples and no record of control) is hidden. */}
+      <div className="wrap space-y-8 py-[var(--s8)] empty:hidden" id="pelicula">
       {/* Timeline del directo (mig. 024): la "película" del combate con las
           muestras capturadas en vivo. Solo pinta si hay serie (eventos desde
           jul-2026 + backfill UFC 329); sin muestras devuelve null. Una
@@ -292,7 +240,47 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
           endTime={fight.endTime}
         />
       ) : null}
+      </div>
 
+      {/* Skill radar (percentiles by division, 6.17). With one side it draws
+          that side and says what is missing (6.18); with none, the section
+          stays with the explanation: until 25-jul it vanished without a word
+          and the reader could not tell «no data» from «this site is broken». */}
+      <section className="band band--2" id="radar" aria-labelledby="rd-t">
+        <div className="wrap">
+          <Rotulo
+            id="rd-t"
+            title="Radar de habilidades"
+            meta={
+              <>
+                <b>Percentil 0–100</b> · frente a {radar.divisionLabel ?? "su división"} (peleas UFC con
+                estadísticas)
+              </>
+            }
+          />
+          {hasRadarData ? (
+            <>
+              <SkillRadarChart radar={radar} redName={fight.red.name} blueName={fight.blue.name} />
+              <div className="mt-6">
+                <MirrorTable
+                  rows={buildRadarRows(radar)}
+                  redName={fight.red.name}
+                  blueName={fight.blue.name}
+                  column="Percentil"
+                  label={`Radar de habilidades: ${fight.red.name} a la izquierda, ${fight.blue.name} a la derecha`}
+                />
+              </div>
+            </>
+          ) : null}
+          {!radar.red || !radar.blue ? (
+            <p className="mir__note" data-radar-notice>
+              {skillRadarNotice(radar, fight.red, fight.blue)}
+            </p>
+          ) : null}
+        </div>
+      </section>
+
+      <div className="wrap py-[var(--s8)] empty:hidden" id="asaltos">
       {/* BE4 + fase 9: desglose por asaltos, bajo las estadísticas del combate
           (última sección del tale-of-the-tape). El método y el final se pasan
           para marcar el asalto en el que se acabó; en un combate futuro no hay
@@ -318,42 +306,23 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
           eventDate={fight.eventDate}
         />
       ) : null}
-
-      {/* CTA de predicción para combates futuros SIN cuotas (con cuotas, la
-          comparación Mercado vs Modelo de arriba ya es el CTA primario). Vive
-          bajo el tale-of-the-tape tras retirar el antiguo banner del hero. */}
-      {isUpcoming && !showComparison ? (
-        canPredict ? (
-          <div className="relative overflow-hidden rounded-2xl border border-primary/30 bg-gradient-to-br from-card to-muted/40 p-6 text-center sm:p-8">
-            <div
-              aria-hidden
-              className="pointer-events-none absolute -right-12 -top-12 size-44 rounded-full bg-primary/30 blur-3xl dark:bg-primary/20"
-            />
-            <h2 className="relative font-display text-xl font-extrabold uppercase tracking-tight text-foreground sm:text-2xl">
-              ¿Quién se lleva la victoria?
-            </h2>
-            <p className="relative mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-              Deja que nuestro modelo de machine learning analice a ambos
-              peleadores y prediga el resultado.
-            </p>
-            <Link
-              href={`/enfrentamiento?red=${fight.red.id}&blue=${fight.blue.id}`}
-              className="relative mt-5 inline-flex"
-            >
-              <Button size="lg" className="h-11">
-                <Sparkles className="size-4" />
-                Predecir esta pelea con IA
-              </Button>
-            </Link>
-          </div>
-        ) : (
-          <p className="text-center text-sm leading-6 text-muted-foreground">
-            El rival aún está por confirmar. Vuelve cuando se anuncie el
-            emparejamiento completo.
-          </p>
-        )
-      ) : null}
       </div>
+
+      {/* final/pelea.html §6: the odds of a finished or cancelled fight, one
+          line at the very bottom, «Favorito de las casas». An upcoming bout has
+          them in its model block, at the top. */}
+      {!isUpcoming ? (
+        <FightOddsLine
+          redName={fight.red.name}
+          blueName={fight.blue.name}
+          redId={fight.red.id}
+          blueId={fight.blue.id}
+          oddsRed={fight.oddsRed}
+          oddsBlue={fight.oddsBlue}
+          winnerId={fight.winnerId}
+          cancelled={isCancelled}
+        />
+      ) : null}
     </div>
   );
 }

@@ -249,9 +249,11 @@ test("el otro llamante de la predicción también avisa cuando el servicio cae",
   test.skip(combates.length === 0, `sin cartelera publicada en ${evento}`);
 
   // Se prueban como mucho tres: el bloque solo sale si el combate tiene cuotas.
-  const boton = page.getByRole("button", {
-    name: "Comparar las cuotas del mercado con el modelo de IA",
-  });
+  // s22 (tanda 4): until 29-nov the button read «Comparar con el modelo» and
+  // was named «Comparar las cuotas del mercado con el modelo de IA» (WCAG
+  // 2.5.3: the name did not contain the visible label). Now it is the page's
+  // red button «Predecir con el modelo», named by its own text.
+  const boton = page.getByRole("button", { name: "Predecir con el modelo" });
   const visitados: string[] = [];
   let encontrado = false;
   for (const href of combates.slice(0, 3)) {

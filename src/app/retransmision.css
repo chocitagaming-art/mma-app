@@ -1206,4 +1206,30 @@ textarea.inp{min-height:216px;resize:vertical}
   .mir__v{font-size:1.1rem}
   .mir__k{font-stretch:100%;letter-spacing:.02em;overflow-wrap:anywhere;hyphens:auto}
 }
+
+/* ── Fight page (final/pelea.html §6): the odds, one line at the bottom ──
+   Always «Favorito de las casas», never the model (DESIGN.md decision 3). */
+.odds{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--s3) var(--s5);padding:var(--s4) 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.odds h2{margin:0;font:700 .95rem/1 var(--f-cond);letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2)}
+.odds__l{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s5);margin:0;font-size:.95rem;color:var(--ink-2)}
+.odds__l span{display:inline-flex;align-items:center;gap:7px}
+.odds__l b{font:700 1.05rem/1 var(--f-display);font-stretch:118%;color:var(--ink)}
+.odds__l .l::before,.odds__l .r::after{content:"";width:8px;height:8px;transform:skewX(-12deg)}
+.odds__l .l::before{background:var(--tally-fill)}.odds__l .r::after{background:var(--blue-fill)}
+.odds__l .fav{font-weight:600;color:var(--ink)}
+.odds small{grid-column:1/-1;font-size:.8rem;color:var(--ink-3)}
+@media (max-width:900px){.odds{grid-template-columns:1fr}}
+
+/* The model block of an upcoming fight, right under the face-off: the odds bar
+   («Favorito de las casas») and, after «Predecir con el modelo», the model's
+   («Predicción del modelo»). */
+.mm{display:grid;gap:var(--s5);max-width:46rem}
+.mm .pred{margin:0}
+.mm__go{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3) var(--s5)}
+.mm__p{margin:var(--s3) 0 0;font-size:.92rem;color:var(--ink-2)}
+.mm__p b{color:var(--ink)}
+.mm__note{margin:0;padding:var(--s3) var(--s4);border-left:3px solid var(--rule);font-size:.9rem;line-height:1.5;color:var(--ink-2)}
+.mm__note b{color:var(--ink)}
+.mm__sub{margin:0 0 var(--s3)}
+.mm__more{min-height:44px;display:inline-flex;align-items:center;gap:.5em;font:700 .9rem/1 var(--f-cond);letter-spacing:.06em;text-transform:uppercase;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
 }

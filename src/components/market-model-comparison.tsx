@@ -1,17 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Brain, Info, Loader2, Scale, TrendingUp } from "lucide-react";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 
-import { MarketCornerTile, isPickEm } from "@/components/market-corner-tile";
+import { ArrowIcon } from "@/components/broadcast/arrow-icon";
+import { Rotulo } from "@/components/broadcast/rotulo";
 import { MethodBars } from "@/components/matchup/method-bars";
 import { ShapBarsChart } from "@/components/matchup/shap-bars";
-import { Button } from "@/components/ui/button";
 import { LOW_CONFIDENCE_NOTE } from "@/lib/low-confidence";
 import { compareModelVsMarket, type MarketFavorite } from "@/lib/odds";
 import { buildPredictRequestBody } from "@/lib/predict-request";
 import type { PredictionResponse } from "@/lib/prediction";
+
+// s22, tanda 4 (final/pelea.html, «futura»): an upcoming fight's odds against
+// the model, right under the face-off. Plan rule `rotulo-casas`: the bar from
+// the odds says «Favorito de las casas»; «Predicción del modelo» only on the
+// figure /api/predict returns. Until 29-nov this was «Mercado vs Modelo» with
+// two tiles of «Mercado» / «Modelo» mini-bars.
 
 type MarketModelComparisonProps = {
   // The fight this card belongs to. The model is asked for THIS fight, so the
@@ -28,21 +33,107 @@ type MarketModelComparisonProps = {
   market: MarketFavorite;
 };
 
+/** Red left, blue right, adding up to 100 (the same bar as the fighter page's). */
+function SplitBar({ red, label }: { red: number; label: string }) {
+  const redPct = Math.round(red * 100);
+  const bluePct = 100 - redPct;
+  return (
+    <div className="pred__bar" role="img" aria-label={label.replace("{r}", `${redPct}`).replace("{b}", `${bluePct}`)}>
+      <span className="pred__r" style={{ "--w": `${redPct}%` } as CSSProperties}>
+        <b>{redPct} %</b>
+      </span>
+      <span className="pred__b" style={{ "--w": `${bluePct}%` } as CSSProperties}>
+        <b>{bluePct} %</b>
+      </span>
+    </div>
+  );
+}
+
+/** What the model said, once /api/predict has answered (functions 6.4-6.6). */
+export function PredictionOutcome({
+  prediction,
+  market,
+  redName,
+  blueName,
+}: {
+  prediction: PredictionResponse;
+  market: MarketFavorite;
+  redName: string;
+  blueName: string;
+}) {
+  const comparison = compareModelVsMarket(
+    { redImplied: market.redImplied, blueImplied: market.blueImplied },
+    { redProbability: prediction.redProbability, blueProbability: prediction.blueProbability },
+  );
+  const total = prediction.redProbability + prediction.blueProbability;
+  const red = total > 0 ? prediction.redProbability / total : 0.5;
+  const lowConfidence = prediction.lowConfidence;
+  const valueName = comparison.valueCorner === "red" ? redName : blueName;
+  const valuePoints = Math.round(comparison.valueEdge * 100);
+
+  return (
+    <>
+      <div className="pred">
+        <div className="pred__h">
+          <span className="lbl">Predicción del modelo</span>
+          <span className="lbl">{lowConfidence ? "baja confianza" : "con sus historiales UFC"}</span>
+        </div>
+        <SplitBar red={red} label={`El modelo da a ${redName} un {r} % y a ${blueName} un {b} %`} />
+      </div>
+      {lowConfidence ? (
+        // 6.6: a debutant. No verdict against the odds on a figure it does not trust.
+        <p className="mm__note">
+          <b>Baja confianza · datos insuficientes.</b> {LOW_CONFIDENCE_NOTE} Por eso no se compara con las casas.
+        </p>
+      ) : (
+        <>
+          <p className="mm__p">
+            <b>{comparison.agree ? "Modelo y casas coinciden." : "El modelo discrepa de las casas."}</b>{" "}
+            {valuePoints >= 1 ? (
+              <>
+                El modelo da <b>+{valuePoints} puntos</b> a <b>{valueName}</b> frente a las casas.
+              </>
+            ) : (
+              "La diferencia con las casas es de menos de 1 punto."
+            )}
+          </p>
+          {prediction.topFeatures.length > 0 ? (
+            <div>
+              <p className="lbl mm__sub">Factores del modelo</p>
+              <ShapBarsChart
+                compact
+                topFeatures={prediction.topFeatures}
+                featureContributions={prediction.featureContributions}
+                redName={redName}
+                blueName={blueName}
+              />
+            </div>
+          ) : null}
+          {prediction.methodPrediction ? (
+            <div>
+              <p className="lbl mm__sub">¿Cómo acaba?</p>
+              <MethodBars compact method={prediction.methodPrediction} lowConfidence={lowConfidence} />
+            </div>
+          ) : null}
+        </>
+      )}
+    </>
+  );
+}
+
 export function MarketModelComparison({
   fightId,
   redFighterId,
   blueFighterId,
   redName,
   blueName,
-  oddsRed,
-  oddsBlue,
   market,
 }: MarketModelComparisonProps) {
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Separate, non-destructive state for a 503 (service down): a calm
-  // "unavailable" note instead of a hard error, keeping the market visible.
+  // "unavailable" note instead of a hard error, keeping the odds visible (6.7).
   const [unavailable, setUnavailable] = useState(false);
 
   async function handleCompare() {
@@ -51,27 +142,22 @@ export function MarketModelComparison({
     setUnavailable(false);
 
     try {
-      // Modelo PURO: solo se envían ids (peleadores y combate); las cuotas nunca
-      // entran al modelo, únicamente a la comparación visual.
+      // Pure model: only ids (fighters and fight) are sent; the odds never
+      // reach the model, only this visual comparison.
       const response = await fetch("/api/predict", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          buildPredictRequestBody(redFighterId, blueFighterId, fightId),
-        ),
+        body: JSON.stringify(buildPredictRequestBody(redFighterId, blueFighterId, fightId)),
       });
 
-      // 503 = service not deployed / unreachable. Neutral "not available" state,
-      // not a hard error: the market comparison above stays on screen.
+      // 503 = service not deployed / unreachable.
       if (response.status === 503) {
         setPrediction(null);
         setUnavailable(true);
         return;
       }
 
-      const data = (await response.json()) as
-        | PredictionResponse
-        | { error: string };
+      const data = (await response.json()) as PredictionResponse | { error: string };
 
       if (!response.ok || "error" in data) {
         throw new Error("error" in data ? data.error : "La predicción falló.");
@@ -80,201 +166,78 @@ export function MarketModelComparison({
       setPrediction(data);
     } catch (caughtError) {
       setPrediction(null);
-      setError(
-        caughtError instanceof Error
-          ? caughtError.message
-          : "La predicción falló.",
-      );
+      setError(caughtError instanceof Error ? caughtError.message : "La predicción falló.");
     } finally {
       setLoading(false);
     }
   }
 
-  const comparison = prediction
-    ? compareModelVsMarket(
-        { redImplied: market.redImplied, blueImplied: market.blueImplied },
-        {
-          redProbability: prediction.redProbability,
-          blueProbability: prediction.blueProbability,
-        },
-      )
-    : null;
-
-  const lowConfidence = prediction?.lowConfidence ?? false;
-  const pickEm = isPickEm(market);
-  const valueName = comparison?.valueCorner === "red" ? redName : blueName;
-  const valuePoints = comparison ? Math.round(comparison.valueEdge * 100) : 0;
-
   return (
-    <div className="mx-auto max-w-2xl rounded-2xl border border-border bg-card p-5 sm:p-6">
-      <div className="flex items-center justify-center gap-2">
-        <TrendingUp className="size-4 text-primary" />
-        <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          Mercado vs Modelo
-        </p>
-      </div>
-
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        <MarketCornerTile
-          corner="red"
-          name={redName}
-          odds={oddsRed}
-          marketImplied={market.redImplied}
-          modelProbability={prediction ? prediction.redProbability : null}
-          isMarketFavorite={market.favorite === "red" && !pickEm}
-          lowConfidence={lowConfidence}
-        />
-        <MarketCornerTile
-          corner="blue"
-          name={blueName}
-          odds={oddsBlue}
-          marketImplied={market.blueImplied}
-          modelProbability={prediction ? prediction.blueProbability : null}
-          isMarketFavorite={market.favorite === "blue" && !pickEm}
-          lowConfidence={lowConfidence}
-        />
-      </div>
-
-      {prediction ? null : (
-        <p className="mt-3 text-center text-xs text-muted-foreground">
-          Probabilidad implícita de las casas de apuestas (sin margen).
-        </p>
-      )}
-
-      {prediction && comparison ? (
-        <div aria-live="polite" className="mt-5 space-y-3">
-          {lowConfidence ? (
-            <div className="flex items-start gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-left text-sm leading-6 text-muted-foreground">
-              <Info className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-              <span>
-                <span className="font-semibold text-amber-700 dark:text-amber-400">
-                  Baja confianza · datos insuficientes.
-                </span>{" "}
-                {LOW_CONFIDENCE_NOTE} Por eso no se compara el valor frente al
-                mercado.
-              </span>
-            </div>
-          ) : (
+    <section className="band band--2" id="prediccion" aria-labelledby="pr-t">
+      <div className="wrap">
+        <Rotulo
+          id="pr-t"
+          title="Casas y modelo"
+          meta={
             <>
-              <div className="flex items-center justify-center gap-2 rounded-2xl border border-border bg-muted px-4 py-2.5 text-center">
-                <Scale className="size-4 shrink-0 text-primary" />
-                <p className="font-display text-sm font-bold uppercase tracking-tight text-foreground">
-                  {comparison.agree
-                    ? "Modelo y mercado coinciden"
-                    : "El modelo discrepa del mercado"}
-                </p>
-              </div>
-              <div className="flex items-center justify-center gap-2 text-center text-sm text-muted-foreground">
-                <Brain className="size-4 shrink-0 text-primary" />
-                {valuePoints >= 1 ? (
-                  <span>
-                    El modelo da{" "}
-                    <span className="font-semibold text-foreground">
-                      +{valuePoints} pts
-                    </span>{" "}
-                    a{" "}
-                    <span className="font-semibold text-foreground">
-                      {valueName}
-                    </span>{" "}
-                    frente al mercado
-                  </span>
-                ) : (
-                  <span>
-                    El modelo coincide con el mercado (diferencia menor a 1
-                    punto)
-                  </span>
-                )}
-              </div>
-              {prediction.topFeatures.length > 0 ? (
-                <div className="border-t border-border pt-4">
-                  <p className="mb-3 text-center font-mono text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                    Factores del modelo
-                  </p>
-                  <ShapBarsChart
-                    compact
-                    topFeatures={prediction.topFeatures}
-                    featureContributions={prediction.featureContributions}
-                    redName={redName}
-                    blueName={blueName}
-                  />
-                </div>
-              ) : null}
-              {prediction.methodPrediction ? (
-                <div className="border-t border-border pt-4">
-                  <p className="mb-3 text-center font-mono text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                    ¿Cómo acaba?
-                  </p>
-                  <MethodBars
-                    compact
-                    method={prediction.methodPrediction}
-                    lowConfidence={lowConfidence}
-                  />
-                </div>
-              ) : null}
+              <b>Antes del combate</b> · las cuotas frente a la estimación del modelo
             </>
+          }
+        />
+        <div className="mm" aria-live="polite">
+          <div className="pred">
+            <div className="pred__h">
+              <span className="lbl">Favorito de las casas</span>
+              <span className="lbl">sin margen</span>
+            </div>
+            <SplitBar
+              red={market.redImplied}
+              label={`Las casas de apuestas dan a ${redName} un {r} % y a ${blueName} un {b} %`}
+            />
+            <p className="pred__nota">Probabilidad de las cuotas, sin el margen de la casa. Es el mercado, no el modelo.</p>
+          </div>
+
+          {prediction ? (
+            <PredictionOutcome prediction={prediction} market={market} redName={redName} blueName={blueName} />
+          ) : (
+            <div className="pred">
+              <div className="pred__h">
+                <span className="lbl">Predicción del modelo</span>
+              </div>
+              <div className="mm__go">
+                <button
+                  type="button"
+                  className="btn btn--go"
+                  onClick={handleCompare}
+                  disabled={loading}
+                  data-busy={loading ? "" : undefined}
+                >
+                  {loading ? "Calculando…" : unavailable ? "Reintentar" : "Predecir con el modelo"}
+                  <ArrowIcon />
+                </button>
+              </div>
+              {unavailable ? (
+                <p role="status" className="mm__note mm__p">
+                  <b>Modelo no disponible por ahora.</b> El servicio de predicción está fuera de línea temporalmente. El
+                  favorito de las casas sigue arriba; vuelve a intentarlo más tarde.
+                </p>
+              ) : null}
+              {error ? (
+                <p role="alert" className="mm__note mm__p">
+                  {error}
+                </p>
+              ) : null}
+            </div>
           )}
+
+          <div>
+            <Link className="mm__more" href={`/enfrentamiento?red=${redFighterId}&blue=${blueFighterId}`}>
+              Ver desglose completo
+              <ArrowIcon />
+            </Link>
+          </div>
         </div>
-      ) : null}
-
-      {prediction ? null : (
-        <div className="mt-5 space-y-3">
-          <Button
-            type="button"
-            onClick={handleCompare}
-            disabled={loading}
-            aria-label="Comparar las cuotas del mercado con el modelo de IA"
-            className="h-11 w-full rounded-2xl bg-primary text-primary-foreground hover:ring-3 hover:ring-primary/40 disabled:bg-muted disabled:text-muted-foreground"
-          >
-            {loading ? (
-              <Loader2 className="animate-spin" />
-            ) : unavailable ? (
-              <Info />
-            ) : (
-              <Brain />
-            )}
-            {loading
-              ? "Comparando..."
-              : unavailable
-                ? "Reintentar"
-                : "Comparar con el modelo"}
-          </Button>
-
-          {unavailable ? (
-            <div
-              role="status"
-              className="flex items-start gap-3 rounded-2xl border border-border bg-muted px-4 py-3 text-left text-sm text-muted-foreground"
-            >
-              <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              <span>
-                <span className="font-semibold text-foreground">
-                  Modelo no disponible por ahora.
-                </span>{" "}
-                El servicio de predicción está fuera de línea temporalmente. El
-                favorito del mercado sigue arriba; vuelve a intentarlo más tarde.
-              </span>
-            </div>
-          ) : null}
-
-          {error ? (
-            <div
-              role="alert"
-              className="rounded-2xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-            >
-              {error}
-            </div>
-          ) : null}
-        </div>
-      )}
-
-      <div className="mt-4 text-center">
-        <Link
-          href={`/enfrentamiento?red=${redFighterId}&blue=${blueFighterId}`}
-          className="inline-flex items-center gap-1 font-mono text-xs font-semibold uppercase tracking-wide text-primary transition-colors hover:text-primary/80"
-        >
-          Ver desglose completo
-          <ArrowRight className="size-3.5" />
-        </Link>
       </div>
-    </div>
+    </section>
   );
 }

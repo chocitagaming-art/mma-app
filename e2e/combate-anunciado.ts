@@ -49,3 +49,43 @@ async function leer(): Promise<CombateAnunciado> {
     await pool.end();
   }
 }
+
+// s22, tanda 4 («pelea-pasada»): the fight page draws a different top for an
+// upcoming bout WITH odds (the model block, «Favorito de las casas» +
+// «Predecir con el modelo») and WITHOUT them («Predecir esta pelea» in the
+// face-off). Both read at run time, same rule as above; null when the card has
+// none of that kind today (the spec then skips saying so).
+const memoCuotas = new Map<boolean, Promise<number | null>>();
+
+export function combateAnunciadoCuotas(conCuotas: boolean): Promise<number | null> {
+  let p = memoCuotas.get(conCuotas);
+  if (!p) {
+    p = leerCuotas(conCuotas);
+    memoCuotas.set(conCuotas, p);
+  }
+  return p;
+}
+
+async function leerCuotas(conCuotas: boolean): Promise<number | null> {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("Falta DATABASE_URL: el combate anunciado se lee de la base real.");
+  const pool = new Pool({ connectionString: url, ssl: { rejectUnauthorized: true }, max: 1 });
+  try {
+    const { rows } = await pool.query<{ id: number }>(
+      `SELECT fi.id
+         FROM fights fi
+         JOIN events e ON e.id = fi.event_id
+        WHERE e.event_date >= current_date
+          AND fi.method IS NULL
+          AND fi.status IS DISTINCT FROM 'cancelled'
+          AND fi.fighter_red_id IS NOT NULL
+          AND fi.fighter_blue_id IS NOT NULL
+          AND ${conCuotas ? "fi.odds_red > 1 AND fi.odds_blue > 1" : "(fi.odds_red IS NULL OR fi.odds_blue IS NULL)"}
+        ORDER BY e.event_date, fi.id
+        LIMIT 1`,
+    );
+    return rows[0]?.id ?? null;
+  } finally {
+    await pool.end();
+  }
+}

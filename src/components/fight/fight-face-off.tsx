@@ -124,6 +124,27 @@ function CancelledPanel({ fight }: { fight: FightDetail }) {
   );
 }
 
+/**
+ * An upcoming bout with a line and both corners: its odds-vs-model block goes
+ * right under the face-off (MarketModelComparison, «Predecir con el modelo»).
+ * Same rule in the page and here, so the face-off does not repeat its button.
+ */
+export function showsModelBlock(fight: Pick<FightDetail, "status" | "winnerId" | "method" | "oddsRed" | "oddsBlue" | "red" | "blue">): boolean {
+  return (
+    fightState(fight) === "upcoming" &&
+    fight.red.id != null &&
+    fight.blue.id != null &&
+    marketFavorite(fight.oddsRed, fight.oddsBlue) != null
+  );
+}
+
+/** «UFC 306: Riyadh Season…» → «UFC 306»: the card's short name for the back link. */
+export function cardShortName(eventName: string | null): string | null {
+  if (!eventName) return null;
+  const short = eventName.split(":")[0].trim();
+  return short || eventName.trim() || null;
+}
+
 function winnerCorner(fight: FightDetail): "red" | "blue" | null {
   if (fight.winnerId == null) return null;
   if (fight.winnerId === fight.red.id) return "red";
@@ -147,18 +168,19 @@ export function FightPageFaceOff({ fight }: { fight: FightDetail }) {
         ? "Cara a cara y comparativa de ambos luchadores antes del combate."
         : "Resultado oficial y comparación lado a lado de las estadísticas registradas.";
 
+  const card = cardShortName(fight.eventName);
+  const backHref = fight.eventId != null ? `/eventos/${fight.eventId}` : "/eventos";
+  const backLabel = fight.eventId != null ? (card ? `Cartelera · ${card}` : "Cartelera") : "Eventos";
+
   const head = (
     <div className="dh">
       {/* The useful parent of a fight is ITS card, not the events list (6.1). */}
       {/* «Volver a …» as its accessible name (BackLink, WCAG 2.5.3: it contains
-          the visible label), so it is not one more link called «Cartelera». */}
-      <Link
-        className="back"
-        href={fight.eventId != null ? `/eventos/${fight.eventId}` : "/eventos"}
-        aria-label={`Volver a ${fight.eventId != null ? "Cartelera" : "Eventos"}`}
-      >
+          the visible label), so it is not one more link called «Cartelera».
+          It names its card (final/pelea.html §1, «Cartelera · UFC Doha»). */}
+      <Link className="back" href={backHref} aria-label={`Volver a ${backLabel}`}>
         <ArrowIcon />
-        {fight.eventId != null ? "Cartelera" : "Eventos"}
+        {backLabel}
       </Link>
       <Rotulo
         as="p"
@@ -219,6 +241,28 @@ export function FightPageFaceOff({ fight }: { fight: FightDetail }) {
           ) : null}
         </div>
       </>
+    ) : state === "upcoming" ? (
+      // «pelea-pasada», upcoming half: «Predecir» stays at the top. With a line
+      // the model block right below has the button; without one, it is here
+      // (6.22); with a rival still to be named, it says so (6.23).
+      !canCompare ? (
+        <p>
+          El rival aún está <b>por confirmar</b>. Vuelve cuando se anuncie el emparejamiento completo.
+        </p>
+      ) : showsModelBlock(fight) ? null : (
+        <>
+          <p>
+            ¿Quién se lleva la victoria? El modelo lo estima con <b>sus historiales en la UFC</b>: es una estimación,
+            no una certeza.
+          </p>
+          <div>
+            <Link className="btn btn--go" href={`/enfrentamiento?red=${fight.red.id}&blue=${fight.blue.id}`}>
+              Predecir esta pelea
+              <ArrowIcon />
+            </Link>
+          </div>
+        </>
+      )
     ) : null;
 
   return (
@@ -232,7 +276,11 @@ export function FightPageFaceOff({ fight }: { fight: FightDetail }) {
         state === "finished" ? (
           <ResultPanel fight={fight} />
         ) : state === "upcoming" ? (
-          <PreviewPanel fight={fight} />
+          <>
+            <PreviewPanel fight={fight} />
+            {/* The odds of a bout without its model block (a rival to be named). */}
+            {!showsModelBlock(fight) ? <CasasBar fight={fight} /> : null}
+          </>
         ) : (
           <CancelledPanel fight={fight} />
         )
