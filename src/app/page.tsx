@@ -96,7 +96,8 @@ export default async function HomePage() {
   const coMain = nextCard && mainFightId != null ? coMainOf(nextCard.bouts, mainFightId) : null;
   // Without a recent event with results the ticker still carries «▶ Shorts»
   // (1.9: the home always had its shorts), under its own label.
-  const ticker = buildResultsTicker(lastEvent) ?? { label: "Shorts de la UFC", detail: undefined, items: [] };
+  // Short («UFC Doha · 21 nov», final/v2/portada.html): the full name was cut at 768 px.
+  const ticker = buildResultsTicker(lastEvent, { short: true }) ?? { label: "Shorts de la UFC", detail: undefined, items: [] };
 
   // Pestañas solo si hay algo que alternar. Con una sola rejilla (el femenino
   // vacío) se pinta tal cual, sin una pestaña «Masculino» huérfana.

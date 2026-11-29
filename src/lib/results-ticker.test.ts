@@ -63,6 +63,21 @@ describe("buildResultsTicker", () => {
     expect(ticker?.detail).toMatch(/^UFC Fight Night: Doha · 21 nov/);
   });
 
+  // The home's ticker (final/v2/portada.html: «Resultados · UFC Doha · 21 nov»):
+  // the event's short name, never «UFC Fight Night: Prochazka vs. Stirling · 21
+  // nov 2026», which a 768 px ticker cut with «…».
+  it("short: a Fight Night by its city, a numbered event by its number, the date without the year", () => {
+    const fn = { ...EVENT, name: "UFC Fight Night: Prochazka vs. Stirling", location: "ABHA Arena, Doha, Qatar" };
+    expect(buildResultsTicker(fn, { short: true })?.detail).toBe("UFC Doha · 21 nov");
+    const ppv = { ...EVENT, name: "UFC 323: Dvalishvili vs. Yan 2", eventDate: "2026-12-06", location: "T-Mobile Arena, Las Vegas, NV" };
+    expect(buildResultsTicker(ppv, { short: true })?.detail).toBe("UFC 323 · 6 dic");
+    // No city: the series; no series either: the name as it is.
+    expect(buildResultsTicker({ ...fn, location: null }, { short: true })?.detail).toBe("UFC Fight Night · 21 nov");
+    expect(buildResultsTicker({ ...fn, name: "Noche UFC", location: null, eventDate: null }, { short: true })?.detail).toBe("Noche UFC");
+    // The fighter page keeps the full name (tanda 4).
+    expect(buildResultsTicker(fn)?.detail).toMatch(/^UFC Fight Night: Prochazka vs\. Stirling · 21 nov/);
+  });
+
   it("no event, or nothing decided → null (the page draws no ticker)", () => {
     expect(buildResultsTicker(null)).toBeNull();
     expect(buildResultsTicker({ ...EVENT, bouts: [bout({})] })).toBeNull();
