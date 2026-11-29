@@ -177,23 +177,30 @@ describe("/privacidad cuenta lo que hace el reproductor de YouTube", () => {
     expect(vineta).not.toMatch(/shorts/);
   });
 
-  it("los shorts de la portada esperan a que pulses: su miniatura sí baja de YouTube, y al acabar no se carga otro", () => {
-    const inicio = texto.indexOf("Lo que espera a que pulses.");
+  // s22, tanda 5 (29-nov): BEFORE, the hero's shorts were a YouTube player
+  // that waited for «play» or «Siguiente» (these two tests pinned that). NOW
+  // the shorts are the ticker's «▶ Shorts»: a monitor with the short's
+  // thumbnail (from i.ytimg.com) that opens it on YouTube in another tab, no
+  // player on the page. The text has to say that, and no longer the old one.
+  it("los shorts de la cinta: solo la miniatura baja de YouTube y el short se abre en YouTube, sin reproductor aquí", () => {
+    const inicio = texto.indexOf("Los shorts de la portada.");
     const vineta = texto.slice(inicio, texto.indexOf("Lo que hace el reproductor", inicio));
     expect(inicio).toBeGreaterThan(-1);
-    expect(vineta).toMatch(/shorts de la UFC de la cabecera de la portada/);
+    expect(vineta).toMatch(/«▶ Shorts»/);
+    expect(vineta).toMatch(/cinta/);
     expect(vineta).toMatch(/i\.ytimg\.com/);
-    expect(vineta).toMatch(/Cuando un short acaba, no se carga otro por sí solo\./);
-    // Not always true: a short touched inside (to hear it) or started with
-    // the keyboard stays on YouTube's end screen, not on our next thumbnail.
-    expect(vineta).not.toMatch(/se ve la miniatura del siguiente/);
+    expect(vineta).toMatch(/en YouTube, en otra pestaña/);
+    expect(vineta).toMatch(/no se carga ningún reproductor/);
   });
 
-  it("los shorts también se cargan con «Siguiente», no solo con «play»", () => {
+  it("ya no habla de los shorts de la cabecera con «play» y «Siguiente» dentro de la página", () => {
+    expect(texto).not.toMatch(/shorts de la UFC de la cabecera/);
+    expect(texto).not.toMatch(/en los shorts, también «Siguiente»/);
+    expect(texto).not.toMatch(/Cuando un short acaba/);
     const inicio = texto.indexOf("Lo que espera a que pulses.");
-    const vineta = texto.slice(inicio, texto.indexOf("Lo que hace el reproductor", inicio));
+    const vineta = texto.slice(inicio, texto.indexOf("Los shorts de la portada.", inicio));
     expect(vineta).toMatch(/cuando pulsas «play»/);
-    expect(vineta).toMatch(/«Siguiente»/);
+    expect(vineta).not.toMatch(/short/);
   });
 
   it("la lista de servidores del reproductor nombra m.youtube.com (los iconos del de los shorts, medido en el QA)", () => {
@@ -222,11 +229,13 @@ describe("/privacidad cuenta lo que hace el reproductor de YouTube", () => {
     );
   });
 
-  it("la lista de vídeos de YouTube nombra los shorts de la portada", () => {
+  // BEFORE: the list of embedded videos named the shorts. NOW they are not
+  // embedded (a link to YouTube), so the list leaves them out.
+  it("la lista de vídeos incrustados ya no nombra los shorts", () => {
     const inicio = texto.indexOf("Los vídeos: YouTube.");
     const parrafo = texto.slice(inicio, texto.indexOf("Lo que se carga solo.", inicio));
     expect(inicio).toBeGreaterThan(-1);
-    expect(parrafo).toMatch(/shorts/);
+    expect(parrafo).not.toMatch(/shorts/);
   });
 
   it("no promete que no haya cookies «ni propias ni de terceros»", () => {
@@ -290,7 +299,7 @@ describe("/privacidad cuenta lo que hace el reproductor de YouTube", () => {
     // vídeos del Salón y los enlaces a Instagram y X de la ficha, R8 y R6); el
     // 28-nov (s22 + c3) el canal para ejercer los derechos pasa del correo,
     // que rebota (mmastatus.app no tiene MX), al formulario de /contacto.
-    expect(texto).toContain("Última actualización: 28 de noviembre de 2026");
+    expect(texto).toContain("Última actualización: 29 de noviembre de 2026");
   });
 
   it("cuenta las peleas del Salón entre los vídeos, y que esperan al clic sin miniatura", () => {
@@ -350,11 +359,14 @@ describe("/aviso-legal dice con qué reproductor van los vídeos", () => {
     expect(texto).toMatch(/\/tendencias/);
   });
 
-  it("cuenta los shorts de la portada entre los vídeos incrustados", () => {
+  // BEFORE it counted the shorts among the embedded videos. NOW (s22, tanda 5)
+  // they open on YouTube: out of that list, and said apart.
+  it("los shorts de la portada ya no cuentan entre los vídeos incrustados: se abren en YouTube", () => {
     const inicio = texto.indexOf("Los vídeos de YouTube que se ven aquí");
     const parrafo = texto.slice(inicio, texto.indexOf("reproductor oficial de YouTube", inicio));
     expect(inicio).toBeGreaterThan(-1);
-    expect(parrafo).toMatch(/shorts/);
+    expect(parrafo).not.toMatch(/shorts/);
+    expect(texto).toMatch(/«▶ Shorts» de la cinta de la portada abre cada short en YouTube/);
   });
 
   it("cuenta las peleas del Salón de la Fama entre los vídeos incrustados", () => {
@@ -364,7 +376,7 @@ describe("/aviso-legal dice con qué reproductor van los vídeos", () => {
   it("lleva la fecha del cambio", () => {
     // Era el 18-oct; el 28-nov (s22 + c3) el contacto de los puntos 1, 3 y 7
     // pasa del correo, que rebota, al formulario.
-    expect(texto).toContain("Última actualización: 28 de noviembre de 2026");
+    expect(texto).toContain("Última actualización: 29 de noviembre de 2026");
   });
 });
 

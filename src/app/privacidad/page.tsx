@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 //
 // Y volvió a pasar con YouTube. Revisado el 30-sep-2026 contra el código
 // (ufc-tv.ts, playback/live-embed-player.tsx, event-live-embed.tsx,
-// home/shorts-hero.tsx, ufc-shorts.ts, playback-turn.ts, youtube-facade.tsx,
+// ufc-shorts.ts, playback-turn.ts, youtube-facade.tsx,
 // video-modal.tsx, security-headers.ts, next.config.ts `unoptimized`,
 // country-flag.tsx, news-image.tsx) y contra lo medido:
 // maqueta-shorts/capturas/privacidad_medida.json (29-sep: 0 cookies, pero
@@ -43,9 +43,10 @@ export const metadata: Metadata = {
 // Vídeos (grep de FightVideoPlayer, YtLite y YouTubeFacade): UFC TV y el
 // directo arrancan solos, de uno en uno, con el turnero (playback-turn.ts,
 // autoStart), y con menos movimiento ninguno monta su iframe hasta el toque.
-// Los shorts del hero de la portada esperan al toque desde el 30-sep-2026
-// (noche): solo se baja su miniatura (i.ytimg.com), y al acabar uno no se
-// monta otro. El careo oficial (/en-vivo y /eventos/[id]), el pesaje
+// Los shorts: desde el 29-nov-2026 (s22, tanda 5) son el «▶ Shorts» de la
+// cinta (broadcast/ticker-shorts.tsx): un monitor con la miniatura del short
+// (i.ytimg.com) que es un ENLACE a YouTube en otra pestaña; ningún
+// reproductor en la página. Antes, el short del hero esperaba al toque. El careo oficial (/en-vivo y /eventos/[id]), el pesaje
 // (event-weigh-ins.tsx), /videos, /tendencias, «Noticias y vídeos» de la
 // portada (R10, 18-oct-2026: sustituye a la antigua columna de vídeos) y los
 // combates esperan al clic. Las peleas del Ala de Combate del Salón de la Fama
@@ -53,7 +54,7 @@ export const metadata: Metadata = {
 // propio: hasta el clic no se descarga nada de Google, ni la miniatura. El
 // modal de vídeos (video-modal.tsx) y esas peleas están dentro del turnero: al
 // abrir uno se quita el reproductor que hubiera, también el que puso el
-// visitante (UFC TV, un short). El careo, el pesaje y los combates, todavía no
+// visitante (UFC TV). El careo, el pesaje y los combates, todavía no
 // (BACKLOG, tarea 8): por eso el texto los deja fuera de esa frase.
 //
 // Esas 8 páginas no incluían ninguna ficha de evento antiguo. Medido después,
@@ -85,7 +86,7 @@ export default function PrivacidadPage() {
     <LegalPage
       doc="privacidad"
       titulo="Privacidad"
-      actualizado="28 de noviembre de 2026"
+      actualizado="29 de noviembre de 2026"
       entradilla={
         <>
           Resumen: <strong>no hay cuentas, esta web no usa cookies y no se vende
@@ -250,8 +251,7 @@ export default function PrivacidadPage() {
           Europea o en el marco de adecuación aplicable.
         </p>
         <p>
-          <strong>Los vídeos: YouTube.</strong> Los shorts de la UFC de la
-          cabecera de la portada, UFC TV, el directo de la velada, el careo
+          <strong>Los vídeos: YouTube.</strong> UFC TV, el directo de la velada, el careo
           oficial y el vídeo del pesaje (en /en-vivo y en la página de
           cada evento), /videos, /tendencias, las noticias y vídeos de la portada,
           los vídeos de cada combate y las peleas del Ala de Combate del Salón de
@@ -288,22 +288,29 @@ export default function PrivacidadPage() {
             reproductor hasta que lo pulses.
           </li>
           <li>
-            <strong>Lo que espera a que pulses.</strong> En los shorts de la UFC
-            de la cabecera de la portada, en el careo oficial y en el vídeo del
+            <strong>Lo que espera a que pulses.</strong> En el careo oficial y en el vídeo del
             pesaje (en /en-vivo y en la página de cada evento), en /videos, en
             /tendencias, en las noticias y vídeos de la portada y en los vídeos de
             cada combate se ve primero una miniatura, y el reproductor solo se
-            carga cuando pulsas «play» (en los shorts, también «Siguiente»). La
+            carga cuando pulsas «play». La
             miniatura sí se descarga de un servidor de YouTube (i.ytimg.com).
             En las peleas del Ala de Combate del Salón de la Fama, el reproductor
             también espera a que pulses, y el cartel es nuestro: hasta ese
             momento no se descarga nada de YouTube, ni siquiera la miniatura.
-            Cuando un short acaba, no se carga otro por sí solo. En /videos, en
+            En /videos, en
             /tendencias, en las noticias y vídeos de la portada y en el Salón de
             la Fama, al abrir un vídeo se quita el reproductor que hubiera
-            (UFC TV, el directo o un short, aunque lo hubieras puesto tú): nunca
+            (UFC TV o el directo, aunque lo hubieras puesto tú): nunca
             suenan dos a la vez, y al cerrarlo lo que habías puesto no vuelve
             solo.
+          </li>
+          <li>
+            <strong>Los shorts de la portada.</strong> El botón «▶ Shorts» de
+            la cinta de resultados de arriba abre un recuadro con la miniatura
+            del short más reciente de la UFC, que se descarga de un servidor de
+            YouTube (i.ytimg.com) al abrirlo. Aquí no se carga ningún reproductor:
+            al pulsar la miniatura, el short se abre en YouTube, en otra pestaña,
+            y desde ese momento se aplican sus condiciones.
           </li>
           <li>
             <strong>Lo que hace el reproductor al cargarse</strong> (medido el 29
@@ -311,8 +318,8 @@ export default function PrivacidadPage() {
             arrancando solo): no pone ninguna cookie, pero guarda datos en tu
             navegador (punto 3) y, sin que pulses nada, se conecta con servidores
             de Google: www.youtube-nocookie.com, googlevideo.com (el vídeo),
-            i.ytimg.com y yt3.ggpht.com (imágenes), m.youtube.com (dos iconos
-            que pide el reproductor de los shorts, sin cookie), fonts.gstatic.com,
+            i.ytimg.com y yt3.ggpht.com (imágenes), m.youtube.com (dos iconos,
+            sin cookie), fonts.gstatic.com,
             www.gstatic.com, www.google.com y jnn-pa.googleapis.com. Como a
             cualquier servidor al que se conecta tu navegador, a esos les llegan
             tu dirección IP y los datos técnicos del navegador.
