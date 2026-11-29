@@ -32,3 +32,9 @@ export function fighterRankLabel(
   }
   return null;
 }
+
+/** A stored rank (fighters.rank: 0 = champion) → the same plate: «C», «#N» or null. */
+export function rankPlate(rank: number | null | undefined): string | null {
+  if (rank == null) return null;
+  return rank === 0 ? "C" : `#${rank}`;
+}

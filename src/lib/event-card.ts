@@ -64,14 +64,20 @@ export function cardPick(bout: EventBout): CardPick {
   };
 }
 
-/** «nodecision»: odds and a favourite, but nobody won (a draw, a no contest). */
-export type TallyCell = "hit" | "miss" | "even" | "none" | "nodecision";
+/**
+ * «nodecision»: odds and a favourite, but nobody won (a draw, a no contest).
+ * «pending»: odds and a favourite, and no result YET (no winner and no
+ * method): the night of the event after 00:00 UTC, or a result the scraper
+ * has not written. Not a draw: it never reads «sin ganador».
+ */
+export type TallyCell = "hit" | "miss" | "even" | "none" | "nodecision" | "pending";
 export type FavoriteTally = {
   ok: number;
   n: number;
   even: number;
   noOdds: number;
   noDecision: number;
+  pending: number;
   cells: TallyCell[];
 };
 
@@ -82,7 +88,7 @@ export function favoriteTally(bouts: EventBout[]): FavoriteTally | null {
     const pick = cardPick(b);
     if (pick.kind === "none") cells.push("none");
     else if (pick.kind === "even") cells.push("even");
-    else if (pick.hit == null) cells.push("nodecision");
+    else if (pick.hit == null) cells.push(b.winnerId == null && !b.method?.trim() ? "pending" : "nodecision");
     else cells.push(pick.hit ? "hit" : "miss");
   }
   const ok = cells.filter((c) => c === "hit").length;
@@ -94,8 +100,27 @@ export function favoriteTally(bouts: EventBout[]): FavoriteTally | null {
     even: cells.filter((c) => c === "even").length,
     noOdds: cells.filter((c) => c === "none").length,
     noDecision: cells.filter((c) => c === "nodecision").length,
+    pending: cells.filter((c) => c === "pending").length,
     cells,
   };
+}
+
+/**
+ * The rótulo over the h1. On the air it says «En directo», also after 00:00
+ * UTC, when an American card's date is already «yesterday» and the page stops
+ * being «upcoming» while the fights go on (never «Resultados» then). With the
+ * face-off, «Próxima velada» is its centre panel's plate: the rótulo names
+ * the series.
+ */
+export function eventHeaderTitle(o: {
+  upcoming: boolean;
+  live: boolean;
+  faceOff: boolean;
+  series: string | null;
+}): string {
+  if (o.faceOff) return o.series ?? "Cartelera";
+  if (o.live) return "En directo";
+  return o.upcoming ? "Próxima velada" : "Resultados";
 }
 
 /**

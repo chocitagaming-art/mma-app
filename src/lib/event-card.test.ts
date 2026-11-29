@@ -4,6 +4,7 @@ import {
   bonusSummary,
   cardHeadline,
   cardPick,
+  eventHeaderTitle,
   favoriteTally,
   formSquares,
   formSummary,
@@ -102,7 +103,15 @@ describe("favoriteTally (the «Favorito de las casas» box of a past event)", ()
       bout({ fightId: 3, oddsRed: 1.92, oddsBlue: 1.91, winnerId: 6611, method: "SUB" }),
       bout({ fightId: 4, winnerId: 6611, method: "KO/TKO" }),
     ]);
-    expect(t).toEqual({ ok: 1, n: 2, even: 1, noOdds: 1, noDecision: 0, cells: ["hit", "miss", "even", "none"] });
+    expect(t).toEqual({
+      ok: 1,
+      n: 2,
+      even: 1,
+      noOdds: 1,
+      noDecision: 0,
+      pending: 0,
+      cells: ["hit", "miss", "even", "none"],
+    });
   });
   it("a fight WITH odds that ended in a draw or no contest is «sin ganador», never «sin cuota»", () => {
     const t = favoriteTally([
@@ -110,10 +119,53 @@ describe("favoriteTally (the «Favorito de las casas» box of a past event)", ()
       bout({ fightId: 2, oddsRed: 1.5, oddsBlue: 2.7, method: "M-DEC" }),
       bout({ fightId: 3, oddsRed: 1.5, oddsBlue: 2.7, method: "Overturned" }),
     ]);
-    expect(t).toEqual({ ok: 1, n: 1, even: 0, noOdds: 0, noDecision: 2, cells: ["hit", "nodecision", "nodecision"] });
+    expect(t).toEqual({
+      ok: 1,
+      n: 1,
+      even: 0,
+      noOdds: 0,
+      noDecision: 2,
+      pending: 0,
+      cells: ["hit", "nodecision", "nodecision"],
+    });
+  });
+  it("the night of the event: a fight with odds still to be fought (no winner, no method) is «pending», never «sin ganador»", () => {
+    // Saturday after 00:00 UTC: the date is already «yesterday» and the card is
+    // still on. 2 results and 3 fights to go used to read «Tres sin ganador».
+    const t = favoriteTally([
+      bout({ fightId: 1, oddsRed: 2.58, oddsBlue: 1.59, winnerId: 6667, method: "KO/TKO" }),
+      bout({ fightId: 2, oddsRed: 1.5, oddsBlue: 2.7, winnerId: 6667, method: "U-DEC" }),
+      bout({ fightId: 3, oddsRed: 1.5, oddsBlue: 2.7 }),
+      bout({ fightId: 4, oddsRed: 2.1, oddsBlue: 1.8 }),
+      bout({ fightId: 5, oddsRed: 1.3, oddsBlue: 3.5 }),
+    ]);
+    expect(t).toEqual({
+      ok: 1,
+      n: 2,
+      even: 0,
+      noOdds: 0,
+      noDecision: 0,
+      pending: 3,
+      cells: ["hit", "miss", "pending", "pending", "pending"],
+    });
   });
   it("nothing to count → null (the box is not drawn)", () => {
     expect(favoriteTally([bout({ winnerId: 6611, method: "KO/TKO" })])).toBeNull();
+  });
+});
+
+describe("eventHeaderTitle (the rótulo over the h1)", () => {
+  it("a past event → «Resultados»; an upcoming one → «Próxima velada»", () => {
+    expect(eventHeaderTitle({ upcoming: false, live: false, faceOff: false, series: "UFC 333" })).toBe("Resultados");
+    expect(eventHeaderTitle({ upcoming: true, live: false, faceOff: false, series: "UFC 333" })).toBe("Próxima velada");
+  });
+  it("on the air → «En directo», also after 00:00 UTC when the date is already «yesterday» (never «Resultados»)", () => {
+    expect(eventHeaderTitle({ upcoming: false, live: true, faceOff: false, series: "UFC 333" })).toBe("En directo");
+    expect(eventHeaderTitle({ upcoming: true, live: true, faceOff: false, series: "UFC 333" })).toBe("En directo");
+  });
+  it("with the face-off the centre panel says «Próxima velada»: the rótulo names the series", () => {
+    expect(eventHeaderTitle({ upcoming: true, live: false, faceOff: true, series: "UFC 333" })).toBe("UFC 333");
+    expect(eventHeaderTitle({ upcoming: true, live: true, faceOff: true, series: null })).toBe("Cartelera");
   });
 });
 

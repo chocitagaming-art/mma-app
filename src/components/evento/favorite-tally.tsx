@@ -12,6 +12,10 @@ export function FavoriteTallyBox({ tally, sections }: { tally: FavoriteTally; se
     tally.noOdds > 0 ? `${tally.noOdds === 1 ? "una sin cuota" : `${tally.noOdds} sin cuota`}` : null,
     // With odds but nobody won (a draw, a no contest): not «sin cuota».
     tally.noDecision > 0 ? `${tally.noDecision === 1 ? "una sin ganador" : `${tally.noDecision} sin ganador`}` : null,
+    // No winner and no method YET (still to be fought, or not written): not a draw.
+    tally.pending > 0
+      ? `${tally.pending === 1 ? "una sin resultado todavía" : `${tally.pending} sin resultado todavía`}`
+      : null,
   ].filter(Boolean);
   const bouts = sections.flatMap((s) => s.bouts);
   const splits = sections
@@ -47,7 +51,9 @@ export function FavoriteTallyBox({ tally, sections }: { tally: FavoriteTally; se
                   ? `${who}: cuotas igualadas`
                   : cell === "nodecision"
                     ? `${who}: sin ganador`
-                    : `${who}: sin cuota`;
+                    : cell === "pending"
+                      ? `${who}: sin resultado todavía`
+                      : `${who}: sin cuota`;
           return (
             <li key={i}>
               <span
@@ -69,7 +75,9 @@ export function FavoriteTallyBox({ tally, sections }: { tally: FavoriteTally; se
         })}
       </ol>
       {splits.length > 1 ? (
-        <dl className="acierto__split">
+        // Three sections (UFC 333): «Preliminares iniciales» does not fit a
+        // third of the box, so each section takes a row of its own.
+        <dl className={splits.length > 2 ? "acierto__split acierto__split--rows" : "acierto__split"}>
           {splits.map((s) => (
             <div key={s.label}>
               <dt className="lbl">{s.label}</dt>

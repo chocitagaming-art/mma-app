@@ -2,7 +2,7 @@
 // V = filled, D = hollow, draw and no contest = hollow on the rule colour.
 export type FightResult = "win" | "loss" | "draw" | "nc";
 
-export const MARK: Record<FightResult, { cls: string; letter: string; label: string }> = {
+const MARK: Record<FightResult, { cls: string; letter: string; label: string }> = {
   win: { cls: "res res--v", letter: "V", label: "Victoria" },
   loss: { cls: "res res--d", letter: "D", label: "Derrota" },
   draw: { cls: "res res--n", letter: "E", label: "Empate" },

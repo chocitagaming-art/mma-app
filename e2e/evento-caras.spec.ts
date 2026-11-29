@@ -514,6 +514,21 @@ test(`${EVENTO_FIJO} (UFC 333, con resultados): la cara de cada luchador, el per
     expect.soft(m.titulos, `${donde}: ningún «Título»`).toBeGreaterThan(0);
     expect.soft(m.fotn, `${donde}: ninguna «Pelea de la noche»`).toBeGreaterThan(0);
     expect.soft(m.potn, `${donde}: ninguna «Actuación de la noche»`).toBeGreaterThan(0);
+    // «Favorito de las casas» por tramo: la 1093 tiene los tres, y con tres
+    // columnas «PRELIMINARES INICIALES» se montaba sobre la de al lado (108 px
+    // de texto en 84-116 px de columna, de 360 a 1440).
+    const etiquetas = await page.locator(".acierto__split dt").evaluateAll((dts) =>
+      dts.map((dt) => {
+        const caja = dt.parentElement!.getBoundingClientRect();
+        const r = dt.getBoundingClientRect();
+        return {
+          texto: dt.textContent ?? "",
+          desborda: dt.scrollWidth > dt.clientWidth + 1 || r.right > caja.right + 1,
+        };
+      }),
+    );
+    expect.soft(etiquetas.length, `${donde}: la caja no tiene los tres tramos`).toBe(3);
+    expect.soft(etiquetas.filter((e) => e.desborda).map((e) => e.texto), `${donde}: tramos que se salen`).toEqual([]);
     await expectNoHorizontalOverflow(page, donde);
   }
 });

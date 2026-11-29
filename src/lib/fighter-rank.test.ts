@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fighterRankLabel } from "@/lib/fighter-rank";
+import { fighterRankLabel, rankPlate } from "@/lib/fighter-rank";
 import type { DivisionRanking, RankingEntry, RankingsResult } from "@/lib/types";
 
 // s22, tanda 4 «cara-a-cara»: the plate «Esquina roja · #9» of the fighter
@@ -58,5 +58,14 @@ describe("fighterRankLabel", () => {
     expect(fighterRankLabel(RANKINGS, 99, "Middleweight")).toBeNull();
     expect(fighterRankLabel(RANKINGS, null, "Middleweight")).toBeNull();
     expect(fighterRankLabel({ snapshotDate: null, divisions: [] }, 1, "Middleweight")).toBeNull();
+  });
+});
+
+describe("rankPlate (a stored rank number → the same plate)", () => {
+  it("0 is the champion «C», N is «#N», none is null", () => {
+    expect(rankPlate(0)).toBe("C");
+    expect(rankPlate(9)).toBe("#9");
+    expect(rankPlate(null)).toBeNull();
+    expect(rankPlate(undefined)).toBeNull();
   });
 });

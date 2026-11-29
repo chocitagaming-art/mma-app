@@ -13,6 +13,7 @@ import {
   type FighterForm,
 } from "@/lib/event-card";
 import { displayLastName } from "@/lib/fight-headline";
+import { rankPlate } from "@/lib/fighter-rank";
 import { isNoContestMethod } from "@/lib/fight-result";
 import { computeAge } from "@/lib/fighter-highlights";
 import {
@@ -99,7 +100,7 @@ function Corner({
   ]
     .filter(Boolean)
     .join(" ");
-  const rank = showRank && fighter.rank != null ? (fighter.rank === 0 ? "C" : `#${fighter.rank}`) : null;
+  const rank = showRank ? rankPlate(fighter.rank) : null;
   return (
     <span className={cls} data-corner={side === "r" ? "red" : "blue"}>
       {result ? <ResultMark result={result} role="img" /> : null}

@@ -159,7 +159,7 @@
     position: relative;
     z-index: 2;
     padding: var(--s5);
-    background: var(--air-panel, var(--plate));
+    background: var(--air-panel);
     box-shadow: inset 0 0 0 1px var(--rule);
   }
   .evd .acierto__k {
@@ -167,7 +167,7 @@
   }
   .evd .acierto__n {
     margin: var(--s2) 0 0;
-    font: 800 var(--n-xl, 4.5rem) / 0.9 var(--f-display);
+    font: 800 var(--n-xl) / 0.9 var(--f-display);
     font-stretch: 118%;
     color: var(--ink);
   }
@@ -214,6 +214,28 @@
     padding-left: var(--s3);
     border-left: 1px solid var(--rule);
   }
+  /* Three sections: «Preliminares iniciales» does not fit a third of the box
+     (it ran over its neighbour from 360 to 1440), so one row each. */
+  .evd .acierto__split--rows {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    gap: var(--s2);
+  }
+  .evd .acierto__split--rows div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px var(--s3);
+  }
+  .evd .acierto__split--rows div + div {
+    padding: var(--s2) 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .evd .acierto__split--rows dd {
+    margin: 0;
+  }
   .evd .acierto__split dd {
     margin: 4px 0 0;
     font: 800 1.1rem/1 var(--f-display);
@@ -258,6 +280,22 @@
   .evd .ev-act .ev-when {
     margin-top: 0;
   }
+  /* The schedule line (EventScheduleLine with its own classes: the Tailwind
+     ones would beat this layer, and on the cage band the page colours vanish
+     in the light theme, dark text on black): the band's ink. */
+  .evd .ev-sched {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin: 0;
+    color: var(--ink-2);
+  }
+  .evd .ev-sched__t {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
 
   /* ---------- 1c · upcoming with a known main event: the face-off ---------- */
   .evd .cara__head .ev-titular {
@@ -281,10 +319,7 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: var(--s2) var(--s4);
-    margin: var(--s7) 0 var(--s3);
-  }
-  .evd .grp {
-    margin-top: 0;
+    margin: 0 0 var(--s3);
   }
   .evd .board + .grp,
   .evd section + section > .grp {
@@ -312,6 +347,15 @@
     letter-spacing: 0.05em;
     text-transform: uppercase;
     color: var(--ink-3);
+  }
+  /* The section's local time (EventSectionTime with its own class): ink-2,
+     4.5:1 or more on the light band (the old text-muted-foreground/80 was 4.1:1). */
+  .evd .grp__time {
+    font: 500 0.75rem/1 var(--font-plex-mono), ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--ink-2);
   }
   .evd .board > li {
     list-style: none;
@@ -706,24 +750,4 @@
       transition: none;
     }
   }
-}
-
-/* Outside the layer on purpose: the schedule line (EventScheduleLine) carries
-   Tailwind utilities (mt-3, text-muted-foreground, text-foreground), and
-   utilities beat @layer components. On the cage band those page colours
-   vanish in the light theme (dark text on black), so here they follow the
-   band's ink. */
-.evd .ev-when > p {
-  margin: 0;
-  font-family: inherit;
-  font-size: inherit;
-  color: var(--ink-2);
-}
-.evd .ev-when .text-foreground {
-  color: var(--ink);
-}
-/* The section's local time (EventSectionTime, text-muted-foreground/80):
-   4.1:1 on the light band; the rótulo's own ink-3 is 4.5:1 or more. */
-.evd .grp p > span {
-  color: var(--ink-2);
 }

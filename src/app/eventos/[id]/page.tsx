@@ -22,6 +22,7 @@ import { FighterFullBody } from "@/components/fighter/fighter-full-body";
 import {
   bonusSummary,
   cardHeadline,
+  eventHeaderTitle,
   favoriteTally,
   mainBoutOf,
   mainResultHeadline,
@@ -31,6 +32,7 @@ import {
 import { groupBoutsBySegment } from "@/lib/event-sections";
 import { listEs } from "@/lib/ficha-view";
 import { formatDate, formatMethod } from "@/lib/format";
+import { rankPlate } from "@/lib/fighter-rank";
 import { formatFechaVeladaCorta } from "@/lib/ufc-today";
 import { isMainEventFinished, resolveLivePhase } from "@/lib/live-event";
 import { isCancelledLiveStatus, type LiveFightStats } from "@/lib/live-stats";
@@ -162,6 +164,10 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
     main: event.startTime,
     prelims: event.prelimsTime,
     early_prelims: event.earlyPrelimsTime,
+    // No card_segment on any bout: one «Cartelera» group for the whole card,
+    // which starts with its first segment. A past event has no schedule line
+    // (5.4), so without this it lost its start time.
+    cartelera: event.earlyPrelimsTime ?? event.prelimsTime ?? event.startTime,
   };
 
   // BE2: el pesaje solo existe en la semana del evento (se celebra la víspera)
@@ -211,8 +217,14 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
   // bout_order NULL the first bout by id is not the main event in 42 of 331
   // past cards with a title fight (UFC 48 titled «Shamrock tumba a Leopoldo»).
   const mainBout = mainBoutOf(event.bouts);
+  // While the event is LIVE the card is the scoreboard's row, drawn the same
+  // as today (plan «evento-en-directo-intacto»: the live part is tanda 6).
+  // 🪤 After 00:00 UTC an American card's date is already «yesterday», so
+  // isUpcoming is false while the fights go on: no «Favorito de las casas»
+  // box then (the fights to go are not results).
+  const liveCard = livePhase === "live" && !eventOver;
   const headline = !isUpcoming && mainBout ? mainResultHeadline(mainBout) : null;
-  const tally = !isUpcoming ? favoriteTally(sections.flatMap((section) => section.bouts)) : null;
+  const tally = !isUpcoming && !liveCard ? favoriteTally(sections.flatMap((section) => section.bouts)) : null;
   const bonuses = !isUpcoming ? bonusSummary(event.bouts) : null;
   const winner =
     headline?.winnerCorner && mainBout
@@ -220,9 +232,6 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
         ? mainBout.red
         : mainBout.blue
       : null;
-  // While the event is LIVE the card is the scoreboard's row, drawn the same
-  // as today (plan «evento-en-directo-intacto»: the live part is tanda 6).
-  const liveCard = livePhase === "live" && !eventOver;
   const fighterIds = [
     ...new Set(
       event.bouts.flatMap((bout) => [bout.red.id, bout.blue.id]).filter((id): id is number => id != null),
@@ -240,7 +249,6 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
   const withFaceOff = faceOffBout != null && mainFight != null;
   const nextHeadline = withFaceOff ? upcomingMainHeadline(faceOffBout, form) : null;
   const cardTitular = isUpcoming && !liveCard ? cardHeadline(event.bouts) : null;
-  const rankLabel = (rank: number | null) => (rank == null ? null : rank === 0 ? "C" : `#${rank}`);
   const formCutoff = !isUpcoming && event.eventDate ? formatDate(event.eventDate) : null;
   const showActions = isUpcoming || (livePhase !== "none" && !eventOver);
 
@@ -274,6 +282,8 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
               earlyPrelimsTime={event.earlyPrelimsTime}
               prelimsTime={event.prelimsTime}
               startTime={event.startTime}
+              className="ev-sched"
+              timeClassName="ev-sched__t"
             />
           ) : (
             <EventStartTime startTime={event.startTime} />
@@ -281,10 +291,11 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
         </div>
         <div className="ev-act__btns">
           {/* final/v2/evento-proximo.html: «Predecir esta pelea» for the
-              main event (the same /enfrentamiento as the fighter page). */}
-          {withFaceOff ? (
+              main event (the same /enfrentamiento as the fighter page). Before
+              the event only: on the air the mock-up leaves «Ver en directo». */}
+          {withFaceOff && livePhase !== "live" ? (
             <Link
-              className={livePhase === "live" ? "btn btn--line" : "btn btn--go"}
+              className="btn btn--go"
               href={`/enfrentamiento?red=${faceOffBout.red.id}&blue=${faceOffBout.blue.id}`}
             >
               Predecir esta pelea
@@ -334,7 +345,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
       <Rotulo
         major={!withFaceOff}
         as="p"
-        title={withFaceOff ? (series ?? "Cartelera") : isUpcoming ? "Próxima velada" : "Resultados"}
+        title={eventHeaderTitle({ upcoming: isUpcoming, live: liveCard, faceOff: withFaceOff, series })}
         meta={
           <>
             {series && !withFaceOff ? <b>{series}</b> : null}
@@ -391,11 +402,14 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           head={header}
           after={actions}
           dateLabel={dateLabel ?? ""}
-          ranks={{ red: rankLabel(faceOffBout.red.rank), blue: rankLabel(faceOffBout.blue.rank) }}
+          ranks={{ red: rankPlate(faceOffBout.red.rank), blue: rankPlate(faceOffBout.blue.rank) }}
         />
       ) : (
         <JaulaBand className="rh" labelledBy="h1">
           {header}
+          {/* On the air the buttons («Ver en directo») go right under the
+              header, as before: not 800 px down under the poster. */}
+          {liveCard ? actions : null}
           {!isUpcoming && (headline || tally || event.imageUrl) ? (
             <div className={winner ? "res-top" : "res-top res-top--nowin"}>
               {headline ? (
@@ -450,7 +464,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
             </div>
           ) : null}
 
-          {actions}
+          {liveCard ? null : actions}
         </JaulaBand>
       )}
 
@@ -477,7 +491,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
                 <div className="grp">
                   <h3>{section.label}</h3>
                   <p>
-                    <EventSectionTime time={sectionTimes[section.key] ?? null} />
+                    <EventSectionTime time={sectionTimes[section.key] ?? null} className="grp__time" />
                     {sectionTimes[section.key] ? " · " : null}
                     {section.bouts.length === 1 ? "1 combate" : `${section.bouts.length} combates`}
                   </p>
