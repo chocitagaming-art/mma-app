@@ -48,51 +48,22 @@
 // scrolls or changes tab while it plays, and removing the iframe would close
 // it.
 //
-// The exception, the hero short out of view (the owner, 21-oct-2026: «cuando
-// haga scroll hacia abajo y llegue al UFC TV en directo, que se pare el vídeo
-// de arriba y se ponga el directo sin pulsar»). A short is a minute of
-// something the visitor is leaving behind; the slot under it is the live
-// broadcast they scrolled down to. So once half or less of the short is in
-// view (yieldsToAuto: only the hero registers it), an automatic player that
-// may start on its own right now (every rule above: more than half in view
-// for DWELL_MS, 200x200, no focus inside, tab visible, no blocker, no reduced
-// motion) takes the turn from it: the short's iframe goes (its PiP closes,
-// accepted when the owner asked for it) and the automatic one mounts muted,
-// as always. A short still more than half in view (a tall screen) keeps it.
-// Two guards of ours, both because the owner asked for what happens when the
-// visitor SCROLLS DOWN to the slot:
-//   · The visitor's tap is never undone where it was made. With no next
-//     event (no Up Next block) the slot sits right under the hero, and on a
-//     phone «Siguiente ›» can show under a frame scrolled half away with UFC
-//     TV playing below it; started there, the short makes way only once the
-//     visitor scrolls on: the short moves further out of view (to half or
-//     less, or out of it altogether: leftAt), or the slot comes into view
-//     from half or less at the tap (inViewAtStart). Without it the tap only
-//     restarted UFC TV. Its first version counted only crossings of the half
-//     line after the tap: a resting finger that moved UFC TV across it undid
-//     the tap, and a short started half away stayed down to 0 % with UFC TV
-//     in full view (review of 21-oct-2026). Hence the slot's state AT the
-//     tap, and the 0 %.
-//   · Not in full screen (document.fullscreenElement inside the short's
-//     box): the visitor cannot scroll the page behind it, and only a relayout
-//     there (the viewport grows on entering full screen, a phone turned)
-//     could move it out of view. On leaving it, the rule as always. An
-//     iPhone's own video player is not seen by the page: it is not covered.
-// Back up, the short does not start again on its own: its poster shows that
-// same short (shorts-hero.tsx, onYield; removed in s22 tanda 5), for a tap. With the keyboard focus
-// inside its iframe (a tap inside, a start with Enter) the focus goes to the
-// box of the player that took the turn, with no scroll: it used to fall on
-// <body>, and the next Tab went back up to the hero (turn-controller.ts).
-// Nothing else changes: the videos modal, a Hall of Fame fight and UFC TV the
-// visitor put on stay as above, and a short cut by them (or under 200x200)
-// still shows the next one, as before.
+// The exception, a visitor's player registered with yieldsToAuto out of view
+// (the owner, 21-oct-2026, for the old hero short: «cuando haga scroll hacia
+// abajo y llegue al UFC TV en directo, que se pare el vídeo de arriba y se
+// ponga el directo sin pulsar»). Once half or less of it is in view, an
+// automatic player that may start right now (every rule above) takes the turn
+// from it, muted as always. Guards: the visitor's tap is never undone where it
+// was made (leftAt, inViewAtStart: review of 21-oct-2026), and never in full
+// screen. Back up, it does not start again on its own.
+// Since s22 tanda 5 NO player registers it: the hero short is gone (the shorts
+// are the ticker's «▶ Shorts», a link with no player). Kept on purpose, with
+// its tests: it is the owner's rule, ready for a clip that plays in view of
+// the slot again; the other players (modal, Hall of Fame, UFC TV) never yield.
 //
-// One more exit, the hero short's end (timerAction): without the JS API its
-// timer cannot tell the end from a pause. Untouched inside, it goes back to
-// its poster (which shows the next short, ready for a tap: this one ended,
-// it was not cut) and the turn is free, so UFC TV may start on its own if it
-// is seen; a PiP opened with the browser's own button, with no tap inside,
-// closes there. Touched inside, it stays as the visitor left it.
+// One more exit, a short's end (timerAction): without the JS API its timer
+// cannot tell the end from a pause. Untouched inside, it goes back to its
+// poster and the turn is free; touched inside, it stays as the visitor left it.
 //
 // No iframe_api, no enablejsapi, no postMessage (Developer Policies III.D.7:
 // no undocumented APIs): "stop" means removing the iframe, and each short the

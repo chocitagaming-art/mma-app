@@ -40,13 +40,10 @@ import { cn } from "@/lib/utils";
 //
 // Wired: UFC TV and the event's live broadcast through their shared 16:9
 // player (components/playback/live-embed-player.tsx: the home, /en-vivo and
-// the event page), the only players that start on their own (autoStart); and
-// the home hero's short (shorts-hero.tsx, removed in s22 tanda 5), which only plays
-// when the visitor starts it and is in the turn so that there is still ONE
-// player at a time; scrolled out of view, it makes way for the home's slot
-// when that one may start (yieldsToAuto, the owner, 21-oct-2026). Nothing
-// else of the site starts a YouTube player on its
-// own. What the visitor opens with a tap is in the turn too, through
+// the event page), the only players that start on their own (autoStart).
+// (yieldsToAuto was the old hero short's, gone in s22 tanda 5: no player
+// registers it today; kept with its rule, lib/playback-turn.ts.) Nothing else
+// of the site starts a YouTube player on its own. What the visitor opens with a tap is in the turn too, through
 // components/playback/click-to-play.tsx (our own poster, the player mounts as
 // the visitor's): the Hall of Fame's fights, and the videos modal of the home,
 // /videos and /tendencias (video-modal.tsx, R10, 18-oct-2026). Opening a
@@ -263,8 +260,8 @@ export function TurnSlot({
   // by default: then it only plays when the visitor starts it (the hero short).
   autoStart?: boolean;
   // Out of view (half or less), the visitor's player makes way for an
-  // automatic one that may start: the hero short only (the owner,
-  // 21-oct-2026). False by default: what the visitor chose stays.
+  // automatic one that may start (the owner, 21-oct-2026, for the old hero
+  // short; nobody asks for it since s22 tanda 5). False by default.
   yieldsToAuto?: boolean;
   // The blocker this player itself puts up (the videos modal): it does not
   // stop the visitor's start of THIS player (turn-controller.ts userStart).

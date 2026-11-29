@@ -38,7 +38,8 @@ import {
 //     started on its own may come back, as before (the owner's decision,
 //     18-oct-2026, about the modal). Any other start of the visitor (the
 //     hero short over their UFC TV) parks nothing: as before R10;
-//   · the hero short (registered with yieldsToAuto) scrolled out of view
+//   · a player registered with yieldsToAuto (the old hero short; none since
+//     s22 tanda 5) scrolled out of view
 //     makes way for an automatic player that may start (the owner, 21-oct-
 //     2026; the rule is decideTurn's). So that the visitor's tap is never
 //     undone where it was made, the state carries when each mount started,
