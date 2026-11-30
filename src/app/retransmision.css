@@ -790,7 +790,21 @@ button.nav-a{border:0;background:none;cursor:pointer}
   /* with a card on (or in the 24 h before) the way into the live page is always in the bar */
   .c1 .c1__mini.is-live{display:inline-flex}
 }
-@media (max-width:420px){.c1 .c1__mini .lbl{display:none}.c1 .c1__mini{padding:0 8px}}
+/* r-3 (30-nov-2026): on phones the chip (auto track) took its full width first
+   and the mark, held at max-content (151 px), ran out of its 1fr track: the chip
+   painted over «STATUS» when scrolling (and always with «En directo»). Here the
+   mark may shrink, keeping its proportion; with room it stays 151x32. Only up
+   to 900 px: 901-980 keeps the 40 px mark (189 wide), where there is room. */
+@media (max-width:900px){
+  /* min-width:0 alone was not enough (megatest of 30-nov, «En directo» at 390:
+     the mark still ended 35 px under the chip): the link is fit-content, sized by
+     the 151 px SVG, so it also needs a cap at its 1fr grid area. */
+  .c1 .logo{min-width:0;max-width:100%}
+  .c1 .logo-ac{width:151px;max-width:100%;height:auto;aspect-ratio:520/110}
+}
+/* r-3: up to 479 px (iPhone Pro Max 430/440 too) the chip drops «Próxima»; its
+   aria-label still says «Próxima velada en N días…». */
+@media (max-width:479px){.c1 .c1__mini .lbl{display:none}.c1 .c1__mini{padding:0 8px}}
 @media (max-width:640px){.c1__venue,.c1__got{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 .p3{color:var(--air-ink-2);background:var(--air-bg);border-top:3px solid var(--tally-fill)}
 .p3__show{padding:var(--s9) 0 var(--s8)}
@@ -1110,7 +1124,6 @@ textarea.inp{min-height:216px;resize:vertical}
 .cara__c .l3__name a{display:inline-flex;align-items:center;min-height:32px;color:inherit;text-decoration:none}
 .cara__c .l3__name a:hover{text-decoration:underline;text-underline-offset:.12em}
 .cara__c .l3__sub small{display:block;margin-top:3px;font-size:.78rem;color:var(--air-ink-3)}
-.cara__c .l3__nk{display:inline}
 .cara__mid .vs{margin:0 auto var(--s3);width:58px;height:58px}
 /* the winner's seal: ink, never red (under the blue corner a red «Gana» read as the red corner winning) */
 .plate--win{background:var(--air-ink);color:var(--air-bg)}
@@ -1196,6 +1209,12 @@ textarea.inp{min-height:216px;resize:vertical}
   .cara__c--b .l3{align-items:flex-end}
   .cara__c .l3__name{font-size:1.25rem}
   .cara__c .l3 .plate{font-size:.7rem}
+  /* r-6 (30-nov-2026): on phones the data plate carries ONLY the record, as in
+     final/v2/portada.html (≤ 900: .l3__nk hidden). An unscoped
+     `.cara__c .l3__nk{display:inline}` (tanda 4) showed nickname and country:
+     «The Last Stylebender» · Nigeria took 2-3 lines in one corner and «Bullet»
+     · Rusia one in the other. One line each, same height, in every FaceOff. */
+  .cara__c .l3__nk{display:none}
   .cara__grid--io .cara__mid{order:3;grid-column:1/-1;padding:var(--s5) 0 0}
   .cara__acts div{width:100%}.cara__acts .btn{flex:1 1 240px}
 }
@@ -1337,7 +1356,7 @@ textarea.inp{min-height:216px;resize:vertical}
   /* the bio portrait at its own proportion, against the centre (the box's justify-end/start);
      a narrow column crops its outer side */
   .cara--portada .cara__ph[data-photo-kind="bio"]>img{width:auto!important;max-width:none;flex:none}
-  /* the search (with «Explorar plantilla» beside it) and the two buttons a little wider than the
+  /* the search and the two buttons a little wider than the
      column: the hint fits whole and the two buttons share one row */
   .cara--portada:not(.cara--solo) .hh__search,
   .cara--portada:not(.cara--solo) .hh__act{max-width:none;margin-inline:-56px}
@@ -1385,6 +1404,18 @@ textarea.inp{min-height:216px;resize:vertical}
   .score__c{display:flex;align-items:baseline;gap:var(--s4);padding:var(--s4) 0;border-left:0;border-top:1px solid var(--air-rule)}
   .score__c:first-child{border-top:0}
   .score__c p{margin:0}
+}
+/* r-11 (30-nov-2026): on desktop the 24ch headline left the right half of the
+   band empty and the three short counts sat in ~400 px columns. Headline left,
+   the counts stacked on the right as a scoreboard (the phone's pattern); the
+   phone (≤ 900) is untouched. Departs from v2/portada §4 on desktop (owner's call). */
+@media (min-width:901px){
+  .hdb>.wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:var(--s7);align-items:center}
+  .hdb .score{grid-template-columns:1fr;margin-top:0;border-top:0;border-left:1px solid var(--air-rule);padding-left:var(--s6)}
+  .hdb .score__c{display:flex;align-items:baseline;gap:var(--s4);padding:var(--s4) 0;border-left:0;border-top:1px solid var(--air-rule)}
+  .hdb .score__c:first-child{border-top:0;padding-top:0}
+  .hdb .score__c:last-child{padding-bottom:0}
+  .hdb .score__c p{margin:0}
 }
 
 /* «▶ Shorts» before React runs would be a dead button: it keeps its room, unseen (tanda 5) */

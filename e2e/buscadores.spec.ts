@@ -66,7 +66,7 @@ test("el buscador de la portada encuentra a Charles Oliveira y lleva a su ficha"
   // se enfrentará a Charles Oliveira», hizo que el `option` de abajo resolviera
   // a DOS elementos y Playwright cayera en strict mode). Lo que salga en
   // Noticias o en Eventos depende del día, así que se busca la opción DENTRO
-  // del grupo «Luchadores» (search-hero.tsx:287-295).
+  // del grupo «Luchadores» (the «Luchadores» group of search-hero.tsx).
   await page.goto("/");
 
   // `fill` en vez de `pressSequentially` a propósito: un solo evento de cambio
@@ -98,12 +98,12 @@ test("el buscador de la portada dice que no hay nada cuando no hay nada", async 
   await page.goto("/");
   await page.getByRole("combobox").fill("zzzzzzzz");
 
-  // Texto literal de search-hero.tsx:441.
+  // Texto literal de search-hero.tsx (showEmpty).
   await expect(page.getByText("No se encontraron resultados")).toBeVisible();
 });
 
 test("el buscador de la portada se maneja con el teclado", async ({ page }) => {
-  // Las líneas 168-216 de search-hero.tsx (flechas, Escape, Enter y la reapertura
+  // El handleKeyDown de search-hero.tsx (flechas, Escape, Enter y la reapertura
   // con ArrowDown) no tenían ni una prueba. Van con `page.route` porque miden
   // comportamiento del navegador, no la búsqueda: cuesta 0 peticiones.
   await page.route("**/api/search*", (route) =>
@@ -128,7 +128,7 @@ test("el buscador de la portada se maneja con el teclado", async ({ page }) => {
   await expect(opciones).toHaveCount(3);
 
   // Al llegar resultados nuevos NO queda ninguna opción activa
-  // (search-hero.tsx:89): el teclado parte de cero.
+  // (setActiveIndex(-1) tras setResults en search-hero.tsx): el teclado parte de cero.
   await expect(buscador).not.toHaveAttribute("aria-activedescendant", /./);
 
   const idPrimera = await opciones.nth(0).getAttribute("id");
@@ -146,12 +146,12 @@ test("el buscador de la portada se maneja con el teclado", async ({ page }) => {
   await expect(page.getByRole("listbox")).toHaveCount(0);
 
   // Con el listbox cerrado pero resultados aún en memoria, ArrowDown lo reabre
-  // en la primera opción (la rama de la guarda, search-hero.tsx:171-175).
+  // en la primera opción (la rama de la guarda, la primera rama de handleKeyDown en search-hero.tsx).
   await buscador.press("ArrowDown");
   await expect(buscador).toHaveAttribute("aria-expanded", "true");
   await expect(buscador).toHaveAttribute("aria-activedescendant", idPrimera!);
 
-  // Y Enter sobre la opción activa navega (search-hero.tsx:200-207).
+  // Y Enter sobre la opción activa navega (el case "Enter" de handleKeyDown; sin opción activa, el envío implícito del form, r-4 30-nov-2026).
   await buscador.press("Enter");
   await page.waitForURL(`**/fighters/${OLIVEIRA.id}`);
 });

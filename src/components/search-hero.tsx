@@ -197,8 +197,8 @@ export function SearchHero() {
         setActiveIndex(flatItems.length - 1);
         break;
       case "Enter":
-        // Solo interceptamos si hay opción activa; si no, dejamos que el form
-        // haga submit (explorar plantilla, comportamiento de #21).
+        // Only intercept with an active option; otherwise the form is sent by
+        // implicit submission (Enter, one text field) → /fighters?q=… (#21).
         if (activeIndex >= 0 && activeIndex < flatItems.length) {
           event.preventDefault();
           flatItems[activeIndex].activate();
@@ -216,8 +216,11 @@ export function SearchHero() {
 
   return (
     <div ref={rootRef} className="relative">
+      {/* r-4 (30-nov-2026): no «Explorar plantilla» button any more
+          (final/v2/portada.html §1 has only the field). Enter or the iPhone's
+          «Buscar» key still sends the search to /fighters (function 1.7). */}
       <form
-        className="flex flex-col gap-3 sm:flex-row"
+        className="flex"
         onSubmit={(event) => {
           event.preventDefault();
           const params = new URLSearchParams();
@@ -230,7 +233,7 @@ export function SearchHero() {
         }}
       >
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[var(--air-ink-3)]" />
           <Input
             value={query}
             onChange={(event) => {
@@ -259,24 +262,15 @@ export function SearchHero() {
             }
             aria-autocomplete="list"
             aria-haspopup="listbox"
+            enterKeyHint="search"
             placeholder="Buscar luchadores, eventos o noticias..."
-            className="h-12 border-border bg-card pl-11 text-base text-foreground placeholder:text-muted-foreground"
+            // r-10 (30-nov-2026): the on-air field (--air-field, the mockup's
+            // .search__box). The `dark:` copy is what makes twMerge replace the
+            // Input's `dark:bg-input/30`; the border is --air-ink-3 because
+            // --rule gives <3:1 against the dark set.
+            className="h-12 border-[var(--air-ink-3)] bg-[var(--air-field)] dark:bg-[var(--air-field)] pl-11 text-base text-[var(--air-ink)] placeholder:text-[var(--air-ink-3)] hover:border-[var(--air-ink-2)] focus-visible:border-[var(--tally-hot)] focus-visible:ring-[var(--tally-hot)]/40"
           />
         </div>
-        {/* px-4.5, not the px-8 it had (review, 29-oct-2026): from 640 px the
-            button shares the row with the field, and in the UFC voice (16 px
-            caps, as «Predecir una pelea» right below) px-8 took it from 171
-            to 196 px. The field lost those 25 px and its placeholder got cut
-            at 1024 (iPad landscape). With 18 px a side it is 168 px wide,
-            and the placeholder fits whole from 912 px (916 before the UFC
-            voice; e2e/botones.spec.ts).
-            Below 640 it is full width and the padding does not show. */}
-        {/* s22, tanda 5: in line, not red. The home hero has ONE red button
-            («Predecir <estelar>», final/v2/portada.html §1); this one still
-            sends the search to /fighters (function 1.7). */}
-        <button type="submit" className="btn btn--line h-12 shrink-0 px-4.5">
-          Explorar plantilla
-        </button>
       </form>
       {listboxVisible ? (
         <div className="absolute z-30 mt-2 w-full overflow-hidden rounded-lg border border-border bg-popover py-2 shadow-xl">

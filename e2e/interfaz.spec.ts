@@ -450,3 +450,59 @@ test("la cabecera lleva el logo nuevo en línea, con su nombre y legible", async
     expect(desborde).toBeLessThanOrEqual(0);
   }
 });
+
+// r-3 (30-nov-2026): on phones the chip of the bar (auto track) took its whole
+// width first and the mark, held at max-content (151 px), ran out of its 1fr
+// track, so once the header folded on scroll the chip painted over «STATUS»
+// (at 430 with «Próxima 12d 04h», at 390 with «● En directo»). Now (≤ 900)
+// the mark may shrink in proportion and «Próxima» hides up to 479 px. FAILS on
+// the old CSS: ~30 px of overlap at 430 (a) and ~50 px at 390 (b).
+test("en el móvil el chip de la cabecera no pisa el logo al hacer scroll", async ({ page }, testInfo) => {
+  test.skip(!esEscritorio(testInfo.project.name), "sets its own widths: one project is enough");
+  const cuentaAtras = () => ({
+    phase: "none",
+    live: false,
+    eventId: 357,
+    eventName: "UFC 306",
+    daysUntil: 12,
+    prelimsAt: new Date(Date.now() + (12 * 24 + 4) * 3600_000 + 120_000).toISOString(),
+  });
+  const directo = () => ({ phase: "live", live: true, eventId: 357, eventName: "UFC 306", daysUntil: 0 });
+
+  for (const [nombre, payload] of [
+    ["cuenta atrás", cuentaAtras],
+    ["en directo", directo],
+  ] as const) {
+    // Registered after the file's beforeEach: this one wins.
+    await page.unroute("**/api/live/now");
+    await page.route("**/api/live/now", (route) => route.fulfill({ status: 200, json: payload() }));
+    for (const ancho of [390, 430]) {
+      const donde = `${nombre} a ${ancho} px`;
+      await page.setViewportSize({ width: ancho, height: 844 });
+      await page.goto("/");
+      await esperarHidratacion(page);
+      await page.evaluate(() => window.scrollTo(0, 400));
+      await expect(page.locator('header[data-site-header][data-compact="true"]'), `${donde}: la cabecera no se pliega`).toHaveCount(1);
+      const chip = page.locator("header [data-header-row] a.c1__mini");
+      await expect(chip, `${donde}: el chip no sale`).toBeVisible();
+      const logo = await page.locator("header [data-header-row] .logo-ac").boundingBox();
+      const caja = await chip.boundingBox();
+      expect(logo, `${donde}: el logo no se ve`).not.toBeNull();
+      expect(logo!.width, `${donde}: el logo encoge de más`).toBeGreaterThan(40);
+      expect(logo!.x + logo!.width, `${donde}: el chip pisa el logo`).toBeLessThanOrEqual(caja!.x + 0.5);
+      if (nombre === "cuenta atrás" && ancho === 390) {
+        // With the countdown the mark keeps (almost) its 32 px: measured 30.97 in
+        // the build of 30-nov (it gives up ~3 % to the 1fr track). Below 29 px
+        // (−10 %) it would read as a smaller brand.
+        expect(logo!.height, `${donde}: el logo pierde su tamaño`).toBeGreaterThanOrEqual(29);
+      }
+    }
+  }
+
+  // 901-980 px keeps the 40 px mark (189 wide): the fix is scoped to ≤ 900.
+  await page.setViewportSize({ width: 960, height: 800 });
+  await page.goto("/");
+  await esperarHidratacion(page);
+  const marca = await page.locator("header [data-header-row] .logo-ac").boundingBox();
+  expect(marca!.height, "a 960 px el logo baja de 40 px").toBeGreaterThanOrEqual(39);
+});

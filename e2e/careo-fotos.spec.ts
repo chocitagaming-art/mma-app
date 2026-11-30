@@ -651,6 +651,48 @@ async function abrirPortada(pagina: Page): Promise<void> {
   await esperarHidratacion(pagina);
 }
 
+// r-6 (30-nov-2026): on the phone each corner's data plate (.l3__sub) showed
+// nickname, country AND record (an unscoped `.cara__c .l3__nk{display:inline}`,
+// tanda 4): «The Last Stylebender» · Nigeria took 2-3 lines in one corner and
+// «Bullet» · Rusia one in the other, so the plates had different heights. v2
+// (final/v2/portada.html, ≤ 900) shows ONLY the record: one line each, the same
+// height, in every FaceOff (portada, ficha, pelea…). FAILS on the old CSS:
+// .l3__nk computes «inline» and the red plate is 2-3 lines tall.
+async function medirRotulos(pagina: Page, careo: string, donde: string): Promise<void> {
+  const rotulos = await pagina.evaluate((careo) => {
+    const raiz = document.querySelector(`[data-face-off="${careo}"]`);
+    if (!raiz) throw new Error(`no está [data-face-off="${careo}"]`);
+    return [...raiz.querySelectorAll("[data-face-off-corner]")].map((rincon) => {
+      const sub = rincon.querySelector(".l3__sub") as HTMLElement;
+      const nk = rincon.querySelector(".l3__nk");
+      const record = sub.querySelector("b") as HTMLElement;
+      const estilo = getComputedStyle(record);
+      const linea = parseFloat(estilo.lineHeight) || parseFloat(estilo.fontSize) * 1.2;
+      const pad = parseFloat(getComputedStyle(sub).paddingTop) + parseFloat(getComputedStyle(sub).paddingBottom);
+      const nota = sub.querySelector("small");
+      return {
+        esquina: rincon.getAttribute("data-face-off-corner"),
+        nk: nk ? getComputedStyle(nk).display : "none",
+        alto: sub.getBoundingClientRect().height,
+        // the note «récord antes de la velada» is its own block line: not the bug
+        nota: nota ? nota.getBoundingClientRect().height + parseFloat(getComputedStyle(nota).marginTop) : 0,
+        linea,
+        pad,
+      };
+    });
+  }, careo);
+  expect(rotulos, `${donde}: dos esquinas`).toHaveLength(2);
+  for (const r of rotulos) {
+    expect(r.nk, `${donde}: apodo y país en la esquina ${r.esquina} del móvil`).toBe("none");
+    expect(r.alto - r.pad - r.nota, `${donde}: el rótulo ${r.esquina} ocupa más de una línea`).toBeLessThan(
+      r.linea * 1.6,
+    );
+  }
+  if (rotulos[0].nota === rotulos[1].nota) {
+    expect(Math.abs(rotulos[0].alto - rotulos[1].alto), `${donde}: rótulos de distinta altura`).toBeLessThanOrEqual(1);
+  }
+}
+
 for (const motor of ["chromium", "webkit"] as const) {
   test.describe(motor, () => {
     test.use({ motor });
@@ -731,6 +773,38 @@ for (const motor of ["chromium", "webkit"] as const) {
       await expect(pagina.locator('[data-face-off="ficha"]'), "la ficha no pinta su próximo combate").toHaveCount(1);
       await esperarFotos(pagina, "ficha");
       await recorrerTamanos(pagina, "ficha", `[${motor}] /fighters/${redId}`);
+    });
+
+    // r-6 (30-nov-2026): see medirRotulos. Names fixed so the test does not
+    // depend on the week's bout; then the same check on the fighter page and
+    // on a fight, which share the FaceOff and had the same defect.
+    test("r-6, portada a 390: los rótulos de datos son de una línea y simétricos", async ({ pagina }) => {
+      await pagina.setViewportSize({ width: 390, height: 844 });
+      await abrirPortada(pagina);
+      for (const escenario of [
+        {
+          titulo: "apodos desiguales",
+          red: { nombre: "Israel Adesanya", apodo: "The Last Stylebender" },
+          blue: { nombre: "Shara Magomedov", apodo: "Bullet" },
+        },
+      ].flatMap((e) => [e, cambiarEsquinas(e)])) {
+        await escribirEscenario(pagina, escenario);
+        await medirRotulos(pagina, "home-hero", `[${motor}] portada a 390 · ${escenario.titulo}`);
+      }
+    });
+
+    test("r-6, ficha y pelea a 390: los rótulos de datos son de una línea y simétricos", async ({ pagina }) => {
+      await pagina.setViewportSize({ width: 390, height: 844 });
+      const { redId } = await combateAnunciado();
+      await pagina.goto(`/fighters/${redId}`);
+      await expect(pagina.locator('[data-face-off="ficha"]')).toHaveCount(1);
+      await esperarQueAsiente(pagina);
+      await medirRotulos(pagina, "ficha", `[${motor}] /fighters/${redId} a 390`);
+
+      await pagina.goto(COMBATES[0].url);
+      await expect(pagina.locator('[data-face-off="fight"]')).toHaveCount(1);
+      await esperarQueAsiente(pagina);
+      await medirRotulos(pagina, "fight", `[${motor}] ${COMBATES[0].url} a 390`);
     });
 
     // ── Filas de cartelera: las dos caras de cada fila a la misma altura.

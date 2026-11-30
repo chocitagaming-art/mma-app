@@ -35,9 +35,13 @@ type Abrir = (tema: Tema, width: number, height?: number) => Promise<Page>;
 
 const ANCHOS = [360, 390, 768, 1024, 1280, 1920];
 
-// Lo que pintan los tokens de globals.css: --background y --foreground de .dark,
-// y el --card del tema claro.
-const TEXTO_OSCURO = "rgb(250, 250, 250)";
+// r-10 (30-nov-2026): the hero's search box wears the on-air tokens, not
+// shadcn's: --air-ink for the text, --air-field for the fill, --air-ink-3 for
+// the placeholder (final/v2/portada.html .search__box).
+const TEXTO_AIRE = "rgb(245, 243, 239)";
+const CAMPO_AIRE = "rgba(12, 12, 15, 0.9)";
+const PLACEHOLDER_AIRE = "rgb(154, 150, 160)";
+// Lo que pinta el --popover de .dark (globals.css).
 const POPOVER_OSCURO = "rgb(22, 22, 25)";
 
 const test = base.extend<{ motor: Motor; abrir: Abrir }, { abrirWebkit: () => Promise<Browser> }>({
@@ -170,7 +174,7 @@ for (const motor of ["chromium", "webkit"] as const) {
           });
           expect(medida.fondo, `${donde}: fondo del hero`).toBe("rgb(8, 8, 10)");
           expect(medida.texto, `${donde}: color del titular`).toBe("rgb(245, 243, 239)");
-          expect(medida.inputTexto, `${donde}: texto del buscador del hero`).toBe(TEXTO_OSCURO);
+          expect(medida.inputTexto, `${donde}: texto del buscador del hero`).toBe(TEXTO_AIRE);
           expect(medida.esquema, `${donde}: color-scheme del hero`).toBe("dark");
           expect(medida.capaImagen, `${donde}: imagen de la capa`).toContain(foto);
           expect(medida.capaPosicion, `${donde}: capa absoluta`).toBe("absolute");
@@ -264,7 +268,9 @@ for (const motor of ["chromium", "webkit"] as const) {
 
         // Navegación de cliente (el formulario del hero hace router.push):
         // la raíz de la portada se desmonta y el avatar tiene que volver.
-        await hero(page).getByRole("button", { name: "Explorar plantilla" }).click();
+        // r-4 (30-nov-2026): no «Explorar plantilla» any more; Enter in the
+        // empty field sends the form by implicit submission → /fighters.
+        await hero(page).getByRole("combobox").press("Enter");
         await page.waitForURL(/\/fighters$/);
         await expect
           .poll(async () => (await marca(page)).display, {
@@ -320,6 +326,88 @@ for (const motor of ["chromium", "webkit"] as const) {
         }
         // Una banda de jaula: siempre en el aire, también con el tema claro.
         expect(luminancia(medida.oscuro), `${donde}: fondo de la banda ${medida.oscuro}`).toBeLessThan(0.02);
+        await page.context().close();
+      }
+    });
+
+    // r-11 (30-nov-2026): on desktop the 24ch headline left the right half of
+    // the band empty and the three counts sat in ~400 px columns, in one row.
+    // Now (≥ 901 px) headline left and the counts stacked on the right; on the
+    // phone, stacked under the headline as before. FAILS on the old CSS at
+    // 1440: .score sat under the headline (s.left = t.left, s.top > t.bottom)
+    // and the three .num shared the same top.
+    test("franja-cifras r-11: en escritorio el titular y el marcador van lado a lado; en móvil, apilados", async ({
+      abrir,
+    }) => {
+      for (const width of [390, 1440]) {
+        const donde = `[${motor}] ${width} px`;
+        const page = await abrir("light", width);
+        await abrirPortada(page);
+        const banda = cifras(page);
+        await banda.scrollIntoViewIfNeeded();
+        const m = await banda.evaluate((el) => {
+          const caja = (q: Element | null) => {
+            const r = q!.getBoundingClientRect();
+            return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+          };
+          const wrap = el.querySelector(":scope > .wrap")!;
+          return {
+            t: caja(el.querySelector("[data-cifras]")),
+            s: caja(el.querySelector(".score")),
+            nums: [...el.querySelectorAll(".score__c .num")].map((n) => caja(n)),
+            wrapRight: wrap.getBoundingClientRect().right - parseFloat(getComputedStyle(wrap).paddingRight),
+          };
+        });
+        expect(m.nums, `${donde}: tres cifras`).toHaveLength(3);
+        if (width >= 901) {
+          expect(m.s.left, `${donde}: el marcador va a la derecha del titular`).toBeGreaterThanOrEqual(m.t.right);
+          expect(m.s.top, `${donde}: titular y marcador comparten franja`).toBeLessThan(m.t.bottom);
+          expect(m.nums[1].top, `${donde}: cifras apiladas (2.ª)`).toBeGreaterThan(m.nums[0].bottom);
+          expect(m.nums[2].top, `${donde}: cifras apiladas (3.ª)`).toBeGreaterThan(m.nums[1].bottom);
+          expect(m.s.right, `${donde}: la banda usa el ancho`).toBeGreaterThan(m.wrapRight - 2);
+        } else {
+          expect(m.s.top, `${donde}: en el móvil el marcador va debajo`).toBeGreaterThanOrEqual(m.t.bottom);
+          expect(Math.abs(m.s.left - m.t.left), `${donde}: alineado a la izquierda`).toBeLessThanOrEqual(1);
+        }
+        await page.context().close();
+      }
+    });
+
+    // r-4 (30-nov-2026): «Explorar plantilla» fell under the field on the
+    // iPhone and was the hero's FIRST button, before the red «Predecir …».
+    // FAILS on the old code: the first .btn in .hh__top was that button.
+    test("r-4: en el iPhone el primer botón del hero es el rojo y no hay «Explorar plantilla»", async ({ abrir }) => {
+      for (const width of [390, 1280]) {
+        const donde = `[${motor}] ${width} px`;
+        const page = await abrir("light", width, 844);
+        await abrirPortada(page);
+        const top = hero(page).locator(".hh__top");
+        await expect(hero(page).getByText("Explorar plantilla"), `${donde}: el botón viejo`).toHaveCount(0);
+        await expect(top.locator('button[type="submit"]'), `${donde}: botón de enviar`).toHaveCount(0);
+        await expect(top.locator("a.btn, button.btn").first(), `${donde}: primer botón`).toHaveAttribute(
+          "data-hero-predict",
+          "",
+        );
+        await page.context().close();
+      }
+    });
+
+    // r-10 (30-nov-2026): the box was shadcn's `dark:bg-input/30` (30 % of
+    // #2a2a2e over the cage photo) with a #a1a1aa placeholder: 1.39-2.24:1.
+    // FAILS on the old code: background rgba(42, 42, 46, 0.3) (or its oklab).
+    test("r-10: el buscador del hero es el campo del aire, opaco y con placeholder legible", async ({ abrir }) => {
+      for (const width of [390, 1440]) {
+        const donde = `[${motor}] ${width} px`;
+        const page = await abrir("light", width, 844);
+        await abrirPortada(page);
+        const estilo = await page.locator('.hh__search input[role="combobox"]').evaluate((el) => ({
+          fondo: getComputedStyle(el).backgroundColor,
+          placeholder: getComputedStyle(el, "::placeholder").color,
+          texto: getComputedStyle(el).color,
+        }));
+        expect(estilo.fondo, `${donde}: fondo del campo`).toBe(CAMPO_AIRE);
+        expect(estilo.placeholder, `${donde}: color del placeholder`).toBe(PLACEHOLDER_AIRE);
+        expect(estilo.texto, `${donde}: color del texto`).toBe(TEXTO_AIRE);
         await page.context().close();
       }
     });
