@@ -12,11 +12,11 @@ import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } fro
 // /ufc-hoy y /en-vivo; las «Peleas canceladas» de la ficha, pequeñas. Desde el
 // 29-nov (s22, tanda 4, «evento», maquetas final/v2 aprobadas el 28-nov) la
 // cartelera de /eventos/[id] tiene su fila propia (EventCardRow) con la cara de
-// CADA luchador a 40 px, el perdedor en gris, los bonos de fight_bonuses y la
+// CADA luchador a 56 px (52 hasta 700 desde r-9, 30-nov), el perdedor en gris, los bonos de fight_bonuses y la
 // racha al desplegar; la fila del directo solo sale en la ficha con la velada
 // en directo. Lo que se vigila aquí, con la página servida de verdad:
 //   · /eventos/1093 (UFC 333: fijo, con resultados, Título, FOTN y POTN), de
-//     360 a 1920: cada pieza en su esquina, caras de 40/36, gris el perdedor.
+//     360 a 1920: cada pieza en su esquina, caras de 56/52, gris el perdedor.
 //   · /eventos/1100 (Doha, fija): la racha al desplegar, la más reciente a la
 //     izquierda, antes de la velada y sin la pelea cancelada.
 //   · El próximo evento: caras a color, «Favorito de las casas», el póster.
@@ -357,14 +357,16 @@ async function comprobarFilasGrandes(page: Page, donde: string, width: number): 
 // (EventBoutRow grande): caras de 72/96 px con el original, el chevron con la
 // altura de su fila y TÍTULO/FOTN/POTN/GANA en el centro. AHORA la ficha pinta
 // su variante propia (EventCardRow, final/v2/evento-pasado.html y
-// evento-proximo.html, aprobadas el 28-nov): la cara de CADA luchador a 40 px
-// (36 hasta 700), el ganador a color y el perdedor en gris, «Título» y los
+// evento-proximo.html, aprobadas el 28-nov): la cara de CADA luchador a 56 px
+// (52 hasta 700; eran 40/36 hasta r-9, 30-nov-2026), el ganador a color y el perdedor en gris, «Título» y los
 // bonos de fight_bonuses en placas, el botón de desplegar de 44 px y, abierto,
 // la racha de los 5 últimos combates en la UFC con el más reciente a la
 // IZQUIERDA. La fila del directo se sigue midiendo en /ufc-hoy y /en-vivo, más
 // abajo, y en la ficha solo sale con la velada en directo (tanda 6).
 
-const CARA_TARJETA = (ancho: number) => (ancho <= 700 ? 36 : 40);
+// r-9 (30-nov-2026): the owner wanted bigger faces, 56 px (52 on a phone);
+// they were 40/36. Every check below fails on the old CSS.
+const CARA_TARJETA = (ancho: number) => (ancho <= 700 ? 52 : 56);
 const ANCHOS_TARJETA = [360, 390, 768, 1024, 1280, 1440, 1920];
 
 type CaraTarjeta = { donde: string; ancho: number; alto: number; gris: boolean; gana: boolean | null };
@@ -552,16 +554,20 @@ test("/eventos/1009 (UFC 48, sin bout_order): el titular y el ganador salen de l
 
 // UFC Doha (1100), fija: Brian Ortega tenía un combate con Moicano el 19-sep
 // que se canceló (status='cancelled') y NO puede salir en su racha; y ninguna
-// pelea suya del 21-nov o después (sería mirar al futuro). En Doha no hay filas
-// en fight_bonuses (fallo de datos aparte, 28-nov): ni línea de bonos ni placas.
+// pelea suya del 21-nov o después (sería mirar al futuro). Sus bonos (u-bonos,
+// cargados el 30-nov desde la Wikipedia): cuatro «Actuación de la noche»
+// (Stirling, Albazi, Nurgozhay, Mitchell) y NINGUNA «Pelea de la noche», que esa
+// noche no se dio. Hasta el 30-nov no había filas y aquí se exigía cero.
 const DOHA = "/eventos/1100";
 
 test(`${DOHA}: al desplegar, la racha antes de la velada, la más reciente a la IZQUIERDA y sin la cancelada`, async ({
   page,
 }) => {
   await abrirTarjeta(page, DOHA);
-  await expect(page.locator("[data-bonos]"), "Doha no tiene bonos en la base: no se inventan").toHaveCount(0);
-  await expect(page.locator(".plate--bono:visible")).toHaveCount(0);
+  const bonos = page.locator("[data-bonos]");
+  await expect(bonos).toContainText("Actuación de la noche");
+  await expect(bonos, "Doha no dio «Pelea de la noche»: no se inventa").not.toContainText("Pelea de la noche");
+  await expect(page.locator('[data-testid="card-row"] .fr__div .plate--bono:visible')).toHaveCount(0);
   for (const width of [390, 1440]) {
     await asentar(page, width);
     const fila = page.locator('[data-card-row]').filter({ hasText: "Brian Ortega" });
@@ -712,7 +718,7 @@ test("las «Peleas canceladas» de un evento futuro siguen pequeñas (36/48 px)"
       expect.soft(cara.srcset, `${conCanceladas}: cancelada ${cara.donde} sin original`).toBeNull();
     }
     // Y la cartelera de al lado, con su fila propia (s22, tanda 4: antes la
-    // fila grande de 72/96 px; ahora la cara de 40 px, 36 hasta 700).
+    // fila grande de 72/96 px; ahora la cara de 56 px, 52 hasta 700, r-9).
     const cartelera = await medirTarjeta(page);
     expect(cartelera.caras.length).toBeGreaterThan(0);
     for (const cara of cartelera.caras) {
@@ -723,7 +729,7 @@ test("las «Peleas canceladas» de un evento futuro siguen pequeñas (36/48 px)"
 
 // s22, tanda 4 (final/v2/ufc-hoy.html). BEFORE: /ufc-hoy drew the live row
 // every day (caras de 72/96 con el original). NOW, out of the live window, the
-// event page's own row (EventCardRow: the face of every fighter, 40/36 px, no
+// event page's own row (EventCardRow: the face of every fighter, 56/52 px since r-9, no
 // photo → silhouette) and the main event's two faces in the side panel; with
 // the event LIVE it is still the scoreboard's row, measured as before (tanda 6).
 test("/ufc-hoy: la cartelera con la cara de cada luchador y el estelar con sus dos caras", async ({ page }) => {
@@ -882,7 +888,7 @@ test("/en-vivo: el marcador con las caras grandes (72/96 px), el chip encima, el
 // s22, tanda 4, «evento» (29-nov). ANTES se medían el póster grande encima del
 // título, la fila grande (caras de 72/96) y la columna del chevron. AHORA: el
 // póster pequeño junto a los botones (.ev-poster), la primera fila de la
-// cartelera (.fr), la cara de 40/36 px (.fr__av) y el botón de 44 px (.tog).
+// cartelera (.fr), la cara de 56/52 px (.fr__av, r-9) y el botón de 44 px (.tog).
 //
 // 🪤 TOLERANCIA DECLARADA de la primera fila y del póster: el esqueleto no sabe
 // qué evento llega y dibuja un h1 de una línea y una fila de botones; un

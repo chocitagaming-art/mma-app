@@ -19,7 +19,7 @@ import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } fro
 //   · Las dos caras de cada fila arrancan a la misma altura, y un nombre que no
 //     cabe NUNCA tiene la cara a su lado: la cara grande no le come el ancho.
 //   · La ficha del mismo evento tiene la cara de cada luchador de la portada
-//     (desde el 29-nov en su fila propia, de 40 px: s22, tanda 4, «evento»;
+//     (desde el 29-nov en su fila propia, de 56 px desde r-9: s22, tanda 4, «evento»;
 //     la mide a fondo e2e/evento-caras.spec.ts).
 //
 // 🪤 SIN NOMBRES FIJOS: el «Último evento» cambia cada semana. Todo se mide por
@@ -343,8 +343,8 @@ test("portada: el mismo barrido a 360, 414, 820, 1024, 1440 y 1920", async ({ pa
 // pintaba la MISMA fila grande que la portada (caras de 72/96 px, el original
 // en el srcset) y se medía con las mismas reglas que la portada. AHORA la ficha
 // tiene su fila propia (EventCardRow, [data-testid="card-row"]): la cara de
-// CADA luchador de la portada sigue estando en la ficha, a 40 px (36 hasta
-// 700), dos por fila y sin desbordar. Su geometría la mide a fondo
+// CADA luchador de la portada sigue estando en la ficha, a 56 px (52 hasta
+// 700, r-9 del 30-nov; antes 40/36), dos por fila y sin desbordar. Su geometría la mide a fondo
 // e2e/evento-caras.spec.ts; la fila grande de la portada, este fichero arriba.
 async function abrirFichaDelUltimoEvento(page: Page): Promise<{ href: string; nombres: string[] }> {
   const seccion = await abrirPortada(page);
@@ -361,7 +361,7 @@ async function abrirFichaDelUltimoEvento(page: Page): Promise<{ href: string; no
   return { href: href!, nombres };
 }
 
-/** Las caras de la cartelera de la ficha: dos por fila, de 40 px (36 hasta 700). */
+/** Las caras de la cartelera de la ficha: dos por fila, de 56 px (52 hasta 700). */
 async function comprobarFicha(page: Page, href: string, width: number): Promise<void> {
   await asentar(page, width);
   const m = await page.evaluate(() => {
@@ -375,7 +375,8 @@ async function comprobarFicha(page: Page, href: string, width: number): Promise<
       ),
     };
   });
-  const lado = width <= 700 ? 36 : 40;
+  // r-9 (30-nov-2026): the owner wanted bigger faces; 40/36 fails here.
+  const lado = width <= 700 ? 52 : 56;
   expect(m.filas, `${href} a ${width}: sin filas`).toBeGreaterThan(0);
   expect(m.caras, `${href} a ${width}: no hay dos caras por fila`).toHaveLength(m.filas * 2);
   for (const ancho of m.caras) expect.soft(ancho, `${href} a ${width}: una cara`).toBeCloseTo(lado, 0);

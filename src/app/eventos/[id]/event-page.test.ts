@@ -22,6 +22,13 @@ vi.mock("next/cache", () => ({
   revalidateTag: () => {},
 }));
 
+// BackLink calls useRouter since r-2 (2ff861d); there is no app router here.
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ back: () => {}, push: () => {} }),
+  usePathname: () => "/eventos/1105",
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 const data: {
   detail: EventDetail | null;
   fight: FightDetail | null;
@@ -241,5 +248,27 @@ describe("/eventos/[id] on the night of the event", () => {
     expect(html).not.toContain('data-testid="bout-row"');
     expect(html).toContain('class="acierto"');
     expect(html).toContain('class="res-foot"');
+  });
+});
+
+describe("/eventos/[id] before the event: the header's buttons", () => {
+  // r-7 (30-nov-2026): the owner removed «Entradas» from the event header
+  // (Adesanya vs. Magomedov had a ticket_url and showed it). Only the header:
+  // the /eventos list keeps its «Entradas» (eventos-page.test.ts).
+  it("no «Entradas» link even when the event has a ticket URL (r-7)", async () => {
+    setEvent(EUROPE);
+    data.detail!.ticketUrl = "https://www.ufc.com/tickets/1105";
+    const html = await renderAt("2026-12-01T12:00:00Z");
+    expect(html).not.toContain('href="https://www.ufc.com/tickets/1105"');
+    expect(texto(html)).not.toMatch(/\bEntradas\b/);
+  });
+
+  // r-8 (30-nov-2026): «Ver el combate» in red became «Dónde verlo», a line
+  // button (final/v2/evento-proximo.html:988).
+  it("«Dónde verlo» is a line button in the header (r-8)", async () => {
+    setEvent(EUROPE);
+    const html = await renderAt("2026-12-01T12:00:00Z");
+    expect(html).toMatch(/class="btn btn--line ev-watch"[^>]*>[\s\S]*?Dónde verlo/);
+    expect(texto(html)).not.toContain("Ver el combate");
   });
 });

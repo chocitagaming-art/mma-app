@@ -152,7 +152,8 @@ test("portada: los CTA de la home en Saira, mayúsculas y con su flecha centrada
     { nombre: "Más noticias y vídeos", target: feed.getByRole("link", { name: /Más noticias y vídeos/ }), flecha: true, minSize: 16 },
     { nombre: "Próximas carteleras", target: feed.getByRole("link", { name: /Próximas carteleras/ }), flecha: true, minSize: 16 },
     { nombre: "Ver clasificación", target: page.getByRole("link", { name: /Ver clasificación/, includeHidden: true }), flecha: true, minSize: 16 },
-    { nombre: "Explorar plantilla", target: page.getByRole("button", { name: "Explorar plantilla" }), flecha: false, minSize: 16 },
+    // r-4 (30-nov-2026): «Explorar plantilla» is gone (final/v2/portada.html
+    // §1 has only the field); Enter sends the search (portada-hero.spec.ts).
     // s22, tanda 5: el botón rojo del hero dice a quién predice («Predecir
     // Adesanya vs Magomedov»; sin cartelera, «Predecir una pelea») y lleva su
     // flecha, como todo botón del sistema. Antes: «Predecir una pelea», sin flecha.
@@ -236,22 +237,59 @@ test("/tendencias: las pestañas y «Cargar más», que eran IBM Plex Mono", asy
   }
 });
 
-test("ficha del próximo evento: «Ver el combate» y compañía, que eran IBM Plex Mono", async ({ page }, testInfo) => {
+// r-8 (30-nov-2026): «Ver el combate» (old shadcn button, red outline) became
+// «Dónde verlo», the system's line button (final/v2/evento-proximo.html:988).
+// r-7 (30-nov-2026): the owner took «Entradas» out of the event header (the
+// /eventos list keeps it). Before, this test only looked at «Entradas» when it
+// was there; now it must not be there at all.
+test("ficha del próximo evento: «Dónde verlo» y compañía, que eran IBM Plex Mono", async ({ page }, testInfo) => {
   await abrir(page, "/");
   const cartelera = page.getByRole("link", { name: /Ver (la )?cartelera/ });
   test.skip((await cartelera.count()) === 0, "no hay próximo evento en la base");
   const href = await cartelera.first().getAttribute("href");
   expect(href).toMatch(/^\/eventos\/\d+$/);
   await abrir(page, href!);
-  const verCombate = page.getByRole("button", { name: /Ver el combate/ });
-  await expect(verCombate).toHaveCount(1);
-  const entradas = page.getByRole("link", { name: /^Entradas$/ });
-  const hayEntradas = (await entradas.count()) > 0;
+  const dondeVerlo = page.getByRole("button", { name: /Dónde verlo/ });
+  await expect(dondeVerlo).toHaveCount(1);
+  await expect(dondeVerlo).toHaveClass(/\bbtn btn--line\b/);
+  await expect(dondeVerlo).toHaveAttribute("aria-controls", "donde-verlo");
+  await expect(page.getByRole("link", { name: /^Entradas/ })).toHaveCount(0);
   for (const ancho of anchosDe(testInfo.project.name)) {
     await page.setViewportSize({ width: ancho, height: 900 });
-    await expectVozUfc(verCombate, `Ver el combate a ${ancho} px`);
-    if (hayEntradas) await expectVozUfc(entradas, `Entradas a ${ancho} px`);
+    await expectVozUfc(dondeVerlo, `Dónde verlo a ${ancho} px`);
     await expectNoHorizontalOverflow(page, `${href} a ${ancho} px`);
+  }
+
+  // The panel it opens is new too (review of 30-nov): open it and check it at
+  // the narrowest and widest width of this project — visible, chevron turned,
+  // its four links, no red plate, no horizontal overflow.
+  const anchos = anchosDe(testInfo.project.name);
+  await dondeVerlo.click();
+  await expect(dondeVerlo).toHaveAttribute("aria-expanded", "true");
+  const panel = page.locator("#donde-verlo");
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("link")).toHaveCount(4);
+  const giro = await dondeVerlo.locator(".chev").evaluate((el) => getComputedStyle(el).transform);
+  expect(giro, "the chevron did not turn with the panel open").not.toBe("none");
+  // --tally-fill resolved to rgb() the way backgroundColor reports it (the
+  // custom property itself reads back as "#d20a0a" and would never compare).
+  const rojo = await page.evaluate(() => {
+    const probe = document.createElement("span");
+    probe.style.backgroundColor = "var(--tally-fill)";
+    document.body.append(probe);
+    const color = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return color;
+  });
+  const fondos = await panel
+    .locator(".plate")
+    .evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
+  expect(fondos.length, "the panel lost its Gratis / De pago plates").toBeGreaterThan(0);
+  for (const fondo of fondos) expect(fondo, "a plate of the panel is red").not.toBe(rojo);
+  for (const ancho of [anchos[0], anchos[anchos.length - 1]]) {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await expect(panel).toBeVisible();
+    await expectNoHorizontalOverflow(page, `${href} con «Dónde verlo» abierto a ${ancho} px`);
   }
 });
 
@@ -295,10 +333,11 @@ test("/en-vivo: «Próximo evento: …» o «Ver próximos eventos»", async ({ 
 // Medir solo las etiquetas no basta. La letra nueva ensancha los botones, y
 // donde un botón comparte fila, cada píxel que gana lo pierde el de al lado:
 //
-//   · «Explorar plantilla» va junto al buscador del hero desde 640 px. A 16 px
-//     y con su px-8 de antes pasó de 171 a 196 px, y el texto de ayuda
-//     («Buscar luchadores, eventos o noticias...») se cortaba a 1024 (el iPad
-//     en horizontal) y desde 916, donde en producción cabía entero.
+//   · El texto de ayuda del buscador del hero («Buscar luchadores, eventos o
+//     noticias...») se cortaba a 1024 (el iPad en horizontal) y desde 916
+//     cuando «Explorar plantilla» compartía su fila. r-4 (30-nov-2026): ese
+//     botón ya no está, el campo ocupa toda la columna, y se sigue midiendo
+//     que la ayuda cabe entera de 768 a 1280.
 //   · En día de velada, «Ver en directo (hoy)» se pone al lado de «Ver
 //     cartelera»: a 16 px los dos dejaban de caber en una fila a 390 y 414 px,
 //     los iPhone más comunes, donde antes cabían.
@@ -317,43 +356,29 @@ test.describe("lo que un botón más ancho le quita al vecino", () => {
     );
   });
 
-  test("portada: «Explorar plantilla» no le quita al buscador el sitio que tenía", async ({ page }) => {
+  test("portada: el texto de ayuda del buscador cabe entero de 768 a 1280", async ({ page }) => {
     await page.route("**/api/live/now", (route) => route.fulfill({ status: 200, json: { phase: "none" } }));
     await abrir(page, "/");
     const medirBuscador = () =>
       page.evaluate(() => {
         const campo = document.querySelector<HTMLInputElement>('input[role="combobox"]')!;
-        const boton = [...document.querySelectorAll("button")].find((b) =>
-          /Explorar plantilla/i.test(b.textContent ?? ""),
-        )!;
         const cs = getComputedStyle(campo);
         const ctx = document.createElement("canvas").getContext("2d")!;
         ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
         return {
           ayuda: ctx.measureText(campo.placeholder).width,
           hueco: campo.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
-          campo: campo.getBoundingClientRect().width,
-          boton: boton.getBoundingClientRect().width,
         };
       });
-    // Desde 916 px el texto de ayuda cabía entero en producción: que siga cabiendo.
-    for (const ancho of [920, 1024, 1280]) {
+    // Without the button the field has the whole column: the hint fits whole
+    // everywhere it fitted before (916+) and now also on the iPad portrait.
+    for (const ancho of [768, 820, 920, 1024, 1280]) {
       await page.setViewportSize({ width: ancho, height: 900 });
       const m = await medirBuscador();
       expect(
         m.ayuda,
-        `a ${ancho} px el texto de ayuda (${m.ayuda.toFixed(1)} px) no cabe en el campo (${m.hueco.toFixed(1)} px); el botón mide ${m.boton.toFixed(1)}`,
+        `a ${ancho} px el texto de ayuda (${m.ayuda.toFixed(1)} px) no cabe en el campo (${m.hueco.toFixed(1)} px)`,
       ).toBeLessThanOrEqual(m.hueco + 0.5);
-    }
-    // En el iPad vertical ya se cortaba; que no vaya a peor: el buscador es
-    // lo principal, y sigue siendo más ancho que su botón.
-    for (const ancho of [768, 820]) {
-      await page.setViewportSize({ width: ancho, height: 900 });
-      const m = await medirBuscador();
-      expect(
-        m.campo,
-        `a ${ancho} px el buscador (${m.campo.toFixed(1)} px) es más estrecho que su botón (${m.boton.toFixed(1)} px)`,
-      ).toBeGreaterThan(m.boton);
     }
   });
 

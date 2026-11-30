@@ -1,19 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Tv } from "lucide-react";
+import { ChevronDown, ExternalLink, Tv } from "lucide-react";
 
-import { buttonType } from "@/components/ui/button";
-import { WATCH_OPTIONS_NOTE, buildWatchOptions } from "@/lib/watch-options";
-import { cn } from "@/lib/utils";
+import { WATCH_OPTIONS_NOTE, buildWatchOptions, type WatchOption } from "@/lib/watch-options";
 
-// Botón "Ver el combate" (S2-F) para eventos próximos: despliega el módulo
-// "Dónde verlo" con las opciones oficiales en España etiquetadas GRATIS /
-// DE PAGO. Va como hermano del botón Entradas dentro de un contenedor
-// flex-wrap: el panel usa basis-full para saltar a su propia línea completa.
+// «Dónde verlo» (S2-F) for upcoming events: opens the official options in
+// Spain, tagged GRATIS / DE PAGO. r-8 (30-nov-2026): the system's line button
+// and panel of final/v2/evento-proximo.html:988-1000 (it was the old shadcn
+// button in red, «Ver el combate»). It sits beside the other buttons of
+// .ev-act__btns, a flex-wrap row: `.watch` takes the full line (evento.css).
+// 🪤 No `.dd` class as in the mock-up: in retransmision.css that is the header
+// dropdown and would change the button's box.
 export function EventWatchOptions({ hasEarlyPrelims }: { hasEarlyPrelims: boolean }) {
   const [open, setOpen] = useState(false);
-  const options = buildWatchOptions({ hasEarlyPrelims });
 
   return (
     <>
@@ -22,62 +22,37 @@ export function EventWatchOptions({ hasEarlyPrelims }: { hasEarlyPrelims: boolea
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-controls="donde-verlo"
-        className={cn(
-          buttonType,
-          "inline-flex items-center gap-1.5 rounded-md border border-primary px-4 py-2 text-[15px] leading-4 text-primary transition-colors hover:bg-primary/10",
-        )}
+        className="btn btn--line ev-watch"
       >
-        <Tv className="size-3.5" aria-hidden />
-        Ver el combate
-        <ChevronDown
-          className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`}
-          aria-hidden
-        />
+        <Tv className="ico" aria-hidden />
+        Dónde verlo
+        <ChevronDown className="ico chev" aria-hidden />
       </button>
-      {open ? (
-        <div
-          id="donde-verlo"
-          className="basis-full rounded-lg border border-border bg-card p-4"
-        >
-          <p className="font-display text-sm font-bold uppercase tracking-wide text-foreground">
-            Dónde verlo en España
-          </p>
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {options.map((option) => (
-              <li
-                key={option.label}
-                className="flex items-start gap-3 rounded-md border border-border bg-background/40 p-3"
-              >
-                <span
-                  className={`mt-0.5 shrink-0 rounded-sm px-1.5 py-0.5 font-mono text-[0.6rem] font-semibold uppercase tracking-[0.12em] ${
-                    option.kind === "free"
-                      ? "bg-win/10 text-win"
-                      : "bg-primary/10 text-primary"
-                  }`}
-                >
-                  {option.kind === "free" ? "Gratis" : "De pago"}
-                </span>
-                <span className="min-w-0">
-                  <a
-                    href={option.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-display text-sm font-bold uppercase tracking-tight text-foreground transition-colors hover:text-primary"
-                  >
-                    {option.label}
-                  </a>
-                  <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
-                    {option.detail}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 text-xs leading-5 text-muted-foreground">
-            {WATCH_OPTIONS_NOTE} Los horarios, en tu hora local, arriba.
-          </p>
-        </div>
-      ) : null}
+      {open ? <WatchPanel options={buildWatchOptions({ hasEarlyPrelims })} /> : null}
     </>
+  );
+}
+
+/** The open panel; exported so a server render can check it (it starts closed). */
+export function WatchPanel({ options }: { options: WatchOption[] }) {
+  return (
+    <div id="donde-verlo" className="watch">
+      <h3>Dónde verlo en España</h3>
+      <ul>
+        {options.map((option) => (
+          <li key={option.label}>
+            <span className={option.kind === "free" ? "plate" : "plate plate--dim"}>
+              {option.kind === "free" ? "Gratis" : "De pago"}
+            </span>
+            <a href={option.url} target="_blank" rel="noopener noreferrer">
+              {option.label}
+              <ExternalLink className="ico" aria-hidden />
+            </a>
+            <p>{option.detail}</p>
+          </li>
+        ))}
+      </ul>
+      <p>{WATCH_OPTIONS_NOTE} Los horarios, en tu hora local, arriba.</p>
+    </div>
   );
 }

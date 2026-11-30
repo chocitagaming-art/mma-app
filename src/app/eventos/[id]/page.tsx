@@ -318,13 +318,9 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
               <ArrowIcon />
             </Link>
           ) : null}
-          {isUpcoming && event.ticketUrl ? (
-            <a className="btn btn--line" href={event.ticketUrl} target="_blank" rel="noopener noreferrer">
-              Entradas
-              <ArrowIcon />
-            </a>
-          ) : null}
-          {/* S2-F: where to watch it in Spain (free and paid). */}
+          {/* r-7 (30-nov-2026): no «Entradas» here, by the owner's choice
+              (final/v2 had it); the /eventos list keeps its ticket link. */}
+          {/* S2-F, r-8: «Dónde verlo», where to watch it in Spain. */}
           {isUpcoming ? <EventWatchOptions hasEarlyPrelims={Boolean(event.earlyPrelimsTime)} /> : null}
         </div>
       </div>

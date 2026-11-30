@@ -280,6 +280,91 @@
   .evd .ev-act .ev-when {
     margin-top: 0;
   }
+  /* r-8 (30-nov-2026): «Dónde verlo» (EventWatchOptions), a line button whose
+     chevron turns when open, and its panel (final/v2/evento-proximo.html:
+     736-748, 814, 838). The open rule also names :hover so that it beats
+     `.btn:hover .ico`'s nudge and the hover reset below. 🪤 The panel is
+     scoped to .ev-act__btns: /ufc-hoy loads this file and has its own
+     `ul.watch` (ufc-hoy.css). */
+  .evd .ev-watch .chev {
+    transition: transform 0.25s var(--ease-out);
+  }
+  .evd .ev-watch:hover .chev {
+    transform: none;
+  }
+  .evd .ev-watch[aria-expanded="true"] .chev,
+  .evd .ev-watch[aria-expanded="true"]:hover .chev {
+    transform: rotate(180deg);
+  }
+  .evd .ev-act__btns .watch {
+    flex-basis: 100%;
+    padding: var(--s5);
+    background: var(--air-plate);
+    box-shadow: inset 0 0 0 1px var(--air-rule);
+    color: var(--air-ink);
+    animation: fadeup 360ms var(--ease-out) both;
+  }
+  .evd .ev-act__btns .watch h3 {
+    margin: 0;
+    font: 800 1.35rem/1 var(--f-display);
+    font-stretch: 72%;
+    text-transform: uppercase;
+  }
+  .evd .ev-act__btns .watch ul {
+    list-style: none;
+    margin: var(--s4) 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--s4);
+  }
+  .evd .ev-act__btns .watch li {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .evd .ev-act__btns .watch li a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    min-height: 44px;
+    text-decoration: none;
+    font: 800 1.2rem/1 var(--f-display);
+    font-stretch: 78%;
+    text-transform: uppercase;
+    color: var(--air-ink);
+  }
+  .evd .ev-act__btns .watch li a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.15em;
+  }
+  .evd .ev-act__btns .watch li a .ico {
+    width: 0.9em;
+    height: 0.9em;
+  }
+  .evd .ev-act__btns .watch li p {
+    margin: 0;
+    font-size: 0.86rem;
+    line-height: 1.4;
+    color: var(--air-ink-2);
+  }
+  .evd .ev-act__btns .watch > p {
+    margin: var(--s4) 0 0;
+    font-size: 0.82rem;
+    color: var(--air-ink-3);
+  }
+  @media (max-width: 1100px) {
+    .evd .ev-act__btns .watch ul {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (max-width: 900px) {
+    .evd .ev-act__btns .watch ul {
+      grid-template-columns: 1fr;
+    }
+  }
   /* The schedule line (EventScheduleLine with its own classes: the Tailwind
      ones would beat this layer, and on the cage band the page colours vanish
      in the light theme, dark text on black): the band's ink. */
@@ -391,11 +476,13 @@
     color: var(--ink);
     font-weight: 800;
   }
+  /* r-9 (30-nov-2026): 56 px (52 on a phone), bigger than final/v2's
+     44/40/34 at the owner's request. loading.tsx uses this same rule. */
   .evd .fr__av {
     position: relative;
     flex: none;
-    width: 40px;
-    height: 40px;
+    width: 56px;
+    height: 56px;
     overflow: hidden;
     background: var(--plate-2);
     box-shadow: inset 0 0 0 1px var(--rule);
@@ -698,8 +785,8 @@
       flex-basis: 100%;
     }
     .evd .fr__av {
-      width: 36px;
-      height: 36px;
+      width: 52px;
+      height: 52px;
     }
     .evd .rx {
       grid-template-columns: 1fr;
@@ -746,8 +833,12 @@
       animation: none;
     }
     .evd .tog svg,
-    .evd .ev-cancel__chev {
+    .evd .ev-cancel__chev,
+    .evd .ev-watch .chev {
       transition: none;
+    }
+    .evd .ev-act__btns .watch {
+      animation: none;
     }
   }
 }

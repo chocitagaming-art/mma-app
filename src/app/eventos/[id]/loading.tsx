@@ -8,7 +8,8 @@ import "./evento.css";
 // proximo.html §1: the header in its head, the two photo boxes at their fixed
 // heights, the centre panel, the tape and, in the foot, the poster beside the
 // buttons), then the headline over the card and its rows (.board > li > .fr)
-// with the 40 px faces (36 on a phone) and the 44 px fold button.
+// with the 56 px faces (52 on a phone, r-9 30-nov-2026: the same .fr__av
+// rule as the real row, so nothing jumps) and the 44 px fold button.
 //
 // 🪤 It cannot know which event is coming: it is drawn as an UPCOMING one with
 // a known main event (the way into this page is almost always «Próximos» on
@@ -138,7 +139,7 @@ export default function EventDetailLoading() {
                 <div className="ev-when">
                   <Skeleton className="h-4 w-64 max-w-full rounded-none" />
                 </div>
-                {/* Predecir, Seguir la velada / Entradas, Dónde verlo. */}
+                {/* Predecir, Seguir la velada, Dónde verlo (no «Entradas» since r-7). */}
                 <div className="ev-act__btns">
                   <Skeleton className="h-12 w-44 rounded-none" />
                   <Skeleton className="h-12 w-40 rounded-none" />

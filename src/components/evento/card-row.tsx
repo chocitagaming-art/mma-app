@@ -110,7 +110,9 @@ function Corner({
           headshotUrl={fighter.headshotUrl}
           division={bout.weightClass}
           size="sm"
-          sizes="40px"
+          sizes="56px"
+          // r-9: the box is 56/52 px now; the 256×160 base copy still covers
+          // it at 3x (no "hd": fotos-hd.spec.ts wants no srcset here).
           quality="base"
         />
       </span>

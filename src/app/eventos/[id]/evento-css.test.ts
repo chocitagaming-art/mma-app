@@ -1,0 +1,48 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+// r-9 (30-nov-2026): the owner wants bigger faces in the «Cartelera estelar»
+// and «Preliminares» rows of /eventos/[id] (EventCardRow, `.fr__av`). They were
+// 40 px (36 on a phone), almost the mock-up's 44/40/34. Now 56 px from 701 px
+// up and 52 px on a phone: a conscious step past final/v2, asked by the owner.
+// loading.tsx draws the same `.fr__av`, so the skeleton grows with it and
+// nothing jumps (e2e/evento-caras.spec.ts measures both). The real sizes in a
+// browser: e2e/portada-cartelera.spec.ts (comprobarFicha).
+// Also r-8: the «Dónde verlo» chevron must stay turned while hovered.
+
+const css = readFileSync(fileURLToPath(new URL("./evento.css", import.meta.url)), "utf8");
+
+/** The body of every `.evd .fr__av {…}` rule, with whether it sits inside the ≤700 px block. */
+function faceRules(): { phone: boolean; body: string }[] {
+  const phoneStart = css.indexOf("@media (max-width: 700px)");
+  const phoneEnd = css.indexOf("@media", phoneStart + 1);
+  const out: { phone: boolean; body: string }[] = [];
+  for (const m of css.matchAll(/\.evd \.fr__av \{([^}]*)\}/g)) {
+    const at = m.index ?? 0;
+    out.push({ phone: at > phoneStart && at < phoneEnd, body: m[1] });
+  }
+  return out;
+}
+
+describe("evento.css: the card rows' faces (r-9)", () => {
+  it("56 px from 701 px up", () => {
+    const desktop = faceRules().filter((r) => !r.phone);
+    expect(desktop).toHaveLength(1);
+    expect(desktop[0].body).toMatch(/width:\s*56px/);
+    expect(desktop[0].body).toMatch(/height:\s*56px/);
+  });
+
+  it("52 px on a phone (≤700 px)", () => {
+    const phone = faceRules().filter((r) => r.phone);
+    expect(phone).toHaveLength(1);
+    expect(phone[0].body).toMatch(/width:\s*52px/);
+    expect(phone[0].body).toMatch(/height:\s*52px/);
+  });
+});
+
+describe("evento.css: the «Dónde verlo» chevron (r-8)", () => {
+  it("open beats hover: the open rule also names :hover", () => {
+    expect(css).toMatch(/\.evd \.ev-watch\[aria-expanded="true"\]:hover \.chev/);
+  });
+});
