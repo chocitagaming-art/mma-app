@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Clapperboard } from "lucide-react";
 
+import { BackLink } from "@/components/broadcast/back-link";
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { JaulaBand } from "@/components/broadcast/jaula-band";
 import { Rotulo } from "@/components/broadcast/rotulo";
@@ -332,14 +333,10 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
 
   const header = (
     <div className="dh">
-      <Link
-        className="back"
+      <BackLink
         href={isUpcoming ? "/eventos?view=proximos" : "/eventos?view=pasados"}
-        aria-label={isUpcoming ? "Volver a Eventos" : "Volver a Eventos pasados"}
-      >
-        <ArrowIcon />
-        {isUpcoming ? "Eventos" : "Eventos pasados"}
-      </Link>
+        label={isUpcoming ? "Eventos" : "Eventos pasados"}
+      />
       {/* With the face-off, «Próxima velada» is its centre panel's plate
           (final/v2/evento-proximo.html): the header's rótulo names the series. */}
       <Rotulo

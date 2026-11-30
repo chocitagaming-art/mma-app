@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { Suspense, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown, ExternalLink, Play } from "lucide-react";
 
+import { BackLink } from "@/components/broadcast/back-link";
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { BroadcastLink } from "@/components/broadcast/broadcast-link";
 import { Racha, ResultMark } from "@/components/broadcast/result-mark";
@@ -479,10 +480,7 @@ export default async function FighterDetailPage({
         </div>
         <div className="wrap fh__in">
           <div className="fh__id">
-            <Link className="back" href="/fighters" aria-label="Volver a Luchadores">
-              <ArrowIcon />
-              Luchadores
-            </Link>
+            <BackLink href="/fighters" label="Luchadores" />
             <div className="tags">
               {detail.ranking ? (
                 detail.ranking.isChampion ? (

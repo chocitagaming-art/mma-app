@@ -11,6 +11,7 @@ import type { HeaderIcons } from "@/components/header-icons";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useNow } from "@/components/use-now";
 import { etiquetaFranja } from "@/lib/franja-velada";
+import { trackVisit } from "@/lib/nav-history";
 import { cuentaAtras } from "@/lib/cuenta-atras";
 
 // Header 1 «Señal en directo» (remodelación s22, chosen by the owner 27-nov;
@@ -209,6 +210,13 @@ export function SiteHeader({ logo, icons }: { logo: ReactNode; icons: HeaderIcon
   // on the next page (state adjusted while rendering, React's pattern for
   // "reset on a prop change"); the logo and the chip also close it on click,
   // because the logo on the home, or the chip on /en-vivo, is the same route.
+  // The tab's in-site history, for the «Volver» of the detail pages (r-2:
+  // installed as an app there is no browser back button). Lives here because
+  // the header is the one client component every page already mounts.
+  useEffect(() => {
+    trackVisit(pathname);
+  }, [pathname]);
+
   const [menuPathname, setMenuPathname] = useState(pathname);
   if (menuPathname !== pathname) {
     setMenuPathname(pathname);

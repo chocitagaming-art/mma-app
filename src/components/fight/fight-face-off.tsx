@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { BackLink } from "@/components/broadcast/back-link";
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { FaceOff, type FaceOffFighter } from "@/components/broadcast/face-off";
 import { Rotulo } from "@/components/broadcast/rotulo";
@@ -218,10 +219,7 @@ export function FightPageFaceOff({ fight }: { fight: FightDetail }) {
       {/* «Volver a …» as its accessible name (BackLink, WCAG 2.5.3: it contains
           the visible label), so it is not one more link called «Cartelera».
           It names its card (final/pelea.html §1, «Cartelera · UFC Doha»). */}
-      <Link className="back" href={backHref} aria-label={`Volver a ${backLabel}`}>
-        <ArrowIcon />
-        {backLabel}
-      </Link>
+      <BackLink href={backHref} label={backLabel} />
       <Rotulo
         as="p"
         major={state === "finished"}

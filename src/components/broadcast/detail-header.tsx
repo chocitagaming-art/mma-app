@@ -1,7 +1,6 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { ArrowIcon } from "@/components/broadcast/arrow-icon";
+import { BackLink } from "@/components/broadcast/back-link";
 import { Rotulo } from "@/components/broadcast/rotulo";
 
 // Detail header (.dh): evento, pelea, enfrentamiento, ¿Hay UFC hoy?. Always in this
@@ -22,10 +21,7 @@ export function DetailHeader({
   return (
     <div className="wrap dh">
       {back ? (
-        <Link className="back" href={back.href}>
-          <ArrowIcon />
-          {back.label}
-        </Link>
+        <BackLink href={back.href} label={back.label} />
       ) : null}
       {kicker ? <Rotulo title={kicker} meta={meta} as="p" /> : null}
       <h1 className="dh__h" id="h1">
