@@ -1,6 +1,6 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { BroadcastLink } from "@/components/broadcast/broadcast-link";
 import { DetailHeader } from "@/components/broadcast/detail-header";
@@ -10,6 +10,14 @@ import { Plate } from "@/components/broadcast/plate";
 import { Racha, ResultMark } from "@/components/broadcast/result-mark";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { Fig, HeadlineSegs, Titular } from "@/components/broadcast/titular";
+
+// BackLink (r-2, 30-nov-2026) calls useRouter: outside the App Router it needs this stub.
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ back: () => {}, push: () => {} }),
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 
 // The shared pieces of the «Retransmisión» system (s22). Their CSS lives in
 // src/app/retransmision.css; these tests pin the markup that CSS expects

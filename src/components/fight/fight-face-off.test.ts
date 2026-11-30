@@ -1,10 +1,18 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { cardShortName, FightPageFaceOff, NextBoutFaceOff } from "@/components/fight/fight-face-off";
 import { FightPredictionProvider } from "@/components/market-model-comparison";
 import type { FightCompetitor, FightDetail } from "@/lib/types";
+
+// BackLink (r-2, 30-nov-2026) calls useRouter: outside the App Router it needs this stub.
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ back: () => {}, push: () => {} }),
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 
 // The fighter page's next bout in the one face-off (s22, tanda 4). Against
 // final/ficha.html §2, on 29-nov the panel lacked «Favorito de las casas» (the
