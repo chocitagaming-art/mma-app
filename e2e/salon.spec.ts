@@ -336,6 +336,47 @@ for (const motor of ["chromium", "webkit"] as const) {
       }
     });
 
+    // r-5 (owner's review of 30-nov-2026): in the «Clase del año» fight strip
+    // the tail of JĘDRZEJCZYK («Ę», «J») read as clipped by the gold rule of
+    // .strip__m. With a 0.9 line box Saira's content area (ascent + descent)
+    // hangs ~0.337em below .strip__a/.strip__b, so it overflowed its own box and
+    // reached past the 8 px gap onto the rule (~mTop + 2 px at 390). The fix is
+    // the same 0.34em bottom padding .ins__n already carries, mobile only.
+    // Fails on the old CSS on both checks: scrollHeight > clientHeight and the
+    // text's range bottom lands below .strip__m's top.
+    test("móvil: la tira de la pelea de la Clase no corta los nombres ni se monta sobre su raya (r-5)", async ({ pagina }) => {
+      for (const ancho of [360, 390]) {
+        await pagina.setViewportSize({ width: ancho, height: 900 });
+        await abrirSalon(pagina);
+        const tira = clase(pagina).locator("[data-hof-fight].strip");
+        await expect(tira, `a ${ancho} px`).toHaveCount(1);
+
+        const medida = await tira.evaluate((strip) => {
+          const cortados = Array.from(strip.querySelectorAll<HTMLElement>(".strip__a, .strip__b"))
+            .filter((el) => el.scrollHeight > el.clientHeight + 1)
+            .map((el) => el.textContent ?? "");
+          const b = strip.querySelector(".strip__b") as HTMLElement;
+          const m = strip.querySelector(".strip__m") as HTMLElement;
+          // The surname is the last text node of .strip__b (after the optional <small>).
+          const texto = Array.from(b.childNodes)
+            .reverse()
+            .find((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? "").trim() !== "");
+          const rango = document.createRange();
+          if (texto) rango.selectNodeContents(texto);
+          return {
+            cortados,
+            hayTexto: Boolean(texto),
+            fondoTexto: rango.getBoundingClientRect().bottom,
+            techoRaya: m.getBoundingClientRect().top,
+          };
+        });
+
+        expect(medida.cortados, `a ${ancho} px`).toEqual([]);
+        expect(medida.hayTexto, `a ${ancho} px: apellido de la esquina B`).toBe(true);
+        expect(medida.fondoTexto, `a ${ancho} px: el apellido pisa la raya`).toBeLessThanOrEqual(medida.techoRaya);
+      }
+    });
+
     test("data-photo sigue la medida de photo_cutout (Gracie recorte; Severn y Frye con fondo) y los dos van en el mismo marco", async ({ pagina }) => {
       await abrirSalon(pagina, "?wing=pioneer");
       if (SIN_031) {

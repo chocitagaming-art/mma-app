@@ -997,6 +997,14 @@
       grid-template-columns: 1fr;
       gap: var(--s2);
     }
+    .strip__a,
+    .strip__b {
+      /* 🪤 Same trap as .ins__n: with a 0.9 line box Saira's descent (the
+         ogonek of «Ę») hangs ~0.337em below the box and reached the .strip__m
+         rule right under it. Mobile only: on desktop the strip is a row and
+         the button's bottom padding already absorbs it (r-5, 30-nov-2026). */
+      padding-bottom: 0.34em;
+    }
     .strip__vs {
       margin: 2px 0;
     }
