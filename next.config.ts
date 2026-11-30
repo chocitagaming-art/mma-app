@@ -4,6 +4,15 @@ import { fileURLToPath } from "node:url";
 import { buildSecurityHeaders } from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
+  experimental: {
+    // r-1 (30-nov-2026): since the redesign every route imports its own CSS and
+    // React 19 hoists that <link> into <head>. The old scroll handler starts
+    // from it, walks <head>, finds no visible node and gives up: a new page kept
+    // the scroll of the previous one (up to 9.648 px on the fighter page).
+    // Next's own source names this flag as the fix (layout-router.js). Guarded
+    // by e2e/scroll-al-navegar.spec.ts.
+    appNewScrollHandler: true,
+  },
   serverExternalPackages: ["@anthropic-ai/sdk"],
   images: {
     // Servimos las imágenes SIN pasar por el optimizador de Vercel (/_next/image).
