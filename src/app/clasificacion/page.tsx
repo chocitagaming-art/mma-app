@@ -155,7 +155,7 @@ export default async function ClasificacionPage() {
 
   if (divisions.length === 0) {
     return (
-      <div className="clasif">
+      <div className="clasif no-watermark">
         <ListHeader
           title="Clasificación"
           meta={meta}
@@ -180,8 +180,10 @@ export default async function ClasificacionPage() {
 
   return (
     // .clasif: the root every rule of clasificacion.css hangs from (it stays
-    // loaded after a client-side navigation; see its header).
-    <div className="clasif">
+    // loaded after a client-side navigation; see its header). .no-watermark: the
+    // avatar watermark (globals.css) is covered by the bands on every pixel here
+    // (0 pixels differ, 30-nov), so it is not downloaded for nothing.
+    <div className="clasif no-watermark">
       <ListHeader
         title="Clasificación"
         meta={meta}

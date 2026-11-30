@@ -74,6 +74,11 @@ export function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);
+  // The path, for the root layout (it is the only place that knows the route on
+  // the server before the page streams in): it marks the initial document of
+  // the home so the avatar watermark is not fetched while the skeleton is the
+  // only thing in the DOM (globals.css, «data-marca-inicial»; Lighthouse, 30-nov).
+  requestHeaders.set("x-pathname", request.nextUrl.pathname);
 
   // El 404 falso del panel se genera AQUÍ, con el mismo nonce y la misma CSP
   // que cualquier otra página. Devolverlo antes (que fue el primer intento)

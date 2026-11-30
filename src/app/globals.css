@@ -359,6 +359,18 @@
   body:has(.no-watermark) {
     --body-watermark-display: none;
   }
+  /* The same, before the page's own root is in the DOM. A late stylesheet makes
+     the parser wait on the inline theme script at the top of <body>: the style
+     pass then has no <main> at all, and later only the streamed skeleton
+     (<template id="B:0"> + loading.tsx); both fetched the 210 KB watermark at
+     high priority (Lighthouse, 30-nov). The layout marks the INITIAL document of
+     the routes without it (data-marca-inicial); this holds only until a real
+     element (not the server's placeholder <template>) is the first thing in
+     <main>, so after that, and on every client navigation, the rule above
+     decides alone. */
+  body[data-marca-inicial="off"]:not(:has(#main-content > :not(template):first-child)) {
+    --body-watermark-display: none;
+  }
   html {
     @apply font-sans;
   }

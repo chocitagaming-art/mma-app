@@ -70,6 +70,11 @@ export const viewport: Viewport = {
   themeColor: "#08080a",
 };
 
+// The routes whose page root carries .no-watermark: the home (owner, 17-oct), and
+// the fighter page and /clasificacion, whose bands cover it on every pixel
+// (0 pixels differ, 30-nov). Keep it in step with those pages.
+const SIN_MARCA_DE_AGUA = /^\/(?:fighters\/\d+\/?|clasificacion\/?)?$/;
+
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -79,7 +84,18 @@ export default async function RootLayout({
   // aquí cumple dos funciones: (1) pasarlo a next-themes para que su <script> de tema
   // inline lleve el nonce y no lo bloquee la CSP; (2) opta a TODO el árbol a render
   // dinámico, imprescindible para que Next estampe el nonce en sus scripts.
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const requestHeaders = await headers();
+  const nonce = requestHeaders.get("x-nonce") ?? undefined;
+  // The pages without the avatar watermark (.no-watermark on their root) still
+  // fetched it, 210 KB at high priority: when the stylesheet arrives late, the
+  // parser waits on next-themes' inline script at the top of <body>, and the
+  // style pass at that moment has no <main> yet, so «body:has(.no-watermark)»
+  // cannot match (Lighthouse, 30-nov: the home's LCP 7.4 s instead of 5.7 s in
+  // 3 of 5 runs; the fighter page fetched it on every load). Only <body> itself
+  // exists that early: this marks the INITIAL document of those pages, and
+  // globals.css reads it only until the page's own root is the first thing in
+  // <main>, so a client navigation never sees it.
+  const marcaInicial = SIN_MARCA_DE_AGUA.test(requestHeaders.get("x-pathname") ?? "") ? "off" : undefined;
 
   return (
     <html
@@ -87,7 +103,7 @@ export default async function RootLayout({
       suppressHydrationWarning
       className={`${saira.variable} ${sairaVar.variable} ${archivo.variable} ${plexMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-background text-foreground">
+      <body className="min-h-full bg-background text-foreground" data-marca-inicial={marcaInicial}>
         {/* No renderiza nada: registra el service worker de /offline. */}
         <ServiceWorkerRegistrar />
         {/*

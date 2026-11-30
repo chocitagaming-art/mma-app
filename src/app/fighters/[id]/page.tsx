@@ -453,7 +453,10 @@ export default async function FighterDetailPage({
   };
 
   return (
-    <div className="ficha">
+    // .no-watermark: the avatar watermark of body::after (globals.css) is covered
+    // by the bands on every pixel here (0 pixels differ, 390/1440, both themes,
+    // 30-nov), but it was still downloaded first, 210 KB at high priority.
+    <div className="ficha no-watermark">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       {ticker ? (
         <ResultsTicker
