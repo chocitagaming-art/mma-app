@@ -238,7 +238,7 @@ test("/tendencias: las pestañas y «Cargar más», que eran IBM Plex Mono", asy
 
 test("ficha del próximo evento: «Ver el combate» y compañía, que eran IBM Plex Mono", async ({ page }, testInfo) => {
   await abrir(page, "/");
-  const cartelera = page.getByRole("link", { name: /Ver cartelera/ });
+  const cartelera = page.getByRole("link", { name: /Ver (la )?cartelera/ });
   test.skip((await cartelera.count()) === 0, "no hay próximo evento en la base");
   const href = await cartelera.first().getAttribute("href");
   expect(href).toMatch(/^\/eventos\/\d+$/);
