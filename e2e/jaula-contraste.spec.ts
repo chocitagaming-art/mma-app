@@ -91,6 +91,11 @@ for (const width of [390, 1280]) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/clasificacion");
     await page.locator("footer").scrollIntoViewIfNeeded();
+    // The footer's words arrive with its island when it gets near (30-nov,
+    // footer-show-lazy.tsx): its empty headline is swapped for the real one.
+    // Measured before, the locator could hold the empty one as it went away
+    // («Element is not attached to the DOM»). Now it waits for the words it measures.
+    await expect(page.locator("footer .p3__t")).not.toHaveText("");
     const selectors = [".p3__t", ".p3__sub", ".p3__acts .btn"];
     for (const selector of selectors) {
       if ((await page.locator(selector).count()) === 0) continue; // no card announced: no button

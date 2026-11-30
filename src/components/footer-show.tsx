@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
-import { JaulaBand } from "@/components/broadcast/jaula-band";
 import { useLiveNow } from "@/components/live/use-live-now";
 import { useNow } from "@/components/use-now";
 import { cuentaAtras, volvemos } from "@/lib/volvemos";
@@ -13,6 +12,9 @@ import { cuentaAtras, volvemos } from "@/lib/volvemos";
 // from the front, the main event and the time left, and the way to the card.
 // Client because it depends on «now»; until the clock and /api/live/now answer,
 // the headline box keeps its height (min-height in .p3__t) so nothing jumps.
+// Loaded lazily by FooterShowLazy (footer-show-lazy.tsx) when the footer gets
+// near: its code is not part of the JavaScript every page downloads. It renders
+// the band's CONTENT; the band (JaulaBand) is the server's and stays mounted.
 
 const HOUR = new Intl.DateTimeFormat("es-ES", {
   timeZone: "Europe/Madrid",
@@ -58,85 +60,67 @@ export function FooterShow() {
 
   const left = ready && hasCard ? cuentaAtras(prelims, now) : null;
 
-  // The cage photo is requested only when the footer is near (800 px away).
-  const lazyRef = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(false);
-  useEffect(() => {
-    const el = lazyRef.current;
-    if (!el || near) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) setNear(true);
-      },
-      { rootMargin: "800px 0px" },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [near]);
-
   return (
-    <div ref={lazyRef} className={near ? undefined : "is-far"}>
-      <JaulaBand frente className="p3__show">
-        <h2 className="p3__t">
-          {headline ? (
+    <>
+      <h2 className="p3__t">
+        {headline ? (
+          <>
+            {headline.lead} <b>{headline.strong}</b>
+          </>
+        ) : null}
+      </h2>
+      {ready && payload ? (
+        <p className="p3__sub">
+          {live ? (
             <>
-              {headline.lead} <b>{headline.strong}</b>
+              La velada está en marcha
+              {pair ? (
+                <>
+                  : <b>{pair}</b> cierra la noche
+                </>
+              ) : null}
+              . Cada resultado cae en la página del directo en cuanto se
+              anuncia.
             </>
-          ) : null}
-        </h2>
-        {ready && payload ? (
-          <p className="p3__sub">
-            {live ? (
-              <>
-                La velada está en marcha
-                {pair ? (
-                  <>
-                    : <b>{pair}</b> cierra la noche
-                  </>
-                ) : null}
-                . Cada resultado cae en la página del directo en cuanto se
-                anuncia.
-              </>
-            ) : hasCard ? (
-              <>
-                Preliminares{city ? ` de UFC ${city}` : ""} a las{" "}
-                {HOUR.format(new Date(prelims))}
-                {Number.isNaN(main)
-                  ? ""
-                  : ` y estelar a las ${HOUR.format(new Date(main))}`}{" "}
-                (hora de España)
-                {pair ? (
-                  <>
-                    , con <b>{pair}</b>
-                  </>
-                ) : null}
-                .
-                {left
-                  ? ` Faltan ${left.days} ${left.days === 1 ? "día" : "días"} y ${left.hours} ${left.hours === 1 ? "hora" : "horas"}.`
-                  : null}
-              </>
-            ) : (
-              <>
-                Aún no hay velada anunciada. En cuanto la UFC publique la
-                cartelera, la cuenta atrás sale aquí.
-              </>
-            )}
-          </p>
-        ) : null}
-        {ready && (live || hasCard) ? (
-          <div className="p3__acts">
-            {/* Outline button: the header already carries the red way into the live
-              page (one --go per screen, DESIGN rule 3). */}
-            <Link
-              className="btn btn--line"
-              href={live ? "/en-vivo" : `/eventos/${payload?.eventId}`}
-            >
-              {live ? "Ir al directo" : "Ver la cartelera"}
-              <ArrowIcon />
-            </Link>
-          </div>
-        ) : null}
-      </JaulaBand>
-    </div>
+          ) : hasCard ? (
+            <>
+              Preliminares{city ? ` de UFC ${city}` : ""} a las{" "}
+              {HOUR.format(new Date(prelims))}
+              {Number.isNaN(main)
+                ? ""
+                : ` y estelar a las ${HOUR.format(new Date(main))}`}{" "}
+              (hora de España)
+              {pair ? (
+                <>
+                  , con <b>{pair}</b>
+                </>
+              ) : null}
+              .
+              {left
+                ? ` Faltan ${left.days} ${left.days === 1 ? "día" : "días"} y ${left.hours} ${left.hours === 1 ? "hora" : "horas"}.`
+                : null}
+            </>
+          ) : (
+            <>
+              Aún no hay velada anunciada. En cuanto la UFC publique la
+              cartelera, la cuenta atrás sale aquí.
+            </>
+          )}
+        </p>
+      ) : null}
+      {ready && (live || hasCard) ? (
+        <div className="p3__acts">
+          {/* Outline button: the header already carries the red way into the live
+            page (one --go per screen, DESIGN rule 3). */}
+          <Link
+            className="btn btn--line"
+            href={live ? "/en-vivo" : `/eventos/${payload?.eventId}`}
+          >
+            {live ? "Ir al directo" : "Ver la cartelera"}
+            <ArrowIcon />
+          </Link>
+        </div>
+      ) : null}
+    </>
   );
 }

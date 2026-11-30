@@ -2,7 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
-import { FooterShow } from "@/components/footer-show";
+import { JaulaBand } from "@/components/broadcast/jaula-band";
+import { FooterShowLazy, FooterShowSlot } from "@/components/footer-show-lazy";
 
 // Footer 3 «Volvemos el sábado» (remodelación s22, chosen by the owner 27-nov;
 // mock-up final/cabecera-pie/propuestas.html?pie=3). Always on air (dark): a
@@ -53,7 +54,13 @@ export function SiteFooter() {
 
   return (
     <footer className="p3 air">
-      <FooterShow />
+      {/* The band is drawn here, on the server, and stays; its words come with
+          the island when the footer gets near (footer-show-lazy.tsx). */}
+      <FooterShowLazy>
+        <JaulaBand frente className="p3__show">
+          <FooterShowSlot />
+        </JaulaBand>
+      </FooterShowLazy>
 
       <div className="wrap p3__end">
         <div className="p3__brand">

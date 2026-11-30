@@ -103,7 +103,10 @@
 /* A cage band far below the fold (the footer) asks for its photo only when the
    visitor gets near it (.is-far is removed by an IntersectionObserver): the footer
    is on every page and most visits never reach it. */
-.is-far .jaula__fondo::before,.is-far .jaula__luz{background-image:none}
+/* «.jaula» in the selector on purpose: «.jaula--frente .jaula__luz» (§12, below)
+   has the same specificity and comes later, so the plain «.is-far .jaula__luz»
+   lost and the footer's photo was requested on every page load (Lighthouse, 30-nov). */
+.is-far .jaula .jaula__fondo::before,.is-far .jaula .jaula__luz{background-image:none}
 /* «Volver arriba» and «Saltar al contenido» land below the sticky bar, not under it. */
 #main-content{scroll-margin-top:var(--site-header-height,65px)}
 /* a surface that is always on air (dark), whatever the theme */
