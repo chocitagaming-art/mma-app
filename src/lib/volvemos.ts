@@ -41,8 +41,6 @@ export function volvemos(target: number | null, now: number): { lead: string; st
   return { lead: `Volvemos ${when} a las`, strong: MADRID_HOUR.format(new Date(target)) };
 }
 
-/** Time left until `target`, floored at zero. */
-export function cuentaAtras(target: number, now: number): { days: number; hours: number; minutes: number } {
-  const total = Math.max(0, Math.floor((target - now) / 60_000));
-  return { days: Math.floor(total / 1440), hours: Math.floor((total % 1440) / 60), minutes: total % 60 };
-}
+// The countdown lives in cuenta-atras.ts (the header and its chip use it on every
+// page; the month and weekday names above only the footer, which loads lazily).
+export { cuentaAtras } from "@/lib/cuenta-atras";

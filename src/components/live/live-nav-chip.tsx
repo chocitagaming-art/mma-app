@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { cuentaAtras } from "@/lib/volvemos";
+import { cuentaAtras } from "@/lib/cuenta-atras";
 import { etiquetaChipDirecto, type LiveNowPayload } from "@/lib/live-event";
 
 // The state chip inside the header bar (remodelación s22, header 1 «Señal en

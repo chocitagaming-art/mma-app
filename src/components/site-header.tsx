@@ -1,18 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { ArrowIcon } from "@/components/broadcast/arrow-icon";
-import { BrandLogo } from "@/components/broadcast/brand-logo";
 import { LiveNavChip } from "@/components/live/live-nav-chip";
 import { useLiveNow } from "@/components/live/use-live-now";
 import { useTurnBlocker } from "@/components/playback/playback-turn-provider";
+import type { HeaderIcons } from "@/components/header-icons";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useNow } from "@/components/use-now";
 import { etiquetaFranja } from "@/lib/franja-velada";
-import { cuentaAtras } from "@/lib/volvemos";
+import { cuentaAtras } from "@/lib/cuenta-atras";
 
 // Header 1 «Señal en directo» (remodelación s22, chosen by the owner 27-nov;
 // mock-up final/cabecera-pie/propuestas.html?cab=1). Always on air (dark).
@@ -104,7 +103,7 @@ function Countdown({ target, now }: { target: number; now: number }) {
 // Space or a click toggle it; Escape closes it and gives the focus back to the
 // button; a click outside, the focus moving to something outside it or a
 // navigation close it.
-function FightersNavFlyout({ pathname }: { pathname: string }) {
+function FightersNavFlyout({ pathname, chevron }: { pathname: string; chevron: ReactNode }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
@@ -158,9 +157,7 @@ function FightersNavFlyout({ pathname }: { pathname: string }) {
         className={active ? "nav-a is-cur" : "nav-a"}
       >
         Luchadores
-        <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
-          <path d="M6 9l6 6 6-6" />
-        </svg>
+        {chevron}
       </button>
       <ul id="nav-luchadores" hidden={!open} className="dd__p air">
         {fightersFlyoutLinks.map((item) => (
@@ -181,7 +178,16 @@ function FightersNavFlyout({ pathname }: { pathname: string }) {
   );
 }
 
-export function SiteHeader() {
+/**
+ * `logo` and `icons`: the static SVGs (BrandLogo, ArrowIcon, the theme's
+ * half-sun-half-moon, the menu's three lines and its cross, the disclosure's
+ * chevron: header-icons.tsx), rendered by the root layout, a Server Component,
+ * and passed in as elements. They travel once in the HTML instead of in the
+ * JavaScript every page downloads, the logo's ~4 KB of outlines above all
+ * (Lighthouse, 30-nov: «0 KB of new JS in the root layout», plan goal 5).
+ */
+export function SiteHeader({ logo, icons }: { logo: ReactNode; icons: HeaderIcons }) {
+  const arrow = icons.arrow;
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [compact, setCompact] = useState(false);
@@ -369,7 +375,7 @@ export function SiteHeader() {
       ) : null}
       <span className="c1__go">
         <span className="c1__got">{live || soon ? "Ir al directo" : "Cartelera"}</span>
-        <ArrowIcon />
+        {arrow}
       </span>
     </Link>
     );
@@ -436,14 +442,12 @@ export function SiteHeader() {
             onClick={() => setOpen((value) => !value)}
             className="icon-btn c1__menu"
           >
-            <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
-              {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
-            </svg>
+            {open ? icons.close : icons.menu}
           </button>
           <nav aria-label="Navegación principal" className="hdr__nav">
             {contentLinks.map((link) =>
               link.href === "/fighters" ? (
-                <FightersNavFlyout key={link.href} pathname={pathname} />
+                <FightersNavFlyout key={link.href} pathname={pathname} chevron={icons.chevron} />
               ) : (
                 navLink(link)
               ),
@@ -452,14 +456,14 @@ export function SiteHeader() {
           {/* The logo is «Inicio». Inline SVG (s22, 28-nov): it paints with no
               network, on /offline too. */}
           <Link href="/" aria-label="MMA Status, ir a la portada" onClick={closeMenu} className="logo">
-            <BrandLogo />
+            {logo}
           </Link>
           <nav aria-label="Navegación secundaria" className="hdr__nav hdr__nav--r">
             {toolLinks.map(navLink)}
-            <ThemeToggle bare className="icon-btn" />
+            <ThemeToggle className="icon-btn" icon={icons.theme} />
           </nav>
           <LiveNavChip payload={payload} now={now} onNavigate={closeMenu} />
-          <ThemeToggle bare className="icon-btn c1__tg-s" />
+          <ThemeToggle className="icon-btn c1__tg-s" icon={icons.theme} />
           <span ref={inkRef} className="c1__ink" aria-hidden="true" />
         </div>
       </div>
@@ -474,7 +478,7 @@ export function SiteHeader() {
               className="m1__a"
             >
               <span>Luchadores</span>
-              <ArrowIcon />
+              {arrow}
             </Link>
             <Link href="/salon-de-la-fama" onClick={closeMenu} className="m1__sub">
               Salón de la Fama
@@ -489,7 +493,7 @@ export function SiteHeader() {
                 className="m1__a"
               >
                 <span>{link.label}</span>
-                <ArrowIcon />
+                {arrow}
               </Link>
             </li>
           ))}

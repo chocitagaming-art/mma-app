@@ -1,8 +1,10 @@
-import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import { Saira, Saira_Condensed, Archivo, IBM_Plex_Mono } from "next/font/google";
 import { headers } from "next/headers";
 
+import { AnalyticsLazy } from "@/components/analytics-lazy";
+import { BrandLogo } from "@/components/broadcast/brand-logo";
+import { headerIcons } from "@/components/header-icons";
 import { PlaybackTurnProvider } from "@/components/playback/playback-turn-provider";
 import { ServiceWorkerRegistrar } from "@/components/pwa/service-worker-registrar";
 import { SiteFooter } from "@/components/site-footer";
@@ -96,7 +98,9 @@ export default async function RootLayout({
           El script y su endpoint son del propio dominio (/_vercel/insights/*), así
           que connect-src 'self' basta y la CSP no se toca.
         */}
-        <Analytics />
+        {/* Mounted after hydration (analytics-lazy.tsx): its code is no longer
+            one of the chunks every page downloads before it can hydrate. */}
+        <AnalyticsLazy />
         <ThemeProvider
           nonce={nonce}
           attribute="class"
@@ -127,7 +131,9 @@ export default async function RootLayout({
           */}
           <PlaybackTurnProvider>
             <div className="relative flex min-h-screen flex-col">
-              <SiteHeader />
+              {/* The static SVGs are rendered here, on the server, and handed to
+                  the client header: they stay out of the root layout's JS. */}
+              <SiteHeader logo={<BrandLogo />} icons={headerIcons()} />
               <main id="main-content" tabIndex={-1} className="flex-1">
                 {children}
               </main>
