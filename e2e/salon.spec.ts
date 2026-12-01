@@ -681,8 +681,19 @@ test.describe("Salón de la Fama · el ala llega pintada del servidor (d-10)", (
     const html = await respuesta.text();
     expect(html.match(/<h1[\s>]/g) ?? [], "h1 en el HTML").toHaveLength(1);
     expect(html.match(/ lh hof"/g) ?? [], "cabeceras del homenaje en el HTML").toHaveLength(1);
-    // El esqueleto, si viaja en el HTML, es el del Salón y no el de la portada.
-    expect(html).not.toContain('class="pcarga"');
+    // El esqueleto propio del Salón viaja en el HTML (loading.tsx de d-10).
+    //
+    // 🪤 NO se puede exigir «sin pcarga» (megatest D1, 1-dic): Next 16 manda
+    // el respaldo del loading.tsx RAÍZ (el de la portada) como primer límite de
+    // <main> en TODAS las rutas dinámicas, aunque tengan loading propio; el
+    // propio va dentro, en el primer <div hidden id="S:…">, y React los cambia
+    // en cuanto llega. Visto en el HTML de /salon-de-la-fama y de /fights/3821
+    // (que tiene su loading.tsx desde hace semanas). Quitarlo es otra tarea:
+    // toca el loading.tsx raíz y a todas las rutas, no al Salón.
+    expect(html, "el esqueleto del Salón en el HTML").toContain('class="hof-load carga"');
+    expect(html.indexOf('class="hof-load carga"'), "el esqueleto del Salón, antes que el muro").toBeLessThan(
+      html.indexOf('role="tablist"'),
+    );
     const pionera = html.match(/<button[^>]*role="tab"[^>]*>Ala Pionera\b/)?.[0] ?? "";
     expect(pionera, "la pestaña Pionera en el HTML").not.toBe("");
     expect(pionera).toContain('aria-selected="true"');
