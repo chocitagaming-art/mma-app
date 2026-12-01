@@ -1,0 +1,198 @@
+/* /en-vivo · the header (B8, tanda 6b). Route CSS: imported from page.tsx, loading.tsx
+   and error.tsx, never from globals.css (amendment 3 of plan-t6b).
+
+   🪤 Every rule hangs from the page root, .dir: Next keeps a route's CSS
+   loaded after a client navigation, and .ev, .more, .lb, .st… already mean
+   something on other pages. Keyframes are global: name them dir-*.
+   Tokens: only those of retransmision.css (contrast-retransmision.test).
+   Motion: transform/opacity only, still under prefers-reduced-motion, and
+   never on [data-turn], [data-live-slot], .tvw or .screen.
+   Guarded by src/lib/directo-css.test.ts.
+
+   From final/v2/directo.html (.ev, .st, .rounds/.rd, .espn, .fresh), drawn by
+   src/components/live/live-head.tsx and auto-refresh.tsx, with:
+   - D4: no pay platform in .ev__meta, so the mock-up's .opt2 is gone.
+   - The freshness bar (`drain`) runs only with .run, which AutoRefresh puts on
+     once mounted (amendment 11); it restarts on every pass because the bar is
+     keyed by the next pass. With the connection down it goes grey.
+   - The live dot is the global .dot.is-live (retransmision.css §18).
+   - The grid areas «ev» and «head» belong to the page's grid (directo-pagina.css, B12). */
+
+@layer components {
+  /* ---------- the event: name, day, slots, venue | resolved, favourite, plate ---------- */
+  .dir .ev {
+    grid-area: ev;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 10px 32px;
+    padding-bottom: var(--s4);
+    border-bottom: 1px solid var(--air-rule);
+  }
+  .dir .ev__h {
+    margin: 0;
+    font: 800 clamp(1.5rem, 2.5vw, 2.25rem)/.95 var(--f-display);
+    font-stretch: 66%;
+    text-transform: uppercase;
+    letter-spacing: -.005em;
+    text-wrap: balance;
+  }
+  .dir .ev__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: .9rem;
+    color: var(--ink-2);
+  }
+  .dir .ev__meta li { display: inline-flex; align-items: center; gap: .45em; }
+  .dir .ev__meta .ico { color: var(--ink-3); }
+  .dir .ev__meta b { color: var(--ink); font-weight: 600; }
+  .dir .ev__side {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px 20px;
+  }
+  .dir .ev__cnt {
+    margin: 0;
+    display: flex;
+    align-items: baseline;
+    gap: .45em;
+    font: 600 .82rem/1.2 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .dir .ev__cnt b {
+    font: 800 var(--n-m)/1 var(--f-display);
+    font-stretch: 125%;
+    letter-spacing: 0;
+    color: var(--ink);
+  }
+  .dir .ev__cnt .ico { color: var(--acc); stroke-width: 3; align-self: center; }
+  .dir .plate--onair { color: var(--ink); }
+  .dir .plate--onair .dot { background: var(--ink); }
+
+  /* ---------- the state line: plates + what is going on | rounds + ESPN + freshness ---------- */
+  .dir .st {
+    grid-area: head;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "l r" "f r";
+    align-items: center;
+    gap: 10px var(--s6);
+  }
+  .dir .st__l {
+    grid-area: l;
+    align-self: end;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    min-width: 0;
+  }
+  .dir .st__pl { display: flex; gap: 6px; flex-wrap: wrap; }
+  .dir .st__pl .plate { font-size: .82rem; }
+  .dir .st__t { margin: 0; font: 500 .98rem/1.3 var(--f-text); color: var(--ink-2); }
+  .dir .st__t b { color: var(--ink); font-weight: 700; }
+  .dir .st__r { grid-area: r; display: flex; align-items: center; gap: var(--s5); }
+
+  /* the rounds, as parallelograms: done in grey, the live one in ink, the ones not fought struck through */
+  .dir .rounds { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .dir .rd {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    min-width: 48px;
+    height: 34px;
+    padding: 0 10px;
+    font: 800 .9rem/1 var(--f-display);
+    font-stretch: 118%;
+    color: var(--ink-3);
+  }
+  .dir .rd::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    transform: skewX(-12deg);
+    box-shadow: inset 0 0 0 1.5px var(--rule);
+  }
+  .dir .rd--done { color: var(--ink-2); }
+  .dir .rd--done::before { background: var(--plate-2); box-shadow: none; }
+  .dir .rd--live { color: var(--bg); }
+  .dir .rd--live::before { background: var(--ink); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--ink); }
+  .dir .rd--off { text-decoration: line-through; text-decoration-thickness: 2px; }
+
+  /* ESPN's clock or state */
+  .dir .espn { text-align: right; }
+  .dir .espn .lbl { margin: 0 0 4px; }
+  .dir .espn .num { display: block; }
+  .dir .espn small { display: block; margin-top: 4px; font-size: .75rem; color: var(--ink-3); }
+
+  /* ---------- freshness: a bar that drains over the period, no figures ---------- */
+  .dir .fresh {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font: 500 .82rem/1.3 var(--f-text);
+    color: var(--ink-2);
+  }
+  .dir .fresh__bar {
+    position: relative;
+    width: 28px;
+    height: 6px;
+    flex: none;
+    background: var(--rule);
+    overflow: hidden;
+  }
+  .dir .fresh__bar .fg {
+    position: absolute;
+    inset: 0;
+    background: var(--ink);
+    transform-origin: left;
+  }
+  .dir .fresh.run .fg { animation: dir-drain var(--per, 20s) linear both; }
+  .dir .fresh[data-failing] .fg { background: var(--ink-3); }
+  .dir .st__fresh { grid-area: f; align-self: start; }
+  .dir .fr-s { display: none; }
+
+  @keyframes dir-drain {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+  }
+
+  /* ---------- the phone and the tablet (≤ 900): h1 alone, then three rows l / r / f ---------- */
+  @media (max-width: 900px) {
+    .dir .ev { padding-bottom: var(--s3); gap: 6px 16px; }
+    .dir .ev__h { font-size: 1.35rem; }
+    .dir .ev__meta { display: none; }
+    .dir .ev__side { display: none; }
+    .dir .st { grid-template-columns: minmax(0, 1fr); grid-template-areas: "l" "r" "f"; gap: 8px; }
+    .dir .st__t { font-size: .84rem; }
+    .dir .st__t .opt { display: none; }
+    .dir .st__r { width: 100%; justify-content: space-between; gap: var(--s3); }
+    .dir .rd { min-width: 40px; height: 30px; font-size: .82rem; }
+    .dir .st__fresh { justify-content: flex-start; font-size: .75rem; gap: 6px; }
+    .dir .st__fresh .fresh__bar { width: 22px; }
+    .dir .espn small { display: none; }
+    .dir .espn .lbl { margin-bottom: 2px; }
+    .dir .fr-l { display: none; }
+    .dir .fr-s { display: inline; }
+  }
+
+  /* reduced motion: the bar and the live dots stay still */
+  @media (prefers-reduced-motion: reduce) {
+    .dir .fresh .fg,
+    .dir .ev .dot,
+    .dir .st .dot { animation: none; }
+  }
+}
