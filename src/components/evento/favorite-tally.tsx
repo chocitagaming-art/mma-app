@@ -6,7 +6,17 @@ import type { BoutSection } from "@/lib/event-sections";
 // many fights the bookmakers' favourite won, fight by fight in card order, and
 // by section. It is the market, never the model (rotulo-casas): when the model
 // keeps its prediction before each event, its hits will go in a box of its own.
-export function FavoriteTallyBox({ tally, sections }: { tally: FavoriteTally; sections: BoutSection[] }) {
+// `note`: a closing line under the split, only the home's (portada-res, v2
+// §3); /eventos/[id] does not pass it.
+export function FavoriteTallyBox({
+  tally,
+  sections,
+  note,
+}: {
+  tally: FavoriteTally;
+  sections: BoutSection[];
+  note?: string;
+}) {
   const extra = [
     tally.even > 0 ? `${tally.even === 1 ? "Una igualada" : `${tally.even} igualadas`}` : null,
     tally.noOdds > 0 ? `${tally.noOdds === 1 ? "una sin cuota" : `${tally.noOdds} sin cuota`}` : null,
@@ -88,6 +98,7 @@ export function FavoriteTallyBox({ tally, sections }: { tally: FavoriteTally; se
           ))}
         </dl>
       ) : null}
+      {note ? <p className="acierto__nota">{note}</p> : null}
     </aside>
   );
 }

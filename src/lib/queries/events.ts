@@ -2,6 +2,7 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 
 import { sql } from "@/lib/db";
+import { groupBoutsBySegment } from "@/lib/event-sections";
 import { enListaDeEventosSql, eventoPrincipalSql, type EventTier } from "@/lib/event-tier";
 import { containsPattern, startsWithPattern } from "@/lib/sql-like";
 import type {
@@ -984,7 +985,10 @@ async function getLastEventResultsUncached(): Promise<LastEventResults | null> {
     return null;
   }
 
-  const bouts = await fetchEventBouts(event.id);
+  const [bouts, modelForecastKept] = await Promise.all([
+    fetchEventBouts(event.id),
+    hasModelForecast(event.id),
+  ]);
   // "Main card": si el evento tiene segmentos nos quedamos con 'main'; en
   // eventos históricos sin card_segment la cartelera completa ya viene en el
   // orden correcto (estelar primero), así que vale tal cual.
@@ -999,7 +1003,34 @@ async function getLastEventResultsUncached(): Promise<LastEventResults | null> {
     eventDate: event.event_date,
     location: event.location,
     bouts: mainCard.slice(0, 5),
+    // portada-res: the whole card from the same rows (cancelled bouts are
+    // already out), so the home's box counts what /eventos/[id] counts.
+    sections: groupBoutsBySegment(bouts),
+    modelForecastKept,
   };
+}
+
+// A6 review: is the MODEL's forecast for this event frozen in fight_forecasts
+// (p-1, migration 035)? While it is not, the home's box may promise «cuando
+// guardemos la predicción del modelo…»; once it is (the 1105 is frozen on
+// Friday 4-dec), that line would lie. Until migration 035 is applied the table
+// does not exist and the query throws: that means «not kept», never a broken
+// home section.
+async function hasModelForecast(eventId: number): Promise<boolean> {
+  try {
+    const rows = await sql<{ kept: boolean }>(
+      `SELECT EXISTS (
+         SELECT 1
+         FROM fight_forecasts ff
+         JOIN fights f ON f.id = ff.fight_id
+         WHERE f.event_id = $1 AND ff.source = 'model'
+       ) AS kept`,
+      [eventId],
+    );
+    return rows[0]?.kept === true;
+  } catch {
+    return false;
+  }
 }
 
 // Cacheadas con unstable_cache: la home es dinámica (nonce de la CSP) pero reutiliza

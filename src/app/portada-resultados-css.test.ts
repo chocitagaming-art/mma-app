@@ -1,0 +1,47 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+// portada-res (decision 9 of 1-dic-2026): the main event winner's photo only
+// from 901 px; on a phone and a tablet the figure is display:none, so the lazy
+// <img> is never downloaded and the phone's page keeps its layout. The real
+// geometry and the network are e2e/portada-cartelera.spec.ts («portada-res»).
+
+const css = readFileSync(fileURLToPath(new URL("./portada-resultados.css", import.meta.url)), "utf8");
+const page = readFileSync(fileURLToPath(new URL("./page.tsx", import.meta.url)), "utf8");
+
+/** The text of the `@media (min-width: 901px) {…}` block (balanced braces). */
+function desktopBlock(): string {
+  const start = css.indexOf("@media (min-width: 901px) {");
+  if (start < 0) return "";
+  let depth = 0;
+  for (let i = css.indexOf("{", start); i < css.length; i++) {
+    if (css[i] === "{") depth++;
+    if (css[i] === "}" && --depth === 0) return css.slice(start, i + 1);
+  }
+  return "";
+}
+
+describe("portada-resultados.css", () => {
+  it("the figure is hidden by default and shown only inside the ≥ 901 px block", () => {
+    const desktop = desktopBlock();
+    expect(desktop).not.toBe("");
+    const outside = css.replace(desktop, "");
+    expect(outside).toMatch(/\.hres \.rh__win \{\s*display: none;\s*\}/);
+    expect(outside).not.toMatch(/\.rh__win \{[^}]*display: (grid|block|flex)/);
+    expect(desktop).toMatch(/\.hres \.rh__win \{[^}]*display: grid;/);
+    expect(desktop).toContain("grid-template-columns: minmax(0, 1fr) 250px 340px");
+  });
+
+  it("everything is scoped to the home's section (.hres): nothing leaks to /eventos/[id]", () => {
+    const selectors = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}@]+)\{/g)]
+      .map((m) => m[1].trim())
+      .filter((s) => s && !/^(from|to|@|\d)/.test(s) && !s.startsWith("media") && !s.startsWith("layer") && !s.startsWith("keyframes"));
+    expect(selectors.length).toBeGreaterThan(10);
+    for (const sel of selectors) for (const part of sel.split(",")) expect(part.trim(), sel).toMatch(/^\.hres /);
+  });
+
+  it("the home imports it (page.tsx), not retransmision.css", () => {
+    expect(page).toContain('import "./portada-resultados.css";');
+  });
+});

@@ -99,6 +99,8 @@ function responder(query: string): Record<string, unknown>[] {
   // pintan nada aquí: lo que se juzga es QUÉ evento se elige, no qué se enseña
   // de él. Vacías, y el mapeo las deja en `mainEvent: null` / `bouts: []`.
   if (query.includes("FROM fights fi")) return [];
+  // Whether the model's forecast is kept (fight_forecasts): not judged here.
+  if (query.includes("fight_forecasts")) return [];
   if (!query.includes("FROM events e")) {
     throw new Error(`Consulta inesperada al elegir el próximo evento:\n${query}`);
   }
@@ -167,5 +169,119 @@ describe("¿cuál es EL próximo evento? · 1065 (sábado) y no 1094 (Road To UF
 
     expect(proximos.map((e) => e.tier)).toEqual(["fight_night"]);
     expect(consultaDeLaCartelera()).toContain("e.tier,");
+  });
+});
+
+// portada-res (1-dic-2026): the home's «Favorito de las casas» box counts the
+// WHOLE card, like /eventos/[id], while its board still shows the main card's 5
+// (the results ticker and the fighter page read `bouts` too). Same mock
+// technique: the database answers by the text of the query.
+describe("getLastEventResults: `sections` is the whole card, `bouts` still the main card's 5", () => {
+  /** A fights row as fetchEventBouts selects it (only what the mapping reads). */
+  function fila(id: number, segment: string, order: number): Record<string, unknown> {
+    return {
+      fight_id: id,
+      weight_class: "Lightweight",
+      method: "Decision - Unanimous",
+      end_round: 3,
+      end_time: "5:00",
+      scheduled_rounds: order === 1 ? 5 : 3,
+      winner_id: id * 10 + 1,
+      bout_order: order,
+      card_segment: segment,
+      status: null,
+      is_title_fight: false,
+      odds_red: "1.50",
+      odds_blue: "2.60",
+      red_fighter_name: `Rojo ${id}`,
+      blue_fighter_name: `Azul ${id}`,
+      red_id: id * 10 + 1,
+      red_name: `Rojo ${id}`,
+      blue_id: id * 10 + 2,
+      blue_name: `Azul ${id}`,
+      red_rank: null,
+      blue_rank: null,
+    };
+  }
+
+  // UFC 1095's shape: six main-card fights (one more than the board shows) and
+  // seven prelims. Cancelled bouts never come back: the SQL filters them.
+  const CARTELERA = [
+    ...[1, 2, 3, 4, 5, 6].map((o) => fila(200 + o, "main", o)),
+    ...[7, 8, 9, 10, 11, 12, 13].map((o) => fila(200 + o, "prelims", o)),
+  ];
+
+  beforeEach(() => {
+    sqlMock.mockReset();
+    sqlMock.mockImplementation((query: string) =>
+      Promise.resolve(
+        (query.includes("FROM fights fi") ? CARTELERA : [{ ...FIGHT_NIGHT, event_date: "2026-08-29" }]) as never,
+      ),
+    );
+  });
+
+  it("sections carries every non-cancelled bout, by section, and bouts stays ≤ 5 main-card fights", async () => {
+    const ultimo = await getLastEventResults();
+    expect(ultimo?.sections.map((s) => [s.key, s.label, s.bouts.length])).toEqual([
+      ["main", "Cartelera estelar", 6],
+      ["prelims", "Preliminares", 7],
+    ]);
+    expect(ultimo?.sections.reduce((n, s) => n + s.bouts.length, 0)).toBe(CARTELERA.length);
+    expect(ultimo?.bouts.map((b) => b.fightId)).toEqual([201, 202, 203, 204, 205]);
+    expect(ultimo?.bouts.every((b) => b.cardSegment === "main")).toBe(true);
+    // ONE query for the card: sections and bouts come from the same rows,
+    // and that query leaves the cancelled bouts out.
+    const deLaCartelera = sqlMock.mock.calls.map(([q]) => q).filter((q) => q.includes("FROM fights fi"));
+    expect(deLaCartelera).toHaveLength(1);
+    expect(deLaCartelera[0]).toContain("fi.status IS DISTINCT FROM 'cancelled'");
+  });
+});
+
+// A6 review (1-dic-2026): the home's box note («Cuando guardemos la predicción
+// del modelo…») is only true while no model forecast is kept for that event.
+// p-1 (migration 035, fight_forecasts) freezes the 1105 on Friday 4-dec, so on
+// Saturday night the last event HAS one. getLastEventResults says so; until the
+// table exists the query fails and the answer is «not kept» (the note stays).
+describe("getLastEventResults: modelForecastKept reads fight_forecasts, and survives the table not existing yet", () => {
+  function responderCon(forecasts: () => Record<string, unknown>[]) {
+    sqlMock.mockReset();
+    sqlMock.mockImplementation((query: string) => {
+      if (query.includes("fight_forecasts")) {
+        try {
+          return Promise.resolve(forecasts() as never);
+        } catch (error) {
+          return Promise.reject(error);
+        }
+      }
+      if (query.includes("FROM fights fi")) return Promise.resolve([] as never);
+      return Promise.resolve([FIGHT_NIGHT] as never);
+    });
+  }
+
+  const consultaDePronosticos = () =>
+    sqlMock.mock.calls.find(([q]) => q.includes("fight_forecasts"));
+
+  it("with a model row for the event → true, asked for THAT event and the model source", async () => {
+    responderCon(() => [{ kept: true }]);
+    const ultimo = await getLastEventResults();
+    expect(ultimo?.modelForecastKept).toBe(true);
+    const [query, values] = consultaDePronosticos() ?? [];
+    expect(query).toContain("source = 'model'");
+    expect(query).toContain("event_id = $1");
+    expect(values).toEqual([1065]);
+  });
+
+  it("without rows → false", async () => {
+    responderCon(() => [{ kept: false }]);
+    expect((await getLastEventResults())?.modelForecastKept).toBe(false);
+  });
+
+  it("🪤 table not created yet (migration 035 unapplied) → false, and the section still loads", async () => {
+    responderCon(() => {
+      throw new Error('relation "fight_forecasts" does not exist');
+    });
+    const ultimo = await getLastEventResults();
+    expect(ultimo?.id).toBe(1065);
+    expect(ultimo?.modelForecastKept).toBe(false);
   });
 });

@@ -249,6 +249,19 @@ describe("/eventos/[id] on the night of the event", () => {
     expect(html).toContain('class="acierto"');
     expect(html).toContain('class="res-foot"');
   });
+
+  it("the event page's bookmakers' box goes without the home's note about the model (portada-res)", async () => {
+    // FavoriteTallyBox's `note` is the home's only (last-event-section): here
+    // the box and the card carry the same count, and no promise about the model.
+    setEvent(AMERICA);
+    data.live = new Map([
+      [1, { fightId: 1, state: "post", statusName: "STATUS_FINAL", statusDetail: null, period: 3, displayClock: "5:00", updatedAt: null, byFighter: {} }],
+    ]);
+    const html = await renderAt("2026-12-06T05:30:00Z");
+    expect(html).toContain('class="acierto"');
+    expect(html).not.toContain("acierto__nota");
+    expect(texto(html)).not.toContain("Cuando guardemos la predicción del modelo");
+  });
 });
 
 describe("/eventos/[id] before the event: the header's buttons", () => {

@@ -1,3 +1,4 @@
+import type { BoutSection } from "@/lib/event-sections";
 import type { EventTier } from "@/lib/event-tier";
 
 export type Fighter = {
@@ -601,6 +602,15 @@ export type LastEventResults = {
   eventDate: string | null;
   location: string | null;
   bouts: EventBout[];
+  // portada-res: the WHOLE card (every non-cancelled bout), by section, as
+  // /eventos/[id] groups it. The home's «Favorito de las casas» box and the
+  // «· N peleas» of its meta count from here; `bouts` stays the main card's 5
+  // (the board, the results ticker and the fighter page read it).
+  sections: BoutSection[];
+  // A6 review: the model's forecast for this event is frozen (fight_forecasts,
+  // p-1). Then the home's box drops its «cuando guardemos la predicción del
+  // modelo…» note: it would promise something already done.
+  modelForecastKept: boolean;
 };
 
 // Resultado de la ÚLTIMA pelea completada de un luchador (fila "Última pelea"

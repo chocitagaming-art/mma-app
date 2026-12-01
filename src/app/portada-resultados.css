@@ -1,0 +1,143 @@
+/* «Resultados» of the home (portada-res, decision 9 of 1-dic-2026; final/v2/portada.html §3).
+   The section's base rules (.hres .res-top, .acierto, the board) live in retransmision.css §d-2;
+   this file only adds what portada-res brought, in its own file because retransmision.css is the
+   T6b's:
+     · the box's whole-card pieces the home did not have: the split by section and the note;
+     · from 901 px, the main event winner full-body between the headline and the box (the event
+       page's .rh__win, evento.css 1a, scoped here to .hres: route CSS stays loaded after a client
+       navigation, so nothing here may leak to /eventos/[id]).
+   Up to 900 px the figure is display:none and the layout is the one-column one of retransmision.css:
+   the phone keeps its page (only the box grows), and the photo, lazy, is never downloaded.
+   Selectors carry .res-top.res-top--win (3 classes) so they win over retransmision.css's
+   .hres .res-top media rules whatever the order the two files load in.
+   Motion: only transform, and with reduced motion, none. */
+
+@layer components {
+  /* ---------- the box: split by section and the model's note ---------- */
+  .hres .acierto__split {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    margin: var(--s4) 0 0;
+    padding-top: var(--s3);
+    border-top: 1px solid var(--rule);
+  }
+  .hres .acierto__split div + div {
+    padding-left: var(--s3);
+    border-left: 1px solid var(--rule);
+  }
+  .hres .acierto__split dd {
+    margin: 4px 0 0;
+    font: 800 1.1rem/1 var(--f-display);
+    font-stretch: 110%;
+    color: var(--ink);
+  }
+  /* Three sections: «Preliminares iniciales» does not fit a third of the box, so one row each. */
+  .hres .acierto__split--rows {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    gap: var(--s2);
+  }
+  .hres .acierto__split--rows div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px var(--s3);
+  }
+  .hres .acierto__split--rows div + div {
+    padding: var(--s2) 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .hres .acierto__split--rows dd {
+    margin: 0;
+  }
+  .hres .acierto__nota {
+    margin: var(--s4) 0 0;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: var(--ink-3);
+  }
+
+  /* ---------- the main event winner, only from 901 px ---------- */
+  .hres .rh__win {
+    display: none;
+  }
+  @media (min-width: 901px) {
+    .hres .res-top.res-top--win {
+      grid-template-columns: minmax(0, 1fr) 250px 340px;
+      gap: var(--s5);
+      align-items: center;
+    }
+    .hres .res-top.res-top--win.res-top--solo {
+      grid-template-columns: minmax(0, 1fr) 250px;
+    }
+    .hres .res-top.res-top--win .titular {
+      position: relative;
+      z-index: 2;
+      max-width: 22ch;
+    }
+    .hres .res-top.res-top--win .acierto {
+      position: relative;
+      z-index: 2;
+    }
+    /* The photo fills the row's height (as tall as the box, at least 360 px) and the
+       caption goes under it, inside the column: nothing spills over the headline,
+       the box or the rótulo above. */
+    .hres .rh__win {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) auto;
+      gap: var(--s2);
+      align-self: stretch;
+      min-height: 360px;
+      margin: 0;
+    }
+    .hres .rh__win .rh__ph {
+      height: 100%;
+      min-height: 0;
+      -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent);
+      mask-image: linear-gradient(to bottom, #000 78%, transparent);
+      animation: hres-rise 700ms var(--ease-out) both;
+    }
+    .hres .rh__win figcaption {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35em 0.6em;
+      text-align: center;
+      font: 500 0.82rem/1.15 var(--f-text);
+      color: var(--ink-2);
+    }
+    .hres .rh__win figcaption b {
+      font: 800 1.05rem/1 var(--f-display);
+      font-stretch: 85%;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+  }
+  @media (min-width: 901px) and (max-width: 1180px) {
+    .hres .res-top.res-top--win {
+      grid-template-columns: minmax(0, 1fr) 200px 300px;
+    }
+    .hres .res-top.res-top--win.res-top--solo {
+      grid-template-columns: minmax(0, 1fr) 200px;
+    }
+  }
+  @keyframes hres-rise {
+    from {
+      transform: translateY(24px);
+    }
+    to {
+      transform: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hres .rh__win .rh__ph {
+      animation: none;
+    }
+  }
+}
