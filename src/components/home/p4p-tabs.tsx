@@ -1,34 +1,42 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 import { nextTabIndex } from "@/lib/tabs-keyboard";
-import { cn } from "@/lib/utils";
 
 export type P4PTabPanel = {
   /** Sufijo de los ids: `p4p-tab-<key>` / `p4p-panel-<key>`. */
   key: string;
   label: string;
-  /** La rejilla, ya pintada en SERVIDOR: aquí solo se enseña o se esconde. */
+  /** This tab's headline, written from its data on the SERVER (null: none). */
+  headline: ReactNode;
+  /** The rows, already rendered on the SERVER: here they are only shown or hidden. */
   content: ReactNode;
 };
 
-// Pestañas «Masculino» / «Femenino» del bloque libra por libra de la portada.
+// «Masculino» / «Femenino» tabs of the home's pound for pound (final/v2/
+// portada.html §7). Both lists arrive rendered from the server as `content`
+// (Next's interleaving pattern: node_modules/next/dist/docs/01-app/
+// 01-getting-started/05-server-and-client-components.md), so this island only
+// keeps which tab is active, and swaps the headline above them.
 //
-// Las dos rejillas llegan hechas del servidor como `content` (el patrón de
-// «interleaving» de Next: node_modules/next/dist/docs/01-app/01-getting-started/
-// 05-server-and-client-components.md), así que esta isla solo guarda qué
-// pestaña está activa. El panel inactivo lleva `hidden`, que Tailwind v4 fuerza
-// con `display: none !important` aunque el panel tenga una clase `grid`.
+// 🪤 Local state, no `?p4p=` in the URL: `useSearchParams` would force a
+// <Suspense> around the home and lose its static render.
 //
-// 🪤 El estado es local, sin `?p4p=` en la URL: `useSearchParams` obligaría a
-// envolver la portada en <Suspense> para no perder el render estático.
-//
-// Estilo de píldora copiado de hall-of-fame-tabs.tsx, con sus mismos colores
-// (ya medidos en contrast.test.ts: --primary-foreground sobre --primary).
-// Teclado: patrón WAI-ARIA «tabs with automatic activation», en
+// The ink under the active tab slides with `transform` only (DESIGN §13): the
+// tabs are equal columns, so it is 1/n wide and moves by whole widths, with no
+// measuring. Keys: WAI-ARIA «tabs with automatic activation», in
 // src/lib/tabs-keyboard.ts.
-export function P4PTabs({ label, panels }: { label: string; panels: P4PTabPanel[] }) {
+export function P4PTabs({
+  label,
+  panels,
+  lede,
+}: {
+  label: string;
+  panels: P4PTabPanel[];
+  /** Static text under the headline (where the lists come from). */
+  lede?: ReactNode;
+}) {
   const [active, setActive] = useState(0);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -42,9 +50,13 @@ export function P4PTabs({ label, panels }: { label: string; panels: P4PTabPanel[
     tabRefs.current[next]?.focus();
   }
 
+  const inkStyle = { "--p4p-i": active, "--p4p-n": panels.length } as CSSProperties;
+
   return (
-    <div className="space-y-7">
-      <div role="tablist" aria-label={label} className="flex flex-wrap gap-2">
+    <>
+      <P4PHeadline headline={panels[active]?.headline} lede={lede} />
+      <div role="tablist" aria-label={label} className="p4tabs" style={inkStyle}>
+        <span className="p4tabs__ink" aria-hidden="true" />
         {panels.map((panel, index) => {
           const selected = index === active;
           return (
@@ -58,20 +70,11 @@ export function P4PTabs({ label, panels }: { label: string; panels: P4PTabPanel[
               role="tab"
               aria-selected={selected}
               aria-controls={`p4p-panel-${panel.key}`}
-              // Tabulador itinerante: solo la pestaña activa entra en el orden
-              // del Tab; entre pestañas se va con las flechas.
+              // Roving tabindex: only the active tab is in the Tab order; the
+              // arrows move between tabs.
               tabIndex={selected ? 0 : -1}
               onClick={() => setActive(index)}
               onKeyDown={onKeyDown}
-              // 🪤 Foco con outline SEPARADO (offset), no con ring pegado: --ring
-              // es el mismo rojo que --primary, y sobre la píldora activa un
-              // anillo pegado no se vería.
-              className={cn(
-                "rounded-full border px-4 py-2 font-display text-sm font-semibold uppercase tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                selected
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground",
-              )}
             >
               {panel.label}
             </button>
@@ -90,6 +93,19 @@ export function P4PTabs({ label, panels }: { label: string; panels: P4PTabPanel[
           {panel.content}
         </div>
       ))}
-    </div>
+    </>
+  );
+}
+
+/** The headline of the tab on screen; polite, so a switch is read out. */
+export function P4PHeadline({ headline, lede }: { headline: ReactNode; lede?: ReactNode }) {
+  if (!headline && !lede) {
+    return null;
+  }
+  return (
+    <p className="titular titular--b" data-titular-p4p="" aria-live="polite">
+      {headline}
+      {lede ? <small>{lede}</small> : null}
+    </p>
   );
 }

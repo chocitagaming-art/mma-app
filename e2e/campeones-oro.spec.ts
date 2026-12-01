@@ -493,10 +493,11 @@ test("la etiqueta «Campeón» cumple el contraste AA, en /fighters y en la port
     medidas.push({ donde: "/fighters", ...m });
   }
 
-  // La portada: las dos pestañas (la oculta también tiene sus colores).
+  // La portada: las dos pestañas (la oculta también tiene sus colores). Desde
+  // d-3 (1-dic-2026) son filas con la placa dorada del sistema, no tarjetas.
   await page.goto("/");
   await esperarHidratacion(page);
-  for (const m of await medirEtiquetas(page, "[data-fighter-card] [data-champion-badge]")) {
+  for (const m of await medirEtiquetas(page, "[data-p4p-row] [data-champion-badge]")) {
     medidas.push({ donde: "portada", ...m });
   }
 
