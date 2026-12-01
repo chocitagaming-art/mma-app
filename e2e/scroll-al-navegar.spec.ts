@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 
 import { fakeYouTubeEmbeds } from "./helpers";
 
@@ -33,6 +33,11 @@ const MIN_DEPTH = 1200;
 // time: off-screen sections can skip layout (content-visibility, lazy bands),
 // and their links measure 0×0 until they come near the viewport.
 async function deepFighterLink(page: Page) {
+  // r-13: on production `load` can fire while loading.tsx is still on screen
+  // (/clasificacion: 0 links, 2.174 px): the walk then ended at a random depth.
+  // Wait for the real page: no skeleton (they say aria-busy) and fighter links.
+  await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+  await expect(page.locator('main a[href^="/fighters/"]').first()).toBeAttached();
   const index = await page.evaluate(async (minDepth) => {
     const find = () =>
       [...document.querySelectorAll<HTMLAnchorElement>('main a[href^="/fighters/"]')].findIndex((a) => {
@@ -48,7 +53,48 @@ async function deepFighterLink(page: Page) {
     return find();
   }, MIN_DEPTH);
   expect(index, `no fighter link at least ${MIN_DEPTH}px down the page`).toBeGreaterThanOrEqual(0);
-  return page.locator('main a[href^="/fighters/"]').nth(index);
+  const link = page.locator('main a[href^="/fighters/"]').nth(index);
+  await settleAndCenter(link);
+  return link;
+}
+
+// r-13: centred, never under the sticky header (65 px) + jump bar (118 px).
+// scrollIntoViewIfNeeded could leave it at the top edge, under them; then
+// Playwright's click scrolled AGAIN to reach it (1247 -> 486) and the test
+// compared the return against a place the click never happened at.
+// The cards also rise in (rise-in, 0.7 s + up to 400 ms of delay) and on
+// production that starts AFTER `load`. A link still moving is «not stable» for
+// Playwright, and every retry of its click scrolls the page itself
+// (scrollIntoView block end / center / start): the click then happens at
+// another height. So: centre it and let the finite animations end.
+async function settleAndCenter(target: Locator) {
+  await target.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await target.page().evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((an) => Number.isFinite(an.effect?.getComputedTiming().endTime ?? Infinity))
+        .map((an) => an.finished.catch(() => undefined)),
+    ),
+  );
+}
+
+// The scroll at the very moment of the click (capture-phase pointerdown): that
+// is the place the browser saves for this entry and must give back. Measuring
+// it here, not before link.click(), keeps any scroll Playwright's actionability
+// does out of the comparison.
+async function armClickProbe(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __clickY?: number };
+    delete w.__clickY;
+    addEventListener("pointerdown", () => { w.__clickY ??= scrollY; }, { capture: true, once: true });
+  });
+}
+
+async function clickY(page: Page): Promise<number> {
+  const y = await page.evaluate(() => (window as unknown as { __clickY?: number }).__clickY);
+  expect(y, "the click probe did not fire").toBeDefined();
+  return y as number;
 }
 
 test.beforeEach(async ({ page }) => {
@@ -62,14 +108,14 @@ for (const origin of ORIGINS) {
     await page.goto(origin, { waitUntil: "load" });
 
     const link = await deepFighterLink(page);
-    await link.scrollIntoViewIfNeeded();
-    const before = await page.evaluate(() => scrollY);
-    expect(before, "the origin page did not scroll down before the click").toBeGreaterThan(MIN_DEPTH / 2);
+    await armClickProbe(page);
 
     await link.click();
     await page.waitForURL((url) => /^\/fighters\/\d+$/.test(url.pathname));
     // The fighter's own page, not its loading skeleton: the h1 is his name.
     await expect(page.locator("main h1").first()).toBeVisible();
+    const before = await clickY(page);
+    expect(before, "the origin page was not scrolled down at the click").toBeGreaterThan(MIN_DEPTH / 2);
 
     await expect
       .poll(() => page.evaluate(() => Math.round(scrollY)), {
@@ -82,12 +128,15 @@ for (const origin of ORIGINS) {
 test("atrás del navegador vuelve a la altura de la que se salió", async ({ page }) => {
   await page.goto("/clasificacion", { waitUntil: "load" });
   const link = await deepFighterLink(page);
-  await link.scrollIntoViewIfNeeded();
-  const before = await page.evaluate(() => scrollY);
+  const placed = await page.evaluate(() => scrollY);
+  await armClickProbe(page);
 
   await link.click();
   await page.waitForURL((url) => /^\/fighters\/\d+$/.test(url.pathname));
   await expect(page.locator("main h1").first()).toBeVisible();
+  const before = await clickY(page);
+  expect(Math.abs(before - placed), "the click scrolled the page before clicking").toBeLessThanOrEqual(2);
+  expect(before, "the origin page was not scrolled down at the click").toBeGreaterThan(MIN_DEPTH / 2);
 
   await page.goBack();
   await page.waitForURL((url) => url.pathname === "/clasificacion");
@@ -103,12 +152,15 @@ test("«Cargar más» de Tendencias no salta arriba", async ({ page }) => {
   const more = page.getByRole("link", { name: /Cargar más/i });
   test.skip((await more.count()) === 0, "the feed has no more items today");
 
-  await more.scrollIntoViewIfNeeded();
-  const before = await page.evaluate(() => scrollY);
-  expect(before, "«Cargar más» sits in the first screen: nothing to measure").toBeGreaterThan(300);
+  await settleAndCenter(more);
+  const placed = await page.evaluate(() => scrollY);
+  await armClickProbe(page);
 
   await more.click();
   await page.waitForURL((url) => url.searchParams.has("mostrar"));
+  const before = await clickY(page);
+  expect(Math.abs(before - placed), "the click scrolled the page before clicking").toBeLessThanOrEqual(2);
+  expect(before, "«Cargar más» sits in the first screen: nothing to measure").toBeGreaterThan(300);
   await page.waitForLoadState("load");
   // The next batch rendered (one more «Cargar más» or none) and the page did not
   // jump to the top.
@@ -127,12 +179,15 @@ for (const origin of ["/salon-de-la-fama", "/clasificacion"]) {
   test(`de ${origin} a una ficha y «Volver»: de vuelta a ${origin}, a la misma altura`, async ({ page }) => {
     await page.goto(origin, { waitUntil: "load" });
     const link = await deepFighterLink(page);
-    await link.scrollIntoViewIfNeeded();
-    const before = await page.evaluate(() => scrollY);
+    const placed = await page.evaluate(() => scrollY);
+    await armClickProbe(page);
 
     await link.click();
     await page.waitForURL((url) => /^\/fighters\/\d+$/.test(url.pathname));
     await expect(page.locator("main h1").first()).toBeVisible();
+    const before = await clickY(page);
+    expect(Math.abs(before - placed), "the click scrolled the page before clicking").toBeLessThanOrEqual(2);
+    expect(before, "the origin page was not scrolled down at the click").toBeGreaterThan(MIN_DEPTH / 2);
 
     // Scoped to <main> and to «Volver a…» / «Volver» exactly: the footer's
     // «Volver arriba» (#main-content) also starts with «Volver», and a loose
