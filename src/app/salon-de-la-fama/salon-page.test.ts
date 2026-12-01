@@ -1,4 +1,4 @@
-import { createElement as h } from "react";
+import { Suspense, createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,18 +13,23 @@ import type { HallOfFameData, HofInductee } from "@/lib/queries/hall-of-fame";
 const data: { current: HallOfFameData } = {
   current: { modern: [], pioneer: [], contributor: [], fight: [] },
 };
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: () => undefined }),
-  usePathname: () => "/salon-de-la-fama",
-  useSearchParams: () => new URLSearchParams(),
-}));
+// d-10: the tabs no longer read the URL with useSearchParams (nor switch with
+// router.replace): the server reads ?wing= and the client writes it with
+// history.replaceState. next/navigation is mocked EMPTY so that any use of
+// those hooks left in the Salón breaks these tests instead of passing quietly.
+vi.mock("next/navigation", () => ({}));
 vi.mock("@/lib/queries/hall-of-fame", () => ({
   getHallOfFame: async () => data.current,
 }));
 
-const { default: SalonDeLaFamaPage } = await import("@/app/salon-de-la-fama/page");
+const salonPage = await import("@/app/salon-de-la-fama/page");
+const { default: SalonDeLaFamaPage } = salonPage;
 const { FightBody } = await import("@/components/hall-of-fame-inductee-modal");
 const { PlaybackTurnProvider } = await import("@/components/playback/playback-turn-provider");
+
+/** The page as Next calls it: searchParams is a Promise (Next 16). */
+const page = (search: Record<string, string | string[] | undefined> = {}) =>
+  SalonDeLaFamaPage({ searchParams: Promise.resolve(search) });
 
 const texto = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
@@ -69,7 +74,7 @@ describe("/salon-de-la-fama with no data (9.9)", () => {
   });
 
   it("keeps one h1 over the cage band and says the Hall is not ready yet", async () => {
-    const html = renderToStaticMarkup(await SalonDeLaFamaPage());
+    const html = renderToStaticMarkup(await page());
     expect(html.match(/<h1\b/g) ?? []).toHaveLength(1);
     expect(html).toMatch(/<section class="band jaula air encendida lh hof" aria-labelledby="h1">/);
     expect(html).toContain('<h1 class="rotulo__t" id="h1">Salón de la Fama</h1>');
@@ -135,7 +140,7 @@ describe("/salon-de-la-fama with data", () => {
   // Before: four tabs, the Fight Wing the fourth. Now (DESIGN.md, the mockup):
   // three tabs of people, and the Fight Wing as its own cage band.
   it("writes the headline from the newest class, with one h1 and three tabs of people", async () => {
-    const html = renderToStaticMarkup(await SalonDeLaFamaPage());
+    const html = renderToStaticMarkup(await page());
     expect(html.match(/<h1\b/g) ?? []).toHaveLength(1);
     expect(texto(html)).toContain("6 leyendas · cuatro alas · desde 1999");
     expect(texto(html)).toContain("La clase de 2030 suma 3 entradas: dos luchadores y una pelea");
@@ -145,7 +150,7 @@ describe("/salon-de-la-fama with data", () => {
   });
 
   it("puts the Fight Wing in its own cage band under the wall, reached from «Ala de Combate ↓»", async () => {
-    const html = renderToStaticMarkup(await SalonDeLaFamaPage());
+    const html = renderToStaticMarkup(await page());
     expect(html).toMatch(/<a class="alas__a" href="#combate">Ala de Combate <span>2<\/span>/);
     const band = html.match(/<section class="band jaula air encendida hof-comb" id="combate".*?<\/section>/)?.[0] ?? "";
     expect(band).not.toBe("");
@@ -161,7 +166,7 @@ describe("/salon-de-la-fama with data", () => {
   });
 
   it("shows the newest class once: above, and as one «están arriba» line on the wall", async () => {
-    const html = renderToStaticMarkup(await SalonDeLaFamaPage());
+    const html = renderToStaticMarkup(await page());
     const block = html.match(/<div class="clase[^"]*"[^>]*data-hof-latest-class="2030".*?(?=<section class="band hof-wall")/)?.[0] ?? "";
     expect(block).toContain('data-hof-card="Ana Nueva"');
     expect(block).toContain('data-hof-card="Bea Nueva"');
@@ -226,7 +231,7 @@ describe("the Fight Wing posters (salon-peleas)", () => {
   });
 
   it("a poster with its fight links to /fights/<fight_id>, with the video in a separate button", async () => {
-    const html = band(renderToStaticMarkup(await SalonDeLaFamaPage()));
+    const html = band(renderToStaticMarkup(await page()));
     const poster = posterOf(html, "Eva Tres vs. Fe Cuatro I");
     // Before: the whole poster was a <button> that opened the sheet. Now the
     // poster is a container; its link goes to the fight.
@@ -248,7 +253,7 @@ describe("the Fight Wing posters (salon-peleas)", () => {
   });
 
   it("without a fight_id the poster links to no fight and opens the sheet, as before; with the two faces", async () => {
-    const html = band(renderToStaticMarkup(await SalonDeLaFamaPage()));
+    const html = band(renderToStaticMarkup(await page()));
     const poster = posterOf(html, "Gil Cinco vs. Hugo Seis");
     expect(poster.tag).toBe("button");
     expect(poster.html).not.toContain("/fights/");
@@ -260,7 +265,7 @@ describe("the Fight Wing posters (salon-peleas)", () => {
 
   it("the video button says «Buscar el vídeo» when there is none stored (the sheet keeps 9.7)", async () => {
     data.current.fight[1] = { ...data.current.fight[1], videoId: null };
-    const html = band(renderToStaticMarkup(await SalonDeLaFamaPage()));
+    const html = band(renderToStaticMarkup(await page()));
     const poster = posterOf(html, "Eva Tres vs. Fe Cuatro I");
     expect(texto(poster.html.match(/<button[^>]*>.*?<\/button>/)?.[0] ?? "")).toBe("Buscar el vídeo");
   });
@@ -273,5 +278,69 @@ describe("the Fight Wing posters (salon-peleas)", () => {
     expect(texto(link)).toBe("Ir a la pelea");
     const without = renderToStaticMarkup(h(FightBody, { inductee: fight({}), titleId: "t" }));
     expect(without).not.toContain("/fights/");
+  });
+});
+
+// d-10 (1-dic-2026): the server paints the page once, with the wing of ?wing=.
+// Before, the tabs read ?wing= with useSearchParams inside a <Suspense> whose
+// fallback was a provisional copy of the header: the HTML of
+// /salon-de-la-fama?wing=contributor came with 2 <h1 and 2 `lh hof"`, and the
+// right tab showed up 75-480 ms later (jaula-contraste.spec.ts measured it).
+describe("/salon-de-la-fama?wing=: the wing comes from the server (d-10)", () => {
+  const person = (wing: HofInductee["wing"], displayName: string, fighterId: number | null): HofInductee => ({
+    ...fight({}),
+    wing,
+    displayName,
+    inducteeYear: 2001,
+    fighterId,
+    cornerAId: null,
+    cornerAName: null,
+    cornerBId: null,
+    cornerBName: null,
+    bio: fighterId ? null : "Su historia.",
+  });
+  const tab = (html: string, label: string) =>
+    html.match(new RegExp(`<button[^>]*role="tab"[^>]*>${label} <span>`))?.[0] ?? "";
+  const panel = (html: string) => html.slice(html.indexOf('role="tabpanel"'), html.indexOf('id="combate"'));
+
+  beforeEach(() => {
+    data.current = {
+      modern: [person("modern", "Ana Moderna", 7)],
+      pioneer: [person("pioneer", "Dora Pionera", 10)],
+      contributor: [person("contributor", "Rita Contribuidora", null)],
+      fight: [fight({ inducteeYear: 2005 })],
+    };
+  });
+
+  it("?wing=contributor → that tab selected, its wall, one h1 and one header, in one paint", async () => {
+    const html = renderToStaticMarkup(await page({ wing: "contributor" }));
+    expect(tab(html, "Ala Contribuidora")).toContain('aria-selected="true"');
+    expect(tab(html, "Ala Moderna")).toContain('aria-selected="false"');
+    expect(panel(html)).toContain('data-hof-wing="contributor"');
+    expect(panel(html)).not.toContain('data-hof-wing="modern"');
+    expect(html.match(/<h1[\s>]/g) ?? []).toHaveLength(1);
+    expect(html.match(/ lh hof"/g) ?? []).toHaveLength(1);
+  });
+
+  it("no ?wing=, ?wing=fight or rubbish → the Modern Wing", async () => {
+    for (const search of [{}, { wing: "fight" }, { wing: "basura" }]) {
+      const html = renderToStaticMarkup(await page(search));
+      expect(tab(html, "Ala Moderna"), JSON.stringify(search)).toContain('aria-selected="true"');
+      expect(panel(html)).toContain('data-hof-card="Ana Moderna"');
+    }
+  });
+
+  it("a repeated ?wing= counts by its first value", async () => {
+    const html = renderToStaticMarkup(await page({ wing: ["pioneer", "contributor"] }));
+    expect(tab(html, "Ala Pionera")).toContain('aria-selected="true"');
+  });
+
+  it("no <Suspense> with a provisional header: the page returns the tabs themselves", async () => {
+    const element = await page({ wing: "pioneer" });
+    expect(element.type).not.toBe(Suspense);
+  });
+
+  it("drops the misleading ISR revalidate (the layout reads headers(): the page is dynamic)", () => {
+    expect("revalidate" in salonPage).toBe(false);
   });
 });

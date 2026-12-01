@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -30,17 +30,20 @@ import {
   fightClip,
   joinNames,
   latestClass,
+  parseWing,
   personPhotoUrl,
   photoMode,
   splitName,
   wallOf,
+  type PeopleWing,
 } from "@/lib/hall-of-fame-display";
 import type { HallOfFameData, HofInductee, HofWing } from "@/lib/queries/hall-of-fame";
 
 // Salón de la Fama in the Retransmisión design (s22, final/salon-de-la-fama.html):
 //   1. The homage (cage band): the page h1 and its headline (written by the
 //      server page, passed as `header`) and the newest class, once.
-//   2. The wall: the three wings of people in tabs (?wing=), each a grid of
+//   2. The wall: the three wings of people in tabs (?wing=, read by the server
+//      page and kept in the URL with history.replaceState), each a grid of
 //      faces in the same square frame, black and white, newest class first.
 //      The newest class is NOT repeated: its year is one «… están arriba» line.
 //   3. The Fight Wing: its OWN cage band under the wall (#combate), posters
@@ -49,8 +52,6 @@ import type { HallOfFameData, HofInductee, HofWing } from "@/lib/queries/hall-of
 //   4. The sheet (modal) for those with no profile: contributors and fights.
 // The look lives in app/salon-de-la-fama/salon.css; data-hof-card,
 // data-hof-fight and data-hof-latest-class are what e2e/salon*.spec.ts read.
-
-type PeopleWing = Exclude<HofWing, "fight">;
 
 const WINGS: { key: PeopleWing; label: string; blurb: string }[] = [
   { key: "modern", label: WING_LABEL.modern, blurb: "Debut desde el 17 nov 2000" },
@@ -432,35 +433,57 @@ function fightBandText(fights: HofInductee[], above: HofInductee[], latestYear: 
   return { meta, headline, lede };
 }
 
-export function HallOfFameTabs({ data, header }: { data: HallOfFameData; header: ReactNode }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+/** The wing the address bar asks for, read on the client. */
+function wingInUrl() {
+  return parseWing(new URLSearchParams(window.location.search).get("wing"));
+}
+
+export function HallOfFameTabs({
+  data,
+  header,
+  initialWing,
+}: {
+  data: HallOfFameData;
+  header: ReactNode;
+  /** The tab of ?wing=, read by the server page (parseWing). */
+  initialWing: PeopleWing;
+}) {
   const baseId = useId();
   const tabRefs = useRef<Partial<Record<PeopleWing, HTMLButtonElement | null>>>({});
   // The open sheet (Contributor/Fight). null = closed.
   const [selected, setSelected] = useState<HofInductee | null>(null);
-  // The active wing is DERIVED from the URL (?wing=), not local state, so the
-  // browser's back button (after opening a fighter's profile) returns to it.
+  // d-10: the active wing comes painted from the server (initialWing, from
+  // ?wing=) and a tab switches it HERE, at once, writing ?wing= with
+  // history.replaceState (Next syncs its router with it): no new request to
+  // the server, no new history entry, same as router.replace did.
+  const [active, setActive] = useState<PeopleWing>(initialWing);
+  // 🪤 The browser's back button (after opening a fighter's profile) brings
+  // this page back from Next's router cache WITH THE PROPS OF ITS FIRST PAINT:
+  // ?wing=pioneer chosen by a tab would come back as the server's Modern Wing.
+  // The address bar is the truth: read it before the first paint (a layout
+  // effect, so the wrong tab never shows). On a fresh load both agree and
+  // React bails out of the update.
+  useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs with the URL, an external store with no event for this
+    setActive(wingInUrl().active);
+  }, []);
   // ?wing=fight is no tab any more: the wall shows the Modern Wing and the
-  // Fight Wing band is brought into view (the effect below).
-  const wingParam = searchParams.get("wing");
-  const active: PeopleWing = WINGS.some((w) => w.key === wingParam) ? (wingParam as PeopleWing) : "modern";
-  const toFightBand = wingParam === "fight";
+  // Fight Wing band is brought into view.
   useEffect(() => {
-    if (toFightBand) document.getElementById("combate")?.scrollIntoView({ block: "start" });
-  }, [toFightBand]);
+    if (wingInUrl().toFightBand) document.getElementById("combate")?.scrollIntoView({ block: "start" });
+  }, []);
 
   const cutouts = useMemo(() => buildCutoutIndex(data), [data]);
   const latest = useMemo(() => latestClass(data), [data]);
   const latestYear = latest?.year ?? null;
 
   function selectWing(wing: PeopleWing) {
-    const next = new URLSearchParams(searchParams.toString());
+    setActive(wing);
+    const next = new URLSearchParams(window.location.search);
     if (wing === "modern") next.delete("wing");
     else next.set("wing", wing);
     const qs = next.toString();
-    router.replace(`${pathname ?? "/salon-de-la-fama"}${qs ? `?${qs}` : ""}`, { scroll: false });
+    window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
   }
 
   // Arrow keys move along the tabs and select (WAI-ARIA tabs, automatic).

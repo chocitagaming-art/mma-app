@@ -11,6 +11,7 @@ import {
   latestClass,
   orderByClass,
   parsePhotoFocus,
+  parseWing,
   personPhotoUrl,
   photoMode,
   joinNames,
@@ -526,5 +527,35 @@ describe("the fight's picture (fightPicture)", () => {
     expect(fightPicture(row("Forrest Griffin vs. Stephan Bonnar I", "Forrest Griffin", "Stephan Bonnar", "The Ultimate Fighter: Team Couture vs. Team Liddell Finale", null)).kind).toBe("faces");
     expect(fightPicture(row("A Uno vs. B Dos", "A Uno", "B Dos", null, "https://ufc.com/a.jpg")).kind).toBe("faces");
     expect(fightPicture(griffinBonnar).kind).toBe("faces");
+  });
+});
+
+// d-10 (1-dic-2026): the server reads ?wing= and the page is painted once, with
+// the right tab, instead of a provisional header while the client reads the URL.
+describe("parseWing: the ?wing= of the Salón, read on the server", () => {
+  it("no ?wing= → the Modern Wing, no jump", () => {
+    expect(parseWing(undefined)).toEqual({ active: "modern", toFightBand: false });
+  });
+
+  it("a wing of people → that tab", () => {
+    expect(parseWing("contributor")).toEqual({ active: "contributor", toFightBand: false });
+    expect(parseWing("pioneer")).toEqual({ active: "pioneer", toFightBand: false });
+    expect(parseWing("modern")).toEqual({ active: "modern", toFightBand: false });
+  });
+
+  it("?wing=fight (old links) → the Modern Wing and a jump to the Fight Wing band", () => {
+    expect(parseWing("fight")).toEqual({ active: "modern", toFightBand: true });
+  });
+
+  it("a repeated ?wing= → the first one, as URLSearchParams.get does", () => {
+    expect(parseWing(["pioneer", "x"])).toEqual({ active: "pioneer", toFightBand: false });
+    expect(parseWing(["x", "pioneer"])).toEqual({ active: "modern", toFightBand: false });
+  });
+
+  it("anything else → the Modern Wing", () => {
+    expect(parseWing("basura")).toEqual({ active: "modern", toFightBand: false });
+    expect(parseWing("")).toEqual({ active: "modern", toFightBand: false });
+    expect(parseWing([])).toEqual({ active: "modern", toFightBand: false });
+    expect(parseWing(null)).toEqual({ active: "modern", toFightBand: false });
   });
 });
