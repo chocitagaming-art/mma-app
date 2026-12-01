@@ -826,7 +826,7 @@ button.nav-a{border:0;background:none;cursor:pointer}
 .p3__acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s4) var(--s5);margin-top:var(--s6)}
 .p3__end{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--s7);align-items:start;padding-block:var(--s7) var(--s5)}
 .p3__brand{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s4)}
-.p3__brand .logo img{height:52px;width:auto}
+.p3__brand .logo{color:var(--air-ink)}.p3__brand .logo-ac{height:52px;width:auto}
 .p3__legal{font-size:.85rem;color:var(--air-ink-3)}
 .p3__legal p{margin:0 0 var(--s2)}
 .p3__cred{padding-bottom:var(--s6);font-size:.85rem;line-height:1.5;color:var(--air-ink-3)}
