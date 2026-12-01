@@ -159,11 +159,13 @@ test("portada: los CTA de la home en Saira, mayúsculas y con su flecha centrada
     // flecha, como todo botón del sistema. Antes: «Predecir una pelea», sin flecha.
     { nombre: "Predecir (hero)", target: page.locator("[data-hero-predict]"), flecha: true, minSize: 16 },
   ];
-  const resultados = page.getByRole("link", { name: /Ver resultados completos/ });
+  // d-2 (1-dic-2026): «Último evento» is «Resultados» (v2 §3) and its button
+  // says «Ver el evento completo». Before: «Ver resultados completos».
+  const resultados = page.locator('section[aria-labelledby="res-t"]').getByRole("link", { name: /Ver el evento completo/ });
   if ((await resultados.count()) > 0) {
-    ctas.push({ nombre: "Ver resultados completos", target: resultados, flecha: true, minSize: 16 });
+    ctas.push({ nombre: "Ver el evento completo", target: resultados, flecha: true, minSize: 16 });
   } else {
-    testInfo.annotations.push({ type: "info", description: "sin último evento en la base: «Ver resultados completos» no sale" });
+    testInfo.annotations.push({ type: "info", description: "sin último evento en la base: «Ver el evento completo» no sale" });
   }
   // s22, tanda 5: «Ver cartelera» de la tarjeta vieja es ahora «Ver la cartelera
   // del sábado», al lado del rojo del hero (enmienda T5).

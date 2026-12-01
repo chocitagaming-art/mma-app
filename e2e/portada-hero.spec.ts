@@ -112,9 +112,9 @@ function cifras(page: Page) {
   return page.locator("section").filter({ has: page.locator("[data-cifras]") });
 }
 
-/** La sección del libra por libra: sigue el tema elegido. */
+/** La banda del libra por libra (d-3, 1-dic-2026): banda de jaula, siempre en el aire. */
 function libraPorLibra(page: Page) {
-  return page.locator("section").filter({ has: page.getByRole("heading", { name: "Mejores libra por libra" }) });
+  return page.locator('section[aria-labelledby="p4p-t"]');
 }
 
 /** Luminancia relativa (0 negro, 1 blanco) de un `rgb(...)`/`rgba(...)`. */
@@ -203,16 +203,20 @@ for (const motor of ["chromium", "webkit"] as const) {
           const respuesta = await page.request.get(pedida);
           expect(respuesta.headers()["cache-control"], `${donde}: caché de la foto`).toContain("immutable");
 
-          // Lo de después sigue el tema elegido: el libra por libra no cae en .dark.
+          // Desde d-3 (1-dic-2026) el libra por libra es una banda de jaula, y las
+          // bandas de jaula van en el aire con los dos temas (DESIGN.md §2 y §7):
+          // texto claro sobre oscuro, también con el tema claro. Que el hero
+          // oscuro no arrastre a .dark lo de después lo mide su propio
+          // `dentroDeDark`: el libra por libra no cae dentro de .dark.
           const p4p = await libraPorLibra(page).evaluate((el) => ({
             color: getComputedStyle(el.querySelector("h2") ?? el).color,
+            enElAire: el.classList.contains("air"),
             dentroDeDark: Boolean(el.closest(".dark")),
           }));
+          expect(p4p.enElAire, `${donde}: el libra por libra no va en el aire`).toBe(true);
+          expect(luminancia(p4p.color), `${donde}: texto del libra por libra`).toBeGreaterThan(0.8);
           if (tema === "light") {
             expect(p4p.dentroDeDark, `${donde}: el libra por libra cae dentro de .dark`).toBe(false);
-            expect(luminancia(p4p.color), `${donde}: texto del libra por libra`).toBeLessThan(0.1);
-          } else {
-            expect(luminancia(p4p.color), `${donde}: texto del libra por libra`).toBeGreaterThan(0.8);
           }
           await page.context().close();
         }
@@ -501,7 +505,8 @@ for (const motor of ["chromium", "webkit"] as const) {
 // evento» iba detrás de las cifras y de los favoritos.
 test("orden-v2: el «Último evento» va antes de la banda de cifras", async ({ page }) => {
   await page.goto("/", { waitUntil: "load" });
-  const ultimo = page.locator("section").filter({ hasText: /Último evento/i }).first();
+  // d-2 (1-dic-2026): the section is «Resultados» now (v2 §3, aria-labelledby res-t).
+  const ultimo = page.locator('section[aria-labelledby="res-t"]').first();
   test.skip((await ultimo.count()) === 0, "la base no trae un último evento con resultados");
   const banda = cifras(page);
   await expect(banda).toHaveCount(1);

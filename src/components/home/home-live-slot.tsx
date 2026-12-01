@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
+import { cache, type ReactNode } from "react";
+import Link from "next/link";
 
 import { EventLiveEmbed } from "@/components/event-live-embed";
+import { slotPlacement, type SlotPlacement } from "@/components/home/home-live-placement";
 import { UfcTv } from "@/components/home/ufc-tv";
 import type { NextEventHero } from "@/lib/types";
 import {
@@ -14,7 +16,8 @@ import {
   type UfcChannel,
 } from "@/lib/ufc-tv";
 
-// El hueco de la portada justo debajo del hero del próximo evento. Pinta COMO
+// El hueco de directos de la portada, al final de «Noticias y vídeos» (v2 §6,
+// «Vídeos»; hasta el 1-dic iba justo debajo del hero). Pinta COMO
 // MUCHO UN reproductor, y lo elige planHomeSlot (lib/ufc-tv.ts, con sus tests):
 //
 //   1. events.live_video_id = 'off'  → NADA. Es el interruptor del dueño para
@@ -39,20 +42,55 @@ import {
 // estelar caído (ver live-embed-callsites.test.ts, que vigila que este fichero
 // no consulte la base por su cuenta).
 
-// El carril de siempre, el mismo que tenía el directo en la portada. Va AQUÍ y
-// no en la página para que, cuando no hay nada que pintar, no quede ni el hueco
-// (80 px de padding vacíos entre el hero y los contadores).
-function Carril({ children }: { children: ReactNode }) {
-  return <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">{children}</div>;
+// «Vídeos» (final/v2/portada.html §6): the slot closes the news section, after
+// the news, under its own rótulo. The rótulo goes HERE and not in the section so
+// that, with nothing to paint, no orphan «Vídeos» is left. A <p>, not a
+// heading: the section's h2 is «Noticias y vídeos» and the player brings its
+// own heading («UFC TV…», «Retransmisión oficial»). The section sets the lane
+// (max-w-7xl and its padding), so this only spaces it from the buttons above.
+function Videos({ children }: { children: ReactNode }) {
+  return (
+    <div data-home-videos="" className="pt-10">
+      <header className="rotulo">
+        <span className="rotulo__w">
+          <p className="rotulo__t">Vídeos</p>
+        </span>
+        <p className="rotulo__m">
+          UFC TV y canales oficiales de la UFC ·{" "}
+          <Link href="/tendencias?tipo=videos" className="underline underline-offset-4">
+            todos en Tendencias
+          </Link>
+        </p>
+      </header>
+      {children}
+    </div>
+  );
 }
 
-export async function HomeLiveSlot({ nextEvent }: { nextEvent: NextEventHero | null }) {
-  const now = new Date();
+// One plan per request: the page renders the slot twice (placement "top" and
+// "videos", d-1) and only one of them paints. cache() makes both share the
+// same YouTube answer instead of asking twice.
+const homeSlotPlan = cache(async (nextEvent: NextEventHero | null) => {
   const manualId = nextEvent?.liveVideoId ?? null;
-
   // Con algo escrito a mano no hace falta preguntar a YouTube: gana siempre.
-  const pick: LivePick = needsLiveDetection(manualId) ? await getLivePick(nextEvent, now) : {};
-  const plan = planHomeSlot(manualId, nextEvent?.liveVideoTitle, pick);
+  const pick: LivePick = needsLiveDetection(manualId) ? await getLivePick(nextEvent, new Date()) : {};
+  return planHomeSlot(manualId, nextEvent?.liveVideoTitle, pick);
+});
+
+export async function HomeLiveSlot({
+  nextEvent,
+  placement,
+}: {
+  nextEvent: NextEventHero | null;
+  placement: SlotPlacement;
+}) {
+  const now = new Date();
+  const plan = await homeSlotPlan(nextEvent);
+  // d-1: the card's live broadcast paints at the top, under the hero; UFC TV
+  // and the hidden trace, in «Vídeos». The other placement paints nothing.
+  if (slotPlacement(plan.kind) !== placement) {
+    return null;
+  }
 
   if (plan.kind === "nada") {
     // 🪤 CALLARSE A PROPÓSITO DEJA RASTRO. Una marca invisible (`hidden`: ni
@@ -63,8 +101,10 @@ export async function HomeLiveSlot({ nextEvent }: { nextEvent: NextEventHero | n
   }
 
   if (plan.kind === "evento" && nextEvent) {
+    // At the top, under the hero (no «Vídeos» rótulo: it is the night's
+    // broadcast, with its own heading). Same lane as the news section.
     return (
-      <Carril>
+      <div data-home-live-top="" className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">
         <EventLiveEmbed
           videoId={plan.video.videoId}
           videoTitle={plan.video.title}
@@ -74,15 +114,15 @@ export async function HomeLiveSlot({ nextEvent }: { nextEvent: NextEventHero | n
           // de tamaño al pasar del bucle de peleas al directo de la velada.
           column="home"
         />
-      </Carril>
+      </div>
     );
   }
 
   if (plan.kind === "peleas") {
     return (
-      <Carril>
+      <Videos>
         <UfcTv mode="live" video={plan.video} />
-      </Carril>
+      </Videos>
     );
   }
 
@@ -104,8 +144,8 @@ export async function HomeLiveSlot({ nextEvent }: { nextEvent: NextEventHero | n
   ];
 
   return (
-    <Carril>
+    <Videos>
       <UfcTv mode="loop" ids={ids} channels={channels} />
-    </Carril>
+    </Videos>
   );
 }

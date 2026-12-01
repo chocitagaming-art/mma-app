@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
@@ -32,8 +33,12 @@ import { getUfcVideos } from "@/lib/youtube";
 // The videos are the lightbox facades of TrendingCard (YtLite): a thumbnail
 // and a ▶, nothing of the player until the tap, and then the videos modal,
 // whose player is in the turn manager (video-modal.tsx): one at a time.
+//
+// `videoSlot` closes the section (final/v2/portada.html §6, «Vídeos» after the
+// news): the page hands over the live slot (UFC TV, home-live-slot.tsx) in its
+// own <Suspense>, so YouTube never holds the news back.
 
-export async function HomeNewsSection({ articles }: { articles: NewsArticle[] }) {
+export async function HomeNewsSection({ articles, videoSlot }: { articles: NewsArticle[]; videoSlot?: ReactNode }) {
   const videos = await getUfcVideos({ limit: HOME_FEED_TOTAL }).catch(() => []);
   const items = pickHomeFeed(articles, videos);
   const hiddenAtTwoColumns = hiddenAtTwoColumnsIndex(items);
@@ -72,6 +77,7 @@ export async function HomeNewsSection({ articles }: { articles: NewsArticle[] })
           </Button>
         </Link>
       </div>
+      {videoSlot}
     </section>
   );
 }

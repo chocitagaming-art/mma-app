@@ -747,7 +747,8 @@ button.nav-a{border:0;background:none;cursor:pointer}
   font:700 .75rem/1 var(--f-display);font-stretch:112%;letter-spacing:.03em;color:var(--air-ink);text-transform:none}
 .c1__badge small{font-size:1em;margin:0 .12em 0 .04em;color:var(--air-ink-3)}
 .c1[data-compact="true"] .c1__badge,.c1--fused .c1__badge{display:inline-block}
-.c1__ink{position:absolute;left:0;bottom:-1px;width:100px;height:3px;background:var(--air-ink);transform-origin:0 0;pointer-events:none;
+.c1__inkbox{position:absolute;left:0;right:0;bottom:-1px;height:3px;overflow:hidden;pointer-events:none}
+.c1__ink{position:absolute;left:0;bottom:0;width:100px;height:3px;background:var(--air-ink);transform-origin:0 0;pointer-events:none;
   transform:translateX(var(--x,0)) scaleX(var(--k,0));opacity:var(--o,0);transition:transform .42s var(--ease-out),opacity .25s var(--ease-out),background-color .2s}
 .c1__ink.is-hot{background:var(--tally-fill)}
 .c1 .logo{min-width:max-content}
@@ -786,7 +787,7 @@ button.nav-a{border:0;background:none;cursor:pointer}
 @media (min-width:981px){.m1{display:none!important}}
 @media (max-width:980px){
   .c1__bar{grid-template-columns:44px minmax(0,1fr) auto 44px;column-gap:8px;height:58px}
-  .c1 .hdr__nav,.c1__ink{display:none}
+  .c1 .hdr__nav,.c1__ink,.c1__inkbox{display:none}
   .c1 .c1__menu,.c1 .c1__tg-s{display:inline-grid}
   .c1 .logo{justify-self:start;padding:0 0 0 4px}
   .c1 .logo img{height:36px}
@@ -1446,4 +1447,255 @@ textarea.inp{min-height:216px;resize:vertical}
 [data-site-header][data-on-air="true"] .logo [data-pilot="ring"]{animation:rec-ring 1.4s ease-out infinite}
 @media (prefers-reduced-motion:reduce){
   [data-site-header][data-on-air="true"] .logo [data-pilot]{animation:none!important}
+}
+
+/* d-2 Resultados (portada, final/v2/portada.html §3) ----------
+   The event page's row (EventCardRow, without its fold) and its bookmakers' box on the home.
+   Their pieces live in eventos/[id]/evento.css under .evd, a route file the home does not load:
+   the same rules, scoped to the home's section .hres. */
+@layer components {
+.hres .res-top{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:var(--s7);align-items:center;margin-bottom:var(--s6)}
+.hres .res-top--solo{grid-template-columns:minmax(0,1fr)}
+.hres .res-top .titular{margin:0;max-width:24ch}
+.hres .acierto{padding:var(--s5);background:var(--plate);box-shadow:inset 0 0 0 1px var(--rule)}
+.hres .acierto__k{margin:0}
+.hres .acierto__n{margin:var(--s2) 0 0;font:800 var(--n-xl)/.9 var(--f-display);font-stretch:118%;color:var(--ink)}
+.hres .acierto__de{font-size:.45em;color:var(--ink-3)}
+.hres .acierto__t{margin:var(--s3) 0;font-size:.9rem;line-height:1.45;color:var(--ink-2)}
+.hres .acierto__cells{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}
+.hres .acierto__cells .res{width:1.6em;height:1.6em;font-size:.8rem}
+.hres .acierto__cells svg{width:.95em;height:.95em;fill:none;stroke:currentColor;stroke-width:3}
+.hres .board>li{list-style:none}
+.hres .fr__go{position:absolute;inset:0;z-index:1}
+.hres .fr__go:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.hres .fr__f{position:relative}
+.hres .fr__n{display:block}
+.hres .fr__n small i{font-style:normal}
+.hres .fr__n .fr__flag{margin-inline-end:6px;vertical-align:-2px}
+.hres .board .fr:hover .fr__f.win .fr__nm{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.14em}
+.hres .fr__av{position:relative;flex:none;width:56px;height:56px;overflow:hidden;background:var(--plate-2);box-shadow:inset 0 0 0 1px var(--rule)}
+.hres .fr__av>div{width:100%;height:100%;border:0;border-radius:0;background:transparent}
+.hres .fr__f.lose .fr__av img{filter:grayscale(.85) brightness(.82);opacity:.75}
+.hres .fr__f.win .fr__av{box-shadow:inset 0 -3px 0 var(--ink),inset 0 0 0 1px var(--rule)}
+.hres .fr__div .plate{margin-top:7px}
+.hres .fr__bono{display:block;margin-top:7px}
+.hres .fr .hit svg{width:1.05em;height:1.05em;fill:none;stroke:currentColor;stroke-width:3}
+.hres .fr__p .hit{flex-wrap:wrap;white-space:normal}
+.hres .fr__p .hit small{flex-basis:100%;margin-top:1px}
+.hres .plate--bono{background:none;clip-path:none;color:var(--gold-ink);box-shadow:inset 0 0 0 1px currentColor;padding:.38em .7em .34em;white-space:nowrap}
+.hres .plate--bono svg{width:1.05em;height:1.05em;fill:none;stroke:currentColor;stroke-width:2.2}
+.hres .plate--bono .b-l{display:none}
+.hres .res-foot{display:flex;flex-wrap:wrap;gap:var(--s5);justify-content:space-between;align-items:center;margin-top:var(--s6)}
+.hres .res-foot .meta{max-width:62ch;margin:0}
+@media (max-width:1100px){
+  .hres .res-top{grid-template-columns:minmax(0,1fr) 300px;gap:var(--s6)}
+  .hres .fr__f{align-self:start;align-items:flex-start}
+  .hres .fr__info .fr__p{order:3}
+}
+@media (max-width:900px){
+  .hres .res-top{grid-template-columns:minmax(0,1fr);gap:var(--s5)}
+}
+@media (max-width:700px){
+  .hres .fr__f{flex-wrap:wrap;gap:6px 8px}
+  .hres .fr__f .fr__n{flex-basis:100%}
+  .hres .fr__av{width:52px;height:52px}
+  .hres .res-foot .btn{width:100%}
+}
+}
+
+/* ---------- r-15 Esqueletos (loading.tsx: pelea, enfrentamiento, eventos, evento, tendencias) ----------
+   The grey blocks of these skeletons are the system's .sk (final/carga.html), no longer shadcn's
+   <Skeleton> (rounded, pulsing, bg-muted: the old template the owner saw for an instant). Their root
+   carries .carga; the shine is §17's. In @layer components so Tailwind's utilities (h-*, w-*, hidden,
+   sm:hidden…) still size and hide each block. .sk--l is ONE line of the parent's text: a thinner bar
+   whose box measures exactly 1lh, so a placeholder line is as tall as the real line it stands for
+   (padding, not margin: a margin would collapse into the parent's and the line would come out short). */
+@layer components{
+  .carga .sk{display:block;flex:none;background:color-mix(in srgb,var(--ink) 11%,transparent)}
+  .carga .sk--l{box-sizing:border-box;height:1lh;padding-block:.19lh;background-clip:content-box}
+  .carga .sk--l::after{inset:.19lh 0}
+  .carga .sk--plate{width:110px;height:22px;clip-path:var(--cut-plate)}
+  .carga .sk--ph{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+}
+
+/* ---------- d-3 Libra por libra (portada, final/v2/portada.html §7) ----------
+   Cage band (.p4p) with a headline per tab, the Masculino / Femenino tabs and six rows each
+   (.p4l > li.p4r): number in --n-l (gold for a champion), the cut-out face standing on the row's
+   line, name + nickname + plate, record in --n-m. The whole row is the link (the name's ::after);
+   «Comparar» sits above it. The tabs are equal columns, so the ink is 1/n wide and slides with
+   transform only (--p4p-i / --p4p-n come from P4PTabs). */
+.p4p .titular{max-width:30ch}
+.p4tabs{position:relative;display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;margin-bottom:var(--s5);box-shadow:inset 0 0 0 1px var(--air-rule)}
+.p4tabs button{position:relative;z-index:1;min-height:46px;padding:0 1.4em;border:0;background:none;cursor:pointer;color:var(--air-ink-2);
+  font:700 1.02rem/1 var(--f-cond);letter-spacing:.06em;text-transform:uppercase;transition:color .2s}
+.p4tabs button:hover{color:var(--air-ink)}
+.p4tabs button[aria-selected="true"]{color:var(--air-bg)}
+.p4tabs button:focus-visible{outline:2px solid var(--air-ink);outline-offset:3px}
+.p4tabs__ink{position:absolute;top:0;bottom:0;left:0;width:calc(100% / var(--p4p-n,2));background:var(--air-ink);
+  transform:translateX(calc(100% * var(--p4p-i,0)));transition:transform 320ms var(--ease-out)}
+.p4l{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:var(--s7);border-top:2px solid var(--air-ink)}
+.p4r{position:relative;display:grid;grid-template-columns:48px 128px minmax(0,1fr) auto;gap:0 var(--s4);align-items:center;
+  min-height:104px;padding:var(--s3) 0;border-bottom:1px solid var(--air-rule)}
+.p4r__n{text-align:right;color:var(--ink-3);transition:color .2s}
+.p4r:hover .p4r__n{color:var(--ink)}
+.p4r--champ .p4r__n{color:var(--gold-ink)}
+/* the face stands on the row's bottom line: the row's own padding is given back below it */
+.p4r__ph{align-self:end;position:relative;width:128px;height:80px;margin-bottom:calc(-1 * var(--s3))}
+.p4r__img{width:100%;height:100%}
+.p4r__who{min-width:0}
+.p4r__name{display:block;font:800 1.75rem/1 var(--f-display);font-stretch:72%;text-transform:uppercase;letter-spacing:.005em;color:var(--ink);text-decoration:none;overflow-wrap:break-word}
+.p4r__name::after{content:"";position:absolute;inset:0;z-index:1}
+.p4r:hover .p4r__name{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.14em}
+.p4r__name:focus-visible{outline:none}
+.p4r:has(.p4r__name:focus-visible){outline:2px solid var(--air-ink);outline-offset:-2px}
+.p4r__nick{margin:4px 0 0;font-size:.88rem;color:var(--ink-3)}
+.p4r__sub{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:8px 0 0;font-size:.82rem;color:var(--ink-3)}
+.p4r__sub .plate{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:.75rem}
+.p4r__meta{display:inline-flex;align-items:center;gap:6px}
+.p4r__rec{display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-align:right;white-space:nowrap;color:var(--ink)}
+.p4r__rec [data-fight-count]{font-size:.82rem;color:var(--ink-3)}
+.p4r__cmp{position:relative;z-index:2;display:inline-flex;align-items:center;min-height:32px;font:700 .82rem/1 var(--f-cond);letter-spacing:.06em;
+  text-transform:uppercase;color:var(--ink-2);text-decoration:underline;text-underline-offset:.22em}
+.p4r__cmp:hover{color:var(--ink)}
+.p4r__cmp:focus-visible{outline:2px solid var(--air-ink);outline-offset:2px}
+.p4p-foot{display:flex;justify-content:flex-end;margin-top:var(--s6)}
+/* two columns leave the name ~100 px up to ~1030 px (it broke «MAKHACHE/V»): one column below 1100 */
+@media (max-width:1100px){.p4l{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){
+  .p4r{grid-template-columns:40px 128px minmax(0,1fr) auto;gap:0 var(--s3)}
+  .p4r__name{font-size:1.45rem}
+}
+/* DESIGN (clasificación): ≤ 700 px the gold plate says only «Campeón» / «Campeona» */
+@media (max-width:700px){.p4r__div{display:none}}
+/* phone: number and face span two lines; the record goes under the name, in one line */
+@media (max-width:600px){
+  .p4r{grid-template-columns:28px 80px minmax(0,1fr);gap:0 10px;min-height:0;padding:10px 0}
+  .p4r__n{grid-row:1/3;font-size:1.6rem}
+  .p4r__ph{grid-row:1/3;width:80px;height:50px;margin-bottom:-10px}
+  .p4r__who{grid-column:3}
+  .p4r__rec{grid-column:3;grid-row:2;flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:flex-start;gap:2px 12px;margin-top:6px;text-align:left}
+  .p4r__name{font-size:1.25rem}
+  .p4tabs{display:grid}
+  .p4p-foot .btn{width:100%}
+}
+@media (prefers-reduced-motion:reduce){.p4tabs__ink{transition:none}}
+
+/* ---------- d-1 Portada: esqueleto (app/loading.tsx, final/v2/carga.html?vista=portada) ----------
+   The home's first screen while it loads: ticker, C header over the arena, tape and Resultados,
+   in the home's order. Every rule hangs from .pcarga (the root loading.tsx, also shown on a client
+   navigation to routes without their own). The stage takes .cara--portada's --stage (loading.test.ts
+   checks they match), so the real header lands on the same box. The shine is §17's. */
+@layer components{
+  .pcarga .sk{display:block;flex:none;background:color-mix(in srgb,var(--ink) 11%,transparent)}
+  .pcarga .sk--o{background:none;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ink) 20%,transparent)}
+  .pcarga .sk--o::after{opacity:.6}
+  .pcarga .sk--t{height:12px;width:60%}
+  .pcarga .sk--plate{width:110px;height:22px;clip-path:var(--cut-plate)}
+  .pcarga .sk--btn{width:210px;height:48px;transform:skewX(-12deg)}
+
+  /* the ticker: the real one's 45 px strip, always on air */
+  .pcarga__tk{--ink:var(--air-ink);display:flex;align-items:stretch;height:45px;background:var(--air-bg-2);border-bottom:1px solid var(--air-rule);overflow:hidden}
+  .pcarga__tkl{display:flex;align-items:center;flex:none;width:300px;padding:0 28px 0 var(--gut);background:var(--air-plate-2);clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+  .pcarga__tkl .sk{width:100%}
+  .pcarga__tkrun{flex:1;min-width:0;display:flex;align-items:center;gap:48px;padding-left:32px;overflow:hidden}
+  .pcarga__tki{display:flex;gap:10px;flex:none}
+  .pcarga__tki .sk:first-child{width:80px}
+  .pcarga__tki .sk:last-child{width:190px}
+  .pcarga__tksh{flex:none;width:110px;background:color-mix(in srgb,var(--air-ink) 11%,transparent);clip-path:polygon(12px 0,100% 0,100% 100%,0 100%)}
+  .pcarga__tkp{flex:none;width:44px;border-left:1px solid var(--air-rule)}
+
+  /* the C header: the arena (preloaded LCP of the real one), the veil, three columns */
+  .pcarga__cx{--stage:clamp(600px,calc(100svh - var(--cabecera-h)),860px);position:relative;isolation:isolate;overflow:hidden;color:var(--air-ink)}
+  .pcarga__foto{position:absolute;inset:0;z-index:-2;background:var(--img-pabellon) center 36%/cover no-repeat}
+  .pcarga__velo{position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(8,8,10,.62),rgba(8,8,10,.66) 55%,rgba(8,8,10,.95))}
+  .pcarga__stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(430px,500px) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;height:var(--stage)}
+  .pcarga__f{grid-row:1/-1;position:relative;display:flex;align-items:flex-end;min-width:0}
+  .pcarga__f--r{grid-column:1;justify-content:flex-end}
+  .pcarga__f--b{grid-column:3;justify-content:flex-start}
+  .pcarga__fig{width:min(88%,380px);height:84%;-webkit-mask-image:linear-gradient(180deg,#000 40%,transparent 92%);mask-image:linear-gradient(180deg,#000 40%,transparent 92%)}
+  .pcarga__l3{position:absolute;left:0;bottom:var(--s6);display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+  .pcarga__l3--b{left:auto;right:0;align-items:flex-end}
+  .pcarga__l3p{width:200px}
+  .pcarga__l3n{width:min(330px,28vw);height:58px;background:color-mix(in srgb,var(--ink) 22%,transparent)}
+  .pcarga__l3s{width:min(240px,20vw);height:34px}
+  .pcarga__top{grid-column:2;grid-row:1;align-self:center;text-align:center;padding:var(--s5) var(--s3) 0}
+  .pcarga__h{margin:0;font:800 var(--t-display)/.86 var(--f-display);font-stretch:66%;text-transform:uppercase;letter-spacing:-.012em;color:var(--air-ink)}
+  .pcarga__h em{font-style:normal;color:var(--tally-hot)}
+  .pcarga__p{max-width:44ch;margin:var(--s3) auto var(--s4);color:var(--air-ink-2)}
+  .pcarga__search{height:56px;max-width:560px;margin:var(--s4) auto 0}
+  .pcarga__act{display:flex;justify-content:center;gap:var(--s4);margin-top:var(--s4)}
+  .pcarga__next{grid-column:2;grid-row:2;padding:0 var(--s3) var(--s6)}
+  .pcarga__next .panel{background:var(--air-panel)}
+  .pcarga__rot{justify-content:center;margin:0 0 var(--s3)}
+  .pcarga__rot .rotulo__t{font-size:1.65rem}
+  .pcarga__meta{width:70%!important;margin:0 auto var(--s4)}
+  .pcarga__clk{display:flex;justify-content:center;gap:18px;padding-bottom:var(--s3)}
+  .pcarga__clk>span{display:grid;gap:8px;justify-items:center}
+  .pcarga__clk>span .sk:first-child{width:64px;height:40px}
+  .pcarga__clk>span .sk--t{width:40px;height:10px}
+  .pcarga__sub{margin:0 auto var(--s3)}
+  .pcarga__preds{display:grid;grid-template-columns:1fr 1fr;gap:8px 3px;padding-top:var(--s3);border-top:1px solid var(--air-rule)}
+  .pcarga__preds .sk--t{width:55%}
+  .pcarga__preds .sk--t:nth-child(2){width:35%;justify-self:end}
+  .pcarga__preds .sk:nth-child(n+3){height:30px}
+
+  /* the tape: seven cells, label over the two values */
+  .pcarga__tape{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+  .pcarga__tape>span{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding:var(--s4) var(--s3);border-left:1px solid var(--rule)}
+  .pcarga__tape>span:first-child{border-left:0}
+  .pcarga__tape .sk:first-child{grid-column:1/-1;width:50%;justify-self:center;height:10px}
+  .pcarga__tape .sk:nth-child(2){width:80%;height:18px}
+  .pcarga__tape .sk:nth-child(3){width:80%;height:18px;justify-self:end}
+
+  /* Resultados: headline lines, then the board's own rows (.fr, §13) */
+  .pcarga__tits{display:grid;gap:12px;margin:0 0 var(--s6)}
+  .pcarga__tits .sk{height:clamp(1.7rem,3vw,2.6rem);width:min(640px,82%)}
+  .pcarga__tits .sk:nth-child(2){width:min(460px,60%)}
+  .pcarga__tits .sk--t{height:14px;width:min(520px,70%);margin-top:6px}
+  .pcarga__board .fr:hover{background:none}
+  .pcarga__board .fr__div .sk{width:70%;height:10px}
+  .pcarga__res{width:44px;height:44px}
+  .pcarga__fn{display:grid;gap:7px;flex:1;min-width:0}
+  .pcarga__fn .sk{height:18px;width:min(180px,85%)}
+  .pcarga__fn .sk--t{width:60px;height:10px}
+  .fr__f--b .pcarga__fn{justify-items:end}
+  .pcarga__board .fr__m .sk{width:110px}
+  .pcarga__board .fr__t .sk{width:60px}
+  .pcarga__board .fr__p .sk{width:110px}
+
+  @media (max-width:900px){
+    /* the phone: H1, search, buttons, both corners cut at the waist, then the panel */
+    .pcarga__cx{--stage:auto}
+    .pcarga__stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto;height:auto}
+    .pcarga__top{grid-column:1/-1;grid-row:1;padding:var(--s4) 0 var(--s3)}
+    .pcarga__h{font-size:min(17vw,4.4rem);font-stretch:60%;line-height:.84}
+    .pcarga__p{display:none}
+    .pcarga__search{height:52px}
+    .pcarga__act{gap:var(--s3)}
+    .pcarga__act .sk--btn{flex:1 1 0;width:auto}
+    .pcarga__f{grid-row:2;height:320px;align-items:flex-start;justify-content:center!important}
+    .pcarga__fig{width:70%;height:240px}
+    .pcarga__l3{left:0;bottom:0}
+    .pcarga__l3--b{left:auto;right:0}
+    .pcarga__l3p{width:110px;height:20px}
+    .pcarga__l3n{width:150px;height:32px}
+    .pcarga__l3s{width:64px;height:28px}
+    .pcarga__next{grid-column:1/-1;grid-row:3;padding:var(--s4) 0 var(--s6)}
+    .pcarga__tape{grid-template-columns:minmax(0,1fr)}
+    .pcarga__tape>span{border-left:0;border-top:1px solid var(--rule);grid-template-columns:1fr 112px 1fr;align-items:center;padding:10px 0}
+    .pcarga__tape>span:first-child{border-top:0}
+    .pcarga__tape .sk:first-child{grid-column:2;grid-row:1;width:70%}
+    .pcarga__tape .sk:nth-child(2){grid-column:1;grid-row:1;justify-self:end;width:60%}
+    .pcarga__tape .sk:nth-child(3){grid-column:3;grid-row:1;justify-self:start;width:60%}
+  }
+  @media (max-width:600px){
+    /* the real corners are 200 px tall here (.cara--portada .cara__ph) */
+    .pcarga__f{height:200px}
+    .pcarga__fig{height:150px}
+  }
+  @media (max-width:640px){
+    .pcarga__tkl{width:60px}
+    .pcarga__tkl .sk{display:none}
+    .pcarga__tksh{width:48px}
+  }
 }

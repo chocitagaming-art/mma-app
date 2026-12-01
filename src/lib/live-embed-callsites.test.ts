@@ -160,9 +160,15 @@ describe("sitios que pintan EventLiveEmbed", () => {
     expect(portada, "la portada ya no saca el próximo evento de getNextEventHero").toContain(
       "getNextEventHero()",
     );
-    expect(portada, "la portada ya no le pasa ese nextEvent al hueco de directos").toMatch(
-      /<HomeLiveSlot\s+nextEvent=\{nextEvent\}\s*\/>/,
-    );
+    // d-1 (1-dic-2026): the slot is rendered twice (placement "top" for the
+    // card's broadcast, "videos" for UFC TV); EVERY call must pass that nextEvent.
+    const calls = portada.match(/<HomeLiveSlot\b[^>]*\/>/g) ?? [];
+    expect(calls.length, "la portada ya no pinta el hueco de directos").toBeGreaterThan(0);
+    for (const call of calls) {
+      expect(call, "la portada ya no le pasa ese nextEvent al hueco de directos").toMatch(
+        /\snextEvent=\{nextEvent\}/,
+      );
+    }
     const hueco = leerFuente("components/home/home-live-slot.tsx");
     expect(
       hueco,

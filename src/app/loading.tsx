@@ -1,124 +1,176 @@
-import { Skeleton } from "@/components/ui/skeleton";
+// Loading UI for the home page (/), final/v2/carga.html?vista=portada: the
+// first screen of the new home drawn with the system's own shapes (.sk,
+// retransmision.css «d-1 Portada: esqueleto»), in the home's order and with
+// its geometry: the ticker, the C header over the arena (the real h1, which is
+// fixed text, the search box, two buttons, both corners and the «Próxima
+// velada» panel), the tape, and Resultados with its board rows. The stage
+// measures what the real one does (.cara--portada's --stage), so nothing jumps
+// when the page swaps in.
+//
+// 🪤 This is the ROOT loading.tsx: it also shows on a client navigation to the
+// routes without their own (/directo, /estado, /compare, /predict…). Since
+// 1-dic it is the home's dark header, as the mock-up draws it, no longer a
+// themed one; the home itself is ISR and the header logo prefetches it whole,
+// so it hardly ever gets to show.
+//
+// <div>s, not ol > li: no spec that waits for the real board may be answered
+// by the skeleton (loading.test.ts). Only <Skeleton>-free markup: the shine of
+// .sk lives in retransmision.css §17.
 
-// Loading UI for the home page (/). Mirrors the real layout: hero with copy +
-// video reel, the four-cell stat strip, the news marquee and the news-and-
-// videos grid (R10: 9 cards, full width, 1/2/3 columns).
+const TAPE_CELLS = 7;
+const BOARD_ROWS = 5;
+
+function Corner({ side }: { side: "r" | "b" }) {
+  return (
+    <div className={`pcarga__f pcarga__f--${side}`} aria-hidden="true">
+      <span className="sk pcarga__fig" />
+      <span className={`pcarga__l3${side === "b" ? " pcarga__l3--b" : ""}`}>
+        <span className="sk sk--plate pcarga__l3p" />
+        <span className="sk pcarga__l3n" />
+        <span className="sk pcarga__l3s" />
+      </span>
+    </div>
+  );
+}
+
+function BoardRow() {
+  const fighter = (side: "r" | "b") => (
+    <span className={`fr__f fr__f--${side}`}>
+      <span className="sk sk--o pcarga__res" />
+      <span className="pcarga__fn">
+        <span className="sk" />
+        <span className="sk sk--t" />
+      </span>
+    </span>
+  );
+  return (
+    <div className="fr">
+      <span className="fr__div">
+        <span className="sk sk--t" />
+      </span>
+      {fighter("r")}
+      <span className="fr__vs">vs</span>
+      {fighter("b")}
+      <span className="fr__info">
+        <span className="fr__m">
+          <span className="sk sk--t" />
+        </span>
+        <span className="fr__t">
+          <span className="sk sk--t" />
+        </span>
+        <span className="fr__p">
+          <span className="sk sk--t" />
+        </span>
+      </span>
+    </div>
+  );
+}
+
 export default function HomeLoading() {
   return (
-    <div className="pb-16">
-      {/* Hero: it follows the theme, NOT always dark like the real one. This
-          is the ROOT loading.tsx, so it also shows on a client navigation to
-          the routes without their own (/directo, /estado, /compare,
-          /predict...), and a dark band flashed before those light pages. The
-          home itself is ISR and the header logo prefetches it whole, so it
-          hardly ever gets to show this skeleton. */}
-      <section className="relative overflow-hidden border-b border-border">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 px-4 py-12 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-6 lg:px-8 lg:py-20">
-          {/* Copy */}
-          <div className="order-2 space-y-6 lg:order-1">
-            <Skeleton className="h-4 w-56" />
-            <div className="space-y-3">
-              <Skeleton className="h-16 w-3/4" />
-              <Skeleton className="h-16 w-2/3" />
-            </div>
-            <div className="space-y-2">
-              <Skeleton className="h-5 w-full max-w-xl" />
-              <Skeleton className="h-5 w-5/6 max-w-xl" />
-            </div>
-            <Skeleton className="h-12 w-full max-w-xl rounded-lg" />
-            <div className="flex flex-wrap gap-3">
-              <Skeleton className="h-10 w-56 rounded-lg" />
-              <Skeleton className="h-10 w-44 rounded-lg" />
-            </div>
-          </div>
+    <div className="pcarga" aria-busy="true">
+      <p className="sr" role="status">
+        Cargando la portada…
+      </p>
 
-          {/* Video reel */}
-          <div className="order-1 flex items-center justify-center lg:order-2">
-            <Skeleton className="aspect-video w-full max-w-xl rounded-xl" />
-          </div>
-        </div>
-      </section>
-
-      {/* Stat strip: one row of four on mobile, as in the real one */}
-      <section className="border-b border-border bg-card">
-        <div className="mx-auto grid max-w-7xl grid-cols-4 gap-px bg-border md:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="bg-card px-1 py-3.5 md:px-6 md:py-7 lg:px-8">
-              <Skeleton className="mx-auto h-6 w-12 md:mx-0 md:h-10 md:w-28" />
-              <Skeleton className="mx-auto mt-1.5 h-2.5 w-14 md:mx-0 md:mt-3 md:h-3 md:w-24" />
-            </div>
+      {/* The ticker: label, three results, «▶ Shorts» and the pause button */}
+      <div className="pcarga__tk" aria-hidden="true">
+        <span className="pcarga__tkl">
+          <span className="sk sk--t" />
+        </span>
+        <span className="pcarga__tkrun">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <span key={i} className="pcarga__tki">
+              <span className="sk sk--t" />
+              <span className="sk sk--t" />
+            </span>
           ))}
-        </div>
-      </section>
-
-      {/* News marquee strip */}
-      <div className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-7xl gap-8 overflow-hidden px-4 py-3 sm:px-6 lg:px-8">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-4 w-48 shrink-0" />
-          ))}
-        </div>
+        </span>
+        <span className="pcarga__tksh" />
+        <span className="pcarga__tkp" />
       </div>
 
-      {/* News and videos: the same grid as HomeNewsSection */}
-      <section className="mx-auto max-w-7xl space-y-7 px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-        <div className="space-y-2">
-          <Skeleton className="h-4 w-24" />
-          <Skeleton className="h-8 w-72" />
-          <Skeleton className="h-4 w-80 max-w-full" />
-        </div>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 9 }).map((_, i) => (
-            <div
-              key={i}
-              className={`overflow-hidden rounded-lg border border-border bg-card${i === 8 ? " sm:max-lg:hidden" : ""}`}
-            >
-              <Skeleton className="aspect-video w-full rounded-none" />
-              <div className="space-y-2 p-4">
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-2/3" />
-              </div>
+      {/* The C header over the arena (always dark, like the real one) */}
+      <section className="pcarga__cx air dark" aria-label="Cabecera de la portada">
+        <div className="pcarga__foto" aria-hidden="true" />
+        <div className="pcarga__velo" aria-hidden="true" />
+        <div className="wrap pcarga__stage">
+          <Corner side="r" />
+          <div className="pcarga__top">
+            <h1 className="pcarga__h">
+              Inteligencia
+              <br />
+              de <em>combate</em>
+            </h1>
+            <p className="pcarga__p">Estadísticas, cara a cara y predicciones de cada combate de la UFC.</p>
+            <span className="sk pcarga__search" aria-hidden="true" />
+            <span className="pcarga__act" aria-hidden="true">
+              <span className="sk sk--btn" />
+              <span className="sk sk--btn sk--o" />
+            </span>
+          </div>
+          <Corner side="b" />
+          <div className="pcarga__next">
+            <div className="panel">
+              <header className="rotulo rotulo--major pcarga__rot">
+                <span className="rotulo__w">
+                  <p className="rotulo__t">Próxima velada</p>
+                </span>
+              </header>
+              <span className="sk sk--t pcarga__meta" aria-hidden="true" />
+              <span className="pcarga__clk" aria-hidden="true">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <span key={i}>
+                    <span className="sk" />
+                    <span className="sk sk--t" />
+                  </span>
+                ))}
+              </span>
+              <span className="sk sk--t pcarga__sub" aria-hidden="true" />
+              <span className="pcarga__preds" aria-hidden="true">
+                <span className="sk sk--t" />
+                <span className="sk sk--t" />
+                <span className="sk" />
+                <span className="sk" />
+              </span>
             </div>
-          ))}
+          </div>
         </div>
       </section>
 
-      {/* P4P fighters */}
-      <section className="mx-auto max-w-7xl space-y-7 border-t border-border px-4 pt-12 sm:px-6 lg:px-8">
-        <div className="space-y-2">
-          <Skeleton className="h-4 w-32" />
-          <Skeleton className="h-8 w-80" />
+      {/* The tape: seven cells (record, ranking, height, reach, age, stance, odds) */}
+      <section className="band band--tight" aria-hidden="true">
+        <div className="wrap">
+          <div className="pcarga__tape">
+            {Array.from({ length: TAPE_CELLS }).map((_, i) => (
+              <span key={i}>
+                <span className="sk sk--t" />
+                <span className="sk sk--t" />
+                <span className="sk sk--t" />
+              </span>
+            ))}
+          </div>
         </div>
-        {/* Pestañas Masculino / Femenino (P4PTabs): reservan su alto para que
-            la rejilla no salte cuando llega la página. */}
-        <div className="flex gap-2">
-          <Skeleton className="h-9 w-32 rounded-full" />
-          <Skeleton className="h-9 w-28 rounded-full" />
-        </div>
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div
-              key={i}
-              className="flex flex-col overflow-hidden rounded-lg border border-border bg-card"
-            >
-              <div className="flex items-center gap-4 border-b border-border p-5">
-                <Skeleton className="size-16 shrink-0 rounded-lg" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-5 w-40" />
-                  <Skeleton className="h-3 w-28" />
-                  <Skeleton className="h-3 w-20" />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4 p-5">
-                {Array.from({ length: 4 }).map((__, j) => (
-                  <div key={j} className="space-y-1.5">
-                    <Skeleton className="h-3 w-16" />
-                    <Skeleton className="h-4 w-20" />
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
+      </section>
+
+      {/* Resultados: the rótulo is real, the headline and the board rows are not yet */}
+      <section className="band" aria-label="Resultados">
+        <div className="wrap">
+          <header className="rotulo rotulo--major">
+            <span className="rotulo__w">
+              <h2 className="rotulo__t">Resultados</h2>
+            </span>
+          </header>
+          <div className="pcarga__tits" aria-hidden="true">
+            <span className="sk" />
+            <span className="sk" />
+            <span className="sk sk--t" />
+          </div>
+          <div className="board pcarga__board" aria-hidden="true">
+            {Array.from({ length: BOARD_ROWS }).map((_, i) => (
+              <BoardRow key={i} />
+            ))}
+          </div>
         </div>
       </section>
     </div>

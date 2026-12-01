@@ -436,9 +436,25 @@ test("sh-1: a 360 px el short se reproduce dentro y cabe", async ({ page }) => {
   expect(page.context().pages(), "a new tab opened").toHaveLength(1);
 });
 
+/**
+ * The home on a screen tall enough to see the ticker's «▶ Shorts» AND UFC TV
+ * at once, without scrolling. Until 1-dic-2026 UFC TV sat under the hero and
+ * 1280x2400 was enough; since d-1 (final/v2/portada.html §6) it closes the
+ * news section, ~4.000 px down, so the height is measured, not fixed.
+ */
+async function openHomeWithTvInView(page: Page) {
+  await openHome(page, 1280, 2400);
+  const block = page.locator("section[data-ufc-tv]");
+  if ((await block.count()) === 0) return; // needsUfcTvLoop says why next
+  await expect(block).toBeVisible();
+  const bottom = await block.evaluate((el) => Math.ceil(el.getBoundingClientRect().bottom + window.scrollY));
+  await page.setViewportSize({ width: 1280, height: Math.max(2400, bottom + 200) });
+  await page.evaluate(() => window.scrollTo(0, 0));
+}
+
 test("sh-1: con UFC TV sonando solo, el ▶ del short le quita el turno: nunca dos a la vez", async ({ page }) => {
   test.setTimeout(90_000);
-  await openHome(page, 1280, 2400);
+  await openHomeWithTvInView(page);
   await needsUfcTvLoop(page);
   await watchIframes(page);
   await expect(tv(page)).toHaveAttribute("data-turn-state", "playing-auto");
@@ -461,7 +477,7 @@ test("sh-1: con UFC TV sonando solo, el ▶ del short le quita el turno: nunca d
 
 test("UFC TV arranca solo cuando se ve, y abrir los Shorts de la cinta no lo quita", async ({ page }) => {
   test.setTimeout(90_000);
-  await openHome(page, 1280, 2400);
+  await openHomeWithTvInView(page);
   await needsUfcTvLoop(page);
   await watchIframes(page);
   await expect(tv(page)).toHaveAttribute("data-turn-state", "playing-auto");
