@@ -229,3 +229,44 @@ test("portada-res: a 390 y a 820 la figura no se ve y no se pide su foto", async
     expect(pedidas.filter((u) => urls.includes(u)), `a ${width}: se pidió la foto del ganador`).toEqual([]);
   }
 });
+
+// A6 review (P2): the unit test of `sections` (proximo-evento.sql.test.ts) is a
+// mock; THIS one runs against the real database (the megatest's e2e gate is
+// its only gate with DATABASE_URL). The home and /eventos/[id] read the card by
+// two different paths (getLastEventResults filters the cancelled bouts in SQL,
+// getEventDetail brings them and splits them itself): with a real event, odd
+// segments or card_segment NULL included, both must count the same night.
+test("portada-res: con la base real, la portada cuenta la velada igual que su ficha", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "escritorio-light", "son datos, no geometría: basta un proyecto");
+  const seccion = await abrirPortada(page);
+  const meta = (await seccion.locator(".rotulo__m").first().textContent()) ?? "";
+  const peleas = /(\d+) peleas?\b/.exec(meta);
+  expect(peleas, `el meta de la portada no dice «N peleas»: «${meta}»`).not.toBeNull();
+  const total = Number(peleas![1]);
+  const recuadro = seccion.locator("aside.acierto .acierto__n");
+  const cuentaPortada = (await recuadro.count()) > 0 ? (await recuadro.textContent())?.trim() : null;
+
+  const href = await seccion.getByRole("link", { name: /Ver el evento completo/ }).getAttribute("href");
+  expect(href).toMatch(/^\/eventos\/\d+$/);
+  await page.goto(href!);
+  await expect(page.locator('[data-testid="card-row"]:visible').first()).toBeVisible();
+
+  // Every non-cancelled bout is a row of the event page, and the page's own
+  // meta says the same number. Rows of «Peleas canceladas» (.ev-cancel, only
+  // while the event is still 'upcoming', minutes after its main event) are out.
+  const filas = await page
+    .locator("li[data-card-row]")
+    .evaluateAll((lis) => lis.filter((li) => !li.closest(".ev-cancel")).length);
+  expect(filas, `${href}: la portada dice ${total} peleas y la ficha pinta ${filas} filas`).toBe(total);
+  await expect(page.locator(".dh .rotulo__m").first()).toContainText(`${total} pelea`);
+  // And the box: the same X/N on both pages (decision 9: the whole card). The
+  // event page hides it while the event is upcoming or live: nothing to compare.
+  const recuadroFicha = page.locator("aside.acierto .acierto__n");
+  if (cuentaPortada && (await recuadroFicha.count()) === 0) {
+    test.info().annotations.push({ type: "aviso", description: `${href} aún no enseña la caja (evento recién acabado)` });
+  } else if (cuentaPortada) {
+    await expect(recuadroFicha.first()).toHaveText(cuentaPortada);
+  } else {
+    await expect(page.locator("aside.acierto")).toHaveCount(0);
+  }
+});
