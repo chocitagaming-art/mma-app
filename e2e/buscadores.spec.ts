@@ -83,6 +83,10 @@ test("el buscador de la portada encuentra a Charles Oliveira y lleva a su ficha"
     .getByRole("group", { name: "Luchadores" })
     .getByRole("option", { name: new RegExp(OLIVEIRA.nombre, "i") });
   await expect(opcion).toBeVisible();
+  // u-i6e: only a REAL homonym gets « · Peso …» (see the two Bruno Silva below).
+  // Charles Oliveira is the only one with that name in the base (6493), so the
+  // NULL of homonymWeightClassSql must reach the page as a bare name.
+  await expect(opcion).not.toContainText("· Peso");
 
   // Encontrar Y navegar: lo segundo es lo que de verdad pide el sprint.
   await opcion.click();

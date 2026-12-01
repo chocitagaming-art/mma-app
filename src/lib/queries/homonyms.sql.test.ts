@@ -54,6 +54,18 @@ describe("homonymWeightClassSql", () => {
     expect(expr.trim().endsWith("end")).toBe(true);
   });
 
+  it("sin homónimo la expresión vale NULL: el case no tiene else", () => {
+    // What the base returns for a name WITHOUT homonym is decided here, not by
+    // the mock: a `case when … then … end` with no `else` is NULL when the name
+    // is not repeated. Any fallback (an `else` with the weight class, or no
+    // `case` at all) would label every fighter of the site.
+    const expr = homonymWeightClassSql("f");
+    const shell = expr.replace(currentWeightClassSql("f"), "<WC>").replace(/\s+/g, " ").trim();
+    expect(shell).toBe(
+      "case when lower(f_unaccent(f.name)) in ( select lower(f_unaccent(hwc_f.name)) from fighters hwc_f group by 1 having count(*) > 1 ) then <WC> end",
+    );
+  });
+
   it("rechaza un alias que no sea un identificador SQL", () => {
     expect(() => homonymWeightClassSql("f; drop table fighters")).toThrow();
   });
@@ -71,18 +83,6 @@ describe("searchFighters con homónimos", () => {
     expect(result).toEqual([
       { id: 1807, name: "Bruno Silva", headshotUrl: "https://a.espncdn.com/x.png", nationality: "Brazil", homonymWeightClass: "Flyweight" },
       { id: 7007, name: "Bruno Silva", headshotUrl: null, nationality: "Brazil", homonymWeightClass: "Middleweight" },
-    ]);
-  });
-
-  it("un nombre sin homónimo sale sin categoría", async () => {
-    sqlMock.mockResolvedValueOnce([
-      { id: 6358, name: "Jose Miguel Delgado", headshot_url: null, nationality: "USA", homonym_weight_class: null },
-    ] as never);
-
-    const result = await searchFighters("jose miguel", 10);
-
-    expect(result).toEqual([
-      { id: 6358, name: "Jose Miguel Delgado", headshotUrl: null, nationality: "USA", homonymWeightClass: null },
     ]);
   });
 
