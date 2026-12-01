@@ -15,9 +15,14 @@ import { expectNoHorizontalOverflow } from "./helpers";
 // checks are about structure, not this week's numbers.
 
 const OLIVEIRA = "/fighters/6493";
-// Joseph Kropschot: in `fighters` with a 1-0-0 record and not a single row in
-// `fights` nor in fight_history_espn (read-only query, 28-nov-2026).
-const DEBUTANT = "/fighters/9133";
+// Lucas Camacho: in `fighters` (6-1-0, ufcstats), not a single row in `fights`,
+// 7 fights outside the UFC in fight_history_espn and no news (read-only query,
+// 1-dic-2026). u-i6e: until then it was 9133 (Kropschot, no fight anywhere),
+// which is merged into 9150 on 2-dic and becomes a 308. No other profile in the
+// base has no fight at all, so «Sin peleas registradas.» has no real case left.
+const DEBUTANT = "/fighters/263";
+// u-i6e: two real Bruno Silva. 7007 «Blindado» (middleweight) is never merged.
+const HOMONYM = "/fighters/7007";
 
 test.beforeEach(({}, testInfo) => {
   test.skip(
@@ -109,19 +114,42 @@ test("rendimiento con percentiles, cómo gana rotulado y el historial completo c
   await expect(page.locator('[data-testid="fighter-news"], [data-testid="news-empty"]')).toHaveCount(1);
 });
 
-test("un debutante sin peleas: estados vacíos, nunca una fila de ceros", async ({ page }) => {
+test("un debutante sin peleas en la UFC: estados vacíos, nunca una fila de ceros", async ({ page }) => {
   await open(page, DEBUTANT);
   await expect(page.getByTestId("fighter-debutant")).toBeVisible();
+  await expect(page.getByTestId("fighter-debutant")).toContainText("Su carrera fuera de la UFC está en el historial");
   await expect(page.locator(".fh .racha")).toHaveCount(0);
   await expect(page.getByTestId("perf-empty")).toBeVisible();
-  await expect(page.getByTestId("history-empty")).toHaveText("Sin peleas registradas.");
+  // His history is only from outside the UFC: no UFC row, and no empty state.
+  await expect(page.locator('#historial li.hr[data-origin="espn"]').first()).toBeAttached();
+  await expect(page.locator('#historial li.hr[data-origin="ufc"]')).toHaveCount(0);
   await expect(page.getByTestId("news-empty")).toBeVisible();
   // No zero dressed as a figure: no performance figures and no first-round 0.
   await expect(page.locator(".minis, .meter, .pctl")).toHaveCount(0);
   await expect(page.getByTestId("first-round")).not.toContainText(/^\s*0/);
 });
 
-for (const url of [OLIVEIRA, DEBUTANT]) {
+// u-i6e: a real homonym carries its weight class in the h1 and the tab title,
+// and that holds before and after the merges of 2-dic (7007 is never merged).
+test("un homónimo real: el h1 y el título llevan su categoría", async ({ page }) => {
+  await open(page, HOMONYM);
+  const h1 = page.locator("h1");
+  await expect(h1).toHaveCount(1);
+  await expect(h1).toHaveText(/^\s*Bruno Silva · Peso Medio\s*$/);
+  // The weight class is a smaller label inside the h1, not part of the name.
+  await expect(h1.locator(".fh__homonym")).toHaveText(/^\s*·\s*Peso Medio\s*$/);
+  await expect(page).toHaveTitle(/Bruno Silva · Peso Medio/);
+});
+
+// u-i6b/u-i6c: a merged duplicate is a REAL 308 to the profile that stays
+// (next.config.ts, src/lib/merged-fighters.ts), read WITHOUT following it.
+test("una ficha fusionada es un 308 a la que se queda: /fighters/9152 → /fighters/1807", async ({ request }) => {
+  const res = await request.get("/fighters/9152", { maxRedirects: 0 });
+  expect(res.status()).toBe(308);
+  expect(res.headers()["location"]).toMatch(/\/fighters\/1807$/);
+});
+
+for (const url of [OLIVEIRA, DEBUTANT, HOMONYM]) {
   test(`${url}: sin desbordes a 390, 768, 1024 y 1440, y táctiles ≥ 32 px a 768`, async ({ page }) => {
     for (const width of [390, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
