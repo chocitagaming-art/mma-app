@@ -352,28 +352,39 @@ test("la analítica se inserta y navegar por enlaces no genera violaciones de CS
   csp.expectCero("la navegación blanda de / a /eventos");
 });
 
-// robots.txt as SERVED (not the robots() object): Next writes the list of SEO
-// crawlers as ONE group with several User-Agent lines (resolve-route-data.js;
-// its docs show separate groups, the code does not). AhrefsBot was 32.4 % of our CDN
-// requests on 31-oct-2026 (shared 1 M/month cap on Vercel Pro); search engines
-// must keep full access through "*".
-test("robots.txt aparta a los robots de SEO y deja pasar a los buscadores", async ({ request }) => {
+// robots.txt as SERVED: app/robots.txt/route.ts writes lib/robots.ts's text
+// (the unit tests read that text; this checks what a crawler really gets).
+// AhrefsBot was 32.4 % of our CDN requests on 31-oct-2026 (shared 1 M/month
+// cap on Vercel Pro); the AI training crawlers are turned away since u-bots
+// (1-dic-2026); search engines and AI search bots keep full access through "*".
+test("robots.txt aparta a los robots de SEO y de entrenamiento de IA y deja pasar a los buscadores", async ({
+  request,
+}) => {
   const res = await request.get("/robots.txt");
   expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toMatch(/^text\/plain/);
   const txt = (await res.text()).replace(/\r\n/g, "\n");
   const grupos = txt.split(/\n\s*\n/).map((g) => g.trim()).filter(Boolean);
   const grupoDe = (ua: string) =>
     grupos.find((g) => g.split("\n").some((l) => l.toLowerCase() === `user-agent: ${ua.toLowerCase()}`));
 
-  for (const bot of ["AhrefsBot", "SemrushBot", "MJ12bot", "Bytespider"]) {
+  const apartados = ["AhrefsBot", "SemrushBot", "MJ12bot", "Bytespider", "GPTBot", "ClaudeBot", "CCBot", "Google-Extended", "Amazonbot"];
+  for (const bot of apartados) {
     const g = grupoDe(bot);
     expect(g, `${bot} no tiene grupo en robots.txt:\n${txt}`).toBeTruthy();
     expect(g!, `${bot} no está apartado:\n${g}`).toMatch(/^Disallow: \/$/m);
+    expect(g!, `${bot} tiene un Allow:\n${g}`).not.toMatch(/^Allow:/m);
+  }
+  // AI search bots answer with a link to us: no group of their own, "*" lets them in.
+  for (const bot of ["OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "Claude-SearchBot"]) {
+    expect(grupoDe(bot), `${bot} tiene grupo propio y no debería:\n${txt}`).toBeUndefined();
   }
   const todos = grupoDe("*");
   expect(todos, `falta el grupo de "*":\n${txt}`).toBeTruthy();
   expect(todos!).toMatch(/^Allow: \/$/m);
   expect(todos!).not.toMatch(/^Disallow:/m);
+  expect(todos!).toMatch(/^Content-Signal: search=yes, ai-input=yes, ai-train=no$/m);
   expect(txt).not.toMatch(/user-agent: (googlebot|bingbot)/i);
+  expect(txt).toMatch(/^# .*2019\/790/m);
   expect(txt).toMatch(/^Sitemap: https?:\/\/\S+\/sitemap\.xml$/m);
 });
