@@ -8,7 +8,7 @@
       at the mock-up's sizes.
    2. Vídeos (.hvids, portada-vids): two TVs side by side, 1.6fr / 1fr (~740
       px for UFC TV at 1280): UFC TV in its frame (.tv.tv--live, the cage photo
-      under a veil, the plate in a strip ABOVE the player, never over it) and
+      under a veil from 901 px up, the plate in a strip ABOVE the player, never over it) and
       the card of the UFC's channel (.tv--canal, the arena photo). One column
       from 900 px down; the player keeps its own 202 px minimum.
 
@@ -180,16 +180,28 @@
     pointer-events: none;
   }
   /* UFC TV: the strip with the plate on top, the player under it, full width.
-     The chip's --primary is the on-air red here (6.2:1 on black), and the veil
-     keeps the strip near-black over any part of the photo. */
+     The chip's --primary is the on-air red here (6.2:1 on black). Plain
+     near-black below 901 px: a CSS background is fetched as soon as the box is
+     laid out, and the cage photo (121 KB) would cost every phone that visits
+     the home for a texture seen at 10 % (the footer stopped fetching it on
+     30-nov). From 901 px up, the photo under the veil, which keeps the strip
+     near-black over any part of it (the @media below). */
   .hvids .tv--live {
     --primary: var(--tally-hot);
     display: flex;
     flex-direction: column;
-    background: #050506 var(--img-frente) center 40% / cover no-repeat;
+    background: #050506;
   }
   .hvids .tv--live::before {
     background: rgba(5, 5, 6, 0.9);
+  }
+  @media (min-width: 901px) {
+    .hvids .tv--live {
+      background-image: var(--img-frente);
+      background-position: center 40%;
+      background-size: cover;
+      background-repeat: no-repeat;
+    }
   }
   .hvids .tv__head,
   .hvids .tv__screen {

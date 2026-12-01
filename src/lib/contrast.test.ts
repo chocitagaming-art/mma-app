@@ -433,23 +433,49 @@ describe("el chip «EN VIVO» de la cabecera cumple WCAG 1.4.3", () => {
     expect(clases).not.toMatch(/hover:bg-/);
   });
 
-  it("el distintivo EN DIRECTO de UFC TV (home/ufc-tv.tsx) es ESTE mismo chip, no otra mezcla", () => {
-    // UFC TV reutiliza la combinación del chip de la cabecera —texto --primary
-    // sobre un 5 % de --primary— en vez de estrenar una. Vive sobre el fondo de
-    // la página (--background), el mismo contra el que se mide arriba, así que
-    // los números de este bloque valen para los dos. Si alguien le sube el
-    // tinte o le pone hover de fondo, deja de estar medido y cae aquí.
+  it("el distintivo EN DIRECTO de UFC TV (home/ufc-tv.tsx) es la forma del chip, sin texto, con el rojo de antena sobre el negro de la tele", () => {
+    // portada-vids (1-dic-2026): el distintivo ya NO vive sobre --background
+    // ni lleva texto. Está dentro de .tv--live (siempre oscura, #050506), donde
+    // app/portada-feed.css redefine --primary a --tally-hot, y es solo la luz
+    // que late: la placa ya dice «En directo» / «Estreno», así que el chip no
+    // lo repite (aria-hidden). Lo que se mide es eso: que no tenga texto, que
+    // --primary sea el rojo de antena dentro de la tele y que ese rojo, como
+    // elemento gráfico (1.4.11), aguante 3:1 sobre el negro de la tele. El rojo
+    // como TEXTO sobre las superficies «air» lo mide contrast-retransmision.test.ts.
     const tv = readFileSync(
       fileURLToPath(new URL("../components/home/ufc-tv.tsx", import.meta.url)),
       "utf8",
     );
-    const distintivo = [...tv.matchAll(/className="([^"]+)"/g)]
-      .map((m) => m[1])
-      .find((clases) => clases.includes("rounded-full") && clases.includes("text-primary"));
-    expect(distintivo, "no encontré el distintivo de UFC TV").toBeDefined();
-    expect(distintivo).toContain("bg-primary/5");
-    expect(distintivo).not.toMatch(/\bbg-primary\/(?!5\b)/);
-    expect(distintivo).not.toMatch(/hover:bg-/);
+    const apertura = [...tv.matchAll(/<span\b[^>]*className="([^"]+)"[^>]*>/g)].find(
+      (m) => m[1].includes("rounded-full") && m[1].includes("text-primary"),
+    );
+    expect(apertura, "no encontré el distintivo de UFC TV").toBeDefined();
+    const clases = apertura![1];
+    expect(clases).toContain("bg-primary/5");
+    expect(clases).not.toMatch(/\bbg-primary\/(?!5\b)/);
+    expect(clases).not.toMatch(/hover:bg-/);
+    expect(apertura![0], "el distintivo no es decorativo para el lector de pantalla").toMatch(/\saria-hidden\b/);
+    // Dentro: solo el punto (un span vacío que se cierra a sí mismo), ni una letra.
+    const desde = apertura!.index! + apertura![0].length;
+    const dentro = tv.slice(desde, tv.indexOf("</span>", desde));
+    expect(dentro.replace(/<span\b[^>]*\/>/g, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "").trim(), "el distintivo lleva texto").toBe("");
+
+    const portada = readFileSync(
+      fileURLToPath(new URL("../app/portada-feed.css", import.meta.url)),
+      "utf8",
+    );
+    const regla = /\.hvids \.tv--live\s*\{([^}]*)\}/.exec(portada)?.[1] ?? "";
+    expect(regla, "dentro de la tele --primary no es el rojo de antena").toMatch(/--primary:\s*var\(--tally-hot\)/);
+    expect(regla, "la tele ya no es casi negra").toMatch(/background:\s*#050506\b/);
+    const retrans = readFileSync(
+      fileURLToPath(new URL("../app/retransmision.css", import.meta.url)),
+      "utf8",
+    );
+    const rojo = /--tally-hot:\s*(#[0-9a-f]{6})/i.exec(retrans)?.[1];
+    expect(rojo, "no encontré --tally-hot").toBeDefined();
+    const ratio = contrastRatio(rojo!, "#050506");
+    expect(ratio).not.toBeNull();
+    expect(ratio as number).toBeGreaterThanOrEqual(UMBRAL);
   });
 });
 

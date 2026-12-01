@@ -135,12 +135,50 @@ describe("the CSS of «Vídeos» (app/portada-feed.css)", () => {
     expect(css).toMatch(/\.hvids \.vids__grid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1\.6fr\)\s+minmax\(0,\s*1fr\)/);
     expect(css).toMatch(/@media \(max-width: 900px\)\s*\{[\s\S]*\.hvids \.vids__grid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
   });
-  it("the backgrounds are the site's own photos: the cage for UFC TV, the arena for the channel", () => {
-    expect(css).toMatch(/\.hvids \.tv--live\s*\{[^}]*var\(--img-frente\)/);
+  it("the backgrounds are the site's own photos: the cage for UFC TV (from 901 px), the arena for the channel", () => {
+    expect(css).toMatch(/@media \(min-width: 901px\)\s*\{\s*\.hvids \.tv--live\s*\{[^}]*var\(--img-frente\)/);
     expect(css).toMatch(/\.hvids \.tv--canal\s*\{[^}]*var\(--img-pabellon\)/);
   });
   it("the plate of UFC TV is NOT laid over the player (only the channel's card puts it on top)", () => {
     expect(css).not.toMatch(/\.hvids \.tv--live \.tv__bug\s*\{[^}]*position:\s*absolute/);
     expect(css).not.toMatch(/\.hvids \.tv__bug\s*\{[^}]*position:\s*absolute/);
+  });
+});
+
+/** `css` without its `@media (min-width: 901px) { … }` blocks, and those blocks' bodies. */
+function splitDesktop(css: string): { rest: string; desktop: string } {
+  let rest = css;
+  let desktop = "";
+  for (;;) {
+    const at = rest.search(/@media \(min-width: 901px\)\s*\{/);
+    if (at < 0) return { rest, desktop };
+    const open = rest.indexOf("{", at);
+    let depth = 0;
+    let end = open;
+    for (; end < rest.length; end++) {
+      if (rest[end] === "{") depth++;
+      else if (rest[end] === "}" && --depth === 0) break;
+    }
+    desktop += rest.slice(open + 1, end);
+    rest = rest.slice(0, at) + rest.slice(end + 1);
+  }
+}
+
+describe("the TV frame does not cost a phone a photo", () => {
+  it(".tv--live paints the cage photo only from 901 px up (121 KB under a 90 % veil)", () => {
+    // A CSS background is fetched as soon as its box is laid out, on screen or
+    // not: the cage photo under .tv--live cost every visit to the home 121 KB
+    // (also on a phone) to show through at 10 %, and it is the same photo the
+    // footer stopped fetching on 30-nov (e2e/carga-ligera.spec.ts, .is-far).
+    // Same rule the owner chose for the results box (decision 9 of 1-dic: the
+    // photo only from 901 px). The channel's card keeps its arena photo.
+    const css = readFileSync(fileURLToPath(new URL("../../app/portada-feed.css", import.meta.url)), "utf8");
+    const { rest, desktop } = splitDesktop(css);
+    const rules = [...rest.matchAll(/([^{}]*\.tv--live[^{}]*)\{([^{}]*)\}/g)];
+    expect(rules.length, "no .tv--live rule found").toBeGreaterThan(0);
+    for (const [, selector, body] of rules) {
+      expect(body, `${selector.trim()} paints a picture below 901 px`).not.toMatch(/url\(|var\(--img-/);
+    }
+    expect(desktop).toMatch(/\.hvids \.tv--live\s*\{[^}]*background-image:\s*var\(--img-frente\)/);
   });
 });
