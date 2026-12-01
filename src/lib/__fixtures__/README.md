@@ -12,6 +12,7 @@ con `import x from "@/lib/__fixtures__/…json"` (ver
 | `predict-response.json` | Respuesta del servicio de predicción, byte a byte |
 | `grip-live-*.json` | Series de muestras del directo para T3 (variante B del reparto de agarre) |
 | `ufc-tv-2026-09-28.json` | Vídeos de los canales UFC y UFC Español (videos.list) + los eventos de esas semanas, para UFC TV |
+| `en-vivo-estados.ts` | Los estados de /en-vivo con datos fijos (`combate`, `previa`, `sin`, `sellando`) para el modo `EN_VIVO_FIXTURE` y la e2e `directo-sin-recarga` |
 
 ---
 
@@ -205,3 +206,41 @@ Detalles que NO hay que "arreglar" al leerla:
   les quita el final y, si era un directo de verdad, les pone `P0D`.
 - `uXf5Da2QkR8` y `AWfWwkQz0yc` son ruedas de prensa **programadas**
   (`upcoming`): tienen que quedar fuera.
+
+---
+
+## `en-vivo-estados.ts` — /en-vivo sin velada en directo
+
+No es JSON: es una función, `enVivoFixtureSnapshot(estado, now)`, que devuelve un
+`LiveSnapshot` (`src/lib/live-snapshot.ts`), es decir **lo mismo que devuelven**
+`getLiveEventCandidate`, `getEventDetail`, `getEventWeighIns`,
+`getLiveFightStats` y `getFightSampleSeries` juntos. Es función porque los
+horarios van **relativos a `now`**: la fase (`pre`/`live`) sale igual el día que
+se ejecute.
+
+**Cómo se enciende:** el servidor arranca con `EN_VIVO_FIXTURE=1` y cada
+petición elige el estado con la cookie `en_vivo_fixture=combate|previa|sin|sellando`
+(Playwright: `context.addCookies`). Sin la variable, con un valor de cookie
+desconocido o con `VERCEL_ENV=production`, es el camino real. La página marca el
+estado servido con `data-en-vivo-fixture="…"`: una e2e que no lo encuentre debe
+**fallar**, no saltarse.
+
+| Estado | Qué trae |
+|---|---|
+| `sin` | Ningún evento (`candidate: null`) |
+| `previa` | Fase `pre`: el primer tramo dentro de 3 h, nadie con resultado |
+| `combate` | Fase `live`: preliminares iniciales resueltas (12872, 14022), **14232 en curso** (asalto 2, muestra 20 de su serie real) y el estelar dentro de 1 h |
+| `sellando` | Igual, pero la `post` de 14232 llegó hace 1 min y aún no hay ganador ni método → «Sellando» |
+
+Detalles que NO hay que "arreglar":
+
+- Luchadores e ids de combate son **reales** (los de `grip-live-*.json`; a 12880
+  solo se le conocen los apellidos, Buzukja y Grad). La **cartelera es un
+  montaje** (esos cinco combates no fueron una velada), y **récords y cuotas son
+  ilustrativos**. Por eso el nombre del evento lleva «(datos de prueba)».
+- Las muestras de 14232 son la serie real de `grip-live-14232.json` **desplazada
+  en el tiempo** (la última, 10 s antes de `now` en `combate`; 1 min en
+  `sellando`), no inventadas.
+- El vídeo va «escrito a mano» (`liveVideoId` = un id real del bucle enlatado de
+  UFC TV) para que no haya detección en YouTube; la e2e lo sustituye por el stub
+  de `e2e/helpers.ts`.

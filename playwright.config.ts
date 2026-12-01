@@ -99,7 +99,11 @@ export default defineConfig({
           // The hero's UFC shorts, canned too (src/lib/ufc-shorts.ts,
           // readShortsFixtureMode): made-up ids and inline SVG thumbnails, so
           // the hero never reaches YouTube nor its image CDN.
-          env: { UFC_TV_FIXTURE: "loop", UFC_SHORTS_FIXTURE: "list" },
+          //
+          // /en-vivo's canned live states (src/lib/live-snapshot.ts): the
+          // cookie en_vivo_fixture picks one; e2e/directo-sin-recarga.spec.ts
+          // goes red without it.
+          env: { UFC_TV_FIXTURE: "loop", UFC_SHORTS_FIXTURE: "list", EN_VIVO_FIXTURE: "1" },
         },
       }
     : {}),

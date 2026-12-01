@@ -862,12 +862,16 @@ test("/en-vivo: el marcador con las caras grandes (72/96 px), el chip encima, el
     return;
   }
 
-  // El refresco del directo (AutoRefresh, router.refresh cada 20 s): nada se
-  // mueve si no cambia nada.
+  // El refresco del directo (AutoRefresh cada 20 s; desde s3 es la Server
+  // Action refrescarDirecto, un POST con cabecera next-action, no un GET rsc):
+  // nada se mueve si no cambia nada.
   await asentar(page, 390);
   const antes = await bloquesEnVivo(page);
   const refresco = page.waitForRequest(
-    (peticion: Request) => new URL(peticion.url()).pathname === "/en-vivo" && peticion.headers()["rsc"] === "1",
+    (peticion: Request) =>
+      new URL(peticion.url()).pathname === "/en-vivo" &&
+      peticion.method() === "POST" &&
+      Boolean(peticion.headers()["next-action"]),
     { timeout: 45_000 },
   );
   await (await refresco).response();

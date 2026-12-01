@@ -34,7 +34,8 @@
 //        vivo y ahorrarte el build. Pasa la misma comprobación, así que tiene
 //        que estar arrancado desde el build de este worktree y con el commit:
 //          npx next build && VERCEL_GIT_COMMIT_SHA=$(git rev-parse HEAD) \
-//            UFC_TV_FIXTURE=loop UFC_SHORTS_FIXTURE=list npx next start -p 3110
+//            UFC_TV_FIXTURE=loop UFC_SHORTS_FIXTURE=list EN_VIVO_FIXTURE=1 \
+//            npx next start -p 3110
 //        Sirve para iterar y NO da el verde de aceptación: ese build no lo ha
 //        compilado el megatest y no sabe si lleva tus últimos cambios)
 //
@@ -157,6 +158,8 @@ const steps = [
       // portada-noticias, exit code 0). Values the owner brings win.
       UFC_TV_FIXTURE: process.env.UFC_TV_FIXTURE || "loop",
       UFC_SHORTS_FIXTURE: process.env.UFC_SHORTS_FIXTURE || "list",
+      // /en-vivo's canned live states (src/lib/live-snapshot.ts).
+      EN_VIVO_FIXTURE: process.env.EN_VIVO_FIXTURE || "1",
       // Before the first test, whoever answers must serve this build at HEAD
       // (e2e/global-setup.ts, which playwright.config.ts turns on with these).
       E2E_EXPECT_VERSION: HEAD.slice(0, 7),
@@ -187,7 +190,8 @@ if (!RAPIDO && BASE_URL) {
       "test se comprueba que sirve\n  el build de este worktree y el commit HEAD; si no, la puerta sale en rojo. " +
       "Arráncalo así:\n" +
       "    npx next build && VERCEL_GIT_COMMIT_SHA=$(git rev-parse HEAD) \\\n" +
-      "      UFC_TV_FIXTURE=loop UFC_SHORTS_FIXTURE=list npx next start -p <puerto>\n" +
+      "      UFC_TV_FIXTURE=loop UFC_SHORTS_FIXTURE=list EN_VIVO_FIXTURE=1 \\\n" +
+      "      npx next start -p <puerto>\n" +
       "  Sirve para iterar: el verde de aceptación es la corrida sin PLAYWRIGHT_BASE_URL.\n",
   );
 }

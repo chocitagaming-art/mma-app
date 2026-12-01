@@ -120,18 +120,12 @@ export function mapLiveFightStatsRow(row: {
   };
 }
 
-// Marcadores de estado ESPN para peleas canceladas/aplazadas (mismo criterio
-// que el escritor is_cancelled_status). El escritor ya borra esas filas, pero
-// como defensa una fila cancelada que se colara NO debe leerse como "Final".
-const CANCELLED_STATUS_MARKERS = ["CANCEL", "POSTPON", "FORFEIT", "ABANDON", "SUSPEND"];
+// Cancelled/postponed ESPN statuses: lib/live-status.ts. It lives in its own module (lib/live-status.ts): lib/live-event.ts needs it and
+// is imported by the header's live chip, in every page's layout, while this
+// module pulls lib/format.ts (~3.4 KB) along (e2e/presupuesto-layout.spec.ts).
+import { isCancelledLiveStatus } from "@/lib/live-status";
 
-export function isCancelledLiveStatus(statusName: string | null): boolean {
-  if (!statusName) {
-    return false;
-  }
-  const upper = statusName.toUpperCase();
-  return CANCELLED_STATUS_MARKERS.some((marker) => upper.includes(marker));
-}
+export { isCancelledLiveStatus };
 
 // Estado fino en español para la cabecera del panel. Los nombres conocidos se
 // traducen; lo desconocido degrada al detail crudo de ESPN ("End R2") antes

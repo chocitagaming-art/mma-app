@@ -1,0 +1,192 @@
+import { cookies } from "next/headers";
+
+import { sql } from "@/lib/db";
+import { mapFightTimelineSample, type FightTimelineSample } from "@/lib/fight-timeline";
+import { resolveLivePhase, type LivePhase } from "@/lib/live-event";
+import { mapLiveFightStatsRow, type LiveFightStats } from "@/lib/live-stats";
+import { getEventDetail, getEventWeighIns } from "@/lib/queries/events";
+import {
+  getFightSampleSeries,
+  getLiveEventCandidate,
+  getLiveFightStats,
+  type LiveEventCandidate,
+} from "@/lib/queries/live";
+import type { EventDetail, EventWeighIn } from "@/lib/types";
+
+// Everything /en-vivo reads, in one place (tanda 6, F1). page.tsx paints it;
+// the refresh Server Action (app/en-vivo/actions.ts) runs it in STRICT mode
+// first and only refreshes the page when it comes out clean (s3).
+//
+// 🪤 The 60 s cache of getEventDetail is NOT wrapped nor bypassed here: it is
+// called exactly as page.tsx called it. During the event it is where every
+// result shows up (docs/CLAUDE.md §6).
+
+// ── Canned mode (e2e / rehearsal) ───────────────────────────────────────────
+// EN_VIVO_FIXTURE=1 switches the mode on; the `en_vivo_fixture` cookie picks
+// the state per request (Playwright sets it with context.addCookies, and it
+// travels in the Server Action's POST too). Ignored when VERCEL_ENV is
+// 'production': production never paints a canned page.
+export const EN_VIVO_FIXTURE_COOKIE = "en_vivo_fixture";
+export const EN_VIVO_FIXTURE_STATES = ["combate", "previa", "sin", "sellando"] as const;
+export type EnVivoFixtureState = (typeof EN_VIVO_FIXTURE_STATES)[number];
+
+function fixtureModeOn(env: Record<string, string | undefined>): boolean {
+  return env.EN_VIVO_FIXTURE === "1" && env.VERCEL_ENV !== "production";
+}
+
+export function readEnVivoFixture(
+  env: Record<string, string | undefined>,
+  cookieValue: string | undefined,
+): EnVivoFixtureState | null {
+  if (!fixtureModeOn(env)) {
+    return null;
+  }
+  return EN_VIVO_FIXTURE_STATES.find((state) => state === cookieValue) ?? null;
+}
+
+export type LiveSnapshot = {
+  // The canned state served, or null on the real path. The page marks it in
+  // the DOM so an e2e can FAIL (not skip) when it hits a real server.
+  fixture: EnVivoFixtureState | null;
+  now: Date;
+  candidate: LiveEventCandidate | null;
+  phase: LivePhase;
+  event: EventDetail | null;
+  weighIns: EventWeighIn[];
+  liveStats: Map<number, LiveFightStats>;
+  sampleSeries: Map<number, FightTimelineSample[]>;
+};
+
+// ── Strict reads ────────────────────────────────────────────────────────────
+// Same SQL as getLiveFightStats / getFightSampleSeries (lib/queries/live.ts),
+// but THROWING. Those two degrade to an empty map on purpose (a failure must
+// not send the page to error.tsx), which is right for painting and wrong for
+// deciding whether to refresh: with an empty map the «En curso» row goes back
+// to «Por empezar», «Sellando» disappears and the film is wiped. Keep both
+// copies in step if one changes.
+
+type LiveFightStatsRow = {
+  fight_id: number;
+  state: string | null;
+  status_name: string | null;
+  status_detail: string | null;
+  period: number | null;
+  display_clock: string | null;
+  stats: unknown;
+  updated_at: string | null;
+};
+
+async function getLiveFightStatsStrict(fightIds: number[]): Promise<Map<number, LiveFightStats>> {
+  const map = new Map<number, LiveFightStats>();
+  if (fightIds.length === 0) {
+    return map;
+  }
+  const rows = await sql<LiveFightStatsRow>(
+    `SELECT fight_id, state, status_name, status_detail, period,
+            display_clock, stats, updated_at::text AS updated_at
+     FROM live_fight_stats
+     WHERE fight_id = ANY($1)
+       AND (state = 'post' OR updated_at > now() - interval '30 minutes')`,
+    [fightIds],
+  );
+  for (const row of rows) {
+    const mapped = mapLiveFightStatsRow(row);
+    if (mapped) {
+      map.set(mapped.fightId, mapped);
+    }
+  }
+  return map;
+}
+
+type FightSampleRow = {
+  fight_id: number;
+  state: string | null;
+  status_name: string | null;
+  period: number | null;
+  display_clock: string | null;
+  stats: unknown;
+  sampled_at: string | null;
+};
+
+async function getFightSampleSeriesStrict(
+  fightIds: number[],
+): Promise<Map<number, FightTimelineSample[]>> {
+  const map = new Map<number, FightTimelineSample[]>();
+  if (fightIds.length === 0) {
+    return map;
+  }
+  const rows = await sql<FightSampleRow>(
+    `SELECT fight_id, state, status_name, period, display_clock, stats,
+            sampled_at::text AS sampled_at
+     FROM live_fight_stat_samples
+     WHERE fight_id = ANY($1)
+     ORDER BY fight_id ASC, sampled_at ASC, id ASC`,
+    [fightIds],
+  );
+  for (const row of rows) {
+    const mapped = mapFightTimelineSample(row);
+    if (!mapped) {
+      continue;
+    }
+    const series = map.get(row.fight_id) ?? [];
+    series.push(mapped);
+    map.set(row.fight_id, series);
+  }
+  return map;
+}
+
+export async function loadLiveSnapshot(
+  now: Date = new Date(),
+  { strict = false }: { strict?: boolean } = {},
+): Promise<LiveSnapshot> {
+  // The cookie is only read with the mode on: on the real path (production
+  // included) this costs nothing and changes nothing.
+  if (fixtureModeOn(process.env)) {
+    const jar = await cookies();
+    const fixture = readEnVivoFixture(process.env, jar.get(EN_VIVO_FIXTURE_COOKIE)?.value);
+    if (fixture) {
+      const { enVivoFixtureSnapshot } = await import("@/lib/__fixtures__/en-vivo-estados");
+      return enVivoFixtureSnapshot(fixture, now);
+    }
+  }
+
+  if (strict) {
+    // A cheap probe: with no candidate (or a cached one) nothing below
+    // touches the base, and «the base answers» is the least a refresh needs.
+    await sql("SELECT 1");
+  }
+
+  const candidate = await getLiveEventCandidate();
+  const phase = candidate ? resolveLivePhase(candidate, now) : "none";
+  // Los pesajes viajan con la ficha del evento porque el dueño los quiere
+  // TAMBIÉN aquí. getEventWeighIns has no cache and no catch: before s3 a
+  // failing weigh-in sent the whole page to error.tsx and unmounted the video
+  // (path B). Painting, it degrades to []; strict, it counts as a failure.
+  const [event, weighIns] = candidate
+    ? await Promise.all([
+        getEventDetail(candidate.id),
+        strict
+          ? getEventWeighIns(candidate.id)
+          : getEventWeighIns(candidate.id).catch((error: unknown) => {
+              console.error("getEventWeighIns degraded to [] on /en-vivo:", error);
+              return [] as EventWeighIn[];
+            }),
+      ])
+    : [null, [] as EventWeighIn[]];
+
+  // Filas vivas y series de muestras: solo en fase 'live' (en 'pre' la tabla
+  // no tiene filas de este evento todavía). Se piden ANTES de decidir
+  // "terminado": la señal de ESPN es la única que cierra un estelar en
+  // empate/NC. Las dos consultas son independientes -> en paralelo.
+  const fightIds = event?.bouts.map((bout) => bout.fightId) ?? [];
+  const [liveStats, sampleSeries] =
+    event && phase === "live"
+      ? await Promise.all(
+          strict
+            ? [getLiveFightStatsStrict(fightIds), getFightSampleSeriesStrict(fightIds)]
+            : [getLiveFightStats(fightIds), getFightSampleSeries(fightIds)],
+        )
+      : [new Map<number, LiveFightStats>(), new Map<number, FightTimelineSample[]>()];
+
+  return { fixture: null, now, candidate, phase, event, weighIns, liveStats, sampleSeries };
+}

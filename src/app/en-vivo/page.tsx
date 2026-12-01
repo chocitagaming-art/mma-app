@@ -18,18 +18,12 @@ import { diasHastaLaVelada, formatFechaVeladaCorta } from "@/lib/ufc-today";
 import {
   computeBoutStates,
   isMainEventFinished,
-  resolveLivePhase,
+  liveSignals,
   type BoutLiveState,
 } from "@/lib/live-event";
 import { EventLiveEmbed } from "@/components/event-live-embed";
 import { EventWeighInsSection } from "@/components/event-weigh-ins";
-import { getEventDetail, getEventWeighIns } from "@/lib/queries/events";
-import {
-  getFightSampleSeries,
-  getLiveEventCandidate,
-  getLiveFightStats,
-} from "@/lib/queries/live";
-import { isCancelledLiveStatus, type LiveFightStats } from "@/lib/live-stats";
+import { loadLiveSnapshot } from "@/lib/live-snapshot";
 import { getLivePick, needsLiveDetection, resolveEventVideo } from "@/lib/ufc-tv";
 import { cn } from "@/lib/utils";
 import type { EventBout } from "@/lib/types";
@@ -72,6 +66,14 @@ function StateChip({ state }: { state: BoutLiveState }) {
           A continuación
         </span>
       );
+    case "sealing":
+      // ESPN closed the fight and the winner is not published yet: neither
+      // «En curso» nor an empty «Finalizada». Nothing is guessed.
+      return (
+        <span className={cn(base, "border-foreground/30 bg-muted text-foreground")}>
+          Sellando
+        </span>
+      );
     case "finished":
       return (
         <span className={cn(base, "border-win/40 bg-win/10 text-win")}>
@@ -99,63 +101,26 @@ function mobileResultLine(bout: EventBout): string | null {
 }
 
 export default async function LivePage() {
-  const candidate = await getLiveEventCandidate();
-  const phase = candidate ? resolveLivePhase(candidate, new Date()) : "none";
-  // Los pesajes viajan con la ficha del evento porque el dueño los quiere
-  // TAMBIÉN aquí: hasta ahora solo salían en /eventos/[id], y esta es la página
-  // donde está la gente la noche de la velada. La sección se oculta sola si no
-  // hay filas, así que no estorba en un evento sin pesaje publicado.
-  const [event, weighIns] = candidate
-    ? await Promise.all([
-        getEventDetail(candidate.id),
-        getEventWeighIns(candidate.id),
-      ])
-    : [null, []];
-  // Filas vivas (estado fino + stats por pelea) que el bucle de mma-ingesta
-  // escribe cada ~2 min. Solo en fase 'live': en 'pre' la tabla no tiene filas
-  // de este evento todavía (SELECT vacío garantizado, hallazgo 7a). Se piden
-  // ANTES de decidir "terminado": la señal ESPN state='post' (liveFinishedIds)
-  // es la ÚNICA que marca un estelar en empate/NC — que el pipeline no escribe
-  // en fights hasta el backfill tardío de ufcstats (re-revisión adversarial).
-  // Timeline del directo (mig. 024): las series de muestras del evento para
-  // el mini-gráfico del panel viajan junto a las filas vivas. Ambas queries
-  // son independientes -> en paralelo (mismo patrón que /fights/[id]); cada
-  // una degrada a mapa vacío sola.
-  const [liveStats, sampleSeries] =
-    event && phase === "live"
-      ? await Promise.all([
-          getLiveFightStats(event.bouts.map((bout) => bout.fightId)),
-          getFightSampleSeries(event.bouts.map((bout) => bout.fightId)),
-        ])
-      : [new Map<number, LiveFightStats>(), new Map<number, never[]>()];
-  const liveFinishedIds = new Set(
-    [...liveStats.values()]
-      .filter(
-        (stats) =>
-          stats.state === "post" && !isCancelledLiveStatus(stats.statusName),
-      )
-      .map((stats) => stats.fightId),
-  );
-  // Qué combate se está disputando SEGÚN ESPN, para no tener que deducirlo del
-  // orden de cartelera (ver el aviso de computeBoutStates: el 25-jul una pelea
-  // retirada en mitad de la velada se quedó con la etiqueta "EN CURSO" mientras
-  // la de al lado peleaba de verdad). Exigimos asalto >= 1 a propósito: ESPN
-  // pone state='in' ya en los paseíllos, con todas las stats a 0.
-  const liveInProgressIds = new Set(
-    [...liveStats.values()]
-      .filter(
-        (stats) =>
-          stats.state === "in" &&
-          (stats.period ?? 0) >= 1 &&
-          !isCancelledLiveStatus(stats.statusName),
-      )
-      .map((stats) => stats.fightId),
-  );
+  // All the reading lives in lib/live-snapshot.ts (tanda 6, F1): the refresh
+  // Server Action runs the same load in strict mode before refreshing (s3).
+  // With EN_VIVO_FIXTURE=1 and its cookie (never in production) the data is
+  // canned; `fixture` says which state, and is marked on the page.
+  const { fixture, now, candidate, phase, event, weighIns, liveStats, sampleSeries } =
+    await loadLiveSnapshot();
+  // ESPN's signals (lib/live-event.ts, liveSignals): which fight is being
+  // fought (state 'in' and round >= 1: ESPN already says 'in' during the
+  // walkouts), which ones it closed and when ('post' or STATUS_END_OF_FIGHT,
+  // which arrives with 'in'; ver el aviso de computeBoutStates: el 25-jul una
+  // pelea retirada se quedó «EN CURSO» mientras la de al lado peleaba), and
+  // which ones have been closed long enough to stop «sealing».
+  const signals = liveSignals(liveStats.values(), sampleSeries, now);
   // Evento recién terminado: el estelar ya cayó (por resultado en fights O por
-  // ESPN 'post', que cubre empates/NC). Aunque la ventana 'live' (main+8h) siga
-  // abierta NO es "En directo": mostramos resultados en modo "Finalizado" y no
-  // es estado vacío.
-  const over = event ? isMainEventFinished(event.bouts, liveFinishedIds) : false;
+  // ESPN, que cubre empates/NC). An ESPN close only counts once the sealing
+  // cap is over (closedIds): a main event still SEALING keeps the page live
+  // and refreshing until the winner arrives. Aunque la ventana 'live' siga
+  // abierta NO es "En directo": modo "Finalizado".
+  const over = event ? isMainEventFinished(event.bouts, signals.closedIds) : false;
+  const fixtureMark = fixture ? { "data-en-vivo-fixture": fixture } : {};
 
   // La fecha que ve el espectador español, no la de la sede: para el 1087,
   // `event_date` dice 8-ago y su estelar cae a las 02:00 del domingo 9.
@@ -165,7 +130,7 @@ export default async function LivePage() {
   // estado vacío con el siguiente evento como invitación a actuar.
   if (!candidate || !event || (phase === "none" && !over)) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+      <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14" {...fixtureMark}>
         <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-primary">
           En vivo
         </p>
@@ -232,7 +197,7 @@ export default async function LivePage() {
   // el viernes por la noche esta página rotulaba como "de hoy" la velada del
   // sábado, mientras /ufc-hoy decía "dentro de 1 día". Mismo criterio que el
   // chip del header y que /ufc-hoy: el día lógico de Madrid.
-  const diasHastaLaProxima = diasHastaLaVelada(candidate, new Date());
+  const diasHastaLaProxima = diasHastaLaVelada(candidate, now);
   const rotuloDeFase =
     diasHastaLaProxima === 0
       ? "Evento de hoy"
@@ -245,9 +210,10 @@ export default async function LivePage() {
     event.bouts,
     over ? "none" : phase,
     candidate,
-    new Date(),
-    liveFinishedIds,
-    liveInProgressIds,
+    now,
+    signals.closedIds,
+    signals.inProgressIds,
+    signals.endedAt,
   );
   const finishedCount = event.bouts.filter(
     (bout) => states.get(bout.fightId) === "finished",
@@ -291,7 +257,7 @@ export default async function LivePage() {
       : "la cartelera estelar";
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14" {...fixtureMark}>
       <p
         className={cn(
           "flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.2em]",
@@ -433,7 +399,7 @@ export default async function LivePage() {
                         // undefined y hacía oscilar defaultOpen, reabriendo un
                         // panel que el usuario había cerrado (re-revisión). El
                         // estado 'live' es estable ante esos fallos.
-                        panelDefaultOpen={state === "live"}
+                        panelDefaultOpen={state === "live" || state === "sealing"}
                         // La fila grande, como la ficha y /ufc-hoy (el dueño,
                         // 30-oct-2026 por la noche: el «Ver en directo» de la
                         // ficha llevaba a caras pequeñas). El reproductor del

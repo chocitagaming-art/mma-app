@@ -1,4 +1,7 @@
 import { parseEventTimestamp } from "@/lib/event-time";
+import type { FightTimelineSample } from "@/lib/fight-timeline";
+import { isCancelledLiveStatus } from "@/lib/live-status";
+import type { LiveFightStats } from "@/lib/live-stats";
 
 // T3-A (fase A): estado "en directo" derivado de la BD. live-results (mma-ingesta)
 // rellena fights.winner_id/method/end_round/end_time durante el evento; aquí solo
@@ -7,7 +10,13 @@ import { parseEventTimestamp } from "@/lib/event-time";
 
 export type LivePhase = "none" | "pre" | "live";
 
-export type BoutLiveState = "finished" | "live" | "next" | "pending";
+// "sealing": ESPN already closed the fight ('post', or STATUS_END_OF_FIGHT,
+// which arrives with state 'in') but `fights` has neither winner nor method
+// yet. It lasts SEALING_MAX_MS at most (D8 of tanda 6): a draw or a no
+// contest arrives live with no method, so without a cap it would never end.
+export type BoutLiveState = "finished" | "sealing" | "live" | "next" | "pending";
+
+export const SEALING_MAX_MS = 10 * 60_000;
 
 // Horarios de un evento tal y como llegan de las queries (timestamptz ::text).
 export type LiveEventTimes = {
@@ -175,6 +184,9 @@ function segmentStart(
 //   tramo aún no ha empezado (huecos entre prelims y estelares) es "next"; si ya
 //   empezó, "live".
 // - "pending": el resto. Con fase != "live" nadie está en curso.
+// - "sealing" (tanda 6): ESPN cerró la pelea (liveEndedAt, ver liveSignals) y
+//   aún no hay ni ganador ni método. A los SEALING_MAX_MS pasa a "finished".
+//   Un resultado escrito o liveFinishedIds mandan sobre ella.
 // Vía de escape (revisión adversarial): si una pelea con bout_order MENOR que
 // la candidata ya terminó, la cronología demuestra que la candidata fue SALTADA
 // (cancelación del día no marcada aún, o live-results sin match para ella) —
@@ -203,27 +215,42 @@ export function computeBoutStates(
   now: Date,
   liveFinishedIds?: ReadonlySet<number>,
   liveInProgressIds?: ReadonlySet<number>,
+  liveEndedAt?: ReadonlyMap<number, Date>,
 ): Map<number, BoutLiveState> {
   const states = new Map<number, BoutLiveState>();
 
   for (const bout of bouts) {
-    const finished =
-      bout.method != null ||
-      bout.winnerId != null ||
-      (liveFinishedIds?.has(bout.fightId) ?? false);
-    states.set(bout.fightId, finished ? "finished" : "pending");
+    const hasResult = bout.method != null || bout.winnerId != null;
+    const endedAt = liveEndedAt?.get(bout.fightId);
+    if (hasResult || (liveFinishedIds?.has(bout.fightId) ?? false)) {
+      states.set(bout.fightId, "finished");
+    } else if (endedAt) {
+      states.set(
+        bout.fightId,
+        now.getTime() - endedAt.getTime() >= SEALING_MAX_MS ? "finished" : "sealing",
+      );
+    } else {
+      states.set(bout.fightId, "pending");
+    }
   }
 
   if (phase !== "live") {
     return states;
   }
 
+  // For the chronology a sealing fight is OVER (P0-7): it is never a
+  // candidate and it counts for minFinishedOrder. Otherwise, with no 'in'
+  // signal, the fallback below picks it again and paints it «En curso».
+  const closed = (fightId: number) => {
+    const state = states.get(fightId);
+    return state === "finished" || state === "sealing";
+  };
+
   // El dato manda sobre la deducción. Un resultado ya escrito gana igualmente:
   // un snapshot 'in' rancio no debe resucitar una pelea cerrada.
   const enCurso = bouts.filter(
     (bout) =>
-      (liveInProgressIds?.has(bout.fightId) ?? false) &&
-      states.get(bout.fightId) !== "finished",
+      (liveInProgressIds?.has(bout.fightId) ?? false) && !closed(bout.fightId),
   );
   if (enCurso.length > 0) {
     for (const bout of enCurso) {
@@ -235,7 +262,7 @@ export function computeBoutStates(
   let minFinishedOrder = Infinity;
   for (const bout of bouts) {
     if (
-      states.get(bout.fightId) === "finished" &&
+      closed(bout.fightId) &&
       bout.boutOrder != null &&
       bout.boutOrder < minFinishedOrder
     ) {
@@ -245,7 +272,7 @@ export function computeBoutStates(
 
   let candidate: LiveBoutInput | null = null;
   for (const bout of bouts) {
-    if (states.get(bout.fightId) === "finished" || bout.boutOrder == null) {
+    if (closed(bout.fightId) || bout.boutOrder == null) {
       continue;
     }
     if (bout.boutOrder >= minFinishedOrder) {
@@ -298,4 +325,64 @@ export function isMainEventFinished(
     main.winnerId != null ||
     (liveFinishedIds?.has(main.fightId) ?? false)
   );
+}
+
+const END_OF_FIGHT_STATUS = "STATUS_END_OF_FIGHT";
+
+function endsFight(state: "in" | "post", statusName: string | null): boolean {
+  return state === "post" || statusName === END_OF_FIGHT_STATUS;
+}
+
+export type LiveSignals = {
+  // Fights ESPN gave as over, with WHEN: the first 'post'/END_OF_FIGHT sample,
+  // else `now` for END_OF_FIGHT. A 'post' row without one is only in closedIds.
+  endedAt: Map<number, Date>;
+  // ESPN says it is being fought: state 'in', round >= 1 and not END_OF_FIGHT.
+  inProgressIds: Set<number>;
+  // Ended SEALING_MAX_MS ago or more, or 'post' with no end sample: finished
+  // for computeBoutStates (liveFinishedIds) and what may close the main event
+  // (isMainEventFinished). A main event still sealing keeps the page live.
+  closedIds: Set<number>;
+};
+
+// The live rows and sample series of /en-vivo turned into the signals
+// computeBoutStates and isMainEventFinished read. Cancelled rows are neither.
+export function liveSignals(
+  liveStats: Iterable<LiveFightStats>,
+  samples: ReadonlyMap<number, readonly FightTimelineSample[]>,
+  now: Date,
+): LiveSignals {
+  const endedAt = new Map<number, Date>();
+  const inProgressIds = new Set<number>();
+  const closedIds = new Set<number>();
+
+  for (const stats of liveStats) {
+    if (isCancelledLiveStatus(stats.statusName)) {
+      continue;
+    }
+    if (endsFight(stats.state, stats.statusName)) {
+      const firstEnd = (samples.get(stats.fightId) ?? []).find((sample) =>
+        endsFight(sample.state, sample.statusName),
+      );
+      const sampledEnd = parseEventTimestamp(firstEnd?.sampledAt ?? null);
+      // No end sample means no stable end time: updated_at is NOT one, because
+      // mma-ingesta rewrites it every pass (~2 min) while is_final is false,
+      // so the fight would seal all night. A 'post' row is then closed at once
+      // (as before "Sellando"); END_OF_FIGHT still 'in' seals from `now` until
+      // ESPN moves it to 'post'.
+      if (!sampledEnd && stats.state === "post") {
+        closedIds.add(stats.fightId);
+        continue;
+      }
+      const at = sampledEnd ?? now;
+      endedAt.set(stats.fightId, at);
+      if (now.getTime() - at.getTime() >= SEALING_MAX_MS) {
+        closedIds.add(stats.fightId);
+      }
+    } else if (stats.state === "in" && (stats.period ?? 0) >= 1) {
+      inProgressIds.add(stats.fightId);
+    }
+  }
+
+  return { endedAt, inProgressIds, closedIds };
 }

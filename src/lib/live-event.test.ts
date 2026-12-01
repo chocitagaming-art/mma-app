@@ -6,10 +6,13 @@ import {
   etiquetaCtaDirecto,
   firstSegmentStart,
   isMainEventFinished,
+  liveSignals,
   resolveLivePhase,
   type LiveBoutInput,
   type LiveEventTimes,
 } from "@/lib/live-event";
+import type { FightTimelineSample } from "@/lib/fight-timeline";
+import type { LiveFightStats } from "@/lib/live-stats";
 
 // Horarios reales de UFC 329 (12-jul-2026): early prelims 23:00Z (día 11),
 // prelims 00:00Z, main card 01:00Z. Formato texto de Postgres (timestamptz).
@@ -476,5 +479,258 @@ describe("etiquetaCtaDirecto", () => {
   it("sin día conocido, ninguna coletilla en vez de una mentira", () => {
     expect(etiquetaCtaDirecto(false, null)).toBe("Ver en directo");
     expect(etiquetaCtaDirecto(false, 5)).toBe("Ver en directo");
+  });
+});
+
+// ── «Sellando» (tanda 6, F4 + corrección P0-7 de la crítica) ────────────────
+// ESPN da el combate por acabado ('post', o STATUS_END_OF_FIGHT, que llega con
+// state 'in') y todavía no hay ganador ni método en `fights`. La fila no puede
+// decir «Finalizada» con el hueco del ganador vacío, ni «En curso».
+
+describe("computeBoutStates · sellando", () => {
+  const NOW = new Date("2026-07-12T01:05:00Z");
+  const ended = (entries: [number, Date][]) => new Map(entries);
+
+  it("post sin ganador ni método → sealing", () => {
+    const card = [bout(1, 1, "main"), bout(2, 2, "main"), bout(3, 3, "prelims", true)];
+    const states = computeBoutStates(
+      card,
+      "live",
+      TIMES,
+      NOW,
+      undefined,
+      undefined,
+      ended([[2, new Date(NOW.getTime() - 60_000)]]),
+    );
+    expect(states.get(2)).toBe("sealing");
+  });
+
+  it("END_OF_FIGHT con state 'in' (también en liveInProgressIds) → sealing, nunca live", () => {
+    const card = [bout(1, 1, "main"), bout(2, 2, "main"), bout(3, 3, "prelims", true)];
+    const states = computeBoutStates(
+      card,
+      "live",
+      TIMES,
+      NOW,
+      undefined,
+      new Set([2]),
+      ended([[2, new Date(NOW.getTime() - 30_000)]]),
+    );
+    expect(states.get(2)).toBe("sealing");
+    // The «live» pointer moves on to the next one, never back onto the 2.
+    expect(states.get(1)).toBe("live");
+  });
+
+  it("post + 11 min sin ganador → finished (tope de D8)", () => {
+    const card = [bout(1, 1, "main"), bout(2, 2, "main"), bout(3, 3, "prelims", true)];
+    const states = computeBoutStates(
+      card,
+      "live",
+      TIMES,
+      NOW,
+      undefined,
+      undefined,
+      ended([[2, new Date(NOW.getTime() - 11 * 60_000)]]),
+    );
+    expect(states.get(2)).toBe("finished");
+    expect(states.get(1)).toBe("live");
+  });
+
+  it("ganador sin método → finished aunque ESPN acabe de cerrar (la trampa de la noche)", () => {
+    const card: LiveBoutInput[] = [
+      bout(1, 1, "main"),
+      { fightId: 2, boutOrder: 2, cardSegment: "main", method: null, winnerId: 77 },
+    ];
+    const states = computeBoutStates(
+      card,
+      "live",
+      TIMES,
+      NOW,
+      undefined,
+      undefined,
+      ended([[2, new Date(NOW.getTime() - 20_000)]]),
+    );
+    expect(states.get(2)).toBe("finished");
+  });
+
+  it("sellando sin señal 'in' sigue sellando y el siguiente pasa a live", () => {
+    // Sin la corrección P0-7, el respaldo por bout_order elegía la sellando
+    // como candidata y la volvía a poner «En curso».
+    const card = [
+      bout(1, 1, "main"),
+      bout(2, 2, "main"),
+      bout(3, 3, "prelims"),
+      bout(4, 4, "prelims", true),
+    ];
+    const states = computeBoutStates(
+      card,
+      "live",
+      TIMES,
+      NOW,
+      undefined,
+      new Set<number>(),
+      ended([[3, new Date(NOW.getTime() - 60_000)]]),
+    );
+    expect(states.get(3)).toBe("sealing");
+    expect(states.get(2)).toBe("live");
+    expect(states.get(1)).toBe("pending");
+  });
+
+  it("sellando antes de que abra el tramo siguiente: el siguiente es next", () => {
+    const card = [bout(1, 1, "main"), bout(2, 2, "main"), bout(3, 3, "prelims")];
+    const at = new Date("2026-07-12T00:50:00Z");
+    const states = computeBoutStates(
+      card,
+      "live",
+      TIMES,
+      at,
+      undefined,
+      undefined,
+      ended([[3, new Date(at.getTime() - 60_000)]]),
+    );
+    expect(states.get(3)).toBe("sealing");
+    expect(states.get(2)).toBe("next");
+  });
+
+  it("sellando cuenta para minFinishedOrder: una anterior sin resultado queda saltada", () => {
+    const card = [bout(1, 1, "main"), bout(2, 2, "main"), bout(3, 3, "prelims"), bout(4, 4, "prelims")];
+    const states = computeBoutStates(
+      card,
+      "live",
+      TIMES,
+      NOW,
+      undefined,
+      undefined,
+      ended([[3, new Date(NOW.getTime() - 60_000)]]),
+    );
+    expect(states.get(4)).toBe("pending");
+    expect(states.get(2)).toBe("live");
+  });
+
+  it("fuera de la fase 'live' una sellando sigue sellando (no revive ni se da por cerrada)", () => {
+    const card = [bout(1, 1, "main")];
+    const states = computeBoutStates(
+      card,
+      "none",
+      TIMES,
+      NOW,
+      undefined,
+      undefined,
+      ended([[1, new Date(NOW.getTime() - 60_000)]]),
+    );
+    expect(states.get(1)).toBe("sealing");
+  });
+});
+
+describe("liveSignals", () => {
+  const NOW = new Date("2026-07-12T01:05:00Z");
+  const values = { kd: 0, tsl: 0, tsa: 0, ssl: 0, ssa: 0, hl: 0, ha: 0, bl: 0, ba: 0, ll: 0, la: 0, tdl: 0, tda: 0, sub: 0, ctrl: 0 };
+  function stats(
+    fightId: number,
+    state: "in" | "post",
+    statusName: string,
+    period = 2,
+    updatedAt: string | null = null,
+  ): LiveFightStats {
+    return {
+      fightId,
+      state,
+      statusName,
+      statusDetail: null,
+      period,
+      displayClock: "2:00",
+      updatedAt,
+      byFighter: { "10": values, "11": values },
+    };
+  }
+  function sample(state: "in" | "post", statusName: string, sampledAt: string): FightTimelineSample {
+    return { state, statusName, period: 3, displayClock: "-", byFighter: { "10": values }, sampledAt };
+  }
+
+  it("post y END_OF_FIGHT acaban el combate; la hora es la de la PRIMERA muestra de fin", () => {
+    const signals = liveSignals(
+      [stats(1, "post", "STATUS_FINAL"), stats(2, "in", "STATUS_END_OF_FIGHT")],
+      new Map([
+        [
+          1,
+          [
+            sample("in", "STATUS_IN_PROGRESS", "2026-07-12 00:58:00.1+00"),
+            sample("in", "STATUS_END_OF_FIGHT", "2026-07-12 01:00:00.123456+00"),
+            sample("post", "STATUS_FINAL", "2026-07-12 01:01:00+00"),
+          ],
+        ],
+      ]),
+      NOW,
+    );
+    expect(signals.endedAt.get(1)?.toISOString()).toBe("2026-07-12T01:00:00.123Z");
+    // Sin muestras ni updatedAt: se toma `now` (sellando, nunca cerrado de golpe).
+    expect(signals.endedAt.get(2)?.toISOString()).toBe(NOW.toISOString());
+  });
+
+  it("'post' sin muestra de fin: cerrada al momento, nunca sellando (updated_at no es estable)", () => {
+    // mma-ingesta reescribe updated_at = NOW() en cada pasada (~2 min) mientras
+    // is_final siga en falso: tomarlo como hora de fin dejaba «Sellando» toda la noche.
+    const signals = liveSignals(
+      [stats(8, "post", "STATUS_FINAL", 3, "2026-07-12 01:04:00+00")],
+      new Map(),
+      NOW,
+    );
+    expect(signals.endedAt.has(8)).toBe(false);
+    expect(signals.closedIds.has(8)).toBe(true);
+    const card = [bout(8, 1, "main")];
+    const states = computeBoutStates(
+      card,
+      "live",
+      TIMES,
+      NOW,
+      signals.closedIds,
+      signals.inProgressIds,
+      signals.endedAt,
+    );
+    expect(states.get(8)).toBe("finished");
+    expect(isMainEventFinished(card, signals.closedIds)).toBe(true);
+  });
+
+  it("END_OF_FIGHT no cuenta como en curso aunque traiga state 'in' y asalto >= 1", () => {
+    const signals = liveSignals(
+      [stats(2, "in", "STATUS_END_OF_FIGHT"), stats(3, "in", "STATUS_IN_PROGRESS")],
+      new Map(),
+      NOW,
+    );
+    expect([...signals.inProgressIds]).toEqual([3]);
+  });
+
+  it("paseíllo (asalto 0) y canceladas no son ni en curso ni fin", () => {
+    const signals = liveSignals(
+      [stats(4, "in", "STATUS_FIGHTERS_WALKING", 0), stats(5, "post", "STATUS_CANCELED")],
+      new Map(),
+      NOW,
+    );
+    expect(signals.inProgressIds.size).toBe(0);
+    expect(signals.endedAt.size).toBe(0);
+  });
+
+  it("closedIds: solo los que llevan 10 min o más cerrados (lo que cierra el estelar)", () => {
+    const signals = liveSignals(
+      [
+        stats(6, "post", "STATUS_FINAL", 3, "2026-07-12 01:04:00+00"),
+        stats(7, "post", "STATUS_FINAL", 3, "2026-07-12 01:04:00+00"),
+      ],
+      new Map([
+        [6, [sample("post", "STATUS_FINAL", "2026-07-12 00:50:00+00")]],
+        [7, [sample("post", "STATUS_FINAL", "2026-07-12 01:00:00+00")]],
+      ]),
+      NOW,
+    );
+    expect([...signals.closedIds]).toEqual([6]);
+  });
+
+  it("el estelar sellando no cierra la velada: over sigue en false hasta el tope", () => {
+    const card = [bout(1, 1, "main"), bout(2, 2, "main", true)];
+    const rows = [stats(1, "post", "STATUS_FINAL", 3, "2026-07-12 01:04:30+00")];
+    const series = new Map([[1, [sample("post", "STATUS_FINAL", "2026-07-12 01:03:00+00")]]]);
+    expect(isMainEventFinished(card, liveSignals(rows, series, NOW).closedIds)).toBe(false);
+    const later = liveSignals(rows, series, new Date(NOW.getTime() + 10 * 60_000));
+    expect(isMainEventFinished(card, later.closedIds)).toBe(true);
   });
 });
