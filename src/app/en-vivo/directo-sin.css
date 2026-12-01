@@ -1,0 +1,82 @@
+/* /en-vivo · no event tonight, and the error page (B10, tanda 6b). Route CSS: imported from page.tsx, loading.tsx
+   and error.tsx, never from globals.css (amendment 3 of plan-t6b).
+
+   🪤 Every rule hangs from the page root, .dir: Next keeps a route's CSS
+   loaded after a client navigation, and .ev, .more, .lb, .st… already mean
+   something on other pages. Keyframes are global: name them dir-*.
+   Tokens: only those of retransmision.css (contrast-retransmision.test).
+   Motion: transform/opacity only, still under prefers-reduced-motion, and
+   never on [data-turn], [data-live-slot], .tvw or .screen.
+   Guarded by src/lib/directo-css.test.ts.
+
+   Nothing moves here: the stage is the system's .cara (FaceOff, §11/§20) and
+   the recap takes the home's .hres rules; these are only the idle view's own
+   words (final/v2/directo.html «no event on air») and the «Automático» note of
+   the error page (final/errores.html, state «envivo»). */
+
+@layer components {
+  /* the h1 and its line, centred over the two corners */
+  .dir .idle__top { max-width: 760px; margin: 0 auto; text-align: center; }
+  .dir .idle__h {
+    margin: 0 0 var(--s3);
+    font: 800 var(--t-display)/.9 var(--f-display);
+    font-stretch: 64%;
+    text-transform: uppercase;
+    letter-spacing: -.01em;
+    text-wrap: balance;
+    color: var(--air-ink);
+  }
+  .dir .idle__h span { display: block; color: var(--air-ink-2); }
+  .dir .idle__p { margin: 0 auto; max-width: 40ch; font-size: 1rem; color: var(--air-ink-2); }
+  .dir .idle__p b { color: var(--air-ink); }
+
+  /* the buttons under the countdown, in the centre panel */
+  .dir .idle__act {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--s3) var(--s5);
+    margin-top: var(--s4);
+  }
+  .dir .idle__notime {
+    margin: 0 0 var(--s3);
+    padding-bottom: var(--s3);
+    border-bottom: 1px solid var(--air-rule);
+    text-align: center;
+    font: 700 var(--t-xs)/1 var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--air-ink-2);
+  }
+
+  /* no main event to draw (or no next event): the stage with the head and the panel */
+  .dir .idle__solo { padding: var(--s8) var(--gut) var(--s7); }
+  .dir .idle__solo .panel { max-width: 500px; margin: var(--s6) auto 0; background: var(--air-panel); }
+  .dir .idle__solo > .idle__act { margin-top: var(--s6); }
+
+  /* the recap's titular sits next to the box, the box never squeezes it */
+  .dir .idle__recap .res-top .titular { max-width: 28ch; }
+
+  /* error.tsx: «Automático», the note under the buttons */
+  .dir .auto {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2) var(--s3);
+    max-width: 56ch;
+    margin: var(--s5) 0 0;
+    font-size: .92rem;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .dir .auto .plate .ico { width: 14px; height: 14px; margin-right: .35em; }
+
+  @media (max-width: 900px) {
+    .dir .idle__solo { padding: var(--s6) 0 var(--s7); }
+  }
+  /* two buttons a row each on the phone: neither label is cut */
+  @media (max-width: 480px) {
+    .dir .idle__act .btn { flex: 1 1 100%; }
+  }
+}

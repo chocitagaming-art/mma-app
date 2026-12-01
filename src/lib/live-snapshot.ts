@@ -27,7 +27,15 @@ import type { EventDetail, EventWeighIn } from "@/lib/types";
 // travels in the Server Action's POST too). Ignored when VERCEL_ENV is
 // 'production': production never paints a canned page.
 export const EN_VIVO_FIXTURE_COOKIE = "en_vivo_fixture";
-export const EN_VIVO_FIXTURE_STATES = ["combate", "previa", "sin", "sellando"] as const;
+export const EN_VIVO_FIXTURE_STATES = [
+  "combate",
+  "previa",
+  "sin",
+  "sellando",
+  "resultado",
+  "entre",
+  "terminado",
+] as const;
 export type EnVivoFixtureState = (typeof EN_VIVO_FIXTURE_STATES)[number];
 
 function fixtureModeOn(env: Record<string, string | undefined>): boolean {

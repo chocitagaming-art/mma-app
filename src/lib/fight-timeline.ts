@@ -152,6 +152,17 @@ export type TimelinePoint = {
   // marcadores; la métrica dibujada es aparte).
   kdDelta: number;
   tdDelta: number;
+  // Submission attempts NEW at this point (the film's padlock) and the running
+  // count so far. Same doctrine as kdDelta: monotonic, so a transient ESPN
+  // correction (1 -> 0 -> 1) never draws the same attempt twice, and subTotal
+  // is the sum of the deltas up to here (B6, tanda 6b).
+  subDelta: number;
+  subTotal: number;
+  // Index of the sample this point came from (B6 fix). Two samples can share a
+  // second (every break sample with clock «-» sits on period·300, and so does
+  // the closing 'post'), so the film compares a mark with the other corner at
+  // the SAME SAMPLE, not at the same second.
+  sampleIndex: number;
 };
 
 export type CornerSeries = {
@@ -196,6 +207,7 @@ function buildCornerSeries(
   // (kd 1 -> 0 -> 1) no puede pintar dos anillos para el mismo knockdown.
   let prevKd = 0;
   let prevTd = 0;
+  let prevSub = 0;
   // Último tdl visto (NO monótono): el recuento con el que ESPN cierra.
   let lastTd = 0;
   for (let i = 0; i < samples.length; i++) {
@@ -206,8 +218,10 @@ function buildCornerSeries(
     }
     const kdDelta = side.kd != null ? Math.max(0, side.kd - prevKd) : 0;
     const tdDelta = side.tdl != null ? Math.max(0, side.tdl - prevTd) : 0;
+    const subDelta = side.sub != null ? Math.max(0, side.sub - prevSub) : 0;
     prevKd = Math.max(prevKd, side.kd ?? 0);
     prevTd = Math.max(prevTd, side.tdl ?? 0);
+    prevSub = Math.max(prevSub, side.sub ?? 0);
     // 🪤 ANTES del `continue` de deduplicación: la muestra que RETIRA un
     // derribo suele repetir segundo y golpes de la anterior (es la 'post' del
     // cierre), así que no llega a ser punto. Si esto se lee después, la
@@ -223,7 +237,8 @@ function buildCornerSeries(
       last.seconds === seconds &&
       last.value === value &&
       kdDelta === 0 &&
-      tdDelta === 0
+      tdDelta === 0 &&
+      subDelta === 0
     ) {
       continue;
     }
@@ -237,6 +252,9 @@ function buildCornerSeries(
       label: timelinePointLabel(seconds, period),
       kdDelta,
       tdDelta,
+      subDelta,
+      subTotal: prevSub,
+      sampleIndex: i,
     });
   }
   return {

@@ -1,231 +1,190 @@
-import samples14232 from "@/lib/__fixtures__/grip-live-14232.json";
-import type { FightTimelineSample } from "@/lib/fight-timeline";
-import { resolveLivePhase } from "@/lib/live-event";
+import velada1100 from "@/lib/__fixtures__/velada-1100.json";
+import { parseEventTimestamp } from "@/lib/event-time";
 import type { EnVivoFixtureState, LiveSnapshot } from "@/lib/live-snapshot";
-import type { LiveFightStats } from "@/lib/live-stats";
-import type { LiveEventCandidate } from "@/lib/queries/live";
-import type { EventBout, EventBoutFighter, EventDetail } from "@/lib/types";
+import type { LiveExtras } from "@/lib/live-view-types";
+import type { WinnerBody } from "@/lib/queries/event-form";
+import { replayVelada, type VeladaGuardada } from "@/lib/replay-velada";
+import type { EventDetail, LastEventResults, NextEventHero } from "@/lib/types";
 
 // The /en-vivo states with canned data (EN_VIVO_FIXTURE=1 + the
-// `en_vivo_fixture` cookie, see lib/live-snapshot.ts). Written by hand, in the
-// SAME shape the page receives from getLiveEventCandidate / getEventDetail /
-// getLiveFightStats / getFightSampleSeries (README of this folder).
+// `en_vivo_fixture` cookie, see lib/live-snapshot.ts).
 //
-// Fighters and fight ids are real (the ones of grip-live-*.json; 12880 only
-// by surname, as the README knows them); records and odds are illustrative and
-// the card is a montage: those five fights were not one event. The clock is relative
-// to `now`, so the phase is the same whatever day the test runs, and the
-// samples of 14232 are the real series shifted in time, not invented.
+// ONE source for the seven states (T6b, amendment 1): replayVelada over the
+// frozen 1100 (UFC Fight Night: Prochazka vs. Stirling, 21-nov-2026, exported
+// read-only by scripts/export-velada.mjs). Each state is an instant of that
+// night; the whole event is moved in time so that the instant is `now`, so
+// the phase and the «N s ago» are the same whatever day the test runs. Then
+// combate → sellando → resultado → entre share the event, the focus fight and
+// the video (liveVideoId is written by hand in the JSON: no YouTube detection
+// in canned mode), which is what the turnero e2e needs (P0-3, P0-4).
+//
+// The focus is 18724, Aleksandre Topuria vs Santiago Luna: the last prelim,
+// three rounds, won by Luna (the blue underdog) by split decision. It is the
+// only prelim of the 1100 followed by a gap longer than RESULT_MAX_MS (16.5
+// min until ESPN's first `in` of 18721), so it is the only one that reaches
+// «entre». Its `post` lands at 18:02:11Z, after the main card's start
+// (18:00Z): from «sellando» on, computeBoutStates DEDUCES 18721 «live» from
+// the running order while ESPN has not confirmed it (critique P0-2); the page
+// (buildLiveView, amendment 2) must not take that for «combate».
 
-const MINUTE = 60_000;
+const V = velada1100 as unknown as VeladaGuardada;
 
-// timestamptz::text, the way Postgres hands it over: "2026-12-01 20:00:00+00".
+export const EN_VIVO_FIXTURE_FOCUS = 18724;
+
+const SECOND = 1_000;
+const MINUTE = 60 * SECOND;
+
+// Instants of the 1100 (UTC). The samples are the real ones, so every
+// instant is written against a sample of the JSON.
+const SAMPLE_18724_R2_159 = "2026-11-21 17:52:03.835073+00"; // 16th sample: round 2, 1:59
+const POST_18724 = "2026-11-21 18:02:11.788341+00"; // ESPN's first `post` of the focus
+const POST_18718 = "2026-11-21 20:50:43.66977+00"; // the main event's first `post`
+
+function ms(pgText: string): number {
+  const date = parseEventTimestamp(pgText);
+  if (!date) {
+    throw new Error(`bad timestamp in en-vivo-estados: ${pgText}`);
+  }
+  return date.getTime();
+}
+
+const INSTANTS: Record<EnVivoFixtureState, number> = {
+  // Two hours before the prelims (15:00Z): the pre phase, no results yet.
+  previa: ms("2026-11-21 13:00:00+00"),
+  // Round 2 of the focus, its last sample 10 s old; the main card 8 min away.
+  combate: ms(SAMPLE_18724_R2_159) + 10 * SECOND,
+  // ESPN closed it 30 s ago; the result lands in `fights` at +90 s.
+  sellando: ms(POST_18724) + 30 * SECOND,
+  // Luna's win, 3 min after the end.
+  resultado: ms(POST_18724) + 3 * MINUTE,
+  // 15.5 min after the end (> RESULT_MAX_MS) and ~1 min before 18721's first `in`.
+  entre: ms(POST_18724) + 15 * MINUTE + 30 * SECOND,
+  // The main event decided 5 min ago (reveal at +90 s).
+  terminado: ms(POST_18718) + 5 * MINUTE,
+  // Past getLiveEventCandidate's window (start + 10 h): no event at all.
+  sin: ms("2026-11-21 18:00:00+00") + 11 * 60 * MINUTE,
+};
+
+/** The instant of the 1100 each canned state plays (for tests that replay it). */
+export function enVivoFixtureInstant(state: EnVivoFixtureState): Date {
+  return new Date(INSTANTS[state]);
+}
+
+// timestamptz::text, the way Postgres hands it over («2026-12-01 20:00:00.123+00»).
 function pgTimestamp(date: Date): string {
-  return date.toISOString().replace("T", " ").replace(/\.\d{3}Z$/, "+00");
+  return date.toISOString().replace("T", " ").replace(/Z$/, "+00");
 }
 
-function fighter(id: number, name: string, record: [number, number, number]): EventBoutFighter {
+function shiftText(value: string | null, deltaMs: number): string | null {
+  const date = parseEventTimestamp(value);
+  return date ? pgTimestamp(new Date(date.getTime() + deltaMs)) : value;
+}
+
+const DAY = 24 * 60 * MINUTE;
+
+function utcDay(ms: number): number {
+  return Math.floor(ms / DAY);
+}
+
+// eventDate is a calendar day, not an instant: it moves by the whole UTC days
+// the event's first timestamp moved, so it stays that timestamp's day. Adding
+// the raw delta (hours included) to its midnight gave the day before.
+function shiftDate(value: string, anchor: string | null, deltaMs: number): string {
+  const from = parseEventTimestamp(anchor);
+  const midnight = Date.parse(`${value.slice(0, 10)}T00:00:00Z`);
+  if (!from || Number.isNaN(midnight)) {
+    return value;
+  }
+  const days = utcDay(from.getTime() + deltaMs) - utcDay(from.getTime());
+  return new Date(midnight + days * DAY).toISOString().slice(0, 10);
+}
+
+// The same night, every timestamp moved by `deltaMs`. Never mutates V.
+function shiftVelada(v: VeladaGuardada, deltaMs: number): VeladaGuardada {
+  const anchor = v.event.startTime ?? v.event.prelimsTime ?? v.event.earlyPrelimsTime;
+  const event: EventDetail = {
+    ...v.event,
+    eventDate: v.event.eventDate ? shiftDate(v.event.eventDate, anchor, deltaMs) : v.event.eventDate,
+    startTime: shiftText(v.event.startTime, deltaMs),
+    prelimsTime: shiftText(v.event.prelimsTime, deltaMs),
+    earlyPrelimsTime: shiftText(v.event.earlyPrelimsTime, deltaMs),
+  };
   return {
-    id,
-    name,
-    nickname: null,
-    headshotUrl: null,
-    nationality: null,
-    wins: record[0],
-    losses: record[1],
-    draws: record[2],
-    rank: null,
-    heightCm: null,
-    reachCm: null,
-    stance: null,
-    birthDate: null,
+    ...v,
+    cutAt: shiftText(v.cutAt, deltaMs),
+    event,
+    samples: v.samples.map((row) => ({
+      ...row,
+      sampled_at: shiftText(row.sampled_at, deltaMs) ?? row.sampled_at,
+    })),
   };
 }
-
-type Result = { winnerId: number; method: string; endRound: number; endTime: string };
-
-function bout(
-  fightId: number,
-  boutOrder: number,
-  cardSegment: "main" | "prelims" | "early_prelims",
-  weightClass: string,
-  red: EventBoutFighter,
-  blue: EventBoutFighter,
-  odds: [number, number],
-  result: Result | null,
-): EventBout {
-  return {
-    fightId,
-    weightClass,
-    method: result?.method ?? null,
-    endRound: result?.endRound ?? null,
-    endTime: result?.endTime ?? null,
-    scheduledRounds: boutOrder === 1 ? 5 : 3,
-    winnerId: result?.winnerId ?? null,
-    boutOrder,
-    cardSegment,
-    status: null,
-    isTitleFight: false,
-    oddsRed: odds[0],
-    oddsBlue: odds[1],
-    red,
-    blue,
-  };
-}
-
-// Real series of 14232 (Sousa vs Miranda), the first `count` samples, moved so
-// that the last one was taken `agoMs` before `now`.
-function shiftedSamples(count: number, now: Date, agoMs: number): FightTimelineSample[] {
-  const series = (samples14232 as FightTimelineSample[]).slice(0, count);
-  const lastMs = Date.parse(series[series.length - 1].sampledAt.replace(" ", "T").replace(/\+00$/, "Z"));
-  const shift = now.getTime() - agoMs - lastMs;
-  return series.map((sample) => ({
-    ...sample,
-    sampledAt: pgTimestamp(
-      new Date(Date.parse(sample.sampledAt.replace(" ", "T").replace(/\+00$/, "Z")) + shift),
-    ),
-  }));
-}
-
-function statsFrom(fightId: number, sample: FightTimelineSample): LiveFightStats {
-  return {
-    fightId,
-    state: sample.state,
-    statusName: sample.statusName,
-    statusDetail: null,
-    period: sample.period,
-    displayClock: sample.displayClock,
-    updatedAt: sample.sampledAt,
-    byFighter: sample.byFighter,
-  };
-}
-
-function card(): EventBout[] {
-  return [
-    bout(12875, 1, "main", "Light Heavyweight",
-      fighter(6343, "Aleksandar Rakic", [14, 4, 0]), fighter(7053, "Marcin Tybura", [25, 9, 0]),
-      [1.65, 2.3], null),
-    bout(12880, 2, "main", "Featherweight",
-      fighter(7184, "Buzukja", [12, 3, 1]), fighter(6243, "Grad", [19, 5, 0]),
-      [2.1, 1.75], null),
-    bout(14232, 3, "prelims", "Lightweight",
-      fighter(7245, "Manoel Sousa", [13, 2, 0]), fighter(9109, "Richie Miranda", [11, 3, 0]),
-      [1.91, 1.91], null),
-    bout(14022, 4, "prelims", "Welterweight",
-      fighter(6455, "Trey Gibson", [9, 1, 0]), fighter(9099, "Jaleel Hussein", [8, 2, 0]),
-      [2.4, 1.6], { winnerId: 9099, method: "KO/TKO", endRound: 3, endTime: "1:51" }),
-    bout(12872, 5, "early_prelims", "Bantamweight",
-      fighter(6254, "Tagir Aliev", [17, 2, 0]), fighter(6958, "Joe Davis", [10, 4, 0]),
-      [1.5, 2.6], { winnerId: 6254, method: "Decision - Unanimous", endRound: 3, endTime: "5:00" }),
-  ];
-}
-
-function event(id: number, times: { early: Date; prelims: Date; main: Date }): {
-  candidate: LiveEventCandidate;
-  detail: EventDetail;
-} {
-  const name = "UFC Fight Night: Rakic vs. Tybura (datos de prueba)";
-  const eventDate = times.main.toISOString().slice(0, 10);
-  const candidate: LiveEventCandidate = {
-    id,
-    name,
-    eventDate,
-    startTime: pgTimestamp(times.main),
-    prelimsTime: pgTimestamp(times.prelims),
-    earlyPrelimsTime: pgTimestamp(times.early),
-    location: "Las Vegas, Estados Unidos",
-    broadcast: null,
-    mainEventFinished: false,
-  };
-  const detail: EventDetail = {
-    id,
-    name,
-    eventDate,
-    location: candidate.location,
-    status: "upcoming",
-    startTime: candidate.startTime,
-    imageUrl: null,
-    faceoffVideoId: null,
-    faceoffVideoTitle: null,
-    // A real id of UFC TV's canned loop (lib/ufc-tv.ts, FIXTURE_LOOP). Written
-    // "by hand", so there is no YouTube detection; the e2e stubs the embed.
-    liveVideoId: "4jCfhpKS4Wg",
-    liveVideoTitle: "UFC Fight Night | Preliminares en directo (datos de prueba)",
-    weighinVideoId: null,
-    weighinVideoTitle: null,
-    pressVideoId: null,
-    pressVideoTitle: null,
-    broadcast: null,
-    ticketUrl: null,
-    tagline: null,
-    headliner: "Rakic vs. Tybura",
-    source: null,
-    sourceId: null,
-    earlyPrelimsTime: candidate.earlyPrelimsTime,
-    prelimsTime: candidate.prelimsTime,
-    bouts: card(),
-    cancelledBouts: [],
-  };
-  return { candidate, detail };
-}
-
-const FIXTURE_EVENT_ID = 990001;
 
 export function enVivoFixtureSnapshot(state: EnVivoFixtureState, now: Date): LiveSnapshot {
-  const empty: LiveSnapshot = {
-    fixture: state,
-    now,
-    candidate: null,
-    phase: "none",
-    event: null,
-    weighIns: [],
-    liveStats: new Map(),
-    sampleSeries: new Map(),
-  };
-  if (state === "sin") {
-    return empty;
-  }
+  const shifted = shiftVelada(V, now.getTime() - INSTANTS[state]);
+  return { ...replayVelada(shifted, now), fixture: state };
+}
 
-  if (state === "previa") {
-    const { candidate, detail } = event(FIXTURE_EVENT_ID, {
-      early: new Date(now.getTime() + 3 * 60 * MINUTE),
-      prelims: new Date(now.getTime() + 4 * 60 * MINUTE),
-      main: new Date(now.getTime() + 6 * 60 * MINUTE),
-    });
-    detail.bouts = detail.bouts.map((one) => ({
-      ...one,
-      winnerId: null,
-      method: null,
-      endRound: null,
-      endTime: null,
-    }));
-    return { ...empty, candidate, phase: resolveLivePhase(candidate, now), event: detail };
-  }
+// ── Canned extras (loadLiveExtras in canned mode) ───────────────────────────
+// No photo URLs: FighterFullBody draws its silhouette, and the e2e never
+// reaches an image server.
+const NO_BODY: WinnerBody = {
+  fullBodyUrl: null,
+  standingBodyUrl: null,
+  standingBodyUrlL: null,
+  standingBodyUrlR: null,
+};
 
-  // combate / sellando: early prelims done, the prelims on the air (14232),
-  // the main card an hour away.
-  const { candidate, detail } = event(FIXTURE_EVENT_ID, {
-    early: new Date(now.getTime() - 2 * 60 * MINUTE),
-    prelims: new Date(now.getTime() - 60 * MINUTE),
-    main: new Date(now.getTime() + 60 * MINUTE),
+// «Sin velada»: the next event is the same 1100 placed four days ahead (its
+// main event, pre-fight), and the last one is the 1100 as it ended (its main
+// card with the results). Canned, like everything here.
+function nextHero(now: Date): NextEventHero {
+  const ahead = shiftVelada(V, now.getTime() + 4 * 24 * 60 * MINUTE - ms(V.event.startTime as string));
+  const main = V.event.bouts.find((bout) => bout.boutOrder === 1) ?? null;
+  const corner = (fighter: NonNullable<typeof main>["red"]) => ({
+    ...fighter,
+    fullBodyUrl: null,
+    standingBodyUrl: null,
+    standingBodyUrlL: null,
+    standingBodyUrlR: null,
   });
-  const base = { ...empty, candidate, phase: resolveLivePhase(candidate, now), event: detail };
-
-  if (state === "combate") {
-    // Sample 20: round 2, 1:02 left, Sousa with a knockdown.
-    const series = shiftedSamples(21, now, 10_000);
-    return {
-      ...base,
-      liveStats: new Map([[14232, statsFrom(14232, series[series.length - 1])]]),
-      sampleSeries: new Map([[14232, series]]),
-    };
-  }
-
-  // sellando: ESPN's 'post' of 14232 arrived a minute ago, with no winner yet.
-  const series = shiftedSamples(42, now, MINUTE);
   return {
-    ...base,
-    liveStats: new Map([[14232, statsFrom(14232, series[series.length - 1])]]),
-    sampleSeries: new Map([[14232, series]]),
+    id: V.event.id,
+    name: V.event.name,
+    eventDate: ahead.event.eventDate,
+    startTime: ahead.event.startTime,
+    prelimsTime: ahead.event.prelimsTime,
+    earlyPrelimsTime: ahead.event.earlyPrelimsTime,
+    location: V.event.location,
+    imageUrl: null,
+    broadcast: V.event.broadcast,
+    liveVideoId: V.event.liveVideoId,
+    liveVideoTitle: V.event.liveVideoTitle,
+    mainEvent: main
+      ? { fightId: main.fightId, weightClass: main.weightClass, red: corner(main.red), blue: corner(main.blue) }
+      : null,
+  };
+}
+
+function lastEvent(): LastEventResults {
+  return {
+    id: V.event.id,
+    name: V.event.name,
+    eventDate: V.event.eventDate,
+    location: V.event.location,
+    bouts: V.event.bouts.filter((bout) => bout.cardSegment === "main"),
+  };
+}
+
+export function enVivoFixtureExtras(
+  state: EnVivoFixtureState,
+  hasFocus: boolean,
+  now: Date,
+): LiveExtras {
+  const idle = state === "sin";
+  return {
+    bodies: hasFocus ? { red: NO_BODY, blue: NO_BODY } : null,
+    nextHero: idle ? nextHero(now) : null,
+    lastEvent: idle ? lastEvent() : null,
   };
 }

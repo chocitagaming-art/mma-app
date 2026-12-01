@@ -1,0 +1,263 @@
+/* /en-vivo · the duel (LiveDuel) (B5, tanda 6b). Route CSS: imported from page.tsx, loading.tsx
+   and error.tsx, never from globals.css (amendment 3 of plan-t6b).
+
+   🪤 Every rule hangs from the page root, .dir: Next keeps a route's CSS
+   loaded after a client navigation, and .ev, .more, .lb, .st… already mean
+   something on other pages. Keyframes are global: name them dir-*.
+   Tokens: only those of retransmision.css (contrast-retransmision.test).
+   Motion: transform/opacity only, still under prefers-reduced-motion, and
+   never on [data-turn], [data-live-slot], .tvw or .screen.
+   Guarded by src/lib/directo-css.test.ts.
+
+   From final/v2/directo.html (.duel, treatment 1 «Cara a cara de TV», and .pr), with:
+   - D5: the photos' filters are FIXED per phase (no transition on filter); the
+     only motion is an opacity fade of the photo layer, which LiveDuel keys by phase.
+   - The photo layer is .duel__ph, not the mock-up's .ph: retransmision.css already
+     has a global .ph (the legal pages' header).
+   - P0-4: on the phone the corners and the foot keep one height in combate,
+     sellando and resultado (.fx__seal and .duel__slot reserve their box; names,
+     record and seal stay on one line), so the player below does not move.
+   - r-6: on the phone the corners carry only the record (.fx__x hidden).
+   - The grid areas «duel» and «pr» belong to the page's grid (directo-pagina.css, B12). */
+
+@layer components {
+  /* ---------- the duel: a window onto the real cage with the two corners ---------- */
+  .dir .duel {
+    grid-area: duel;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    gap: var(--s5) var(--s3);
+    min-height: 420px;
+    padding: var(--s6) var(--s5) var(--s5);
+    box-shadow: inset 0 0 0 1px var(--air-rule);
+    color: var(--air-ink);
+  }
+  .dir .duel .cara__fondo { background-position: center 38%; }
+  .dir .duel[data-lose="r"] .cara__fondo::before,
+  .dir .duel[data-lose="b"] .cara__fondo::after { opacity: .18; }
+  .dir .duel__velo {
+    position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(180deg, rgba(8,8,10,.05), rgba(8,8,10,.2) 45%, rgba(8,8,10,.9));
+  }
+
+  /* the photos: cut-outs facing each other over the cage, a lamp in the corner's colour behind */
+  .dir .duel__ph {
+    position: absolute; z-index: -1; margin: 0; pointer-events: none;
+    top: 3%; bottom: 0; width: min(40%, 330px);
+    transform-origin: 50% 100%;
+    animation: dir-duel-in 300ms var(--ease-out) both;
+  }
+  .dir .duel__ph--r { right: calc(50% + 30px); }
+  .dir .duel__ph--b { left: calc(50% + 30px); }
+  /* our own wrapper around FighterFullBody (whose root has Tailwind's «relative»,
+     which would win over this layer); FighterFullBody fills it with h-full */
+  .dir .duel__img { position: absolute; inset: 0; }
+  .dir .duel__img img {
+    -webkit-mask-image: linear-gradient(180deg, #000 64%, transparent 97%);
+    mask-image: linear-gradient(180deg, #000 64%, transparent 97%);
+  }
+  .dir .duel__luz { position: absolute; inset: 4% -10% 30%; pointer-events: none; }
+  .dir .duel__ph--r .duel__luz { background: radial-gradient(50% 50% at 62% 40%, rgba(210,10,10,.55), rgba(210,10,10,.12) 60%, transparent 75%); }
+  .dir .duel__ph--b .duel__luz { background: radial-gradient(50% 50% at 38% 40%, rgba(10,95,194,.6), rgba(10,95,194,.14) 60%, transparent 75%); }
+  .dir .duel[data-fase="previa"] .duel__ph { top: 30%; filter: saturate(.8) brightness(.86); }
+  .dir .duel[data-fase="previa"] .duel__luz { opacity: .45; }
+  .dir .duel[data-fase="sellando"] .duel__ph { filter: saturate(.18) brightness(.62); }
+  .dir .duel[data-fase="sellando"] .duel__luz { opacity: 0; }
+  .dir .duel[data-fase="entre"] .duel__luz { opacity: .7; }
+  .dir .duel .duel__ph.is-lose { filter: grayscale(1) brightness(.55) contrast(.95); }
+  .dir .duel .duel__ph.is-lose .duel__luz { opacity: 0; }
+  .dir .duel .duel__ph.is-win { filter: brightness(1.05) contrast(1.04); transform: scale(1.03); }
+
+  /* the corners */
+  .dir .duel > .clockrow { grid-row: 1; }
+  .dir .duel > .fx,
+  .dir .duel > .mid { grid-row: 2; }
+  .dir .duel > .duel__slot { grid-row: 3; grid-column: 1 / -1; min-width: 0; }
+  .dir .fx { align-self: start; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+  .dir .fx--b { align-items: flex-end; text-align: right; }
+  .dir .duel .mk { display: inline-block; width: .62em; height: .62em; flex: none; background: currentColor; }
+  .dir .duel .mk--r { border-radius: 50%; }
+  .dir .duel .mk--b { transform: rotate(45deg) scale(.86); }
+  .dir .fx__name {
+    position: relative; margin: 4px 0 0; padding: .12em .45em .02em .35em; max-width: 100%;
+    background: var(--air-ink); color: var(--air-bg);
+    font: 800 clamp(1.7rem, 2.3vw, 2.25rem)/1 var(--f-display); font-stretch: 66%;
+    text-transform: uppercase; letter-spacing: -.005em;
+  }
+  .dir .fx--b .fx__name { padding: .12em .35em .02em .45em; }
+  .dir .fx__name .s { display: none; }
+  .dir .fx__sub { margin: 0; padding: .42em .7em; background: var(--air-plate); color: var(--air-ink-2); font: 500 .88rem/1.2 var(--f-text); }
+  .dir .fx__sub b { font: 700 .95rem/1 var(--f-display); font-stretch: 110%; color: var(--air-ink); }
+  .dir .fx__big { display: flex; align-items: baseline; gap: 10px; margin-top: var(--s4); }
+  .dir .fx--b .fx__big { flex-direction: row-reverse; }
+  .dir .fx__big .num { display: inline-block; text-shadow: 0 2px 18px rgba(8,8,10,.7); }
+  .dir .fx__big small {
+    font: 600 .75rem/1.2 var(--f-display); font-stretch: 112%; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--air-ink-2); text-shadow: 0 1px 3px rgba(8,8,10,.9);
+  }
+  .dir .fx--lose .plate { background: var(--air-plate-2); color: var(--air-ink-2); }
+  .dir .fx--lose .fx__name { background: var(--air-plate-2); color: var(--air-ink-2); }
+  .dir .fx--lose .fx__big .num { color: var(--air-ink-3); }
+
+  .dir .duel .mid { align-self: start; padding-top: var(--s6); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .dir .duel .mid img { width: 60px; height: auto; }
+  .dir .duel .mid span {
+    font: 600 .75rem/1.15 var(--f-display); font-stretch: 112%; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--air-ink-2); text-align: center; text-shadow: 0 1px 3px rgba(8,8,10,.9);
+  }
+
+  /* the GANA seal, in ink (never red) */
+  .dir .fx__seal { min-width: 0; max-width: 100%; }
+  .dir .seal { display: flex; flex-wrap: wrap; gap: 4px; margin-top: var(--s3); animation: dir-duel-in 300ms var(--ease-out) both; }
+  .dir .fx--b .seal { justify-content: flex-end; }
+  .dir .seal .plate { font-size: .88rem; padding: .42em 1.05em .38em .8em; }
+  .dir .seal .seal__w { font-size: 1.3rem; background: var(--air-ink); color: var(--air-bg); }
+  .dir .seal__w .ico { stroke-width: 3; }
+  /* the corner's mark keeps its colour on the ink plate (shape + colour, as in the mock-up) */
+  .dir .seal__w .mk--r { color: var(--tally-fill); }
+  .dir .seal__w .mk--b { color: var(--blue-fill); }
+  .dir .seal .plate--line { color: var(--air-ink-2); box-shadow: inset 0 0 0 1px var(--air-rule); }
+
+  /* lead bar: who is ahead on significant strikes (name + shape, never colour alone) */
+  .dir .lb__h { margin: 0 0 6px; }
+  .dir .lb__h .lbl { color: var(--air-ink-2); }
+  .dir .lb__bar { position: relative; isolation: isolate; display: flex; justify-content: space-between; height: 32px; background: var(--blue-fill); overflow: hidden; }
+  /* the red share is a full-width layer scaled with transform; the cut rides on translateX. No layout per frame */
+  .dir .lb__bar::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; background: var(--tally-fill);
+    transform: scaleX(var(--k, .5)); transform-origin: left; transition: transform 300ms var(--ease-out);
+  }
+  .dir .lb__cut { position: absolute; inset: 0; z-index: -1; transform: translateX(calc(var(--k, .5) * 100%)); transition: transform 300ms var(--ease-out); }
+  .dir .lb__cut::before { content: ""; position: absolute; top: 0; bottom: 0; left: -1.5px; width: 3px; background: #0b0b0e; }
+  .dir .lb__r,
+  .dir .lb__b {
+    display: flex; align-items: center; gap: .45em; min-width: 0; white-space: nowrap; color: #fff;
+    font: 800 .95rem/1 var(--f-display); text-transform: uppercase; letter-spacing: .02em;
+  }
+  .dir .lb__r { padding-left: 10px; }
+  .dir .lb__b { justify-content: flex-end; padding-right: 10px; }
+  .dir .lb__note { margin: 0; font-size: .88rem; line-height: 1.45; color: var(--air-ink-2); max-width: 62ch; }
+
+  /* sealing: ESPN says final, the winner is not in yet. Nobody guesses. Still: no scan, no pulse */
+  .dir .sealing {
+    position: relative; display: flex; align-items: center; gap: var(--s4); padding: var(--s4) var(--s5);
+    background: rgba(8,8,10,.86); box-shadow: inset 0 0 0 1px var(--air-ink-3); overflow: hidden;
+  }
+  .dir .sealing__d { display: flex; gap: 5px; flex: none; }
+  .dir .sealing__d i { width: 10px; height: 22px; background: var(--air-ink); transform: skewX(-12deg); }
+  .dir .sealing__d i:nth-child(2) { opacity: .6; }
+  .dir .sealing__d i:nth-child(3) { opacity: .3; }
+  .dir .sealing p { margin: 0; min-width: 0; font-size: .95rem; line-height: 1.4; color: var(--air-ink-2); }
+  .dir .sealing p b { display: block; font: 800 1.35rem/1.05 var(--f-display); font-stretch: 72%; text-transform: uppercase; color: var(--air-ink); }
+  .dir .sealing__s { display: none; }
+
+  /* previa: the countdown owns the top-left */
+  .dir .duel .clockrow { grid-column: 1 / -1; align-self: start; justify-self: start; padding: var(--s3) var(--s4); }
+  .dir .duel .clockrow__h { margin: 0 0 8px; color: var(--air-ink-2); }
+  .dir .duel .clockrow .clock { text-align: left; }
+  .dir .duel .clockrow .clock__row { justify-content: flex-start; }
+  .dir .duel .clockrow .clock__now { margin: 0; font: 800 1.6rem/1 var(--f-display); font-stretch: 72%; text-transform: uppercase; }
+
+  /* ---------- .pr: «Favorito de las casas» + the verdict, under the player ---------- */
+  .dir .pr { grid-area: pr; min-width: 0; align-self: start; }
+  .dir .pr .pred { margin-top: 0; }
+  .dir .pr .pred__n {
+    display: flex; justify-content: space-between; gap: 8px; margin: 6px 0 0;
+    font: 700 .82rem/1.1 var(--f-display); font-stretch: 96%; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-2);
+  }
+  .dir .pr__none { margin: 0; font-size: .9rem; color: var(--ink-2); }
+  .dir .pr__note { margin: var(--s3) 0 0; font-size: .9rem; line-height: 1.4; color: var(--ink-2); }
+  .dir .verdict {
+    display: flex; align-items: center; gap: var(--s3); margin-top: var(--s4); padding: var(--s3) var(--s4);
+    box-shadow: inset 0 0 0 1px var(--rule); background: var(--plate);
+  }
+  .dir .verdict__i { display: grid; place-items: center; width: 44px; height: 44px; flex: none; }
+  .dir .verdict__i .ico { width: 26px; height: 26px; stroke-width: 3; }
+  .dir .verdict--ok .verdict__i { background: var(--tally-fill); color: #fff; }
+  .dir .verdict--ko .verdict__i { box-shadow: inset 0 0 0 2px var(--ink-3); color: var(--ink-2); }
+  .dir .verdict--wait .verdict__i { box-shadow: inset 0 0 0 2px var(--rule); color: var(--ink-3); }
+  .dir .verdict p { margin: 0; font-size: .9rem; line-height: 1.35; color: var(--ink-2); }
+  .dir .verdict p b { display: block; font: 800 1.35rem/1.05 var(--f-display); font-stretch: 72%; text-transform: uppercase; color: var(--ink); }
+
+  /* ---------- P0-4 on desktop: the live phases keep one height ----------
+     In combate the seal slot is empty and the foot is the lead bar (≈ 52 px);
+     in resultado the seal takes two rows of plates (12 px + ≈ 40 px + 4 px +
+     ≈ 25 px) and in sellando the foot is the .sealing panel (≈ 97 px with its
+     text on two lines). Both slots reserve the tallest of the three, and the
+     foot sits at the bottom of its slot. B13 measures the duel's box at 1440. */
+  @media (min-width:901px) {
+    .dir .duel:is([data-fase="combate"], [data-fase="sellando"], [data-fase="resultado"]) .fx__seal { min-height: 5.25rem; }
+    .dir .duel:is([data-fase="combate"], [data-fase="sellando"], [data-fase="resultado"]) .duel__slot {
+      min-height: 6.25rem; display: grid; align-content: end;
+    }
+  }
+
+  /* ---------- the phone: one column, the duel bleeds; one line per piece, one height per phase ---------- */
+  @media (max-width:900px) {
+    .dir .duel {
+      grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr);
+      gap: var(--s3) 6px; min-height: 0;
+      margin: 0 calc(-1 * var(--gut)); padding: var(--s4) var(--gut);
+      box-shadow: none; border-top: 1px solid var(--air-rule); border-bottom: 1px solid var(--air-rule);
+    }
+    .dir .duel__ph { top: 0; bottom: 0; width: auto; overflow: hidden; }
+    .dir .duel__ph--r { left: 0; right: 50%; }
+    .dir .duel__ph--b { left: 50%; right: 0; }
+    .dir .duel__img { inset: -2px auto auto; width: 180px; height: 274px; }
+    .dir .duel__ph--r .duel__img { right: -45px; }
+    .dir .duel__ph--b .duel__img { left: -45px; }
+    .dir .duel__luz { inset: -10% 0 35%; }
+    .dir .duel[data-fase="previa"] .duel__ph { top: 116px; }
+    .dir .duel .duel__ph.is-win { transform: none; }
+    .dir .duel__velo { background: linear-gradient(180deg, rgba(8,8,10,.08), rgba(8,8,10,.3) 40%, rgba(8,8,10,.92)); }
+
+    .dir .fx .plate { font-size: .75rem; padding: .38em .7em .34em .5em; }
+    .dir .fx .plate .w { display: none; }
+    .dir .fx__name { font-size: 1.45rem; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dir .fx__name .f { display: none; }
+    .dir .fx__name .s { display: inline; }
+    /* r-6: only the record */
+    .dir .fx__x { display: none; }
+    .dir .fx__sub { font-size: .78rem; padding: .36em .5em; white-space: nowrap; }
+    .dir .fx__big { margin-top: var(--s2); }
+    .dir .fx__big small { display: none; }
+    /* P0-4: the seal slot is there in every corner, one line high */
+    .dir .fx__seal { height: 2.15rem; }
+    .dir .seal { flex-wrap: nowrap; margin-top: var(--s2); max-width: 100%; }
+    .dir .seal .seal__m,
+    .dir .seal .seal__p { display: none; }
+    .dir .seal .seal__w { font-size: 1.05rem; padding: .38em .8em .34em .6em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .dir .duel .mid { padding-top: var(--s5); }
+    .dir .duel .mid img { width: 30px; }
+    .dir .duel .mid span { display: none; }
+
+    /* P0-4: the foot is one box: the bar (combate, resultado) or the sealing panel (sellando) */
+    .dir .duel__slot { height: 4.25rem; display: grid; align-content: center; overflow: hidden; }
+    .dir .lb__h { display: none; }
+    .dir .lb__bar { height: 28px; }
+    .dir .lb__r,
+    .dir .lb__b { font-size: .84rem; }
+    .dir .sealing { padding: var(--s2) var(--s4); gap: var(--s3); }
+    .dir .sealing p { font-size: .86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dir .sealing p b { font-size: 1.15rem; }
+    .dir .sealing__l { display: none; }
+    .dir .sealing__s { display: inline; }
+  }
+
+  @media (prefers-reduced-motion:reduce) {
+    .dir .duel__ph,
+    .dir .seal { animation: none; }
+    .dir .lb__bar::before,
+    .dir .lb__cut { transition: none; }
+  }
+
+  /* a new phase fades the photo layer in: opacity only (D5) */
+  @keyframes dir-duel-in {
+    from { opacity: .35; }
+    to { opacity: 1; }
+  }
+}

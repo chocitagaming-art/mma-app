@@ -1,0 +1,92 @@
+/* /en-vivo · what falls (the result drop) (B11, tanda 6b). Route CSS: imported from page.tsx, loading.tsx
+   and error.tsx, never from globals.css (amendment 3 of plan-t6b).
+
+   🪤 Every rule hangs from the page root, .dir: Next keeps a route's CSS
+   loaded after a client navigation, and .ev, .more, .lb, .st… already mean
+   something on other pages. Keyframes are global: name them dir-*.
+   Tokens: only those of retransmision.css (contrast-retransmision.test).
+   Motion: transform/opacity only, still under prefers-reduced-motion, and
+   never on [data-turn], [data-live-slot], .tvw or .screen.
+   Guarded by src/lib/directo-css.test.ts.
+
+   From final/v2/directo.html «LO QUE CAE» (sellando → resultado, the mock-up's
+   .duel.fall and .fr.pop), keyed on [data-cae] instead of .fall/.pop. ResultDrop
+   (components/live/result-drop.tsx) puts data-cae on the duel and on the row of
+   a fight that ended under this visitor's eyes, for DROP_MS, and never on the
+   player nor on an ancestor of it. Rest state = the final frame (LiveDuel's
+   .fx--lose/.fx--win and the seal), so every animation ends where the page
+   already is and removing data-cae changes nothing. Differences:
+   - The flash is the duel's ::after (LiveDuel has no .flash node).
+   - No `lights-off` on the loser's name: it needs a lit copy of the text
+     (content: attr(data-n)) that LiveDuel does not carry; the loser goes grey
+     through its photo layer (D5, opacity fade keyed by phase) and its figure sinks.
+   - No ph-off/ph-on: they animate filter (D5). The winner's lamp lights up
+     with opacity (the mock-up's luz-on). */
+
+@layer components {
+  /* the flash: a red-and-white wipe across the duel as the result lands */
+  .dir .duel[data-cae]::after {
+    content: "";
+    position: absolute; top: 0; bottom: 0; left: 0; z-index: 3;
+    width: 34%;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(210,10,10,.8) 45%, rgba(255,255,255,.5) 55%, transparent);
+    opacity: 0;
+    transform: translateX(-110%) skewX(-12deg);
+    animation: dir-cae-flash 820ms var(--ease-wipe) both;
+  }
+
+  /* the loser's figure sinks; the winner's name lifts */
+  .dir .duel[data-cae] .fx--lose .fx__big .num { animation: dir-cae-sink 900ms var(--ease-out) 240ms both; }
+  .dir .duel[data-cae] .fx--win .fx__name { animation: dir-cae-lift 700ms var(--ease-out) 360ms both; }
+
+  /* the winner's lamp comes back on (opacity only) */
+  .dir .duel[data-cae] .duel__ph.is-win .duel__luz { animation: dir-cae-luz 900ms var(--ease-out) 420ms both; }
+
+  /* the GANA seal drops onto the winner like a stamp, plate after plate */
+  .dir .duel[data-cae] .seal > * { animation: dir-cae-stamp 620ms cubic-bezier(.2,1.4,.4,1) both; }
+  .dir .duel[data-cae] .seal > :nth-child(1) { animation-delay: 560ms; }
+  .dir .duel[data-cae] .seal > :nth-child(2) { animation-delay: 700ms; }
+  .dir .duel[data-cae] .seal > :nth-child(3) { animation-delay: 820ms; }
+
+  /* the fight's row in «Resultados» rises into its final state after the seal */
+  .dir .fr[data-cae] { animation: dir-cae-row 560ms var(--ease-out) 900ms both; }
+
+  @keyframes dir-cae-flash {
+    0% { opacity: 1; transform: translateX(-110%) skewX(-12deg); }
+    85% { opacity: 1; }
+    100% { opacity: 0; transform: translateX(320%) skewX(-12deg); }
+  }
+  @keyframes dir-cae-sink {
+    from { opacity: .4; transform: translateY(-8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes dir-cae-lift {
+    0% { transform: none; }
+    40% { transform: translateY(-6px) scale(1.04); }
+    100% { transform: none; }
+  }
+  @keyframes dir-cae-luz {
+    from { opacity: 0; }
+  }
+  @keyframes dir-cae-stamp {
+    from { opacity: 0; transform: translateY(-120%) scale(1.25); }
+    60% { opacity: 1; }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes dir-cae-row {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  /* reduced motion: the final frame at once (ResultDrop does not even mark) */
+  @media (prefers-reduced-motion: reduce) {
+    .dir .duel[data-cae]::after { display: none; }
+    .dir .duel[data-cae]::after,
+    .dir .duel[data-cae] .fx--lose .fx__big .num,
+    .dir .duel[data-cae] .fx--win .fx__name,
+    .dir .duel[data-cae] .duel__ph.is-win .duel__luz,
+    .dir .duel[data-cae] .seal > *,
+    .dir .fr[data-cae] { animation: none; }
+  }
+}

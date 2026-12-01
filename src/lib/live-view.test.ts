@@ -1,0 +1,741 @@
+import { describe, expect, it } from "vitest";
+
+import { favoriteTally } from "@/lib/event-card";
+import type { FightTimelineSample } from "@/lib/fight-timeline";
+import { resolveLivePhase, type LivePhase } from "@/lib/live-event";
+import type { LiveSnapshot } from "@/lib/live-snapshot";
+import type { LiveFightStats, LiveStatValues } from "@/lib/live-stats";
+import { buildLiveView, liveSegmentAt, screenOff } from "@/lib/live-view";
+import { RESULT_MAX_MS } from "@/lib/live-view-types";
+import type { LiveEventCandidate } from "@/lib/queries/live";
+import type { EventBout, EventBoutFighter, EventDetail } from "@/lib/types";
+
+// buildLiveView (tanda 6b, B3) with small inline data: a four-fight card on
+// Saturday 21-nov-2026, prelims at 15:00Z (16:00 in Madrid) and the main card
+// at 18:00Z (19:00). Running order (position): 101 opens the night, then 102,
+// then 103 opens the main card, and 104 is the main event.
+
+const MIN = 60_000;
+const PRELIMS = Date.UTC(2026, 10, 21, 15, 0);
+const MAIN = Date.UTC(2026, 10, 21, 18, 0);
+
+function pg(ms: number): string {
+  return new Date(ms).toISOString().replace("T", " ").replace(/\.\d{3}Z$/, "+00");
+}
+
+function fighter(id: number, name: string): EventBoutFighter {
+  return {
+    id,
+    name,
+    nickname: null,
+    headshotUrl: null,
+    nationality: null,
+    wins: 10,
+    losses: 2,
+    draws: 0,
+    rank: null,
+    heightCm: null,
+    reachCm: null,
+    stance: null,
+    birthDate: null,
+  };
+}
+
+type Result = { winnerId: number | null; method: string | null; endRound?: number; endTime?: string };
+
+function bout(
+  fightId: number,
+  boutOrder: number,
+  cardSegment: "main" | "prelims",
+  red: EventBoutFighter,
+  blue: EventBoutFighter,
+  odds: [number, number] | null,
+): EventBout {
+  return {
+    fightId,
+    weightClass: "Bantamweight",
+    method: null,
+    endRound: null,
+    endTime: null,
+    scheduledRounds: boutOrder === 1 ? 5 : 3,
+    winnerId: null,
+    boutOrder,
+    cardSegment,
+    status: null,
+    isTitleFight: false,
+    oddsRed: odds?.[0] ?? null,
+    oddsBlue: odds?.[1] ?? null,
+    red,
+    blue,
+  };
+}
+
+const YOUSAF = fighter(1, "Shoaib Yousaf");
+const MITCHELL = fighter(2, "John Mitchell");
+const TOPURIA = fighter(3, "Aleksandre Topuria");
+const LUNA = fighter(4, "Santiago Luna");
+const CANNONIER = fighter(5, "Jared Cannonier");
+const ALISKEROV = fighter(6, "Ikram Aliskerov");
+const PROCHAZKA = fighter(7, "Jiri Prochazka");
+const STIRLING = fighter(8, "Ryan Stirling");
+
+// Odds chosen for the margin-free %: Topuria 71, Aliskerov 84, Stirling 63.
+function card(): EventBout[] {
+  return [
+    bout(101, 4, "prelims", YOUSAF, MITCHELL, null),
+    bout(102, 3, "prelims", TOPURIA, LUNA, [1.33, 3.25]),
+    bout(103, 2, "main", CANNONIER, ALISKEROV, [6.0, 1.13]),
+    bout(104, 1, "main", PROCHAZKA, STIRLING, [2.6, 1.55]),
+  ];
+}
+
+function withResult(bouts: EventBout[], fightId: number, result: Result): EventBout[] {
+  return bouts.map((b) =>
+    b.fightId === fightId
+      ? {
+          ...b,
+          winnerId: result.winnerId,
+          method: result.method,
+          endRound: result.endRound ?? null,
+          endTime: result.endTime ?? null,
+        }
+      : b,
+  );
+}
+
+const CANDIDATE: LiveEventCandidate = {
+  id: 1100,
+  name: "UFC Fight Night: Prochazka vs. Stirling",
+  location: "Doha, Qatar",
+  broadcast: null,
+  mainEventFinished: false,
+  eventDate: "2026-11-21",
+  startTime: pg(MAIN),
+  prelimsTime: pg(PRELIMS),
+  earlyPrelimsTime: null,
+};
+
+function eventOf(bouts: EventBout[]): EventDetail {
+  return {
+    id: CANDIDATE.id,
+    name: CANDIDATE.name,
+    eventDate: CANDIDATE.eventDate,
+    location: CANDIDATE.location,
+    status: "upcoming",
+    startTime: CANDIDATE.startTime,
+    imageUrl: null,
+    faceoffVideoId: null,
+    faceoffVideoTitle: null,
+    liveVideoId: null,
+    liveVideoTitle: null,
+    weighinVideoId: null,
+    weighinVideoTitle: null,
+    pressVideoId: null,
+    pressVideoTitle: null,
+    broadcast: null,
+    ticketUrl: null,
+    tagline: null,
+    headliner: null,
+    source: null,
+    sourceId: null,
+    earlyPrelimsTime: null,
+    prelimsTime: CANDIDATE.prelimsTime,
+    bouts,
+    cancelledBouts: [],
+  };
+}
+
+function values(ssl: number, ctrl: number): LiveStatValues {
+  return {
+    kd: 0, tsl: ssl, tsa: ssl * 2, ssl, ssa: ssl * 2, hl: 0, ha: 0, bl: 0, ba: 0,
+    ll: 0, la: 0, tdl: 0, tda: 0, sub: 0, ctrl,
+  };
+}
+
+type LiveOpts = {
+  period?: number;
+  clock?: string;
+  statusName?: string;
+  red?: [number, number];
+  blue?: [number, number];
+};
+
+// A live_fight_stats row. `red`/`blue` = [sig. strikes, control seconds].
+function liveRow(b: EventBout, state: "in" | "post", o: LiveOpts = {}): LiveFightStats {
+  const byFighter: Record<string, LiveStatValues> = {};
+  if (o.red) byFighter[String(b.red.id)] = values(...o.red);
+  if (o.blue) byFighter[String(b.blue.id)] = values(...o.blue);
+  return {
+    fightId: b.fightId,
+    state,
+    statusName: o.statusName ?? (state === "post" ? "STATUS_FINAL" : "STATUS_IN_PROGRESS"),
+    statusDetail: null,
+    period: o.period ?? 3,
+    displayClock: o.clock ?? "0:00",
+    updatedAt: null,
+    byFighter,
+  };
+}
+
+// The first 'post' sample: liveSignals reads WHEN the fight ended from it.
+function postSample(fightId: number, atMs: number): [number, FightTimelineSample[]] {
+  return [
+    fightId,
+    [{ state: "post", statusName: "STATUS_FINAL", period: 3, displayClock: "0:00", byFighter: {}, sampledAt: pg(atMs) }],
+  ];
+}
+
+type SnapOpts = {
+  now: number;
+  bouts?: EventBout[];
+  live?: LiveFightStats[];
+  samples?: [number, FightTimelineSample[]][];
+  phase?: LivePhase;
+  candidate?: LiveEventCandidate | null;
+};
+
+function snap(o: SnapOpts): LiveSnapshot {
+  const now = new Date(o.now);
+  const candidate = o.candidate === undefined ? CANDIDATE : o.candidate;
+  const bouts = o.bouts ?? card();
+  return {
+    fixture: null,
+    now,
+    candidate,
+    phase: o.phase ?? (candidate ? resolveLivePhase(candidate, now) : "none"),
+    event: candidate ? eventOf(bouts) : null,
+    weighIns: [],
+    liveStats: new Map((o.live ?? []).map((row) => [row.fightId, row])),
+    sampleSeries: new Map(o.samples ?? []),
+  };
+}
+
+const byId = (bouts: EventBout[], id: number) => bouts.find((b) => b.fightId === id) as EventBout;
+
+// 101 won by Yousaf by KO in the 1st round, ended at 15:12Z.
+function afterOpener(): EventBout[] {
+  return withResult(card(), 101, { winnerId: 1, method: "KO/TKO", endRound: 1, endTime: "2:10" });
+}
+
+describe("buildLiveView · the seven states", () => {
+  it("sin: no candidate → «sin», no rows, no refresh", () => {
+    const view = buildLiveView(snap({ now: PRELIMS, candidate: null }));
+    expect(view.state).toBe("sin");
+    expect(view.srMessage).toBe("Ahora no hay velada en directo.");
+    expect(view.refreshSeconds).toBeNull();
+    expect(view.focus).toBeNull();
+    expect(view.rows).toEqual([]);
+    expect(view.headline).toEqual({ lead: "Ahora no hay", strong: "velada en directo", small: null });
+  });
+
+  it("sin: a candidate outside its window and not finished → «sin»", () => {
+    const view = buildLiveView(snap({ now: PRELIMS - 3 * 24 * 60 * MIN }));
+    expect(view.state).toBe("sin");
+    expect(view.refreshSeconds).toBeNull();
+  });
+
+  it("previa: the same day, before the window → «La velada empieza hoy a las 16:00.» and 90 s", () => {
+    const view = buildLiveView(snap({ now: Date.UTC(2026, 10, 21, 10, 0) }));
+    expect(view.state).toBe("previa");
+    expect(view.srMessage).toBe("La velada empieza hoy a las 16:00.");
+    expect(view.refreshSeconds).toBe(90);
+    // The fight that opens the night.
+    expect(view.focus?.bout.fightId).toBe(101);
+    expect(view.focus?.position).toBe(1);
+    // The clearest favourite of the card, from the odds.
+    expect(view.headline).toEqual({
+      lead: "Las casas ven más claro a",
+      strong: "Aliskerov",
+      small: "84 % ante Cannonier.",
+    });
+  });
+
+  it("previa: the evening before → «mañana»", () => {
+    const view = buildLiveView(snap({ now: Date.UTC(2026, 10, 20, 19, 0) }));
+    expect(view.state).toBe("previa");
+    expect(view.srMessage).toBe("La velada empieza mañana a las 16:00.");
+  });
+
+  it("previa: the window is open but ESPN has no fight on yet → still «previa», refreshing every 20 s", () => {
+    // 15:05Z: the prelims slot has started, so the opener is deduced «live».
+    const view = buildLiveView(snap({ now: PRELIMS + 5 * MIN }));
+    expect(view.state).toBe("previa");
+    expect(view.refreshSeconds).toBe(20);
+    const opener = view.rows.find((r) => r.bout.fightId === 101);
+    expect(opener?.confirmed).toBe(false);
+    // A deduced «live» is shown as the next fight, never «En curso».
+    expect(opener?.state).toBe("next");
+    // 16:00 in Madrid has passed: no start time in the past tense of the future.
+    expect(view.srMessage).toBe("La velada está a punto de empezar.");
+  });
+
+  it("combate: ESPN confirms 102 → «En curso: …», 20 s, the clock and the focus", () => {
+    const bouts = afterOpener();
+    const view = buildLiveView(
+      snap({
+        now: PRELIMS + 40 * MIN,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "in", { period: 2, clock: "3:12", red: [31, 40], blue: [24, 130] })],
+        samples: [postSample(101, PRELIMS + 12 * MIN)],
+      }),
+    );
+    expect(view.state).toBe("combate");
+    expect(view.srMessage).toBe("En curso: Aleksandre Topuria contra Santiago Luna.");
+    expect(view.refreshSeconds).toBe(20);
+    expect(view.focus?.bout.fightId).toBe(102);
+    expect(view.focus?.state).toBe("live");
+    expect(view.focus?.confirmed).toBe(true);
+    expect(view.focus?.clock).toBe("3:12");
+    expect(view.focus?.position).toBe(2);
+    expect(view.focus?.total).toBe(4);
+    // Written from the numbers: Topuria leads on strikes, Luna on control.
+    expect(view.headline).toEqual({
+      lead: "Topuria va por delante en golpes significativos:",
+      strong: "31 a 24",
+      small: "Luna suma 2:10 de control.",
+    });
+  });
+
+  it("sellando: ESPN closed 102 a minute ago and there is no winner → «sellando», 20 s", () => {
+    const bouts = afterOpener();
+    const view = buildLiveView(
+      snap({
+        now: PRELIMS + 40 * MIN,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "post", { period: 3, red: [31, 40], blue: [24, 130] })],
+        samples: [postSample(101, PRELIMS + 12 * MIN), postSample(102, PRELIMS + 39 * MIN)],
+      }),
+    );
+    expect(view.state).toBe("sellando");
+    expect(view.srMessage).toBe(
+      "Combate terminado. Sellando el resultado; el ganador llega en uno o dos minutos.",
+    );
+    expect(view.refreshSeconds).toBe(20);
+    expect(view.focus?.bout.fightId).toBe(102);
+    expect(view.focus?.state).toBe("sealing");
+    expect(view.focus?.endedAt?.getTime()).toBe(PRELIMS + 39 * MIN);
+    // The mock-up's «Al final del 3.er asalto», from the real round.
+    expect(view.headline.lead).toBe("Al final del 3.er asalto, Topuria va por delante en golpes significativos:");
+    expect(view.headline.strong).toBe("31 a 24");
+  });
+
+  it("sellando with even strikes → the prefix keeps the sentence in lower case", () => {
+    const bouts = afterOpener();
+    const view = buildLiveView(
+      snap({
+        now: PRELIMS + 40 * MIN,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "post", { period: 2, red: [20, 0], blue: [20, 0] })],
+        samples: [postSample(101, PRELIMS + 12 * MIN), postSample(102, PRELIMS + 39 * MIN)],
+      }),
+    );
+    expect(view.state).toBe("sellando");
+    expect(view.headline.lead).toBe("Al final del 2.º asalto, igualados en golpes significativos:");
+    expect(view.headline.strong).toBe("20 a 20");
+  });
+
+  it("resultado: Luna's win, 3 min after ESPN's end → the exact message and 20 s", () => {
+    const bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
+    const view = buildLiveView(
+      snap({
+        now: PRELIMS + 42 * MIN,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "post")],
+        samples: [postSample(101, PRELIMS + 12 * MIN), postSample(102, PRELIMS + 39 * MIN)],
+      }),
+    );
+    expect(view.state).toBe("resultado");
+    expect(view.srMessage).toBe(
+      "Resultado provisional: Santiago Luna gana a Aleksandre Topuria por decisión, asalto 3, 5:00. Perdió el favorito de las casas.",
+    );
+    expect(view.refreshSeconds).toBe(20);
+    expect(view.focus?.bout.fightId).toBe(102);
+    expect(view.focus?.outcome).toBe("blue");
+    expect(view.focus?.pick).toMatchObject({ kind: "fav", corner: "red", pct: 71, hit: false });
+    expect(view.headline).toEqual({
+      lead: "Luna gana a Topuria",
+      strong: "a los puntos",
+      small: "Decisión tras 3 asaltos. Las casas iban con Topuria, al 71 %.",
+    });
+  });
+
+  it("entre: 16 min after the result, the main card still to come → «Siguiente: …, a las 19:00.»", () => {
+    const end = MAIN - 36 * MIN;
+    const bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
+    const view = buildLiveView(
+      snap({
+        now: end + 16 * MIN,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "post")],
+        samples: [postSample(101, PRELIMS + 12 * MIN), postSample(102, end)],
+      }),
+    );
+    expect(view.state).toBe("entre");
+    expect(view.srMessage).toBe(
+      "Entre combates. Siguiente: Jared Cannonier contra Ikram Aliskerov, a las 19:00.",
+    );
+    expect(view.refreshSeconds).toBe(20);
+    expect(view.focus?.bout.fightId).toBe(103);
+    expect(view.focus?.state).toBe("next");
+    // The last result and the favourite who fell.
+    expect(view.headline).toEqual({
+      lead: "Luna gana a Topuria y cae el favorito: las casas daban a Topuria un",
+      strong: "71 %",
+      small: null,
+    });
+  });
+
+  it("terminado: the main event decided → «Velada terminada: 4 de 4 …», no refresh", () => {
+    let bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
+    bouts = withResult(bouts, 103, { winnerId: 6, method: "Submission", endRound: 1, endTime: "3:30" });
+    bouts = withResult(bouts, 104, { winnerId: 8, method: "KO/TKO", endRound: 2, endTime: "4:58" });
+    const view = buildLiveView(snap({ now: MAIN + 90 * MIN, bouts }));
+    expect(view.state).toBe("terminado");
+    expect(view.srMessage).toBe("Velada terminada: 4 de 4 combates resueltos.");
+    expect(view.refreshSeconds).toBeNull();
+    expect(view.resolved).toBe(4);
+    expect(view.total).toBe(4);
+    expect(view.focus?.bout.fightId).toBe(104);
+    // Round, time and method from the data, never a fixed «por decisión».
+    expect(view.headline).toEqual({
+      lead: "Stirling tumba a Prochazka a",
+      strong: "2 segundos del final del 2.º asalto",
+      small: "KO/TKO a los 4:58 del asalto 2. Era el favorito de las casas, con un 63 %.",
+    });
+    expect(`${view.headline.lead} ${view.headline.strong} ${view.headline.small}`).not.toMatch(/decisi/i);
+  });
+
+  it("terminado: a main event by decision says the rounds it went", () => {
+    let bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
+    bouts = withResult(bouts, 103, { winnerId: 6, method: "Submission", endRound: 1, endTime: "3:30" });
+    bouts = withResult(bouts, 104, { winnerId: 7, method: "Decision - Split", endRound: 5, endTime: "5:00" });
+    const view = buildLiveView(snap({ now: MAIN + 2 * 60 * MIN, bouts }));
+    expect(view.state).toBe("terminado");
+    expect(view.headline.lead).toBe("Prochazka gana a Stirling");
+    expect(view.headline.strong).toBe("a los puntos");
+    expect(view.headline.small).toMatch(/^Decisión dividida tras 5 asaltos\./);
+  });
+
+  it("terminado: also once the live window has closed (phase «none»)", () => {
+    let bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
+    bouts = withResult(bouts, 103, { winnerId: 6, method: "Submission", endRound: 1, endTime: "3:30" });
+    bouts = withResult(bouts, 104, { winnerId: 8, method: "KO/TKO", endRound: 2, endTime: "4:58" });
+    const view = buildLiveView(snap({ now: MAIN + 9 * 60 * MIN, bouts, phase: "none" }));
+    expect(view.state).toBe("terminado");
+    expect(view.refreshSeconds).toBeNull();
+  });
+});
+
+describe("buildLiveView · priorities (amendment 2, D8, D9)", () => {
+  it("estelar sellando → «sellando» and 20 s: the page keeps refreshing", () => {
+    let bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
+    bouts = withResult(bouts, 103, { winnerId: 6, method: "Submission", endRound: 1, endTime: "3:30" });
+    const view = buildLiveView(
+      snap({
+        now: MAIN + 80 * MIN,
+        bouts,
+        live: [liveRow(byId(bouts, 104), "post", { period: 5 })],
+        samples: [postSample(104, MAIN + 79 * MIN)],
+      }),
+    );
+    expect(view.state).toBe("sellando");
+    expect(view.refreshSeconds).toBe(20);
+    expect(view.focus?.bout.fightId).toBe(104);
+  });
+
+  it("the 3rd fight sealing while the next one is already in its slot (deduced live) → «sellando»", () => {
+    // 102 ends at 17:58Z; at 18:01Z the main card slot has started, so
+    // computeBoutStates deduces 103 «live» with no ESPN 'in'.
+    const bouts = afterOpener();
+    const view = buildLiveView(
+      snap({
+        now: MAIN + MIN,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "post")],
+        samples: [postSample(102, MAIN - 2 * MIN)],
+      }),
+    );
+    expect(view.state).toBe("sellando");
+    expect(view.focus?.bout.fightId).toBe(102);
+    const next = view.rows.find((r) => r.bout.fightId === 103);
+    expect(next?.confirmed).toBe(false);
+    expect(next?.state).toBe("next");
+  });
+
+  it("idem with the winner in: a deduced live next fight does not beat «resultado»", () => {
+    const bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
+    const view = buildLiveView(
+      snap({
+        now: MAIN + MIN,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "post")],
+        samples: [postSample(102, MAIN - 2 * MIN)],
+      }),
+    );
+    expect(view.state).toBe("resultado");
+    expect(view.focus?.bout.fightId).toBe(102);
+  });
+
+  it("D9: the winner 12 min after ESPN's end → «resultado»; at 16 min → «entre»", () => {
+    const end = MAIN - 40 * MIN;
+    const bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
+    const at = (minutes: number) =>
+      buildLiveView(
+        snap({
+          now: end + minutes * MIN,
+          bouts,
+          live: [liveRow(byId(bouts, 102), "post")],
+          samples: [postSample(102, end)],
+        }),
+      ).state;
+    expect(at(12)).toBe("resultado");
+    expect(at(16)).toBe("entre");
+    expect(RESULT_MAX_MS).toBe(15 * MIN);
+  });
+
+  it("D9: the next fight CONFIRMED by ESPN ends «resultado» before the 15 min", () => {
+    const end = MAIN - 4 * MIN;
+    const bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
+    const view = buildLiveView(
+      snap({
+        now: end + 5 * MIN,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "post"), liveRow(byId(bouts, 103), "in", { period: 1, clock: "4:40" })],
+        samples: [postSample(102, end)],
+      }),
+    );
+    expect(view.state).toBe("combate");
+    expect(view.focus?.bout.fightId).toBe(103);
+  });
+
+  it("D9: a 'post' row with no end sample and a winner → «resultado» until the next confirmed fight", () => {
+    // No sample: liveSignals closes 102 at once and gives it no endedAt.
+    const bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
+    const quiet = buildLiveView(
+      snap({ now: MAIN - 5 * MIN, bouts, live: [liveRow(byId(bouts, 102), "post")] }),
+    );
+    expect(quiet.state).toBe("resultado");
+    expect(quiet.focus?.endedAt).toBeNull();
+    const later = buildLiveView(
+      snap({ now: MAIN + 60 * MIN, bouts, live: [liveRow(byId(bouts, 102), "post")] }),
+    );
+    expect(later.state).toBe("resultado");
+    const next = buildLiveView(
+      snap({
+        now: MAIN + 60 * MIN,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "post"), liveRow(byId(bouts, 103), "in", { period: 1 })],
+      }),
+    );
+    expect(next.state).toBe("combate");
+  });
+
+  it("D8: sealing past its 10 min with no winner → not «resultado» (nothing to show): «entre»", () => {
+    const end = MAIN - 30 * MIN;
+    const bouts = afterOpener();
+    const view = buildLiveView(
+      snap({
+        now: end + 11 * MIN,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "post")],
+        samples: [postSample(102, end)],
+      }),
+    );
+    expect(view.state).toBe("entre");
+    expect(view.rows.find((r) => r.bout.fightId === 102)?.state).toBe("finished");
+    expect(view.focus?.bout.fightId).toBe(103);
+    // «Finalizada» with no winner is not a result: only 101 counts.
+    expect(view.resolved).toBe(1);
+  });
+
+  it("a fight earlier in the order seals AFTER a later one ended → «sellando» on that one", () => {
+    // UFC swapped the order: 102 (position 2) ended 50 min ago with Luna's
+    // win, and 101 (position 1) closed a minute ago, with no winner yet.
+    const now = PRELIMS + 100 * MIN;
+    const bouts = withResult(card(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
+    const view = buildLiveView(
+      snap({
+        now,
+        bouts,
+        live: [liveRow(byId(bouts, 101), "post", { period: 3 }), liveRow(byId(bouts, 102), "post")],
+        samples: [postSample(102, now - 50 * MIN), postSample(101, now - MIN)],
+      }),
+    );
+    expect(view.rows.find((r) => r.bout.fightId === 101)?.state).toBe("sealing");
+    expect(view.state).toBe("sellando");
+    expect(view.focus?.bout.fightId).toBe(101);
+  });
+
+  it("idem with the winner in → «resultado» on the fight that ended last, not on the order", () => {
+    const now = PRELIMS + 100 * MIN;
+    let bouts = withResult(card(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
+    bouts = withResult(bouts, 101, { winnerId: 1, method: "KO/TKO", endRound: 1, endTime: "2:10" });
+    const view = buildLiveView(
+      snap({
+        now,
+        bouts,
+        live: [liveRow(byId(bouts, 101), "post"), liveRow(byId(bouts, 102), "post")],
+        samples: [postSample(102, now - 50 * MIN), postSample(101, now - 2 * MIN)],
+      }),
+    );
+    expect(view.state).toBe("resultado");
+    expect(view.focus?.bout.fightId).toBe(101);
+  });
+
+  it("a draw with its method is a result too, and the message says so", () => {
+    const bouts = withResult(afterOpener(), 102, { winnerId: null, method: "M-DEC", endRound: 3, endTime: "5:00" });
+    const view = buildLiveView(
+      snap({
+        now: PRELIMS + 42 * MIN,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "post")],
+        samples: [postSample(102, PRELIMS + 39 * MIN)],
+      }),
+    );
+    expect(view.state).toBe("resultado");
+    expect(view.focus?.outcome).toBe("draw");
+    expect(view.srMessage).toBe(
+      "Resultado provisional: Aleksandre Topuria y Santiago Luna empatan por decisión mayoritaria, asalto 3, 5:00.",
+    );
+  });
+});
+
+describe("buildLiveView · rows, counts and the 50 %", () => {
+  it("prelims first while they are on the air; the official order afterwards", () => {
+    const bouts = afterOpener();
+    const live = buildLiveView(
+      snap({
+        now: PRELIMS + 40 * MIN,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "in", { period: 1 })],
+      }),
+    );
+    expect(live.rows.map((r) => r.bout.fightId)).toEqual([102, 101, 104, 103]);
+    expect(live.rows.map((r) => r.position)).toEqual([2, 1, 4, 3]);
+
+    const done = withResult(bouts, 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
+    const after = buildLiveView(snap({ now: MAIN - 10 * MIN, bouts: done }));
+    expect(after.rows.map((r) => r.bout.fightId)).toEqual([104, 103, 102, 101]);
+  });
+
+  it("a withdrawn prelim left «pending» does not keep the prelims first once the main card is on", () => {
+    // 101 was pulled mid-night and never marked cancelled (event 1062).
+    let bouts = withResult(card(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
+    const onMain = buildLiveView(
+      snap({
+        now: MAIN + 10 * MIN,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "post"), liveRow(byId(bouts, 103), "in", { period: 1 })],
+      }),
+    );
+    expect(onMain.state).toBe("combate");
+    expect(onMain.rows.find((r) => r.bout.fightId === 101)?.state).toBe("pending");
+    expect(onMain.rows.map((r) => r.bout.fightId)).toEqual([104, 103, 102, 101]);
+
+    bouts = withResult(bouts, 103, { winnerId: 6, method: "Submission", endRound: 1, endTime: "3:30" });
+    bouts = withResult(bouts, 104, { winnerId: 8, method: "KO/TKO", endRound: 2, endTime: "4:58" });
+    const over = buildLiveView(snap({ now: MAIN + 90 * MIN, bouts }));
+    expect(over.state).toBe("terminado");
+    expect(over.rows.map((r) => r.bout.fightId)).toEqual([104, 103, 102, 101]);
+    expect(over.srMessage).toBe("Velada terminada: 3 de 4 combates resueltos.");
+  });
+
+  it("terminado: a D8 fight closed with no winner nor method is not counted as resolved", () => {
+    let bouts = withResult(afterOpener(), 103, { winnerId: 6, method: "Submission", endRound: 1, endTime: "3:30" });
+    bouts = withResult(bouts, 104, { winnerId: 8, method: "KO/TKO", endRound: 2, endTime: "4:58" });
+    const view = buildLiveView(
+      snap({
+        now: MAIN + 90 * MIN,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "post")],
+        samples: [postSample(102, MAIN - 30 * MIN)],
+      }),
+    );
+    expect(view.state).toBe("terminado");
+    expect(view.rows.find((r) => r.bout.fightId === 102)).toMatchObject({ state: "finished", outcome: null });
+    expect(view.resolved).toBe(3);
+    expect(view.srMessage).toBe("Velada terminada: 3 de 4 combates resueltos.");
+  });
+
+  it("each row carries its outcome, pick and end; «N de M» counts the finished ones", () => {
+    const bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
+    const view = buildLiveView(
+      snap({
+        now: PRELIMS + 42 * MIN,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "post")],
+        samples: [postSample(102, PRELIMS + 39 * MIN)],
+      }),
+    );
+    expect(view.resolved).toBe(2);
+    expect(view.total).toBe(4);
+    const opener = view.rows.find((r) => r.bout.fightId === 101);
+    expect(opener).toMatchObject({ state: "finished", outcome: "red", pick: { kind: "none" }, clock: null });
+    const main = view.rows.find((r) => r.bout.fightId === 104);
+    expect(main).toMatchObject({ state: "pending", outcome: null, confirmed: false, endedAt: null });
+  });
+
+  it("50/50: the tally is favoriteTally as is, and the headline names no favourite", () => {
+    const even = card().map((b) => (b.fightId === 102 ? { ...b, oddsRed: 1.91, oddsBlue: 1.91 } : b));
+    const bouts = withResult(
+      withResult(even, 101, { winnerId: 1, method: "KO/TKO", endRound: 1, endTime: "2:10" }),
+      102,
+      { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" },
+    );
+    const end = MAIN - 36 * MIN;
+    const s = snap({
+      now: end + 16 * MIN,
+      bouts,
+      live: [liveRow(byId(bouts, 102), "post")],
+      samples: [postSample(102, end)],
+    });
+    const view = buildLiveView(s);
+    expect(view.state).toBe("entre");
+    expect(view.tally).toEqual(favoriteTally(bouts));
+    const text = `${view.headline.lead} ${view.headline.strong ?? ""} ${view.headline.small ?? ""}`;
+    expect(text).not.toMatch(/favorit|las casas daban/i);
+    const result = buildLiveView({ ...s, now: new Date(end + 2 * MIN) }, new Date(end + 2 * MIN));
+    expect(result.state).toBe("resultado");
+    expect(result.srMessage).not.toMatch(/favorit/i);
+  });
+
+  it("the tally is null with nothing to count yet", () => {
+    const view = buildLiveView(snap({ now: Date.UTC(2026, 10, 21, 10, 0) }));
+    expect(view.tally).toBeNull();
+    expect(view.resolved).toBe(0);
+  });
+});
+
+describe("screenOff: the off screen never reads the page state (P0-3)", () => {
+  const video = { videoId: "abcdefghijk", title: "UFC Doha | Preliminares", channel: null };
+
+  it("between two prelims, with the free stream → null (the same player stays)", () => {
+    expect(screenOff(video, false, "prelims")).toBeNull();
+  });
+
+  it("the main card slot with no free video → «estelar»", () => {
+    expect(screenOff(null, false, "main")).toBe("estelar");
+    expect(screenOff("off", false, "main")).toBe("estelar");
+  });
+
+  it("before the first slot with no video → «previa»; prelims with no video → «sin-senal»", () => {
+    expect(screenOff(null, false, null)).toBe("previa");
+    expect(screenOff(null, false, "prelims")).toBe("sin-senal");
+  });
+
+  it("a hand-written id with no title paints no player (EventLiveEmbed) → the off screen", () => {
+    const untitled = { videoId: "abcdefghijk", title: null, channel: null };
+    expect(screenOff(untitled, false, "prelims")).toBe("sin-senal");
+    expect(screenOff(untitled, false, "main")).toBe("estelar");
+  });
+
+  it("the event over → «terminado» (EventLiveEmbed paints nothing with eventOver)", () => {
+    expect(screenOff(video, true, "main")).toBe("terminado");
+  });
+
+  it("liveSegmentAt: the slot on the air from the event times", () => {
+    expect(liveSegmentAt(CANDIDATE, new Date(PRELIMS - MIN))).toBeNull();
+    expect(liveSegmentAt(CANDIDATE, new Date(PRELIMS + MIN))).toBe("prelims");
+    expect(liveSegmentAt(CANDIDATE, new Date(MAIN + MIN))).toBe("main");
+  });
+});

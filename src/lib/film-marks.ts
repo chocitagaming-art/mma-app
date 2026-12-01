@@ -1,0 +1,152 @@
+// «La película» of /en-vivo (B6, tanda 6b): what the film draws besides the two
+// lines — the marks (knockdown ring, takedown chevrons, submission padlock),
+// the clock, the axis and the totals of its accessible label.
+//
+// It lives in lib and not in live-film.tsx because vitest runs in node: React
+// keys never reach the markup, so «ids estables» (critica-plan-t6 P2-14) can
+// only be checked here, like fight-timeline-markers.ts does for /fights.
+//
+// 🪤 THE IDS ARE THE REACT KEYS, and they must not change when a sample
+// arrives: a mark that keeps its key stays mounted (no animation), a new one
+// mounts and fades in once. The id is corner + kind + the index of the point
+// in its corner's series, and points are append-only (buildCornerSeries never
+// rewrites an earlier point when a later sample comes in), so it is stable.
+// Never key by position in the returned array.
+
+import {
+  ROUND_SECONDS,
+  periodForSeconds,
+  type FightTimeline,
+  type FightTimelineSample,
+  type TimelinePoint,
+} from "@/lib/fight-timeline";
+
+export type FilmCorner = "red" | "blue";
+export type FilmMarkKind = "kd" | "td" | "sub";
+
+export type FilmMark = {
+  /** Stable React key: `${corner}-${kind}-${pointIndex}`. */
+  id: string;
+  corner: FilmCorner;
+  kind: FilmMarkKind;
+  /** How many arrived in this sample («×n» when > 1). */
+  count: number;
+  /** Where it sits: the point of the sample that brought it. */
+  seconds: number;
+  value: number;
+  /** «R1 2:10»: elapsed time of the round, the results convention. */
+  clock: string;
+  /** Takedowns and padlocks stack AWAY from the other line; the KD ring sits on the point. */
+  side: "up" | "down";
+  /** 0 for the ring (on the point), 1, 2… for the stacked glyphs of one sample. */
+  level: number;
+};
+
+const KIND_ORDER: { kind: FilmMarkKind; key: "kdDelta" | "tdDelta" | "subDelta" }[] = [
+  { kind: "kd", key: "kdDelta" },
+  { kind: "td", key: "tdDelta" },
+  { kind: "sub", key: "subDelta" },
+];
+
+/** m:ss */
+export function filmMmss(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/**
+ * The fight clock at a second of the fight: the round and the time elapsed in
+ * it. The cut (300, 600…) belongs to the round that ends: «R1 5:00», never
+ * «R2 0:00» (same rule as periodForSeconds).
+ */
+export function filmClock(seconds: number): { round: number; clock: string; label: string } {
+  const round = periodForSeconds(seconds);
+  const clock = filmMmss(Math.max(0, seconds - (round - 1) * ROUND_SECONDS));
+  return { round, clock, label: `R${round} ${clock}` };
+}
+
+/** The top of the Y axis: the next multiple of 20 (the mock-up's 0 · half · max), at least 20. */
+export function filmAxisMax(maxValue: number): number {
+  return Math.max(20, Math.ceil(Math.max(0, maxValue) / 20) * 20);
+}
+
+/**
+ * The other corner's value at a sample: its last point from that sample or an
+ * earlier one (0 before its first). Cut by SAMPLE, not by second: several
+ * samples share a second (the break, the closing 'post'), and a later one must
+ * not flip the side of a mark already on screen.
+ */
+function valueAt(points: readonly TimelinePoint[], sampleIndex: number): number {
+  let value = 0;
+  for (const p of points) {
+    if (p.sampleIndex > sampleIndex) break;
+    value = p.value;
+  }
+  return value;
+}
+
+/** Every mark of the film, in time order (red before blue at the same second). */
+export function filmMarks(timeline: FightTimeline): FilmMark[] {
+  const marks: FilmMark[] = [];
+  for (const corner of ["red", "blue"] as const) {
+    const other = timeline[corner === "red" ? "blue" : "red"].points;
+    timeline[corner].points.forEach((point, index) => {
+      const side = point.value >= valueAt(other, point.sampleIndex) ? "up" : "down";
+      const { label } = filmClock(point.seconds);
+      let level = 0;
+      for (const { kind, key } of KIND_ORDER) {
+        const count = point[key];
+        if (count <= 0) continue;
+        marks.push({
+          id: `${corner}-${kind}-${index}`,
+          corner,
+          kind,
+          count,
+          seconds: point.seconds,
+          value: point.value,
+          clock: label,
+          side,
+          level: kind === "kd" ? 0 : ++level,
+        });
+      }
+    });
+  }
+  // Stable sort: same second keeps red before blue, and kd/td/sub in order.
+  return marks.sort((a, b) => a.seconds - b.seconds);
+}
+
+export type FilmCornerTotals = { ssl: number; td: number; sub: number; kd: number; ctrl: number };
+
+/**
+ * The figures the film says in words (aria-label) and in its header, per
+ * corner. Strikes, takedowns and control are ESPN's LAST figure (tdTotal keeps
+ * a takedown ESPN withdrew out of the count; control is not monotonic, its last
+ * value is the official one); knockdowns and attempts are what the marks show.
+ */
+export function filmTotals(
+  samples: readonly FightTimelineSample[],
+  redId: number | null,
+  blueId: number | null,
+  timeline: FightTimeline,
+): { red: FilmCornerTotals; blue: FilmCornerTotals } {
+  const lastCtrl = (id: number | null) => {
+    if (id == null) return 0;
+    for (let i = samples.length - 1; i >= 0; i--) {
+      const ctrl = samples[i].byFighter[String(id)]?.ctrl;
+      if (ctrl != null) return ctrl;
+    }
+    return 0;
+  };
+  const corner = (key: FilmCorner, id: number | null): FilmCornerTotals => {
+    const series = timeline[key];
+    const last = series.points[series.points.length - 1];
+    return {
+      ssl: series.final ?? 0,
+      td: series.tdTotal,
+      sub: last?.subTotal ?? 0,
+      kd: series.points.reduce((sum, p) => sum + p.kdDelta, 0),
+      ctrl: lastCtrl(id),
+    };
+  };
+  return { red: corner("red", redId), blue: corner("blue", blueId) };
+}

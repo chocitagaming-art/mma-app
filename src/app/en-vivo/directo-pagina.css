@@ -1,0 +1,204 @@
+/* /en-vivo · the page and the switched-off screen (B12, tanda 6b). Route CSS: imported from page.tsx, loading.tsx
+   and error.tsx, never from globals.css (amendment 3 of plan-t6b).
+
+   🪤 Every rule hangs from the page root, .dir: Next keeps a route's CSS
+   loaded after a client navigation, and .ev, .more, .lb, .st… already mean
+   something on other pages. Keyframes are global: name them dir-*.
+   Tokens: only those of retransmision.css (contrast-retransmision.test).
+   Motion: transform/opacity only, still under prefers-reduced-motion, and
+   never on [data-turn], [data-live-slot], .tvw or .screen.
+   Guarded by src/lib/directo-css.test.ts.
+
+   From final/v2/directo.html (.ahora/.ahora__g :687-688, .tvw/.screen :830-841,
+   .card__foot/.more/.cl__g :1005-1016, ≤ 1100 :1044, ≤ 900 :1052-1107), with:
+   - NOTHING here moves. The mock-up's `.ahora.swap .tvw{animation:fadeup}` is not
+     copied: the player's cell keeps its rectangle (P0-4, turnero-intacto).
+   - The switched-off screen is .screen.mon + .screen__off, drawn only when
+     screenOff (lib/live-view.ts) says so, never from the page state (P0-3).
+   - The .more are anchors to the face-off and weigh-in blocks below (the single
+     player is postponed, d-6), so there is no «se abre en el reproductor de arriba».
+   - The areas «ev» and «head» are .ev/.st (directo-cabecera.css), «duel» and «pr»
+     are .duel/.pr (directo-duelo.css); this sheet owns the grid and «tv». */
+
+@layer components {
+  /* ---------- AHORA: the stage of the fight happening now ---------- */
+  .dir .ahora {
+    position: relative;
+    overflow-x: clip;
+    padding: var(--s5) 0 var(--s7);
+    border-bottom: 1px solid var(--air-rule);
+  }
+  .dir .ahora__g {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-areas: "ev ev" "head head" "duel tv" "duel pr";
+    grid-template-rows: auto auto auto 1fr;
+    gap: var(--s5) var(--s6);
+  }
+
+  /* ---------- the player's cell: the broadcast or its switched-off screen ---------- */
+  .dir .tvw {
+    grid-area: tv;
+    min-width: 0;
+  }
+  .dir .screen {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background: #050506;
+    box-shadow: inset 0 0 0 1px var(--air-rule);
+    overflow: hidden;
+    color: var(--air-ink);
+  }
+  .dir .screen__bug {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 2;
+  }
+  .dir .screen__off {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    padding: var(--s5) var(--s6);
+  }
+  .dir .screen__off b {
+    font: 800 1.5rem/1 var(--f-display);
+    font-stretch: 72%;
+    text-transform: uppercase;
+  }
+  .dir .screen__off span {
+    max-width: 36ch;
+    font-size: 0.9rem;
+    line-height: 1.4;
+    color: var(--air-ink-2);
+  }
+
+  /* ---------- the card: groups, foot and the two anchors ---------- */
+  .dir .cl__g {
+    margin: var(--s6) 0 10px;
+  }
+  .dir .cl:first-of-type .cl__g {
+    margin-top: 0;
+  }
+  .dir .cl__g b {
+    color: var(--ink);
+  }
+  .dir .card__none {
+    margin: 0;
+    color: var(--ink-2);
+  }
+  .dir .card__foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--s4) var(--s5);
+    margin-top: var(--s5);
+  }
+  .dir .card__foot p {
+    margin: 0;
+    max-width: 70ch;
+    font-size: 0.9rem;
+    color: var(--ink-2);
+  }
+  .dir .more {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s4);
+    margin-top: var(--s7);
+  }
+  .dir .more__a {
+    display: flex;
+    align-items: center;
+    gap: var(--s4);
+    min-height: 72px;
+    padding: var(--s3) var(--s4);
+    background: var(--plate);
+    box-shadow: inset 0 0 0 1px var(--rule);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .dir .more__a:hover {
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+  .dir .more__a:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+  }
+  .dir .more__a > .ico {
+    width: 28px;
+    height: 28px;
+    color: var(--ink-2);
+  }
+  .dir .more__a b {
+    display: block;
+    font: 800 1.2rem/1 var(--f-display);
+    font-stretch: 76%;
+    text-transform: uppercase;
+  }
+  .dir .more__a span span {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.84rem;
+    color: var(--ink-3);
+  }
+  .dir .more__a .go {
+    margin-left: auto;
+    color: var(--ink-3);
+  }
+
+  /* ---------- the face-off and the weigh-in, below the card ---------- */
+  .dir .dir-vid__p {
+    max-width: 768px;
+    margin: 0 auto;
+  }
+  .dir .dir-vid__cap {
+    margin: 10px 0 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-wrap: balance;
+  }
+  .dir .dir-wi {
+    padding-top: 0;
+  }
+  .dir .dir-wi .wib {
+    margin-top: 0;
+  }
+
+  @media (max-width: 1100px) {
+    .dir .ahora__g {
+      grid-template-columns: minmax(0, 1fr) 300px;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .dir .ahora {
+      padding-top: var(--s3);
+      padding-bottom: var(--s6);
+    }
+    .dir .ahora__g {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "ev" "head" "duel" "tv" "pr";
+      grid-template-rows: none;
+      gap: var(--s3);
+    }
+    .dir .tvw {
+      margin: 0 calc(-1 * var(--gut));
+    }
+    /* the player bleeds to the edges; the embed's heading and captions keep the gutter */
+    .dir .tvw section h2,
+    .dir .tvw section > div > p {
+      padding: 0 var(--gut);
+    }
+    .dir .screen__off {
+      padding: var(--s4) var(--gut);
+    }
+    .dir .more {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
