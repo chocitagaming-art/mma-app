@@ -476,7 +476,12 @@ export function SiteHeader({ logo, icons }: { logo: ReactNode; icons: HeaderIcon
           </nav>
           <LiveNavChip payload={payload} now={now} onNavigate={closeMenu} />
           <ThemeToggle className="icon-btn c1__tg-s" icon={icons.theme} />
-          <span ref={inkRef} className="c1__ink" aria-hidden="true" />
+          {/* The line sits in its own clipping box: after a resize it keeps its old
+              place until the resize handler moves it, and for that instant it
+              stuck out of the screen (scrollWidth 1165 at 1024, megatest of 1-dic). */}
+          <span className="c1__inkbox" aria-hidden="true">
+            <span ref={inkRef} className="c1__ink" />
+          </span>
         </div>
       </div>
 
