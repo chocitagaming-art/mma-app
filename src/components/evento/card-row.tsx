@@ -289,6 +289,7 @@ export function EventCardRow({
   eventDate,
   form,
   formCutoff,
+  fold = true,
 }: {
   bout: EventBout;
   past: boolean;
@@ -298,6 +299,8 @@ export function EventCardRow({
   form: Record<number, FighterForm> | null;
   /** «21 nov 2026»: the date the streak stops at. */
   formCutoff: string | null;
+  /** false: no fold (the home's «Resultados», which has no streak to show). */
+  fold?: boolean;
 }) {
   const pick = cardPick(bout);
   const decided = bout.winnerId != null || bout.method != null;
@@ -360,7 +363,7 @@ export function EventCardRow({
   );
 
   const panel =
-    bout.red.id == null && bout.blue.id == null ? null : (
+    !fold || (bout.red.id == null && bout.blue.id == null) ? null : (
       <>
         <div className="rx">
           <FormBlock fighter={bout.red} side="r" form={formOf(bout.red)} when={when} />

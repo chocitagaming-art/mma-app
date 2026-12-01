@@ -23,6 +23,8 @@ import { expect, test as base, type Browser, type Page } from "@playwright/test"
 //     sigue con la de 256. La regla de R5 sigue en pie («la grande solo donde
 //     la cara se ve grande»): lo que cambió es dónde se ve grande.
 //   · Las «Peleas canceladas» de la ficha siguen pequeñas y con la de 256.
+//   · Desde d-2 (dic-2026), ni la ficha (29-nov) ni «Resultados» de la portada
+//     pintan ya la fila grande: las dos usan EventCardRow, sin srcset.
 //
 // 🪤 Las fotos externas se sirven ENLATADAS con su medida real (256×160 la
 // guardada y 500×325 el original), y el original se reconoce por la URL: un
@@ -212,8 +214,9 @@ const CARAS_TARJETA = '[data-testid="roster-card-photo"] img';
 const CARA_FICHA = 'main img[alt="Foto de Heath Herring"], main img[alt^="Silueta de Heath Herring"]';
 // La esquina del careo que pinta la cara (sin cuerpo) en vez de la foto de cuerpo.
 const CARA_CAREO = '[data-photo-kind="headshot"] img';
-// Las caras del «Último evento»: en la portada no hay otras filas de cartelera.
-const CARAS_PORTADA = '[data-bout-corner] img[alt^="Foto de "]';
+// Las caras de «Resultados» de la portada (d-2: la fila de la ficha,
+// EventCardRow, con la cara en .fr__av; antes la fila grande del directo).
+const CARAS_PORTADA = '[aria-labelledby="res-t"] [data-testid="card-row"] .fr__av img[alt^="Foto de "]';
 // La cartelera de la ficha (s22, tanda 4: su fila propia, EventCardRow, con la
 // cara en .fr__av; antes [data-bout-corner] dentro de cada <section>) y las
 // canceladas (en su <details>, con la fila de siempre).
@@ -386,33 +389,15 @@ for (const motor of ["chromium", "webkit"] as const) {
       }
     });
 
-    // La foto de ufc.com se pinta a 112 px en el móvil (caja de 72) y a 150
-    // desde 640 (caja de 96): la de 256 vale hasta 2,29x y 1,70x. Un iPhone
-    // (3x) y un iPad (2x) bajan el original; un móvil 2x o 1x, la de 256.
-    // 🪤 El 2x es el móvil más común y el lado del PESO: si el `sizes` del
-    // móvil sube de 128 px, todos ellos bajarían el original sin que el 3x ni
-    // el 1x lo notaran.
+    // Las pantallas donde la fila grande (72/96 px) pedía el original. Ya no
+    // queda ninguna fila grande fuera del directo (d-2: la portada pinta la de
+    // la ficha), y se conservan para comprobar que ni a 3x se pide.
     const PANTALLAS_FILA_GRANDE = [
       { width: 390, height: 844, dpr: 3, original: true },
       { width: 768, height: 1024, dpr: 2, original: true },
       { width: 390, height: 844, dpr: 2, original: false },
       { width: 390, height: 844, dpr: 1, original: false },
     ];
-
-    function comprobarFilaGrande(deUfc: Cara[], donde: string, original: boolean) {
-      for (const cara of deUfc) {
-        expect(cara.srcset ?? "(sin srcset)", `${donde} ${cara.alt}: srcset con la guardada y el original`).toMatch(
-          / 256w, https:\/\/www\.ufc\.com\/images\/.+ 500w$/,
-        );
-        if (original) {
-          expect(cara.actual, `${donde} ${cara.alt}: baja el original`).toMatch(ORIGINAL);
-          expect(cara.ancho, `${donde} ${cara.alt}: naturalWidth`).toBeGreaterThanOrEqual(500);
-        } else {
-          expect(cara.actual, `${donde} ${cara.alt}: sigue con la de 256`).toMatch(GUARDADA);
-          expect(cara.ancho, `${donde} ${cara.alt}: naturalWidth`).toBe(256);
-        }
-      }
-    }
 
     // Invertido otra vez el 29-nov (s22, tanda 4, «evento»). ANTES (desde el
     // 30-oct): la cartelera de /eventos/[id] era la fila grande (72/96 px) y
@@ -468,18 +453,21 @@ for (const motor of ["chromium", "webkit"] as const) {
       }
     });
 
-    test("las caras del «Último evento» de la portada piden el original a 390@3x y 768@2x, y la de 256 a 390@2x y 390@1x", async ({
+    test("las caras de «Resultados» de la portada son las de la ficha: sin srcset y la de 256, también a 3x", async ({
       abrir,
     }) => {
-      for (const { original, ...pantalla } of PANTALLAS_FILA_GRANDE) {
-        const donde = `[${motor}] ${pantalla.width}@${pantalla.dpr}x`;
-        const pagina = await abrir(pantalla);
+      for (const { width, height, dpr } of PANTALLAS_FILA_GRANDE) {
+        const donde = `[${motor}] portada ${width}@${dpr}x`;
+        const pagina = await abrir({ width, height, dpr });
         await pagina.goto("/");
-        const deUfc = (await caras(pagina, CARAS_PORTADA)).filter((c) => GUARDADA.test(c.src));
-        // 🪤 El «Último evento» cambia cada semana: uno con todas las caras de
-        // ESPN (600×436, nítidas ya) es legítimo y no tiene original que pedir.
-        test.skip(deUfc.length === 0, "el «Último evento» no tiene caras de ufc.com del estilo event_results");
-        comprobarFilaGrande(deUfc, donde, original);
+        const todas = await caras(pagina, CARAS_PORTADA);
+        expect(todas.length, `${donde}: «Resultados» tiene caras`).toBeGreaterThan(0);
+        // 🪤 «Resultados» cambia cada semana: las caras de ESPN no son de ufc.com
+        // y no tienen guardada que comprobar; las de ufc.com, como en la ficha.
+        for (const cara of todas.filter((c) => GUARDADA.test(c.src))) {
+          expect(cara.srcset, `${donde} ${cara.alt}: sin srcset`).toBeNull();
+          expect(cara.actual, `${donde} ${cara.alt}: la de 256`).toMatch(GUARDADA);
+        }
       }
     });
   });

@@ -4,8 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { EventBoutRow } from "@/components/event-bout-row";
 import { FighterHeadshot } from "@/components/fighter-headshot";
-import { LastEventSection } from "@/components/home/last-event-section";
-import type { EventBout, EventBoutFighter, LastEventResults } from "@/lib/types";
+import type { EventBout, EventBoutFighter } from "@/lib/types";
 
 // LAS CARAS DE LA FILA DE CARTELERA, pintadas en servidor (sin DOM: la
 // geometría de verdad, a cada ancho, la miden e2e/portada-cartelera.spec.ts y
@@ -154,20 +153,9 @@ describe("la fila de cartelera grande (headshotSize «large»)", () => {
     expect(cara(azul, "Alexander Volkanovski").caja).not.toContain("ring-");
   });
 
-  it("🔴 el «Último evento» de la portada pide la fila grande", () => {
-    const evento: LastEventResults = {
-      id: 1093,
-      name: "UFC 333: Volkanovski vs. Evloev",
-      eventDate: "2026-10-24",
-      location: "Las Vegas, Nevada, USA",
-      bouts: [ESTELAR],
-    };
-    const html = renderToStaticMarkup(createElement(LastEventSection, { event: evento }));
-    const { caja, img } = cara(html, "Alexander Volkanovski");
-    expect(caja).toMatch(/(^| )sm:size-24( |$)/);
-    expect(atributo(img, "sizes")).toBe(SIZES_PORTADA);
-    expect(atributo(img, "srcset")).toMatch(/ 500w$/);
-  });
+  // d-2 (1-dic-2026): la portada ya no pinta esta fila («Resultados» usa
+  // EventCardRow, src/components/home/last-event-section.test.ts). La fila
+  // grande la siguen pidiendo /eventos/[id] en directo, /ufc-hoy y /en-vivo.
 
   // 🪤 Apilada (por debajo de lg) la línea del nombre ocupa la esquina entera,
   // y con flex-1 el nombre se estiraba hasta el otro lado: el «#12» acababa

@@ -68,8 +68,8 @@ function sitiosDe(ruta: string): Sitio[] {
 
 // El mapa decidido. Clave: fichero · lo que recorre.
 const MAPA: Record<string, "large" | "default"> = {
-  // La portada, «Último evento» (29-oct).
-  "components/home/last-event-section.tsx · event.bouts": "large",
+  // La portada ya no la pinta (d-2, 1-dic-2026): «Resultados» usa la fila de la
+  // ficha del evento pasado (EventCardRow), como final/v2/portada.html §3.
   // La cartelera de la ficha del evento (30-oct) SOLO mientras la velada está
   // en directo (s22, tanda 4, «evento-en-directo-intacto»): fuera del directo
   // la ficha pinta su variante propia, EventCardRow (components/evento/).
