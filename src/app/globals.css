@@ -268,6 +268,16 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* r-14 (capa A): the footer must never be the scroll anchor. Back to a list
+     after reloading a page, loading.tsx is painted first and the browser
+     clamps the saved scroll to its height: the footer is then the only node
+     in view, and when the real list arrives, anchoring kept the footer in
+     place and threw the reader to the END of the page (WebKit 390, Chromium
+     1280). Here and not in retransmision.css, where `.p3` lives, so as not to
+     collide with the T6b. Guarded by e2e/vuelta-tras-recargar.spec.ts. */
+  footer {
+    overflow-anchor: none;
+  }
   /* Atmósfera premium: glow rojo de marca, con receta propia por tema.
      LIGHT: mezclas suaves (~10%/6%) pero con radios mucho más amplios + baño
      cálido superior (la malla/rejilla se quitó a petición del dueño, 11-jul:
