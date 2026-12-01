@@ -307,39 +307,49 @@ test("ficha: la foto va a toda altura en escritorio y en tablet no pasa de 400 p
   }
 });
 
-// ── UFC TV: más grande en la portada, y entero en la pantalla ───────────────
+// ── UFC TV: la tele de «Vídeos», al lado del canal oficial ─────────────────
 //
-// Hasta el 29-sep-2026 medía 768 px en todas las pantallas de escritorio: el
-// 63 % del carril de la portada. Ahora su columna depende del ALTO de la
-// ventana, clamp(48rem, (100vh − 10rem) × 16/9, 64rem), escrita en
-// src/lib/live-player-column.ts:
-//   · En una ventana de escritorio normal, 1024 px: el tope.
-//   · En una baja, lo que quepa: la cabecera, los rótulos y el vídeo entero
-//     tienen que entrar en la pantalla. Los 10rem son la cabecera y los rótulos,
-//     y aquí se mide que de verdad caben.
-//   · Nunca menos de 768, lo que medía antes.
-// Y en móvil, un visor de al menos 200 px de alto: la norma de YouTube.
+// portada-vids (1-dic-2026, final/v2/portada.html §6, decisión 11 del dueño):
+// UFC TV va en una rejilla de dos teles, 1.6fr / 1fr, con la tarjeta «Canal
+// oficial de la UFC» a su derecha (~715 px a 1280 en vez de los 1024 de la
+// columna de t2-5-2, 29-sep). Lo que se mide aquí:
+//   · En escritorio, la tele y la tarjeta van lado a lado, en la misma fila,
+//     y la tele mide lo que le toca de la rejilla (1,6 de 2,6 partes).
+//   · El vídeo llena la tele de lado a lado y es 16:9; la placa va ENCIMA del
+//     vídeo, no sobre él (las normas de YouTube).
+//   · En una ventana de escritorio normal la tele entera (placa y vídeo) cabe
+//     bajo la cabecera fija.
+//   · En el móvil, una columna: la tarjeta del canal debajo, «Ver el canal» con
+//     44 px de toque, y un visor de al menos 200 px de alto (norma de YouTube).
 //
 // El webServer arranca con UFC_TV_FIXTURE=loop, así que es el bucle enlatado,
 // sin red. And since the turn manager the iframe only exists while UFC TV holds
 // the turn, so each test brings it to the middle of the screen first and waits
 // for it to mount on its own; then it measures the player's box (TurnSlot,
-// with the border) and the iframe inside it (the viewer YouTube measures). El directo del EVENTO usa la misma columna en la portada, pero aquí
-// no sale (depende de la ventana real de la velada): su ancho lo vigila
-// src/lib/live-embed-callsites.test.ts.
+// with the border) and the iframe inside it (the viewer YouTube measures). El
+// directo del EVENTO va arriba, bajo el hero, con su propia columna: su ancho
+// lo vigila src/lib/live-embed-callsites.test.ts.
+
+type CajaTv = { left: number; top: number; bottom: number; width: number; height: number };
 
 type UfcTvMedido = {
   ventana: number;
   // La cabecera es sticky: al bajar, es lo que tapa la parte de arriba.
   cabecera: number;
-  columna: { top: number; width: number };
+  // La tele entera (section.tv--live) y la rejilla que la contiene.
+  tele: CajaTv;
+  rejilla: { width: number; gap: number };
+  canal: CajaTv;
+  placa: CajaTv;
+  // El enlace «Ver el canal» (su zona de toque).
+  verCanal: { height: number };
   // The player's box (TurnSlot), border included.
-  marco: { bottom: number; width: number; height: number };
+  marco: CajaTv;
   // Lo de DENTRO del borde: el iframe, el reproductor que mide YouTube.
   visor: { width: number; height: number };
 };
 
-/** Carga la portada a ese tamaño y mide el bloque de UFC TV. */
+/** Carga la portada a ese tamaño y mide «Vídeos»: la tele de UFC TV y la tarjeta del canal. */
 async function medirUfcTv(page: Page, width: number, height: number): Promise<UfcTvMedido> {
   // An external server started with UFC_TV_FIXTURE=loop can be declared by
   // exporting the same variable to Playwright (as the shorts' e2e runs do on
@@ -394,80 +404,82 @@ async function medirUfcTv(page: Page, width: number, height: number): Promise<Uf
     .getByRole("banner")
     .evaluate((el) => Math.max(0, el.getBoundingClientRect().bottom));
 
-  const medida = await bloque.evaluate((seccion) => {
-    const columna = (seccion.firstElementChild as HTMLElement).getBoundingClientRect();
-    const turno = seccion.querySelector("[data-turn]") as HTMLElement;
+  const medida = await bloque.evaluate((tele) => {
+    const caja = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+    };
+    const rejilla = tele.parentElement as HTMLElement;
+    const canal = rejilla.querySelector(".tv--canal") as HTMLElement;
+    const turno = tele.querySelector("[data-turn]") as HTMLElement;
     const iframe = turno.querySelector("iframe") as HTMLIFrameElement;
-    const caja = turno.getBoundingClientRect();
     return {
       ventana: window.innerHeight,
-      columna: { top: columna.top, width: columna.width },
-      marco: { bottom: caja.bottom, width: caja.width, height: caja.height },
+      tele: caja(tele),
+      rejilla: { width: rejilla.getBoundingClientRect().width, gap: parseFloat(getComputedStyle(rejilla).columnGap) || 0 },
+      canal: caja(canal),
+      placa: caja(tele.querySelector(".tv__bug") as HTMLElement),
+      verCanal: { height: (canal.querySelector(".tv__go") as HTMLElement).getBoundingClientRect().height },
+      marco: caja(turno),
       visor: { width: iframe.clientWidth, height: iframe.clientHeight },
     };
   });
   return { cabecera, ...medida };
 }
 
-/** El vídeo llena su columna y es 16:9 (en escritorio no manda el mínimo). */
+/** El vídeo llena su tele de lado a lado y es 16:9 (en escritorio no manda el mínimo). */
 function expectVideo169(m: UfcTvMedido, contexto: string) {
   expect(
-    Math.abs(m.marco.width - m.columna.width),
-    `${contexto}: el vídeo (${m.marco.width}) no llena su columna (${m.columna.width})`,
+    Math.abs(m.marco.width - m.tele.width),
+    `${contexto}: el vídeo (${m.marco.width}) no llena su tele (${m.tele.width})`,
   ).toBeLessThanOrEqual(0.5);
   expect(
     Math.abs(m.marco.height - (m.marco.width * 9) / 16),
     `${contexto}: el vídeo no es 16:9 (${m.marco.width}×${m.marco.height})`,
   ).toBeLessThanOrEqual(1);
+  // The plate is a strip above the player, never laid over it.
+  expect(m.placa.bottom, `${contexto}: la placa tapa el vídeo`).toBeLessThanOrEqual(m.marco.top + 0.5);
 }
 
-for (const [width, height, ancho, margen] of [
-  [1280, 800, 1024, 1],
-  [1366, 768, 1024, 1],
-  [1440, 900, 1024, 1],
-  [1920, 1080, 1024, 1],
-  // (640 − 160) × 16/9 = 853,3: aquí ya manda el alto de la ventana.
-  [1280, 640, 853.3, 2],
+for (const [width, height] of [
+  [1280, 800],
+  [1366, 768],
+  [1440, 900],
+  [1920, 1080],
 ] as const) {
-  test(`portada ${width}×${height}: UFC TV mide ${Math.round(ancho)} px y cabe entero bajo la cabecera`, async ({
+  test(`portada ${width}×${height}: UFC TV y el canal lado a lado (1.6fr/1fr), la tele 16:9 y entera bajo la cabecera`, async ({
     page,
   }) => {
     const m = await medirUfcTv(page, width, height);
     const contexto = `UFC TV a ${width}×${height}`;
 
+    // Same row, the TV on the left.
+    expect(m.tele.left, `${contexto}: la tele no va a la izquierda del canal`).toBeLessThan(m.canal.left);
+    expect(Math.abs(m.tele.top - m.canal.top), `${contexto}: la tele y el canal no van en la misma fila`).toBeLessThanOrEqual(1);
+    // 1.6 of the 2.6 parts of the grid (after the gap).
+    const esperado = ((m.rejilla.width - m.rejilla.gap) * 1.6) / 2.6;
     expect(
-      Math.abs(m.columna.width - ancho),
-      `${contexto}: la columna mide ${m.columna.width} y no ${ancho}`,
-    ).toBeLessThanOrEqual(margen);
+      Math.abs(m.tele.width - esperado),
+      `${contexto}: la tele mide ${m.tele.width} y no ${esperado.toFixed(1)}`,
+    ).toBeLessThanOrEqual(1);
     expectVideo169(m, contexto);
-    // Bajando hasta el bloque, la cabecera fija tapa su alto: lo que queda de
-    // ventana tiene que tener sitio para los rótulos y el vídeo entero.
-    const bloqueEntero = m.cabecera + (m.marco.bottom - m.columna.top);
+    // The channel's card fills its cell's height (the row's).
+    expect(Math.abs(m.canal.height - m.tele.height), `${contexto}: la tarjeta del canal no llega abajo`).toBeLessThanOrEqual(1);
+    // Scrolled down to it, the sticky header covers its height: the TV
+    // (plate and video) must fit in what is left of the window.
     expect(
-      bloqueEntero,
-      `${contexto}: cabecera (${m.cabecera}) + rótulos + vídeo no caben en ${m.ventana} px`,
+      m.cabecera + m.tele.height,
+      `${contexto}: cabecera (${m.cabecera}) + tele (${m.tele.height}) no caben en ${m.ventana} px`,
     ).toBeLessThanOrEqual(m.ventana);
     await expectNoHorizontalOverflow(page, `portada a ${width}×${height}`);
   });
 }
 
-test("portada 1280×560: UFC TV nunca baja de los 768 px que medía antes", async ({ page }) => {
-  // (560 − 160) × 16/9 = 711 < 768: manda el suelo, así que aquí no se exige
-  // que quepa entero. En una ventana así, más pequeño que antes no.
-  const m = await medirUfcTv(page, 1280, 560);
-  expect(
-    Math.abs(m.columna.width - 768),
-    `la columna mide ${m.columna.width}: el suelo de 768 px no se respeta`,
-  ).toBeLessThanOrEqual(1);
-  expectVideo169(m, "UFC TV a 1280×560");
-  await expectNoHorizontalOverflow(page, "portada a 1280×560");
-});
-
 for (const [width, height] of [
   [360, 800],
   [390, 844],
 ] as const) {
-  test(`portada ${width}×${height}: el visor de UFC TV mide al menos 200 px de alto`, async ({
+  test(`portada ${width}×${height}: una columna, el canal debajo con 44 px de toque, y el visor de UFC TV de al menos 200 px de alto`, async ({
     page,
   }) => {
     // En 16:9 medía 183 px a 360 y 199 a 390, por debajo de los 200×200 que
@@ -477,11 +489,15 @@ for (const [width, height] of [
       200,
     );
     expect(m.visor.width, `ancho del visor de UFC TV a ${width}`).toBeGreaterThanOrEqual(200);
-    // El mínimo le da alto, no ancho: sigue llenando su columna.
+    // El mínimo le da alto, no ancho: sigue llenando su tele.
     expect(
-      Math.abs(m.marco.width - m.columna.width),
-      `a ${width}, el vídeo (${m.marco.width}) no llena su columna (${m.columna.width})`,
+      Math.abs(m.marco.width - m.tele.width),
+      `a ${width}, el vídeo (${m.marco.width}) no llena su tele (${m.tele.width})`,
     ).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(m.tele.width - m.rejilla.width), `a ${width}, la tele no ocupa el carril`).toBeLessThanOrEqual(0.5);
+    expect(m.canal.top, `a ${width}, la tarjeta del canal no va debajo de la tele`).toBeGreaterThanOrEqual(m.tele.bottom);
+    expect(m.canal.height, `a ${width}, la tarjeta del canal mide menos de 220 px`).toBeGreaterThanOrEqual(219.5);
+    expect(m.verCanal.height, `a ${width}, «Ver el canal» no llega a 44 px de toque`).toBeGreaterThanOrEqual(44);
     await expectNoHorizontalOverflow(page, `portada a ${width}×${height}`);
   });
 }

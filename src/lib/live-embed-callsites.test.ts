@@ -448,10 +448,15 @@ describe("el reproductor crece solo en la portada", () => {
     expect(html).not.toContain(COLUMNA_PAGINA);
   });
 
-  it("UFC TV, que solo se pinta en la portada, usa la de la portada", () => {
+  // portada-vids (1-dic-2026, final/v2/portada.html §6): UFC TV lives in the
+  // «Vídeos» grid, next to the channel's card (1.6fr/1fr, ~740 px at 1280), and
+  // takes its CELL's width. Before, it had the home column (up to 1024 px,
+  // t2-5-2 of 29-sep); the owner chose the mock-up on 1-dic (decision 11).
+  it("UFC TV no lleva columna propia: toma el ancho de su celda en «Vídeos»", () => {
     const html = pintar(UfcTv({ mode: "loop", ids: BUCLE, channels: ["ufc-es"] }));
-    expect(html).toContain(COLUMNA_PORTADA);
+    expect(html).not.toContain(COLUMNA_PORTADA);
     expect(html).not.toContain(COLUMNA_PAGINA);
+    expect(html).not.toMatch(/\bmax-w-/);
   });
 
   it('el hueco de la portada le pasa column="home" al directo; la ficha y /en-vivo, ninguna', () => {
@@ -472,13 +477,16 @@ describe("el reproductor crece solo en la portada", () => {
     const constante = leerFuente("lib/live-player-column.ts");
     expect(constante).toContain(`"${COLUMNA_PAGINA}"`);
     expect(constante).toContain(`"${COLUMNA_PORTADA}"`);
-    for (const ruta of ["components/event-live-embed.tsx", "components/home/ufc-tv.tsx"]) {
-      const fuente = leerFuente(ruta);
-      expect(fuente, `${ruta} ya no saca el ancho de LIVE_PLAYER_COLUMN`).toContain(
-        "LIVE_PLAYER_COLUMN",
-      );
-      expect(fuente, `${ruta} vuelve a fijar el ancho a mano`).not.toMatch(/\bmax-w-/);
-    }
+    const evento = leerFuente("components/event-live-embed.tsx");
+    expect(evento, "event-live-embed.tsx ya no saca el ancho de LIVE_PLAYER_COLUMN").toMatch(
+      /import \{[^}]*\bLIVE_PLAYER_COLUMN\b[^}]*\} from "@\/lib\/live-player-column"/,
+    );
+    expect(evento, "event-live-embed.tsx vuelve a fijar el ancho a mano").not.toMatch(/\bmax-w-/);
+    // UFC TV (portada-vids): neither the column nor a width of its own; its
+    // cell in .vids__grid (app/portada-feed.css) sets it.
+    const tv = leerFuente("components/home/ufc-tv.tsx");
+    expect(tv, "ufc-tv.tsx vuelve a importar una columna").not.toMatch(/from "@\/lib\/live-player-column"/);
+    expect(tv, "ufc-tv.tsx vuelve a fijar el ancho a mano").not.toMatch(/\bmax-w-/);
     // And the shared player takes its column's width, never one of its own.
     expect(leerFuente("components/playback/live-embed-player.tsx")).not.toMatch(/\bmax-w-/);
   });

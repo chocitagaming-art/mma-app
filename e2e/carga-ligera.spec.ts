@@ -37,6 +37,25 @@ test("la foto y el texto del pie llegan al acercarse, no al cargar", async ({ pa
   await expect.poll(() => fotos.length).toBeGreaterThan(0);
 });
 
+// 1b · The home's UFC TV frame (portada-vids, 1-dic) painted the same cage photo under
+// a 90 % veil: a CSS background is fetched as soon as its box is laid out, so every
+// visit paid 121 KB for a texture seen at 10 %. Now the frame is plain black under
+// 901 px (the photo only from there up), and on a phone the home asks for the photo
+// only when the footer comes near. The TV must be there, or this proves nothing
+// (the e2e server runs with UFC_TV_FIXTURE=loop).
+test("/ en el móvil no pide la foto de la jaula hasta acercarse al pie (la tele de UFC TV tampoco)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/live/now", (route) => route.fulfill({ status: 200, json: { phase: "none" } }));
+  const fotos: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes(FOTO)) fotos.push(request.url());
+  });
+  await page.goto("/");
+  await expect(page.locator("[data-ufc-tv]")).toHaveCount(1);
+  await page.waitForLoadState("networkidle");
+  expect(fotos, "la portada pidió la foto de la jaula sin acercarse al pie").toEqual([]);
+});
+
 // 2 · The avatar watermark (body::after, /brand/hero-watermark.webp, 210 KB, fetched
 // at HIGH priority because it is fixed in the viewport). The home switches it off
 // (owner, 17-oct), and on the fighter page and /clasificacion the bands cover it on

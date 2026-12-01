@@ -1,7 +1,4 @@
-import { Tv } from "lucide-react";
-
 import { LiveEmbedPlayer } from "@/components/playback/live-embed-player";
-import { LIVE_PLAYER_COLUMN } from "@/lib/live-player-column";
 import {
   isRealLive,
   isYouTubeVideoId,
@@ -12,8 +9,8 @@ import {
   type UfcChannel,
 } from "@/lib/ufc-tv";
 
-// UFC TV: el reproductor siempre encendido de la portada, bajo el hero del
-// próximo evento. Qué pintar lo decide HomeLiveSlot; esto solo lo enmarca.
+// UFC TV: el reproductor siempre encendido de la portada, en «Vídeos», después
+// de las noticias. Qué pintar lo decide HomeLiveSlot; esto solo lo enmarca.
 //
 // ⚠️ ESTA WEB NO RETRANSMITE NADA, igual que en event-live-embed.tsx: es el
 // reproductor de los canales oficiales de la UFC en YouTube, servido por
@@ -27,11 +24,21 @@ import {
 //     orden, y el que está en pantalla en este segundo lo sabe el reproductor.
 //     Por eso el texto describe el bucle, no el vídeo.
 //
+// The frame (portada-vids, 1-dic-2026, final/v2/portada.html §6): a TV,
+// .tv.tv--live, always dark (.air) over the cage photo. Its plate (.tv__bug,
+// the h3 of the block) says the same as the poster: «UFC TV · Peleas
+// completas», «UFC TV · En directo» or «UFC TV · Estreno» (the mock-up's «En
+// emisión / Fuera de emisión» would invent a state). It goes in a strip ABOVE
+// the player, never laid over it: YouTube's rules, nothing in front of the
+// player. The TV takes its cell's width in the «Vídeos» grid (1.6fr next to
+// the channel's card, ~740 px at 1280): no LIVE_PLAYER_COLUMN any more (the
+// card's live broadcast, EventLiveEmbed, still uses the home column). CSS in
+// app/portada-feed.css, under .hvids.
+//
 // Componente de SERVIDOR, sin estado. The player (poster or iframe) is the
 // client LiveEmbedPlayer (components/playback/live-embed-player.tsx), the SAME
-// component EventLiveEmbed uses, so the home slot cannot change size when it
-// goes from the loop to the event's broadcast. It mounts the iframe only when
-// the turn manager gives it the turn (in view, one player at a time).
+// component EventLiveEmbed uses. It mounts the iframe only when the turn
+// manager gives it the turn (in view, one player at a time).
 
 type UfcTvProps =
   | { mode: "live"; video: LiveCandidate; className?: string }
@@ -53,6 +60,15 @@ function loopSource(channels: UfcChannel[]): string {
     : "Peleas completas del canal oficial de la UFC, en bucle (fuente YouTube)";
 }
 
+function TvIcon() {
+  return (
+    <svg className="ico" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3" y="6" width="18" height="12" rx="1" />
+      <path d="m9 3 3 3 3-3" />
+    </svg>
+  );
+}
+
 export function UfcTv(props: UfcTvProps) {
   // Las URLs salen SIEMPRE de los dos constructores de lib/ufc-tv.ts, que
   // llevan el acuerdo «arranca solo y mudo» y devuelven null para cualquier id
@@ -69,66 +85,61 @@ export function UfcTv(props: UfcTvProps) {
 
   const live = props.mode === "live";
   const premiere = live && !isRealLive(props.video);
-  // The poster names the block, never the fight (in the loop only the player
-  // knows which one is on), and «En directo» only when it really is.
-  const posterLabel = !live ? "UFC TV · Peleas completas" : premiere ? "UFC TV · Estreno" : "UFC TV · En directo";
+  // The plate and the poster name the block, never the fight (in the loop
+  // only the player knows which one is on), and «En directo» only when it
+  // really is.
+  const label = !live ? "UFC TV · Peleas completas" : premiere ? "UFC TV · Estreno" : "UFC TV · En directo";
 
   return (
-    <section className={props.className} data-ufc-tv={props.mode}>
-      {/* El centrado va en la COLUMNA, no en el <iframe>: mismo motivo que en
-          event-live-embed.tsx (rótulo y vídeo alineados, no descuadrados). Y
-          la columna es la de la portada, la única página donde vive UFC TV:
-          crece con el alto de la ventana hasta 1024 px (ver
-          lib/live-player-column.ts). */}
-      <div className={`mx-auto w-full ${LIVE_PLAYER_COLUMN.home}`}>
-        <h2 className="mb-3 flex flex-wrap items-center gap-2 font-display text-sm font-bold tracking-[0.12em] text-muted-foreground uppercase">
-          <Tv className="size-4" aria-hidden />
-          {live ? "UFC TV" : "UFC TV · Peleas completas"}
+    <section
+      className={props.className ? `tv tv--live air ${props.className}` : "tv tv--live air"}
+      data-ufc-tv={props.mode}
+    >
+      <div className="tv__head">
+        <div className="tv__plates">
+          <h3 className="plate plate--dim tv__bug">
+            <TvIcon />
+            {label}
+          </h3>
           {/* 🪤 EL DISTINTIVO ES EL CHIP «EN VIVO» DE LA CABECERA, clase por
-              clase (live-nav-chip.tsx): texto --primary sobre un 5 % de
-              --primary, sin hover de fondo. Es una combinación ya medida en
-              lib/contrast.test.ts (4,5:1 en los dos temas sobre --background,
-              que es el fondo de la portada aquí), y ese test lee también este
-              fichero: si alguien sube el tinte, cae. */}
+              clase: texto --primary sobre un 5 % de --primary, sin hover de
+              fondo (lib/contrast.test.ts lee este fichero: si alguien sube el
+              tinte, cae). On the TV it is the pulsing light only: the plate
+              already says «En directo» / «Estreno», so the chip does not say it
+              twice (aria-hidden). On this always-dark surface --primary is the
+              on-air red (--tally-hot, 6.2:1 on black: app/portada-feed.css). */}
           {live ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/50 bg-primary/5 px-2.5 py-1 font-display text-xs font-bold uppercase tracking-wide text-primary">
-              <span
-                aria-hidden
-                className="live-dot inline-block size-1.5 rounded-full bg-primary shadow-[0_0_8px_1px_var(--primary)]"
-              />
-              {premiere ? "Estreno" : "En directo"}
+            <span
+              aria-hidden
+              className="inline-flex items-center gap-1.5 rounded-full border border-primary/50 bg-primary/5 px-2.5 py-1 font-display text-xs font-bold uppercase tracking-wide text-primary"
+            >
+              <span className="live-dot inline-block size-1.5 rounded-full bg-primary shadow-[0_0_8px_1px_var(--primary)]" />
             </span>
           ) : null}
-        </h2>
+        </div>
 
         {props.mode === "live" ? (
           <>
-            <p className="mb-2 text-sm font-medium text-balance">{props.video.title}</p>
-            <p className="mb-3 font-mono text-[0.7rem] text-muted-foreground">
-              {CHANNEL_SOURCE[props.video.channel]}
-            </p>
+            <p className="tv__title">{props.video.title}</p>
+            <p className="tv__src">{CHANNEL_SOURCE[props.video.channel]}</p>
           </>
         ) : (
-          <p className="mb-3 font-mono text-[0.7rem] text-muted-foreground">
-            {loopSource(props.channels)}
-          </p>
+          <p className="tv__src">{loopSource(props.channels)}</p>
         )}
+      </div>
 
-        {/* The player is a client component under the turn manager; the
-            frame is the one EventLiveEmbed uses. */}
-        <div className="w-full">
-          <LiveEmbedPlayer
-            id={live ? "tv-directo" : "tv-bucle"}
-            src={src}
-            watchUrl={watchUrl}
-            title={
-              props.mode === "live"
-                ? `${props.video.title} · UFC TV`
-                : "UFC TV · Peleas completas en bucle"
-            }
-            label={posterLabel}
-          />
-        </div>
+      {/* The player is a client component under the turn manager; the frame
+          is the one EventLiveEmbed uses. It fills the TV's width. */}
+      <div className="tv__screen">
+        <LiveEmbedPlayer
+          id={live ? "tv-directo" : "tv-bucle"}
+          src={src}
+          watchUrl={watchUrl}
+          title={
+            props.mode === "live" ? `${props.video.title} · UFC TV` : "UFC TV · Peleas completas en bucle"
+          }
+          label={label}
+        />
       </div>
     </section>
   );

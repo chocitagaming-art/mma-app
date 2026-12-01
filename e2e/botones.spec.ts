@@ -149,8 +149,10 @@ test("portada: los CTA de la home en Saira, mayúsculas y con su flecha centrada
   await abrir(page, "/");
   const feed = page.locator("section[data-home-feed]");
   const ctas: { nombre: string; target: Locator; flecha: boolean; minSize: number }[] = [
-    { nombre: "Más noticias y vídeos", target: feed.getByRole("link", { name: /Más noticias y vídeos/ }), flecha: true, minSize: 16 },
-    { nombre: "Próximas carteleras", target: feed.getByRole("link", { name: /Próximas carteleras/ }), flecha: true, minSize: 16 },
+    // portada-news (1-dic-2026): one button under the news column, «Más
+    // noticias en Tendencias» (a .btn--line). «Más noticias y vídeos» and
+    // «Próximas carteleras» are gone (the hero already has the card's button).
+    { nombre: "Más noticias en Tendencias", target: feed.getByRole("link", { name: /Más noticias en Tendencias/ }), flecha: true, minSize: 16 },
     { nombre: "Ver clasificación", target: page.getByRole("link", { name: /Ver clasificación/, includeHidden: true }), flecha: true, minSize: 16 },
     // r-4 (30-nov-2026): «Explorar plantilla» is gone (final/v2/portada.html
     // §1 has only the field); Enter sends the search (portada-hero.spec.ts).

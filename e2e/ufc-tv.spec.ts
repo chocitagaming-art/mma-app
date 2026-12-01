@@ -4,7 +4,8 @@ import { fakeYouTubeEmbeds } from "./helpers";
 
 // ── UFC TV en la portada ────────────────────────────────────────────────────
 //
-// El reproductor siempre encendido bajo el hero del próximo evento. Aquí se
+// El reproductor siempre encendido de la portada, en «Vídeos», después de las
+// noticias (d-1), dentro de su tele (.tv--live, portada-vids). Aquí se
 // prueba el BUCLE, que es lo que se ve casi todos los días: el webServer de
 // playwright.config.ts arranca con UFC_TV_FIXTURE=loop, así que la portada
 // recibe un bucle enlatado de peleas reales sin tocar YouTube, y el test no
@@ -79,7 +80,14 @@ test("la portada pinta UFC TV en bucle, arrancando solo, mudo y en línea al lle
     bloque,
     "UFC TV no está en bucle: ¿reuseExistingServer reutilizó un server sin UFC_TV_FIXTURE?",
   ).toHaveAttribute("data-ufc-tv", "loop");
-  await expect(bloque.getByRole("heading", { name: /UFC TV · Peleas completas/ })).toBeVisible();
+  // portada-vids (1-dic-2026): the plate of the TV is the block's heading (h3,
+  // under the h2 «Vídeos»), with the same words as the poster.
+  await expect(bloque.getByRole("heading", { level: 3, name: "UFC TV · Peleas completas" })).toBeVisible();
+  // And next to it, the card of the UFC's official channel, in another tab.
+  const canal = page.locator("[data-home-videos] a.tv--canal");
+  await expect(canal).toHaveAttribute("href", "https://www.youtube.com/@UFC");
+  await expect(canal).toHaveAttribute("target", "_blank");
+  await expect(canal).toContainText("Canal oficial de la UFC");
   // En bucle no hay distintivo de directo: nada está «en directo».
   await expect(bloque.getByText("En directo", { exact: true })).toHaveCount(0);
 

@@ -1,0 +1,314 @@
+/* The home's «Noticias» and «Vídeos» (final/v2/portada.html §6).
+
+   1. Noticias (.hnews, portada-news): the lead story (.lead, its headline over
+      the picture) and the column beside it (.hnews__side > .story, the last two as
+      text: .story--txt), 7fr / 5fr; one column from 900 px down, the story's
+      picture at 104 px. Same anatomy as /tendencias (tendencias.css, under
+      .tnd, which only loads there): the rules are copied here under .hnews,
+      at the mock-up's sizes.
+   2. Vídeos (.hvids, portada-vids): two TVs side by side, 1.6fr / 1fr (~740
+      px for UFC TV at 1280): UFC TV in its frame (.tv.tv--live, the cage photo
+      under a veil from 901 px up, the plate in a strip ABOVE the player, never over it) and
+      the card of the UFC's channel (.tv--canal, the arena photo). One column
+      from 900 px down; the player keeps its own 202 px minimum.
+
+   🪤 Every rule hangs from .hnews or .hvids: Next keeps a route's CSS after a client
+   navigation, and .lead, .story, .news would reach /tendencias and others.
+   Imported by components/home/home-news-section.tsx, not by app/page.tsx.
+
+   Motion: only transform (the pictures on hover); none with reduced motion. */
+
+@layer components {
+  .hnews :is(a, button):focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 3px;
+  }
+
+  /* ---------- 1. Noticias ---------- */
+  .hnews .news {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: var(--s6);
+  }
+  .hnews :is(.lead__img, .story__img) {
+    position: relative;
+    overflow: hidden;
+    background: var(--plate-2);
+  }
+  .hnews :is(.lead__img, .story__img) img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 700ms var(--ease-out);
+  }
+  .hnews .lead {
+    position: relative;
+    display: block;
+    align-self: start;
+    overflow: hidden;
+    text-decoration: none;
+    background: #000;
+    color: var(--air-ink);
+  }
+  .hnews .lead__img {
+    aspect-ratio: 16 / 11;
+    background: #000;
+  }
+  .hnews .lead:hover .lead__img img {
+    transform: scale(1.04);
+  }
+  .hnews .lead__cap {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: var(--s8) var(--s6) var(--s6);
+    background: linear-gradient(0deg, rgba(6, 6, 8, 0.96) 30%, rgba(6, 6, 8, 0.6) 65%, transparent);
+  }
+  .hnews .lead__cap h3 {
+    margin: var(--s3) 0;
+    font: 800 clamp(1.8rem, 3.2vw, 2.9rem) / 0.98 var(--f-display);
+    font-stretch: 72%;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+  .hnews .lead:hover h3 {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 0.12em;
+  }
+  .hnews .lead .meta {
+    margin: 0;
+    color: var(--air-ink-2);
+  }
+  /* Not «.side»: retransmision.css styles that class site-wide (/contacto). */
+  .hnews .hnews__side {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .hnews .story {
+    display: grid;
+    grid-template-columns: 132px minmax(0, 1fr);
+    gap: var(--s4);
+    padding: var(--s4) 0;
+    border-bottom: 1px solid var(--rule);
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .hnews .story:first-child {
+    padding-top: 0;
+  }
+  .hnews .story--txt {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hnews .story__img {
+    aspect-ratio: 4 / 3;
+  }
+  .hnews .story:hover .story__img img {
+    transform: scale(1.06);
+  }
+  .hnews .story h3 {
+    margin: 6px 0;
+    font: 700 1.22rem / 1.08 var(--f-display);
+    font-stretch: 82%;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+  .hnews .story:hover h3 {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+  }
+  .hnews .story .meta {
+    margin: 0;
+  }
+  .hnews__more {
+    margin-top: var(--s5);
+  }
+
+  @media (max-width: 900px) {
+    .hnews .news {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s5);
+    }
+    .hnews .lead__cap {
+      padding: var(--s7) var(--s4) var(--s4);
+    }
+    .hnews .story {
+      grid-template-columns: 104px minmax(0, 1fr);
+    }
+    .hnews .story--txt {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .hnews .story h3 {
+      font-size: 1.1rem;
+    }
+  }
+  /* On a phone the button takes the lane (as the old one did), and may wrap
+     instead of pushing the page sideways at 320 px. */
+  @media (max-width: 640px) {
+    .hnews__more .btn {
+      width: 100%;
+      white-space: normal;
+    }
+  }
+
+  /* ---------- 2. Vídeos ---------- */
+  .hvids {
+    margin-top: var(--s8);
+  }
+  .hvids a:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 3px;
+  }
+  .hvids .vids__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: var(--s4);
+  }
+  .hvids .tv {
+    position: relative;
+    overflow: hidden;
+    color: var(--air-ink);
+    background: #050506;
+    box-shadow: inset 0 0 0 1px var(--air-rule);
+  }
+  .hvids .tv::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  /* UFC TV: the strip with the plate on top, the player under it, full width.
+     The chip's --primary is the on-air red here (6.2:1 on black). Plain
+     near-black below 901 px: a CSS background is fetched as soon as the box is
+     laid out, and the cage photo (121 KB) would cost every phone that visits
+     the home for a texture seen at 10 % (the footer stopped fetching it on
+     30-nov). From 901 px up, the photo under the veil, which keeps the strip
+     near-black over any part of it (the @media below). */
+  .hvids .tv--live {
+    --primary: var(--tally-hot);
+    display: flex;
+    flex-direction: column;
+    background: #050506;
+  }
+  .hvids .tv--live::before {
+    background: rgba(5, 5, 6, 0.9);
+  }
+  @media (min-width: 901px) {
+    .hvids .tv--live {
+      background-image: var(--img-frente);
+      background-position: center 40%;
+      background-size: cover;
+      background-repeat: no-repeat;
+    }
+  }
+  .hvids .tv__head,
+  .hvids .tv__screen {
+    position: relative;
+    z-index: 1;
+  }
+  .hvids .tv__head {
+    display: grid;
+    gap: 4px;
+    padding: var(--s3) var(--s4);
+  }
+  .hvids .tv__plates {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+  }
+  .hvids .tv__plates h3 {
+    margin: 0;
+  }
+  .hvids .tv__title {
+    margin: 2px 0 0;
+    font: 600 0.95rem / 1.3 var(--f-text);
+    text-wrap: balance;
+  }
+  .hvids .tv__src {
+    margin: 0;
+    font: 400 0.7rem / 1.4 var(--font-mono), ui-monospace, monospace;
+    color: var(--air-ink-2);
+  }
+  .hvids .tv__screen {
+    margin-top: auto;
+  }
+  /* The channel's card: a link over the arena photo, the plate on top. */
+  .hvids .tv--canal {
+    display: block;
+    min-height: 100%;
+    text-decoration: none;
+    background: #050506 var(--img-pabellon) center 30% / cover no-repeat;
+  }
+  .hvids .tv--canal::before {
+    background: linear-gradient(0deg, rgba(5, 5, 6, 0.95) 20%, rgba(5, 5, 6, 0.6));
+  }
+  .hvids .tv--canal .tv__bug {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 1;
+  }
+  .hvids .tv__txt {
+    position: absolute;
+    left: var(--s4);
+    right: var(--s4);
+    bottom: var(--s4);
+    z-index: 1;
+    display: block;
+  }
+  .hvids .tv__txt b {
+    display: block;
+    font: 800 1.7rem / 1 var(--f-display);
+    font-stretch: 75%;
+    text-transform: uppercase;
+  }
+  .hvids .tv__txt > span {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.82rem;
+    color: var(--air-ink-2);
+  }
+  .hvids .tv__txt .tv__go {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    margin-top: var(--s3);
+    min-height: 44px;
+    font: 700 0.95rem / 1 var(--f-cond);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--air-ink);
+  }
+  .hvids .tv__go .ico {
+    width: 18px;
+    height: 18px;
+    transition: transform var(--d-fast) var(--ease-out);
+  }
+  .hvids .tv--canal:hover .tv__go .ico {
+    transform: translateX(4px);
+  }
+
+  @media (max-width: 900px) {
+    .hvids .vids__grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .hvids .tv--canal {
+      min-height: 220px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hnews :is(.lead__img, .story__img) img,
+    .hvids .tv__go .ico {
+      transition: none;
+    }
+    .hnews .lead:hover .lead__img img,
+    .hnews .story:hover .story__img img,
+    .hvids .tv--canal:hover .tv__go .ico {
+      transform: none;
+    }
+  }
+}

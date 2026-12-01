@@ -139,6 +139,10 @@ export const UFC_TV_CHANNELS: { channel: UfcChannel; uploads: string; label: str
   { channel: "ufc-es", uploads: "UUYXJFtx4SUkrb2p_8mhLPzQ", label: "UFC Español" },
 ];
 
+// The UFC's official channel on YouTube: the card «Canal oficial de la UFC»
+// next to UFC TV in the home's «Vídeos» (portada-vids, final/v2/portada.html §6).
+export const UFC_YOUTUBE_CHANNEL_URL = "https://www.youtube.com/@UFC";
+
 // Páginas de subidas que se leen para el bucle. El inglés sube mucho más
 // (shorts, clips) y sus ~27 peleas completas de 6 semanas caben en 600; UFC
 // Español sube menos y 300 le dan varios meses de «Pelea Gratis».
