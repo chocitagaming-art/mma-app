@@ -8,8 +8,9 @@ import { safeExternalUrl } from "@/lib/utils";
 // The pieces of the /tendencias feed in the Retransmisión design (s22, tanda 4,
 // final/tendencias.html): the lead story (.lead, always a news story, on air),
 // the three at its side (.story) and the river (.card, same size, 4/3/2
-// columns and rows on a phone). Same anatomy as before (TrendingCard, which
-// the home keeps): picture, category plate, headline, source · day. A news
+// columns and rows on a phone). Same anatomy as the old TrendingCard: picture,
+// category plate, headline, source · day. The home's «Noticias» draws its lead
+// and its column with LeadStory and SideStory too (portada-news). A news
 // story is a link to its own web (third-party CDNs: NewsImage, never
 // next/image); a video plays HERE, in the page's lightbox (YtLite, the turn
 // manager: one at a time), with the octagon mark of the «monitor» look.
@@ -38,8 +39,23 @@ function itemKey(item: TrendingItem): string {
   return item.type === "news" ? `n-${item.article.id}` : `v-${item.video.videoId}`;
 }
 
-/** The protagonist of «Todo» and «Noticias»: the newest story, big, on air. */
-export function LeadStory({ item, now }: { item: Extract<TrendingItem, { type: "news" }>; now: Date }) {
+/**
+ * The protagonist of «Todo» and «Noticias»: the newest story, big, on air.
+ * The home's «Noticias» uses it too (portada-news, final/v2/portada.html §6):
+ * there its headline is an h3 (the section's h2 is «Noticias») and its picture
+ * is lazy (it is far below the first screen).
+ */
+export function LeadStory({
+  item,
+  now,
+  heading: Heading = "h2",
+  eager = true,
+}: {
+  item: Extract<TrendingItem, { type: "news" }>;
+  now: Date;
+  heading?: "h2" | "h3";
+  eager?: boolean;
+}) {
   const { article } = item;
   return (
     <a
@@ -51,24 +67,28 @@ export function LeadStory({ item, now }: { item: Extract<TrendingItem, { type: "
       data-feed-item="news"
       data-feed-id={itemKey(item)}
     >
-      {/* Decorative: the headline is the <h2> inside the same link. */}
-      <NewsImage src={article.imageUrl} alt="" eager className="lead__img" />
+      {/* Decorative: the headline is the heading inside the same link. */}
+      <NewsImage src={article.imageUrl} alt="" eager={eager} className="lead__img" />
       <div className="lead__cap">
         <span className="plate">{formatNewsCategory(article.category)}</span>
-        <h2>{article.headline}</h2>
+        <Heading>{article.headline}</Heading>
         <Meta who={article.source ?? "MMA STATUS"} date={item.date} now={now} />
       </div>
     </a>
   );
 }
 
-/** One of the three stories beside the lead (a news story or a video). */
-export function SideStory({ item, now }: { item: TrendingItem; now: Date }) {
+/**
+ * One of the stories beside the lead (a news story or a video). `textOnly`
+ * (the home's last two, final/v2/portada.html §6): a news story without its
+ * picture, .story.story--txt.
+ */
+export function SideStory({ item, now, textOnly = false }: { item: TrendingItem; now: Date; textOnly?: boolean }) {
   if (item.type === "news") {
     const { article } = item;
     return (
       <a
-        className="story"
+        className={textOnly ? "story story--txt" : "story"}
         href={safeExternalUrl(article.url)}
         target="_blank"
         rel="noreferrer"
@@ -76,7 +96,7 @@ export function SideStory({ item, now }: { item: TrendingItem; now: Date }) {
         data-feed-item="news"
         data-feed-id={itemKey(item)}
       >
-        <NewsImage src={article.imageUrl} alt="" className="story__img" />
+        {textOnly ? null : <NewsImage src={article.imageUrl} alt="" className="story__img" />}
         <div>
           <span className="plate plate--dim">{formatNewsCategory(article.category)}</span>
           <h3>{article.headline}</h3>

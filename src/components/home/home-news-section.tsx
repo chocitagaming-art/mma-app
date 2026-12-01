@@ -1,91 +1,66 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 
-import { SectionHeading } from "@/components/section-heading";
-import { TrendingCard } from "@/components/trending-card";
-import { Button } from "@/components/ui/button";
-import { HOME_FEED_TOTAL, homeFeedKey, pickHomeFeed } from "@/lib/home-feed";
-import type { TrendingItem } from "@/lib/trending";
+import { BroadcastLink } from "@/components/broadcast/broadcast-link";
+import { Rotulo } from "@/components/broadcast/rotulo";
+import { LeadStory, SideStory, itemKey } from "@/components/tendencias/feed";
+import { homeNewsMeta, pickHomeNews } from "@/lib/home-news";
 import type { NewsArticle } from "@/lib/types";
-import { getUfcVideos } from "@/lib/youtube";
 
-// The home's «Noticias y vídeos» (R10, the owner's decisions of 18-oct-2026):
-// 9 pieces, 6 news + 3 videos mixed with the /tendencias rule
-// (lib/home-feed.ts), in ONE full-width grid. The «Lo último en vídeo» column
-// that used to sit on the right is gone: its videos are these. (R11, the
-// Instagram of UFC Español, would bring a column back on the right.)
-//
-// Server Component: getUfcVideos reads the server-only YOUTUBE_API_KEY. It
-// shares its 30-minute cache with /tendencias and /videos (same fetches), so
-// the home spends no YouTube quota of its own. It asks for up to 9 videos
-// (the same fetches: `limit` only cuts the merged list) and pickHomeFeed
-// keeps 3, or more if there are not 6 news with a photo. A YouTube failure
-// leaves the news alone: pickHomeFeed fills the 9 places with them.
-//
-// The grid: 1 column on a phone (9 cards), 2 from 640 px, 3 from 1024 px (3
-// full rows). At 2 columns an odd last card would sit alone in its row, so one
-// card is hidden there (8 visible, 4 full rows): the last NEWS, not the last
-// piece. With the 12 h rule the videos usually come last, and hiding the last
-// piece left the tablet with 2 of the 3 videos (QA of R10, 768 px). 1920
-// looks like 1280: the home is capped at 1280 px (max-w-7xl).
-//
-// The videos are the lightbox facades of TrendingCard (YtLite): a thumbnail
-// and a ▶, nothing of the player until the tap, and then the videos modal,
-// whose player is in the turn manager (video-modal.tsx): one at a time.
-//
-// `videoSlot` closes the section (final/v2/portada.html §6, «Vídeos» after the
-// news): the page hands over the live slot (UFC TV, home-live-slot.tsx) in its
-// own <Suspense>, so YouTube never holds the news back.
+import "@/app/portada-feed.css";
 
-export async function HomeNewsSection({ articles, videoSlot }: { articles: NewsArticle[]; videoSlot?: ReactNode }) {
-  const videos = await getUfcVideos({ limit: HOME_FEED_TOTAL }).catch(() => []);
-  const items = pickHomeFeed(articles, videos);
-  const hiddenAtTwoColumns = hiddenAtTwoColumnsIndex(items);
+// The home's «Noticias» (portada-news, 1-dic-2026, final/v2/portada.html §6):
+// the newest story big (.lead, its headline over the picture) and a column of
+// five beside it (.story): three with their picture and the last two as text
+// (.story--txt). The pieces are /tendencias' own (LeadStory, SideStory); the
+// choice and the meta line are lib/home-news.ts, with their tests.
+//
+// No videos here any more (the owner's decision 10 of 1-dic, which undoes R10
+// of 18-oct): they live in Tendencias and in «Vídeos», right below. So the home
+// no longer asks YouTube for this section (getUfcVideos is gone from here).
+// One button, «Más noticias en Tendencias», under the column: «Próximas
+// carteleras» went away (the hero already has «Ver la cartelera»).
+//
+// `videoSlot` closes the section («Vídeos» after the news): the page hands
+// over the live slot (UFC TV, home-live-slot.tsx) in its own <Suspense>, so
+// YouTube never holds the news back. Without news the slot still paints.
+//
+// data-home-feed (the section) and data-feed-item (each piece) are what
+// e2e/portada-orden.spec.ts reads. The CSS is app/portada-feed.css, under .hnews.
+
+export function HomeNewsSection({
+  articles,
+  videoSlot,
+  now = new Date(),
+}: {
+  articles: NewsArticle[];
+  videoSlot?: ReactNode;
+  now?: Date;
+}) {
+  const news = pickHomeNews(articles);
 
   return (
-    <section data-home-feed className="mx-auto max-w-7xl space-y-7 px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-      <SectionHeading
-        eyebrow="Lo último"
-        title="Noticias y vídeos"
-        description="Lo más reciente del mundo UFC: noticias con foto y titular, y vídeos de canales en español."
-      />
-      {items.length > 0 ? (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((item, i) => (
-            <TrendingCard
-              key={homeFeedKey(item)}
-              item={item}
-              className={i === hiddenAtTwoColumns ? "sm:max-lg:hidden" : undefined}
-            />
-          ))}
-        </div>
-      ) : null}
-      {/* Under the grid: more of the same (/tendencias mixes news and videos
-          with the same rule) and the upcoming cards. */}
-      <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:justify-center">
-        <Link href="/tendencias" className="w-full sm:w-auto">
-          <Button size="lg" className="h-10 w-full px-6 sm:w-auto">
-            Más noticias y vídeos
-            <ArrowRight strokeWidth={2.5} />
-          </Button>
-        </Link>
-        <Link href="/eventos?view=proximos" className="w-full sm:w-auto">
-          <Button size="lg" className="h-10 w-full px-6 sm:w-auto">
-            Próximas carteleras
-            <ArrowRight strokeWidth={2.5} />
-          </Button>
-        </Link>
+    <section data-home-feed="" className="band band--2 hnews" aria-labelledby={news ? "news-t" : undefined}>
+      <div className="wrap">
+        {news ? (
+          <>
+            <Rotulo id="news-t" title="Noticias" meta={homeNewsMeta(news, now)} />
+            <div className="news">
+              <LeadStory item={news.lead} now={now} heading="h3" eager={false} />
+              <div className="side">
+                {news.stories.map(({ item, textOnly }) => (
+                  <SideStory key={itemKey(item)} item={item} now={now} textOnly={textOnly} />
+                ))}
+                <div className="hnews__more">
+                  <BroadcastLink href="/tendencias" variant="line">
+                    Más noticias en Tendencias
+                  </BroadcastLink>
+                </div>
+              </div>
+            </div>
+          </>
+        ) : null}
+        {videoSlot}
       </div>
-      {videoSlot}
     </section>
   );
-}
-
-// The card hidden at 2 columns (-1: none): with an odd count, the last news,
-// or the last piece if there is no news at all.
-function hiddenAtTwoColumnsIndex(items: TrendingItem[]): number {
-  if (items.length < 2 || items.length % 2 === 0) return -1;
-  const lastNews = items.findLastIndex((item) => item.type === "news");
-  return lastNews >= 0 ? lastNews : items.length - 1;
 }
