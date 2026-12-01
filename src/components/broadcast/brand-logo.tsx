@@ -29,8 +29,11 @@ export function BrandLogo({ className = "logo-ac" }: { className?: string }) {
       aria-label="MMA Status"
       focusable="false"
     >
-      <circle cx={cx} cy={cy} r={r} fill={BRAND_RED} />
+      {/* data-pilot: the hooks of the «● REC» blink while a card is live (t6-9,
+          retransmision.css); the shape never changes. */}
+      <circle data-pilot="dot" cx={cx} cy={cy} r={r} fill={BRAND_RED} />
       <circle
+        data-pilot="ring"
         cx={cx}
         cy={cy}
         r={ringR}

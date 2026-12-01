@@ -13,6 +13,7 @@ import { useNow } from "@/components/use-now";
 import { etiquetaFranja } from "@/lib/franja-velada";
 import { trackVisit } from "@/lib/nav-history";
 import { cuentaAtras } from "@/lib/cuenta-atras";
+import { pilotOnAir } from "@/lib/pilot-on-air";
 
 // Header 1 «Señal en directo» (remodelación s22, chosen by the owner 27-nov;
 // mock-up final/cabecera-pie/propuestas.html?cab=1). Always on air (dark).
@@ -225,6 +226,7 @@ export function SiteHeader({ logo, icons }: { logo: ReactNode; icons: HeaderIcon
 
   const fused = TICKER_ROUTES.some((route) => route.test(pathname));
   const live = payload?.phase === "live";
+  const onAir = pilotOnAir(payload?.phase);
   const soon = payload?.phase === "pre";
   const prelims = payload?.prelimsAt ? Date.parse(payload.prelimsAt) : NaN;
   // A card still to come: once its prelims are past (and it is not live) the
@@ -423,6 +425,8 @@ export function SiteHeader({ logo, icons }: { logo: ReactNode; icons: HeaderIcon
       ref={headerRef}
       data-site-header
       data-compact={compact ? "true" : "false"}
+      // t6-9: the logo's pilot blinks like a camera's «● REC» (retransmision.css).
+      data-on-air={onAir ? "true" : undefined}
       className={`c1 air${fused ? " c1--fused" : ""}`}
     >
       <div className="c1__top">
