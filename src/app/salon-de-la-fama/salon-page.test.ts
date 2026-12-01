@@ -13,11 +13,14 @@ import type { HallOfFameData, HofInductee } from "@/lib/queries/hall-of-fame";
 const data: { current: HallOfFameData } = {
   current: { modern: [], pioneer: [], contributor: [], fight: [] },
 };
-// d-10: the tabs no longer read the URL with useSearchParams (nor switch with
-// router.replace): the server reads ?wing= and the client writes it with
-// history.replaceState. next/navigation is mocked EMPTY so that any use of
-// those hooks left in the Salón breaks these tests instead of passing quietly.
-vi.mock("next/navigation", () => ({}));
+// d-10: the server reads ?wing= and paints the tab (initialWing); the client
+// writes it with history.replaceState, never router.replace. useSearchParams
+// is there only to FOLLOW the router's URL afterwards (A4: a soft navigation
+// that only changes ?wing= keeps the Salón mounted). Mocked with the URL the
+// page is asked for, as Next does on the server; anything else of
+// next/navigation (useRouter…) is left out so that a use of it breaks here.
+const nav = vi.hoisted(() => ({ search: new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => nav.search }));
 vi.mock("@/lib/queries/hall-of-fame", () => ({
   getHallOfFame: async () => data.current,
 }));
@@ -27,9 +30,15 @@ const { default: SalonDeLaFamaPage } = salonPage;
 const { FightBody } = await import("@/components/hall-of-fame-inductee-modal");
 const { PlaybackTurnProvider } = await import("@/components/playback/playback-turn-provider");
 
-/** The page as Next calls it: searchParams is a Promise (Next 16). */
-const page = (search: Record<string, string | string[] | undefined> = {}) =>
-  SalonDeLaFamaPage({ searchParams: Promise.resolve(search) });
+/** The page as Next calls it: searchParams is a Promise (Next 16), and the
+ *  router's URL (useSearchParams) is the same one. */
+const page = (search: Record<string, string | string[] | undefined> = {}) => {
+  nav.search = new URLSearchParams();
+  for (const [key, value] of Object.entries(search)) {
+    for (const v of typeof value === "string" ? [value] : (value ?? [])) nav.search.append(key, v);
+  }
+  return SalonDeLaFamaPage({ searchParams: Promise.resolve(search) });
+};
 
 const texto = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
@@ -333,6 +342,27 @@ describe("/salon-de-la-fama?wing=: the wing comes from the server (d-10)", () =>
   it("a repeated ?wing= counts by its first value", async () => {
     const html = renderToStaticMarkup(await page({ wing: ["pioneer", "contributor"] }));
     expect(tab(html, "Ala Pionera")).toContain('aria-selected="true"');
+  });
+
+  // A4 (1-dic-2026): Next keys the page segment WITHOUT its search params
+  // (layout-router.js, createRouterCacheKey(segment, true)), so a soft
+  // navigation that only changes ?wing= (the footer's «Salón de la Fama» from
+  // ?wing=pioneer) keeps the Salón mounted, with the tab of its first paint.
+  // The router's URL wins over the props of an earlier paint.
+  it("the tab follows the router's URL when it disagrees with the props of an earlier paint", async () => {
+    const element = await page({});
+    nav.search = new URLSearchParams("wing=pioneer");
+    const html = renderToStaticMarkup(element);
+    expect(tab(html, "Ala Pionera")).toContain('aria-selected="true"');
+    expect(tab(html, "Ala Moderna")).toContain('aria-selected="false"');
+    expect(panel(html)).toContain('data-hof-card="Dora Pionera"');
+
+    // And back: the props say Pionera, the router's URL has no ?wing=.
+    const pioneer = await page({ wing: "pioneer" });
+    nav.search = new URLSearchParams();
+    const back = renderToStaticMarkup(pioneer);
+    expect(tab(back, "Ala Moderna")).toContain('aria-selected="true"');
+    expect(panel(back)).toContain('data-hof-card="Ana Moderna"');
   });
 
   it("no <Suspense> with a provisional header: the page returns the tabs themselves", async () => {

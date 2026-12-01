@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -43,7 +44,8 @@ import type { HallOfFameData, HofInductee, HofWing } from "@/lib/queries/hall-of
 //   1. The homage (cage band): the page h1 and its headline (written by the
 //      server page, passed as `header`) and the newest class, once.
 //   2. The wall: the three wings of people in tabs (?wing=, read by the server
-//      page and kept in the URL with history.replaceState), each a grid of
+//      page, kept in the URL with history.replaceState and followed when a
+//      navigation changes it), each a grid of
 //      faces in the same square frame, black and white, newest class first.
 //      The newest class is NOT repeated: its year is one «… están arriba» line.
 //   3. The Fight Wing: its OWN cage band under the wall (#combate), posters
@@ -457,6 +459,21 @@ export function HallOfFameTabs({
   // history.replaceState (Next syncs its router with it): no new request to
   // the server, no new history entry, same as router.replace did.
   const [active, setActive] = useState<PeopleWing>(initialWing);
+  // A4: Next keys the page segment WITHOUT its search params
+  // (createRouterCacheKey(segment, true) in layout-router.js), so a soft
+  // navigation that only changes ?wing= (the footer's «Salón de la Fama» from
+  // ?wing=pioneer) keeps this component mounted with its old state. Follow
+  // the router's URL: when its wing changes, the tab follows (React's «adjust
+  // state when a value changes», no effect). It only reads the URL, it never
+  // paints the first tab: that is initialWing, so the server needs no
+  // <Suspense>. history.replaceState from a tab updates it too (Next patches
+  // it), so a tab choice is never undone.
+  const urlWing = parseWing(useSearchParams()?.get("wing")).active;
+  const [syncedWing, setSyncedWing] = useState<PeopleWing>(initialWing);
+  if (urlWing !== syncedWing) {
+    setSyncedWing(urlWing);
+    setActive(urlWing);
+  }
   // 🪤 The browser's back button (after opening a fighter's profile) brings
   // this page back from Next's router cache WITH THE PROPS OF ITS FIRST PAINT:
   // ?wing=pioneer chosen by a tab would come back as the server's Modern Wing.

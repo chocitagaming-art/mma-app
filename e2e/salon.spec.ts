@@ -732,4 +732,30 @@ test.describe("Salón de la Fama · el ala llega pintada del servidor (d-10)", (
     await expect(pagina.getByRole("tab", { name: "Ala Moderna" })).toHaveAttribute("aria-selected", "false");
     await expect(panel(pagina).locator("[data-hof-card]").first()).toHaveAttribute("data-hof-wing", "pioneer");
   });
+
+  // 🪤 A4: Next guarda la página con una clave SIN los parámetros de búsqueda
+  // (layout-router.js), así que una navegación suave que solo cambia ?wing= no
+  // vuelve a montar el Salón. La pestaña tiene que seguir a la URL igualmente:
+  // si no, la URL queda en /salon-de-la-fama con la Pionera elegida y quien
+  // comparte el enlace manda la Moderna.
+  for (const llegada of ["por enlace", "por pestaña"] as const) {
+    test(`desde la Pionera (${llegada}), «Salón de la Fama» del pie deja la URL sin ?wing= y el Ala Moderna elegida`, async ({
+      pagina,
+    }) => {
+      if (llegada === "por enlace") {
+        await abrirSalon(pagina, "?wing=pioneer");
+      } else {
+        await abrirSalon(pagina);
+        await pagina.getByRole("tab", { name: "Ala Pionera" }).click();
+        await expect(pagina).toHaveURL(/\?wing=pioneer$/);
+      }
+      await expect(pagina.getByRole("tab", { name: "Ala Pionera" })).toHaveAttribute("aria-selected", "true");
+
+      await pagina.getByRole("contentinfo").getByRole("link", { name: "Salón de la Fama", exact: true }).click();
+      await expect(pagina).toHaveURL(/\/salon-de-la-fama$/);
+      await expect(pagina.getByRole("tab", { name: "Ala Moderna" })).toHaveAttribute("aria-selected", "true");
+      await expect(pagina.getByRole("tab", { name: "Ala Pionera" })).toHaveAttribute("aria-selected", "false");
+      await expect(panel(pagina).locator("[data-hof-card]").first()).toHaveAttribute("data-hof-wing", "modern");
+    });
+  }
 });
