@@ -95,7 +95,14 @@ export default async function RootLayout({
   // exists that early: this marks the INITIAL document of those pages, and
   // globals.css reads it only until the page's own root is the first thing in
   // <main>, so a client navigation never sees it.
-  const marcaInicial = SIN_MARCA_DE_AGUA.test(requestHeaders.get("x-pathname") ?? "") ? "off" : undefined;
+  const pathname = requestHeaders.get("x-pathname") ?? "";
+  const marcaInicial = SIN_MARCA_DE_AGUA.test(pathname) ? "off" : undefined;
+  // /offline is the page the service worker serves with no network (it caches it
+  // when it installs: the proxy sets x-pathname on that request too). There the
+  // header and the footer must not show a card from the last answer the tab
+  // kept (u-c7, 1-dic). Exact match: anywhere else this would hide the way into
+  // the live broadcast (e2e/logo-rec.spec.ts and pwa-offline.spec.ts watch it).
+  const sinRed = pathname === "/offline";
 
   return (
     <html
@@ -149,11 +156,11 @@ export default async function RootLayout({
             <div className="relative flex min-h-screen flex-col">
               {/* The static SVGs are rendered here, on the server, and handed to
                   the client header: they stay out of the root layout's JS. */}
-              <SiteHeader logo={<BrandLogo />} icons={headerIcons()} />
+              <SiteHeader logo={<BrandLogo />} icons={headerIcons()} sinRed={sinRed} />
               <main id="main-content" tabIndex={-1} className="flex-1">
                 {children}
               </main>
-              <SiteFooter />
+              <SiteFooter sinRed={sinRed} />
             </div>
           </PlaybackTurnProvider>
         </ThemeProvider>

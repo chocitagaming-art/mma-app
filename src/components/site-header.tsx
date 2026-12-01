@@ -187,8 +187,25 @@ function FightersNavFlyout({ pathname, chevron }: { pathname: string; chevron: R
  * and passed in as elements. They travel once in the HTML instead of in the
  * JavaScript every page downloads, the logo's ~4 KB of outlines above all
  * (Lighthouse, 30-nov: «0 KB of new JS in the root layout», plan goal 5).
+ *
+ * `sinRed`: the page is /offline (the root layout reads it from x-pathname). With
+ * no network the strip shows no card: useLiveNow would paint the last answer the
+ * tab kept in sessionStorage («En directo», «Ir al directo», a stale countdown,
+ * the blinking pilot) and its request fails, so it would stay there (u-c7). Only
+ * Spain's clock stays: it is the local time. Known limit: if the network comes
+ * back and the visitor follows a link from that screen, the strip stays empty
+ * until the next full load (the root layout is not rendered again); «Reintentar»
+ * is a full load.
  */
-export function SiteHeader({ logo, icons }: { logo: ReactNode; icons: HeaderIcons }) {
+export function SiteHeader({
+  logo,
+  icons,
+  sinRed = false,
+}: {
+  logo: ReactNode;
+  icons: HeaderIcons;
+  sinRed?: boolean;
+}) {
   const arrow = icons.arrow;
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -197,7 +214,10 @@ export function SiteHeader({ logo, icons }: { logo: ReactNode; icons: HeaderIcon
   const headerRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const inkRef = useRef<HTMLSpanElement>(null);
-  const payload = useLiveNow(POLL_EN_VELADA_MS);
+  // The hook runs on every render (rules of hooks); with no network its answer
+  // is just not used.
+  const livePayload = useLiveNow(POLL_EN_VELADA_MS);
+  const payload = sinRed ? null : livePayload;
   // Minute clock: null on the server and the first client render (no
   // hydration mismatch), then the real time.
   const now = useNow(30_000);
