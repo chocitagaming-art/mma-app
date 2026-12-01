@@ -53,6 +53,10 @@ async function abrir(page: Page, url: string): Promise<void> {
   await page.route("**/api/fighters/search*", (route) => route.abort());
   await page.route("**/api/predict", (route) => route.abort());
   await page.goto(url);
+  // In production the page streams in behind its loading.tsx, and since r-15
+  // (1-dic-2026) the fight's skeleton is a .cara too: for a moment there were
+  // two section.cara. Wait for the real page.
+  await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0, { timeout: 20_000 });
   await expect(page.locator("main h1, main h2").first()).toBeVisible();
 }
 
