@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  boutOutcome,
   fightResultCaseSql,
   isNoContestMethod,
   noContestSqlPredicate,
@@ -148,5 +149,44 @@ describe("noContestSqlPredicate", () => {
 
   it("honours the table alias it is given", () => {
     expect(noContestSqlPredicate("f")).toContain("f.method ilike");
+  });
+});
+
+// i8: the event row needs the same verdict as the history CASE, from the
+// bout's own corners. Same branch order as fightResultCaseSql.
+describe("boutOutcome", () => {
+  const corners = { redId: 10, blueId: 20 };
+
+  it.each(["S-DEC", "M-DEC"])("a winnerless %s is a draw", (method) => {
+    expect(boutOutcome({ winnerId: null, method, ...corners })).toBe("draw");
+  });
+
+  it.each(["CNC", "Overturned - Guillotine Choke", "NC"])(
+    "%s is a no contest, never a draw",
+    (method) => {
+      expect(boutOutcome({ winnerId: null, method, ...corners })).toBe("nc");
+    },
+  );
+
+  it("Other (the 1995 time-limit draws) is a draw", () => {
+    expect(boutOutcome({ winnerId: null, method: "Other", ...corners })).toBe("draw");
+  });
+
+  it("no winner and no method is not decided yet", () => {
+    expect(boutOutcome({ winnerId: null, method: null, ...corners })).toBeNull();
+  });
+
+  // 🪤 The night of the event the winner arrives before the method.
+  it("a winner with method null is still that corner's win", () => {
+    expect(boutOutcome({ winnerId: 10, method: null, ...corners })).toBe("red");
+    expect(boutOutcome({ winnerId: 20, method: null, ...corners })).toBe("blue");
+  });
+
+  it("a winner with a method is that corner's win", () => {
+    expect(boutOutcome({ winnerId: 20, method: "KO/TKO - Punches", ...corners })).toBe("blue");
+  });
+
+  it("a winner who is neither corner is not invented", () => {
+    expect(boutOutcome({ winnerId: 99, method: "SUB", ...corners })).toBeNull();
   });
 });

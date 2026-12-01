@@ -334,3 +334,98 @@ function propsDeLasCaras(nodo: unknown): Record<string, unknown>[] {
   const propias = nodo.type === FighterHeadshot ? [props] : [];
   return [...propias, ...Object.values(props).flatMap(propsDeLasCaras)];
 }
+
+// i8 «rotular»: a draw and a no contest have NO winner, and the row says so
+// in words (also on mobile), instead of leaving two grey corners. The verdict
+// comes from boutOutcome (lib/fight-result.ts), the same rule as the history.
+describe("i8: empate y sin resultado en la fila", () => {
+  const SIN_GANADOR = (method: string | null): EventBout => ({
+    ...ESTELAR,
+    winnerId: null,
+    method,
+  });
+
+  it.each(["S-DEC", "M-DEC", "Other"])("%s sin ganador → EMPATE, sin GANA ni anillo", (method) => {
+    for (const headshotSize of ["default", "large"] as const) {
+      const html = fila({ headshotSize, bout: SIN_GANADOR(method) });
+      expect(html).toContain("EMPATE");
+      expect(html).not.toContain("SIN RESULTADO");
+      expect(html).not.toContain("GANA");
+      expect(html).not.toContain("ring-win");
+    }
+  });
+
+  it.each(["CNC", "Overturned - Guillotine Choke", "NC"])(
+    "%s → SIN RESULTADO, nunca EMPATE",
+    (method) => {
+      const html = fila({ headshotSize: "large", bout: SIN_GANADOR(method) });
+      expect(html).toContain("SIN RESULTADO");
+      expect(html).not.toContain("EMPATE");
+      expect(html).not.toContain("GANA");
+      expect(html).not.toContain("ring-win");
+    },
+  );
+
+  it("el rótulo se ve también en el móvil: no va escondido con hidden", () => {
+    const html = fila({ bout: SIN_GANADOR("S-DEC") });
+    const span = /<span class="([^"]*)"[^>]*>EMPATE<\/span>/.exec(html);
+    expect(span).not.toBeNull();
+    expect(span![1].split(" ")).not.toContain("hidden");
+  });
+
+  it("sin ganador ni método (por pelear) no hay rótulo", () => {
+    const html = fila({ bout: SIN_PELEAR });
+    expect(html).not.toContain("EMPATE");
+    expect(html).not.toContain("SIN RESULTADO");
+  });
+
+  it("ganador con method null: GANA y anillo en su esquina, sin rótulo", () => {
+    const html = fila({ bout: { ...ESTELAR, method: null, endRound: null, endTime: null } });
+    expect(html).toMatch(/text-win">GANA</);
+    expect(cara(html, "Alexander Volkanovski").caja).toMatch(/(^| )ring-win( |$)/);
+    expect(html).not.toContain("EMPATE");
+    expect(html).not.toContain("SIN RESULTADO");
+  });
+});
+
+// rotulo-casas: the % chip is the bookmakers' favourite (cardPick), never the
+// model's, and a line that rounds to 50 % / 50 % names nobody (#cuotas does
+// the same on the fight page).
+describe("rotulo-casas: el chip de favorito de la fila", () => {
+  const conCuotas = (oddsRed: number | null, oddsBlue: number | null): string =>
+    fila({ headshotSize: "large", bout: { ...SIN_PELEAR, oddsRed, oddsBlue } });
+
+  it("1,60 / 2,40 → «Favorito de las casas: X · cuota 1.60»", () => {
+    const html = conCuotas(1.6, 2.4);
+    expect(html).toContain('title="Favorito de las casas: Alexander Volkanovski · cuota 1.60"');
+    expect(html).toContain("60%");
+  });
+
+  it.each([
+    [1.92, 1.91],
+    [2.0, 2.0],
+  ])("%s / %s → Igualada, sin nombrar a nadie", (red, blue) => {
+    const html = conCuotas(red, blue);
+    expect(html).toContain('title="Favorito de las casas: ninguno, cuotas igualadas"');
+    expect(html).toContain("Igualada");
+    expect(html).not.toMatch(/title="Favorito de las casas: (Alexander|Movsar)/);
+  });
+
+  it("sin cuotas → sin chip", () => {
+    const html = conCuotas(null, null);
+    expect(html).not.toContain("Favorito de las casas");
+    expect(html).not.toContain("Igualada");
+  });
+
+  it("«Favorito del mercado» no aparece en ningún render", () => {
+    const renders = [
+      conCuotas(1.6, 2.4),
+      conCuotas(2.4, 1.6),
+      conCuotas(1.92, 1.91),
+      conCuotas(null, null),
+      fila(),
+      fila({ showRanks: true, statsPanel: createElement("div", null, "stats") }),
+    ];
+    for (const html of renders) expect(html).not.toContain("Favorito del mercado");
+  });
+});

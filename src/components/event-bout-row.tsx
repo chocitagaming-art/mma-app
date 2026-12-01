@@ -4,6 +4,8 @@ import { CountryFlag } from "@/components/country-flag";
 import { EventBoutDisclosure } from "@/components/event-bout-disclosure";
 import { ROW_LAYOUTS } from "@/components/event-bout-row-layout";
 import { FighterHeadshot } from "@/components/fighter-headshot";
+import { cardPick } from "@/lib/event-card";
+import { boutOutcome } from "@/lib/fight-result";
 import { computeAge } from "@/lib/fighter-highlights";
 import {
   formatHeight,
@@ -14,7 +16,7 @@ import {
   formatStance,
   formatWeightClass,
 } from "@/lib/format";
-import { marketFavorite, toAmericanOdds } from "@/lib/odds";
+import { toAmericanOdds } from "@/lib/odds";
 import { cn } from "@/lib/utils";
 import type { EventBout, EventBoutFighter } from "@/lib/types";
 
@@ -183,8 +185,18 @@ export function EventBoutRow({
   headshotSize?: "default" | "large";
 }) {
   const layout = ROW_LAYOUTS[headshotSize];
-  const redWon = bout.winnerId != null && bout.winnerId === bout.red.id;
-  const blueWon = bout.winnerId != null && bout.winnerId === bout.blue.id;
+  // i8: one verdict, the history's rule (lib/fight-result.ts). A draw or a no
+  // contest has no winner: no GANA, no ring, and the centre says it in words.
+  const outcome = boutOutcome({
+    winnerId: bout.winnerId,
+    method: bout.method,
+    redId: bout.red.id,
+    blueId: bout.blue.id,
+  });
+  const redWon = outcome === "red";
+  const blueWon = outcome === "blue";
+  const verdictLabel =
+    outcome === "draw" ? "EMPATE" : outcome === "nc" ? "SIN RESULTADO" : null;
 
   const resultLine = bout.method
     ? [formatMethod(bout.method), bout.endRound ? `R${bout.endRound}` : null, bout.endTime]
@@ -192,23 +204,9 @@ export function EventBoutRow({
         .join(" · ")
     : null;
 
-  // Favorito del mercado (#41): solo si hay cuotas válidas en ambas esquinas.
-  const fav = marketFavorite(bout.oddsRed, bout.oddsBlue);
-  const favName = fav
-    ? fav.favorite === "red"
-      ? bout.red.name
-      : bout.blue.name
-    : null;
-  const favImplied = fav
-    ? fav.favorite === "red"
-      ? fav.redImplied
-      : fav.blueImplied
-    : 0;
-  const favOdds = fav
-    ? fav.favorite === "red"
-      ? bout.oddsRed
-      : bout.oddsBlue
-    : null;
+  // rotulo-casas: the bookmakers' favourite (cardPick, never the model). A
+  // line that rounds to 50 % / 50 % names nobody, like #cuotas on the fight.
+  const pick = cardPick(bout);
 
   // Cuotas americanas por esquina (FE8): solo con cuota decimal válida (> 1),
   // para no pintar el "—" de toAmericanOdds cuando no hay línea.
@@ -328,17 +326,28 @@ export function EventBoutRow({
             {resultLine}
           </span>
         ) : null}
-        {fav ? (
+        {/* i8: visible on phones too (it is the result, not decoration). It may
+            break into two lines there so it never squeezes the names. */}
+        {verdictLabel ? (
+          <span className="mt-1 max-w-[4.5rem] font-mono text-[0.6rem] font-bold uppercase leading-tight tracking-[0.1em] text-foreground sm:max-w-none sm:whitespace-nowrap">
+            {verdictLabel}
+          </span>
+        ) : null}
+        {pick.kind !== "none" ? (
           // hidden sm:inline-flex (revisión adversarial): a 390px este chip
           // comprimía las esquinas hasta dejar los NOMBRES a 0px de ancho —
           // en móvil ganan los nombres, como ya hacen categoría y resultado.
           <span
             className="mt-1 hidden max-w-[7rem] items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-[0.6rem] font-semibold uppercase tracking-[0.1em] text-primary sm:inline-flex sm:max-w-[9rem]"
-            title={`Favorito del mercado: ${favName}${favOdds != null ? ` · cuota ${favOdds.toFixed(2)}` : ""}`}
+            title={
+              pick.kind === "fav"
+                ? `Favorito de las casas: ${pick.name} · cuota ${pick.odds.toFixed(2)}`
+                : "Favorito de las casas: ninguno, cuotas igualadas"
+            }
           >
-            <span className="truncate">{favName}</span>
+            <span className="truncate">{pick.kind === "fav" ? pick.name : "Igualada"}</span>
             <span className="tabular text-primary/80">
-              {formatPercentage(favImplied)}
+              {formatPercentage((pick.kind === "fav" ? pick.pct : 50) / 100)}
             </span>
           </span>
         ) : null}

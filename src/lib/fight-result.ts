@@ -94,3 +94,33 @@ export function fightResultCaseSql(fighterParam: string, alias = "fi"): string {
           else 'loss'
         end`;
 }
+
+export type BoutOutcome = "red" | "blue" | "draw" | "nc";
+
+/**
+ * The same verdict as {@link fightResultCaseSql}, in TypeScript and from the
+ * bout's corners instead of one fighter's point of view. Same branch order:
+ * nothing yet (no winner AND no method) → no contest → winnerless draw → the
+ * winner's corner. A winner with `method` null is a win: the night of the
+ * event `espn_live_results` writes the winner before the method.
+ *
+ * A winner who is neither corner returns null rather than inventing a side.
+ */
+export function boutOutcome({
+  winnerId,
+  method,
+  redId,
+  blueId,
+}: {
+  winnerId: number | null;
+  method: string | null;
+  redId: number | null;
+  blueId: number | null;
+}): BoutOutcome | null {
+  if (winnerId == null && method == null) return null;
+  if (isNoContestMethod(method)) return "nc";
+  if (winnerId == null) return "draw";
+  if (winnerId === redId) return "red";
+  if (winnerId === blueId) return "blue";
+  return null;
+}
