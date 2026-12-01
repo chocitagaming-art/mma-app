@@ -1,18 +1,13 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 
 import { JaulaBand } from "@/components/broadcast/jaula-band";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { Titular } from "@/components/broadcast/titular";
 import { HallOfFameTabs } from "@/components/hall-of-fame-tabs";
-import { latestClass } from "@/lib/hall-of-fame-display";
+import { latestClass, parseWing } from "@/lib/hall-of-fame-display";
 import { getHallOfFame, type HofInductee } from "@/lib/queries/hall-of-fame";
 
 import "./salon.css";
-
-// El Salón de la Fama es una lista curada casi estática (se actualiza ~1 vez al
-// año con la nueva clase). ISR: servir estático y revalidar a diario.
-export const revalidate = 86400;
 
 export const metadata: Metadata = {
   title: "Salón de la Fama",
@@ -50,8 +45,19 @@ function classMakeup(items: HofInductee[]): string {
 
 const H1 = "Salón de la Fama";
 
-export default async function SalonDeLaFamaPage() {
-  const data = await getHallOfFame();
+// d-10 (1-dic-2026): the server reads ?wing= and paints the page ONCE, with the
+// right tab. Before, the tabs read it on the client (useSearchParams) inside a
+// <Suspense> whose fallback was a provisional copy of this header: the HTML
+// carried two h1 and the tab arrived 75-480 ms later. The page is dynamic
+// anyway (the layout reads headers()), so the old `revalidate = 86400` did
+// nothing and is gone; the data keeps its own cache (getHallOfFame).
+export default async function SalonDeLaFamaPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [data, search] = await Promise.all([getHallOfFame(), searchParams]);
+  const { active } = parseWing(search.wing);
   const all = [...data.modern, ...data.pioneer, ...data.contributor, ...data.fight];
   const total = all.length;
 
@@ -99,16 +105,5 @@ export default async function SalonDeLaFamaPage() {
     </>
   );
 
-  return (
-    // The fallback keeps the h1 and the headline while the tabs read ?wing=.
-    <Suspense
-      fallback={
-        <JaulaBand className="lh hof" labelledBy="h1">
-          {header}
-        </JaulaBand>
-      }
-    >
-      <HallOfFameTabs data={data} header={header} />
-    </Suspense>
-  );
+  return <HallOfFameTabs data={data} header={header} initialWing={active} />;
 }

@@ -21,6 +21,29 @@ export const WING_LABEL: Record<HofWing, string> = {
   fight: "Ala de Combate",
 };
 
+// ── The wing in the URL (?wing=) ───────────────────────────────────────────
+
+/** The three wings of people: the tabs of the wall. The Fight Wing is a band. */
+export type PeopleWing = Exclude<HofWing, "fight">;
+
+export const PEOPLE_WINGS: readonly PeopleWing[] = ["modern", "pioneer", "contributor"];
+
+export type WingParam = { active: PeopleWing; toFightBand: boolean };
+
+/**
+ * What ?wing= asks for (d-10): the tab to show, and whether to bring the
+ * Fight Wing band into view (?wing=fight, the old fourth tab, still linked).
+ * Read on the server (the page's searchParams) and again on the client
+ * (location.search). A repeated ?wing= counts by its first value, as
+ * URLSearchParams.get does, so both reads agree.
+ */
+export function parseWing(param: string | readonly string[] | null | undefined): WingParam {
+  const raw = typeof param === "string" ? param : param?.[0];
+  if (raw === "fight") return { active: "modern", toFightBand: true };
+  const active = PEOPLE_WINGS.find((wing) => wing === raw) ?? "modern";
+  return { active, toFightBand: false };
+}
+
 // ── Which photo, and how it is shown ───────────────────────────────────────
 
 /**

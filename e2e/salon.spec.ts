@@ -662,3 +662,100 @@ test.describe("Salón de la Fama · cada pelea enlaza a SU combate (fight_id)", 
     }
   });
 });
+
+// ── d-10 (1-dic-2026): el ala la pinta el servidor, de una vez ────────────
+//
+// Antes, las pestañas leían ?wing= en el cliente (useSearchParams) dentro de
+// un <Suspense> cuyo respaldo era una cabecera provisional: el HTML de
+// ?wing=contributor llegaba con 2 <h1 y 2 `lh hof"`, el esqueleto de la
+// PORTADA (pcarga) delante, y el ala buena aparecía 75-480 ms después. Y cada
+// cambio de pestaña (router.replace) volvía a pedir la página al servidor.
+// Ahora: el servidor lee ?wing=, el Salón tiene su propio loading.tsx, y la
+// pestaña cambia en el acto escribiendo la URL con history.replaceState.
+test.describe("Salón de la Fama · el ala llega pintada del servidor (d-10)", () => {
+  test("el HTML de ?wing=pioneer trae un solo h1, una sola cabecera y la pestaña Pionera ya elegida", async ({
+    request,
+  }) => {
+    const respuesta = await request.get("/salon-de-la-fama?wing=pioneer");
+    expect(respuesta.status()).toBe(200);
+    const html = await respuesta.text();
+    expect(html.match(/<h1[\s>]/g) ?? [], "h1 en el HTML").toHaveLength(1);
+    expect(html.match(/ lh hof"/g) ?? [], "cabeceras del homenaje en el HTML").toHaveLength(1);
+    // El esqueleto, si viaja en el HTML, es el del Salón y no el de la portada.
+    expect(html).not.toContain('class="pcarga"');
+    const pionera = html.match(/<button[^>]*role="tab"[^>]*>Ala Pionera\b/)?.[0] ?? "";
+    expect(pionera, "la pestaña Pionera en el HTML").not.toBe("");
+    expect(pionera).toContain('aria-selected="true"');
+  });
+
+  test("cambiar de pestaña escribe ?wing= en la URL sin volver a pedir la página al servidor", async ({ pagina }) => {
+    await abrirSalon(pagina);
+    // Solo las peticiones RSC de la PROPIA página: las fichas del muro que
+    // entran en pantalla se precargan solas (/fighters/<id>), y esas no cuentan.
+    const rsc: string[] = [];
+    pagina.on("request", (peticion) => {
+      const url = new URL(peticion.url());
+      if (url.pathname !== "/salon-de-la-fama") return;
+      if (url.searchParams.has("_rsc") || peticion.headers()["rsc"]) rsc.push(peticion.url());
+    });
+
+    const contribuidora = pagina.getByRole("tab", { name: "Ala Contribuidora" });
+    await contribuidora.click();
+    await expect(pagina).toHaveURL(/\/salon-de-la-fama\?wing=contributor$/);
+    await expect(contribuidora).toHaveAttribute("aria-selected", "true");
+    await expect(panel(pagina).locator('[data-hof-wing="contributor"]').first()).toBeVisible();
+
+    await pagina.getByRole("tab", { name: "Ala Moderna" }).click();
+    await expect(pagina).toHaveURL(/\/salon-de-la-fama$/);
+    await expect(pagina.getByRole("tab", { name: "Ala Moderna" })).toHaveAttribute("aria-selected", "true");
+
+    // Margen para una petición que saliera tarde.
+    await pagina.waitForTimeout(500);
+    expect(rsc, "peticiones RSC del Salón al cambiar de pestaña").toEqual([]);
+  });
+
+  // 🪤 La trampa del caché del router: al volver atrás, Next pinta la página
+  // con las props de su PRIMERA pintura (aquí, el Ala Moderna del servidor),
+  // aunque la pestaña cambiara después la URL a ?wing=pioneer.
+  test("elegir Pionera, abrir una ficha y volver atrás deja la pestaña en Pionera", async ({ pagina }) => {
+    await abrirSalon(pagina);
+    await pagina.getByRole("tab", { name: "Ala Pionera" }).click();
+    await expect(pagina).toHaveURL(/\?wing=pioneer$/);
+
+    const ficha = panel(pagina).locator('a[data-hof-wing="pioneer"]').first();
+    await ficha.click();
+    await expect(pagina).toHaveURL(/\/fighters\/\d+$/);
+
+    await pagina.goBack();
+    await expect(pagina).toHaveURL(/\/salon-de-la-fama\?wing=pioneer$/);
+    await expect(pagina.getByRole("tab", { name: "Ala Pionera" })).toHaveAttribute("aria-selected", "true");
+    await expect(pagina.getByRole("tab", { name: "Ala Moderna" })).toHaveAttribute("aria-selected", "false");
+    await expect(panel(pagina).locator("[data-hof-card]").first()).toHaveAttribute("data-hof-wing", "pioneer");
+  });
+
+  // 🪤 A4: Next guarda la página con una clave SIN los parámetros de búsqueda
+  // (layout-router.js), así que una navegación suave que solo cambia ?wing= no
+  // vuelve a montar el Salón. La pestaña tiene que seguir a la URL igualmente:
+  // si no, la URL queda en /salon-de-la-fama con la Pionera elegida y quien
+  // comparte el enlace manda la Moderna.
+  for (const llegada of ["por enlace", "por pestaña"] as const) {
+    test(`desde la Pionera (${llegada}), «Salón de la Fama» del pie deja la URL sin ?wing= y el Ala Moderna elegida`, async ({
+      pagina,
+    }) => {
+      if (llegada === "por enlace") {
+        await abrirSalon(pagina, "?wing=pioneer");
+      } else {
+        await abrirSalon(pagina);
+        await pagina.getByRole("tab", { name: "Ala Pionera" }).click();
+        await expect(pagina).toHaveURL(/\?wing=pioneer$/);
+      }
+      await expect(pagina.getByRole("tab", { name: "Ala Pionera" })).toHaveAttribute("aria-selected", "true");
+
+      await pagina.getByRole("contentinfo").getByRole("link", { name: "Salón de la Fama", exact: true }).click();
+      await expect(pagina).toHaveURL(/\/salon-de-la-fama$/);
+      await expect(pagina.getByRole("tab", { name: "Ala Moderna" })).toHaveAttribute("aria-selected", "true");
+      await expect(pagina.getByRole("tab", { name: "Ala Pionera" })).toHaveAttribute("aria-selected", "false");
+      await expect(panel(pagina).locator("[data-hof-card]").first()).toHaveAttribute("data-hof-wing", "modern");
+    });
+  }
+});
