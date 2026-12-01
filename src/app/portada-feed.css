@@ -6,8 +6,13 @@
       picture at 104 px. Same anatomy as /tendencias (tendencias.css, under
       .tnd, which only loads there): the rules are copied here under .hnews,
       at the mock-up's sizes.
+   2. Vídeos (.hvids, portada-vids): two TVs side by side, 1.6fr / 1fr (~740
+      px for UFC TV at 1280): UFC TV in its frame (.tv.tv--live, the cage photo
+      under a veil, the plate in a strip ABOVE the player, never over it) and
+      the card of the UFC's channel (.tv--canal, the arena photo). One column
+      from 900 px down; the player keeps its own 202 px minimum.
 
-   🪤 Every rule hangs from .hnews: Next keeps a route's CSS after a client
+   🪤 Every rule hangs from .hnews or .hvids: Next keeps a route's CSS after a client
    navigation, and .lead, .story, .news would reach /tendencias and others.
    Imported by components/home/home-news-section.tsx, not by app/page.tsx.
 
@@ -147,12 +152,149 @@
     }
   }
 
+  /* ---------- 2. Vídeos ---------- */
+  .hvids {
+    margin-top: var(--s8);
+  }
+  .hvids a:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 3px;
+  }
+  .hvids .vids__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: var(--s4);
+  }
+  .hvids .tv {
+    position: relative;
+    overflow: hidden;
+    color: var(--air-ink);
+    background: #050506;
+    box-shadow: inset 0 0 0 1px var(--air-rule);
+  }
+  .hvids .tv::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  /* UFC TV: the strip with the plate on top, the player under it, full width.
+     The chip's --primary is the on-air red here (6.2:1 on black), and the veil
+     keeps the strip near-black over any part of the photo. */
+  .hvids .tv--live {
+    --primary: var(--tally-hot);
+    display: flex;
+    flex-direction: column;
+    background: #050506 var(--img-frente) center 40% / cover no-repeat;
+  }
+  .hvids .tv--live::before {
+    background: rgba(5, 5, 6, 0.9);
+  }
+  .hvids .tv__head,
+  .hvids .tv__screen {
+    position: relative;
+    z-index: 1;
+  }
+  .hvids .tv__head {
+    display: grid;
+    gap: 4px;
+    padding: var(--s3) var(--s4);
+  }
+  .hvids .tv__plates {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+  }
+  .hvids .tv__plates h3 {
+    margin: 0;
+  }
+  .hvids .tv__title {
+    margin: 2px 0 0;
+    font: 600 0.95rem / 1.3 var(--f-text);
+    text-wrap: balance;
+  }
+  .hvids .tv__src {
+    margin: 0;
+    font: 400 0.7rem / 1.4 var(--font-mono), ui-monospace, monospace;
+    color: var(--air-ink-2);
+  }
+  .hvids .tv__screen {
+    margin-top: auto;
+  }
+  /* The channel's card: a link over the arena photo, the plate on top. */
+  .hvids .tv--canal {
+    display: block;
+    min-height: 100%;
+    text-decoration: none;
+    background: #050506 var(--img-pabellon) center 30% / cover no-repeat;
+  }
+  .hvids .tv--canal::before {
+    background: linear-gradient(0deg, rgba(5, 5, 6, 0.95) 20%, rgba(5, 5, 6, 0.6));
+  }
+  .hvids .tv--canal .tv__bug {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 1;
+  }
+  .hvids .tv__txt {
+    position: absolute;
+    left: var(--s4);
+    right: var(--s4);
+    bottom: var(--s4);
+    z-index: 1;
+    display: block;
+  }
+  .hvids .tv__txt b {
+    display: block;
+    font: 800 1.7rem / 1 var(--f-display);
+    font-stretch: 75%;
+    text-transform: uppercase;
+  }
+  .hvids .tv__txt > span {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.82rem;
+    color: var(--air-ink-2);
+  }
+  .hvids .tv__txt .tv__go {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    margin-top: var(--s3);
+    min-height: 44px;
+    font: 700 0.95rem / 1 var(--f-cond);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--air-ink);
+  }
+  .hvids .tv__go .ico {
+    width: 18px;
+    height: 18px;
+    transition: transform var(--d-fast) var(--ease-out);
+  }
+  .hvids .tv--canal:hover .tv__go .ico {
+    transform: translateX(4px);
+  }
+
+  @media (max-width: 900px) {
+    .hvids .vids__grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .hvids .tv--canal {
+      min-height: 220px;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .hnews :is(.lead__img, .story__img) img {
+    .hnews :is(.lead__img, .story__img) img,
+    .hvids .tv__go .ico {
       transition: none;
     }
     .hnews .lead:hover .lead__img img,
-    .hnews .story:hover .story__img img {
+    .hnews .story:hover .story__img img,
+    .hvids .tv--canal:hover .tv__go .ico {
       transform: none;
     }
   }

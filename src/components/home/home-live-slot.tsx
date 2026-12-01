@@ -1,6 +1,8 @@
 import { cache, type ReactNode } from "react";
 import Link from "next/link";
 
+import { ArrowIcon } from "@/components/broadcast/arrow-icon";
+import { Rotulo } from "@/components/broadcast/rotulo";
 import { EventLiveEmbed } from "@/components/event-live-embed";
 import { slotPlacement, type SlotPlacement } from "@/components/home/home-live-placement";
 import { UfcTv } from "@/components/home/ufc-tv";
@@ -14,6 +16,7 @@ import {
   utcDaySeed,
   type LivePick,
   type UfcChannel,
+  UFC_YOUTUBE_CHANNEL_URL,
 } from "@/lib/ufc-tv";
 
 // El hueco de directos de la portada, al final de «Noticias y vídeos» (v2 §6,
@@ -44,25 +47,44 @@ import {
 
 // «Vídeos» (final/v2/portada.html §6): the slot closes the news section, after
 // the news, under its own rótulo. The rótulo goes HERE and not in the section so
-// that, with nothing to paint, no orphan «Vídeos» is left. A <p>, not a
-// heading: the section's h2 is «Noticias y vídeos» and the player brings its
-// own heading («UFC TV…», «Retransmisión oficial»). The section sets the lane
-// (max-w-7xl and its padding), so this only spaces it from the buttons above.
-function Videos({ children }: { children: ReactNode }) {
+// that, with nothing to paint, no orphan «Vídeos» is left. An h2, like
+// «Noticias» before it (portada-news: the section's h2 is «Noticias», no longer
+// «Noticias y vídeos»); UFC TV's plate is the h3 under it.
+//
+// portada-vids (1-dic-2026): a grid of two TVs (.vids__grid, 1.6fr / 1fr; one
+// column on a phone): the player that HomeLiveSlot hands over (UFC TV, in its
+// .tv--live frame) and the card of the UFC's official channel (.tv--canal, a
+// link to YouTube over the arena photo). The card goes with the player, never
+// alone: no player, no «Vídeos». The section sets the lane (.wrap); the CSS is
+// app/portada-feed.css, under .hvids.
+export function Videos({ children }: { children: ReactNode }) {
   return (
-    <div data-home-videos="" className="pt-10">
-      <header className="rotulo">
-        <span className="rotulo__w">
-          <p className="rotulo__t">Vídeos</p>
-        </span>
-        <p className="rotulo__m">
-          UFC TV y canales oficiales de la UFC ·{" "}
-          <Link href="/tendencias?tipo=videos" className="underline underline-offset-4">
-            todos en Tendencias
-          </Link>
-        </p>
-      </header>
-      {children}
+    <div data-home-videos="" className="vids hvids">
+      <Rotulo
+        title="Vídeos"
+        meta={
+          <>
+            UFC TV y canales oficiales de la UFC ·{" "}
+            <Link href="/tendencias?tipo=videos" className="underline underline-offset-4">
+              todos en Tendencias
+            </Link>
+          </>
+        }
+      />
+      <div className="vids__grid">
+        {children}
+        <a className="tv tv--canal air" href={UFC_YOUTUBE_CHANNEL_URL} target="_blank" rel="noopener noreferrer">
+          <span className="plate plate--dim tv__bug">YouTube</span>
+          <span className="tv__txt">
+            <b>Canal oficial de la UFC</b>
+            <span>Careos, pesajes y resúmenes de cada velada.</span>
+            <span className="tv__go">
+              Ver el canal
+              <ArrowIcon />
+            </span>
+          </span>
+        </a>
+      </div>
     </div>
   );
 }
