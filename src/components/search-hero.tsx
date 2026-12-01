@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { useFavorites } from "@/components/favorites/use-favorites";
 import { Input } from "@/components/ui/input";
+import { fighterDisplayName } from "@/lib/fighter-display-name";
 import { formatDate } from "@/lib/format";
 import type { GlobalSearchResults } from "@/lib/types";
 
@@ -325,7 +326,9 @@ export function SearchHero() {
                             aplica sobre un contenedor flex y la estrella debe
                             seguir visible con nombres largos. */}
                         <p className="flex items-center gap-1.5 font-display text-sm font-bold uppercase tracking-tight text-foreground">
-                          <span className="min-w-0 truncate">{fighter.name}</span>
+                          <span className="min-w-0 truncate">
+                            {fighterDisplayName(fighter.name, fighter.homonymWeightClass)}
+                          </span>
                           {isFavorite(fighter.id) ? (
                             <Star
                               className="size-3.5 shrink-0 fill-current text-amber-600 dark:text-amber-400"

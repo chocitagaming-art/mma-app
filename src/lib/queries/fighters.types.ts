@@ -45,6 +45,9 @@ export type FighterRow = {
   // consultas que lo calculan; el total de carrera sale de wins/losses/draws.
   ufc_fight_count?: string | null;
   latest_weight_class?: string | null;
+  // u-i6e: current weight class ONLY when another profile shares the name
+  // (homonymWeightClassSql). Only the search, /fighters and the profile ask.
+  homonym_weight_class?: string | null;
   // Campeón en la última foto del ranking (current-champion.ts). Solo la traen
   // las consultas de las tarjetas: la ficha y el cara a cara no la piden.
   is_champion?: boolean | null;
@@ -145,6 +148,8 @@ export type SearchRow = {
   name: string;
   headshot_url: string | null;
   nationality: string | null;
+  // u-i6e: current weight class, only for a real homonym (homonymWeightClassSql).
+  homonym_weight_class: string | null;
 };
 
 export type DirectMatchupRow = {

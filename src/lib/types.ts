@@ -54,6 +54,9 @@ export type FighterCardData = Fighter & {
   // pie cuando falta el récord. null = la consulta no lo calcula (/fighters).
   ufcFightCount: number | null;
   latestWeightClass: string | null;
+  // u-i6e: weight class of a real homonym (fighter-display-name.ts); null or
+  // absent for everybody else. Only /fighters asks for it.
+  homonymWeightClass?: string | null;
   // Campeón ACTUAL: `is_champion` en la última foto del ranking (dueño,
   // 29-oct-2026: su tarjeta va en oro). Sin lista a mano: el cron semanal del
   // ranking lo mantiene. Ver src/lib/queries/current-champion.ts.
@@ -213,6 +216,10 @@ export type FighterSearchResult = {
   name: string;
   headshotUrl: string | null;
   nationality: string | null;
+  // u-i6e: the weight class that tells a real homonym apart («Bruno Silva ·
+  // Peso Mosca»), null for everybody else. Optional: /enfrentamiento builds this
+  // shape from the comparison too, which does not ask for it.
+  homonymWeightClass?: string | null;
 };
 
 // Resultado de evento para la búsqueda global (combobox del Inicio).
@@ -318,6 +325,8 @@ export type FighterDetail = {
   fighter: Fighter;
   socialProfiles: FighterSocialProfiles;
   latestWeightClass: string | null;
+  // u-i6e: the profile's h1 and <title> carry it for a real homonym.
+  homonymWeightClass: string | null;
   // Mismo criterio que FighterCardData (récord; respaldo UFC disputadas). Hoy
   // no se pinta: la ficha enseña su propio «N peleas registradas».
   fightCount: number | null;

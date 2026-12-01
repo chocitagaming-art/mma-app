@@ -22,7 +22,7 @@ import type {
   UpcomingBoutRow,
 } from "./fighters.types";
 import { currentChampionSql } from "./current-champion";
-import { currentWeightClassSql } from "./current-weight-class";
+import { currentWeightClassSql, homonymWeightClassSql } from "./current-weight-class";
 import { mapFighter } from "./fighters.mappers";
 
 async function getHomeStatsUncached(): Promise<HomeStats> {
@@ -266,6 +266,8 @@ export async function getFighters(
       -- fight_counts solo ORDENA (relevancia): no se pinta. El total de peleas
       -- que se enseña sale del récord, en mapFighter.
       ${currentWeightClassSql("f")} as latest_weight_class,
+      -- u-i6e: the card of a real homonym says its weight class in the name.
+      ${homonymWeightClassSql("f")} as homonym_weight_class,
       coalesce(rel.is_champion, false) as is_champion
     from fighters f
     left join rel on rel.fighter_id = f.id
@@ -298,20 +300,26 @@ export async function searchFighters(
     return [];
   }
 
+  // u-i6e (1-dic-2026): no `distinct on (lower(name))` any more. It was there
+  // (072506d, jun-2026) to hide duplicate profiles of ONE person, and it also
+  // hid real homonyms: only one Bruno Silva could be found. The duplicates are
+  // merged in the base (u-i6a..d) and each homonym now carries its weight class.
+  // The order is the one the distinct on imposed (name first), unchanged.
   const rows = await sql<SearchRow>(
-    `select distinct on (lower(name))
-        id,
-        name,
-        headshot_url,
-        nationality
-     from fighters
-     where f_unaccent(name) ilike f_unaccent($1)
+    `select
+        f.id,
+        f.name,
+        f.headshot_url,
+        f.nationality,
+        ${homonymWeightClassSql("f")} as homonym_weight_class
+     from fighters f
+     where f_unaccent(f.name) ilike f_unaccent($1)
      order by
-       lower(name),
-       case when headshot_url is not null then 0 else 1 end,
-       case when lower(f_unaccent(name)) = lower(f_unaccent($2)) then 0 else 1 end,
-       case when lower(f_unaccent(name)) like lower(f_unaccent($3)) then 0 else 1 end,
-       id asc
+       lower(f.name),
+       case when f.headshot_url is not null then 0 else 1 end,
+       case when lower(f_unaccent(f.name)) = lower(f_unaccent($2)) then 0 else 1 end,
+       case when lower(f_unaccent(f.name)) like lower(f_unaccent($3)) then 0 else 1 end,
+       f.id asc
      limit $4`,
     // Escapados: sin esto, un "%" tecleado por el visitante se convierte en
     // comodín y casa las 2.852 filas de la tabla. Comprobado en producción con
@@ -325,6 +333,7 @@ export async function searchFighters(
     name: row.name,
     headshotUrl: row.headshot_url,
     nationality: row.nationality,
+    homonymWeightClass: row.homonym_weight_class ?? null,
   }));
 }
 
@@ -333,12 +342,13 @@ export async function getFighterSearchResultById(
 ): Promise<FighterSearchResult | null> {
   const rows = await sql<SearchRow>(
     `select
-      id,
-      name,
-      headshot_url,
-      nationality
-     from fighters
-     where id = $1
+      f.id,
+      f.name,
+      f.headshot_url,
+      f.nationality,
+      ${homonymWeightClassSql("f")} as homonym_weight_class
+     from fighters f
+     where f.id = $1
      limit 1`,
     [fighterId],
   );
@@ -354,6 +364,7 @@ export async function getFighterSearchResultById(
     name: row.name,
     headshotUrl: row.headshot_url,
     nationality: row.nationality,
+    homonymWeightClass: row.homonym_weight_class ?? null,
   };
 }
 

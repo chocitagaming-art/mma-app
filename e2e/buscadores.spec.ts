@@ -17,8 +17,9 @@ import { fakeYouTubeEmbeds } from "./helpers";
 //   · el guard de proyecto de abajo (si no, los 6 proyectos multiplican por 6),
 //   · `mode: "serial"` (si no, los 3 workers disparan la ráfaga a la vez),
 //   · y todo lo que no sea "¿encuentra de verdad?" se sirve con `page.route`.
-// Gasto de este fichero: search 1 (navegador) + 1 (?q=jon) · fighters-search 1 ·
-// eventos-search 1. Con lo que ya gasta api.spec.ts: search 3/5, el resto 2/5.
+// Gasto de este fichero: search 1 (navegador) + 1 (?q=jon) · fighters-search 2
+// (/enfrentamiento y los homónimos de /fighters, u-i6e) · eventos-search 1. Con
+// lo que ya gasta api.spec.ts: search 3/5, fighters-search 3/5, el resto 2/5.
 // Cuidado: `retries: 1` (playwright.config.ts:32) DUPLICA el gasto de un test
 // que falle, y el reintento tiene MENOS cupo que el intento original.
 //
@@ -180,6 +181,25 @@ test("elegir un luchador en /enfrentamiento escribe su esquina en la URL", async
   // con push: ningún test puede apoyarse aquí en el botón atrás del navegador.
   await page.waitForURL(new RegExp(`\\?red=${OLIVEIRA.id}$`));
   await expect(esquinaRoja).toHaveValue(OLIVEIRA.nombre);
+});
+
+// u-i6e (1-dic-2026): two real people called Bruno Silva, 1807 «Bulldog»
+// (flyweight) and 7007 «Blindado» (middleweight). Until this day the search had
+// a `distinct on (lower(name))` and only ONE of them could be found. Now both
+// come out, each with his weight class. Holds before AND after the merge of the
+// duplicate 9152 into 1807 (u-i6b): 9152 is also a flyweight «Bruno Silva».
+// Second real request to /api/fighters/search of this file (from /fighters).
+test("los dos Bruno Silva salen en el buscador de /fighters, cada uno con su categoría", async ({ page }) => {
+  await page.goto("/fighters");
+  await page.getByPlaceholder("Nombre del luchador").fill("bruno silva");
+
+  const sugerencias = page.getByRole("listbox", { name: "Sugerencias" });
+  await expect(sugerencias.getByRole("option", { name: /Bruno Silva · Peso Mosca/ }).first()).toBeVisible();
+  await expect(sugerencias.getByRole("option", { name: /Bruno Silva · Peso Medio/ })).toHaveCount(1);
+  await expect(sugerencias.getByRole("option", { name: /Bruno Silva · Peso Medio/ })).toHaveAttribute(
+    "href",
+    "/fighters/7007",
+  );
 });
 
 // ── 3. Buscador de eventos de /eventos ─────────────────────────────────────

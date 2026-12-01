@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { CountryFlag } from "@/components/country-flag";
 import { FighterHeadshot } from "@/components/fighter-headshot";
+import { fighterDisplayName } from "@/lib/fighter-display-name";
 import { inferFighterGender } from "@/lib/fighter-silhouette";
 import { formatRecord, formatStance, formatWeightClass } from "@/lib/format";
 import type { FighterCardData } from "@/lib/types";
@@ -101,7 +102,8 @@ export function FighterRosterCard({ fighter, ranking = null, priority = false, i
             {fighter.nickname ? `«${fighter.nickname}»` : null}
           </span>
           <span className="fc__name" id={nameId}>
-            {fighter.name}
+            {/* u-i6e: «Bruno Silva · Peso Mosca» for a real homonym. */}
+            {fighterDisplayName(fighter.name, fighter.homonymWeightClass)}
           </span>
           <span className="fc__meta" id={detailsId}>
             <span className="num num-m">{formatRecord(fighter.wins, fighter.losses, fighter.draws)}</span>

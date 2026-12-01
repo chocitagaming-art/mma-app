@@ -11,6 +11,7 @@ import {
 
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { cleanNationality } from "@/lib/format";
+import { fighterDisplayName } from "@/lib/fighter-display-name";
 import { shouldSearchFighter } from "@/lib/fighter-search";
 import type { FighterSearchResult } from "@/lib/types";
 
@@ -281,7 +282,9 @@ export function FighterSearchCombobox({
                     size="sm"
                     className="size-9 shrink-0"
                   />
-                  <b>{fighter.name}</b>
+                  {/* u-i6e: the two Bruno Silva, each with his weight class. The box
+                      keeps the plain name once chosen (s22 compares with it). */}
+                  <b>{fighterDisplayName(fighter.name, fighter.homonymWeightClass)}</b>
                 </span>
                 <span>
                   {cleanNationality(fighter.nationality) ?? "Nacionalidad no disponible"}

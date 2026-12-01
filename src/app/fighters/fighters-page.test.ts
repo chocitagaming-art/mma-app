@@ -177,6 +177,27 @@ describe("/fighters", () => {
     expect(html).not.toContain('data-testid="roster-grid"');
     expect(html).not.toContain('aria-label="Páginas de la plantilla"');
   });
+
+  // u-i6e (1-dic-2026): two real Bruno Silva. Their cards say which is which in
+  // the name itself (also the card link's accessible name, aria-labelledby);
+  // a fighter with no namesake keeps the plain name.
+  it("homónimos: la tarjeta lleva «Nombre · Categoría»; sin homónimo, el nombre a secas", async () => {
+    const html = await render(
+      { q: "silva" },
+      {
+        fighters: [
+          fighter(1807, "Bruno Silva", { homonymWeightClass: "Flyweight" }),
+          fighter(7007, "Bruno Silva", { homonymWeightClass: "Middleweight", latestWeightClass: "Middleweight" }),
+          fighter(6543, "Jafel Filho", { homonymWeightClass: null }),
+        ],
+        total: 3,
+        totalPages: 1,
+      },
+    );
+    expect(html).toContain('id="roster-card-1807-name">Bruno Silva · Peso Mosca</span>');
+    expect(html).toContain('id="roster-card-7007-name">Bruno Silva · Peso Medio</span>');
+    expect(html).toContain('id="roster-card-6543-name">Jafel Filho</span>');
+  });
 });
 
 describe("/fighters: el esqueleto de carga", () => {

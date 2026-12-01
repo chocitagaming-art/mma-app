@@ -31,7 +31,7 @@ import type {
   StrikeBreakdownRow,
   WinMethodRow,
 } from "./fighters.types";
-import { currentWeightClassSql } from "./current-weight-class";
+import { currentWeightClassSql, homonymWeightClassSql } from "./current-weight-class";
 import {
   computeControlShare,
   mapAggregate,
@@ -87,7 +87,9 @@ async function getFighterDetailUncached(
           and fi.status is distinct from 'cancelled'
           and ${resueltoSqlPredicate("fi")}
       ) as ufc_fight_count,
-      ${currentWeightClassSql("f")} as latest_weight_class
+      ${currentWeightClassSql("f")} as latest_weight_class,
+      -- u-i6e: a real homonym carries its weight class in the h1 and <title>.
+      ${homonymWeightClassSql("f")} as homonym_weight_class
     from fighters f
     where f.id = $1`,
     [id],
@@ -466,6 +468,7 @@ async function getFighterDetailUncached(
     fighter: mappedFighter,
     socialProfiles: mapSocialProfiles(fighterRow),
     latestWeightClass: fighterRow.latest_weight_class ?? null,
+    homonymWeightClass: fighterRow.homonym_weight_class ?? null,
     fightCount: mappedFighter.fightCount,
     ufcFightCount: mappedFighter.ufcFightCount,
     history,
