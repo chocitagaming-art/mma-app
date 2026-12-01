@@ -26,7 +26,18 @@ import { aislarDeTerceros, fakeYouTubeEmbeds } from "./helpers";
 // built yet — this spec does NOT ask for it.
 //
 // The skeleton is forced locally: every RSC request (header `rsc: 1`) of the
-// way back is held 1.5 s, as production's MISS + no-store makes it slow.
+// way back is held 1.5 s, as production's MISS + no-store makes it slow. The
+// spec checks it did paint (`.cl-load`): without that phase it proves nothing.
+//
+// Only the two cases that reach the END in production are tested. WebKit
+// 1280x800 is left out on purpose: it already stopped at 1544 without the
+// fix, so it would pass with or without it (its gap is capa B).
+//
+// ⚠️ Never seen RED yet (no Playwright in the session that wrote it). Before
+// merging, run it twice in the serial e2e queue: once with the footer rule of
+// globals.css commented out — RED expected in both cases — and once with it —
+// GREEN. If Chromium 1280 still ends at the bottom WITH the rule, mark that
+// case `test.fixme` with the measurement and leave it for capa B.
 // WebKit is launched by hand, as in short-cede.spec.ts (playwright.config.ts
 // has no WebKit project).
 //
@@ -57,9 +68,16 @@ test.beforeEach(({}, testInfo) => {
 // How far down /clasificacion the reader is when he opens a fighter.
 const DEPTH = 2500;
 
+// What tells /clasificacion apart from the fighter page during the soft
+// navigation back: the URL changes first, while the fighter page (no
+// aria-busy, links to /fighters/ in its <main>) is still on screen. Both the
+// skeleton and the real list hang from `.clasif`; only the skeleton has
+// `.cl-load` (loading.tsx vs page.tsx).
+const SKELETON = "main .clasif.cl-load";
+const REAL_LIST = "main .clasif:not(.cl-load)";
+
 const CASES: { motor: Motor; width: number; height: number }[] = [
   { motor: "webkit", width: 390, height: 844 },
-  { motor: "webkit", width: 1280, height: 800 },
   { motor: "chromium", width: 1280, height: 800 },
 ];
 
@@ -134,19 +152,33 @@ for (const { motor, width, height } of CASES) {
 
       await page.goBack();
       await page.waitForURL((url) => url.pathname === "/clasificacion");
+      // First the skeleton (the phase that clamps the scroll), then the real
+      // list: never the fighter page that is still there when the URL changes.
+      await expect(page.locator(SKELETON), "the way back did not paint loading.tsx: the bug is not reproduced").toBeAttached();
+      await expect(page.locator(SKELETON)).toHaveCount(0);
       await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
-      await expect(page.locator('main a[href^="/fighters/"]').first()).toBeAttached();
+      await expect(page.locator(`${REAL_LIST} a[href^="/fighters/"]`).first()).toBeAttached();
 
       // Watch for 3 s once the real list is in: the jump happens as it lays out.
-      const samples = await page.evaluate(async () => {
-        const out: { y: number; max: number }[] = [];
-        const end = performance.now() + 3000;
-        while (performance.now() < end) {
-          out.push({ y: Math.round(scrollY), max: document.documentElement.scrollHeight - innerHeight });
-          await new Promise((resolve) => setTimeout(resolve, 50));
-        }
-        return out;
-      });
+      // Only samples taken with the real list mounted count.
+      const all = await page.evaluate(
+        async ({ real }) => {
+          const out: { y: number; max: number; real: boolean }[] = [];
+          const end = performance.now() + 3000;
+          while (performance.now() < end) {
+            out.push({
+              y: Math.round(scrollY),
+              max: document.documentElement.scrollHeight - innerHeight,
+              real: !!document.querySelector(real) && !document.querySelector('main [aria-busy="true"]'),
+            });
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          }
+          return out;
+        },
+        { real: REAL_LIST },
+      );
+      const samples = all.filter((s) => s.real);
+      expect(samples.length, "the real list was not on screen while watching").toBeGreaterThan(all.length / 2);
       const last = samples.at(-1)!;
       expect(last.max, "/clasificacion is too short to tell «the end» from «where he was»").toBeGreaterThan(before + 1000);
       const atEnd = samples.filter((s) => s.y >= s.max - 50);
