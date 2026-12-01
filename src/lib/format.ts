@@ -168,6 +168,9 @@ const METHOD_ES: Record<string, string> = {
   "s-dec": "Decisión dividida",
   "m-dec": "Decisión mayoritaria",
   cnc: "Sin resultado",
+  // Provisional no-contest code the ESPN live loop writes on fight night
+  // (espn_live_results, x-i8); ufcstats later replaces it with CNC/Overturned.
+  nc: "Sin resultado",
   "ko/tko": "KO/TKO",
   ko: "KO/TKO",
   tko: "KO/TKO",

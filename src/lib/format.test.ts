@@ -191,6 +191,13 @@ describe("formatMethod", () => {
     expect(formatMethod("CNC")).toBe("Sin resultado");
   });
 
+  it("traduce el 'NC' provisional que escribe el directo de ESPN (x-i8)", () => {
+    // espn_live_results writes 'NC' for a no contest on fight night, until
+    // ufcstats replaces it with CNC/Overturned. Before x-i8 it leaked raw.
+    expect(formatMethod("NC")).toBe("Sin resultado");
+    expect(formatMethod("nc")).toBe("Sin resultado");
+  });
+
   it("conserva los formatos largos y compuestos", () => {
     expect(formatMethod("KO/TKO - Punches")).toBe("KO/TKO");
     expect(formatMethod("SUB - Anaconda Choke")).toBe("Sumisión");
