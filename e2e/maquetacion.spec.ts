@@ -88,6 +88,9 @@ type HeroMedido = {
 async function medirHero(page: Page, width: number, height: number): Promise<HeroMedido | null> {
   await page.setViewportSize({ width, height });
   await page.goto("/");
+  // The REAL page's h1: in production the root loading.tsx shows first (it
+  // paints the same headline, as a <p> since 1-dic) and the page swaps in.
+  await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0, { timeout: 20_000 });
   const h1 = page.getByRole("heading", { level: 1 });
   await expect(h1).toBeVisible();
   if ((await page.locator('[data-face-off="home-hero"]').count()) === 0) return null;
@@ -514,6 +517,9 @@ test("tendencias 390: el estante se abre justo debajo de su canal", async ({ pag
   const tercero = canales.nth(2);
   const slug = await tercero.getAttribute("data-channel");
   await page.goto(`/tendencias?tipo=canales&canal=${slug}`);
+  // In production the page streams in behind its loading.tsx: the shelf is
+  // there but hidden until it is revealed (seen against production on 1-dic).
+  await expect(page.locator("[data-channel-shelf]")).toBeVisible({ timeout: 20_000 });
   const elegido = await page.locator(`a[data-channel="${slug}"]`).boundingBox();
   const estante = await page.locator("[data-channel-shelf]").boundingBox();
   const siguiente = await page.locator("a[data-channel]").nth(3).boundingBox();

@@ -39,6 +39,9 @@ for (const width of [390, 1024, 1440]) {
   test(`a ${width} px, la foto de la jaula nunca se amplía más que a lo ancho en una banda alta`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/clasificacion");
+    // In production the page streams in behind its loading.tsx: measure the
+    // real bands, not the skeleton's (seen against production on 1-dic-2026).
+    await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0, { timeout: 20_000 });
     const layers = await photoLayers(page);
     expect(layers.length).toBeGreaterThan(0);
     const tall = layers.filter((l) => l.ratio > 0 && l.band > l.width * l.ratio + 50);

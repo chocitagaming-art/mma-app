@@ -13,13 +13,17 @@ import HomeLoading from "@/app/loading";
 describe("/: el esqueleto de carga de la portada", () => {
   const html = renderToStaticMarkup(createElement(HomeLoading));
 
-  it("dice que carga y pinta de verdad el h1 fijo de la portada", () => {
+  // Painted, but NOT an <h1>: while the page swaps in, the skeleton and the
+  // real page live together for a moment, and two h1 broke the e2e that
+  // measures the home header in production (and a screen reader would hear two
+  // main headings). The real h1 is the page's.
+  it("dice que carga y pinta el titular fijo de la portada, sin ser un h1", () => {
     expect(html).toMatch(/^<div class="pcarga" aria-busy="true">/);
     expect(html).toContain('role="status"');
     expect(html).toContain("Cargando la portada…");
-    const h1s = html.match(/<h1[\s>][\s\S]*?<\/h1>/g) ?? [];
-    expect(h1s).toHaveLength(1);
-    expect((h1s[0] ?? "").replace(/<[^>]+>/g, "")).toBe("Inteligenciade combate");
+    expect(html).not.toMatch(/<h1[\s>]/);
+    const titular = html.match(/<p class="pcarga__h"[^>]*>[\s\S]*?<\/p>/)?.[0] ?? "";
+    expect(titular.replace(/<[^>]+>/g, "")).toBe("Inteligenciade combate");
   });
 
   it("va en el orden de la portada nueva: cinta, cabecera C, comparativa y Resultados", () => {

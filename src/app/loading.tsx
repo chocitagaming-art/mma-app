@@ -1,8 +1,8 @@
 // Loading UI for the home page (/), final/v2/carga.html?vista=portada: the
 // first screen of the new home drawn with the system's own shapes (.sk,
 // retransmision.css «d-1 Portada: esqueleto»), in the home's order and with
-// its geometry: the ticker, the C header over the arena (the real h1, which is
-// fixed text, the search box, two buttons, both corners and the «Próxima
+// its geometry: the ticker, the C header over the arena (the h1's fixed text,
+// painted as a <p>, the search box, two buttons, both corners and the «Próxima
 // velada» panel), the tape, and Resultados with its board rows. The stage
 // measures what the real one does (.cara--portada's --stage), so nothing jumps
 // when the page swaps in.
@@ -97,11 +97,13 @@ export default function HomeLoading() {
         <div className="wrap pcarga__stage">
           <Corner side="r" />
           <div className="pcarga__top">
-            <h1 className="pcarga__h">
+            {/* A <p>, not the h1: skeleton and page live together for a moment
+                while the page swaps in, and the page brings the real h1. */}
+            <p className="pcarga__h">
               Inteligencia
               <br />
               de <em>combate</em>
-            </h1>
+            </p>
             <p className="pcarga__p">Estadísticas, cara a cara y predicciones de cada combate de la UFC.</p>
             <span className="sk pcarga__search" aria-hidden="true" />
             <span className="pcarga__act" aria-hidden="true">
