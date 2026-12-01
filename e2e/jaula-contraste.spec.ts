@@ -19,8 +19,10 @@ function luminance([r, g, b]: number[]): number {
 }
 
 async function worstContrast(page: Page, selector: string, band = ".p3__show") {
-  const el = page.locator(selector).first();
-  await el.scrollIntoViewIfNeeded();
+  // Located afresh before every use: a page may swap its header for another
+  // copy (a Suspense fallback for the real one) between two steps.
+  const el = () => page.locator(selector).first();
+  await el().scrollIntoViewIfNeeded();
   // The cage photo of the footer is lazy: wait until it is really painted.
   await expect
     .poll(() =>
@@ -33,8 +35,8 @@ async function worstContrast(page: Page, selector: string, band = ".p3__show") {
   await page.waitForLoadState("networkidle");
   // The sticky header would sit over the text: out of the way for the shots.
   await page.addStyleTag({ content: "[data-site-header]{visibility:hidden !important}" });
-  const textColor = await el.evaluate((node) => getComputedStyle(node).color);
-  const box = await el.evaluate((node) => {
+  const textColor = await el().evaluate((node) => getComputedStyle(node).color);
+  const box = await el().evaluate((node) => {
     const r = node.getBoundingClientRect();
     return { x: Math.max(0, r.x), y: Math.max(0, r.y), width: Math.min(r.width, innerWidth - r.x), height: Math.min(r.height, innerHeight - r.y) };
   });
@@ -46,8 +48,13 @@ async function worstContrast(page: Page, selector: string, band = ".p3__show") {
   const style = await page.addStyleTag({
     content: `${selector}, ${selector} * { color: transparent !important; text-shadow: none !important; }`,
   });
-  const withoutText = await page.screenshot({ clip: box, animations: "disabled" });
-  await style.evaluate((node) => (node as HTMLElement).remove());
+  let withoutText: Buffer;
+  try {
+    withoutText = await page.screenshot({ clip: box, animations: "disabled" });
+  } finally {
+    // Removed even on failure: a retry must see the letters again.
+    await style.evaluate((node) => (node as HTMLElement).remove());
+  }
   const lightestBehindLetters = await page.evaluate(
     async ({ a, b }) => {
       const read = async (bytes: number[]) => {
@@ -150,14 +157,20 @@ for (const width of [390, 768, 1024, 1280, 1440]) {
 // (.lh) and the streak figure of the fighter page sit on the cage photo too,
 // and where the cage's light bar falls behind the figure it measured 1.32:1
 // (/salon-de-la-fama at 1440) and 1.96:1 (the streak at 1440).
-const MORE_CAGE_FIGURES: Array<[string, string, string]> = [
-  ["/salon-de-la-fama", ".lh .lh__t > b", ".lh"],
+// The 4th field, when there is one, is a mark that only exists once the real
+// page is on screen. /salon-de-la-fama paints a provisional header (the Suspense
+// fallback of its page.tsx) and swaps it for the one of HallOfFameTabs 75-480 ms
+// later (measured against production, 1-dic): measured before, the element went
+// away under the test («Element is not attached to the DOM»). The wing tabs are
+// only rendered by HallOfFameTabs.
+const MORE_CAGE_FIGURES: Array<[string, string, string, string?]> = [
+  ["/salon-de-la-fama", ".lh .lh__t > b", ".lh", '[role="tablist"][aria-label="Alas del Salón de la Fama"]'],
   ["/eventos", ".lh .lh__t > b", ".lh"],
   ["/fighters", ".lh .lh__t > b", ".lh"],
   ["/tendencias", ".lh .lh__t > b", ".lh"],
   ["/fighters/6493", ".fh .racha-t > b", ".fh"],
 ];
-for (const [path, selector, band] of MORE_CAGE_FIGURES) {
+for (const [path, selector, band, ready] of MORE_CAGE_FIGURES) {
   for (const width of [390, 768, 1024, 1280, 1440]) {
     test(`a ${width} px, las cifras de la cabecera de ${path} sobre la foto de la jaula llegan a 4,5:1 medido en píxeles`, async ({
       page,
@@ -166,7 +179,13 @@ for (const [path, selector, band] of MORE_CAGE_FIGURES) {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto(path);
-      const ratio = await worstContrast(page, selector, band);
+      if (ready) await expect(page.locator(ready)).toBeAttached();
+      // A late repaint can still detach the element mid-measure: measure again.
+      // The threshold is not relaxed, only the measuring is retried.
+      let ratio = 0;
+      await expect(async () => {
+        ratio = await worstContrast(page, selector, band);
+      }).toPass({ intervals: [500, 1_000, 2_000], timeout: 45_000 });
       expect(ratio, `${path} ${selector} a ${width} px: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(MIN);
     });
   }
