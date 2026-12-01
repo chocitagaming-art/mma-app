@@ -366,6 +366,91 @@ test("«Siguiente» enseña el short siguiente, y Escape cierra el monitor y dev
   await expect(shortsButton(page)).toBeFocused();
 });
 
+// ── sh-1 (the owner, 1-dic-2026): the short plays HERE ──────────────────────
+//
+// «me gustaría que al pinchar a ver el vídeo se vea directamente en la página,
+// no te lleve a una página independiente de YouTube». The monitor's ▶ mounts
+// the short in the monitor itself, as the VISITOR's player of the turn manager
+// (one at a time: whatever else was playing makes way). Opening the monitor
+// still mounts nothing, and a small «Ver en YouTube» link stays for whoever
+// wants the short there.
+
+const playHere = (page: Page) => monitor(page).getByRole("button", { name: /^Reproducir aquí: / });
+const monitorPlayer = (page: Page) => monitor(page).locator("iframe");
+
+test("sh-1: el ▶ del monitor reproduce el short ahí mismo, sin abrir otra pestaña", async ({ page }) => {
+  await openHome(page, 1280, 800);
+  await shortsButton(page).click();
+  await expect(monitorPlayer(page)).toHaveCount(0);
+  await playHere(page).click();
+  await expect(monitorPlayer(page)).toHaveCount(1);
+  await expect(monitorPlayer(page)).toHaveAttribute("src", new RegExp(`youtube-nocookie\\.com/embed/${FIRST_SHORT}\\?`));
+  // Big enough for the turn manager (200x200) and still a vertical short.
+  const box = await monitorPlayer(page).boundingBox();
+  expect(box, "the player has no box").not.toBeNull();
+  expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(200);
+  expect(box!.height, "the short is not vertical").toBeGreaterThan(box!.width);
+  expect(page.context().pages(), "a new tab opened").toHaveLength(1);
+});
+
+test("sh-1: «Siguiente» deja el póster del short siguiente, y cerrar el monitor quita el reproductor", async ({ page }) => {
+  await openHome(page, 1280, 800);
+  await shortsButton(page).click();
+  await playHere(page).click();
+  await expect(monitorPlayer(page)).toHaveCount(1);
+  await monitor(page).getByRole("button", { name: /Siguiente/ }).click();
+  await expect(monitorPlayer(page)).toHaveCount(0);
+  await expect(monitor(page).getByRole("link", { name: /^Ver en YouTube: / })).toHaveAttribute(
+    "href",
+    `https://www.youtube.com/shorts/${SECOND_SHORT}`,
+  );
+  await playHere(page).click();
+  await expect(monitorPlayer(page)).toHaveAttribute("src", new RegExp(`/embed/${SECOND_SHORT}\\?`));
+  await page.keyboard.press("Escape");
+  await expect(monitor(page)).toBeHidden();
+  await expect(page.locator(".shpop iframe"), "the short kept playing behind the closed monitor").toHaveCount(0);
+});
+
+// The narrowest phone: the monitor hangs from the ticker (absolute, 260 px
+// wide), so it must still fit the screen, play at the 200x200 minimum (or the
+// turn manager answers "too-small" and the ▶ only opens YouTube) and never
+// push the page sideways.
+test("sh-1: a 360 px el short se reproduce dentro y cabe", async ({ page }) => {
+  await openHome(page, 360, 800);
+  await shortsButton(page).click();
+  await playHere(page).click();
+  await expect(monitorPlayer(page)).toHaveCount(1);
+  const player = await monitorPlayer(page).boundingBox();
+  const box = await monitor(page).boundingBox();
+  expect(player, "the player has no box").not.toBeNull();
+  expect(box, "the monitor has no box").not.toBeNull();
+  expect(Math.min(player!.width, player!.height), "player under 200x200").toBeGreaterThanOrEqual(200);
+  expect(box!.x, "the monitor sticks out on the left").toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width, "the monitor sticks out on the right").toBeLessThanOrEqual(360);
+  expect(box!.y + box!.height, "the monitor goes below the first screen").toBeLessThanOrEqual(800);
+  const scroll = await page.evaluate(() => ({
+    sw: document.documentElement.scrollWidth,
+    cw: document.documentElement.clientWidth,
+  }));
+  expect(scroll.sw, "horizontal scroll").toBeLessThanOrEqual(scroll.cw);
+  expect(page.context().pages(), "a new tab opened").toHaveLength(1);
+});
+
+test("sh-1: con UFC TV sonando solo, el ▶ del short le quita el turno: nunca dos a la vez", async ({ page }) => {
+  test.setTimeout(90_000);
+  await openHome(page, 1280, 2400);
+  await needsUfcTvLoop(page);
+  await watchIframes(page);
+  await expect(tv(page)).toHaveAttribute("data-turn-state", "playing-auto");
+  await shortsButton(page).click();
+  await playHere(page).click();
+  await expect(monitorPlayer(page)).toHaveCount(1);
+  await expect(tv(page)).toHaveAttribute("data-turn-state", "poster");
+  await page.waitForTimeout(1_500);
+  await expect(tv(page), "UFC TV came back while the short played").toHaveAttribute("data-turn-state", "poster");
+  expect((await watched(page)).max, "two autoplaying iframes at once").toBeLessThanOrEqual(1);
+});
+
 // ── UFC TV: one at a time ───────────────────────────────────────────────────
 //
 // UFC TV and the event's live broadcast are the same player

@@ -1,25 +1,60 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import dynamic from "next/dynamic";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
+import { isYouTubeVideoId } from "@/lib/playback-turn";
 
 // «▶ Shorts» at the end of the results ticker (retransmision.css §8; owner
 // decision 2, 27-nov: the ticker always carries it). It opens a small monitor
-// with the latest short of the UFC's channel and «Siguiente»: never autoplay,
-// and no player of its own. The monitor shows the short's own thumbnail, WHOLE
-// (it may not be altered) and is a link that opens the short on YouTube in a
-// new tab: the page's one player stays the turn manager's (playback-turn.ts),
-// and nothing from YouTube loads until the visitor asks.
-// Escape and the ✕ close it and give the focus back to the button.
+// with the latest short of the UFC's channel and «Siguiente»: never autoplay.
+//
+// sh-1 (the owner, 1-dic-2026: «que al pinchar a ver el vídeo se vea
+// directamente en la página, no te lleve a una página independiente de
+// YouTube»): the monitor's ▶ plays the short IN the monitor, as the visitor's
+// player of the turn manager (ClickToPlay): one player at a time, so UFC TV or
+// the live broadcast makes way. Nothing from YouTube loads until that tap;
+// opening the monitor mounts nothing. The short's own thumbnail is the
+// poster, WHOLE (it may not be altered). A small «Ver en YouTube» link stays
+// for whoever wants it there. «Siguiente» and closing the monitor take the
+// player away (the next short shows its poster; a closed monitor plays
+// nothing behind it). Escape and the ✕ close it and give the focus back.
 
 export type TickerShort = { id: string; title: string; thumbnail: string };
+
+// The player is loaded only when the monitor opens: the ticker is in every
+// page's layout, and its JavaScript is under a budget
+// (e2e/presupuesto-layout.spec.ts). Until it arrives the monitor shows the
+// same face without a player.
+const ClickToPlay = dynamic(
+  () => import("@/components/playback/click-to-play").then((module) => module.ClickToPlay),
+  { loading: () => null },
+);
 
 function PlayIcon() {
   return (
     <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
       <path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke="none" />
     </svg>
+  );
+}
+
+// The monitor's face: thumbnail, plate, ▶ and title. Spans only: it goes
+// inside the poster's link/button, where no block element may live.
+function MonitorFace({ short }: { short: TickerShort }) {
+  return (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="shpop__img" src={short.thumbnail} alt="" width={240} height={346} loading="lazy" />
+      <span className="plate mon__bug">Shorts · UFC</span>
+      <span className="mon__play" aria-hidden="true">
+        <PlayIcon />
+      </span>
+      <span className="mon__cap">
+        <span className="mon__t">{short.title}</span>
+      </span>
+    </>
   );
 }
 
@@ -53,6 +88,7 @@ export function TickerShorts({ shorts }: { shorts: TickerShort[] }) {
 
   if (shorts.length === 0) return null;
   const short = shorts[index % shorts.length];
+  const youtubeUrl = `https://www.youtube.com/shorts/${encodeURIComponent(short.id)}`;
 
   return (
     <>
@@ -69,23 +105,24 @@ export function TickerShorts({ shorts }: { shorts: TickerShort[] }) {
         <span className="ticker__sh-t">Shorts</span>
       </button>
       <div className="shpop" id={popId} data-open={open ? "true" : "false"} role="dialog" aria-label="Shorts del canal oficial de la UFC">
-        <a
-          className="mon shpop__mon"
-          href={`https://www.youtube.com/shorts/${encodeURIComponent(short.id)}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`Ver en YouTube: ${short.title} (se abre en otra pestaña)`}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={short.thumbnail} alt="" width={240} height={346} loading="lazy" />
-          <span className="plate mon__bug">Shorts · UFC</span>
-          <span className="mon__play" aria-hidden="true">
-            <PlayIcon />
-          </span>
-          <div className="mon__cap">
-            <p>{short.title}</p>
+        {open && isYouTubeVideoId(short.id) ? (
+          // Keyed by the short: «Siguiente» unmounts the player and shows the
+          // next poster; closing the monitor unmounts it too.
+          <ClickToPlay
+            key={short.id}
+            videoId={short.id}
+            title={`Short de la UFC: ${short.title}`}
+            label={short.title}
+            linkLabel={`Reproducir aquí: ${short.title}`}
+            poster={<MonitorFace short={short} />}
+            className="mon shpop__mon aspect-[9/13]"
+          />
+        ) : (
+          // Closed (or an id the player cannot take): the same face, no player.
+          <div className="mon shpop__mon" aria-hidden={open ? undefined : true}>
+            <MonitorFace short={short} />
           </div>
-        </a>
+        )}
         <button
           className="shpop__x"
           type="button"
@@ -100,7 +137,15 @@ export function TickerShorts({ shorts }: { shorts: TickerShort[] }) {
           </svg>
         </button>
         <div className="short__foot">
-          <small>Canal oficial · YouTube</small>
+          <a
+            className="short__yt"
+            href={youtubeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Ver en YouTube: ${short.title} (se abre en otra pestaña)`}
+          >
+            Ver en YouTube
+          </a>
           {shorts.length > 1 ? (
             <button className="short__next" type="button" onClick={() => setIndex((value) => value + 1)}>
               Siguiente <ArrowIcon />

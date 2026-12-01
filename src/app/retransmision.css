@@ -301,9 +301,13 @@
 .mon__play:hover{transform:scale(1.06)}.mon__play:hover::before{background:#1c1c22}
 .mon__play .ico{width:30px;height:30px;margin-left:4px}
 .mon__cap{position:absolute;left:0;right:0;bottom:0;padding:var(--s4);background:linear-gradient(0deg,rgba(0,0,0,.85),transparent)}
-.mon__cap p{margin:0;font:700 .78rem/1.3 var(--f-display);font-stretch:118%;letter-spacing:.06em;text-transform:uppercase;color:var(--air-ink)}
+.mon__cap p,.mon__cap .mon__t{display:block;margin:0;font:700 .78rem/1.3 var(--f-display);font-stretch:118%;letter-spacing:.06em;text-transform:uppercase;color:var(--air-ink)}
 .short__foot{display:flex;justify-content:space-between;align-items:center;margin-top:var(--s3);gap:var(--s3)}
 .short__foot small{font-size:.78rem;color:var(--air-ink-3)}
+/* sh-1: the short's thumbnail fills the monitor WHOLE (never cropped); «Ver en YouTube» is the quiet way out */
+.shpop__img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#050506}
+.short__yt{font-size:.78rem;color:var(--air-ink-3);text-decoration:underline;text-underline-offset:3px;min-height:44px;display:inline-flex;align-items:center}
+.short__yt:hover{color:var(--air-ink)}
 .short__next{display:inline-flex;align-items:center;gap:.3em;height:44px;padding:0 .9em;border:1px solid var(--air-rule);background:none;cursor:pointer;color:var(--air-ink);
   font:700 .95rem/1 var(--f-cond);letter-spacing:.06em;text-transform:uppercase}
 .short__next:hover{border-color:var(--air-ink-2)}
@@ -1427,4 +1431,19 @@ textarea.inp{min-height:216px;resize:vertical}
    an ellipsis instead of pushing «Shorts» and the pause button off the edge (tanda 5) */
 .ticker__lbl{min-width:0;flex:0 1 auto}
 .ticker__lbl [data-tk-txt]{min-width:0;overflow:hidden;text-overflow:ellipsis}
+}
+
+/* ---------- t6-9 REC (owner, 1-dic-2026) ----------
+   The red pilot of the «MMA STATUS» logo blinks like a camera's «● REC» ONLY while a
+   card is live (the header carries data-on-air, site-header.tsx); the rest of the time
+   it is still. A recording rhythm (1.4 s, soft on-off, never strobe), and only opacity
+   and transform: the logo's shape and the PNG icons do not change. The ring breathes
+   out with the dot. With reduced motion, still (e2e/logo-rec.spec.ts). */
+@keyframes rec-blink{0%,45%{opacity:1}60%,90%{opacity:.18}100%{opacity:1}}
+@keyframes rec-ring{0%{opacity:1;transform:scale(1)}60%{opacity:0;transform:scale(1.25)}100%{opacity:0;transform:scale(1.25)}}
+[data-site-header][data-on-air="true"] .logo [data-pilot]{transform-box:fill-box;transform-origin:center}
+[data-site-header][data-on-air="true"] .logo [data-pilot="dot"]{animation:rec-blink 1.4s ease-in-out infinite}
+[data-site-header][data-on-air="true"] .logo [data-pilot="ring"]{animation:rec-ring 1.4s ease-out infinite}
+@media (prefers-reduced-motion:reduce){
+  [data-site-header][data-on-air="true"] .logo [data-pilot]{animation:none!important}
 }

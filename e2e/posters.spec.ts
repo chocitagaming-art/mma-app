@@ -213,10 +213,11 @@ test("con JavaScript, el clic monta el reproductor aquí, del primer vídeo del 
 // YouTube's RMF: «Any YouTube thumbnail that initiates a playback must be at
 // least 120 pixels wide and 70 pixels tall». ANTES se medía la miniatura del
 // hero (y bajo 340 px, nuestro póster con «Ver en YouTube»). AHORA la miniatura
-// es la del monitor de la cinta, entera (no se recorta), y abre el short en
-// YouTube en otra pestaña, a cualquier ancho.
+// es la del monitor de la cinta, entera (no se recorta). Desde sh-1 (1-dic) su
+// ▶ reproduce el short AHÍ MISMO, y el enlace «Ver en YouTube» de debajo lo
+// abre en YouTube en otra pestaña, a cualquier ancho.
 
-test("la miniatura de los Shorts mide al menos 120x70 de 320 a 1280 px y abre el short en YouTube", async ({
+test("la miniatura de los Shorts mide al menos 120x70 de 320 a 1280 px, y «Ver en YouTube» abre el short allí", async ({
   page,
   context,
 }) => {
@@ -234,7 +235,7 @@ test("la miniatura de los Shorts mide al menos 120x70 de 320 a 1280 px y abre el
     const enlace = monitor(page).getByRole("link", { name: /^Ver en YouTube: / });
     await expect(enlace, `${width} px: no monitor`).toBeVisible();
     await expect(enlace).toHaveAttribute("href", FIRST_SHORT_URL);
-    const box = await enlace.locator("img").boundingBox();
+    const box = await monitor(page).locator("img.shpop__img").boundingBox();
     expect(box, `${width} px: no thumbnail box`).not.toBeNull();
     sizes.push(`${width}:${Math.round(box!.width)}x${Math.round(box!.height)}`);
     expect(box!.width, `${width} px: ${box!.width} wide`).toBeGreaterThanOrEqual(120);
