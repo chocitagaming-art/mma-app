@@ -211,9 +211,11 @@ test("las pestañas del Salón cambian de ala y la URL las recuerda", async ({ p
   await expect(contribuidora).toHaveAttribute("aria-selected", "true");
 
   // 🚫 Aquí NO se prueba el botón atrás, y no es un olvido: `hall-of-fame-tabs`
-  // usa `router.replace`, que SUSTITUYE la entrada del historial. Un `goBack()`
-  // sale del Salón entero. Lo que el código sí garantiza —y es lo que vale para
-  // compartir un enlace— es que la URL reconstruye el ala:
+  // escribe la URL con `history.replaceState` (d-10; antes `router.replace`),
+  // que SUSTITUYE la entrada del historial. Un `goBack()` sale del Salón entero
+  // (volver desde una ficha sí se prueba, en salon.spec.ts). Lo que el código
+  // garantiza aquí —y es lo que vale para compartir un enlace— es que la URL
+  // reconstruye el ala, y desde d-10 la pinta el servidor:
   await page.goto("/salon-de-la-fama?wing=contributor");
   await expect(page.getByRole("tab", { name: "Ala Contribuidora" })).toHaveAttribute(
     "aria-selected",

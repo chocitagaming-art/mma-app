@@ -158,11 +158,12 @@ for (const width of [390, 768, 1024, 1280, 1440]) {
 // and where the cage's light bar falls behind the figure it measured 1.32:1
 // (/salon-de-la-fama at 1440) and 1.96:1 (the streak at 1440).
 // The 4th field, when there is one, is a mark that only exists once the real
-// page is on screen. /salon-de-la-fama paints a provisional header (the Suspense
-// fallback of its page.tsx) and swaps it for the one of HallOfFameTabs 75-480 ms
-// later (measured against production, 1-dic): measured before, the element went
-// away under the test («Element is not attached to the DOM»). The wing tabs are
-// only rendered by HallOfFameTabs.
+// page is on screen. Until d-10 (1-dic) /salon-de-la-fama painted a provisional
+// header (a Suspense fallback) and swapped it for the real one 75-480 ms later:
+// measured before, the element went away under the test («Element is not
+// attached to the DOM»). Now the server paints it once, but the page still
+// streams in behind its own loading.tsx (a skeleton with a .lh band and no
+// tabs), so the wing tabs, only on the real page, stay the mark.
 const MORE_CAGE_FIGURES: Array<[string, string, string, string?]> = [
   ["/salon-de-la-fama", ".lh .lh__t > b", ".lh", '[role="tablist"][aria-label="Alas del Salón de la Fama"]'],
   ["/eventos", ".lh .lh__t > b", ".lh"],
