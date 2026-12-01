@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import EventDetailLoading from "@/app/eventos/[id]/loading";
 import { EventCardRow } from "@/components/evento/card-row";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { EventBout, EventBoutFighter } from "@/lib/types";
 
 // EL ESQUELETO DE CARGA DE LA FICHA DEL EVENTO, con la forma de la página real.
@@ -25,12 +24,12 @@ import type { EventBout, EventBoutFighter } from "@/lib/types";
 type Nodo = { el: ReactElement<{ className?: string; children?: unknown }>; padres: Nodo[] };
 
 /** Todos los elementos del árbol que devuelve el esqueleto, con sus padres.
- *  Un componente propio (una función que no sea Skeleton) se pinta en el
- *  sitio: si no, sus filas no se verían y el test saldría verde sin mirar. */
+ *  Un componente propio (una función) se pinta en el sitio: si no, sus filas
+ *  no se verían y el test saldría verde sin mirar. */
 function elementos(raiz: unknown, padres: Nodo[] = []): Nodo[] {
   if (Array.isArray(raiz)) return raiz.flatMap((hijo) => elementos(hijo, padres));
   if (!isValidElement(raiz)) return [];
-  if (typeof raiz.type === "function" && raiz.type !== Skeleton) {
+  if (typeof raiz.type === "function") {
     return elementos((raiz.type as (props: unknown) => unknown)(raiz.props), padres);
   }
   const nodo: Nodo = { el: raiz as Nodo["el"], padres };
@@ -141,5 +140,24 @@ describe("el esqueleto de /eventos/[id], con la forma de la página real", () =>
     expect(arbol.some((n) => clases(n.el).includes("dh__h") && n.padres.includes(cabeza!))).toBe(true);
     const poster = arbol.find((n) => n.el.props && (n.el.props as Record<string, unknown>)["data-skeleton-poster"]);
     expect(poster?.padres.some((n) => clases(n.el).includes("cara__foot"))).toBe(true);
+  });
+});
+
+// r-15 (1-dic-2026): the grey blocks are the system's .sk, not shadcn's
+// <Skeleton> (rounded, pulsing, bg-muted): the old template.
+describe("el esqueleto de /eventos/[id], con los bloques del sistema", () => {
+  const html = renderToStaticMarkup(createElement(EventDetailLoading));
+
+  it("no lleva piezas de la plantilla vieja", () => {
+    expect(html).not.toMatch(
+      /border-l-|corner-(red|blue)|rounded-(sm|md|lg|xl|2xl|3xl)|data-slot="(skeleton|card)"|animate-pulse|bg-muted/,
+    );
+    expect(html.match(/class="sk[ "]/g)?.length ?? 0).toBeGreaterThan(30);
+  });
+
+  it("está ocupado y lo dice a un lector de pantalla", () => {
+    expect(html).toMatch(/^<div class="evd carga" aria-busy="true">/);
+    expect(html).toContain('role="status"');
+    expect(html).toContain("Cargando el evento…");
   });
 });

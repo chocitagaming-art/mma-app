@@ -1,5 +1,3 @@
-import { Skeleton } from "@/components/ui/skeleton";
-
 import "./evento.css";
 
 // Loading UI for /eventos/[id] in the Retransmisión design (s22, tanda 4,
@@ -21,12 +19,12 @@ function Corner({ side }: { side: "r" | "b" }) {
   return (
     <span className={`fr__f fr__f--${side}`}>
       <span className="fr__av">
-        <Skeleton className="size-full rounded-none" />
+        <span className="sk size-full" />
       </span>
       <span className="fr__n">
-        <Skeleton className="h-[1.1em] w-32 max-w-full rounded-none" />
+        <span className="sk h-[1.1em] w-32 max-w-full" />
         <small>
-          <Skeleton className="h-3 w-20 rounded-none" />
+          <span className="sk h-3 w-20" />
         </small>
       </span>
     </span>
@@ -38,14 +36,14 @@ function RowSkeleton() {
     <li>
       <div className="fr" data-skeleton-row>
         <span className="fr__div">
-          <Skeleton className="h-3 w-16 rounded-none" />
+          <span className="sk h-3 w-16" />
         </span>
         <Corner side="r" />
         <span className="fr__vs">vs</span>
         <Corner side="b" />
         <span className="fr__info">
           <span className="fr__p">
-            <Skeleton className="h-8 w-36 rounded-none" />
+            <span className="sk h-8 w-36" />
           </span>
           <span className="tog" aria-hidden="true" />
         </span>
@@ -58,12 +56,12 @@ function FaceOffCorner({ side }: { side: "r" | "b" }) {
   return (
     <div className={side === "r" ? "cara__c cara__c--r" : "cara__c cara__c--b"}>
       <div className="cara__ph">
-        <Skeleton className="size-full rounded-none opacity-40" />
+        <span className="sk size-full opacity-40" />
       </div>
       <div className={side === "r" ? "l3 l3--r" : "l3 l3--b"}>
-        <Skeleton className="h-5 w-28 rounded-none" />
-        <Skeleton className="h-12 w-44 max-w-full rounded-none" />
-        <Skeleton className="h-4 w-32 max-w-full rounded-none" />
+        <span className="sk h-5 w-28" />
+        <span className="sk h-12 w-44 max-w-full" />
+        <span className="sk h-4 w-32 max-w-full" />
       </div>
     </div>
   );
@@ -76,32 +74,35 @@ const TAPE_CELLS = 8;
 
 export default function EventDetailLoading() {
   return (
-    <div className="evd" aria-busy="true">
+    <div className="evd carga" aria-busy="true">
+      <p className="sr" role="status">
+        Cargando el evento…
+      </p>
       <section className="cara air" data-skeleton-face-off>
         <div className="wrap cara__head">
           <div className="dh">
             {/* The back link: 44 px tall. */}
             <div className="back">
-              <Skeleton className="h-4 w-24 rounded-none" />
+              <span className="sk h-4 w-24" />
             </div>
             {/* The series' rótulo («UFC Fight Night»): «Próxima velada» is the panel's. */}
             <div className="rotulo">
-              <Skeleton className="h-9 w-56 max-w-full rounded-none" />
+              <span className="sk h-9 w-56 max-w-full" />
               {/* The meta line: series · date · venue · bouts (two lines on a phone). */}
               <p className="rotulo__m">
-                <Skeleton className="h-3 w-[30rem] max-w-full rounded-none" />
-                <Skeleton className="mt-1 h-3 w-40 rounded-none sm:hidden" />
+                <span className="sk h-3 w-[30rem] max-w-full" />
+                <span className="sk mt-1 h-3 w-40 sm:hidden" />
               </p>
             </div>
             <p className="dh__h">
-              <Skeleton className="h-[0.85em] w-[14ch] max-w-full rounded-none" />
+              <span className="sk h-[0.85em] w-[14ch] max-w-full" />
             </p>
             {/* The headline from the main event, and its lede. */}
             <div className="titular titular--b ev-titular">
-              <Skeleton className="h-[0.95em] w-[24ch] max-w-full rounded-none" />
-              <Skeleton className="h-[0.95em] w-[16ch] max-w-full rounded-none" />
+              <span className="sk h-[0.95em] w-[24ch] max-w-full" />
+              <span className="sk h-[0.95em] w-[16ch] max-w-full" />
               <small>
-                <Skeleton className="h-6 w-[40ch] max-w-full rounded-none" />
+                <span className="sk h-6 w-[40ch] max-w-full" />
               </small>
             </div>
           </div>
@@ -112,9 +113,9 @@ export default function EventDetailLoading() {
             <span className="vs block" aria-hidden="true" />
             <div className="panel">
               {/* «Próxima velada», the countdown (taller on a phone) and the bar. */}
-              <Skeleton className="h-10 w-48 max-w-full rounded-none" />
-              <Skeleton className="mt-3 h-36 w-full rounded-none md:h-24" />
-              <Skeleton className="mt-3 h-14 w-full rounded-none" />
+              <span className="sk h-10 w-48 max-w-full" />
+              <span className="sk mt-3 h-36 w-full md:h-24" />
+              <span className="sk mt-3 h-14 w-full" />
             </div>
           </div>
           <FaceOffCorner side="b" />
@@ -132,18 +133,18 @@ export default function EventDetailLoading() {
             </div>
             <div className="ev-act">
               <figure className="ev-poster" data-skeleton-poster>
-                <Skeleton className="aspect-[16/9] w-full rounded-none" />
+                <span className="sk aspect-[16/9] w-full" />
                 <figcaption>&nbsp;</figcaption>
               </figure>
               <div>
                 <div className="ev-when">
-                  <Skeleton className="h-4 w-64 max-w-full rounded-none" />
+                  <span className="sk h-4 w-64 max-w-full" />
                 </div>
                 {/* Predecir, Seguir la velada, Dónde verlo (no «Entradas» since r-7). */}
                 <div className="ev-act__btns">
-                  <Skeleton className="h-12 w-44 rounded-none" />
-                  <Skeleton className="h-12 w-40 rounded-none" />
-                  <Skeleton className="h-12 w-36 rounded-none" />
+                  <span className="sk h-12 w-44" />
+                  <span className="sk h-12 w-40" />
+                  <span className="sk h-12 w-36" />
                 </div>
               </div>
             </div>
@@ -155,16 +156,16 @@ export default function EventDetailLoading() {
           {/* The headline over the card: three lines on a phone, two from 1024. */}
           <div className="card-top">
             <div className="titular titular--b">
-              <Skeleton className="h-[0.95em] w-[28ch] max-w-full rounded-none" />
-              <Skeleton className="h-[0.95em] w-[22ch] max-w-full rounded-none" />
-              <Skeleton className="h-[0.95em] w-[12ch] max-w-full rounded-none lg:hidden" />
+              <span className="sk h-[0.95em] w-[28ch] max-w-full" />
+              <span className="sk h-[0.95em] w-[22ch] max-w-full" />
+              <span className="sk h-[0.95em] w-[12ch] max-w-full lg:hidden" />
               <small>
-                <Skeleton className="h-12 w-[44ch] max-w-full rounded-none" />
+                <span className="sk h-12 w-[44ch] max-w-full" />
               </small>
             </div>
           </div>
           <div className="grp">
-            <Skeleton className="h-6 w-48 rounded-none" />
+            <span className="sk h-6 w-48" />
           </div>
           <ol className="board board--next">
             {Array.from({ length: 6 }).map((_, i) => (

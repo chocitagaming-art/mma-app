@@ -10,13 +10,13 @@ import { esperarHidratacion } from "./helpers";
 //
 // The skeleton is caught for real: a client navigation from a calm page to
 // the route, holding the route's RSC answer (not its prefetch, which brings
-// loading.tsx) until the skeleton has been measured. Two routes, one per kind
-// of block: /fighters wears the system's own `.sk`, /eventos shadcn's
-// <Skeleton> (`data-slot="skeleton"`).
+// loading.tsx) until the skeleton has been measured. Two routes, /fighters
+// and /eventos: both wear the system's own `.sk` since r-15 (1-dic-2026;
+// /eventos used shadcn's <Skeleton>, `data-slot="skeleton"`, the old template).
 
 const RUTAS = [
   { ruta: "/fighters", bloque: '[aria-busy="true"] .sk', nombre: "luchadores (.sk)" },
-  { ruta: "/eventos", bloque: '[data-slot="skeleton"]', nombre: "eventos (<Skeleton>)" },
+  { ruta: "/eventos", bloque: '[aria-busy="true"] .sk', nombre: "eventos (.sk)" },
 ] as const;
 
 type NextWindow = { next: { router: { prefetch(href: string): void; push(href: string): void } } };

@@ -1,53 +1,103 @@
-import { Skeleton } from "@/components/ui/skeleton";
-import { Card, CardContent } from "@/components/ui/card";
+import { DetailHeader } from "@/components/broadcast/detail-header";
+import { Rotulo } from "@/components/broadcast/rotulo";
+import { VsGlove } from "@/components/vs-glove";
 
-// Loading UI for /enfrentamiento. Mirrors the matchup builder card (heading +
-// the two corner comboboxes around the VS badge) and the empty-state placeholder
-// shown before both corners are picked.
+import "./enfrentamiento.css";
+
+// Loading UI for /enfrentamiento (r-15, final/carga.html «enfrentamiento»): the
+// page's own picker (.pick: the detail header with the page's one h1, then the
+// two corners with their real labels and empty boxes around the glove) and the
+// empty state under it (.enf-void, two .slot), the way MatchupClient draws the
+// page before both corners are set. Same classes as the page, so nothing jumps
+// when it swaps in. Nothing here can be pressed or typed into: the boxes are
+// grey blocks (.sk), the button is a block, the slots are <div>s.
+
+function SearchIcon() {
+  return (
+    <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m20 20-4.2-4.2" />
+    </svg>
+  );
+}
+
+const CORNERS = [
+  { side: "red", label: "Esquina roja", plate: "plate plate--tally", slot: "slot" },
+  { side: "blue", label: "Esquina azul", plate: "plate plate--blue", slot: "slot slot--b" },
+] as const;
+
+function PickCorner({ corner }: { corner: (typeof CORNERS)[number] }) {
+  return (
+    <div className="pick__c">
+      <span className={corner.plate}>{corner.label}</span>
+      <div className="search">
+        <div className="search__box">
+          <SearchIcon />
+          <span className="sk sk--l w-[45%]" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function EnfrentamientoLoading() {
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-      <div className="space-y-10">
-        {/* Builder card */}
-        <Card className="overflow-visible border-border bg-card">
-          <CardContent className="space-y-8 p-6 sm:p-8">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-32" />
-                <Skeleton className="h-9 w-80 max-w-full" />
-                <Skeleton className="h-4 w-full max-w-xl" />
-              </div>
-              <Skeleton className="h-14 w-64 rounded-2xl" />
+    <div className="enf carga" aria-busy="true">
+      <p className="sr" role="status">
+        Cargando el enfrentamiento…
+      </p>
+      <section className="pick air" aria-labelledby="h1">
+        {/* The same header MatchupClient draws: its h1 is already the page's. */}
+        <DetailHeader
+          kicker="Enfrentamiento"
+          meta={
+            <>
+              <b>Cualquier pareja</b> · el cara a cara sale al instante
+            </>
+          }
+          title="Arma tu enfrentamiento UFC"
+          sub="Fija las esquinas roja y azul: récords, físico, golpeo y grappling lado a lado. Después, la predicción del modelo con su porqué."
+        />
+        <div className="wrap" aria-hidden="true">
+          <div className="pick__in">
+            <PickCorner corner={CORNERS[0]} />
+            <div className="pick__vs">
+              <VsGlove size={46} />
             </div>
-            <div className="grid gap-4 lg:grid-cols-[1fr_auto_1fr] lg:items-end">
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-12 w-full rounded-md" />
+            <PickCorner corner={CORNERS[1]} />
+          </div>
+        </div>
+      </section>
+      <section className="band air enf-void" aria-hidden="true">
+        <div className="wrap">
+          <Rotulo
+            title="Construye tu enfrentamiento"
+            meta={
+              <>
+                <b>Dos esquinas</b> · cualquier pareja, de cualquier época
+              </>
+            }
+          />
+          <div className="void__grid">
+            {CORNERS.map((corner) => (
+              <div key={corner.side} className={corner.slot}>
+                <span className="slot__q">?</span>
+                <span className={corner.plate}>{corner.label}</span>
+                <b>Elige luchador</b>
+                <span>Escribe un nombre arriba o toca aquí</span>
               </div>
-              <div className="flex justify-center pb-2">
-                <Skeleton className="size-12" />
-              </div>
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-12 w-full rounded-md" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Empty-state placeholder */}
-        <Card className="border-dashed border-border bg-card">
-          <CardContent className="flex flex-col items-center gap-5 px-6 py-20 text-center">
-            <Skeleton className="size-16 rounded-3xl" />
-            <div className="flex flex-col items-center gap-2">
-              <Skeleton className="h-8 w-72 max-w-full" />
-              <Skeleton className="h-4 w-full max-w-2xl" />
-              <Skeleton className="h-4 w-5/6 max-w-2xl" />
-            </div>
-            <Skeleton className="h-10 w-40 rounded-md" />
-          </CardContent>
-        </Card>
-      </div>
+            ))}
+          </div>
+          <p className="void__p">
+            Elige dos luchadores para ver el cara a cara con récords, físico, golpeo y grappling, además del historial
+            directo y la predicción del modelo.
+          </p>
+          <div className="void__acts">
+            {/* «Ver la plantilla» (.btn, 48 px). */}
+            <span className="sk h-12 w-52" />
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
