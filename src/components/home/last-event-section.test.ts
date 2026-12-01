@@ -3,7 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { EventCardRow } from "@/components/evento/card-row";
-import { LastEventSection } from "@/components/home/last-event-section";
+import { LastEventSection, lastEventWinner } from "@/components/home/last-event-section";
+import { groupBoutsBySegment } from "@/lib/event-sections";
+import type { WinnerBody } from "@/lib/queries/event-form";
 import type { EventBout, EventBoutFighter, LastEventResults } from "@/lib/types";
 
 // «Resultados» de la portada (d-2, final/v2/portada.html §3): rótulo mayor,
@@ -65,26 +67,56 @@ const ESTELAR = combate(101, {
   winnerId: 2,
 });
 
-const EVENTO: LastEventResults = {
-  id: 1201,
-  name: "UFC Fight Night: Prochazka vs. Stirling",
-  eventDate: "2026-11-21",
-  location: "Doha, Catar",
-  bouts: [
-    ESTELAR,
-    // Favourite (red) wins.
-    combate(102, {}),
-    // Upset: the favourite (red) loses.
-    combate(103, { winnerId: 1032 }),
-    // 50 % / 50 %: «igualada», it does not count (as on /eventos/[id]).
-    combate(104, { oddsRed: 1.91, oddsBlue: 1.92 }),
-    // No odds.
-    combate(105, { oddsRed: null, oddsBlue: null }),
-  ],
+const ESTELARES = [
+  ESTELAR,
+  // Favourite (red) wins.
+  combate(102, {}),
+  // Upset: the favourite (red) loses.
+  combate(103, { winnerId: 1032 }),
+  // 50 % / 50 %: «igualada», it does not count (as on /eventos/[id]).
+  combate(104, { oddsRed: 1.91, oddsBlue: 1.92 }),
+  // No odds.
+  combate(105, { oddsRed: null, oddsBlue: null }),
+];
+
+/** `bouts` is the main card cut to 5; `sections` is the WHOLE card (getLastEventResults). */
+function evento(bouts: EventBout[], todas: EventBout[] = bouts): LastEventResults {
+  return {
+    id: 1201,
+    name: "UFC Fight Night: Prochazka vs. Stirling",
+    eventDate: "2026-11-21",
+    location: "Doha, Catar",
+    bouts,
+    sections: groupBoutsBySegment(todas),
+  };
+}
+
+const EVENTO: LastEventResults = evento(ESTELARES);
+
+// UFC Doha (1100) as the v2 mock-up counts it: 5 main-card fights, all won by
+// the favourite, and 7 prelims, 6 with odds (2 favourites win, 4 upsets) and
+// one without: 7/11, «5 de 5» and «2 de 6», 12 fights.
+const DOHA_ESTELAR = [ESTELAR, combate(102, {}), combate(103, {}), combate(104, {}), combate(105, {})];
+const DOHA_PRELIMS = [
+  combate(106, { cardSegment: "prelims" }),
+  combate(107, { cardSegment: "prelims" }),
+  combate(108, { cardSegment: "prelims", winnerId: 1082 }),
+  combate(109, { cardSegment: "prelims", winnerId: 1092 }),
+  combate(110, { cardSegment: "prelims", winnerId: 1102 }),
+  combate(111, { cardSegment: "prelims", winnerId: 1112 }),
+  combate(112, { cardSegment: "prelims", oddsRed: null, oddsBlue: null }),
+];
+const DOHA = evento(DOHA_ESTELAR, [...DOHA_ESTELAR, ...DOHA_PRELIMS]);
+
+const CUERPO: WinnerBody = {
+  fullBodyUrl: "https://ufc.com/x.png",
+  standingBodyUrl: null,
+  standingBodyUrlL: null,
+  standingBodyUrlR: null,
 };
 
-function html(event: LastEventResults = EVENTO): string {
-  return renderToStaticMarkup(createElement(LastEventSection, { event }));
+function html(event: LastEventResults = EVENTO, winnerBody: WinnerBody | null = null): string {
+  return renderToStaticMarkup(createElement(LastEventSection, { event, winnerBody }));
 }
 
 const textOf = (markup: string) => markup.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
@@ -99,14 +131,19 @@ describe("«Resultados» de la portada", () => {
     expect(meta).toContain("<b>UFC Fight Night: Prochazka vs. Stirling</b>");
     expect(textOf(meta)).toContain("21 nov 2026");
     expect(textOf(meta)).toContain("Doha, Catar");
-    // getLastEventResults cuts the main card to 5 (events.ts): the home cannot
-    // know the real total, so it does not state one.
-    expect(textOf(meta)).toContain("Cartelera estelar");
-    expect(textOf(meta)).not.toMatch(/\d+ peleas?/);
+    // The whole card (sections), not the 5 rows shown: «· 5 peleas» here.
+    expect(textOf(meta)).toMatch(/· 5 peleas$/);
+  });
+
+  it("el meta cuenta toda la velada, como la maqueta: «· 12 peleas» (y «1 pelea»)", () => {
+    const meta = /<p class="rotulo__m">(.*?)<\/p>/.exec(html(DOHA))?.[1] ?? "";
+    expect(textOf(meta)).toBe("UFC Fight Night: Prochazka vs. Stirling · 21 nov 2026 · Doha, Catar · 12 peleas");
+    const una = /<p class="rotulo__m">(.*?)<\/p>/.exec(html(evento([ESTELAR])))?.[1] ?? "";
+    expect(textOf(una)).toMatch(/· 1 pelea$/);
   });
 
   it("un evento histórico sin segmentos no se llama «Cartelera estelar» en ningún sitio", () => {
-    const out = html({ ...EVENTO, bouts: EVENTO.bouts.map((b) => ({ ...b, cardSegment: null })) });
+    const out = html(evento(ESTELARES.map((b) => ({ ...b, cardSegment: null }))));
     expect(out).not.toContain("estelar");
     expect(out).toContain('<ol class="board" aria-label="Cartelera">');
   });
@@ -127,8 +164,86 @@ describe("«Resultados» de la portada", () => {
     expect(caja.match(/<li>/g)).toHaveLength(5);
   });
 
+  it("la caja cuenta TODA la velada como /eventos/[id]: 7/11, «5 de 5» y «2 de 6»", () => {
+    const out = html(DOHA);
+    const caja = /<aside class="acierto"[\s\S]*?<\/aside>/.exec(out)?.[0] ?? "";
+    expect(caja).toMatch(/<p class="acierto__n">7<span class="acierto__de">\/11<\/span><\/p>/);
+    expect(textOf(caja)).toContain("Una sin cuota.");
+    // One cell per fight of the card, prelims included.
+    expect(caja.match(/<li>/g)).toHaveLength(12);
+    const split = /<dl class="acierto__split">([\s\S]*?)<\/dl>/.exec(caja)?.[1] ?? "";
+    expect(textOf(split)).toBe("Cartelera estelar5 de 5Preliminares2 de 6");
+    // The board still shows only the main card's 5.
+    const board = /<ol class="board" aria-label="Cartelera estelar">([\s\S]*?)<\/ol>/.exec(out)?.[1] ?? "";
+    expect(board.match(/<li data-card-row=/g)).toHaveLength(5);
+  });
+
+  it("tres secciones (UFC 334): el reparto va en filas, acierto__split--rows", () => {
+    const iniciales = [
+      combate(113, { cardSegment: "early_prelims" }),
+      combate(114, { cardSegment: "early_prelims", winnerId: 1142 }),
+    ];
+    const out = html(evento(DOHA_ESTELAR, [...DOHA_ESTELAR, ...DOHA_PRELIMS, ...iniciales]));
+    expect(out).toContain('<dl class="acierto__split acierto__split--rows">');
+    expect(textOf(out)).toContain("Preliminares iniciales1 de 2");
+  });
+
+  it("la nota del modelo sale en la caja de la portada", () => {
+    const caja = /<aside class="acierto"[\s\S]*?<\/aside>/.exec(html(DOHA))?.[0] ?? "";
+    expect(caja).toContain(
+      '<p class="acierto__nota">Cuando guardemos la predicción del modelo antes de cada velada, aquí saldrán sus aciertos.</p>',
+    );
+  });
+
+  it("con el ganador del estelar, su foto de cuerpo entero va entre el titular y la caja", () => {
+    const out = html(DOHA, CUERPO);
+    expect(out).toMatch(/<div class="res-top res-top--win">/);
+    const fig = /<figure class="rh__win"[\s\S]*?<\/figure>/.exec(out)?.[0] ?? "";
+    expect(fig).not.toBe("");
+    expect(fig).toMatch(/<img[^>]*src="https:\/\/ufc\.com\/x\.png"/);
+    // Not the LCP of the home, and hidden on a phone: lazy, so a phone never asks for it.
+    expect(fig).toMatch(/<img[^>]*loading="lazy"/);
+    const cap = /<figcaption[^>]*>([\s\S]*?)<\/figcaption>/.exec(fig)?.[1] ?? "";
+    expect(cap).toContain('<span class="plate plate--tally">Gana</span>');
+    expect(cap).toContain("<b>Carlos Stirling</b>");
+    expect(textOf(cap)).toContain("KO/TKO");
+    // In this order: headline, winner, box.
+    const titular = out.indexOf('class="titular');
+    const figura = out.indexOf('<figure class="rh__win"');
+    const caja = out.indexOf('<aside class="acierto"');
+    expect(titular).toBeGreaterThan(-1);
+    expect(figura).toBeGreaterThan(titular);
+    expect(caja).toBeGreaterThan(figura);
+  });
+
+  it("sin foto de cuerpo guardada, la figura sigue (cae a la cara, como en /eventos/[id])", () => {
+    const out = html(DOHA, null);
+    expect(out).toContain('<figure class="rh__win"');
+    expect(out).toContain("res-top--win");
+  });
+
+  it("sin ganador en el estelar (empate, sin resultado o aún sin escribir) no hay figura", () => {
+    for (const estelar of [
+      { ...ESTELAR, winnerId: null, method: "Draw" },
+      { ...ESTELAR, winnerId: null, method: "Overturned" },
+      { ...ESTELAR, winnerId: null, method: null },
+    ]) {
+      const out = html(evento([estelar, ...ESTELARES.slice(1)]), CUERPO);
+      expect(out).not.toContain("rh__win");
+      expect(out).not.toContain("res-top--win");
+    }
+  });
+
+  it("lastEventWinner: el ganador del estelar (por bout_order), o null", () => {
+    expect(lastEventWinner(EVENTO)?.name).toBe("Carlos Stirling");
+    expect(lastEventWinner(evento([{ ...ESTELAR, winnerId: null, method: "Draw" }]))).toBeNull();
+    // A winner id that matches neither corner (bad data) is not a winner.
+    expect(lastEventWinner(evento([{ ...ESTELAR, winnerId: 999 }]))).toBeNull();
+    expect(lastEventWinner(evento([]))).toBeNull();
+  });
+
   it("sin ningún combate con favorito y ganador no hay recuadro", () => {
-    const out = html({ ...EVENTO, bouts: [combate(104, { oddsRed: 1.91, oddsBlue: 1.92 })] });
+    const out = html(evento([combate(104, { oddsRed: 1.91, oddsBlue: 1.92 })]));
     expect(out).not.toContain('class="acierto"');
   });
 

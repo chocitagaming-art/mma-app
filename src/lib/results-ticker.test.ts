@@ -46,6 +46,8 @@ const EVENT: LastEventResults = {
     bout({ red: corner(14, "A B"), blue: corner(15, "C D"), winnerId: null, method: null }),
     bout({ red: corner(16, "E F"), blue: corner(17, "G H"), winnerId: null, method: "Draw" }),
   ],
+  // The whole card (portada-res): the ticker never reads it.
+  sections: [],
 };
 
 describe("buildResultsTicker", () => {

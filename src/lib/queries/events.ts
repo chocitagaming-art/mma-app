@@ -2,6 +2,7 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 
 import { sql } from "@/lib/db";
+import { groupBoutsBySegment } from "@/lib/event-sections";
 import { enListaDeEventosSql, eventoPrincipalSql, type EventTier } from "@/lib/event-tier";
 import { containsPattern, startsWithPattern } from "@/lib/sql-like";
 import type {
@@ -999,6 +1000,9 @@ async function getLastEventResultsUncached(): Promise<LastEventResults | null> {
     eventDate: event.event_date,
     location: event.location,
     bouts: mainCard.slice(0, 5),
+    // portada-res: the whole card from the same rows (cancelled bouts are
+    // already out), so the home's box counts what /eventos/[id] counts.
+    sections: groupBoutsBySegment(bouts),
   };
 }
 

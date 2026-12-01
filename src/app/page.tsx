@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { FavoritesStrip } from "@/components/home/favorites-strip";
 import { HomeLiveSlot } from "@/components/home/home-live-slot";
 import { HomeNewsSection } from "@/components/home/home-news-section";
-import { LastEventSection } from "@/components/home/last-event-section";
+import { LastEventSection, lastEventWinner } from "@/components/home/last-event-section";
 import { P4PSection } from "@/components/home/p4p-section";
 import { LiveBanner } from "@/components/live/live-banner";
 import { JaulaBand } from "@/components/broadcast/jaula-band";
@@ -12,6 +12,7 @@ import { HomeHero } from "@/components/home/home-hero";
 import { ResultsTicker } from "@/components/broadcast/results-ticker";
 import { TickerShorts } from "@/components/broadcast/ticker-shorts";
 import { coMainOf } from "@/lib/home-hero";
+import { getFighterBody } from "@/lib/queries/event-form";
 import { getEventDetail, getLastEventResults, getNextEventHero } from "@/lib/queries/events";
 import { getFightDetail } from "@/lib/queries/fights";
 import { buildResultsTicker } from "@/lib/results-ticker";
@@ -19,6 +20,10 @@ import { getFeaturedFighters, getHomeStats } from "@/lib/queries/fighters";
 import { formatCount } from "@/lib/format";
 import { getRecentNews } from "@/lib/queries/news";
 import { getUfcShorts, type UfcShortsList } from "@/lib/ufc-shorts";
+
+// «Resultados»: the main event winner's full-body photo between the headline
+// and the box (portada-res). Its own file, not retransmision.css (the T6b's).
+import "./portada-resultados.css";
 
 // Home data (stats, destacados, noticias) cambia como mucho a diario, no en vivo.
 // ISR: servir estático y revalidar cada 30 minutos en vez de consultar la BD en
@@ -69,10 +74,14 @@ export default async function HomePage() {
 
   // The hero's face-off: the main event's detail (odds, tape; cached 60 s,
   // getFightDetail) and the card for its co-main (getEventDetail, 60 s too).
+  // And the body photos of the last event's main event winner (getFighterBody,
+  // cached 1 h; null on a draw or a no contest), for «Resultados».
   const mainFightId = nextEvent?.mainEvent?.fightId ?? null;
-  const [mainFight, nextCard] = await Promise.all([
+  const lastWinner = lastEvent ? lastEventWinner(lastEvent) : null;
+  const [mainFight, nextCard, lastWinnerBody] = await Promise.all([
     mainFightId != null ? getFightDetail(mainFightId) : Promise.resolve(null),
     nextEvent && mainFightId != null ? getEventDetail(nextEvent.id) : Promise.resolve(null),
+    lastWinner?.id != null ? getFighterBody(lastWinner.id) : Promise.resolve(null),
   ]);
   const coMain = nextCard && mainFightId != null ? coMainOf(nextCard.bouts, mainFightId) : null;
   // Without a recent event with results the ticker still carries «▶ Shorts»
@@ -134,7 +143,9 @@ export default async function HomePage() {
       </Suspense>
 
       <div data-home-section="resultados">
-        {lastEvent && lastEvent.bouts.length > 0 ? <LastEventSection event={lastEvent} /> : null}
+        {lastEvent && lastEvent.bouts.length > 0 ? (
+          <LastEventSection event={lastEvent} winnerBody={lastWinnerBody} />
+        ) : null}
       </div>
 
       {/* La base de datos (final/v2/portada.html §4; decision 6 of 27-nov):
