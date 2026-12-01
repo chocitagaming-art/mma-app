@@ -264,6 +264,47 @@ describe("buildFightTimeline", () => {
     expect(timeline!.red.points.map((p) => p.kdDelta)).toEqual([1, 0, 0]);
   });
 
+  // B6 (t6b, «La película» de /en-vivo): the submission attempts get their own
+  // delta, so the film can drop a padlock on the sample that brings one.
+  it("sub en muestra: subDelta=1 en ese punto y subTotal acumulado", () => {
+    const s = [
+      sample({ period: 1, displayClock: "4:00", stats: { "201": { ssl: 3, sub: 0 } } }),
+      sample({ period: 1, displayClock: "3:00", stats: { "201": { ssl: 6, sub: 1 } } }),
+      // A transient ESPN correction (1 -> 0 -> 1) neither subtracts nor re-adds.
+      sample({ period: 1, displayClock: "2:00", stats: { "201": { ssl: 9, sub: 0 } } }),
+      sample({ period: 1, displayClock: "1:00", stats: { "201": { ssl: 12, sub: 1 } } }),
+      sample({ period: 2, displayClock: "4:00", stats: { "201": { ssl: 14, sub: 3 } } }),
+    ];
+    const timeline = buildFightTimeline(s, 201, null);
+    expect(timeline!.red.points.map((p) => p.subDelta)).toEqual([0, 1, 0, 0, 2]);
+    expect(timeline!.red.points.map((p) => p.subTotal)).toEqual([0, 1, 1, 1, 3]);
+  });
+
+  // B6 fix (review P2): the film compares a mark with the other corner AT THE
+  // SAME SAMPLE, not at the same second (every break sample sits on period·300).
+  it("sampleIndex: cada punto sabe de qué muestra salió (las redundantes no hacen punto)", () => {
+    const s = [
+      sample({ period: 1, displayClock: "4:00", stats: { "201": { ssl: 3 } } }),
+      // Redundant: same second, same value, no deltas -> no point.
+      sample({ period: 1, displayClock: "4:00", stats: { "201": { ssl: 3 } } }),
+      sample({ period: 1, displayClock: "3:00", stats: { "201": { ssl: 6 } } }),
+      sample({ period: 1, displayClock: "2:00", stats: { "201": { ssl: 9 } } }),
+    ];
+    const timeline = buildFightTimeline(s, 201, null);
+    expect(timeline!.red.points.map((p) => p.sampleIndex)).toEqual([0, 2, 3]);
+  });
+
+  it("un intento de sumisión en una muestra repetida no se pierde en la deduplicación", () => {
+    const s = [
+      sample({ period: 1, displayClock: "2:00", stats: { "201": { ssl: 9, sub: 0 } } }),
+      // Same second, same strikes: without the sub it would be dropped.
+      sample({ period: 1, displayClock: "2:00", stats: { "201": { ssl: 9, sub: 1 } } }),
+      sample({ period: 1, displayClock: "1:00", stats: { "201": { ssl: 10, sub: 1 } } }),
+    ];
+    const timeline = buildFightTimeline(s, 201, null);
+    expect(timeline!.red.points.map((p) => p.subDelta)).toEqual([0, 1, 0]);
+  });
+
   it("tdTotal se queda con el ÚLTIMO tdl, no con el máximo del directo", () => {
     // Patrón REAL de la 14022 (esquina roja 6455): un derribo en R1, ESPN
     // acredita un segundo en R3 y lo RETIRA al sellar la ficha. El acta de

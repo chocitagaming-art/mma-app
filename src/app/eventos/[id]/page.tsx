@@ -638,6 +638,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           pesaje (migración 029) viaja con la sección, encima de la tabla. */}
       <EventWeighInsSection
         weighIns={weighIns}
+        bouts={event.bouts}
         videoId={event.weighinVideoId}
         videoTitle={event.weighinVideoTitle}
         eventName={event.name}

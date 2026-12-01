@@ -160,6 +160,86 @@ test(`${EVENTO} en móvil y tablet: careo y pesaje a todo el ancho, como antes`,
   }
 });
 
+// ── 13.12 (tanda 6b, B4, amendment 4): the weigh-ins with the new design ──────
+// The old look was a rounded box around the table (`rounded-lg border bg-card`),
+// a grey header row (`tr.bg-muted/40`) and the video in the rounded frame of
+// YouTubeFacade. The new one: a .wi table, one row per bout, and the video in
+// the monitor look. Counted INSIDE the weigh-in section only (the face-off and
+// the press conference keep their frame on purpose). The section is the h2's
+// closest <section>, as in medir(): `section:has(h2…)` would also match an
+// ancestor section. The table and the ▶ must be there first, so an empty
+// section cannot give a green by construction.
+// PENDIENTE de enseñar en rojo en la integración (amendment 4): run in series on
+// a worktree at d1e18cd (`-g "13.12"`), where the old component should give 2
+// `.rounded-lg` (the table's box and the ▶) and 1 `tr.bg-muted/40`; paste the
+// red and the green output and only then rewrite this line. Not run yet.
+// /en-vivo (META 5) is checked by B12/B13 with the fixed-mode cookie.
+test(`${EVENTO}: el pesaje sin la caja redondeada ni la cabecera gris de antes [13.12]`, async ({ page }) => {
+  await abrir(page);
+  const pesaje = page
+    .getByRole("heading", { level: 2, name: "Pesaje oficial", exact: true })
+    .locator("xpath=ancestor::section[1]");
+  await expect(pesaje).toHaveCount(1);
+  await expect(pesaje.locator("table tbody tr").first()).toBeVisible();
+  await expect(pesaje.locator('button[aria-label^="Reproducir"]')).toBeVisible();
+  await expect(pesaje.locator(".rounded-lg"), "el pesaje sigue con una caja redondeada").toHaveCount(0);
+  await expect(pesaje.locator("tr.bg-muted\\/40"), "el pesaje sigue con la cabecera gris").toHaveCount(0);
+  // One row per bout: a red side and a blue side, never the old one row per fighter.
+  await expect(pesaje.locator("table.wi tbody tr").first().locator("td")).toHaveCount(3);
+});
+
+// ── 13.12: on the phone, the division and the plate stay inside their cell ──
+// Measured by the review at 360 px (Saira): «SEMIPESADO» (the 1100's main
+// event) ran 152-241 px in a 148-212 cell, and «No dio el peso» was 133 px in a
+// 124 px cell. /eventos/1098 may have neither, so the test lights a COPY of its
+// first row the hard way: «Semipesado» in the middle and the plate on both
+// sides. Without the copy, a green could mean «nothing long to measure».
+// PENDIENTE de ejecutar en la integración (en serie): red before the phone
+// rules of pesaje.css (font-stretch 75 % on .wi__k, the plate unstretched).
+test(`${EVENTO} en el móvil: la división y la placa del pesaje no se salen de su celda [13.12]`, async ({ page }) => {
+  await abrir(page);
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const fuera = await page.evaluate(() => {
+      const h2 = [...document.querySelectorAll("h2")].find((h) => h.textContent?.trim() === "Pesaje oficial");
+      const body = h2?.closest("section")?.querySelector("table.wi tbody");
+      const first = body?.querySelector("tr");
+      if (!body || !first) return ["no hay filas en el pesaje"];
+      body.querySelector("tr[data-e2e-largo]")?.remove();
+      const row = first.cloneNode(true) as HTMLTableRowElement;
+      row.setAttribute("data-e2e-largo", "");
+      row.classList.add("miss");
+      const k = row.querySelector("td.wi__k");
+      if (!k) return ["la fila no tiene la celda de la división"];
+      k.replaceChildren(document.createTextNode("Semipesado"), Object.assign(document.createElement("b"), { textContent: "205 lb" }));
+      for (const miss of row.querySelectorAll(".wi__miss")) {
+        if (!miss.querySelector(".plate")) {
+          miss.append(Object.assign(document.createElement("span"), { className: "plate", textContent: "No dio el peso" }));
+        }
+      }
+      body.append(row);
+      const out: string[] = [];
+      const inside = (what: string, inner: DOMRect, cell: DOMRect) => {
+        if (inner.left < cell.left - 1 || inner.right > cell.right + 1) {
+          out.push(`${what}: ${inner.left.toFixed(0)}-${inner.right.toFixed(0)} en una celda de ${cell.left.toFixed(0)}-${cell.right.toFixed(0)}`);
+        }
+      };
+      const range = document.createRange();
+      range.selectNodeContents(k);
+      inside("«Semipesado»", range.getBoundingClientRect(), k.getBoundingClientRect());
+      const plates = row.querySelectorAll(".plate");
+      if (plates.length !== 2) out.push(`se esperaban 2 placas y hay ${plates.length}`);
+      for (const plate of plates) {
+        const cell = plate.closest("td");
+        if (cell) inside("la placa «No dio el peso»", plate.getBoundingClientRect(), cell.getBoundingClientRect());
+      }
+      return out;
+    });
+    expect.soft(fuera, `a ${width} px`).toEqual([]);
+    await expectNoHorizontalOverflow(page, `${EVENTO} a ${width}`);
+  }
+});
+
 type Lineas = { revisadas: number; ocultas: number; ganas: number; partidas: string[]; fuera: string[] };
 
 // Solo hace falta la cartelera (no el careo ni el pesaje de los otros tests).
