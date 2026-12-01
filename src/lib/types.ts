@@ -607,6 +607,10 @@ export type LastEventResults = {
   // «· N peleas» of its meta count from here; `bouts` stays the main card's 5
   // (the board, the results ticker and the fighter page read it).
   sections: BoutSection[];
+  // A6 review: the model's forecast for this event is frozen (fight_forecasts,
+  // p-1). Then the home's box drops its «cuando guardemos la predicción del
+  // modelo…» note: it would promise something already done.
+  modelForecastKept: boolean;
 };
 
 // Resultado de la ÚLTIMA pelea completada de un luchador (fila "Última pelea"

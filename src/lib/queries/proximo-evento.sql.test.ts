@@ -99,6 +99,8 @@ function responder(query: string): Record<string, unknown>[] {
   // pintan nada aquí: lo que se juzga es QUÉ evento se elige, no qué se enseña
   // de él. Vacías, y el mapeo las deja en `mainEvent: null` / `bouts: []`.
   if (query.includes("FROM fights fi")) return [];
+  // Whether the model's forecast is kept (fight_forecasts): not judged here.
+  if (query.includes("fight_forecasts")) return [];
   if (!query.includes("FROM events e")) {
     throw new Error(`Consulta inesperada al elegir el próximo evento:\n${query}`);
   }
@@ -232,5 +234,54 @@ describe("getLastEventResults: `sections` is the whole card, `bouts` still the m
     const deLaCartelera = sqlMock.mock.calls.map(([q]) => q).filter((q) => q.includes("FROM fights fi"));
     expect(deLaCartelera).toHaveLength(1);
     expect(deLaCartelera[0]).toContain("fi.status IS DISTINCT FROM 'cancelled'");
+  });
+});
+
+// A6 review (1-dic-2026): the home's box note («Cuando guardemos la predicción
+// del modelo…») is only true while no model forecast is kept for that event.
+// p-1 (migration 035, fight_forecasts) freezes the 1105 on Friday 4-dec, so on
+// Saturday night the last event HAS one. getLastEventResults says so; until the
+// table exists the query fails and the answer is «not kept» (the note stays).
+describe("getLastEventResults: modelForecastKept reads fight_forecasts, and survives the table not existing yet", () => {
+  function responderCon(forecasts: () => Record<string, unknown>[]) {
+    sqlMock.mockReset();
+    sqlMock.mockImplementation((query: string) => {
+      if (query.includes("fight_forecasts")) {
+        try {
+          return Promise.resolve(forecasts() as never);
+        } catch (error) {
+          return Promise.reject(error);
+        }
+      }
+      if (query.includes("FROM fights fi")) return Promise.resolve([] as never);
+      return Promise.resolve([FIGHT_NIGHT] as never);
+    });
+  }
+
+  const consultaDePronosticos = () =>
+    sqlMock.mock.calls.find(([q]) => q.includes("fight_forecasts"));
+
+  it("with a model row for the event → true, asked for THAT event and the model source", async () => {
+    responderCon(() => [{ kept: true }]);
+    const ultimo = await getLastEventResults();
+    expect(ultimo?.modelForecastKept).toBe(true);
+    const [query, values] = consultaDePronosticos() ?? [];
+    expect(query).toContain("source = 'model'");
+    expect(query).toContain("event_id = $1");
+    expect(values).toEqual([1065]);
+  });
+
+  it("without rows → false", async () => {
+    responderCon(() => [{ kept: false }]);
+    expect((await getLastEventResults())?.modelForecastKept).toBe(false);
+  });
+
+  it("🪤 table not created yet (migration 035 unapplied) → false, and the section still loads", async () => {
+    responderCon(() => {
+      throw new Error('relation "fight_forecasts" does not exist');
+    });
+    const ultimo = await getLastEventResults();
+    expect(ultimo?.id).toBe(1065);
+    expect(ultimo?.modelForecastKept).toBe(false);
   });
 });

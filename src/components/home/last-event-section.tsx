@@ -12,7 +12,7 @@ import { formatDate, formatMethod } from "@/lib/format";
 import type { WinnerBody } from "@/lib/queries/event-form";
 import type { EventBoutFighter, LastEventResults } from "@/lib/types";
 
-/** The box's closing line (final/v2/portada.html §3): true until the model's forecasts are kept (p-1). */
+/** The box's closing line (final/v2/portada.html §3): only while the model's forecast for that event is not kept (p-1, `modelForecastKept`). */
 const MODEL_NOTE = "Cuando guardemos la predicción del modelo antes de cada velada, aquí saldrán sus aciertos.";
 
 /**
@@ -112,7 +112,7 @@ export function LastEventSection({
                 </figcaption>
               </figure>
             ) : null}
-            {tally ? <FavoriteTallyBox tally={tally} sections={event.sections} note={MODEL_NOTE} /> : null}
+            {tally ? <FavoriteTallyBox tally={tally} sections={event.sections} note={event.modelForecastKept ? undefined : MODEL_NOTE} /> : null}
           </div>
         ) : null}
 

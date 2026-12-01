@@ -48,6 +48,7 @@ const EVENT: LastEventResults = {
   ],
   // The whole card (portada-res): the ticker never reads it.
   sections: [],
+  modelForecastKept: false,
 };
 
 describe("buildResultsTicker", () => {

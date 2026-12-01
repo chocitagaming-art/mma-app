@@ -88,6 +88,7 @@ function evento(bouts: EventBout[], todas: EventBout[] = bouts): LastEventResult
     location: "Doha, Catar",
     bouts,
     sections: groupBoutsBySegment(todas),
+    modelForecastKept: false,
   };
 }
 
@@ -193,6 +194,17 @@ describe("«Resultados» de la portada", () => {
     expect(caja).toContain(
       '<p class="acierto__nota">Cuando guardemos la predicción del modelo antes de cada velada, aquí saldrán sus aciertos.</p>',
     );
+  });
+
+  it("con la predicción del modelo ya guardada para ese evento, la caja NO lleva la nota", () => {
+    // p-1 freezes the 1105 on Friday 4-dec: on Saturday night it becomes the
+    // home's last event with its forecast kept, and «cuando guardemos…» would
+    // promise something that already happened. The box stays, the note goes.
+    const out = html({ ...DOHA, modelForecastKept: true });
+    const caja = /<aside class="acierto"[\s\S]*?<\/aside>/.exec(out)?.[0] ?? "";
+    expect(caja).not.toBe("");
+    expect(caja).not.toContain("acierto__nota");
+    expect(out).not.toContain("Cuando guardemos la predicción del modelo");
   });
 
   it("con el ganador del estelar, su foto de cuerpo entero va entre el titular y la caja", () => {
