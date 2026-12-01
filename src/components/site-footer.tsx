@@ -1,7 +1,7 @@
-import Image from "next/image";
 import Link from "next/link";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
+import { BrandLogo } from "@/components/broadcast/brand-logo";
 import { JaulaBand } from "@/components/broadcast/jaula-band";
 import { FooterShowLazy, FooterShowSlot } from "@/components/footer-show-lazy";
 
@@ -49,23 +49,36 @@ const INDEX: { title: string; links: { href: string; label: string }[] }[] = [
   },
 ];
 
-export function SiteFooter() {
+/**
+ * `sinRed`: the page is /offline (the root layout reads it from x-pathname).
+ * With no network the «Volvemos…» band goes: its words come from the last
+ * /api/live/now answer the tab kept, so any date or «Estamos en directo» there
+ * could be stale, and the band also asks for the cage photo (u-c7, owner 1-dic).
+ * The index and the legal links stay.
+ */
+export function SiteFooter({ sinRed = false }: { sinRed?: boolean }) {
   const year = new Date().getFullYear();
 
   return (
     <footer className="p3 air">
       {/* The band is drawn here, on the server, and stays; its words come with
           the island when the footer gets near (footer-show-lazy.tsx). */}
-      <FooterShowLazy>
-        <JaulaBand frente className="p3__show">
-          <FooterShowSlot />
-        </JaulaBand>
-      </FooterShowLazy>
+      {sinRed ? null : (
+        <FooterShowLazy>
+          <JaulaBand frente className="p3__show">
+            <FooterShowSlot />
+          </JaulaBand>
+        </FooterShowLazy>
+      )}
 
       <div className="wrap p3__end">
         <div className="p3__brand">
+          {/* The logo «Piloto y placa» (u-c7, owner 1-dic: on every page), the
+              same inline SVG as the header: no request, so it also paints on
+              /offline. A Server Component, so its outlines never travel in the
+              root layout's JS (e2e/presupuesto-layout.spec.ts). */}
           <Link href="/" aria-label="MMA STATUS — portada" className="logo">
-            <Image src="/brand/wordmark.webp" alt="" width={760} height={291} loading="lazy" />
+            <BrandLogo />
           </Link>
           <a href="#main-content" className="btn btn--line p3__up">
             Volver arriba

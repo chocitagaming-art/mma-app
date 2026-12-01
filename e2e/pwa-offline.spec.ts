@@ -27,6 +27,46 @@ async function esperarWorker(page: import("@playwright/test").Page) {
   await page.evaluate(() => navigator.serviceWorker.ready);
 }
 
+// u-c7: the two cards the tab may have kept in sessionStorage before losing the
+// network. Each one checks what the OLD code painted from it on /offline:
+// - live: «En directo» + the event name in the strip, «Ir al directo», the red
+//   dot on «En vivo», the blinking pilot (data-on-air) and, in the footer,
+//   «Estamos en directo desde…».
+// - announced (phase none, prelims still to come): «Próxima velada · <day> ·
+//   <city>», the countdown, the days badge on «En vivo» and, in the footer,
+//   «Volvemos el…».
+// (The badge and «Próxima» only exist with no live card: `!live && hasCard` in
+// site-header.tsx, hence the second card.)
+const EN_TRES_DIAS = new Date(Date.now() + 3 * 24 * 3600_000).toISOString();
+const VELADAS_VIEJAS = [
+  {
+    caso: "en directo",
+    card: {
+      phase: "live",
+      live: true,
+      eventId: 1,
+      eventName: "UFC 999: Viejo vs. Rancio",
+      prelimsAt: EN_TRES_DIAS,
+      city: "Las Vegas",
+      daysUntil: 0,
+    },
+    marca: "Rancio",
+  },
+  {
+    caso: "anunciada",
+    card: {
+      phase: "none",
+      live: false,
+      eventId: 2,
+      eventName: "UFC 998: Pasado vs. Añejo",
+      prelimsAt: EN_TRES_DIAS,
+      city: "Abu Dabi",
+      daysUntil: 3,
+    },
+    marca: "Abu Dabi",
+  },
+] as const;
+
 test.describe("PWA sin conexion", () => {
   test("con red sirve la pagina real, no la de sin conexion", async ({
     page,
@@ -84,6 +124,96 @@ test.describe("PWA sin conexion", () => {
     // The pilot (2 circles), «MMA», the plate and «STATUS» (3 paths).
     expect(await logo.locator("path, circle").count(), "el logo sin red no tiene trazos").toBe(5);
     await expect(page.locator("header img")).toHaveCount(0);
+
+    await context.setOffline(false);
+  });
+
+  // u-c7 (1-dic): the header and the footer are drawn on the server with no card
+  // and then useLiveNow paints the last /api/live/now answer the tab kept in
+  // sessionStorage. With no network its request fails and that old card stayed:
+  // «En directo», «Ir al directo», a countdown, the blinking pilot and, in the
+  // footer, «Estamos en directo desde…» / «Volvemos el sábado…».
+  for (const { caso, card, marca } of VELADAS_VIEJAS) {
+    test(`sin red, la cabecera y el pie no enseñan una velada vieja (${caso})`, async ({ page, context }) => {
+      await page.goto("/");
+      await esperarWorker(page);
+      // /offline's own chunks go through the worker too, so the page hydrates
+      // with no network (otherwise this test would pass without running any
+      // client code).
+      await page.goto("/offline");
+
+      // Seed the card by hand and NOT with page.route: once the worker controls
+      // the page, Playwright does not intercept its requests (route docs, issue
+      // 1090), and the real answer of the database would overwrite the card.
+      // First the hook's own request on this page has to be over, or its answer
+      // would land after the seed: with the key empty, the strip shows a plate
+      // («Sin velada anunciada», «Próxima»…) only once that answer is stored
+      // (use-live-now.ts writes sessionStorage before React paints).
+      await page.evaluate(() => sessionStorage.removeItem("mma-live-now"));
+      await page.goto("/");
+      await expect(page.locator("header[data-site-header] .c1__nx .plate").first()).toBeVisible();
+      await page.evaluate(
+        (stored) => sessionStorage.setItem("mma-live-now", JSON.stringify(stored)),
+        card,
+      );
+      // Right before cutting the network the old card IS what the tab kept:
+      // with the old code, /offline paints it from here.
+      await expect
+        .poll(() => page.evaluate(() => sessionStorage.getItem("mma-live-now")))
+        .toContain(marca);
+
+      await context.setOffline(true);
+      await page.goto("/luchadores").catch(() => {});
+      await expect(page.getByRole("heading", { name: "Sin conexión" })).toBeVisible();
+
+      const header = page.locator("header[data-site-header]");
+      // Hydrated: Spain's clock (useNow) has replaced the server's «--:--». It is
+      // the one thing of the strip that stays with no network: it is local time.
+      await expect(header.locator(".c1__clk .cd")).not.toHaveText("--:--");
+      await expect(header).not.toContainText(marca);
+      await expect(header).not.toContainText("Ir al directo");
+      await expect(header).not.toContainText("Próxima");
+      await expect(header).not.toHaveAttribute("data-on-air", "true");
+      await expect(header.locator(".c1__badge")).toHaveCount(0);
+      await expect(header.locator("a.is-live")).toHaveCount(0);
+
+      const footer = page.locator("footer");
+      await footer.scrollIntoViewIfNeeded();
+      await expect(footer.locator(".p3__show")).toHaveCount(0);
+      await expect(footer).not.toContainText(marca);
+      await expect(footer).not.toContainText("Estamos en directo");
+      await expect(footer).not.toContainText("Volvemos");
+      // The index and the legal links stay.
+      await expect(footer.getByRole("link", { name: "Aviso legal" })).toHaveAttribute("href", "/aviso-legal");
+
+      await context.setOffline(false);
+    });
+  }
+
+  // u-c7: the footer logo was the old /brand/wordmark.webp, an <img> the worker
+  // never caches: with no network it was a broken image. Now it is the same
+  // inline SVG as the header (logo «Piloto y placa», on every page).
+  test("sin red, el logo del pie se pinta", async ({ page, context }) => {
+    const fallidas: string[] = [];
+    page.on("requestfailed", (request) => {
+      if (/\/brand\//.test(request.url())) fallidas.push(request.url());
+    });
+    await page.goto("/");
+    await esperarWorker(page);
+
+    await context.setOffline(true);
+    await page.goto("/luchadores").catch(() => {});
+    await expect(page.getByRole("heading", { name: "Sin conexión" })).toBeVisible();
+
+    const footer = page.locator("footer");
+    await footer.scrollIntoViewIfNeeded();
+    await expect(footer.locator("img")).toHaveCount(0);
+    const logo = footer.getByRole("img", { name: "MMA Status" });
+    await expect(logo).toBeVisible();
+    expect(await logo.evaluate((el) => el.tagName.toLowerCase())).toBe("svg");
+    const caja = await logo.boundingBox();
+    expect(caja!.width, "el logo del pie sin red no tiene ancho").toBeGreaterThan(100);
+    expect(fallidas, "peticiones a /brand/ que fallan sin red").toEqual([]);
 
     await context.setOffline(false);
   });
