@@ -1,7 +1,7 @@
 /* The home's «Noticias» and «Vídeos» (final/v2/portada.html §6).
 
    1. Noticias (.hnews, portada-news): the lead story (.lead, its headline over
-      the picture) and the column beside it (.side > .story, the last two as
+      the picture) and the column beside it (.hnews__side > .story, the last two as
       text: .story--txt), 7fr / 5fr; one column from 900 px down, the story's
       picture at 104 px. Same anatomy as /tendencias (tendencias.css, under
       .tnd, which only loads there): the rules are copied here under .hnews,
@@ -81,7 +81,8 @@
     margin: 0;
     color: var(--air-ink-2);
   }
-  .hnews .side {
+  /* Not «.side»: retransmision.css styles that class site-wide (/contacto). */
+  .hnews .hnews__side {
     display: flex;
     flex-direction: column;
     min-width: 0;

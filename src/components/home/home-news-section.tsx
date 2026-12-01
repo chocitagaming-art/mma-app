@@ -26,6 +26,12 @@ import "@/app/portada-feed.css";
 //
 // data-home-feed (the section) and data-feed-item (each piece) are what
 // e2e/portada-orden.spec.ts reads. The CSS is app/portada-feed.css, under .hnews.
+//
+// 🪤 The column is .hnews__side, NOT .side: retransmision.css styles .side
+// site-wide (the /contacto «Antes de escribir» box: a black rule on top, 68ch
+// under 1000 px, underlined links with 8 px of padding, .side p at 0.95rem),
+// in the same layer and more specific than .btn or .meta. Under .side the
+// «Más noticias en Tendencias» button came out underlined.
 
 export function HomeNewsSection({
   articles,
@@ -46,7 +52,7 @@ export function HomeNewsSection({
             <Rotulo id="news-t" title="Noticias" meta={homeNewsMeta(news, now)} />
             <div className="news">
               <LeadStory item={news.lead} now={now} heading="h3" eager={false} />
-              <div className="side">
+              <div className="hnews__side">
                 {news.stories.map(({ item, textOnly }) => (
                   <SideStory key={itemKey(item)} item={item} now={now} textOnly={textOnly} />
                 ))}

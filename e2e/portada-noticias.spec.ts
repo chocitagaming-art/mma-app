@@ -135,9 +135,11 @@ async function medirNoticias(page: Page) {
     return {
       news: caja(el),
       lead: caja(el.querySelector(".lead")),
-      side: caja(el.querySelector(".side")),
+      // .hnews__side, not .side: that class is /contacto's, site-wide.
+      side: caja(el.querySelector(".hnews__side")),
       historias: historias.map(caja),
       deTexto: historias.filter((h) => h.classList.contains("story--txt")).length,
+      ultimasDeTexto: historias.slice(-2).every((h) => h.classList.contains("story--txt")),
       fotosEnTexto: el.querySelectorAll(".story--txt img").length,
     };
   });
@@ -167,7 +169,11 @@ for (const motor of ["chromium", "webkit"] as const) {
 
       const m = await medirNoticias(pagina);
       expect(m.historias.length, "historias en la columna").toBe(5);
-      expect(m.deTexto, "historias solo de texto").toBe(2);
+      // Real data: a story without a picture among the first three of the
+      // column also goes as text (pickHomeNews), so «at least 2, the last two»;
+      // the exact 3+2 is home-news.test.ts's.
+      expect(m.deTexto, "historias solo de texto").toBeGreaterThanOrEqual(2);
+      expect(m.ultimasDeTexto, "las 2 últimas de la columna no son solo texto").toBe(true);
       expect(m.fotosEnTexto, "una historia de texto con foto").toBe(0);
       // Side by side: the lead on the left, the column on its right, both at
       // the top. 7fr/5fr of what is left after the gap: the lead, ~55-60 %.
@@ -200,6 +206,22 @@ for (const motor of ["chromium", "webkit"] as const) {
       const boton = await mas.boundingBox();
       expect(boton!.y, "el botón no va debajo de la columna").toBeGreaterThanOrEqual(m.historias[4]!.bottom - 1);
       expect(boton!.x, "el botón no va en la columna de la derecha").toBeGreaterThanOrEqual(m.side!.left - 1);
+      // /contacto's «.side a» (underlined, 8 px of padding) must not reach it,
+      // nor its 2 px rule on top of the column.
+      const estilo = await mas.evaluate((a) => {
+        const css = getComputedStyle(a);
+        const columna = a.closest(".hnews__side");
+        return {
+          raya: css.textDecorationLine,
+          relleno: parseFloat(css.paddingTop),
+          fuente: parseFloat(css.fontSize),
+          bordeColumna: columna ? getComputedStyle(columna).borderTopWidth : null,
+        };
+      });
+      expect(estilo.raya, "el botón sale subrayado").toBe("none");
+      // .btn's own padding is 0.75em (not «.side a»'s 8 px).
+      expect(estilo.relleno, "el botón lleva el relleno de «.side a»").toBeCloseTo(0.75 * estilo.fuente, 0);
+      expect(estilo.bordeColumna, "la columna lleva la raya de /contacto").toBe("0px");
     });
 
     for (const ancho of [360, 390, 768]) {
@@ -208,6 +230,9 @@ for (const motor of ["chromium", "webkit"] as const) {
         const m = await medirNoticias(pagina);
         expect(m.side!.top, "la columna no va debajo de la grande").toBeGreaterThanOrEqual(m.lead!.bottom - 1);
         expect(Math.round(m.lead!.width)).toBe(Math.round(m.news!.width));
+        // The column takes the lane too (/contacto's «.side{max-width:68ch}»
+        // under 1000 px cut it to ~600 px at 768).
+        expect(Math.round(m.side!.width), "la columna no ocupa todo el carril").toBe(Math.round(m.news!.width));
         // The stories with a picture, at 104 px (the mock-up), headline beside it.
         const foto = await noticias(pagina).locator(".story:not(.story--txt) .story__img").first().boundingBox();
         expect(Math.round(foto!.width)).toBe(104);

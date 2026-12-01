@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -102,6 +104,29 @@ describe("HomeNewsSection", () => {
     expect(html).toMatch(/<a class="btn btn--line" href="\/tendencias">Más noticias en Tendencias<svg class="ico"/);
     expect(html).not.toContain("Próximas carteleras");
     expect(html).not.toContain("Más noticias y vídeos");
+  });
+
+  it("the column is .hnews__side, never the bare .side: retransmision.css styles that class site-wide", () => {
+    // retransmision.css gives .side its /contacto look («Antes de escribir»):
+    // a 2 px black rule on top, 68ch wide under 1000 px, .side p at 0.95rem in
+    // --ink-2 and .side a underlined with 8 px of padding. Same layer as
+    // portada-feed.css and more specific than .btn or .meta, so it won: the
+    // «Más noticias en Tendencias» button came out underlined.
+    const css = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
+    expect(css("../../app/retransmision.css"), "the reason for this test went away").toMatch(/^\.side\{/m);
+
+    const html = render(twelve());
+    expect(tagsWithClass(html, "side"), "the column still carries .side").toHaveLength(0);
+    const column = tagsWithClass(html, "hnews__side");
+    expect(column).toHaveLength(1);
+    // The five stories and the button live in it.
+    const start = html.indexOf(column[0]);
+    const inside = html.slice(start, html.indexOf("data-slot-marker"));
+    expect(tagsWithClass(inside, "story")).toHaveLength(5);
+    expect(inside).toContain("Más noticias en Tendencias");
+    // And the home's CSS no longer selects .side anywhere (comments aside).
+    const rules = css("../../app/portada-feed.css").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(rules).not.toMatch(/\.side(?![\w-])/);
   });
 
   it("«Vídeos» (the slot) closes the section, after the news and the button", () => {
