@@ -6,7 +6,6 @@ import {
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -477,13 +476,13 @@ export function HallOfFameTabs({
   // 🪤 The browser's back button (after opening a fighter's profile) brings
   // this page back from Next's router cache WITH THE PROPS OF ITS FIRST PAINT:
   // ?wing=pioneer chosen by a tab would come back as the server's Modern Wing.
-  // The address bar is the truth: read it before the first paint (a layout
-  // effect, so the wrong tab never shows). On a fresh load both agree and
-  // React bails out of the update.
-  useLayoutEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs with the URL, an external store with no event for this
-    setActive(wingInUrl().active);
-  }, []);
+  // The sync above already covers it: the router's URL (useSearchParams) wins
+  // over initialWing in the very first render, so the wrong tab never paints.
+  // NEVER read window.location into the tab (there was a mount layout effect
+  // here): run while the address bar still said ?wing=pioneer, it chose the
+  // Pionera after the sync had agreed with the router on «modern», and nothing
+  // moved it back (megatest D1, 1-dic: salon.spec «desde la Pionera (por
+  // enlace)»; salon-page.test.ts guards it).
   // ?wing=fight is no tab any more: the wall shows the Modern Wing and the
   // Fight Wing band is brought into view.
   useEffect(() => {

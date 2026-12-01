@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { Suspense, createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -363,6 +366,22 @@ describe("/salon-de-la-fama?wing=: the wing comes from the server (d-10)", () =>
     const back = renderToStaticMarkup(pioneer);
     expect(tab(back, "Ala Moderna")).toContain('aria-selected="true"');
     expect(panel(back)).toContain('data-hof-card="Ana Moderna"');
+  });
+
+  // 🪤 Megatest of the D1 integration (1-dic-2026), salon.spec.ts «desde la
+  // Pionera (por enlace)»: after the footer's «Salón de la Fama» the URL was
+  // /salon-de-la-fama, the server had sent initialWing "modern" (trace), and
+  // the wall stayed on the Pionera. The only line that could leave the tab
+  // apart from the router's URL was the mount effect that read
+  // window.location: run at a moment when the address bar still said
+  // ?wing=pioneer, it chose the Pionera AFTER the sync had already agreed with
+  // the router («modern»), so nothing moved it back. The sync alone covers the
+  // back button too (the props of the first paint lose to the router's URL in
+  // the first render), so the tab never reads the address bar.
+  it("the tab is never chosen from window.location: only the router's URL and a click move it", () => {
+    const source = readFileSync(join(process.cwd(), "src/components/hall-of-fame-tabs.tsx"), "utf8");
+    expect(source).not.toMatch(/setActive\(\s*wingInUrl\(/);
+    expect(source).not.toMatch(/setActive\([^)]*window\.location/);
   });
 
   it("no <Suspense> with a provisional header: the page returns the tabs themselves", async () => {
