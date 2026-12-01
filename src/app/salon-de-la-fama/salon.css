@@ -23,7 +23,8 @@
   .hof,
   .hof-wall,
   .hof-comb,
-  .hof-dlg {
+  .hof-dlg,
+  .hof-load {
     --hof-rule: color-mix(in srgb, var(--gold) 22%, transparent);
     --hof-rule-2: color-mix(in srgb, var(--gold) 30%, transparent);
     --hof-frame: color-mix(in srgb, var(--gold) 38%, transparent);
@@ -41,7 +42,8 @@
 
   /* ---------- 1. homage ---------- */
   .hof .rotulo__m,
-  .hof .rotulo__m b {
+  .hof .rotulo__m b,
+  .hof-load__h .rotulo__m {
     color: var(--gold);
   }
 
@@ -261,6 +263,7 @@
     flex-wrap: wrap;
   }
   .alas__tl button,
+  .alas__tl .alas__sk,
   .alas__a {
     position: relative;
     display: inline-flex;
