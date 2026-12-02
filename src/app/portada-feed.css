@@ -87,6 +87,19 @@
     flex-direction: column;
     min-width: 0;
   }
+  /* Side by side, the lead stretches to the column's height and its picture
+     fills it (the owner's review, 2-dic: it ended 260-470 px above the
+     column). The 16:11 stays as its least height; the caption is absolute. */
+  @media (min-width: 901px) {
+    .hnews .lead {
+      align-self: stretch;
+      display: flex;
+      flex-direction: column;
+    }
+    .hnews .lead__img {
+      flex: 1 0 auto;
+    }
+  }
   .hnews .story {
     display: grid;
     grid-template-columns: 132px minmax(0, 1fr);

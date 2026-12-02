@@ -196,6 +196,32 @@ for (const motor of ["chromium", "webkit"] as const) {
       await expectNoHorizontalOverflow(pagina, `portada a 1280 px (${motor})`);
     });
 
+    // The owner's review, 2-dic: on a PC the lead ended well above the column
+    // and left a hole under it. Now it stretches to the column's height and
+    // its picture fills it (only above 900 px: below, one under the other).
+    for (const ancho of [1024, 1280, 1440, 1920]) {
+      test(`a ${ancho} px la grande baja hasta el final de la columna y su foto la llena: sin hueco`, async ({
+        pagina,
+      }) => {
+        await abrirPortada(pagina, ancho);
+        const m = await noticias(pagina).evaluate((el) => {
+          const b = (e: Element | null) => e?.getBoundingClientRect() ?? null;
+          const lead = el.querySelector(".lead");
+          return {
+            lead: b(lead),
+            side: b(el.querySelector(".hnews__side")),
+            img: b(lead?.querySelector(".lead__img") ?? null),
+          };
+        });
+        expect(
+          Math.abs(m.lead!.bottom - m.side!.bottom),
+          `la grande acaba en ${Math.round(m.lead!.bottom)} y la columna en ${Math.round(m.side!.bottom)}`,
+        ).toBeLessThanOrEqual(2);
+        expect(Math.abs(m.img!.bottom - m.lead!.bottom), "la foto no llega al pie de la grande").toBeLessThanOrEqual(2);
+        expect(Math.abs(m.img!.top - m.lead!.top), "la foto no empieza arriba de la grande").toBeLessThanOrEqual(2);
+      });
+    }
+
     test("un solo botón, «Más noticias en Tendencias», bajo la columna; sin «Próximas carteleras»", async ({ pagina }) => {
       await abrirPortada(pagina, 1280);
       const mas = seccion(pagina).getByRole("link", { name: /Más noticias en Tendencias/ });
