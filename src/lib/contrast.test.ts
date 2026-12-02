@@ -433,49 +433,43 @@ describe("el chip «EN VIVO» de la cabecera cumple WCAG 1.4.3", () => {
     expect(clases).not.toMatch(/hover:bg-/);
   });
 
-  it("el distintivo EN DIRECTO de UFC TV (home/ufc-tv.tsx) es la forma del chip, sin texto, con el rojo de antena sobre el negro de la tele", () => {
-    // portada-vids (1-dic-2026): el distintivo ya NO vive sobre --background
-    // ni lleva texto. Está dentro de .tv--live (siempre oscura, #050506), donde
-    // app/portada-feed.css redefine --primary a --tally-hot, y es solo la luz
-    // que late: la placa ya dice «En directo» / «Estreno», así que el chip no
-    // lo repite (aria-hidden). Lo que se mide es eso: que no tenga texto, que
-    // --primary sea el rojo de antena dentro de la tele y que ese rojo, como
-    // elemento gráfico (1.4.11), aguante 3:1 sobre el negro de la tele. El rojo
-    // como TEXTO sobre las superficies «air» lo mide contrast-retransmision.test.ts.
-    const tv = readFileSync(
-      fileURLToPath(new URL("../components/home/ufc-tv.tsx", import.meta.url)),
+  it("el EN DIRECTO de UFC TV y del directo es la etiqueta del rótulo bajo el vídeo: blanco sobre el rojo de relleno, y lo demás se lee", () => {
+    // h-7 (2-dic, «Rótulo de retransmisión»): el chip que latía junto a la
+    // placa de UFC TV ya no existe. El estado va en la etiqueta del rótulo
+    // (components/playback/broadcast-band.css): roja SOLO en un directo de
+    // verdad (blanco sobre --tally-fill), gris en lo demás (--air-ink sobre
+    // --air-plate-2), y el título y la fuente sobre --air-bg. Texto: 4,5:1.
+    const tv = readFileSync(fileURLToPath(new URL("../components/home/ufc-tv.tsx", import.meta.url)), "utf8");
+    expect(tv, "UFC TV vuelve a pintar el chip que late").not.toMatch(/live-dot|rounded-full/);
+    const banda = readFileSync(
+      fileURLToPath(new URL("../components/playback/broadcast-band.css", import.meta.url)),
       "utf8",
     );
-    const apertura = [...tv.matchAll(/<span\b[^>]*className="([^"]+)"[^>]*>/g)].find(
-      (m) => m[1].includes("rounded-full") && m[1].includes("text-primary"),
-    );
-    expect(apertura, "no encontré el distintivo de UFC TV").toBeDefined();
-    const clases = apertura![1];
-    expect(clases).toContain("bg-primary/5");
-    expect(clases).not.toMatch(/\bbg-primary\/(?!5\b)/);
-    expect(clases).not.toMatch(/hover:bg-/);
-    expect(apertura![0], "el distintivo no es decorativo para el lector de pantalla").toMatch(/\saria-hidden\b/);
-    // Dentro: solo el punto (un span vacío que se cierra a sí mismo), ni una letra.
-    const desde = apertura!.index! + apertura![0].length;
-    const dentro = tv.slice(desde, tv.indexOf("</span>", desde));
-    expect(dentro.replace(/<span\b[^>]*\/>/g, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "").trim(), "el distintivo lleva texto").toBe("");
+    // The body of the rule whose selector is exactly `sel` (outside @container).
+    const regla = (sel: string) =>
+      [...banda.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => m[1].trim() === sel)?.[2] ?? "";
+    const vivo = regla(".bcast-wrap .bcast--live .bcast__tag");
+    expect(vivo).toMatch(/background:\s*var\(--tally-fill\)/);
+    expect(vivo).toMatch(/color:\s*#fff\b/);
+    const gris = regla(".bcast-wrap .bcast__tag");
+    expect(gris).toMatch(/background:\s*var\(--air-plate-2\)/);
+    expect(gris).toMatch(/color:\s*var\(--air-ink\)/);
+    expect(gris, "la etiqueta sin directo no puede ser roja").not.toMatch(/tally/);
 
-    const portada = readFileSync(
-      fileURLToPath(new URL("../app/portada-feed.css", import.meta.url)),
-      "utf8",
-    );
-    const regla = /\.hvids \.tv--live\s*\{([^}]*)\}/.exec(portada)?.[1] ?? "";
-    expect(regla, "dentro de la tele --primary no es el rojo de antena").toMatch(/--primary:\s*var\(--tally-hot\)/);
-    expect(regla, "la tele ya no es casi negra").toMatch(/background:\s*#050506\b/);
-    const retrans = readFileSync(
-      fileURLToPath(new URL("../app/retransmision.css", import.meta.url)),
-      "utf8",
-    );
-    const rojo = /--tally-hot:\s*(#[0-9a-f]{6})/i.exec(retrans)?.[1];
-    expect(rojo, "no encontré --tally-hot").toBeDefined();
-    const ratio = contrastRatio(rojo!, "#050506");
-    expect(ratio).not.toBeNull();
-    expect(ratio as number).toBeGreaterThanOrEqual(UMBRAL);
+    const retrans = readFileSync(fileURLToPath(new URL("../app/retransmision.css", import.meta.url)), "utf8");
+    const token = (name: string) => {
+      const hex = new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, "i").exec(retrans)?.[1];
+      expect(hex, `no encontré --${name}`).toBeDefined();
+      return hex!;
+    };
+    for (const [texto, fondo] of [
+      ["#ffffff", token("tally-fill")],
+      [token("air-ink"), token("air-plate-2")],
+      [token("air-ink"), token("air-bg")],
+      [token("air-ink-3"), token("air-bg")],
+    ]) {
+      expect(contrastRatio(texto, fondo) as number, `${texto} sobre ${fondo}`).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });
 

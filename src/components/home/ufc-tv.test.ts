@@ -17,10 +17,11 @@ import { LIVE_PLAYER_COLUMN } from "@/lib/live-player-column";
 import { UFC_YOUTUBE_CHANNEL_URL, type LiveCandidate } from "@/lib/ufc-tv";
 
 // portada-vids (1-dic-2026, final/v2/portada.html §6): «Vídeos» is a grid of
-// two TVs, UFC TV inside its frame (.tv.tv--live, with its plate) and the card
-// of the UFC's official channel (.tv--canal). The plate is a heading in a strip
-// ABOVE the player, never over it (YouTube: nothing in front of the player),
-// and it never invents a label: «En directo» or «Estreno» only when it is.
+// two TVs, UFC TV inside its frame (.tv.tv--live) and the card of the UFC's
+// official channel (.tv--canal). h-7 (2-dic, «Rótulo de retransmisión»): no
+// strip above the player; the broadcast band goes UNDER it, never over it
+// (YouTube: nothing in front of the player), and it never invents a label:
+// «En directo» in red only for a real live, «Estreno» or «Vídeo» in grey.
 
 const pintar = (nodo: ReactNode) => renderToStaticMarkup(createElement(PlaybackTurnProvider, null, nodo));
 
@@ -43,50 +44,64 @@ const BUCLE = ["eolk1_qxI28", "NcCPNVPx3O4"];
 
 const bucle = () => pintar(UfcTv({ mode: "loop", ids: BUCLE, channels: ["ufc"] }));
 
-/** The plate: the h3 that carries tv__bug, as [opening tag, text]. */
-function placa(html: string): { tag: string; text: string; start: number; end: number } | null {
-  const m = /<h3 [^>]*class="[^"]*\btv__bug\b[^"]*"[^>]*>([\s\S]*?)<\/h3>/.exec(html);
+/** The band: its class list, the tag's text, the h3's text and where it starts. */
+function banda(html: string): { cls: string; tag: string; heading: string; source: string; start: number } | null {
+  const m = /<div class="(bcast[^"]*)"><span class="bcast__tag">([\s\S]*?)<\/span><div class="bcast__txt"><h3 class="bcast__t">([\s\S]*?)<\/h3><p class="bcast__s">([\s\S]*?)<\/p>/.exec(
+    html,
+  );
   if (!m) return null;
-  return {
-    tag: m[0].slice(0, m[0].indexOf(">") + 1),
-    text: m[1].replace(/<[^>]+>/g, ""),
-    start: m.index,
-    end: m.index + m[0].length,
-  };
+  const text = (s: string) => s.replace(/<[^>]+>/g, "");
+  return { cls: m[1], tag: text(m[2]), heading: text(m[3]), source: text(m[4]), start: m.index };
 }
 
 describe("UfcTv inside its frame", () => {
-  it("the loop paints .tv.tv--live with the plate «UFC TV · Peleas completas» as a heading", () => {
+  it("the loop paints .tv.tv--live, the player and the band «Vídeo» under it, grey, with an h3", () => {
     const html = bucle();
     expect(html).toMatch(/^<section class="tv tv--live air"[^>]*data-ufc-tv="loop"/);
-    const p = placa(html)!;
-    expect(p, "no plate").not.toBeNull();
-    expect(p.tag).toContain("plate plate--dim tv__bug");
-    expect(p.text).toBe("UFC TV · Peleas completas");
+    const b = banda(html)!;
+    expect(b, "no band").not.toBeNull();
+    expect(b.cls).toBe("bcast");
+    expect(b.tag).toBe("Vídeo");
+    expect(b.heading).toBe("UFC TV: Peleas completas en bucle");
+    expect(b.source).toBe("UFC TV · Peleas completas del canal oficial de la UFC, en bucle (fuente YouTube)");
   });
 
-  it("the plate goes before the player and outside it (not a descendant of [data-turn])", () => {
+  it("no strip above the player: no plate, no title line, no pulsing chip", () => {
     const html = bucle();
-    const p = placa(html)!;
+    for (const old of ["tv__head", "tv__bug", "tv__title", "tv__src", "live-dot"]) {
+      expect(html, old).not.toContain(old);
+    }
+    expect(pintar(UfcTv({ mode: "live", video: DIRECTO }))).not.toContain("live-dot");
+  });
+
+  it("the band goes AFTER the player and outside it (not a descendant of [data-turn])", () => {
+    const html = bucle();
     const turno = html.indexOf("data-turn=");
     expect(turno).toBeGreaterThan(-1);
-    // The whole heading closes before the player's box opens.
-    expect(p.end).toBeLessThan(html.lastIndexOf("<", turno));
+    const b = banda(html)!;
+    expect(b.start).toBeGreaterThan(turno);
+    // The turn's box has closed before the band opens: the band's div is a
+    // sibling of the player's wrapper inside .bcast-wrap.
+    expect(html).toMatch(/<div class="bcast-wrap" data-broadcast-state="video"><div [^>]*data-turn="tv-bucle"[\s\S]*<\/div><div class="bcast-q"><div class="bcast">/);
   });
 
-  it("a real live says «UFC TV · En directo»; a premiere, «UFC TV · Estreno»; the loop never «En directo»", () => {
-    expect(placa(pintar(UfcTv({ mode: "live", video: DIRECTO })))!.text).toBe("UFC TV · En directo");
+  it("a real live: the red tag «En directo»; a premiere: grey «Estreno»; the loop never «En directo»", () => {
+    const vivo = banda(pintar(UfcTv({ mode: "live", video: DIRECTO })))!;
+    expect(vivo.cls).toBe("bcast bcast--live");
+    expect(vivo.tag).toBe("En directo");
     const estreno = pintar(UfcTv({ mode: "live", video: ESTRENO }));
-    expect(placa(estreno)!.text).toBe("UFC TV · Estreno");
+    expect(banda(estreno)!.cls).toBe("bcast");
+    expect(banda(estreno)!.tag).toBe("Estreno");
     expect(estreno).not.toContain("En directo");
+    expect(estreno).not.toContain("bcast--live");
     expect(bucle()).not.toContain("En directo");
     expect(bucle()).not.toContain("Estreno");
   });
 
-  it("the live keeps its real title and its channel", () => {
-    const html = pintar(UfcTv({ mode: "live", video: DIRECTO }));
-    expect(html).toContain("UFC 332 Prelims LIVE");
-    expect(html).toContain("Canal oficial de la UFC (fuente YouTube)");
+  it("the live keeps its real title and its channel, in the band", () => {
+    const b = banda(pintar(UfcTv({ mode: "live", video: DIRECTO })))!;
+    expect(b.heading).toBe("UFC TV: UFC 332 Prelims LIVE");
+    expect(b.source).toBe("UFC TV · Canal oficial de la UFC (fuente YouTube)");
   });
 
   it("no column of its own: the TV takes its cell's width (EventLiveEmbed keeps the home column)", () => {

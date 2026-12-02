@@ -8,7 +8,7 @@
       at the mock-up's sizes.
    2. Vídeos (.hvids, portada-vids): two TVs side by side, 1.6fr / 1fr (~740
       px for UFC TV at 1280): UFC TV in its frame (.tv.tv--live, the cage photo
-      under a veil from 901 px up, the plate in a strip ABOVE the player, never over it) and
+      under a veil from 901 px up, the broadcast band UNDER the player, never over it) and
       the card of the UFC's channel (.tv--canal, the arena photo). One column
       from 900 px down; the player keeps its own 202 px minimum.
 
@@ -192,17 +192,20 @@
     inset: 0;
     pointer-events: none;
   }
-  /* UFC TV: the strip with the plate on top, the player under it, full width.
-     The chip's --primary is the on-air red here (6.2:1 on black). Plain
-     near-black below 901 px: a CSS background is fetched as soon as the box is
-     laid out, and the cage photo (121 KB) would cost every phone that visits
-     the home for a texture seen at 10 % (the footer stopped fetching it on
-     30-nov). From 901 px up, the photo under the veil, which keeps the strip
-     near-black over any part of it (the @media below). */
+  /* UFC TV (h-7, 2-dic, «Rótulo de retransmisión»): the player on top, full
+     width, and the broadcast band under it (playback/broadcast-band.css): no
+     strip above it any more. Centred in its cell when the channel's card
+     next to it is taller. --primary stays the on-air red inside the TV (6.2:1
+     on black). Plain near-black below 901 px: a CSS background is fetched as
+     soon as the box is laid out, and the cage photo (121 KB) would cost every
+     phone that visits the home for a texture seen at 10 % (the footer stopped
+     fetching it on 30-nov). From 901 px up, the photo under the veil, which
+     keeps the TV near-black over any part of it (the @media below). */
   .hvids .tv--live {
     --primary: var(--tally-hot);
     display: flex;
     flex-direction: column;
+    justify-content: center;
     background: #050506;
   }
   .hvids .tv--live::before {
@@ -216,37 +219,9 @@
       background-repeat: no-repeat;
     }
   }
-  .hvids .tv__head,
   .hvids .tv__screen {
     position: relative;
     z-index: 1;
-  }
-  .hvids .tv__head {
-    display: grid;
-    gap: 4px;
-    padding: var(--s3) var(--s4);
-  }
-  .hvids .tv__plates {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s2);
-  }
-  .hvids .tv__plates h3 {
-    margin: 0;
-  }
-  .hvids .tv__title {
-    margin: 2px 0 0;
-    font: 600 0.95rem / 1.3 var(--f-text);
-    text-wrap: balance;
-  }
-  .hvids .tv__src {
-    margin: 0;
-    font: 400 0.7rem / 1.4 var(--font-mono), ui-monospace, monospace;
-    color: var(--air-ink-2);
-  }
-  .hvids .tv__screen {
-    margin-top: auto;
   }
   /* The channel's card: a link over the arena photo, the plate on top. */
   .hvids .tv--canal {

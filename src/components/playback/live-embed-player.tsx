@@ -117,12 +117,14 @@ export function LiveEmbedPlayer({
   );
 
   // The box is what the turn manager measures, so it carries the final size:
-  // the column's width, 16:9, and at least 200 px high INSIDE the 1 px border
-  // (min-h-[202px]: border-box, so 200 would leave a 198 px viewer; on a
-  // 360 px phone 16:9 alone gave 183). The iframe fills the inside
-  // (TurnSlot: absolute inset-0, no border of its own).
+  // the column's width, 16:9, and at least 200 px high (min-h-[202px], as when
+  // it had a 1 px border: the off screen and the /en-vivo skeleton reserve the
+  // same 202; on a 360 px phone 16:9 alone gave 183). The iframe fills the
+  // inside (TurnSlot: absolute inset-0, no border of its own).
   //
-  // Square corners and nothing over the player, as in the mockup.
+  // Square corners and nothing over the player, as in the mockup. No border
+  // since h-7 (2-dic): both users frame it with the broadcast band under it
+  // (broadcast-band.tsx), «the video clean» of the owner's option 2.
   return (
     <TurnSlot
       id={id}
@@ -130,7 +132,7 @@ export function LiveEmbedPlayer({
       src={src}
       title={title}
       poster={poster}
-      className="aspect-video min-h-[202px] w-full overflow-hidden border border-border bg-muted"
+      className="aspect-video min-h-[202px] w-full overflow-hidden bg-muted"
     />
   );
 }

@@ -80,9 +80,12 @@ test("la portada pinta UFC TV en bucle, arrancando solo, mudo y en línea al lle
     bloque,
     "UFC TV no está en bucle: ¿reuseExistingServer reutilizó un server sin UFC_TV_FIXTURE?",
   ).toHaveAttribute("data-ufc-tv", "loop");
-  // portada-vids (1-dic-2026): the plate of the TV is the block's heading (h3,
-  // under the h2 «Vídeos»), with the same words as the poster.
-  await expect(bloque.getByRole("heading", { level: 3, name: "UFC TV · Peleas completas" })).toBeVisible();
+  // h-7 (2-dic): the block's heading (h3, under the h2 «Vídeos») is the
+  // broadcast band's title, UNDER the player, with «UFC TV» for a screen
+  // reader; the tag says «Vídeo», grey (red only for a real live).
+  await expect(bloque.getByRole("heading", { level: 3, name: "UFC TV: Peleas completas en bucle" })).toBeVisible();
+  await expect(bloque.locator(".bcast__tag")).toHaveText("Vídeo");
+  await expect(bloque.locator(".bcast--live")).toHaveCount(0);
   // And next to it, the card of the UFC's official channel, in another tab.
   const canal = page.locator("[data-home-videos] a.tv--canal");
   await expect(canal).toHaveAttribute("href", "https://www.youtube.com/@UFC");

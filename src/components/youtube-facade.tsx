@@ -38,8 +38,9 @@ export function YouTubeFacade({
   priority?: boolean;
   lightbox?: boolean;
   // "monitor" (s22, /tendencias, final/tendencias.html): no rounded frame, the
-  // thumbnail toned down and an octagon as the play mark. Styled by the page
-  // (.vm in tendencias.css); the behaviour (lightbox, focus) is the same.
+  // thumbnail toned down and the «▶ Ver» corner tab as the play mark (h-10,
+  // 2-dic: it was an octagon). Styled by the page (.vm in tendencias.css and
+  // pesaje.css); the behaviour (lightbox, focus) is the same.
   look?: "default" | "monitor";
 }) {
   const [playing, setPlaying] = useState(false);
@@ -126,10 +127,15 @@ export function YouTubeFacade({
         {monitor ? (
           <>
             <span className="vm__shade" aria-hidden="true" />
-            <span className="oct" aria-hidden="true">
+            {/* h-10 (the owner, 2-dic, option 3 «Pestaña en la esquina»): no
+                octagon. A white tab in the bottom-left corner, «▶ Ver», with
+                the plates' diagonal cut; the centre of the picture stays free.
+                Decorative: the button's name is its aria-label. */}
+            <span className="vm__play" aria-hidden="true">
               <svg viewBox="0 0 24 24">
                 <path d="M8 5.5v13l11-6.5z" />
               </svg>
+              <span>Ver</span>
             </span>
           </>
         ) : (

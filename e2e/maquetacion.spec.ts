@@ -315,9 +315,9 @@ test("ficha: la foto va a toda altura en escritorio y en tablet no pasa de 400 p
 // columna de t2-5-2, 29-sep). Lo que se mide aquí:
 //   · En escritorio, la tele y la tarjeta van lado a lado, en la misma fila,
 //     y la tele mide lo que le toca de la rejilla (1,6 de 2,6 partes).
-//   · El vídeo llena la tele de lado a lado y es 16:9; la placa va ENCIMA del
-//     vídeo, no sobre él (las normas de YouTube).
-//   · En una ventana de escritorio normal la tele entera (placa y vídeo) cabe
+//   · El vídeo llena la tele de lado a lado y es 16:9; el rótulo (h-7, 2-dic)
+//     va DEBAJO del vídeo, no sobre él (las normas de YouTube).
+//   · En una ventana de escritorio normal la tele entera (vídeo y rótulo) cabe
 //     bajo la cabecera fija.
 //   · En el móvil, una columna: la tarjeta del canal debajo, «Ver el canal» con
 //     44 px de toque, y un visor de al menos 200 px de alto (norma de YouTube).
@@ -340,7 +340,8 @@ type UfcTvMedido = {
   tele: CajaTv;
   rejilla: { width: number; gap: number };
   canal: CajaTv;
-  placa: CajaTv;
+  // The broadcast band under the player (h-7).
+  rotulo: CajaTv;
   // El enlace «Ver el canal» (su zona de toque).
   verCanal: { height: number };
   // The player's box (TurnSlot), border included.
@@ -418,7 +419,7 @@ async function medirUfcTv(page: Page, width: number, height: number): Promise<Uf
       tele: caja(tele),
       rejilla: { width: rejilla.getBoundingClientRect().width, gap: parseFloat(getComputedStyle(rejilla).columnGap) || 0 },
       canal: caja(canal),
-      placa: caja(tele.querySelector(".tv__bug") as HTMLElement),
+      rotulo: caja(tele.querySelector(".bcast") as HTMLElement),
       verCanal: { height: (canal.querySelector(".tv__go") as HTMLElement).getBoundingClientRect().height },
       marco: caja(turno),
       visor: { width: iframe.clientWidth, height: iframe.clientHeight },
@@ -437,8 +438,8 @@ function expectVideo169(m: UfcTvMedido, contexto: string) {
     Math.abs(m.marco.height - (m.marco.width * 9) / 16),
     `${contexto}: el vídeo no es 16:9 (${m.marco.width}×${m.marco.height})`,
   ).toBeLessThanOrEqual(1);
-  // The plate is a strip above the player, never laid over it.
-  expect(m.placa.bottom, `${contexto}: la placa tapa el vídeo`).toBeLessThanOrEqual(m.marco.top + 0.5);
+  // The band is a strip under the player, never laid over it.
+  expect(m.rotulo.top, `${contexto}: el rótulo tapa el vídeo`).toBeGreaterThanOrEqual(m.marco.bottom - 0.5);
 }
 
 for (const [width, height] of [

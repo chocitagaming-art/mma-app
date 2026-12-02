@@ -1,7 +1,7 @@
-import { Radio } from "lucide-react";
-
+import { BroadcastBand } from "@/components/playback/broadcast-band";
 import { LiveEmbedPlayer } from "@/components/playback/live-embed-player";
 import { LIVE_PLAYER_COLUMN, type LivePlayerColumn } from "@/lib/live-player-column";
+import type { BroadcastState } from "@/lib/broadcast-state";
 import { liveEmbedUrl, youtubeWatchUrl, type UfcChannel } from "@/lib/ufc-tv";
 
 // El directo que la UFC emite EN ABIERTO la noche de la velada, incrustado.
@@ -49,6 +49,7 @@ export function EventLiveEmbed({
   videoId,
   videoTitle,
   channel = null,
+  state = "video",
   eventName,
   eventOver = false,
   column = "page",
@@ -60,6 +61,9 @@ export function EventLiveEmbed({
   // español, y las previas medidas lo son todas): con el rótulo fijo, cada
   // «Retransmisión oficial» automática decía «canal oficial de la UFC».
   channel?: UfcChannel | null;
+  // What the band's tag says (lib/broadcast-state.ts): EventVideo.state.
+  // Without it, «Vídeo» in grey: never «En directo» by default.
+  state?: BroadcastState;
   eventName: string;
   // El estelar ya cayó. Lo pasan la ficha del evento y /en-vivo.
   //
@@ -125,18 +129,6 @@ export function EventLiveEmbed({
           vuelve a escapar a lo ancho del contenedor padre. La clase sale de
           lib/live-player-column.ts, escrita entera allí: aquí no se monta. */}
       <div className={`mx-auto w-full ${LIVE_PLAYER_COLUMN[column]}`}>
-        <h2 className="mb-3 flex items-center gap-2 font-display text-sm font-bold tracking-[0.12em] text-muted-foreground uppercase">
-          <Radio className="size-4" aria-hidden />
-          Retransmisión oficial
-        </h2>
-
-        {/* El título real, y la fuente al lado. «Canal oficial de la UFC» importa:
-            deja claro de quién es la señal y que esta web solo la enmarca. */}
-        <p className="mb-2 text-sm font-medium text-balance">{videoTitle}</p>
-        <p className="mb-3 font-mono text-[0.7rem] text-muted-foreground">
-          {CHANNEL_SOURCE[channel ?? "ufc"]}
-        </p>
-
         {/* 🪤 EL MARCO NO SE TOCA sin mirar los TRES sitios donde vive: /en-vivo,
             la ficha del evento y la portada. Al arreglar la portada estuvo a punto
             de cambiarse aquí el tamaño y las esquinas, y eso habría movido las
@@ -164,15 +156,29 @@ export function EventLiveEmbed({
             dentro de la caja (border-box). Con una columna de menos de 359 px
             el marco deja de ser 16:9 y el
             propio reproductor pone franjas arriba y abajo. */}
-        <div className="w-full">
-          <LiveEmbedPlayer
-            id="evento"
-            src={src}
-            watchUrl={watchUrl}
-            title={`${videoTitle} · ${eventName}`}
-            label="Retransmisión oficial"
-          />
-        </div>
+        {/* h-7 (the owner, 2-dic, «Rótulo de retransmisión»): the heading
+            «Retransmisión oficial», the real title and the source live in the
+            band UNDER the player now (broadcast-band.tsx), with the state's
+            tag: red only for a live UFC TV detected with P0D (`state`, from
+            resolveEventVideo); a video written by hand is never «En directo».
+            The player is the band's first child: on /en-vivo it stays on top
+            of its cell (P0-4). */}
+        <BroadcastBand
+          state={state}
+          title={videoTitle}
+          brand="Retransmisión oficial"
+          source={CHANNEL_SOURCE[channel ?? "ufc"]}
+        >
+          <div className="w-full">
+            <LiveEmbedPlayer
+              id="evento"
+              src={src}
+              watchUrl={watchUrl}
+              title={`${videoTitle} · ${eventName}`}
+              label="Retransmisión oficial"
+            />
+          </div>
+        </BroadcastBand>
       </div>
     </section>
   );

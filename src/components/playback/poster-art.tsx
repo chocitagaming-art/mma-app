@@ -4,7 +4,7 @@ import { youtubeThumbnail } from "@/lib/youtube-thumbnail";
 
 // The inside of a player's poster, before the tap (the owner's review, 2-dic:
 // «sin el octógono viejo»): the video's REAL thumbnail behind, darkened so the
-// words read, and the broadcast's label over it with a square ▶. Shared by
+// words read, and the broadcast's label over it with a square white ▶ (h-7). Shared by
 // ClickToPlay (the Hall of Fame's fight wing, the videos modal) and
 // LiveEmbedPlayer (UFC TV, the live event).
 //
@@ -84,13 +84,21 @@ export function PosterArt({
           )}
         />
       )}
+      {/* The ▶ (h-7, the owner's option 2, 2-dic): a SQUARE white outline on a
+          dark glass, filled white on hover. White because inviting to watch is
+          not «live» (red is live / action / result only, DESIGN.md); the Hall
+          of Fame's gold tone keeps its gold square. data-poster-play: the
+          tests' handle, not a style hook. */}
       <span
+        data-poster-play=""
         className={cn(
-          "relative grid size-14 place-items-center transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none",
-          gold ? "bg-[#f5c542] text-[#1a1406]" : "bg-brand-ink-primary text-brand-ink",
+          "relative grid place-items-center transition-[transform,background-color,color] duration-200 group-hover:scale-105 motion-reduce:transition-none",
+          gold
+            ? "size-14 bg-[#f5c542] text-[#1a1406]"
+            : "size-[60px] bg-[rgb(6_6_8/0.55)] text-white shadow-[inset_0_0_0_2px_#fff] group-hover:bg-white group-hover:text-[#0b0b0e]",
         )}
       >
-        <PlayIcon className="ml-1 size-6" />
+        <PlayIcon className={gold ? "ml-1 size-6" : "ml-1 size-[26px]"} />
       </span>
       <span
         className={cn(

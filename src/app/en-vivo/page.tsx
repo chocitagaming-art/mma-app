@@ -303,6 +303,7 @@ export default async function LivePage() {
                 videoId={eventVideo.videoId}
                 videoTitle={eventVideo.title}
                 channel={eventVideo.channel}
+                state={eventVideo.state}
                 eventName={event.name}
                 // 🪤 WITHOUT THIS THE PAGE CONTRADICTS ITSELF: the head says
                 // «Finalizado» and the embed went on with «Retransmisión

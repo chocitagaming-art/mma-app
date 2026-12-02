@@ -1,0 +1,105 @@
+/* The broadcast band under UFC TV and the event's live player (h-7, option 2
+   «Rótulo de retransmisión», 2-dic; maqueta-h7/variantes/h7-marco.js).
+   Imported from broadcast-band.tsx, never from globals.css. Every rule hangs
+   from .bcast-wrap (the component's root): this CSS stays loaded after a
+   client navigation, so nothing here may reach another page's markup.
+
+   Fixed on-air tokens only (--air-*, --tally-fill: retransmision.css), since
+   the band is the same dark strip on the light event page and on the dark
+   home and /en-vivo. Red is the tag of a REAL live only (white on
+   --tally-fill, 5.5:1); every other state is the grey plate.
+
+   🪤 Nothing on or around the player's box ([data-turn]) is styled or moved
+   here: the band is its next sibling, and P0-4 (e2e/directo-estados) measures
+   the player's rectangle. No motion at all. */
+
+@layer components {
+  /* narrow players (the 300-340 px live column, phones): the tag goes on its
+     own row. The container is the band's own box, never the player's parent. */
+  .bcast-wrap .bcast-q {
+    container-type: inline-size;
+  }
+  .bcast-wrap .bcast {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: stretch;
+    background: var(--air-bg);
+    box-shadow: inset 0 -3px 0 var(--air-rule);
+    color: var(--air-ink);
+  }
+  .bcast-wrap .bcast--live {
+    box-shadow: inset 0 -3px 0 var(--tally-fill);
+  }
+  .bcast-wrap .bcast__tag {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 26px 3px 14px;
+    background: var(--air-plate-2);
+    color: var(--air-ink);
+    font: 800 0.85rem / 1 var(--f-display);
+    font-stretch: 80%;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  }
+  .bcast-wrap .bcast--live .bcast__tag {
+    background: var(--tally-fill);
+    color: #fff;
+  }
+  .bcast-wrap .bcast__tag i {
+    width: 7px;
+    height: 7px;
+    background: #fff;
+  }
+  .bcast-wrap .bcast__txt {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+    padding: 10px 14px 13px 8px;
+  }
+  .bcast-wrap .bcast__t {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    font: 700 1.02rem / 1.1 var(--f-display);
+    font-stretch: 78%;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--air-ink);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  .bcast-wrap .bcast__s {
+    margin: 0;
+    font: 500 0.72rem / 1.3 var(--f-text);
+    color: var(--air-ink-3);
+  }
+  .bcast-wrap .bcast__s b {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--air-ink);
+  }
+  @container (max-width: 460px) {
+    .bcast-wrap .bcast {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .bcast-wrap .bcast__tag {
+      justify-self: start;
+      padding: 7px 24px 7px 12px;
+      font-size: 0.74rem;
+    }
+    .bcast-wrap .bcast__txt {
+      padding: 8px 12px 12px;
+    }
+    .bcast-wrap .bcast__t {
+      font-size: 0.95rem;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+    }
+  }
+}

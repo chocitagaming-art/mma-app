@@ -48,8 +48,10 @@ function MonitorFace({ short }: { short: TickerShort }) {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="shpop__img" src={short.thumbnail} alt="" width={240} height={346} loading="lazy" />
       <span className="plate mon__bug">Shorts · UFC</span>
+      {/* h-10 (2-dic): the «▶ Ver» corner tab, no octagon (retransmision.css §8). */}
       <span className="mon__play" aria-hidden="true">
         <PlayIcon />
+        <span>Ver</span>
       </span>
       <span className="mon__cap">
         <span className="mon__t">{short.title}</span>

@@ -41,21 +41,11 @@
     grid-area: tv;
     min-width: 0;
   }
-  /* The player on top of its cell and the embed's three lines («Retransmisión
-     oficial», the title, the source) under it, as the mock-up's .tvw__foot, so
-     it lands where the skeleton's .dks__mon reserved it. event-live-embed.tsx is
-     not touched: its column is reordered from here (order is no utility there). */
-  .dir .tvw section > div {
-    display: flex;
-    flex-direction: column;
-  }
-  .dir .tvw section > div > h2,
-  .dir .tvw section > div > p {
-    order: 1;
-  }
-  .dir .tvw section > div > h2 {
-    margin-top: var(--s3);
-  }
+  /* The player on top of its cell and the broadcast band under it (h-7,
+     2-dic: «Retransmisión oficial», the title and the source moved into the
+     band, playback/broadcast-band.tsx, as the mock-up's .tvw__foot), so it
+     lands where the skeleton's .dks__mon reserved it. That order is the
+     markup's own now (the player is the band's first child), not CSS. */
   /* The player keeps min-h-[202px] (YouTube's 200 px, live-embed-player.tsx):
      in the 300-340 px column 16:9 is less. The off screen and the skeleton's
      monitor reserve the same, so nothing jumps between the three. */
@@ -219,11 +209,7 @@
     .dir .tvw {
       margin: 0 calc(-1 * var(--gut));
     }
-    /* the player bleeds to the edges; the embed's heading and captions keep the gutter */
-    .dir .tvw section h2,
-    .dir .tvw section > div > p {
-      padding: 0 var(--gut);
-    }
+    /* the player and its broadcast band bleed to the edges together */
     .dir .screen__off {
       padding: var(--s4) var(--gut);
     }

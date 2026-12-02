@@ -747,6 +747,8 @@ describe("resolveEventVideo", () => {
       videoId: "qM-h-OudTqM",
       title: "UFC 330 | Previa",
       channel: null,
+      // A hand-written id is never «En directo» (lib/broadcast-state.ts).
+      state: "video",
     });
   });
 
@@ -755,6 +757,7 @@ describe("resolveEventVideo", () => {
       videoId: "qM-h-OudTqM",
       title: null,
       channel: null,
+      state: "video",
     });
   });
 
@@ -774,12 +777,16 @@ describe("resolveEventVideo", () => {
       videoId: "yLuMxIVAIaI",
       title: "#UFCVegas121: Previa del Evento ¡EN VIVO!",
       channel: "ufc-es",
+      // Its title says «¡EN VIVO!», but YouTube says it is not on air.
+      state: "video",
     });
     // Una celda con espacios no es «escrita a mano»: no puede tapar la detección.
     expect(resolveEventVideo("  ", null, detectado)).toEqual({
       videoId: "yLuMxIVAIaI",
       title: "#UFCVegas121: Previa del Evento ¡EN VIVO!",
       channel: "ufc-es",
+      // Its title says «¡EN VIVO!», but YouTube says it is not on air.
+      state: "video",
     });
   });
 
@@ -794,6 +801,18 @@ describe("resolveEventVideo", () => {
   it("sin nada de nada, null", () => {
     expect(resolveEventVideo(null, null, null)).toBeNull();
     expect(resolveEventVideo(null, null, undefined)).toBeNull();
+  });
+
+  it("h-7: the band's state. Detected and on air with P0D → live; on air with a duration → premiere; a hand-written title with «repetición» → replay", () => {
+    expect(resolveEventVideo(null, null, enDirecto(detectado))).toMatchObject({ state: "live" });
+    expect(resolveEventVideo(null, null, enEstreno(detectado))).toMatchObject({ state: "premiere" });
+    expect(resolveEventVideo("qM-h-OudTqM", "UFC 330 · En directo (repetición)", detectado)).toMatchObject({
+      state: "replay",
+    });
+    // Whatever its title says, a hand-written id is never «En directo».
+    expect(resolveEventVideo("qM-h-OudTqM", "UFC 330 | Previa ¡EN VIVO!", enDirecto(detectado))).toMatchObject({
+      state: "video",
+    });
   });
 
   it("no repite un vídeo que la página ya enseña (careo o pesaje)", () => {
@@ -816,7 +835,7 @@ describe("planHomeSlot · como mucho UNA cosa, y en este orden", () => {
   it("id a mano con título → el bloque del evento con ESE vídeo, no el detectado", () => {
     expect(planHomeSlot("qM-h-OudTqM", "UFC 330 | Previa", ambos)).toEqual({
       kind: "evento",
-      video: { videoId: "qM-h-OudTqM", title: "UFC 330 | Previa", channel: null },
+      video: { videoId: "qM-h-OudTqM", title: "UFC 330 | Previa", channel: null, state: "video" },
     });
   });
 
@@ -830,7 +849,7 @@ describe("planHomeSlot · como mucho UNA cosa, y en este orden", () => {
   it("el acto detectado gana a las peleas", () => {
     expect(planHomeSlot(null, null, ambos)).toEqual({
       kind: "evento",
-      video: { videoId: previa.videoId, title: previa.title, channel: "ufc-es" },
+      video: { videoId: previa.videoId, title: previa.title, channel: "ufc-es", state: "live" },
     });
   });
 
