@@ -18,3 +18,12 @@ export function youtubeThumbnail(videoId: string, size: YouTubeThumbnailSize): s
 export function isYouTubePlaceholder(naturalWidth: number): boolean {
   return naturalWidth > 0 && naturalWidth <= 120;
 }
+
+// The video id of a YouTube embed URL (…/embed/<id>?…), or null. The live and
+// UFC TV players get only their embed URL (lib/ufc-tv.ts liveEmbedUrl), and
+// their poster shows that video's thumbnail (the owner, 2-dic).
+// 🪤 «videoseries» (a playlist's embed) is 11 letters too: not a video.
+export function embedVideoId(src: string): string | null {
+  const id = /\/embed\/([A-Za-z0-9_-]{11})(?:[?#/]|$)/.exec(src)?.[1] ?? null;
+  return id === "videoseries" ? null : id;
+}

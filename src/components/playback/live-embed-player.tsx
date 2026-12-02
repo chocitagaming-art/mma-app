@@ -7,8 +7,10 @@ import {
   TurnSlot,
   usePlaybackTurn,
 } from "@/components/playback/playback-turn-provider";
+import { PosterArt } from "@/components/playback/poster-art";
 import { PosterLink, useKeyboardStartFocus } from "@/components/playback/poster-link";
 import { cn } from "@/lib/utils";
+import { embedVideoId } from "@/lib/youtube-thumbnail";
 
 // The 16:9 player of UFC TV (components/home/ufc-tv.tsx) and of the event's
 // live broadcast (components/event-live-embed.tsx: home, /en-vivo and the
@@ -65,14 +67,6 @@ function subscribeToReducedMotion(onChange: () => void) {
   return () => query.removeEventListener("change", onChange);
 }
 
-function PlayIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden>
-      <path d="M8 5.5v13l11-6.5z" />
-    </svg>
-  );
-}
-
 export function LiveEmbedPlayer({
   id,
   src,
@@ -116,19 +110,9 @@ export function LiveEmbedPlayer({
         POSTER_FOCUS_CLASS,
       )}
     >
-      <span
-        aria-hidden
-        className="absolute inset-0 [background:radial-gradient(65%_75%_at_50%_100%,color-mix(in_oklch,var(--brand-ink-primary)_22%,transparent),transparent_70%)]"
-      />
-      <span className="octagon relative grid size-14 place-items-center bg-brand-ink-primary text-brand-ink shadow-[0_0_30px_6px_color-mix(in_oklch,var(--brand-ink-primary)_40%,transparent)] transition-transform duration-200 group-hover:scale-105">
-        <PlayIcon className="ml-1 size-6" />
-      </span>
-      <span className="relative px-3 text-center font-display text-sm font-bold uppercase tracking-[0.14em]">
-        {label}
-      </span>
-      <span className="relative font-mono text-[0.625rem] uppercase tracking-[0.14em] text-brand-ink-foreground/70">
-        {hint}
-      </span>
+      {/* The video's thumbnail (its id is in the embed URL) with the
+          label over it: poster-art.tsx, shared with ClickToPlay. */}
+      <PosterArt videoId={embedVideoId(src)} label={label} hint={hint} size="sm" />
     </PosterLink>
   );
 

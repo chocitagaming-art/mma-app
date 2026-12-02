@@ -20,8 +20,9 @@ import { esperarHidratacion, fakeYouTubeEmbeds } from "./helpers";
 //     Combate es su PROPIA banda de jaula, debajo del muro, en carteles
 //     (DESIGN.md, maqueta): «Ala de Combate ↓» lleva a ella y ?wing=fight,
 //     el enlace de siempre, la pone a la vista.
-//   · «Ver combate» dentro del modal: póster propio, NADA de Google hasta el
-//     clic, y el reproductor dentro del turnero (nunca dos a la vez).
+//   · «Ver combate» dentro del modal: de póster, la miniatura real del vídeo
+//     (lo ÚNICO que se pide a Google antes del clic, decisión del dueño del
+//     2-dic), y el reproductor dentro del turnero (nunca dos a la vez).
 //
 // 🪤 La base de producción YA tiene la migración 031 y sus datos (seed del
 // 18-oct: 11 vídeos, 12 photo_focus, photo_cutout medido). Por eso los asertos
@@ -407,7 +408,7 @@ for (const motor of ["chromium", "webkit"] as const) {
       await expect(tarjeta(panel(pagina), "Forrest Griffin")).toHaveAttribute("data-photo", "cut");
     });
 
-    test("«Ver combate»: póster propio, nada de Google hasta el clic y un solo reproductor", async ({ pagina, google }) => {
+    test("«Ver combate»: la miniatura del vídeo de póster, nada más de Google hasta el clic y un solo reproductor", async ({ pagina, google }) => {
       await abrirSalon(pagina, "?wing=fight");
       await video(combate(pagina), HUGHES_TRIGG).click();
       const dialogo = pagina.getByRole("dialog");
@@ -432,13 +433,18 @@ for (const motor of ["chromium", "webkit"] as const) {
       // Con vídeo guardado no se ofrece la búsqueda.
       await expect(dialogo.getByRole("link", { name: /Buscar en YouTube/ })).toHaveCount(0);
 
-      // Antes del clic: el póster, ni un iframe, ni una petición a Google.
+      // Antes del clic: el póster con la miniatura del vídeo, ni un iframe, y
+      // a Google solo se le pide esa imagen (playback/poster-art.tsx).
       const poster = caja.getByRole("button", { name: /Ver combate · UFC 52/ });
       await expect(poster).toBeVisible();
       await expect(caja).toHaveAttribute("data-turn-state", "poster");
+      const miniatura = poster.locator("img[data-poster-thumb]");
+      await expect(miniatura).toHaveAttribute("src", "https://i.ytimg.com/vi/E2fUq7gT8z4/hqdefault.jpg");
+      await expect.poll(() => miniatura.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+      await expect(poster.locator(".octagon")).toHaveCount(0);
       await pagina.waitForTimeout(800);
       await expect(pagina.locator("iframe")).toHaveCount(0);
-      expect(google).toEqual([]);
+      expect([...new Set(google)]).toEqual(["https://i.ytimg.com/vi/E2fUq7gT8z4/hqdefault.jpg"]);
 
       await poster.click();
       await expect(caja).toHaveAttribute("data-turn-state", "playing-user");

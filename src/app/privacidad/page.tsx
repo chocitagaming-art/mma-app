@@ -50,8 +50,9 @@ export const metadata: Metadata = {
 // (event-weigh-ins.tsx), /videos, /tendencias, «Noticias y vídeos» de la
 // portada (R10, 18-oct-2026: sustituye a la antigua columna de vídeos) y los
 // combates esperan al clic. Las peleas del Ala de Combate del Salón de la Fama
-// (18-oct-2026, components/playback/click-to-play.tsx) también, y con un póster
-// propio: hasta el clic no se descarga nada de Google, ni la miniatura. El
+// (18-oct-2026, components/playback/click-to-play.tsx) también. Desde el
+// 2-dic-2026 (decisión del dueño) su póster, y el de UFC TV y el directo, es
+// la miniatura real del vídeo (playback/poster-art.tsx, i.ytimg.com). El
 // modal de vídeos (video-modal.tsx) y esas peleas están dentro del turnero: al
 // abrir uno se quita el reproductor que hubiera, también el que puso el
 // visitante (UFC TV). El careo, el pesaje y los combates, todavía no
@@ -86,7 +87,7 @@ export default function PrivacidadPage() {
     <LegalPage
       doc="privacidad"
       titulo="Privacidad"
-      actualizado="29 de noviembre de 2026"
+      actualizado="2 de diciembre de 2026"
       entradilla={
         <>
           Resumen: <strong>no hay cuentas, esta web no usa cookies y no se vende
@@ -284,19 +285,18 @@ export default function PrivacidadPage() {
             directo de la velada (en la portada, en /en-vivo y en la página del
             evento) cargan el reproductor por sí mismos cuando se ve más de la
             mitad de él, y arrancan sin sonido. Nunca hay más de uno a la vez.
-            Si tu sistema pide reducir el movimiento, no se carga ningún
-            reproductor hasta que lo pulses.
+            Hasta entonces se ve su miniatura, que se descarga de un servidor
+            de YouTube (i.ytimg.com). Si tu sistema pide reducir el movimiento,
+            no se carga ningún reproductor hasta que lo pulses.
           </li>
           <li>
             <strong>Lo que espera a que pulses.</strong> En el careo oficial y en el vídeo del
             pesaje (en /en-vivo y en la página de cada evento), en /videos, en
-            /tendencias, en las noticias y vídeos de la portada y en los vídeos de
-            cada combate se ve primero una miniatura, y el reproductor solo se
-            carga cuando pulsas «play». La
-            miniatura sí se descarga de un servidor de YouTube (i.ytimg.com).
-            En las peleas del Ala de Combate del Salón de la Fama, el reproductor
-            también espera a que pulses, y el cartel es nuestro: hasta ese
-            momento no se descarga nada de YouTube, ni siquiera la miniatura.
+            /tendencias, en las noticias y vídeos de la portada, en los vídeos de
+            cada combate y en las peleas del Ala de Combate del Salón de la Fama
+            se ve primero una miniatura, y el reproductor solo se carga cuando
+            pulsas «play». La miniatura sí se descarga de un servidor de YouTube
+            (i.ytimg.com).
             En /videos, en
             /tendencias, en las noticias y vídeos de la portada y en el Salón de
             la Fama, al abrir un vídeo se quita el reproductor que hubiera

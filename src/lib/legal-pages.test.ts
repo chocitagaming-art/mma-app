@@ -298,16 +298,27 @@ describe("/privacidad cuenta lo que hace el reproductor de YouTube", () => {
     // La del último cambio de la página. Hasta el 28-nov medía el 18-oct (los
     // vídeos del Salón y los enlaces a Instagram y X de la ficha, R8 y R6); el
     // 28-nov (s22 + c3) el canal para ejercer los derechos pasa del correo,
-    // que rebota (mmastatus.app no tiene MX), al formulario de /contacto.
-    expect(texto).toContain("Última actualización: 29 de noviembre de 2026");
+    // que rebota (mmastatus.app no tiene MX), al formulario de /contacto. El
+    // 2-dic, los pósters de los reproductores pasan a ser la miniatura real.
+    expect(texto).toContain("Última actualización: 2 de diciembre de 2026");
   });
 
-  it("cuenta las peleas del Salón entre los vídeos, y que esperan al clic sin miniatura", () => {
+  // 2-dic-2026 (el dueño): el póster de las peleas del Salón, de UFC TV y del
+  // directo es la miniatura real del vídeo (playback/poster-art.tsx), que se
+  // descarga de i.ytimg.com. La página no puede seguir diciendo lo contrario.
+  it("cuenta las peleas del Salón entre los vídeos, que esperan al clic CON su miniatura de YouTube", () => {
     expect(texto).toMatch(/Ala de Combate del Salón de la Fama se ven con el reproductor/);
     const inicio = texto.indexOf("Lo que espera a que pulses.");
     const vineta = texto.slice(inicio, texto.indexOf("Lo que hace el reproductor", inicio));
-    expect(vineta).toMatch(/Ala de Combate del Salón de la Fama/);
-    expect(vineta).toMatch(/ni siquiera la miniatura/);
+    expect(vineta).toMatch(/Ala de Combate del Salón de la Fama\s+se ve primero una miniatura/);
+    expect(vineta).toMatch(/i\.ytimg\.com/);
+    expect(texto).not.toMatch(/ni siquiera la miniatura/);
+  });
+
+  it("UFC TV y el directo: antes de cargarse se ve su miniatura, de i.ytimg.com", () => {
+    const inicio = texto.indexOf("Lo que se carga solo.");
+    const vineta = texto.slice(inicio, texto.indexOf("Lo que espera a que pulses.", inicio));
+    expect(vineta).toMatch(/Hasta entonces se ve su miniatura, que se descarga de un servidor\s+de YouTube \(i\.ytimg\.com\)/);
   });
 });
 
