@@ -156,7 +156,7 @@ describe("P4PSection", () => {
   it("titular: one headline written from the data, the tab's own, live for the switch", () => {
     const html = render(men, women);
     expect(html).toMatch(
-      /<p class="titular titular--b" data-titular-p4p="" aria-live="polite"><b class="t-belt">Cinco<\/b> de los seis primeros llevan cinturón/,
+      /<p class="titular titular--b" data-titular-p4p="" aria-live="polite"><b class="t-belt">Cinco<\/b> de los seis primeros llevan <span class="h-kw text-\[var\(--gold-ink\)\]">cinturón<\/span>/,
     );
     // the source is said once, under it, whatever the tab
     expect(html).toContain("ranking oficial de UFC");
