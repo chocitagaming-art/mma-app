@@ -4,7 +4,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { LIVE_ROW_LAYOUT, LiveBoutRow } from "@/components/live/live-bout-row";
+import { LiveBoutRow } from "@/components/live/live-bout-row";
+import { LIVE_ROW_LAYOUT } from "@/components/live/live-row-layout";
 import { cardPick } from "@/lib/event-card";
 import { boutOutcome } from "@/lib/fight-result";
 import type { LiveRow } from "@/lib/live-view-types";

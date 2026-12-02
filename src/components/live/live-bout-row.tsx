@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { ResultMark } from "@/components/broadcast/result-mark";
 import { FighterHeadshot } from "@/components/fighter-headshot";
+import { LIVE_ROW_LAYOUT } from "@/components/live/live-row-layout";
 import type { CardPick } from "@/lib/event-card";
 import { displayLastName } from "@/lib/fight-headline";
 import { formatMethod, formatRecord, formatWeightClass } from "@/lib/format";
@@ -26,25 +27,6 @@ import type { EventBoutFighter } from "@/lib/types";
 //
 // It is drawn on the server; it imports lib/format.ts, so the header must never
 // import it (the layout's JS budget).
-
-/**
- * The boxes of the row, by class. loading.tsx draws its skeleton rows with these
- * same classes, so the grid of directo-fila.css lays both out alike and the card
- * does not jump when the page arrives (loading.test.ts checks it).
- */
-export const LIVE_ROW_LAYOUT = {
-  board: "board board--dir",
-  row: "fr",
-  state: "fr__div fr__st",
-  corner: { r: "fr__f fr__f--r", b: "fr__f fr__f--b" },
-  face: "fr__av",
-  name: "fr__n",
-  vs: "fr__vs",
-  info: "fr__info",
-  method: "fr__m",
-  time: "fr__t",
-  pick: "fr__p",
-} as const;
 
 /** The row's class: one per state. */
 type RowKind = "fin" | "live" | "seal" | "next" | "pend";

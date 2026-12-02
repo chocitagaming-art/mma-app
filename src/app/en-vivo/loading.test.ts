@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 
 import LivePageLoading from "@/app/en-vivo/loading";
 import { FighterHeadshot } from "@/components/fighter-headshot";
-import { LIVE_ROW_LAYOUT, LiveBoutRow } from "@/components/live/live-bout-row";
+import { LiveBoutRow } from "@/components/live/live-bout-row";
+import { LIVE_ROW_LAYOUT } from "@/components/live/live-row-layout";
 import { cardPick } from "@/lib/event-card";
 import { LIVE_PLAYER_COLUMN } from "@/lib/live-player-column";
 import type { LiveRow } from "@/lib/live-view-types";

@@ -1,4 +1,4 @@
-import { LIVE_ROW_LAYOUT } from "@/components/live/live-bout-row";
+import { LIVE_ROW_LAYOUT } from "@/components/live/live-row-layout";
 import { LIVE_PLAYER_COLUMN } from "@/lib/live-player-column";
 
 // Route CSS of /en-vivo, all under .dir: the same list as page.tsx.

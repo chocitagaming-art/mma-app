@@ -1,4 +1,5 @@
 import velada1100 from "@/lib/__fixtures__/velada-1100.json";
+import { groupBoutsBySegment } from "@/lib/event-sections";
 import { parseEventTimestamp } from "@/lib/event-time";
 import type { EnVivoFixtureState, LiveSnapshot } from "@/lib/live-snapshot";
 import type { LiveExtras } from "@/lib/live-view-types";
@@ -208,6 +209,9 @@ function lastEvent(): LastEventResults {
     eventDate: V.event.eventDate,
     location: V.event.location,
     bouts: V.event.bouts.filter((bout) => bout.cardSegment === "main"),
+    // The whole card by section, as getLastEventResults builds it (D1, portada-res).
+    sections: groupBoutsBySegment(V.event.bouts),
+    modelForecastKept: false,
   };
 }
 

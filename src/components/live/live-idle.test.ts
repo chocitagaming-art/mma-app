@@ -123,6 +123,9 @@ const LAST: LastEventResults = {
     bout(30001, 1, "Jiri Prochazka", "Navajo Stirling", "blue", 1.6, 2.4),
     bout(30002, 2, "Ana Uno", "Berta Dos", "blue", 1.5, 2.6),
   ],
+  // The idle page reads neither (they are the home's «Resultados»).
+  sections: [],
+  modelForecastKept: false,
 };
 
 const render = (props: { hero: NextEventHero | null; last: LastEventResults | null }) =>
