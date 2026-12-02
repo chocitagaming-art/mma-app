@@ -3,19 +3,18 @@ import { describe, expect, it } from "vitest";
 import nextConfig from "../../next.config";
 import { MERGED_FIGHTERS, mergedFighterRedirects } from "@/lib/merged-fighters";
 
-// u-i6b/u-i6c (2-dic-2026): five duplicate profiles are merged in the base into
-// the one that stays. Their URLs are indexed: without a redirect they would be
+// u-i6b (2-dic-2026): a duplicate profile merged in the base into the one that
+// stays (only Bruno Silva so far; the other four wait for their merge). Their URLs are indexed: without a redirect they would be
 // a 404. A real 308 from next.config.ts (like /news and /videos).
 
 describe("MERGED_FIGHTERS", () => {
-  it("los cinco pares de la fusión, duplicado → el que se queda", () => {
-    expect(MERGED_FIGHTERS).toEqual([
-      { from: 9152, to: 1807, name: "Bruno Silva" },
-      { from: 7250, to: 6358, name: "Jose Miguel Delgado" },
-      { from: 9133, to: 9150, name: "Joseph Kropschot" },
-      { from: 3653, to: 7279, name: "Mark Madsen" },
-      { from: 7247, to: 9065, name: "Robert Ruchala" },
-    ]);
+  it("solo la fusión hecha: Bruno Silva, 9152 → 1807", () => {
+    expect(MERGED_FIGHTERS).toEqual([{ from: 9152, to: 1807, name: "Bruno Silva" }]);
+  });
+
+  it("las cuatro fichas aún sin fusionar NO se redirigen (su página seguiría abriendo)", () => {
+    const from = MERGED_FIGHTERS.map((pair) => pair.from);
+    for (const id of [7250, 9133, 3653, 7247]) expect(from).not.toContain(id);
   });
 
   it("sin cadenas ni bucles: ningún destino es a la vez un origen, y ningún origen se repite", () => {
@@ -32,7 +31,7 @@ describe("MERGED_FIGHTERS", () => {
 });
 
 describe("redirecciones de next.config", () => {
-  it("/fighters/9152 es un 308 permanente a /fighters/1807, y así los cinco", async () => {
+  it("/fighters/9152 es un 308 permanente a /fighters/1807, y así cada par", async () => {
     const redirects = await nextConfig.redirects!();
     expect(redirects).toEqual(expect.arrayContaining(mergedFighterRedirects()));
     expect(redirects).toContainEqual({
