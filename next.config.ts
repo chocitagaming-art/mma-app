@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { fileURLToPath } from "node:url";
 
+import { mergedFighterRedirects } from "./src/lib/merged-fighters";
 import { buildSecurityHeaders } from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
@@ -80,6 +81,10 @@ const nextConfig: NextConfig = {
       // header). A real 308, like /news; an old link's query travels with it
       // (Next appends it to the destination's ?tipo=canales).
       { source: "/videos", destination: "/tendencias?tipo=canales", permanent: true },
+      // u-i6b/u-i6c (2-dic-2026): the profiles merged in the base (a duplicate of
+      // one person) are a 308 to the one that stays, not a 404. The list and why
+      // live in src/lib/merged-fighters.ts.
+      ...mergedFighterRedirects(),
     ];
   },
   // Cabeceras de seguridad ESTÁTICAS (HSTS, nosniff, …) a toda respuesta. La CSP NO

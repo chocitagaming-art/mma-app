@@ -31,6 +31,7 @@ import {
   historyHeadline,
   performanceHeadline,
 } from "@/lib/ficha-view";
+import { HOMONYM_SEPARATOR, fighterDisplayName, homonymSuffix } from "@/lib/fighter-display-name";
 import { inferFighterGender } from "@/lib/fighter-silhouette";
 import {
   computeAge,
@@ -113,9 +114,12 @@ export async function generateMetadata({
     };
   }
 
+  // u-i6e: a real homonym says which one in the tab and in the results page:
+  // «Bruno Silva · Peso Medio».
+  const displayName = fighterDisplayName(detail.fighter.name, detail.homonymWeightClass);
   return {
-    title: `${detail.fighter.name}`,
-    description: `Historial de peleas y estadísticas agregadas de rendimiento de ${detail.fighter.name}.`,
+    title: displayName,
+    description: `Historial de peleas y estadísticas agregadas de rendimiento de ${displayName}.`,
     // Canónica con el id NUMÉRICO ya parseado, no con el texto de la ruta:
     // /fighters/06493 y /fighters/006493 sirven la MISMA ficha con un 200
     // (comprobado en producción el 28-jul-2026), y sin esto Google ve varias
@@ -255,6 +259,8 @@ export default async function FighterDetailPage({
   const lastFightBadge = lastFight && isRegionalLastFight ? promotionBadge(lastFight) : null;
   const nextBout = upcomingBouts[0] ?? null;
   const division = detail.latestWeightClass ? formatWeightClass(detail.latestWeightClass) : null;
+  // u-i6e: «· Peso Medio» after the name in the h1, only for a real homonym.
+  const homonymLabel = homonymSuffix(detail.homonymWeightClass);
   // «Campeona» / «la campeona» on a woman's page (owner, 30-oct-2026).
   const isFemale = inferFighterGender(fighter.name, detail.latestWeightClass) === "female";
 
@@ -502,6 +508,7 @@ export default async function FighterDetailPage({
             </div>
             <h1 className="fh__name" id="h1">
               {fighter.name}
+              {homonymLabel ? <span className="fh__homonym">{`${HOMONYM_SEPARATOR}${homonymLabel}`}</span> : null}
             </h1>
             {fighter.nickname ? <p className="fh__nick">«{fighter.nickname}»</p> : null}
           </div>

@@ -133,6 +133,16 @@
     text-shadow: 0 2px 30px rgba(0, 0, 0, 0.6);
     color: var(--ink);
   }
+  /* u-i6e: «· Peso Medio» after a real homonym's name. Inside the h1 (its
+     accessible name says which Bruno Silva), but read as a label, not a name. */
+  .ficha .fh__homonym {
+    font-size: 0.38em;
+    font-stretch: 100%;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    color: var(--ink-2);
+    text-shadow: none;
+  }
   .ficha .fh__nick {
     margin: var(--s3) 0 0;
     font: 500 1.12rem / 1.3 var(--f-text);

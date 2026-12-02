@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { FighterHeadshot } from "@/components/fighter-headshot";
+import { fighterDisplayName } from "@/lib/fighter-display-name";
 import { formatStance, formatWeightClass } from "@/lib/format";
 import type { FighterSearchResult } from "@/lib/types";
 
@@ -284,7 +285,7 @@ export function FightersFilterBar({ weightClasses, stances, nationalities, curre
                     size="sm"
                     className="size-9 shrink-0"
                   />
-                  <b>{fighter.name}</b>
+                  <b>{fighterDisplayName(fighter.name, fighter.homonymWeightClass)}</b>
                 </span>
                 <span>{fighter.nationality ?? "Nacionalidad no disponible"}</span>
               </a>

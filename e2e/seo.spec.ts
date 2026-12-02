@@ -242,6 +242,19 @@ test("las páginas con datos estructurados no generan ni una violación de CSP",
   csp.expectCero("las tres rutas con datos estructurados");
 });
 
+// 2-dic-2026: /enfrentamiento cargada DIRECTA pedía un chunk sin nonce (su
+// loading.tsx dibujaba DetailHeader → BackLink, "use client"; Next 16.2 escribe
+// sin nonce los scripts que solo trae un loading). Lo vigila también, sin
+// navegador, src/app/loading-csp.test.ts.
+test("/enfrentamiento cargada directa no genera ni una violación de CSP", async ({ page, baseURL }) => {
+  const csp = observarViolacionesCsp(page);
+  await aislarDeTerceros(page, baseURL);
+  await page.goto("/enfrentamiento", { waitUntil: "load" });
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator("h1")).toHaveText("Arma tu enfrentamiento UFC");
+  csp.expectCero("/enfrentamiento cargada directa");
+});
+
 // FASE 7 — invariantes de /ufc-hoy.
 //
 // Lo que NO se puede probar aquí: "aparece SÍ". La respuesta depende del día, y

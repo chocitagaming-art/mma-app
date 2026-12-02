@@ -222,7 +222,7 @@ test("enfrentamiento: la comparativa por pelea va en filas en espejo", async ({ 
 // /enfrentamiento («Knockdowns») ran out of its 6.2rem column onto the blue
 // figure: «SIGNIFICATIVOS» reached the «46». Same measure as the tape: the
 // painted text (a Range) against its own box, and against the two figures.
-for (const url of ["/fights/14232", "/enfrentamiento?red=7090&blue=6914", "/enfrentamiento?red=9152&blue=6543"]) {
+for (const url of ["/fights/14232", "/enfrentamiento?red=7090&blue=6914", "/enfrentamiento?red=1807&blue=6543"]) {
   test(`tablas en espejo (${url}): la etiqueta y las cifras caben en su columna a 390 y 768`, async ({ page }) => {
     await abrir(page, url);
     await expect(page.locator(".mir__r").first()).toBeVisible();

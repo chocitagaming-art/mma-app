@@ -43,7 +43,9 @@ import { expectNoHorizontalOverflow } from "./helpers";
 // 3821 es una ficha normal, de las 8.580 que NO tienen película: ahí el bloque
 // de agarre queda pegado a "Asalto a asalto" sin nada en medio.
 // s22 (tanda 4): la ficha del luchador en el diseño nuevo, con la de un
-// debutante sin peleas (9133, Kropschot: estados vacíos, nunca ceros).
+// debutante sin peleas en la UFC (estados vacíos, nunca ceros). u-i6e (1-dic):
+// era la 9133 (Kropschot), que se fusiona en la 9150; ahora la 263 (Lucas
+// Camacho: 0 peleas en `fights`, 7 de historial fuera de la UFC, 0 noticias).
 // s22 (tanda 4, «evento», 29-nov): la ficha del evento en el diseño nuevo, una
 // pasada (1093, UFC 333: titular, ganador, caja de las casas, bonos, Título,
 // caras en gris) y una próxima lejana (1101, feb-2027: póster junto a los
@@ -56,7 +58,7 @@ const FICHAS = [
   { url: "/fights/14232", que: "los tres bloques" },
   { url: "/fights/3821", que: "sin película" },
   { url: "/fighters/6493", que: "ficha del luchador" },
-  { url: "/fighters/9133", que: "ficha de un debutante" },
+  { url: "/fighters/263", que: "ficha de un debutante" },
   { url: "/eventos/1093", que: "evento pasado" },
   { url: "/eventos/1101", que: "evento próximo" },
   { url: "/tendencias", que: "tendencias" },

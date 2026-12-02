@@ -1,4 +1,4 @@
-import { DetailHeader } from "@/components/broadcast/detail-header";
+import { DetailHeaderBody } from "@/components/broadcast/detail-header-body";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { VsGlove } from "@/components/vs-glove";
 
@@ -47,8 +47,10 @@ export default function EnfrentamientoLoading() {
         Cargando el enfrentamiento…
       </p>
       <section className="pick air" aria-labelledby="h1">
-        {/* The same header MatchupClient draws: its h1 is already the page's. */}
-        <DetailHeader
+        {/* The same header MatchupClient draws: its h1 is already the page's.
+            DetailHeaderBody, not DetailHeader: no "use client" from a loading.tsx
+            (its chunk would go out without the CSP nonce). */}
+        <DetailHeaderBody
           kicker="Enfrentamiento"
           meta={
             <>
