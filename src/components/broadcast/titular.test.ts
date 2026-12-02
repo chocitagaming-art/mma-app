@@ -48,6 +48,13 @@ describe("HeadlineSegs con palabra clave", () => {
     );
   });
 
+  it("una expresión con /g también marca (sin lastIndex que se arrastre entre test y match)", () => {
+    const out = renderToStaticMarkup(
+      createElement(HeadlineSegs, { segs: ["llevan cinturón"], keyword: { re: /cinturón/g, tone: "belt" } }),
+    );
+    expect(out).toBe('llevan <span class="h-kw text-[var(--gold-ink)]">cinturón</span>');
+  });
+
   it("sin palabra clave, igual que antes", () => {
     const out = renderToStaticMarkup(createElement(HeadlineSegs, { segs: ["Jones manda con ", { b: "27-1-0" }] }));
     expect(out).toBe("Jones manda con <b>27-1-0</b>");

@@ -43,6 +43,11 @@ const KEYWORD_CLASS = {
   belt: "h-kw text-[var(--gold-ink)]",
 } as const;
 
+/** The same pattern without the g/y flags, so it keeps no lastIndex between calls. */
+function stateless(re: RegExp): RegExp {
+  return re.global || re.sticky ? new RegExp(re.source, re.flags.replace(/[gy]/g, "")) : re;
+}
+
 /**
  * `text` with the FIRST match of `keyword.re` wrapped in its coloured span, or
  * `text` untouched when nothing matches (the headline is written from the data,
@@ -50,13 +55,16 @@ const KEYWORD_CLASS = {
  */
 export function markKeyword(text: string, keyword: HeadlineKeyword | undefined): ReactNode {
   if (!keyword) return text;
-  const m = keyword.re.exec(text);
-  if (!m || !m[0]) return text;
+  // match() without g/y: a stateless first match (a /g regex's lastIndex would
+  // make a second call on the same RegExp miss it).
+  const m = text.match(stateless(keyword.re));
+  if (!m || !m[0] || m.index == null) return text;
+  const at = m.index;
   return (
     <>
-      {text.slice(0, m.index)}
+      {text.slice(0, at)}
       <span className={KEYWORD_CLASS[keyword.tone ?? "key"]}>{m[0]}</span>
-      {text.slice(m.index + m[0].length)}
+      {text.slice(at + m[0].length)}
     </>
   );
 }
@@ -64,7 +72,7 @@ export function markKeyword(text: string, keyword: HeadlineKeyword | undefined):
 /** The pieces of a headline (lib/headline-segs.ts), each figure in its <Fig>;
  * with `keyword`, its first match among the plain pieces is marked too. */
 export function HeadlineSegs({ segs, keyword }: { segs: HeadSeg[]; keyword?: HeadlineKeyword }) {
-  const at = keyword ? segs.findIndex((seg) => typeof seg === "string" && keyword.re.test(seg)) : -1;
+  const at = keyword ? segs.findIndex((seg) => typeof seg === "string" && stateless(keyword.re).test(seg)) : -1;
   return (
     <>
       {segs.map((seg, i) =>
