@@ -377,11 +377,11 @@
     width: 56px;
   }
 
-  /* h-7: from 1150 px the duel puts its corners in side columns (160 px at least) with the bodies
+  /* h-7: from 1000 px the duel puts its corners in side columns (160 px at least) with the bodies
      between them, and holds 580 px in the phases with a player (directo-duelo.css): the stage does
      the same, so the card below does not move when the page arrives. The monitor beside it is in
      its own rows and does not follow the stage's height. */
-  @media (min-width: 1150px) {
+  @media (min-width: 1000px) {
     .dir .dks__stage {
       min-height: 580px;
     }

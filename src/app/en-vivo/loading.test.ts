@@ -264,14 +264,14 @@ describe("el esqueleto de /en-vivo", () => {
   });
 
   // h-7 (2-dic): the duel puts its corners in side columns with the bodies between them; from
-  // 1150 px it holds 580 px in the phases with a player. The skeleton's stage draws the same
+  // 1000 px it holds 580 px in the phases with a player. The skeleton's stage draws the same
   // columns and, there, the same height (the card below does not jump when the page arrives).
-  it("🔴 h-7: el escenario del esqueleto tiene las columnas del duelo y, desde 1150 px, su alto", () => {
-    const ancho = CSS.slice(CSS.indexOf("@media (min-width: 1150px)"), CSS.indexOf("@media (max-width: 900px)"));
-    expect(CSS.indexOf("@media (min-width: 1150px)"), "sin bloque ≥ 1150 px en directo-fila.css").toBeGreaterThan(0);
-    const duelo = DUELO.slice(DUELO.indexOf("@media (min-width:1150px)"), DUELO.indexOf("@media (max-width:900px)"));
+  it("🔴 h-7: el escenario del esqueleto tiene las columnas del duelo y, desde 1000 px, su alto", () => {
+    const ancho = CSS.slice(CSS.indexOf("@media (min-width: 1000px)"), CSS.indexOf("@media (max-width: 900px)"));
+    expect(CSS.indexOf("@media (min-width: 1000px)"), "sin bloque ≥ 1000 px en directo-fila.css").toBeGreaterThan(0);
+    const duelo = DUELO.slice(DUELO.indexOf("@media (min-width:1000px)"), DUELO.indexOf("@media (max-width:900px)"));
     const altoDuelo = duelo.match(/\.dir \.duel:is\([^)]*\)\s*\{\s*min-height:\s*(\d+)px/)?.[1];
-    expect(altoDuelo, "el duelo no reserva alto desde 1150 px").toBeDefined();
+    expect(altoDuelo, "el duelo no reserva alto desde 1000 px").toBeDefined();
     expect(ancho).toMatch(new RegExp(`\\.dir \\.dks__stage\\s*\\{\\s*min-height:\\s*${altoDuelo}px`));
     const colsDuelo = duelo.match(/\.dir \.duel\s*\{\s*grid-template-columns:\s*([^;]+);/)?.[1];
     expect(colsDuelo).toBeDefined();

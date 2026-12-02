@@ -236,8 +236,8 @@
      the stamp (3rem), the method line and «Provisional», each no wider than the
      corner, so at worst three rows, the method in two lines at its 11 px floor
      (2 × 11 px + .8em of padding): 12 px + 48 + 4 + 30.8 + 4 + 25.3 ≈ 124.1 px
-     (at 901-1280 the corner is 176-331 px and they never share a row; from
-     ≈ 1300 the last two do). Both slots reserve the tallest, and the foot sits
+     (at 901-999 the corner is 176-200 px, from 1000 the h-7 side column, 160 px
+     or more: the last two share a row only in the widest ones). Both slots reserve the tallest, and the foot sits
      at the bottom of its slot. e2e/directo-estados measures them at 11 widths.
 
      The full name: at most two lines, sized from the corner and --name-w (the
@@ -283,11 +283,18 @@
      at 901 px): «Esquina roja» (~132 px), «Provisional» (~124), the method
      line at its 11 px floor in two lines («No pudo continuar ·» ~151), a
      15-letter surname in the stamp at 17 px, «Zabit Magomedsharipov» at 18 px.
-     From 1150 px only: below it the middle column is too narrow for two bodies
-     and the glove (at 1100 it would leave 92 px a body, at 901 none), so
-     901-1149 keeps the old duel. Only the photos' box and the figure's size
-     change; every reserve above (name, seal, foot) stays, so P0-4 holds. */
-  @media (min-width:1150px) {
+     From 1000 px only: there each body still gets 50 px or more (≈ 61 at
+     1024, the iPad on its side; 77 at 1101, where the page's side column
+     goes from 300 to 340 px; 100 at 1150), counted with a 16 px scrollbar;
+     below it the middle column runs out (5 px a body at 901), so 901-999
+     keeps the old duel. The side column is the same 160 px from 1000 to
+     ≈ 1340, so every corner piece is as at 1150. Only the photos' box and the
+     figure's size change; every reserve above (name, seal, foot) stays, so
+     P0-4 holds. The cost: up to ≈ 1300 px a body's box is narrower than the
+     full-height cut-out (≈ 190 px wide at 1180), so its outer side (an arm, a
+     shoulder) is cut by .duel__img, as FighterFullBody does in any narrow box;
+     the 40 px apart and the 160 px corners are what pays for it. */
+  @media (min-width:1000px) {
     .dir .duel { grid-template-columns: max(20%, 160px) minmax(0, 1fr) max(20%, 160px); }
     .dir .duel:is([data-fase="combate"], [data-fase="sellando"], [data-fase="resultado"], [data-fase="entre"]) { min-height: 580px; }
     .dir .duel > .fx--r { grid-column: 1; }
@@ -335,9 +342,14 @@
        readable surname needs (12 px at 0.5 em a letter, the plate's 19-20 px of
        padding, a hair to spare): 22 px + 6.2 px a letter of the longer of the two
        (--duel-n, written by LiveDuel). Only the rare long names (11 letters or
-       more at 320-390) take it: their fight's bodies get narrower, never covered. */
+       more at 320-390) take it, and only up to half the viewport less the gutter
+       and 52 px: each body keeps 30 px or more (the half, less the gutter, the
+       column, the 6 px gap and the 16 px offset) and the columns always fit the
+       duel. Past that cap the surname shrinks in its column, never cut: 12 px or
+       more up to 15 letters from 360 px, about 9.5 px at 320 (review of h-7: with
+       no cap «Della Maddalena» left 7 px a body at 320, 27 at 360). */
     .dir .duel {
-      --h7-c: max(clamp(84px, 22vw, 176px), calc(22px + 6.2px * var(--duel-n, 0)));
+      --h7-c: max(clamp(84px, 22vw, 176px), min(calc(22px + 6.2px * var(--duel-n, 0)), calc(50vw - var(--gut) - 52px)));
       grid-template-columns: var(--h7-c) minmax(0, 1fr) var(--h7-c);
       gap: var(--s3) 6px; min-height: 0;
       margin: 0 calc(-1 * var(--gut)); padding: var(--s4) var(--gut);
@@ -351,7 +363,7 @@
     .dir .duel > .mid { grid-column: 2; }
     /* the corner fills its column down to the foot (the method line hangs from its bottom, below);
        in the previa the countdown owns the first row, so the corners stay in the second */
-    .dir .duel:not([data-fase="previa"]) > .fx { grid-row: 1 / 3; align-self: stretch; }
+    .dir .duel:not([data-fase="previa"]) > .fx { grid-row: 1 / 3; align-self: stretch; position: relative; }
     .dir .duel:not([data-fase="previa"]) > .mid { grid-row: 1 / 3; }
     /* each body: half the middle column, 16 px off the centre line, so the 30 px glove sits between
        the two; from the top to above the foot. Only the photo is clipped, not the lamp behind it */
@@ -400,11 +412,13 @@
        is taken out of the corner's flow and set in the foot under the winner,
        centred in the foot's 4.25rem, where the lead bar leaves the room once
        somebody has won (the mock-up's .duel[data-lose] .lb).
-       h-7: the corner (a container, so the line's containing block) runs down
-       to the foot, the slot is neither positioned nor a container here, so the
-       line hangs from the corner's bottom. Its yardstick is the duel's inner
-       width, the viewport less the two gutters and 16 px for a desktop
-       scrollbar: «No pudo continuar · R1 · 0:15» keeps .75rem down to 320 px. */
+       h-7: the corner runs down to the foot and is positioned (above), the slot
+       is neither positioned nor a container here, so the line hangs from the
+       corner's bottom. Being a container is not enough: container-type gives
+       style and inline-size containment, no layout containment, so without
+       position the line hung from the duel and fell under it, clipped. Its
+       yardstick is the duel's inner width, the viewport less the two gutters
+       and 16 px for a desktop scrollbar: «No pudo continuar · R1 · 0:15» keeps .75rem down to 320 px. */
     .dir .fx__seal { height: 2.15rem; position: static; container-type: normal; }
     .dir .seal { flex-wrap: nowrap; margin-top: 0; max-width: 100%; }
     .dir .seal .seal__p { display: none; }

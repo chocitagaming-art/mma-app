@@ -563,13 +563,17 @@ describe("LiveDuel: the duel per phase", () => {
     // the longest line a winner gets («No pudo continuar · R1 · 0:15», 29) keeps .75rem at 320 px
     expect((320 - 2 * 16 - bar) / (29 * perLetter + 1.85)).toBeGreaterThanOrEqual(12);
     expect(rule(BASE(), ".dir .fx__seal")).toMatch(/position:\s*relative/);
-    // on the phone the line hangs from the CORNER (a container, so its containing block), which
-    // runs down to the foot: the slot is neither positioned nor a container there
+    // on the phone the line hangs from the CORNER, which runs down to the foot: the slot is
+    // neither positioned nor a container there. Being a container (container-type: inline-size)
+    // does NOT make the corner the line's containing block (that is style + inline-size
+    // containment, no layout containment: checked in Chrome on 2-dic): it has to be positioned,
+    // or the line hangs from the duel and falls under its bottom, clipped (review of h-7)
     const slot = rule(phone, ".dir .fx__seal");
     expect(slot).toMatch(/position:\s*static/);
     expect(slot).toMatch(/container-type:\s*normal/);
-    expect(rule(BASE(), ".dir .fx")).toMatch(/container-type:\s*inline-size/);
-    expect(rule(phone, '.dir .duel:not([data-fase="previa"]) > .fx')).toMatch(/grid-row:\s*1 \/ 3;\s*align-self:\s*stretch/);
+    const corner = rule(phone, '.dir .duel:not([data-fase="previa"]) > .fx');
+    expect(corner).toMatch(/grid-row:\s*1 \/ 3;\s*align-self:\s*stretch/);
+    expect(corner, "the phone's corner is not the method line's containing block").toMatch(/position:\s*relative/);
     expect(rule(phone, ".dir .fx--r .seal__m")).toMatch(/left:\s*0/);
     expect(rule(phone, ".dir .fx--b .seal__m")).toMatch(/right:\s*0/);
     expect(rule(phone, ".dir .duel[data-lose] .lb")).toMatch(/display:\s*none/);
@@ -679,10 +683,12 @@ describe("LiveDuel: the duel per phase", () => {
 // as before. The geometry is CSS; e2e/directo-estados measures that nothing of
 // a corner, nor the glove, lands on a photo, and that the player keeps still.
 describe("h-7: the bodies in the middle, the corners at the sides, the glove between", () => {
-  /** The desktop block of h-7 (≥ 1150 px), comments out. */
+  /** The h-7 desktop block's lower bound: the one four-digit min-width of the stylesheet. */
+  const H7_FROM = () => Number(DUEL_CSS().match(/@media \(min-width:(\d{4})px\)/)?.[1]);
+  /** The desktop block of h-7 (≥ H7_FROM px), comments out. */
   const H7_DESK = () => {
     const css = DUEL_CSS().replace(/\/\*[\s\S]*?\*\//g, "");
-    const start = css.indexOf("@media (min-width:1150px)");
+    const start = css.indexOf(`@media (min-width:${H7_FROM()}px)`);
     return start < 0 ? "" : css.slice(start, css.indexOf("@media (max-width:900px)", start));
   };
   /** The tablet block (601-900 px), comments out. */
@@ -708,19 +714,37 @@ describe("h-7: the bodies in the middle, the corners at the sides, the glove bet
   it("the phone: side columns as wide as a readable surname needs, the bodies in the middle one", () => {
     const phone = PHONE();
     const d = rule(phone, ".dir .duel");
-    const col = d.match(/--h7-c:\s*max\(clamp\((\d+)px,\s*(\d+)vw,\s*(\d+)px\),\s*calc\((\d+)px \+ ([\d.]+)px \* var\(--duel-n, 0\)\)\);/);
-    expect(col, "the side column is not the mock-up's clamp with a floor from --duel-n").not.toBeNull();
-    const [min, , , base, perLetter] = col!.slice(1).map(Number);
+    const col = d.match(
+      /--h7-c:\s*max\(clamp\((\d+)px,\s*(\d+)vw,\s*(\d+)px\),\s*min\(calc\((\d+)px \+ ([\d.]+)px \* var\(--duel-n, 0\)\),\s*calc\(50vw - var\(--gut\) - (\d+)px\)\)\);/,
+    );
+    expect(col, "the side column is not the mock-up's clamp, widened by --duel-n up to a cap that keeps the bodies").not.toBeNull();
+    const [min, vw, max, base, perLetter, cap] = col!.slice(1).map(Number);
     expect(d).toMatch(/grid-template-columns:\s*var\(--h7-c\) minmax\(0, 1fr\) var\(--h7-c\)/);
-    // the surname in its plate and in the stamp: (column − padding) / (letters × 0.5) ≥ 12 px
     const name = rule(phone, ".dir .fx__name .s").match(/\(100cqi - (\d+)px\) \/ \(var\(--name-n\) \* ([\d.]+)\)/);
     const seal = rule(phone, ".dir .seal__n").match(/\(100cqi - (\d+)px\) \/ \(var\(--seal-n\) \* ([\d.]+)\)/);
     expect(name).not.toBeNull();
     expect(seal).not.toBeNull();
-    for (let n = 1; n <= 24; n += 1) {
-      const c = Math.max(min, base + perLetter * n);
-      for (const [pad, em] of [name!, seal!].map((m) => [Number(m[1]), Number(m[2])])) {
-        expect((c - pad) / (n * em), `${n} letters in ${c} px`).toBeGreaterThanOrEqual(12);
+    const off = Number(rule(phone, ".dir .duel .duel__ph--r").match(/right:\s*calc\(50% \+ (\d+)px\)/)?.[1]);
+    expect(off).toBeGreaterThan(0);
+    // Review of h-7: a long surname widened the columns with no cap, and the bodies went to a
+    // strip («Della Maddalena», 15 letters: 7 px a body at 320, 27 at 360; 0 from 17 letters, and
+    // the blue corner out of the duel from ~20). Now, at every phone width and any length, each
+    // body keeps 30 px or more (the e2e's floor; the photo box is the half, less the gutter, the
+    // column, the 6 px gap and the offset) and the two columns fit the duel; the surname shrinks
+    // instead, never cut: 12 px or more up to 15 letters (the longest of the 2,905 fighters) from
+    // 360 px, 9 px or more at 320 (the one width where both cannot be had).
+    for (const w of [320, 340, 360, 375, 390, 414, 430, 480, 600, 768, 900]) {
+      const gut = Math.min(56, Math.max(16, 0.04 * w));
+      for (let n = 1; n <= 24; n += 1) {
+        const c = Math.max(Math.min(max, Math.max(min, (vw / 100) * w)), Math.min(base + perLetter * n, w / 2 - gut - cap));
+        const body = w / 2 - gut - c - 6 - off;
+        expect(body, `${n} letters at ${w} px: the bodies are a strip`).toBeGreaterThanOrEqual(30);
+        expect(2 * c + 2 * 6, `${n} letters at ${w} px: the columns overflow the duel`).toBeLessThan(w - 2 * gut);
+        if (n > 15) continue;
+        for (const [pad, em] of [name!, seal!].map((m) => [Number(m[1]), Number(m[2])])) {
+          const size = (c - pad) / (n * em);
+          expect(size, `${n} letters in ${c} px at ${w} px`).toBeGreaterThanOrEqual(w >= 360 ? 12 : 9);
+        }
       }
     }
     // the corners in the side columns, all the way down to the foot (not in the previa: the countdown)
@@ -769,9 +793,9 @@ describe("h-7: the bodies in the middle, the corners at the sides, the glove bet
     expect(Number(h![1])).toBe(460);
   });
 
-  it("the desktop from 1150 px: side columns of 20 % (160 px at least), the 72 px middle with the glove between the bodies", () => {
+  it("the desktop from 1000 px: side columns of 20 % (160 px at least), the 72 px middle with the glove between the bodies", () => {
     const desk = H7_DESK();
-    expect(desk, "no ≥ 1150 px block").not.toBe("");
+    expect(desk, "no h-7 desktop block").not.toBe("");
     const cols = rule(desk, ".dir .duel").match(
       /grid-template-columns:\s*max\(20%, (\d+)px\) minmax\(0, 1fr\) max\(20%, (\d+)px\)/,
     );
@@ -825,8 +849,24 @@ describe("h-7: the bodies in the middle, the corners at the sides, the glove bet
     expect(19 * 0.66 * 11 + 1.4 * 11).toBeLessThanOrEqual(floor);
     // «Provisional» at .88rem: 11 letters at 0.66 em + .07em of spacing, plus 1.4em of padding
     expect(11 * 0.73 * 14.08 + 1.4 * 14.08).toBeLessThanOrEqual(floor);
-    // 901-1149 keeps the old duel: the ≥ 901 block lays out no columns and places no photo
-    const old = DESK().slice(0, DESK().indexOf("@media (min-width:1150px)"));
+    // Review of h-7: from 1150 only, 1024 (the iPad on its side) and small laptops kept the
+    // names and figures over the bodies. The block starts where each body still gets room:
+    // the duel is the page's first column (directo-pagina.css: 1fr beside 300 px up to 1100,
+    // 340 px over it, with an s6 gap, inside the two gutters), and a body is its half less the
+    // 40 px offset, the s5 padding, the side column and the s3 gap. With a 16 px scrollbar.
+    const from = H7_FROM();
+    expect(from, "the iPad on its side (1024 px) does not get the bodies in the middle").toBeLessThanOrEqual(1024);
+    const off = Number(rule(H7_DESK(), ".dir .duel .duel__ph--r").match(/right:\s*calc\(50% \+ (\d+)px\)/)?.[1]);
+    for (let w = from; w <= 1320; w += 1) {
+      const vw = w - 16;
+      const gut = Math.min(56, Math.max(16, 0.04 * w));
+      const duelW = vw - 2 * gut - (w <= 1100 ? 300 : 340) - 32;
+      const side = Math.max(0.2 * (duelW - 48), floor);
+      const body = duelW / 2 - off - 24 - side - 12;
+      expect(body, `${w} px: the bodies are a strip`).toBeGreaterThanOrEqual(45);
+    }
+    // 901-999 keeps the old duel: the ≥ 901 block lays out no columns and places no photo
+    const old = DESK().slice(0, DESK().indexOf(`@media (min-width:${H7_FROM()}px)`));
     expect(old).toContain("@media (min-width:901px)");
     for (const [sel, body] of rulesIn(old)) {
       expect(body, sel).not.toMatch(/grid-template-columns|grid-column|right:|left:/);

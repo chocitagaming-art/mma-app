@@ -689,6 +689,10 @@ test("«resultado»: el sello del ganador y los nombres salen enteros en cada an
           const duel = document.querySelector(".dir .duel") as HTMLElement;
           const foot = duel.querySelector(".duel__slot") as HTMLElement;
           const phone = window.matchMedia("(max-width: 900px)").matches;
+          // h-7 (review): past a cap, a long surname shrinks in its side column instead of
+          // widening it over the bodies; at 320 px (the one width where both cannot be had)
+          // a 13-15 letter one goes down to about 9.5 px
+          const floor = window.innerWidth < 360 ? 9 : 12;
           // Every text node that changes, with what it said, to put it back.
           const undo: (() => void)[] = [];
           const put = (el: HTMLElement, text: string) => {
@@ -759,7 +763,7 @@ test("«resultado»: el sello del ganador y los nombres salen enteros en cada an
               whole: inside(textBox(visible), pr, "x"),
               plateInCorner: inside(pr, cr, "x"),
               notCut: p.scrollWidth <= p.clientWidth + 0.5,
-              readable: parseFloat(getComputedStyle(visible).fontSize) >= 12,
+              readable: parseFloat(getComputedStyle(visible).fontSize) >= floor,
             };
           });
           const out = {
@@ -770,7 +774,7 @@ test("«resultado»: el sello del ganador y los nombres salen enteros en cada an
               plateInCorner: inside(p, c, "x"),
               plateInSlot: inside(p, s, "y"),
               sealInSlot: inside(seal.getBoundingClientRect(), s, "y"),
-              readable: parseFloat(getComputedStyle(surname).fontSize) >= 12,
+              readable: parseFloat(getComputedStyle(surname).fontSize) >= floor,
               slotGrew: Math.round((s.height - slotBefore) * 10) / 10,
             },
             line: {
@@ -783,6 +787,10 @@ test("«resultado»: el sello del ganador y los nombres salen enteros en cada an
               notCut: method.scrollWidth <= method.clientWidth + 0.5,
             },
             names: namesOut,
+            // h-7 (review): with the long surname's --duel-n each body keeps 30 px or more
+            bodies: [...duel.querySelectorAll(".duel__ph--r .duel__img, .duel__ph--b .duel__img")].map((el) =>
+              Math.round(el.getBoundingClientRect().width),
+            ),
             cornersGrew: corners.map((el, i) => Math.round((el.getBoundingClientRect().height - cornersBefore[i]) * 10) / 10),
             duelGrew: Math.round((duel.getBoundingClientRect().height - duelBefore) * 10) / 10,
           };
@@ -813,6 +821,8 @@ test("«resultado»: el sello del ganador y los nombres salen enteros en cada an
           `${width} px: el nombre «${n.text}» sale cortado, se sale de su esquina o es ilegible`,
         ).toEqual({ whole: true, plateInCorner: true, notCut: true, readable: true });
       }
+      expect(m.bodies, `${label}: no están las dos fotos`).toHaveLength(2);
+      for (const w of m.bodies) expect(w, `${label}: la foto se queda sin sitio (${m.bodies.join(" / ")} px)`).toBeGreaterThanOrEqual(30);
       expect(m.cornersGrew, `${label}: con el nombre o el método largos las esquinas cambian de alto`).toEqual([0, 0]);
       expect(m.duelGrew, `${label}: con el nombre o el método largos el duelo cambia de alto`).toBe(0);
     }
@@ -881,8 +891,9 @@ test("«entre»: el reproductor y el duelo no cambian respecto a «combate» y �
 
 // h-7 (owner, 2-dic, «A + mezcla»): the corners' names and figures went over the
 // two bodies. Now, on the phone and the tablet (≤ 900) and on the desktop from
-// 1150 px (901-1149 keeps the old duel: its middle column is too narrow for two
-// bodies and the glove), the corners are side columns and the bodies own the
+// 1000 px (901-999 keeps the old duel: its middle column is too narrow for two
+// bodies and the glove; review of h-7: from 1150 left 1024, the iPad on its side,
+// with the old duel), the corners are side columns and the bodies own the
 // middle one, apart, with the glove between them. At every one of those widths
 // and in the four phases with a player: no visible piece of a corner (plates,
 // name, record, figure, seal, method line, «Provisional») and not the glove
@@ -901,7 +912,7 @@ test("h-7: ni los rótulos de las esquinas ni el guante pisan a los luchadores, 
   for (const state of ["combate", "sellando", "resultado", "entre"] as const) {
     await openState(page, context, baseURL, state);
     await page.evaluate(() => document.fonts.ready);
-    for (const width of [320, 360, 390, 768, 900, 1180, 1280, 1440, 1920]) {
+    for (const width of [320, 360, 390, 768, 900, 1000, 1024, 1100, 1180, 1280, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       const m = await settled(() =>
         page.evaluate(() => {
