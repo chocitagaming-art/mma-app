@@ -106,7 +106,7 @@ export function LiveEmbedPlayer({
       onStart={userStart}
       onKeyboardStart={focusPlayer}
       className={cn(
-        "group absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-hidden bg-brand-ink text-brand-ink-foreground",
+        "group absolute inset-0 isolate flex flex-col items-center justify-center gap-3 overflow-hidden bg-brand-ink text-brand-ink-foreground",
         POSTER_FOCUS_CLASS,
       )}
     >

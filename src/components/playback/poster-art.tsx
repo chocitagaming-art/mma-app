@@ -15,6 +15,12 @@ import { youtubeThumbnail } from "@/lib/youtube-thumbnail";
 // to catch (lib/youtube-thumbnail.ts). Without a valid id, the brand's glow.
 //
 // It goes INSIDE the poster's link (PosterLink): no links or buttons here.
+//
+// 🪤 The picture, the veil and the glow sit at -z-10, BEHIND the link's own
+// outline: the keyboard focus ring is an inset outline (POSTER_FOCUS_CLASS,
+// outline-offset -3px) and a positioned layer over the whole box painted on
+// top of it (hero-shorts.spec.ts «el anillo del foco…»). The link must be
+// `isolate`, so -z-10 stays inside it and over its background.
 
 function PlayIcon({ className }: { className?: string }) {
   return (
@@ -60,18 +66,18 @@ export function PosterArt({
             decoding="async"
             referrerPolicy="no-referrer"
             data-poster-thumb=""
-            className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none"
+            className="absolute inset-0 -z-10 size-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none"
           />
           <span
             aria-hidden
-            className="absolute inset-0 [background:linear-gradient(0deg,rgb(6_6_8/0.92)_0%,rgb(6_6_8/0.55)_45%,rgb(6_6_8/0.35)_100%)]"
+            className="absolute inset-0 -z-10 [background:linear-gradient(0deg,rgb(6_6_8/0.92)_0%,rgb(6_6_8/0.55)_45%,rgb(6_6_8/0.35)_100%)]"
           />
         </>
       ) : (
         <span
           aria-hidden
           className={cn(
-            "absolute inset-0",
+            "absolute inset-0 -z-10",
             gold
               ? "[background:radial-gradient(60%_80%_at_50%_100%,rgb(212_160_23/0.32),transparent_70%)]"
               : "[background:radial-gradient(65%_75%_at_50%_100%,color-mix(in_oklch,var(--brand-ink-primary)_22%,transparent),transparent_70%)]",
