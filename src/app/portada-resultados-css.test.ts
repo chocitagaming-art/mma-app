@@ -33,6 +33,15 @@ describe("portada-resultados.css", () => {
     expect(desktop).toContain("grid-template-columns: minmax(0, 1fr) 250px 340px");
   });
 
+  // h-11 (owner, 2-dic-2026, option 2): the headline stopped at 22ch and left a
+  // gap before the winner's photo; now it grows into it, only on desktop.
+  it("h-11: from 901 px the headline has no 22ch cap and grows to fill the gap before the photo", () => {
+    const desktop = desktopBlock();
+    expect(desktop).toMatch(/\.hres \.res-top\.res-top--win \.titular \{[^}]*max-width: none;[^}]*font-size: clamp\(2\.4rem, 3\.7vw, 3\.5rem\);/);
+    expect(desktop).not.toContain("22ch");
+    expect(css.replace(desktop, "")).not.toMatch(/\.titular \{[^}]*font-size/);
+  });
+
   it("everything is scoped to the home's section (.hres): nothing leaks to /eventos/[id]", () => {
     const selectors = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}@]+)\{/g)]
       .map((m) => m[1].trim())

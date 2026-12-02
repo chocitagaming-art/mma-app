@@ -73,10 +73,16 @@
     .hres .res-top.res-top--win.res-top--solo {
       grid-template-columns: minmax(0, 1fr) 250px;
     }
+    /* h-11, option 2 (owner, 2-dic-2026): the headline grows to fill the gap it left before the
+       winner's photo (it had a narrow cap); the photo and the box stay where they were. */
     .hres .res-top.res-top--win .titular {
       position: relative;
       z-index: 2;
-      max-width: 22ch;
+      max-width: none;
+      font-size: clamp(2.4rem, 3.7vw, 3.5rem);
+    }
+    .hres .res-top.res-top--win .titular small {
+      font-size: 1.05rem;
     }
     .hres .res-top.res-top--win .acierto {
       position: relative;
