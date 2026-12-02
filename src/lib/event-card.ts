@@ -3,7 +3,7 @@ import { displayLastName } from "@/lib/fight-headline";
 import { isNoContestMethod } from "@/lib/fight-result";
 import { formatMethod } from "@/lib/format";
 import { marketFavorite } from "@/lib/odds";
-import type { EventBout } from "@/lib/types";
+import type { EventBout, EventBoutFighter, LastEventResults } from "@/lib/types";
 
 // The event page in the Retransmisión design (s22, tanda 4, part «evento»,
 // final/v2/evento-pasado.html and evento-proximo.html): what it WRITES from the
@@ -140,6 +140,20 @@ export function mainBoutOf(bouts: EventBout[]): EventBout | null {
   if (main) return main;
   const titles = bouts.filter((b) => b.isTitleFight);
   return titles.length === 1 ? titles[0] : null;
+}
+
+/**
+ * The main event's winner of the last event (the bout mainBoutOf picks, as the
+ * headline): null on a draw, a no contest, a result not written yet or a winner
+ * id that matches neither corner. The home's «Resultados» and /en-vivo's «Así
+ * acabó la última» ask for his body photos (getFighterBody) with it.
+ */
+export function lastEventWinner(event: Pick<LastEventResults, "bouts">): EventBoutFighter | null {
+  const main = mainBoutOf(event.bouts);
+  if (!main || main.winnerId == null) return null;
+  if (main.winnerId === main.red.id) return main.red;
+  if (main.winnerId === main.blue.id) return main.blue;
+  return null;
 }
 
 /** «4:58» → seconds, or null. */

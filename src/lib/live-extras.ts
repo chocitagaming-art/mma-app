@@ -1,12 +1,15 @@
+import { lastEventWinner } from "@/lib/event-card";
 import type { LiveSnapshot } from "@/lib/live-snapshot";
 import type { LiveExtras, LiveView } from "@/lib/live-view-types";
 import { getFighterBody, type WinnerBody } from "@/lib/queries/event-form";
 import { getLastEventResults, getNextEventHero } from "@/lib/queries/events";
+import type { LastEventResults } from "@/lib/types";
 
 // What /en-vivo shows besides the card (T6b, B2). LiveSnapshot does not grow
 // (live-snapshot.test pins its order of queries); these reads go here:
 // - the focus fight's body photos (getFighterBody ×2), for the duel;
-// - the next event and the last one, ONLY with no event («sin»).
+// - the next event and the last one, ONLY with no event («sin»), and the body
+//   photos of the last one's main event winner (h-13, as the home's «Resultados»).
 //
 // It never throws. Each extra that fails is null and the page draws without
 // it: an error here must not send /en-vivo to error.tsx and unmount the video
@@ -40,6 +43,19 @@ async function focusBodies(view: LiveView): Promise<LiveExtras["bodies"]> {
   }
 }
 
+/**
+ * h-13: the body photos of the last event's main event winner (as the home
+ * fetches them for «Resultados»). Null without an event, without a winner
+ * (draw, no contest, no result yet) or when the read fails.
+ */
+async function lastWinnerBodyOf(event: LastEventResults | null): Promise<WinnerBody | null> {
+  const id = event ? lastEventWinner(event)?.id : null;
+  if (id == null) {
+    return null;
+  }
+  return quietly("getFighterBody (last winner)", () => getFighterBody(id));
+}
+
 export async function loadLiveExtras(view: LiveView, snap: LiveSnapshot): Promise<LiveExtras> {
   if (snap.fixture) {
     // Canned mode: canned extras, no query (and the 1100's JSON stays out of
@@ -52,14 +68,21 @@ export async function loadLiveExtras(view: LiveView, snap: LiveSnapshot): Promis
     if (process.env.EN_VIVO_FIXTURE_FOTOS === "1" && canned.bodies) {
       return { ...canned, bodies: (await focusBodies(view)) ?? canned.bodies };
     }
+    // The same for «sin»: the last event's winner with his real photos.
+    if (process.env.EN_VIVO_FIXTURE_FOTOS === "1" && canned.lastEvent) {
+      return { ...canned, lastWinnerBody: (await lastWinnerBodyOf(canned.lastEvent)) ?? canned.lastWinnerBody };
+    }
     return canned;
   }
 
   const idle = view.state === "sin";
-  const [bodies, nextHero, lastEvent] = await Promise.all([
+  // The winner's photos wait only for the last event, not for the next one.
+  const lastEventP = idle ? quietly("getLastEventResults", () => getLastEventResults()) : Promise.resolve(null);
+  const [bodies, nextHero, lastEvent, lastWinnerBody] = await Promise.all([
     focusBodies(view),
     idle ? quietly("getNextEventHero", () => getNextEventHero()) : Promise.resolve(null),
-    idle ? quietly("getLastEventResults", () => getLastEventResults()) : Promise.resolve(null),
+    lastEventP,
+    lastEventP.then(lastWinnerBodyOf),
   ]);
-  return { bodies, nextHero, lastEvent };
+  return { bodies, nextHero, lastEvent, lastWinnerBody };
 }

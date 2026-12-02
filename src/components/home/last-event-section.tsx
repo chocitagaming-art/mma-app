@@ -5,12 +5,12 @@ import { Rotulo } from "@/components/broadcast/rotulo";
 import { markKeyword, Titular, type HeadlineKeyword } from "@/components/broadcast/titular";
 import { EventCardRow } from "@/components/evento/card-row";
 import { FavoriteTallyBox } from "@/components/evento/favorite-tally";
-import { FighterFullBody } from "@/components/fighter/fighter-full-body";
-import { favoriteTally, mainBoutOf, mainResultHeadline } from "@/lib/event-card";
+import { LastWinnerFigure } from "@/components/home/last-winner-figure";
+import { favoriteTally, lastEventWinner, mainBoutOf, mainResultHeadline } from "@/lib/event-card";
 import { fightsLabel } from "@/lib/eventos-lista";
-import { formatDate, formatMethod } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import type { WinnerBody } from "@/lib/queries/event-form";
-import type { EventBoutFighter, LastEventResults } from "@/lib/types";
+import type { LastEventResults } from "@/lib/types";
 
 /** mainResultHeadline's verbs, lowercase: a surname («Gane») never matches. */
 const RESULT_KEYWORD: HeadlineKeyword = { re: /\b(tumba|somete|gana|empatan)\b/ };
@@ -18,19 +18,9 @@ const RESULT_KEYWORD: HeadlineKeyword = { re: /\b(tumba|somete|gana|empatan)\b/ 
 /** The box's closing line (final/v2/portada.html §3): only while the model's forecast for that event is not kept (p-1, `modelForecastKept`). */
 const MODEL_NOTE = "Cuando guardemos la predicción del modelo antes de cada velada, aquí saldrán sus aciertos.";
 
-/**
- * The main event's winner of the last event (the bout with the lowest
- * bout_order, as the headline): null on a draw, a no contest, a result not
- * written yet or a winner id that matches neither corner. The home asks for
- * his body photos (getFighterBody) with it.
- */
-export function lastEventWinner(event: LastEventResults): EventBoutFighter | null {
-  const main = mainBoutOf(event.bouts);
-  if (!main || main.winnerId == null) return null;
-  if (main.winnerId === main.red.id) return main.red;
-  if (main.winnerId === main.blue.id) return main.blue;
-  return null;
-}
+// lastEventWinner lives in lib/event-card (/en-vivo's live-extras asks for it
+// too); re-exported here for the home's page.tsx.
+export { lastEventWinner };
 
 // «Resultados» of the home (d-2, final/v2/portada.html §3): the major rótulo,
 // the headline written from the main event («Stirling tumba a Prochazka a 2
@@ -94,27 +84,13 @@ export function LastEventSection({
               <span />
             )}
             {winner ? (
-              <figure className="rh__win" aria-labelledby="hres-win-c">
-                <FighterFullBody
-                  name={winner.name}
-                  fullBodyUrl={winnerBody?.fullBodyUrl ?? null}
-                  standingBodyUrl={winnerBody?.standingBodyUrl ?? null}
-                  headshotUrl={winner.headshotUrl}
-                  division={main?.weightClass ?? null}
-                  preference="full-first"
-                  // Not the home's LCP (the hero is), and display:none up to
-                  // 900 px: lazy, so a phone never asks for it.
-                  loading="lazy"
-                  className="rh__ph"
-                />
-                <figcaption id="hres-win-c">
-                  <span className="plate plate--tally">Gana</span>
-                  <b>{winner.name}</b>
-                  {/* No record: the row's is the stored one, not the one the
-                      win left him with (as on /eventos/[id]). */}
-                  {main?.method ? <span>{formatMethod(main.method)}</span> : null}
-                </figcaption>
-              </figure>
+              <LastWinnerFigure
+                winner={winner}
+                body={winnerBody}
+                method={main?.method ?? null}
+                division={main?.weightClass ?? null}
+                captionId="hres-win-c"
+              />
             ) : null}
             {tally ? <FavoriteTallyBox tally={tally} sections={event.sections} note={event.modelForecastKept ? undefined : MODEL_NOTE} /> : null}
           </div>

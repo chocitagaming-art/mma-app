@@ -225,5 +225,7 @@ export function enVivoFixtureExtras(
     bodies: hasFocus ? { red: NO_BODY, blue: NO_BODY } : null,
     nextHero: idle ? nextHero(now) : null,
     lastEvent: idle ? lastEvent() : null,
+    // The 1100's main event has a winner: his figure is drawn from his headshot (no base, no network).
+    lastWinnerBody: idle ? NO_BODY : null,
   };
 }

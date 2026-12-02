@@ -28,6 +28,11 @@ import { diasHastaLaVelada } from "@/lib/ufc-today";
 
 // Route CSS of /en-vivo, all under .dir (amendment 3 of plan-t6b; guarded by
 // src/lib/directo-css.test.ts). The same list in loading.tsx and error.tsx.
+// Plus the home's portada-resultados.css (h-13), only here: «Así acabó la
+// última» is a .hres section and takes its winner figure (.rh__win) from it.
+// All of it hangs from .hres (portada-resultados-css.test), which no other
+// route draws, so loading it here leaks nothing to /eventos/[id].
+import "../portada-resultados.css";
 import "./directo-cabecera.css";
 import "./directo-duelo.css";
 import "./directo-pelicula.css";
@@ -196,7 +201,7 @@ export default async function LivePage() {
   if (view.state === "sin" || !candidate || !event) {
     return (
       <div className="dir" {...fixtureMark}>
-        <LiveIdle hero={extras.nextHero} last={extras.lastEvent} />
+        <LiveIdle hero={extras.nextHero} last={extras.lastEvent} lastWinnerBody={extras.lastWinnerBody} />
         {message}
       </div>
     );

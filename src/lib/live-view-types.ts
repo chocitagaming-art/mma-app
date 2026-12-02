@@ -70,6 +70,8 @@ export type LiveExtras = {
   bodies: { red: WinnerBody | null; blue: WinnerBody | null } | null;
   nextHero: NextEventHero | null;
   lastEvent: LastEventResults | null;
+  /** h-13: the body photos of lastEvent's main event winner, for «Así acabó la última» (as the home's «Resultados»). */
+  lastWinnerBody: WinnerBody | null;
 };
 
 /**
