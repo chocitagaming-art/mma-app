@@ -37,12 +37,21 @@ export function manualBroadcastState(title: string | null | undefined): Broadcas
 }
 
 /**
- * The title as the band shows it: the tag already says the state, so a
- * trailing « · En directo…» or « · Repetición…» written into the title is not
- * repeated under it (the maqueta did the same). The rest of the title is
- * YouTube's or the owner's, untouched.
+ * The title as the band shows it: a trailing « · En directo…» or
+ * « · Repetición…» is cut ONLY when the tag already says it (the maqueta did
+ * the same). When the tag does not say it, the title keeps it: a live pinned
+ * by hand gets the grey «Vídeo» tag, and its « · En directo» is then the only
+ * thing on the band that tells it is live. The rest of the title is YouTube's
+ * or the owner's, untouched.
  */
-export function bandTitle(title: string): string {
-  const cut = title.replace(/\s*·\s*(?:en directo|repetici[oó]n)\b.*$/i, "").trim();
+export function bandTitle(title: string, state: BroadcastState): string {
+  const suffix =
+    state === "live"
+      ? /\s*·\s*en directo\b.*$/i
+      : state === "replay"
+        ? /\s*·\s*(?:en directo|repetici[oó]n)\b.*$/i
+        : null;
+  if (!suffix) return title.trim();
+  const cut = title.replace(suffix, "").trim();
   return cut || title.trim();
 }

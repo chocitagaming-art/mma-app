@@ -59,7 +59,7 @@ export function BroadcastBand({
           <div className="bcast__txt">
             <Heading className="bcast__t">
               <span className="sr-only">{brand}: </span>
-              {bandTitle(title)}
+              {bandTitle(title, state)}
             </Heading>
             <p className="bcast__s">
               <b>{brand}</b> · {source}

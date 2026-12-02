@@ -49,18 +49,30 @@ describe("the tag's words (the maqueta's)", () => {
 });
 
 describe("bandTitle: the state is on the tag, not repeated in the title", () => {
-  it("cuts a trailing « · En directo…» or « · Repetición…»", () => {
-    expect(bandTitle("UFC Fight Night: Prochazka vs. Stirling · En directo (repetición)")).toBe(
+  it("cuts a trailing « · En directo…» or « · Repetición…» the tag already says", () => {
+    expect(bandTitle("UFC Fight Night: Prochazka vs. Stirling · En directo (repetición)", "replay")).toBe(
       "UFC Fight Night: Prochazka vs. Stirling",
     );
-    expect(bandTitle("UFC 330 · Repetición")).toBe("UFC 330");
+    expect(bandTitle("UFC 330 · Repetición", "replay")).toBe("UFC 330");
+    expect(bandTitle("UFC 330 · En directo", "live")).toBe("UFC 330");
+  });
+  it("keeps « · En directo» when the tag does NOT say it (a live pinned by hand is grey «Vídeo»)", () => {
+    // The title is the only place left that tells it is live: the tag cannot.
+    expect(bandTitle("UFC 330 · Ceremonial de pesaje · En directo", "video")).toBe(
+      "UFC 330 · Ceremonial de pesaje · En directo",
+    );
+    expect(bandTitle("UFC 330 · En directo", "premiere")).toBe("UFC 330 · En directo");
+    expect(bandTitle("UFC 330 · Repetición", "video")).toBe("UFC 330 · Repetición");
+    expect(bandTitle("UFC 330 · Repetición", "live")).toBe("UFC 330 · Repetición");
   });
   it("leaves YouTube's own titles alone", () => {
-    expect(bandTitle("#UFCVegas121: Previa del Evento ¡EN VIVO!")).toBe("#UFCVegas121: Previa del Evento ¡EN VIVO!");
-    expect(bandTitle("UFC 332 Prelims LIVE")).toBe("UFC 332 Prelims LIVE");
-    expect(bandTitle("En directo · UFC 330")).toBe("En directo · UFC 330");
+    expect(bandTitle("#UFCVegas121: Previa del Evento ¡EN VIVO!", "live")).toBe(
+      "#UFCVegas121: Previa del Evento ¡EN VIVO!",
+    );
+    expect(bandTitle("UFC 332 Prelims LIVE", "live")).toBe("UFC 332 Prelims LIVE");
+    expect(bandTitle("En directo · UFC 330", "live")).toBe("En directo · UFC 330");
   });
   it("never leaves the band without a title", () => {
-    expect(bandTitle(" · En directo")).toBe("· En directo");
+    expect(bandTitle(" · En directo", "live")).toBe("· En directo");
   });
 });

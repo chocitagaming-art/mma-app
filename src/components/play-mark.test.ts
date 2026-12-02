@@ -53,6 +53,16 @@ describe("the Shorts' monitor (ticker-shorts.tsx, retransmision.css §8)", () =>
     const base = play.find((r) => r.sel === ".mon__play")!;
     expect(base.body).toMatch(/left:0;bottom:0/);
   });
+  it("the tab paints OVER the title's black gradient (.mon__cap comes later in the DOM)", () => {
+    // Both are positioned with z-index auto, so the later .mon__cap would paint
+    // on top and its rgba(0,0,0,.85) gradient would turn the white tab grey.
+    const face = read("./broadcast/ticker-shorts.tsx");
+    expect(face.indexOf('className="mon__play"')).toBeLessThan(face.indexOf('className="mon__cap"'));
+    const base = rules(css, ".mon__play").find((r) => r.sel === ".mon__play")!;
+    expect(base.body).toMatch(/z-index:\s*[1-9]/);
+    const cap = rules(css, ".mon__cap").find((r) => r.sel === ".mon__cap")!;
+    expect(cap.body).not.toMatch(/z-index/);
+  });
   it("the face says «Ver» next to the ▶", () => {
     const face = read("./broadcast/ticker-shorts.tsx");
     expect(face).toMatch(/<span className="mon__play" aria-hidden="true">\s*<PlayIcon \/>\s*<span>Ver<\/span>/);

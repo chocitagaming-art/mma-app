@@ -294,8 +294,9 @@
 .mon__noise{position:absolute;inset:0;background:radial-gradient(70% 60% at 50% 40%,rgba(255,255,255,.07),transparent 70%),#050506 url("/hero/jaula-frente.v2.webp") center 40%/cover;opacity:.5}
 .mon__bug{position:absolute;top:12px;left:12px}
 /* play is an invitation, not an alarm: white, never red (red = live / action / result).
-   h-10 (the owner, 2-dic, option 3): no octagon, the «▶ Ver» tab in the bottom-left corner, as /tendencias */
-.mon__play{position:absolute;left:0;bottom:0;display:flex;align-items:center;gap:6px;height:30px;padding:0 20px 0 10px;border:0;cursor:pointer;
+   h-10 (the owner, 2-dic, option 3): no octagon, the «▶ Ver» tab in the bottom-left corner, as /tendencias.
+   z-index:1: .mon__cap comes later in the DOM and its black gradient would paint over the white tab. */
+.mon__play{position:absolute;z-index:1;left:0;bottom:0;display:flex;align-items:center;gap:6px;height:30px;padding:0 20px 0 10px;border:0;cursor:pointer;
   background:#f5f3ef;color:#0b0b0e;font:800 .8rem/1 var(--f-display);font-stretch:80%;letter-spacing:.14em;text-transform:uppercase;
   clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)}
 .mon:hover .mon__play{background:#fff}
