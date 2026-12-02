@@ -263,6 +263,29 @@ describe("el esqueleto de /en-vivo", () => {
     expect(CSS).not.toMatch(/\.dks__(top|now|g)\b/);
   });
 
+  // h-7 (2-dic): the duel puts its corners in side columns with the bodies between them; from
+  // 1150 px it holds 580 px in the phases with a player. The skeleton's stage draws the same
+  // columns and, there, the same height (the card below does not jump when the page arrives).
+  it("🔴 h-7: el escenario del esqueleto tiene las columnas del duelo y, desde 1150 px, su alto", () => {
+    const ancho = CSS.slice(CSS.indexOf("@media (min-width: 1150px)"), CSS.indexOf("@media (max-width: 900px)"));
+    expect(CSS.indexOf("@media (min-width: 1150px)"), "sin bloque ≥ 1150 px en directo-fila.css").toBeGreaterThan(0);
+    const duelo = DUELO.slice(DUELO.indexOf("@media (min-width:1150px)"), DUELO.indexOf("@media (max-width:900px)"));
+    const altoDuelo = duelo.match(/\.dir \.duel:is\([^)]*\)\s*\{\s*min-height:\s*(\d+)px/)?.[1];
+    expect(altoDuelo, "el duelo no reserva alto desde 1150 px").toBeDefined();
+    expect(ancho).toMatch(new RegExp(`\\.dir \\.dks__stage\\s*\\{\\s*min-height:\\s*${altoDuelo}px`));
+    const colsDuelo = duelo.match(/\.dir \.duel\s*\{\s*grid-template-columns:\s*([^;]+);/)?.[1];
+    expect(colsDuelo).toBeDefined();
+    expect(ancho).toMatch(/\.dir \.dks__sides\s*\{\s*grid-template-columns:\s*([^;]+);/);
+    expect(ancho.match(/\.dir \.dks__sides\s*\{\s*grid-template-columns:\s*([^;]+);/)?.[1]).toBe(colsDuelo);
+    const movil = CSS.slice(CSS.indexOf("@media (max-width: 900px)"));
+    expect(movil).toMatch(
+      /\.dir \.dks__sides\s*\{\s*grid-template-columns:\s*clamp\(84px, 22vw, 176px\) minmax\(0, 1fr\) clamp\(84px, 22vw, 176px\);/,
+    );
+    // the second corner in the third column, at both widths
+    expect(ancho).toMatch(/\.dir \.dks__c:last-child\s*\{\s*grid-column:\s*3;/);
+    expect(movil).toMatch(/\.dir \.dks__c:last-child\s*\{\s*grid-column:\s*3;/);
+  });
+
   // P0-4, second pass (2-dic): the real state line (.st) got its rows reserved
   // (plates, the fight line, ESPN's label, figure and small line, the
   // freshness), so the skeleton's is no longer hand-sized: it IS a .st, with the
