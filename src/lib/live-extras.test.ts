@@ -159,6 +159,29 @@ describe("loadLiveExtras · canned mode", () => {
     }
   });
 
+  it("EN_VIVO_FIXTURE_FOTOS=1: the focus's real body photos from the base, the rest still canned", async () => {
+    vi.stubEnv("EN_VIVO_FIXTURE_FOTOS", "1");
+    try {
+      const extras = await loadLiveExtras(view("combate", { red: 6250, blue: 6693 }), snap("combate"));
+      expect(calls).toEqual(["body:6250", "body:6693"]);
+      expect(extras.bodies).toEqual({ red: BODY, blue: BODY });
+      expect(extras.nextHero).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("EN_VIVO_FIXTURE_FOTOS=1 and the base failing: the canned bodies, without throwing", async () => {
+    vi.stubEnv("EN_VIVO_FIXTURE_FOTOS", "1");
+    fail.body = true;
+    try {
+      const extras = await loadLiveExtras(view("combate", { red: 6250, blue: 6693 }), snap("combate"));
+      expect(extras.bodies?.red).toEqual({ fullBodyUrl: null, standingBodyUrl: null, standingBodyUrlL: null, standingBodyUrlR: null });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("sin: a canned next event ahead of now and a canned last event with results", async () => {
     const extras = await loadLiveExtras(view("sin", null), snap("sin"));
     expect(calls).toEqual([]);

@@ -45,7 +45,14 @@ export async function loadLiveExtras(view: LiveView, snap: LiveSnapshot): Promis
     // Canned mode: canned extras, no query (and the 1100's JSON stays out of
     // the real path, as in loadLiveSnapshot).
     const { enVivoFixtureExtras } = await import("@/lib/__fixtures__/en-vivo-estados");
-    return enVivoFixtureExtras(snap.fixture, view.focus != null, snap.now);
+    const canned = enVivoFixtureExtras(snap.fixture, view.focus != null, snap.now);
+    // EN_VIVO_FIXTURE_FOTOS=1: the focus's REAL body photos from the base (the
+    // 1100's ids are real), so the owner sees the duel as on a Saturday. Only
+    // for a look by hand: the e2e run without it, with no base and no network.
+    if (process.env.EN_VIVO_FIXTURE_FOTOS === "1" && canned.bodies) {
+      return { ...canned, bodies: (await focusBodies(view)) ?? canned.bodies };
+    }
+    return canned;
   }
 
   const idle = view.state === "sin";
