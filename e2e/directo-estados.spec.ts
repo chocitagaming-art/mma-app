@@ -639,7 +639,8 @@ test("el esqueleto reserva el sitio del reproductor: el vídeo no salta al llega
 // duel's height followed the full name's number of lines. Now also with that
 // name (and --name-w, the longest line of its two-line split, as the server
 // writes it) and that method (with --seal-m): the method line at 11 px or more,
-// and at every width neither corner nor the duel a pixel taller.
+// and at every width neither corner nor the duel a pixel taller. h-7 (3-dic): the
+// duel also gets the long surname's --duel-n, as the server writes it.
 test("«resultado»: el sello del ganador y los nombres salen enteros en cada ancho, también con apellidos largos", async ({
   context,
   baseURL,
@@ -688,6 +689,10 @@ test("«resultado»: el sello del ganador y los nombres salen enteros en cada an
           const duel = document.querySelector(".dir .duel") as HTMLElement;
           const foot = duel.querySelector(".duel__slot") as HTMLElement;
           const phone = window.matchMedia("(max-width: 900px)").matches;
+          // h-7 (review): past a cap, a long surname shrinks in its side column instead of
+          // widening it over the bodies; at 320 px (the one width where both cannot be had)
+          // a 13-15 letter one goes down to about 9.5 px
+          const floor = window.innerWidth < 360 ? 9 : 12;
           // Every text node that changes, with what it said, to put it back.
           const undo: (() => void)[] = [];
           const put = (el: HTMLElement, text: string) => {
@@ -728,6 +733,9 @@ test("«resultado»: el sello del ganador y los nombres salen enteros en cada an
               setVar(p, "--name-n", name.last.length);
               setVar(p, "--name-w", nameW(name.full));
             }
+            // h-7: and --duel-n on the duel (the longer surname of the two, both are this one now),
+            // which on the phone keeps the side columns wide enough for it
+            setVar(duel, "--duel-n", name.last.length);
           }
           if (methodText) {
             put(method, methodText);
@@ -755,7 +763,7 @@ test("«resultado»: el sello del ganador y los nombres salen enteros en cada an
               whole: inside(textBox(visible), pr, "x"),
               plateInCorner: inside(pr, cr, "x"),
               notCut: p.scrollWidth <= p.clientWidth + 0.5,
-              readable: parseFloat(getComputedStyle(visible).fontSize) >= 12,
+              readable: parseFloat(getComputedStyle(visible).fontSize) >= floor,
             };
           });
           const out = {
@@ -766,7 +774,7 @@ test("«resultado»: el sello del ganador y los nombres salen enteros en cada an
               plateInCorner: inside(p, c, "x"),
               plateInSlot: inside(p, s, "y"),
               sealInSlot: inside(seal.getBoundingClientRect(), s, "y"),
-              readable: parseFloat(getComputedStyle(surname).fontSize) >= 12,
+              readable: parseFloat(getComputedStyle(surname).fontSize) >= floor,
               slotGrew: Math.round((s.height - slotBefore) * 10) / 10,
             },
             line: {
@@ -779,6 +787,10 @@ test("«resultado»: el sello del ganador y los nombres salen enteros en cada an
               notCut: method.scrollWidth <= method.clientWidth + 0.5,
             },
             names: namesOut,
+            // h-7 (review): with the long surname's --duel-n each body keeps 30 px or more
+            bodies: [...duel.querySelectorAll(".duel__ph--r .duel__img, .duel__ph--b .duel__img")].map((el) =>
+              Math.round(el.getBoundingClientRect().width),
+            ),
             cornersGrew: corners.map((el, i) => Math.round((el.getBoundingClientRect().height - cornersBefore[i]) * 10) / 10),
             duelGrew: Math.round((duel.getBoundingClientRect().height - duelBefore) * 10) / 10,
           };
@@ -809,6 +821,8 @@ test("«resultado»: el sello del ganador y los nombres salen enteros en cada an
           `${width} px: el nombre «${n.text}» sale cortado, se sale de su esquina o es ilegible`,
         ).toEqual({ whole: true, plateInCorner: true, notCut: true, readable: true });
       }
+      expect(m.bodies, `${label}: no están las dos fotos`).toHaveLength(2);
+      for (const w of m.bodies) expect(w, `${label}: la foto se queda sin sitio (${m.bodies.join(" / ")} px)`).toBeGreaterThanOrEqual(30);
       expect(m.cornersGrew, `${label}: con el nombre o el método largos las esquinas cambian de alto`).toEqual([0, 0]);
       expect(m.duelGrew, `${label}: con el nombre o el método largos el duelo cambia de alto`).toBe(0);
     }
@@ -870,6 +884,76 @@ test("«entre»: el reproductor y el duelo no cambian respecto a «combate» y �
       expect(entre.boxes, `${width} px: las cajas reservadas del duelo en «entre» no son las de «${state}»`).toEqual(
         other.boxes,
       );
+    }
+  }
+  await page.close();
+});
+
+// h-7 (owner, 2-dic, «A + mezcla»): the corners' names and figures went over the
+// two bodies. Now, on the phone and the tablet (≤ 900) and on the desktop from
+// 1000 px (901-999 keeps the old duel: its middle column is too narrow for two
+// bodies and the glove; review of h-7: from 1150 left 1024, the iPad on its side,
+// with the old duel), the corners are side columns and the bodies own the
+// middle one, apart, with the glove between them. At every one of those widths
+// and in the four phases with a player: no visible piece of a corner (plates,
+// name, record, figure, seal, method line, «Provisional») and not the glove
+// (nor «Golpes sig.» under it) touches a photo's box (the clipping box of the
+// cut-out), the glove sits between the two boxes, and each box keeps some room.
+test("h-7: ni los rótulos de las esquinas ni el guante pisan a los luchadores, en cada ancho", async ({
+  context,
+  baseURL,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  test.setTimeout(240_000);
+  const page = await context.newPage();
+  await fakeYouTubeEmbeds(page);
+  await setRounds(context, baseURL, 3);
+  await setOnlyFocusOdds(context, baseURL, false);
+  for (const state of ["combate", "sellando", "resultado", "entre"] as const) {
+    await openState(page, context, baseURL, state);
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 360, 390, 768, 900, 1000, 1024, 1100, 1180, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const m = await settled(() =>
+        page.evaluate(() => {
+          const duel = document.querySelector(".dir .duel") as HTMLElement;
+          const visible = (el: Element) => {
+            const cs = getComputedStyle(el);
+            return el.getClientRects().length > 0 && cs.visibility !== "hidden" && cs.display !== "none";
+          };
+          const box = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+          };
+          type Box = ReturnType<typeof box>;
+          const overlap = (a: Box, b: Box) =>
+            Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+            Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+          const photos = [...duel.querySelectorAll(".duel__ph--r .duel__img, .duel__ph--b .duel__img")].map(box);
+          const pieces = [
+            ...duel.querySelectorAll(
+              ".fx .fx__id > .plate, .fx > .plate, .fx__name, .fx__sub, .fx__big .num, .fx__big small, .seal__w, .seal__m, .seal__p",
+            ),
+          ].filter(visible);
+          const glove = duel.querySelector(".mid img") as HTMLElement;
+          const midText = duel.querySelector(".mid span") as HTMLElement;
+          const over = [...pieces, glove, ...(visible(midText) ? [midText] : [])]
+            .filter((el) => photos.some((p) => overlap(box(el), p)))
+            .map((el) => `${el.className || el.tagName}: «${(el.textContent ?? "").trim().slice(0, 24)}»`);
+          const g = box(glove);
+          return {
+            photos: photos.length,
+            over,
+            between: photos.length === 2 && g.left >= photos[0].right - 0.5 && g.right <= photos[1].left + 0.5,
+            widths: photos.map((p) => Math.round(p.right - p.left)),
+          };
+        }),
+      );
+      const label = `«${state}» a ${width} px`;
+      expect(m.photos, `${label}: no están las dos fotos`).toBe(2);
+      expect(m.over, `${label}: esto pisa a un luchador`).toEqual([]);
+      expect(m.between, `${label}: el guante no está entre los dos cuerpos`).toBe(true);
+      for (const w of m.widths) expect(w, `${label}: la foto se queda sin sitio (${m.widths.join(" / ")} px)`).toBeGreaterThanOrEqual(30);
     }
   }
   await page.close();

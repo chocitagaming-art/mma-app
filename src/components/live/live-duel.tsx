@@ -422,8 +422,18 @@ export function LiveDuel({
   else if (fase === "entre")
     foot = <p className="lb__note">Empieza cuando ESPN lo dé en curso: entonces aquí saldrán los golpes en directo.</p>;
 
+  // --duel-n: the longer surname of the two. On the phone it keeps the side
+  // columns wide enough for it (h-7, directo-duelo.css): the bodies in the
+  // middle get what is left, and no name is ever shrunk past readable.
+  const duelN = Math.max(displayLastName(row.bout.red.name).length, displayLastName(row.bout.blue.name).length);
+
   return (
-    <div className="duel" data-fase={fase} data-lose={loser === "red" ? "r" : loser === "blue" ? "b" : undefined}>
+    <div
+      className="duel"
+      data-fase={fase}
+      data-lose={loser === "red" ? "r" : loser === "blue" ? "b" : undefined}
+      style={{ "--duel-n": duelN } as CSSProperties}
+    >
       <div className="cara__fondo" aria-hidden="true"></div>
       {/* keyed by phase: a new phase mounts a new layer, which fades in (opacity only) */}
       <Photo key={`r-${row.bout.fightId}-${fase}`} corner="red" fighter={row.bout.red} division={row.bout.weightClass} body={bodies?.red ?? null} tone={tone("red")} fase={fase} />

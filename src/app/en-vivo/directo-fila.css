@@ -377,6 +377,22 @@
     width: 56px;
   }
 
+  /* h-7: from 1000 px the duel puts its corners in side columns (160 px at least) with the bodies
+     between them, and holds 580 px in the phases with a player (directo-duelo.css): the stage does
+     the same, so the card below does not move when the page arrives. The monitor beside it is in
+     its own rows and does not follow the stage's height. */
+  @media (min-width: 1000px) {
+    .dir .dks__stage {
+      min-height: 580px;
+    }
+    .dir .dks__sides {
+      grid-template-columns: max(20%, 160px) minmax(0, 1fr) max(20%, 160px);
+    }
+    .dir .dks__c:last-child {
+      grid-column: 3;
+    }
+  }
+
   @media (max-width: 900px) {
     /* the phone's duel in combate, sellando, resultado and entre (the states with a player under
        it): the duel's own rule, --dir-duel-h (directo-duelo.css), which grows with the XL figure
@@ -384,6 +400,14 @@
     .dir .dks__stage {
       min-height: var(--dir-duel-h);
       padding: var(--s4) var(--s3);
+    }
+    /* h-7: the corners in the duel's side columns (the mock-up's clamp), the bodies' room between */
+    .dir .dks__sides {
+      grid-template-columns: clamp(84px, 22vw, 176px) minmax(0, 1fr) clamp(84px, 22vw, 176px);
+      gap: 6px;
+    }
+    .dir .dks__c:last-child {
+      grid-column: 3;
     }
     .dir .dks__nm {
       height: 30px;
