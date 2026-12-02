@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 
 import { BackLink } from "@/components/broadcast/back-link";
-import { Rotulo } from "@/components/broadcast/rotulo";
+import { DetailHeaderBody } from "@/components/broadcast/detail-header-body";
 
 // Detail header (.dh): evento, pelea, enfrentamiento, ¿Hay UFC hoy?. Always in this
 // order: back link · TV heading with meta · h1 · subtitle (all optional but the h1).
+// ⚠️ Not from a loading.tsx: BackLink is "use client". There, DetailHeaderBody.
 export function DetailHeader({
   back,
   kicker,
@@ -19,15 +20,12 @@ export function DetailHeader({
   sub?: ReactNode;
 }) {
   return (
-    <div className="wrap dh">
-      {back ? (
-        <BackLink href={back.href} label={back.label} />
-      ) : null}
-      {kicker ? <Rotulo title={kicker} meta={meta} as="p" /> : null}
-      <h1 className="dh__h" id="h1">
-        {title}
-      </h1>
-      {sub ? <p className="dh__sub">{sub}</p> : null}
-    </div>
+    <DetailHeaderBody
+      back={back ? <BackLink href={back.href} label={back.label} /> : null}
+      kicker={kicker}
+      meta={meta}
+      title={title}
+      sub={sub}
+    />
   );
 }
