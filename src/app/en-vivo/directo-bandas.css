@@ -1,0 +1,95 @@
+/* /en-vivo · the bands (B9, tanda 6b). Route CSS: imported from page.tsx, loading.tsx
+   and error.tsx, never from globals.css (amendment 3 of plan-t6b).
+
+   🪤 Every rule hangs from the page root, .dir: Next keeps a route's CSS
+   loaded after a client navigation, and .ev, .more, .lb, .st… already mean
+   something on other pages. Keyframes are global: name them dir-*.
+   Tokens: only those of retransmision.css (contrast-retransmision.test).
+   Motion: transform/opacity only, still under prefers-reduced-motion, and
+   never on [data-turn], [data-live-slot], .tvw or .screen.
+   Guarded by src/lib/directo-css.test.ts.
+
+   «Combate a combate» (LiveStatsBand) and «La noche» (LiveNight): final/v2/directo.html
+   :856-860, :932-974 and its cuts at 1100/900/420 px. The stats in mirror are the
+   system's .mir (retransmision.css §20), untouched here. Nothing in these two bands
+   moves: the mock-up's .sb transition is gone with MirrorTable, and the night's
+   «pop»/«bump» belong to «lo que cae» (B11, directo-cae.css). */
+
+@layer components {
+  /* ---------- «Combate a combate»: two columns, stats (A) and film / picks (B) ---------- */
+  .dir .datos__g{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:var(--s7);align-items:start}
+  .dir .datos__a,.dir .datos__b{min-width:0}
+  .dir .blk-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 16px;margin:0 0 var(--s3)}
+  .dir .blk-h h3{margin:0;padding-bottom:.08em;font:800 1.35rem/1 var(--f-display);font-stretch:72%;text-transform:uppercase;border-bottom:3px solid var(--ink)}
+  .dir .blk-h p{margin:0;font-size:.85rem;color:var(--ink-3)}
+  .dir .datos__nota{margin:0;max-width:60ch;font-size:.95rem;line-height:1.5;color:var(--ink-2)}
+  .dir .datos__nota b{color:var(--ink)}
+
+  /* the favourites still to come */
+  .dir .picks{margin:0;padding:0;list-style:none;border-top:2px solid var(--ink)}
+  .dir .picks li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule)}
+  .dir .picks b{display:block;font:800 1.15rem/1.05 var(--f-display);font-stretch:80%;text-transform:uppercase;overflow-wrap:anywhere}
+  .dir .picks small{display:block;margin-top:3px;font-size:.84rem;color:var(--ink-3)}
+  .dir .picks .num{text-align:right;white-space:nowrap}
+
+  /* the last result */
+  .dir .last{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center;padding:var(--s4);background:var(--plate);box-shadow:inset 0 0 0 1px var(--rule)}
+  .dir .last__n{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-width:0;font:800 1.2rem/1.05 var(--f-display);font-stretch:78%;text-transform:uppercase;overflow-wrap:anywhere}
+  .dir .last__n .lo{color:var(--ink-3);font-weight:600}
+  .dir .last__m{grid-column:1/-1;margin:0;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:.88rem;color:var(--ink-2)}
+
+  /* ---------- «La noche»: counters, track and methods, on the cage band ---------- */
+  .dir .noche__g{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s5) var(--s7);align-items:end}
+  .dir .noche .titular{margin-bottom:var(--s5)}
+  .dir .tot{display:flex;flex-wrap:wrap;gap:var(--s4) var(--s6);margin:0}
+  .dir .tot__c{margin:0}
+  .dir .tot__c .num em{font-style:normal;color:var(--ink-3)}
+  .dir .tot__c span:last-child{display:block;margin-top:8px;font:600 .75rem/1.2 var(--f-display);font-stretch:112%;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+  /* never widens the counters' row */
+  .dir .tot__nota{flex:0 0 100%;width:0;min-width:100%;margin:0;font-size:.84rem;line-height:1.4;color:var(--ink-3)}
+
+  .dir .track{display:flex;gap:var(--s5);min-width:0;margin-top:var(--s6)}
+  .dir .grp{flex:var(--n) 1 0;min-width:0}
+  .dir .grp__l{margin:0 0 6px}
+  .dir .grp__l b{color:var(--ink-2)}
+  .dir .grp ol{position:relative;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+  .dir .grp ol::before,.dir .grp ol::after{content:"";position:absolute;left:calc(50% / var(--n));top:37px;height:2px;background:var(--rule)}
+  .dir .grp ol::before{right:calc(50% / var(--n))}
+  .dir .grp ol::after{width:calc((100% - 100% / var(--n)) * var(--fill,0));background:var(--ink)}
+  .dir .nd{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+  .dir .nd__h{display:grid;place-items:center;height:16px;color:var(--ink-3)}
+  .dir .nd__h .ico{width:15px;height:15px;stroke-width:3}
+  .dir .nd__h.ok{color:var(--acc)}
+  .dir .nd__b{position:relative;z-index:1;display:grid;place-items:center;width:36px;height:36px;
+    font:800 .75rem/1 var(--f-display);font-stretch:108%;letter-spacing:.02em;background:var(--bg);box-shadow:inset 0 0 0 1.5px var(--rule);color:var(--ink-3)}
+  .dir .nd--fin .nd__b{background:var(--ink);color:var(--bg);box-shadow:none}
+  .dir .nd--live .nd__b{background:var(--tally-fill);color:#fff;box-shadow:none}
+  .dir .nd--seal .nd__b{background:var(--plate-2);box-shadow:inset 0 0 0 1.5px var(--ink-2);color:var(--ink)}
+  .dir .nd--next .nd__b{box-shadow:inset 0 0 0 2px var(--ink);color:var(--ink)}
+  .dir .nd__n{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 .75rem/1.1 var(--f-display);font-stretch:82%;text-transform:uppercase;color:var(--ink-3)}
+  .dir .nd--fin .nd__n{color:var(--ink-2)}
+  .dir .nd--live .nd__n,.dir .nd--next .nd__n,.dir .nd--seal .nd__n{color:var(--ink)}
+
+  /* only once the night is over */
+  .dir .methods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:var(--s6) 0 0;padding:0;list-style:none;border-top:1px solid var(--air-rule)}
+  .dir .methods li{padding:var(--s4) var(--s4) 0 0}
+  .dir .methods li+li{padding-left:var(--s4);border-left:1px solid var(--air-rule)}
+  .dir .methods span:last-child{display:block;margin-top:8px;font-size:.9rem;color:var(--ink-2)}
+
+  @media (max-width:1100px){
+    .dir .datos__g{grid-template-columns:minmax(0,1fr)}
+  }
+  @media (max-width:900px){
+    .dir .noche__g{grid-template-columns:minmax(0,1fr)}
+    .dir .tot{gap:var(--s5)}
+    .dir .track{gap:var(--s3)}
+    .dir .grp ol::before,.dir .grp ol::after{top:33px}
+    .dir .nd__b{width:min(28px,100%);height:28px;font-size:.75rem;font-stretch:66%}
+    .dir .nd__n{display:none}
+    .dir .methods span:last-child{font-size:.82rem}
+  }
+  @media (max-width:420px){
+    .dir .methods li{padding-right:var(--s2)}
+    .dir .methods li+li{padding-left:var(--s3)}
+  }
+}

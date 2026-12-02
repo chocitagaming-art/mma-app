@@ -1,0 +1,402 @@
+/* /en-vivo · the card row (LiveBoutRow) and the skeleton (loading.tsx) (B7, tanda 6b). Route CSS:
+   imported from page.tsx, loading.tsx and error.tsx, never from globals.css (amendment 3 of plan-t6b).
+
+   🪤 Every rule hangs from the page root, .dir: Next keeps a route's CSS
+   loaded after a client navigation, and .ev, .more, .lb, .st… already mean
+   something on other pages. Keyframes are global: name them dir-*.
+   Tokens: only those of retransmision.css (contrast-retransmision.test).
+   Motion: transform/opacity only, still under prefers-reduced-motion, and
+   never on [data-turn], [data-live-slot], .tvw or .screen.
+   Guarded by src/lib/directo-css.test.ts.
+
+   The row is final/v2/directo.html's .board--dir .fr (:977-1003, :1045-1047) on top of the system's
+   .board/.fr (retransmision.css): a 150 px state column, the corner marks ●/◆ or V/D, a face of 40 px
+   (36 at ≤ 480: D6) in every row, the loser's face in grey with a STATIC filter (D5: a filter is never
+   animated), the winner's with the ink rule, the corners' colour rule while it is not over. */
+
+@layer components {
+  /* ---------- the row ---------- */
+  .dir .board--dir > li {
+    list-style: none;
+  }
+  .dir .board--dir .fr {
+    grid-template-columns: 150px minmax(0, 1fr) 30px minmax(0, 1fr) 140px 84px 170px;
+    color: inherit;
+    text-decoration: none;
+  }
+  .dir .board--dir a.fr:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: -3px;
+  }
+  .dir .fr__st {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    font: 500 0.75rem/1.2 var(--f-text);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--ink-3);
+  }
+  .dir .fr__st .plate {
+    font-size: 0.75rem;
+  }
+  .dir .fr__f .mk {
+    display: inline-block;
+    flex: none;
+    width: 0.62em;
+    height: 0.62em;
+    font-size: 0.95rem;
+    background: currentColor;
+  }
+  .dir .fr__f .mk--r {
+    border-radius: 50%;
+    color: var(--acc);
+  }
+  .dir .fr__f .mk--b {
+    transform: rotate(45deg) scale(0.86);
+    color: var(--blue);
+  }
+  .dir .fr--pend .fr__n,
+  .dir .fr--live .fr__n,
+  .dir .fr--seal .fr__n,
+  .dir .fr--next .fr__n,
+  .dir .fr--fin:not(:has(.win)) .fr__n {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .dir .fr--live {
+    background: color-mix(in srgb, var(--tally-fill) 8%, transparent);
+    box-shadow: inset 0 0 0 1.5px var(--acc);
+  }
+  .dir .fr--seal {
+    box-shadow: inset 0 0 0 1.5px var(--ink-2);
+  }
+  .dir .fr--next {
+    box-shadow: inset 0 0 0 1.5px var(--ink-3);
+  }
+  .dir .fr__m small {
+    display: block;
+    margin-top: 3px;
+    font: 500 0.75rem/1 var(--f-text);
+    text-transform: none;
+    color: var(--ink-3);
+  }
+  .dir .fr__p {
+    font-size: 0.86rem;
+    color: var(--ink-2);
+  }
+  .dir .fr__p b {
+    white-space: nowrap;
+    font: 700 0.95rem/1 var(--f-display);
+    font-stretch: 96%;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .dir .fr__p .hit {
+    flex-wrap: wrap;
+    white-space: normal;
+    row-gap: 3px;
+  }
+  .dir .fr__p .hit small {
+    flex-basis: 100%;
+    padding-left: 1.4em;
+    margin-top: 0;
+  }
+  .dir .fr__p .hit svg {
+    width: 1.05em;
+    height: 1.05em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+  }
+  .dir .fr__p .hit--ok svg {
+    color: var(--acc);
+  }
+
+  /* the live plate's dot breathes (opacity only); still with reduced motion, below */
+  .dir .fr--live .fr__st .dot {
+    animation: tally 1.8s var(--ease-out) infinite;
+  }
+
+  /* faces: in every row (D6), the same treatment as evento-pasado */
+  .dir .fr__av {
+    position: relative;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    overflow: hidden;
+    background: var(--plate-2);
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  /* 🪤 These two lose to Tailwind's utilities (@layer utilities beats components): the real undo of
+     FighterHeadshot's frame (size-12, rounded-md, border, bg-muted, object-top) is the className and
+     imageClassName LiveBoutRow passes it (twMerge). They stay for a face drawn without them. */
+  .dir .fr__av > div {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .dir .fr__av img {
+    object-position: 50% 12%;
+  }
+  .dir .fr--fin .fr__f.lose .fr__av img {
+    filter: grayscale(0.85) brightness(0.82);
+    opacity: 0.75;
+  }
+  .dir .fr--fin .fr__f.win .fr__av {
+    box-shadow:
+      inset 0 -3px 0 var(--ink),
+      inset 0 0 0 1px var(--rule);
+  }
+  .dir .fr:not(.fr--fin) .fr__f--r .fr__av,
+  .dir .fr--fin:not(:has(.win)) .fr__f--r .fr__av {
+    box-shadow:
+      inset 0 -3px 0 var(--acc),
+      inset 0 0 0 1px var(--rule);
+  }
+  .dir .fr:not(.fr--fin) .fr__f--b .fr__av,
+  .dir .fr--fin:not(:has(.win)) .fr__f--b .fr__av {
+    box-shadow:
+      inset 0 -3px 0 var(--blue),
+      inset 0 0 0 1px var(--rule);
+  }
+
+  @media (max-width: 1100px) {
+    .dir .board--dir .fr {
+      grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr);
+    }
+    .dir .fr__t--0 {
+      display: none;
+    }
+    .dir .fr__st {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+    }
+  }
+  /* phone: mark + face share the first line, the name gets the full width below */
+  @media (max-width: 480px) {
+    .dir .fr__f {
+      flex-wrap: wrap;
+      gap: 6px 8px;
+    }
+    .dir .fr__f .fr__n {
+      flex-basis: 100%;
+    }
+    .dir .fr__av {
+      width: 36px;
+      height: 36px;
+    }
+  }
+
+  /* ---------- the skeleton (loading.tsx, final/v2/carga.html «EN DIRECTO») ----------
+     The block AHORA is the page's own (.ahora > .ahora__g with .ev, .st, .tvw), so directo-pagina.css
+     and directo-cabecera.css lay it out as the page at every width; here only the ticker's band, the
+     grey bars' widths and the duel's stage (its 420 px, the phone's real height in combate) live,
+     so the video does not jump when the page arrives (amendment 14, P0-4). */
+  /* a text bar of the block AHORA: 12 px, the mock-up's .sk--t (under .carga only .sk--l and
+     .sk--plate carry a height; .pcarga's .sk--t does not reach here). Before the sized ones below
+     (.dks__k), which win at the same specificity. The card's rows use .sk--l instead. */
+  .dir .sk--t {
+    height: 12px;
+  }
+  /* the ticker's band: the real .ticker box (45 px), empty and still */
+  .dir .dks__tk {
+    pointer-events: none;
+  }
+  /* the event: bars of the real texts' size (1lh tall), measured on the 1100 (2-dic), so the h1
+     and the meta wrap where the real ones do. The h1's «words» are in em of its font (the whole
+     «UFC Fight Night: Prochazka vs. Stirling» is 13.7 em); the meta's items and the side's counts
+     and plate in px, as the real ones (79/279/146 and 165/181/115 px) */
+  .dir .ev__h .dks__w {
+    display: inline-block;
+    vertical-align: top;
+    max-width: 100%;
+    margin-right: .15em;
+    width: 5.45em;
+  }
+  .dir .ev__h .dks__w + .dks__w {
+    width: 5.05em;
+  }
+  .dir .ev__h .dks__w:last-child {
+    width: 2.9em;
+    margin-right: 0;
+  }
+  .dir .dks__m1 {
+    width: 79px;
+  }
+  .dir .dks__m2 {
+    width: 279px;
+  }
+  .dir .dks__m3 {
+    width: 146px;
+  }
+  .dir .dks__c1 {
+    width: 165px;
+  }
+  .dir .dks__c2 {
+    width: 181px;
+  }
+  .dir .dks__pill {
+    width: 115px;
+  }
+  /* the state line: a .st (directo-cabecera.css lays it out, rows and all); here only the widths
+     of its grey bars */
+  .dir .dks .st .sk--l {
+    width: 120px;
+  }
+  .dir .dks .st .dks__stp {
+    width: 72px;
+  }
+  .dir .dks .st .dks__stt {
+    width: min(380px, 80%);
+  }
+  .dir .dks .st .dks__lb {
+    width: 150px;
+    margin-left: auto;
+  }
+  .dir .dks .st .dks__clk {
+    width: 110px;
+    margin-left: auto;
+  }
+  .dir .dks .st .dks__sm {
+    width: 130px;
+    margin-left: auto;
+  }
+  .dir .dks .st .dks__fr {
+    width: 220px;
+  }
+  .dir .dks__stage {
+    grid-area: duel;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s4);
+    min-height: 420px;
+    padding: var(--s6) var(--s4) var(--s4);
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  .dir .dks__sides {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--s4);
+    flex: 1;
+  }
+  .dir .dks__c {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .dir .dks__c:last-child {
+    align-items: flex-end;
+  }
+  .dir .dks__nm {
+    width: min(250px, 90%);
+    height: 44px;
+  }
+  .dir .dks__xl {
+    width: 120px;
+    height: 110px;
+    margin-top: auto;
+  }
+  .dir .dks__k {
+    width: 280px;
+    max-width: 100%;
+    height: 10px;
+  }
+  .dir .dks__bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+  }
+  .dir .dks__bar .sk {
+    height: 32px;
+  }
+  .dir .dks__side {
+    grid-area: pr;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .dir .dks__side > .sk--t {
+    width: 80%;
+  }
+  .dir .dks__side > .sk--t + .sk--t {
+    width: 60%;
+  }
+  .dir .dks__mon {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+  }
+  .dir .dks__pr {
+    height: 84px;
+  }
+
+  /* the card's skeleton rows: the row's own grid, no hover (they are not links) */
+  .dir .dks__card {
+    padding: var(--s6) 0 var(--s7);
+  }
+  .dir .dks__grp + .dks__grp {
+    margin-top: var(--s6);
+  }
+  .dir .dks__gh {
+    width: 220px;
+    margin-bottom: 10px;
+  }
+  .dir .board--sk .fr:hover {
+    background: none;
+  }
+  .dir .board--sk .dks__face {
+    width: 100%;
+    height: 100%;
+  }
+  /* the row's text bars are .sk--l: one line of the real text (1lh), so the row keeps its height */
+  .dir .board--sk .dks__nmr {
+    width: min(180px, 90%);
+  }
+  .dir .board--sk .fr__f--b .fr__n > .sk {
+    margin-left: auto;
+  }
+  .dir .board--sk .dks__rec {
+    width: 60px;
+  }
+  .dir .board--sk .fr__f--b .dks__rec {
+    margin-left: auto;
+  }
+  .dir .board--sk .dks__plate {
+    width: 96px;
+  }
+  .dir .board--sk .dks__line {
+    width: 90px;
+  }
+  .dir .board--sk .dks__sub {
+    width: 56px;
+  }
+
+  @media (max-width: 900px) {
+    /* the phone's duel in combate, sellando and resultado (the states with a player under it) */
+    .dir .dks__stage {
+      min-height: 322.4px;
+      padding: var(--s4) var(--s3);
+    }
+    .dir .dks__nm {
+      height: 30px;
+    }
+    .dir .dks__xl {
+      width: 80px;
+      height: 72px;
+    }
+    .dir .dks__k {
+      width: 60%;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dir .fr--live .fr__st .dot {
+      animation: none;
+    }
+  }
+}

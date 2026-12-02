@@ -27,7 +27,15 @@ import type { EventDetail, EventWeighIn } from "@/lib/types";
 // travels in the Server Action's POST too). Ignored when VERCEL_ENV is
 // 'production': production never paints a canned page.
 export const EN_VIVO_FIXTURE_COOKIE = "en_vivo_fixture";
-export const EN_VIVO_FIXTURE_STATES = ["combate", "previa", "sin", "sellando"] as const;
+export const EN_VIVO_FIXTURE_STATES = [
+  "combate",
+  "previa",
+  "sin",
+  "sellando",
+  "resultado",
+  "entre",
+  "terminado",
+] as const;
 export type EnVivoFixtureState = (typeof EN_VIVO_FIXTURE_STATES)[number];
 
 function fixtureModeOn(env: Record<string, string | undefined>): boolean {
@@ -42,6 +50,33 @@ export function readEnVivoFixture(
     return null;
   }
   return EN_VIVO_FIXTURE_STATES.find((state) => state === cookieValue) ?? null;
+}
+
+// The second canned cookie, P0-4 with five rounds: `en_vivo_fixture_asaltos=5`
+// schedules the focus (18724) at five rounds, as a co-main title fight, so the
+// e2e turnero can check the player with the widest state line (5 rounds and
+// «R3 · 5:00») and still go combate → sellando → resultado with the player on.
+// Same guard as the state cookie: only with the canned mode on.
+export const EN_VIVO_FIXTURE_ROUNDS_COOKIE = "en_vivo_fixture_asaltos";
+
+export function readEnVivoFixtureRounds(
+  env: Record<string, string | undefined>,
+  cookieValue: string | undefined,
+): 5 | null {
+  return fixtureModeOn(env) && cookieValue === "5" ? 5 : null;
+}
+
+// The third canned cookie, P0-4 with the night's first result:
+// `en_vivo_fixture_cuotas=foco` leaves odds on the focus only, so «✓ Favorito
+// X de N» (favoriteTally) is null in combate and sellando and first appears in
+// resultado, as it does with the first fight of a real night.
+export const EN_VIVO_FIXTURE_ODDS_COOKIE = "en_vivo_fixture_cuotas";
+
+export function readEnVivoFixtureOdds(
+  env: Record<string, string | undefined>,
+  cookieValue: string | undefined,
+): "foco" | null {
+  return fixtureModeOn(env) && cookieValue === "foco" ? "foco" : null;
 }
 
 export type LiveSnapshot = {
@@ -146,7 +181,9 @@ export async function loadLiveSnapshot(
     const fixture = readEnVivoFixture(process.env, jar.get(EN_VIVO_FIXTURE_COOKIE)?.value);
     if (fixture) {
       const { enVivoFixtureSnapshot } = await import("@/lib/__fixtures__/en-vivo-estados");
-      return enVivoFixtureSnapshot(fixture, now);
+      const rounds = readEnVivoFixtureRounds(process.env, jar.get(EN_VIVO_FIXTURE_ROUNDS_COOKIE)?.value);
+      const odds = readEnVivoFixtureOdds(process.env, jar.get(EN_VIVO_FIXTURE_ODDS_COOKIE)?.value);
+      return enVivoFixtureSnapshot(fixture, now, { focusRounds: rounds, onlyFocusOdds: odds === "foco" });
     }
   }
 

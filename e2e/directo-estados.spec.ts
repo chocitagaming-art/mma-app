@@ -1,0 +1,635 @@
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+
+import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } from "./helpers";
+
+// /en-vivo in its seven states (tanda 6b, B13; META 3 and 5 of plan-t6b).
+//
+// The states come from the canned 1100 (EN_VIVO_FIXTURE=1 on the server + the
+// `en_vivo_fixture` cookie, src/lib/__fixtures__/en-vivo-estados.ts): every
+// state is an instant of the SAME night, with the same focus fight (18724,
+// the last prelim) and the same broadcast video, so combate → sellando →
+// resultado can be chained in one tab by changing the cookie between two
+// refreshes (the cookie travels in the Server Action's POST).
+//
+// Every test FAILS, it does not skip, when the page is not canned
+// ([data-en-vivo-fixture] missing): a green that measured the real /en-vivo of
+// a Tuesday would be a lie. Against production they are red on purpose
+// (VERCEL_ENV=production ignores the cookie), as directo-sin-recarga.
+//
+// Two projects: escritorio-light and movil-light (390 px). Each 20 s refresh
+// a step needs is jumped with page.clock.fastForward, so no step sits out the
+// 20 s. But install() does NOT stop time (only pauseAt does): the fake clock
+// keeps running at real speed, so a natural refresh may also land between two
+// steps (harmless: the cookie is moved before each jump) and a short timer
+// such as DROP_MS fires on its own. Nothing below reads a timer-bound mark off
+// the live DOM for that reason.
+
+const STATES = ["sin", "previa", "combate", "sellando", "resultado", "entre", "terminado"] as const;
+type State = (typeof STATES)[number];
+
+const PROJECTS = new Set(["escritorio-light", "movil-light"]);
+
+test.beforeEach(({}, testInfo) => {
+  test.skip(!PROJECTS.has(testInfo.project.name), "directo-estados: escritorio-light and movil-light are enough");
+});
+
+async function setState(context: BrowserContext, baseURL: string | undefined, state: State): Promise<void> {
+  const host = new URL(baseURL ?? "http://localhost:3217").hostname;
+  await context.addCookies([{ name: "en_vivo_fixture", value: state, domain: host, path: "/" }]);
+}
+
+async function expectCanned(page: Page, state: State): Promise<void> {
+  await expect(
+    page.locator(`[data-en-vivo-fixture="${state}"]`),
+    `el servidor no está en modo de datos fijos (EN_VIVO_FIXTURE=1) o no sirvió «${state}»: esta prueba no mediría nada`,
+  ).toHaveCount(1, { timeout: 90_000 });
+}
+
+/**
+ * The 5-round focus (P0-4): the cookie en_vivo_fixture_asaltos=5 schedules
+ * the same focus, 18724, at five rounds (lib/live-snapshot.ts). With 3 it is
+ * taken away, so the night is the 1100 as it was.
+ */
+async function setRounds(context: BrowserContext, baseURL: string | undefined, rounds: 3 | 5): Promise<void> {
+  if (rounds === 3) {
+    await context.clearCookies({ name: "en_vivo_fixture_asaltos" });
+    return;
+  }
+  const host = new URL(baseURL ?? "http://localhost:3217").hostname;
+  await context.addCookies([{ name: "en_vivo_fixture_asaltos", value: "5", domain: host, path: "/" }]);
+}
+
+/**
+ * The night's first result (P0-4, third pass): the cookie
+ * en_vivo_fixture_cuotas=foco leaves odds on the focus only, so «✓ Favorito X
+ * de N» has nothing to count in combate and sellando and first appears in
+ * resultado (lib/live-snapshot.ts). Without it, the 1100 as it was.
+ */
+async function setOnlyFocusOdds(context: BrowserContext, baseURL: string | undefined, on: boolean): Promise<void> {
+  if (!on) {
+    await context.clearCookies({ name: "en_vivo_fixture_cuotas" });
+    return;
+  }
+  const host = new URL(baseURL ?? "http://localhost:3217").hostname;
+  await context.addCookies([{ name: "en_vivo_fixture_cuotas", value: "foco", domain: host, path: "/" }]);
+}
+
+async function openState(page: Page, context: BrowserContext, baseURL: string | undefined, state: State) {
+  await setState(context, baseURL, state);
+  await page.goto("/en-vivo");
+  await expectCanned(page, state);
+}
+
+/** The box in DOCUMENT coordinates (scroll anchoring must not hide a jump). */
+async function documentRect(page: Page, selector: string) {
+  return page.locator(selector).evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return {
+      x: Math.round((r.left + window.scrollX) * 10) / 10,
+      y: Math.round((r.top + window.scrollY) * 10) / 10,
+      width: Math.round(r.width * 10) / 10,
+      height: Math.round(r.height * 10) / 10,
+    };
+  });
+}
+
+type Rect = Awaited<ReturnType<typeof documentRect>>;
+
+/** The same reading twice in a row, 150 ms apart (after a resize, a media query may re-render). */
+async function settled<T>(read: () => Promise<T>): Promise<T> {
+  let last = JSON.stringify(await read());
+  for (let tries = 0; tries < 20; tries += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const value = await read();
+    const now = JSON.stringify(value);
+    if (now === last) return value;
+    last = now;
+  }
+  throw new Error(`no se estabiliza: ${last}`);
+}
+
+// The widths of P0-4's second pass (2-dic): the phone (360, 390), the tablet
+// (768, still the ≤ 900 layout), the desktops where the review saw .st grow
+// (1024, 1180) and the usual ones (1280, 1440). The third pass adds where .ev
+// grew with the night's first result (901, 1100) and the wide desktops where
+// ESPN's column is taller than the left one (1536, 1920).
+const WIDTHS = [360, 390, 768, 901, 1024, 1100, 1180, 1280, 1440, 1536, 1920] as const;
+
+test("los 7 estados se pintan sin desborde lateral", async ({ page, context, baseURL }) => {
+  test.setTimeout(240_000);
+  await fakeYouTubeEmbeds(page);
+  for (const state of STATES) {
+    await openState(page, context, baseURL, state);
+    // One live region of the page's own (the p.sr), with the state's message.
+    await expect(page.locator('p.sr[aria-live="polite"]'), `«${state}»: falta el p.sr`).toHaveCount(1);
+    await expect(page.locator('p.sr[aria-live="polite"]')).not.toBeEmpty();
+    await expectNoHorizontalOverflow(page, `/en-vivo «${state}»`);
+  }
+});
+
+// turnero-intacto (P0-4): from «combate» to «sellando» to «resultado» the
+// player does not move, does not resize and is the same <iframe> node; «lo que
+// cae» marks the result ([data-cae]) and never the player nor an ancestor of
+// it. Then «entre», which is already in the main card (see below), keeps the
+// same node too.
+test("turnero: combate → sellando → resultado sin mover el reproductor, y cae el resultado", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  await fakeYouTubeEmbeds(page);
+  await page.clock.install();
+  await openState(page, context, baseURL, "combate");
+  await esperarHidratacion(page);
+  // AutoRefresh is mounted (amendment 11): before that, jumping the clock jumps nothing.
+  await expect(page.locator('[data-fresh="run"]')).toHaveCount(1);
+
+  const slot = page.locator('[data-turn="evento"]');
+  await slot.scrollIntoViewIfNeeded();
+  const iframe = slot.locator("iframe");
+  await expect(iframe, "el directo no llegó a montarse").toHaveCount(1, { timeout: 20_000 });
+  await iframe.evaluate((node) => node.setAttribute("data-e2e-same-node", "1"));
+  const before = await documentRect(page, '[data-turn="evento"]');
+  expect(before.width).toBeGreaterThan(0);
+  expect(before.height).toBeGreaterThan(0);
+
+  let documentLoads = 0;
+  page.on("domcontentloaded", () => {
+    documentLoads += 1;
+  });
+
+  const isAction = (request: { method(): string; url(): string; headers(): Record<string, string> }) =>
+    request.method() === "POST" &&
+    new URL(request.url()).pathname === "/en-vivo" &&
+    Boolean(request.headers()["next-action"]);
+
+  // One refresh with the cookie moved to `state`: the Server Action's POST
+  // carries it, and the root's mark says the new state arrived.
+  const refreshInto = async (state: State) => {
+    await setState(context, baseURL, state);
+    const action = page.waitForResponse((response) => isAction(response.request()), { timeout: 20_000 });
+    await page.clock.fastForward(21_000);
+    expect((await action).status()).toBe(200);
+    await expectCanned(page, state);
+  };
+
+  const samePlayer = async (label: string) => {
+    expect(documentLoads, `${label}: la página se volvió a cargar entera`).toBe(0);
+    await expect(
+      page.locator('iframe[data-e2e-same-node="1"]'),
+      `${label}: el <iframe> del directo no es el mismo nodo`,
+    ).toHaveCount(1);
+  };
+
+  await refreshInto("sellando");
+  await samePlayer("sellando");
+  expect(await documentRect(page, '[data-turn="evento"]'), "sellando: el reproductor se movió o cambió de tamaño").toEqual(
+    before,
+  );
+
+  // «Lo que cae» is RECORDED, not looked up: data-cae lives DROP_MS (2 s) on
+  // a setTimeout that the installed clock lets run in real time, so a check
+  // on the live DOM after the POST and expectCanned would race it. The
+  // observer is armed before the refresh and writes down every element that
+  // takes the mark, and whether it was the player or held it.
+  type Fell = { fight: string; onPlayer: boolean };
+  await page.evaluate(() => {
+    const record: Fell[] = [];
+    (window as unknown as { __cae: Fell[] }).__cae = record;
+    new MutationObserver((mutations) => {
+      const player = document.querySelector('[data-turn="evento"]');
+      for (const mutation of mutations) {
+        const el = mutation.target as Element;
+        const fight = el.getAttribute("data-cae");
+        if (fight == null) continue; // the mark going off
+        record.push({ fight, onPlayer: player != null && el.contains(player) });
+      }
+    }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["data-cae"] });
+  });
+  const fell = (): Promise<Fell[]> => page.evaluate(() => (window as unknown as { __cae: Fell[] }).__cae);
+
+  await refreshInto("resultado");
+  // The focus (18724, EN_VIVO_FIXTURE_FOCUS) went sealing → finished under our eyes.
+  await expect
+    .poll(async () => (await fell()).map((entry) => entry.fight), {
+      message: "no cayó el resultado del foco ([data-cae] de 18724)",
+      timeout: 5_000,
+    })
+    .toContain("18724");
+  expect(
+    (await fell()).filter((entry) => entry.onPlayer),
+    "data-cae cayó sobre el reproductor o sobre un ancestro suyo",
+  ).toEqual([]);
+  await samePlayer("resultado");
+  expect(
+    await documentRect(page, '[data-turn="evento"]'),
+    "resultado: el reproductor se movió o cambió de tamaño",
+  ).toEqual(before);
+
+  // «entre» is NOT between two prelims: POST_18724 + 15.5 min ≈ 18:17Z is past
+  // the main card's start (18:00Z), and the next fight, 18721, is the first of
+  // the main card (lib/__fixtures__/en-vivo-estados.ts). The player keeps its
+  // node because screenOff returns null whenever a titled video is written
+  // (liveVideoId), whatever the segment. So what this proves is: with the
+  // video written, the screen does not switch off when the main card comes.
+  // P0-3 between two real prelims is NOT covered: the 1100 has no such instant
+  // outside «resultado» (only 18724 is followed by a gap > RESULT_MAX_MS).
+  await refreshInto("entre");
+  await samePlayer("entre (ya en el tramo estelar, con liveVideoId escrito)");
+});
+
+test("a 390 px el vídeo asoma por encima de 700 px", async ({ page, context, baseURL }, testInfo) => {
+  test.skip(testInfo.project.name !== "movil-light", "es la medida del móvil (390 px)");
+  test.setTimeout(120_000);
+  await fakeYouTubeEmbeds(page);
+  for (const rounds of [3, 5] as const) {
+    await setRounds(context, baseURL, rounds);
+    for (const state of ["combate", "sellando", "resultado"] as const) {
+      await openState(page, context, baseURL, state);
+      await expect(page.locator(".dir .st .rounds li")).toHaveCount(rounds);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const top = await page.locator(".dir .tvw").evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+      expect(
+        top,
+        `«${state}» a ${rounds} asaltos: el vídeo empieza a ${Math.round(top)} px, por debajo de 700`,
+      ).toBeLessThan(700);
+    }
+  }
+});
+
+// P0-4, second pass (2-dic): the turnero above measures ONE width per project
+// and the 3-round focus, and the review found .st growing elsewhere: with five
+// rounds «R3 · 5:00» wrapped at 360-390 (resultado only, +33.6 px), and at
+// 1024 sellando's label pushed the plates' row into two (+4, +59.5 with five
+// rounds). Third pass: with the night's first result «✓ Favorito X de N»
+// appeared on .ev's side and the player dropped 25-48 px at 901-1100. Here the
+// SAME tab goes combate → sellando → resultado, and at every step the player's
+// rectangle is measured at every width (setViewportSize) and must be EXACTLY
+// the one of combate at that width; with 3 rounds, with 5, and with the first
+// result of the night. One project only: the widths are set by hand.
+const TURNEROS = [
+  { name: "a 3 asaltos", rounds: 3, firstResult: false },
+  { name: "a 5 asaltos", rounds: 5, firstResult: false },
+  { name: "con el primer resultado de la noche", rounds: 3, firstResult: true },
+] as const;
+
+for (const { name, rounds, firstResult } of TURNEROS) {
+  test(`turnero ${name} en ${WIDTHS.length} anchos: el reproductor no se mueve ni cambia de tamaño`, async ({
+    context,
+    baseURL,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+    test.setTimeout(300_000);
+    const page = await context.newPage();
+    await fakeYouTubeEmbeds(page);
+    await page.clock.install();
+    await setRounds(context, baseURL, rounds);
+    await setOnlyFocusOdds(context, baseURL, firstResult);
+    await openState(page, context, baseURL, "combate");
+    const favourite = page.locator(".dir .ev__side .ev__cnt").nth(1);
+    if (firstResult) {
+      // Nothing to count yet: the line is there, hidden (its box reserved).
+      await expect(favourite, "combate: la línea del favorito no está reservada").toHaveClass(/ev__cnt--hold/);
+      await expect(favourite).toBeHidden();
+    }
+    await esperarHidratacion(page);
+    await expect(page.locator('[data-fresh="run"]')).toHaveCount(1);
+    await expect(page.locator(".dir .st .rounds li"), "el foco no tiene los asaltos pedidos").toHaveCount(rounds);
+    const iframe = page.locator('[data-turn="evento"] iframe');
+    await expect(iframe, "el directo no llegó a montarse").toHaveCount(1, { timeout: 20_000 });
+    await iframe.evaluate((node) => node.setAttribute("data-e2e-same-node", "1"));
+
+    const atEveryWidth = async () => {
+      const out: Record<number, { player: Rect; st: Rect }> = {};
+      for (const width of WIDTHS) {
+        await page.setViewportSize({ width, height: 900 });
+        out[width] = await settled(async () => ({
+          player: await documentRect(page, '[data-turn="evento"]'),
+          st: await documentRect(page, ".dir .st"),
+        }));
+        // The texts that matter are whole: «Combate N de M» (the <b> of the
+        // line) ends inside it, and the freshness line («… la tele va 1-2 min
+        // por delante», the warning against spoilers) is not cut.
+        const text = await page.evaluate(() => {
+          const line = document.querySelector(".dir .st__t") as HTMLElement;
+          const bold = line.querySelector("b") as HTMLElement;
+          const fresh = document.querySelector(".dir .st__fresh > span:not(.fresh__bar):not([role])") as HTMLElement;
+          return {
+            bold: bold.textContent,
+            boldWhole: bold.getBoundingClientRect().right <= line.getBoundingClientRect().right + 0.5,
+            fresh: fresh.textContent,
+            freshWhole: fresh.scrollWidth <= fresh.clientWidth,
+          };
+        });
+        expect(text.boldWhole, `${width} px: «${text.bold}» sale cortado`).toBe(true);
+        expect(text.freshWhole, `${width} px: «${text.fresh}» sale cortada`).toBe(true);
+      }
+      return out;
+    };
+    const before = await atEveryWidth();
+    for (const width of WIDTHS) {
+      expect(before[width].player.width, `${width} px: reproductor sin ancho`).toBeGreaterThan(0);
+      expect(before[width].player.height, `${width} px: reproductor sin alto`).toBeGreaterThan(0);
+    }
+
+    const isAction = (request: { method(): string; url(): string; headers(): Record<string, string> }) =>
+      request.method() === "POST" &&
+      new URL(request.url()).pathname === "/en-vivo" &&
+      Boolean(request.headers()["next-action"]);
+    const refreshInto = async (state: State) => {
+      await setState(context, baseURL, state);
+      const action = page.waitForResponse((response) => isAction(response.request()), { timeout: 20_000 });
+      await page.clock.fastForward(21_000);
+      expect((await action).status()).toBe(200);
+      await expectCanned(page, state);
+    };
+
+    for (const state of ["sellando", "resultado"] as const) {
+      await refreshInto(state);
+      await expect(page.locator(".dir .st .rounds li")).toHaveCount(rounds);
+      await expect(
+        page.locator('iframe[data-e2e-same-node="1"]'),
+        `«${state}»: el <iframe> del directo no es el mismo nodo`,
+      ).toHaveCount(1);
+      const after = await atEveryWidth();
+      for (const width of WIDTHS) {
+        // Exact: not a pixel up or down, wider or narrower.
+        expect(
+          after[width].player,
+          `«${state}» ${name} y ${width} px: el reproductor se movió o cambió de tamaño`,
+        ).toEqual(before[width].player);
+        expect(
+          after[width].st,
+          `«${state}» ${name} y ${width} px: la línea de estado cambió de sitio o de alto`,
+        ).toEqual(before[width].st);
+      }
+    }
+    if (firstResult) {
+      // The tally landed with the focus's result (Luna, the underdog): «0 de 1».
+      await expect(favourite).not.toHaveClass(/ev__cnt--hold/);
+      await expect(favourite).toBeVisible();
+      await expect(favourite).toHaveText(/Favorito\s*0\s*de\s*1/);
+    }
+
+    // Still «resultado»: ESPN's figure on ONE line and clear of the rounds at
+    // every width, and the longest real label with rounds beside it
+    // («Por No pudo continuar · en directo», 34 characters) not cut and not
+    // making .st taller. The label is changed in its own text node (React
+    // keeps its nodes) and put back at once.
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      const fig = await settled(() =>
+        page.evaluate(() => {
+          const num = document.querySelector(".dir .espn .num") as HTMLElement;
+          const roundsBox = (document.querySelector(".dir .st .rounds") as HTMLElement).getBoundingClientRect();
+          const label = document.querySelector(".dir .espn .lbl") as HTMLElement;
+          const st = document.querySelector(".dir .st") as HTMLElement;
+          const textNode = [...label.childNodes].find((node) => node.nodeType === Node.TEXT_NODE) as Text;
+          const original = textNode.data;
+          const stBefore = st.getBoundingClientRect().height;
+          textNode.data = "Por No pudo continuar · en directo";
+          const longLabelCut = label.scrollWidth > label.clientWidth;
+          const stWith = st.getBoundingClientRect().height;
+          textNode.data = original;
+          const n = num.getBoundingClientRect();
+          const size = parseFloat(getComputedStyle(num).fontSize);
+          return {
+            text: num.textContent,
+            oneLine: n.height <= size * 1.25,
+            clear:
+              n.top >= roundsBox.bottom ||
+              n.bottom <= roundsBox.top ||
+              n.left >= roundsBox.right ||
+              n.right <= roundsBox.left,
+            longLabelCut,
+            stGrew: Math.round((stWith - stBefore) * 10) / 10,
+          };
+        }),
+      );
+      expect(fig.oneLine, `${width} px: «${fig.text}» salta de línea`).toBe(true);
+      expect(fig.clear, `${width} px: «${fig.text}» invade los asaltos`).toBe(true);
+      expect(fig.longLabelCut, `${width} px: «Por No pudo continuar · en directo» sale cortada`).toBe(false);
+      expect(fig.stGrew, `${width} px: con la etiqueta más larga la línea de estado cambia de alto`).toBe(0);
+    }
+    await page.close();
+  });
+}
+
+// «entre» has no rounds: ESPN's label is the countdown's, and the longest one
+// («Empiezan las preliminares iniciales (16:00 CET) en», ~440 px) lost the time
+// at 360-375 px with a one-line ellipsis. Now it takes the rounds' room on the
+// phone (up to three lines): never cut, and .st just as tall. The canned
+// «entre» says «Estado en ESPN · A continuación» (the main card has started),
+// which is checked as it is; then the long label and the countdown it always
+// comes with («180 min», three digits) go into their own text nodes (React
+// keeps its nodes) and are put back at once.
+test("«entre»: la etiqueta de ESPN no sale cortada en ningún ancho, ni la más larga", async ({
+  context,
+  baseURL,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  test.setTimeout(120_000);
+  const page = await context.newPage();
+  await fakeYouTubeEmbeds(page);
+  await setRounds(context, baseURL, 3);
+  await openState(page, context, baseURL, "entre");
+  await esperarHidratacion(page);
+  // 320 too: the small phones (and zoom), where the label's column is ~200 px.
+  for (const width of [320, ...WIDTHS]) {
+    await page.setViewportSize({ width, height: 900 });
+    const m = await settled(() =>
+      page.evaluate(() => {
+        const label = document.querySelector(".dir .espn .lbl") as HTMLElement;
+        const st = document.querySelector(".dir .st") as HTMLElement;
+        // A clamped line hides a whole line; the 2 px of the glyphs' ink that
+        // always stick out of a 1.2 line box (16 vs 14 px) are not a cut.
+        const line = parseFloat(getComputedStyle(label).lineHeight);
+        const cut = () => ({
+          wide: label.scrollWidth > label.clientWidth,
+          tall: label.scrollHeight - label.clientHeight >= line / 2,
+        });
+        const real = { text: label.textContent, ...cut() };
+        const textNode = [...label.childNodes].find((node) => node.nodeType === Node.TEXT_NODE) as Text;
+        const figure = document
+          .createTreeWalker(document.querySelector(".dir .espn .num") as HTMLElement, NodeFilter.SHOW_TEXT)
+          .nextNode() as Text;
+        const original = { label: textNode.data, figure: figure.data };
+        const stBefore = st.getBoundingClientRect().height;
+        textNode.data = "Empiezan las preliminares iniciales (16:00 CET) en";
+        figure.data = "180 min";
+        const long = cut();
+        const stWith = st.getBoundingClientRect().height;
+        textNode.data = original.label;
+        figure.data = original.figure;
+        return { real, long, stGrew: Math.round((stWith - stBefore) * 10) / 10 };
+      }),
+    );
+    expect(m.real, `${width} px: «${m.real.text}» sale cortada`).toEqual({ text: m.real.text, wide: false, tall: false });
+    expect(m.long, `${width} px: «Empiezan las preliminares iniciales (16:00 CET) en» sale cortada`).toEqual({
+      wide: false,
+      tall: false,
+    });
+    expect(m.stGrew, `${width} px: con la etiqueta más larga la línea de estado cambia de alto`).toBe(0);
+  }
+  await expectNoHorizontalOverflow(page, "/en-vivo «entre» tras recorrer los anchos");
+  await page.close();
+});
+
+// P0-4, third pass (2-dic, review): from ~1371 px ESPN's column is taller than
+// the left one, and previa, entre and terminado had no small line under the
+// figure, so .st changed height from resultado to entre and from entre to
+// combate (the player jumped 1.8-4.4 px). Every state's .st is now as tall as
+// combate's, at every width.
+test("la línea de estado mide lo mismo en todos los estados con velada, en cada ancho", async ({
+  context,
+  baseURL,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  test.setTimeout(240_000);
+  const page = await context.newPage();
+  await fakeYouTubeEmbeds(page);
+  await setRounds(context, baseURL, 3);
+  await setOnlyFocusOdds(context, baseURL, false);
+  const heights: Partial<Record<State, Record<number, number>>> = {};
+  for (const state of ["combate", "previa", "sellando", "resultado", "entre", "terminado"] as const) {
+    await openState(page, context, baseURL, state);
+    heights[state] = {};
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      heights[state]![width] = (await settled(() => documentRect(page, ".dir .st"))).height;
+    }
+  }
+  for (const state of ["previa", "sellando", "resultado", "entre", "terminado"] as const) {
+    expect(heights[state], `«${state}»: la línea de estado no mide lo mismo que en «combate»`).toEqual(heights.combate);
+  }
+  await page.close();
+});
+
+// P2 of the same review: in «previa» on the phone the line «12 combates · abre
+// la noche Yousaf vs. Mitchell» was cut mid-surname. The opener is optional
+// words (.opt) now: the phone drops them whole and the line ends clean.
+test("«previa»: la línea de estado no sale cortada en el móvil", async ({ context, baseURL }, testInfo) => {
+  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  const page = await context.newPage();
+  await fakeYouTubeEmbeds(page);
+  await openState(page, context, baseURL, "previa");
+  for (const width of [320, 360, 390, 768, 901, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    const line = await settled(() =>
+      page.locator(".dir .st__t").evaluate((el) => ({ text: el.textContent, cut: el.scrollWidth > el.clientWidth })),
+    );
+    expect(line.cut, `${width} px: «${line.text}» sale cortada`).toBe(false);
+  }
+  await page.close();
+});
+
+// P0-4 when the page ARRIVES (amendment 14; review of 2-dic): the skeleton's
+// monitor sat 26-105 px above where the player lands (no ticker band, a header
+// of its own height, a monitor that did not bleed on the tablet). The skeleton
+// is caught for real, as carga-brillo.spec: a client navigation from a calm
+// page, with the RSC answer of /en-vivo held until it has been measured at
+// every width; then the page comes in and its player is measured at the same
+// widths. The skeleton stands for «combate», the state with the most of the
+// night behind the player.
+test("el esqueleto reserva el sitio del reproductor: el vídeo no salta al llegar la página", async ({
+  context,
+  baseURL,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  test.setTimeout(180_000);
+  const page = await context.newPage();
+  await fakeYouTubeEmbeds(page);
+  await setRounds(context, baseURL, 3);
+  await setOnlyFocusOdds(context, baseURL, false);
+  await setState(context, baseURL, "combate");
+  await page.goto("/privacidad");
+  await esperarHidratacion(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/en-vivo*", async (route) => {
+    const headers = route.request().headers();
+    if (headers["rsc"] && !headers["next-router-prefetch"]) await held;
+    return route.continue();
+  });
+  type NextWindow = { next: { router: { prefetch(href: string): void; push(href: string): void } } };
+  await page.evaluate(() => (window as unknown as NextWindow).next.router.prefetch("/en-vivo"));
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => (window as unknown as NextWindow).next.router.push("/en-vivo"));
+  const monitor = page.locator(".dir.carga .dks__mon");
+  await expect(monitor, "no sale el esqueleto de /en-vivo").toBeVisible();
+
+  const skeleton: Record<number, Rect> = {};
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    skeleton[width] = await settled(() => documentRect(page, ".dir.carga .dks__mon"));
+  }
+  release();
+  await expectCanned(page, "combate");
+  await expect(page.locator(".dir.carga")).toHaveCount(0);
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    const player = await settled(() => documentRect(page, '[data-turn="evento"]'));
+    const gap = (key: keyof Rect) => Math.abs(player[key] - skeleton[width][key]);
+    // Within a pixel: the bars' 1lh and the real lines' boxes round apart by tenths.
+    expect(
+      { x: gap("x") <= 1, y: gap("y") <= 1, width: gap("width") <= 1 },
+      `${width} px: el monitor del esqueleto (${JSON.stringify(skeleton[width])}) y el reproductor (${JSON.stringify(player)}) no coinciden`,
+    ).toEqual({ x: true, y: true, width: true });
+  }
+  await page.close();
+});
+
+test("movimiento reducido: los puntos del directo se quedan quietos", async ({ page, context, baseURL }) => {
+  await fakeYouTubeEmbeds(page);
+  const dotAnimations = () =>
+    page.locator(".dir .dot").evaluateAll((dots) =>
+      dots.map((dot) => ({
+        name: getComputedStyle(dot).animationName,
+        running: dot.getAnimations().length,
+      })),
+    );
+
+  // Control: without the preference the live dots breathe, so «still» below
+  // is the media query and not a page with no animation at all.
+  await openState(page, context, baseURL, "combate");
+  const moving = await dotAnimations();
+  expect(moving.length, "no hay ningún .dot en «combate»").toBeGreaterThan(0);
+  expect(moving.some((dot) => dot.name !== "none"), "ningún punto respira sin movimiento reducido").toBe(true);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await expectCanned(page, "combate");
+  const still = await dotAnimations();
+  expect(still.length).toBeGreaterThan(0);
+  expect(still.filter((dot) => dot.name !== "none" || dot.running > 0), "un .dot sigue animado").toEqual([]);
+});
+
+test("teclado: el foco se ve en las filas de la cartelera", async ({ page, context, baseURL }) => {
+  await fakeYouTubeEmbeds(page);
+  await openState(page, context, baseURL, "combate");
+  await esperarHidratacion(page);
+  await expect(page.getByTestId("bout-row").first()).toBeVisible();
+
+  let onRow = false;
+  for (let presses = 0; presses < 150 && !onRow; presses += 1) {
+    await page.keyboard.press("Tab");
+    onRow = await page.evaluate(() => document.activeElement?.matches('a[data-testid="bout-row"]') ?? false);
+  }
+  expect(onRow, "con el tabulador no se llega a ninguna fila de la cartelera").toBe(true);
+
+  const ring = await page.evaluate(() => {
+    const el = document.activeElement as HTMLElement;
+    const style = getComputedStyle(el);
+    return {
+      focusVisible: el.matches(":focus-visible"),
+      outlineStyle: style.outlineStyle,
+      outlineWidth: parseFloat(style.outlineWidth),
+    };
+  });
+  expect(ring.focusVisible).toBe(true);
+  expect(ring.outlineStyle, "la fila con foco no lleva contorno").not.toBe("none");
+  expect(ring.outlineWidth).toBeGreaterThanOrEqual(2);
+});

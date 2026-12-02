@@ -317,15 +317,27 @@ test("/ufc-hoy: «Ver la velada» (o «Seguirlo en directo» si está en el aire
   }
 });
 
-// /en-vivo sin directo: «Próximo evento: …» lleva el nombre entero del evento
-// y PUEDE partirse en dos líneas (no es whitespace-nowrap).
-test("/en-vivo: «Próximo evento: …» o «Ver próximos eventos»", async ({ page }, testInfo) => {
+// /en-vivo sin velada (T6b, B10: src/components/live/live-idle.tsx): «Ver la
+// cartelera», el botón rojo bajo la cuenta atrás del próximo estelar, o «Ver
+// próximos eventos» si no hay próximo evento. Antes dependía del día: en día de
+// velada no había CTA y la prueba se saltaba sola en los 6 proyectos. Ahora va
+// con la cookie del modo fijo en «sin» (datos enlatados, servidor con
+// EN_VIVO_FIXTURE=1), así que mide lo mismo cualquier día, y si el servidor no
+// está en modo fijo FALLA en vez de saltarse callada.
+test("/en-vivo sin velada: «Ver la cartelera» o «Ver próximos eventos»", async ({ page, context, baseURL }, testInfo) => {
+  const host = new URL(baseURL ?? "http://localhost:3217").hostname;
+  await context.addCookies([{ name: "en_vivo_fixture", value: "sin", domain: host, path: "/" }]);
   await abrir(page, "/en-vivo");
-  const proximo = page.getByRole("link", { name: /^(Próximo evento: |Ver próximos eventos)/ });
-  test.skip((await proximo.count()) === 0, "/en-vivo está en directo: sin el CTA de próximo evento");
+  await expect(
+    page.locator('[data-en-vivo-fixture="sin"]'),
+    "el servidor no está en modo de datos fijos (EN_VIVO_FIXTURE=1): esta prueba no mediría nada",
+  ).toHaveCount(1);
+  const cta = page.getByRole("link", { name: /^(Ver la cartelera|Ver próximos eventos)/ });
+  await expect(cta.first(), "/en-vivo sin velada: falta su botón («Ver la cartelera» o «Ver próximos eventos»)").toBeVisible();
   for (const ancho of anchosDe(testInfo.project.name)) {
     await page.setViewportSize({ width: ancho, height: 900 });
-    await expectVozUfc(proximo.first(), `/en-vivo a ${ancho} px`);
+    const m = await expectVozUfc(cta.first(), `/en-vivo a ${ancho} px`);
+    expectFlechaIcono(m, `/en-vivo a ${ancho} px`);
     await expectNoHorizontalOverflow(page, `/en-vivo a ${ancho} px`);
   }
 });

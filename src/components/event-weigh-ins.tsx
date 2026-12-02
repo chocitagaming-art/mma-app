@@ -1,14 +1,24 @@
 import Link from "next/link";
-import { Scale } from "lucide-react";
 
-import { FighterHeadshot } from "@/components/fighter-headshot";
 import { FightVideoPlayer } from "@/components/fight-video-player";
-import { formatKgFromLbs, formatLbs } from "@/lib/weigh-in";
-import type { EventWeighIn } from "@/lib/types";
+import { formatWeightClass } from "@/lib/format";
+import { lbsToKg } from "@/lib/weigh-in";
+import type { EventBout, EventWeighIn } from "@/lib/types";
 
-// BE2: tabla compacta del pesaje oficial ("weigh-ins") de un evento. Server
-// component puro: la página decide cuándo pedir los datos (pasados o semana
-// de evento) y esta sección solo se pinta si hay filas registradas.
+// All under .wib (amendment 3 of plan-t6b; guarded by src/lib/directo-css.test.ts).
+import "./pesaje.css";
+
+// BE2 + 13.12: el pesaje oficial ("weigh-ins") de un evento. Server component
+// puro: la página decide cuándo pedir los datos (pasados o semana de evento) y
+// esta sección solo se pinta si hay filas registradas o vídeo.
+//
+// 13.12 (tanda 6b, B4): el diseño de final/v2/evento-pasado.html (.wib + .wi):
+// UNA FILA POR COMBATE, la esquina roja a la izquierda, la azul a la derecha y
+// la división con su límite en medio; «No dio el peso» en placa y la fila
+// resaltada; el titular sale del dato. EventWeighIn no trae la esquina, así que
+// se cruza con la cartelera (fightId + red.id/blue.id). Va en una <table> (no en
+// el <ol> de la maqueta): son datos en columnas, y las e2e de la columna miden
+// el marco de la tabla (evento-columna.spec, «la tabla del pesaje»).
 //
 // Migración 029: la sección lleva ADEMÁS el vídeo del pesaje, encima de la
 // tabla. Las dos mitades son independientes —hay eventos con pesos y sin vídeo,
@@ -26,13 +36,195 @@ import type { EventWeighIn } from "@/lib/types";
 // La sección entera (rótulo, vídeo y tabla) va en la columna centrada de
 // 768 px, la misma del directo: en escritorio el vídeo se quedaba 96 px a la
 // izquierda (tarea 9, 15-oct). Vale igual en la ficha del evento y en /en-vivo.
+
+/** Division limits in pounds (UFC, unified rules). Longest name first, so «light heavyweight» wins over «heavyweight». */
+const DIVISION_LIMIT_LBS: [string, number][] = (
+  [
+    ["strawweight", 115],
+    ["flyweight", 125],
+    ["bantamweight", 135],
+    ["featherweight", 145],
+    ["lightweight", 155],
+    ["welterweight", 170],
+    ["middleweight", 185],
+    ["light heavyweight", 205],
+    ["heavyweight", 265],
+  ] as [string, number][]
+).sort((a, b) => b[0].length - a[0].length);
+
+/** The limit of a division in pounds; null for a catchweight, an open weight or no division. */
+export function divisionLimitLbs(weightClass: string | null): number | null {
+  if (!weightClass) return null;
+  const key = weightClass.trim().toLowerCase();
+  if (/catch|open/.test(key)) return null;
+  return DIVISION_LIMIT_LBS.find(([name]) => key.includes(name))?.[1] ?? null;
+}
+
+type WeighInRow = {
+  key: string;
+  // null: a weigh-in that is not on the card, so its corners are unknown.
+  bout: EventBout | null;
+  red: EventWeighIn | null;
+  blue: EventWeighIn | null;
+};
+
+/** One row per bout with at least one weigh-in, in card order; weigh-ins of a bout not on the card go last. */
+function buildRows(weighIns: EventWeighIn[], bouts: EventBout[]): WeighInRow[] {
+  const used = new Set<EventWeighIn>();
+  const rows: WeighInRow[] = [];
+  for (const bout of bouts) {
+    const pick = (id: number | null) => {
+      if (id == null) return null;
+      const found = weighIns.find((w) => w.fightId === bout.fightId && w.fighterId === id) ?? null;
+      if (found) used.add(found);
+      return found;
+    };
+    const red = pick(bout.red.id);
+    const blue = pick(bout.blue.id);
+    if (red || blue) rows.push({ key: `b${bout.fightId}`, bout, red, blue });
+  }
+  // Not on the card (a bout cancelled after the scales, or a corner the card
+  // does not know): grouped by fight, in the order they came, corners unknown.
+  const orphans = new Map<number, EventWeighIn[]>();
+  for (const w of weighIns) {
+    if (used.has(w)) continue;
+    orphans.set(w.fightId, [...(orphans.get(w.fightId) ?? []), w]);
+  }
+  for (const [fightId, list] of orphans) {
+    for (let i = 0; i < list.length; i += 2) {
+      rows.push({ key: `o${fightId}-${i}`, bout: null, red: list[i], blue: list[i + 1] ?? null });
+    }
+  }
+  return rows;
+}
+
+/** The limit a fighter had to make: the division's, plus 1 lb without a title. */
+function allowedLbs(bout: EventBout | null): number | null {
+  const limit = divisionLimitLbs(bout?.weightClass ?? null);
+  if (limit == null) return null;
+  return bout?.isTitleFight ? limit : limit + 1;
+}
+
+// The mock-up's format (evento-pasado.html, lbs/kg): Spanish decimal comma and
+// no «.0» on the pounds («205 lb», «155,5 lb»), one decimal on the kilos
+// («93,0 kg»). The same in the row and in the headline. lib/weigh-in.ts keeps
+// its English «205.0 lb» for whoever else uses it.
+const isWeight = (lbs: number | null): lbs is number => lbs != null && Number.isFinite(lbs);
+/** «205», «155,5»; «—» without a weight. */
+const lbsText = (lbs: number | null) => (isWeight(lbs) ? String(Math.round(lbs * 10) / 10).replace(".", ",") : "—");
+/** «93,0 kg»; «—» without a weight. */
+const kgText = (lbs: number | null) => (isWeight(lbs) ? `${lbsToKg(lbs).toFixed(1).replace(".", ",")} kg` : "—");
+
+/** The headline names the fighter by the surname, as the mock-up does (all but the first word). */
+const surname = (name: string) => name.trim().split(/\s+/).slice(1).join(" ") || name.trim();
+
+const hasWeight = (w: EventWeighIn | null) => w != null && isWeight(w.weightLbs);
+
+/** The headline, written from the data; null when the data does not support one. */
+function Headline({ rows, bouts }: { rows: WeighInRow[]; bouts: EventBout[] }) {
+  // «Complete» is measured against the CARD too: buildRows makes no row for a
+  // bout without any weigh-in (weigh_ins.py skips a bout match_bout cannot
+  // pair; a late replacement's fighterId does not match), and «Todos dieron el
+  // peso» or «el único» would then be claimed over a bout nobody weighed.
+  const complete =
+    rows.every((r) => hasWeight(r.red) && hasWeight(r.blue)) &&
+    bouts.every((b) => rows.some((r) => r.bout === b && hasWeight(r.red) && hasWeight(r.blue)));
+  const misses = rows.flatMap((r) =>
+    [r.red, r.blue].filter((w): w is EventWeighIn => w?.missedWeight === true).map((w) => ({ w, row: r })),
+  );
+
+  if (misses.length >= 2) {
+    return (
+      <p className="titular titular--b">
+        <b>{misses.length}</b> no dieron el peso
+      </p>
+    );
+  }
+  if (misses.length === 1) {
+    const { w, row } = misses[0];
+    const allowed = allowedLbs(row.bout);
+    const who = surname(w.fighterName);
+    const lead = complete ? `${who}, el único que no dio el peso` : `${who} no dio el peso`;
+    return (
+      <p className="titular titular--b">
+        {isWeight(w.weightLbs) && allowed != null ? (
+          <>
+            {`${lead}: `}
+            <b>{lbsText(w.weightLbs)}</b>
+            {` lb para un límite de ${allowed}`}
+          </>
+        ) : (
+          lead
+        )}
+      </p>
+    );
+  }
+  return complete ? <p className="titular titular--b">Todos dieron el peso</p> : null;
+}
+
+/**
+ * One side of a row. `corner` is the card's corner; "x" when the weigh-in is not
+ * on the card and the corner is unknown (no red/blue class, and a screen reader
+ * hears «Esquina sin confirmar» over the column header). The layout (left side,
+ * right side) hangs from the cell's position in pesaje.css, not from the corner.
+ */
+function Side({ weighIn, corner }: { weighIn: EventWeighIn | null; corner: "r" | "b" | "x" }) {
+  const unknown = corner === "x" ? <span className="sr-only">Esquina sin confirmar</span> : null;
+  if (!weighIn) {
+    return (
+      <td className={`wi__c wi__c--${corner}`}>
+        {unknown}
+        <span className="wi__none" aria-hidden="true">
+          —
+        </span>
+        <span className="sr-only">Sin pesaje registrado</span>
+      </td>
+    );
+  }
+  return (
+    <td className={`wi__c wi__c--${corner}`}>
+      {unknown}
+      <div className="wi__f">
+        <Link href={`/fighters/${weighIn.fighterId}`} className="wi__n">
+          {weighIn.fighterName}
+        </Link>
+        <span className="wi__miss">
+          <span className="wi__w">
+            {isWeight(weighIn.weightLbs) ? `${lbsText(weighIn.weightLbs)} lb` : "—"}
+            <small>{kgText(weighIn.weightLbs)}</small>
+          </span>
+          {weighIn.missedWeight ? (
+            <span className="plate" title="No alcanzó el límite de peso de su categoría">
+              No dio el peso
+            </span>
+          ) : null}
+        </span>
+      </div>
+    </td>
+  );
+}
+
+function Division({ bout }: { bout: EventBout | null }) {
+  const limit = divisionLimitLbs(bout?.weightClass ?? null);
+  const name = bout?.weightClass ? formatWeightClass(bout.weightClass).replace(/^Peso\s+/, "") : "—";
+  return (
+    <td className="wi__k">
+      {name}
+      {limit != null ? <b>{`${limit} lb`}</b> : null}
+    </td>
+  );
+}
+
 export function EventWeighInsSection({
   weighIns,
+  bouts,
   videoId = null,
   videoTitle = null,
   eventName,
 }: {
   weighIns: EventWeighIn[];
+  // The card, to know each fighter's corner and division (EventWeighIn has neither).
+  bouts: EventBout[];
   videoId?: string | null;
   videoTitle?: string | null;
   // Solo para el texto accesible del reproductor cuando el vídeo no trae
@@ -42,95 +234,78 @@ export function EventWeighInsSection({
   if (weighIns.length === 0 && !videoId) {
     return null;
   }
+  const rows = buildRows(weighIns, bouts);
 
   return (
-    <section className="mx-auto mt-8 w-full max-w-3xl">
-      <h2 className="mb-3 flex items-center gap-2 font-display text-sm font-bold uppercase tracking-[0.12em] text-muted-foreground">
-        <Scale className="size-4" />
-        Pesaje oficial
+    <section className="wib mx-auto mt-8 w-full max-w-3xl">
+      {/* The h2 spans the column (evento-columna.spec measures it); the ink
+          rule under the words is the inner .rotulo__t. */}
+      <h2 className="wib__h">
+        <span className="rotulo__t">Pesaje oficial</span>
       </h2>
 
       {videoId ? (
-        <div className="mb-4 w-full">
-          {/* 🪤 EL MARCO NO SE TOCA AQUÍ: FightVideoPlayer es el mismo
-              reproductor del careo y de la ficha de combate, y su 16:9 vive en
-              youtube-facade.tsx. Cambiarlo mueve los otros dos sitios.
-              (Nombrado sin la etiqueta JSX a propósito, por lo mismo que se
-              explica arriba: un guard que cuente ficheros por la etiqueta no
-              debe contar este comentario.) */}
-          <FightVideoPlayer
-            videoId={videoId}
-            title={videoTitle ?? `Pesaje · ${eventName ?? "UFC"}`}
-          />
-          {videoTitle ? (
-            <p className="mt-2 text-sm font-medium text-balance">{videoTitle}</p>
-          ) : null}
-          <p className="mt-1 font-mono text-[0.7rem] text-muted-foreground">
-            Vídeo alojado en YouTube
+        <div className="wib__v">
+          {/* 🪤 The monitor look is ONLY for the weigh-ins (amendment 4): the
+              face-off and the press conference keep the default frame. */}
+          <div className="wib__mon">
+            <FightVideoPlayer
+              videoId={videoId}
+              title={videoTitle ?? `Pesaje · ${eventName ?? "UFC"}`}
+              look="monitor"
+            />
+          </div>
+          <p className="wib__cap">
+            {videoTitle ? (
+              <>
+                <b>{videoTitle}</b> · Vídeo alojado en YouTube
+              </>
+            ) : (
+              "Vídeo alojado en YouTube"
+            )}
           </p>
         </div>
       ) : null}
 
-      {weighIns.length === 0 ? null : (
-        <div className="overflow-hidden rounded-lg border border-border bg-card">
-          <table className="w-full text-sm">
+      {rows.length === 0 ? null : (
+        <div className="wib__rows">
+          <Headline rows={rows} bouts={bouts} />
+          <table className="wi" aria-label="Pesos por combate: esquina roja a la izquierda, azul a la derecha">
+            <colgroup>
+              <col />
+              <col className="wi__col-k" />
+              <col />
+            </colgroup>
             <thead>
-              <tr className="border-b border-border bg-muted/40 text-left font-mono text-[0.6rem] uppercase tracking-[0.15em] text-muted-foreground">
-                <th scope="col" className="px-4 py-2 font-medium sm:px-5">
-                  Luchador
+              <tr>
+                <th scope="col">
+                  <span className="sr-only">Esquina roja</span>
                 </th>
-                <th scope="col" className="px-4 py-2 text-right font-medium sm:px-5">
-                  Peso
+                <th scope="col">
+                  <span className="sr-only">División y límite</span>
+                </th>
+                <th scope="col">
+                  <span className="sr-only">Esquina azul</span>
                 </th>
               </tr>
             </thead>
             <tbody>
-              {weighIns.map((weighIn) => (
+              {rows.map((row) => (
                 <tr
-                  key={`${weighIn.fightId}-${weighIn.fighterId}`}
-                  className="border-b border-border/60 last:border-b-0"
+                  key={row.key}
+                  className={row.red?.missedWeight || row.blue?.missedWeight ? "miss" : undefined}
                 >
-                  <td className="px-4 py-2 sm:px-5">
-                    <Link
-                      href={`/fighters/${weighIn.fighterId}`}
-                      className="flex min-w-0 items-center gap-2.5 transition-colors hover:text-primary"
-                    >
-                      <FighterHeadshot
-                        name={weighIn.fighterName}
-                        headshotUrl={weighIn.headshotUrl}
-                        size="sm"
-                        className="size-8 shrink-0"
-                      />
-                      <span className="truncate font-display text-sm font-bold uppercase tracking-tight">
-                        {weighIn.fighterName}
-                      </span>
-                    </Link>
-                  </td>
-                  <td className="px-4 py-2 text-right sm:px-5">
-                    <span className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
-                      {weighIn.missedWeight ? (
-                        // Badge rojo: no alcanzó el límite de su categoría.
-                        // text-red-700 in the light theme: the destructive red
-                        // on its own 10 % wash was 4.13:1 (axe, /eventos/1093).
-                        <span
-                          className="inline-flex shrink-0 items-center rounded-sm border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 font-mono text-[0.6rem] font-bold uppercase tracking-[0.1em] text-red-700 dark:text-destructive"
-                          title="No alcanzó el límite de peso de su categoría"
-                        >
-                          No dio el peso
-                        </span>
-                      ) : null}
-                      <span className="tabular font-mono text-xs text-foreground">
-                        {formatLbs(weighIn.weightLbs)}
-                      </span>
-                      <span className="tabular font-mono text-xs text-muted-foreground">
-                        {formatKgFromLbs(weighIn.weightLbs)}
-                      </span>
-                    </span>
-                  </td>
+                  <Side weighIn={row.red} corner={row.bout ? "r" : "x"} />
+                  <Division bout={row.bout} />
+                  <Side weighIn={row.blue} corner={row.bout ? "b" : "x"} />
                 </tr>
               ))}
             </tbody>
           </table>
+          <p className="wi-note">
+            Peso en libras (lb) y kilos. En un combate sin título se permite 1 lb por encima del límite de
+            la división.
+          </p>
         </div>
       )}
     </section>

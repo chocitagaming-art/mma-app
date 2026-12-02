@@ -1,0 +1,306 @@
+/* /en-vivo · the header (B8, tanda 6b). Route CSS: imported from page.tsx, loading.tsx
+   and error.tsx, never from globals.css (amendment 3 of plan-t6b).
+
+   🪤 Every rule hangs from the page root, .dir: Next keeps a route's CSS
+   loaded after a client navigation, and .ev, .more, .lb, .st… already mean
+   something on other pages. Keyframes are global: name them dir-*.
+   Tokens: only those of retransmision.css (contrast-retransmision.test).
+   Motion: transform/opacity only, still under prefers-reduced-motion, and
+   never on [data-turn], [data-live-slot], .tvw or .screen.
+   Guarded by src/lib/directo-css.test.ts.
+
+   From final/v2/directo.html (.ev, .st, .rounds/.rd, .espn, .fresh), drawn by
+   src/components/live/live-head.tsx and auto-refresh.tsx, with:
+   - D4: no pay platform in .ev__meta, so the mock-up's .opt2 is gone.
+   - The freshness bar (`drain`) runs only with .run, which AutoRefresh puts on
+     once mounted (amendment 11); it restarts on every pass because the bar is
+     keyed by the next pass. With the connection down it goes grey.
+   - The live dot is the global .dot.is-live (retransmision.css §18).
+   - The grid areas «ev» and «head» belong to the page's grid (directo-pagina.css, B12). */
+
+@layer components {
+  /* ---------- the event: name, day, slots, venue | resolved, favourite, plate ---------- */
+  .dir .ev {
+    grid-area: ev;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 10px 32px;
+    padding-bottom: var(--s4);
+    border-bottom: 1px solid var(--air-rule);
+  }
+  .dir .ev__h {
+    margin: 0;
+    font: 800 clamp(1.5rem, 2.5vw, 2.25rem)/.95 var(--f-display);
+    font-stretch: 66%;
+    text-transform: uppercase;
+    letter-spacing: -.005em;
+    text-wrap: balance;
+  }
+  .dir .ev__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: .9rem;
+    color: var(--ink-2);
+  }
+  .dir .ev__meta li { display: inline-flex; align-items: center; gap: .45em; }
+  .dir .ev__meta .ico { color: var(--ink-3); }
+  .dir .ev__meta b { color: var(--ink); font-weight: 600; }
+  .dir .ev__side {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px 20px;
+  }
+  .dir .ev__cnt {
+    margin: 0;
+    display: flex;
+    align-items: baseline;
+    gap: .45em;
+    font: 600 .82rem/1.2 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  /* The side's figures change during the night («5 de 12» → «6 de 12», «Favorito 4 de 6» →
+     «5 de 7»): tabular and two digits wide, so the side keeps its width and the h1 and the meta
+     beside it do not reflow when a result lands (P0-4: .ev sits above the player too). */
+  .dir .ev__cnt b {
+    font: 800 var(--n-m)/1 var(--f-display);
+    font-stretch: 125%;
+    letter-spacing: 0;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    min-width: 2ch;
+    text-align: end;
+  }
+  .dir .ev__n { font-variant-numeric: tabular-nums; display: inline-block; min-width: 2ch; }
+  .dir .ev__cnt .ico { color: var(--acc); stroke-width: 3; align-self: center; }
+  /* «✓ Favorito X de N» before the night's first result with odds: its box is kept, empty to the
+     eye and to the screen reader, so the side does not widen when it lands (P0-4) */
+  .dir .ev__cnt--hold { visibility: hidden; }
+  .dir .plate--onair { color: var(--ink); }
+  .dir .plate--onair .dot { background: var(--ink); }
+
+  /* ---------- the state line: plates + what is going on | rounds + ESPN + freshness ----------
+     P0-4: the player sits under .st, so .st RESERVES its height instead of following its text:
+     fixed rows (the plates, the fight line, ESPN's label, figure and small line, the freshness),
+     each ONE line that never wraps, cut with an ellipsis where cutting loses nothing essential.
+     The texts and the number of rounds change between combate, sellando and resultado (and with
+     a 5-round fight); the rows do not. Guarded by live-head.test.ts and e2e/directo-estados. */
+  .dir .st {
+    grid-area: head;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "l r" "f r";
+    align-items: center;
+    gap: 10px var(--s6);
+  }
+  /* the plates on one row and the fight line on its own row, at every width: a wider .st__r
+     (sellando's label, five rounds) only cuts the line shorter, it never adds a row */
+  .dir .st__l {
+    grid-area: l;
+    align-self: end;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    min-width: 0;
+    container: st-l / inline-size;
+  }
+  .dir .st__pl { display: flex; flex-wrap: nowrap; gap: 6px; min-width: 0; overflow: hidden; }
+  .dir .st__pl .plate { flex: none; white-space: nowrap; font-size: .82rem; }
+  /* the second plate («Sellando resultado», «Provisional») gives way with an ellipsis, never cut
+     mid-letter by .st__pl's overflow (sellando with five rounds at 901 px) */
+  .dir .st__pl .plate + .plate { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .dir .st__t {
+    position: relative;
+    margin: 0;
+    font: 500 .98rem/1.3 var(--f-text);
+    color: var(--ink-2);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .dir .st__t b { color: var(--ink); font-weight: 700; }
+  .dir .st__r { grid-area: r; display: flex; align-items: center; gap: var(--s5); }
+
+  /* the rounds, as parallelograms: done in grey, the live one in ink, the ones not fought struck through */
+  .dir .rounds { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .dir .rd {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    min-width: 48px;
+    height: 34px;
+    padding: 0 10px;
+    font: 800 .9rem/1 var(--f-display);
+    font-stretch: 118%;
+    color: var(--ink-3);
+  }
+  .dir .rd::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    transform: skewX(-12deg);
+    box-shadow: inset 0 0 0 1.5px var(--rule);
+  }
+  .dir .rd--done { color: var(--ink-2); }
+  .dir .rd--done::before { background: var(--plate-2); box-shadow: none; }
+  .dir .rd--live { color: var(--bg); }
+  .dir .rd--live::before { background: var(--ink); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--ink); }
+  .dir .rd--off { text-decoration: line-through; text-decoration-thickness: 2px; }
+
+  /* ESPN's clock or state */
+  .dir .espn { text-align: right; }
+  .dir .espn .lbl { margin: 0 0 4px; }
+  .dir .espn .num { display: block; }
+  .dir .espn small { display: block; margin-top: 4px; font-size: .75rem; color: var(--ink-3); }
+  /* a state with no ESPN block (entre with no next fight, terminado with no main event) keeps the
+     three lines' box, empty, so .st is as tall as in combate (P0-4) */
+  .dir .espn--hold { visibility: hidden; }
+  .dir .espn .lbl,
+  .dir .espn .num,
+  .dir .espn small { white-space: nowrap; }
+
+  /* ---------- freshness: a bar that drains over the period, no figures ---------- */
+  .dir .fresh {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font: 500 .82rem/1.3 var(--f-text);
+    color: var(--ink-2);
+  }
+  .dir .fresh__bar {
+    position: relative;
+    width: 28px;
+    height: 6px;
+    flex: none;
+    background: var(--rule);
+    overflow: hidden;
+  }
+  .dir .fresh__bar .fg {
+    position: absolute;
+    inset: 0;
+    background: var(--ink);
+    transform-origin: left;
+  }
+  .dir .fresh.run .fg { animation: dir-drain var(--per, 20s) linear both; }
+  .dir .fresh[data-failing] .fg { background: var(--ink-3); }
+  /* one line, the bar and the text cut with an ellipsis («Sin conexión…» included) */
+  .dir .st__fresh {
+    grid-area: f;
+    align-self: start;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    min-width: 0;
+    overflow: hidden;
+    container: st-f / inline-size;
+  }
+  .dir .st__fresh > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .dir .fr-s { display: none; }
+
+  @keyframes dir-drain {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+  }
+
+  /* ---------- a narrow left column: the optional words go WHOLE ----------
+     The slot («última preliminar»), who opens the night and how the main event ended are .opt.
+     When .st__l is narrow (901-~1100 px, a wider .st__r: five rounds, sellando's label) they leave
+     the line as a whole instead of being cut mid-word, and the division stays. Visually hidden,
+     not display: none, so the screen reader still reads the whole sentence. */
+  @container st-l (max-width: 36rem) {
+    .dir .st__t .opt {
+      position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+      overflow: hidden; white-space: nowrap; clip-path: inset(50%);
+    }
+  }
+  /* a narrow freshness line takes the short form, as the phone: «la tele va 1-2 min por delante»
+     (the warning against spoilers) is never what the ellipsis cuts */
+  @container st-f (max-width: 31rem) {
+    .dir .fr-l { display: none; }
+    .dir .fr-s { display: inline; }
+  }
+  /* narrower still (901 px with five rounds): only the warning, capitalised */
+  @container st-f (max-width: 25rem) {
+    .dir .fr-p { display: none; }
+    .dir .fr-w { display: inline-block; }
+    .dir .fr-w::first-letter { text-transform: uppercase; }
+  }
+
+  /* ---------- the phone and the tablet (≤ 900): h1 alone, then three rows l / r / f ----------
+     P0-4 on the phone: .st__r is a grid of two rows with a SET height (ESPN's label; the rounds
+     and the figure), so no text can make it taller. Five rounds are narrower here (5 × 34 + 4 × 6
+     = 194 px) and the figure scales with the viewport: «R3 · 5:00» is ~4.9 em and at 360 px
+     328 - 194 - 10 = 124 px are left for it, so (100vw - 236px) / 5 always fits, on one line, and
+     never runs into the rounds. With no rounds (previa, entre: .st__r--solo) the label takes their
+     room, up to three lines beside the figure: «Empiezan las preliminares iniciales (16:00 CET) en»
+     (~440 px) is never cut, and the block is just as tall. */
+  @media (max-width: 900px) {
+    .dir .ev { padding-bottom: var(--s3); gap: 6px 16px; }
+    .dir .ev__h { font-size: 1.35rem; }
+    .dir .ev__meta { display: none; }
+    .dir .ev__side { display: none; }
+    .dir .st { grid-template-columns: minmax(0, 1fr); grid-template-areas: "l" "r" "f"; gap: 6px; }
+    .dir .st__l { gap: 4px; }
+    .dir .st__t { font-size: .84rem; }
+    .dir .st__t .opt {
+      position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+      overflow: hidden; white-space: nowrap; clip-path: inset(50%);
+    }
+    .dir .st__r {
+      width: 100%;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-areas: "lb lb" "rd n";
+      grid-template-rows: .9rem 2.125rem;
+      align-items: center;
+      gap: 2px 10px;
+    }
+    .dir .st__r--solo {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "lb n" "lb n";
+    }
+    .dir .st__r .rounds { grid-area: rd; }
+    .dir .rounds { gap: 6px; }
+    .dir .rd { min-width: 34px; height: 30px; padding: 0 6px; font-size: .82rem; }
+    .dir .st__fresh { justify-content: flex-start; font-size: .75rem; gap: 6px; }
+    .dir .st__fresh .fresh__bar { width: 22px; }
+    .dir .espn { display: contents; }
+    .dir .espn small { display: none; }
+    .dir .espn .lbl {
+      grid-area: lb; justify-self: end; max-width: 100%; margin: 0;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .dir .st__r--solo .espn .lbl {
+      white-space: normal;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      align-self: center;
+    }
+    .dir .espn .num {
+      grid-area: n;
+      justify-self: end;
+      font-size: clamp(1rem, calc((100vw - 236px) / 5), 2.1rem);
+    }
+    .dir .st__r--solo .espn .num { align-self: center; }
+    .dir .fr-l { display: none; }
+    .dir .fr-s { display: inline; }
+  }
+
+  /* reduced motion: the bar and the live dots stay still */
+  @media (prefers-reduced-motion: reduce) {
+    .dir .fresh .fg,
+    .dir .ev .dot,
+    .dir .st .dot { animation: none; }
+  }
+}
