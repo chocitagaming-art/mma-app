@@ -1,0 +1,583 @@
+import type { CSSProperties, ReactNode } from "react";
+
+import { SplitBar } from "@/components/broadcast/split-bar";
+import { FighterFullBody } from "@/components/fighter/fighter-full-body";
+import { VsGlove } from "@/components/vs-glove";
+import { displayLastName } from "@/lib/fight-headline";
+import { formatMethod, formatRecord, isDecisionMethod } from "@/lib/format";
+import type { LivePageState, LiveRow } from "@/lib/live-view-types";
+import { marketFavorite } from "@/lib/odds";
+import type { WinnerBody } from "@/lib/queries/event-form";
+import type { EventBoutFighter } from "@/lib/types";
+
+// THE DUEL OF THE «AHORA» BLOCK on /en-vivo (tanda 6b, piece B5; final/v2/
+// directo.html `.duel` + `.pr`, treatment 1 «Cara a cara de TV»). A new
+// component: face-off.tsx is not touched (D10), so the home page and /eventos
+// stay as they are. Server component; the photo is FighterFullBody (client),
+// with the silhouette when there is no photo at all.
+//
+// Rules it keeps (plan-t6b and its amendments):
+// - D5: the photos' filters are FIXED per phase (directo-duelo.css); the only
+//   motion is an opacity fade of the photo layer, keyed by phase.
+// - P0-4: combate, sellando and resultado draw the same skeleton (a seal slot
+//   in each corner, one foot slot under them), so at 390 px the player below
+//   does not move when the phase changes.
+// - «Sellando» has NO role=status: the page's p.sr is its only notice
+//   (amendment 10: two live regions on the page, neither of them here).
+// - r-6 (DESIGN §19): on the phone the corners carry only the record; every
+//   extra goes in .fx__x, which the CSS hides at ≤ 900 px.
+// - Every text comes from the data: method, round and time, the favourite.
+
+/** The phases the duel draws («sin» has no duel: LiveIdle). */
+export type DuelPhase = Exclude<LivePageState, "sin">;
+
+type Corner = "red" | "blue";
+
+const NBSP = " ";
+
+/** The live method is generic: unanimous/split arrives the next day with UFCStats. */
+function liveMethod(method: string | null): string | null {
+  if (!method) return null;
+  return isDecisionMethod(method) ? "Decisión" : formatMethod(method);
+}
+
+/** «Decisión» → «decisión» inside a sentence; «KO/TKO» stays. */
+function inSentence(method: string): string {
+  return /^[A-ZÁÉÍÓÚ][a-záéíóúñ]/.test(method) ? method[0].toLowerCase() + method.slice(1) : method;
+}
+
+/** 1 → «1.er», 2 → «2.º», 3 → «3.er». */
+function ordinal(n: number): string {
+  return n === 1 || n === 3 ? `${n}.er` : `${n}.º`;
+}
+
+/**
+ * «Decisión · R3 · 5:00», whatever of it is known. A no-break space before each
+ * «·»: when the line wraps (the desktop's 11 px floor, directo-duelo.css) it
+ * breaks after a dot, never before one.
+ */
+function resultLine(row: LiveRow): string {
+  const { method, endRound, endTime } = row.bout;
+  return [liveMethod(method), endRound != null ? `R${endRound}` : null, endTime]
+    .filter(Boolean)
+    .join(`${NBSP}· `);
+}
+
+/**
+ * The longest line, in characters, of the full name split in two lines at a
+ * space (the split whose longer line is shortest). It sizes the desktop's full
+ * name (--name-w, directo-duelo.css): set so that line fits its corner, the
+ * name never takes more than two lines, which the corner reserves.
+ */
+export function twoLineWidth(name: string): number {
+  const words = name.trim().split(/\s+/);
+  if (words.length < 2) return name.trim().length;
+  let best = Infinity;
+  for (let i = 1; i < words.length; i += 1) {
+    best = Math.min(best, Math.max(words.slice(0, i).join(" ").length, words.slice(i).join(" ").length));
+  }
+  return best;
+}
+
+function fighterOf(row: LiveRow, corner: Corner): EventBoutFighter {
+  return corner === "red" ? row.bout.red : row.bout.blue;
+}
+
+/** Who lost, when someone won (a draw or a no contest dims nobody). */
+function loserOf(row: LiveRow): Corner | null {
+  if (row.outcome === "red") return "blue";
+  if (row.outcome === "blue") return "red";
+  return null;
+}
+
+/** The phases that show a finished fight. */
+const decided = (fase: DuelPhase) => fase === "resultado" || fase === "terminado";
+
+/** Red's implied share without the margin, null without odds. */
+function redShare(row: LiveRow): number | null {
+  return marketFavorite(row.bout.oddsRed, row.bout.oddsBlue)?.redImplied ?? null;
+}
+
+function Mark({ corner }: { corner: Corner }) {
+  return <span className={corner === "red" ? "mk mk--r" : "mk mk--b"} aria-hidden="true"></span>;
+}
+
+function CheckIcon() {
+  return (
+    <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
+  );
+}
+
+function Photo({
+  corner,
+  fighter,
+  division,
+  body,
+  tone,
+  fase,
+}: {
+  corner: Corner;
+  fighter: EventBoutFighter;
+  division: string | null;
+  body: WinnerBody | null;
+  tone: "win" | "lose" | null;
+  fase: DuelPhase;
+}) {
+  const side = corner === "red" ? "r" : "b";
+  return (
+    <figure
+      className={["duel__ph", `duel__ph--${side}`, tone === "win" ? "is-win" : tone === "lose" ? "is-lose" : null]
+        .filter(Boolean)
+        .join(" ")}
+      aria-hidden="true"
+      data-fase-ph={fase}
+    >
+      <span className="duel__luz"></span>
+      {/* The positioned box is OURS: FighterFullBody's root carries Tailwind's
+          «relative», and @layer utilities beats @layer components, so
+          «position:absolute; inset:0» on that root would never apply. */}
+      <div className="duel__img">
+        <FighterFullBody
+          name={fighter.name}
+          fullBodyUrl={body?.fullBodyUrl ?? null}
+          standingBodyUrl={body?.standingBodyUrl ?? null}
+          standingBodyUrlL={body?.standingBodyUrlL ?? null}
+          standingBodyUrlR={body?.standingBodyUrlR ?? null}
+          headshotUrl={fighter.headshotUrl}
+          // The silhouette (and the headshot fallback) by gender: a debutant in a
+          // women's fight with no photo at all gets the female one.
+          division={division}
+          corner={corner}
+          preference="standing-first"
+          // Fills the wrapper, towards the centre line as in the mock-up (twMerge replaces justify-center).
+          className={corner === "red" ? "h-full justify-end" : "h-full justify-start"}
+        />
+      </div>
+    </figure>
+  );
+}
+
+function FighterCorner({
+  corner,
+  row,
+  fase,
+  big,
+  extra,
+}: {
+  corner: Corner;
+  row: LiveRow;
+  fase: DuelPhase;
+  big: number | null;
+  extra: string | null;
+}) {
+  const fighter = fighterOf(row, corner);
+  const side = corner === "red" ? "r" : "b";
+  const loser = decided(fase) ? loserOf(row) : null;
+  const tone = loser == null ? null : loser === corner ? "lose" : "win";
+  const last = displayLastName(fighter.name);
+  const line = tone === "win" ? resultLine(row) : "";
+  return (
+    <div className={["fx", `fx--${side}`, tone === "lose" ? "fx--lose" : null, tone === "win" ? "fx--win" : null].filter(Boolean).join(" ")}>
+      {/* The corner's plate and the name in one box: on the desktop it reserves
+          two lines of name, so the corner's height does not follow the name;
+          on the phone it is display: contents (directo-duelo.css). */}
+      <div className="fx__id">
+        <span className={corner === "red" ? "plate plate--tally" : "plate plate--blue"}>
+          <Mark corner={corner} />
+          <span className="w">Esquina{NBSP}</span>
+          {corner === "red" ? "roja" : "azul"}
+        </span>
+        {/* --name-n: the surname's length, which sizes it on the phone; --name-w: the
+            longest line of the full name in two lines, which sizes it on the desktop */}
+        <p className="fx__name" style={{ "--name-n": last.length, "--name-w": twoLineWidth(fighter.name) } as CSSProperties}>
+          <span className="f">{fighter.name}</span>
+          <span className="s">{last}</span>
+        </p>
+      </div>
+      <p className="fx__sub">
+        <b>{formatRecord(fighter.wins, fighter.losses, fighter.draws)}</b>
+        {extra ? <span className="fx__x">{` · ${extra}`}</span> : null}
+      </p>
+      {big != null ? (
+        <div className="fx__big">
+          <span className="num num-xl">{big}</span>
+          <small>
+            golpes
+            <br />
+            sig.
+          </small>
+        </div>
+      ) : fase === "entre" ? (
+        // P0-4: «entre» keeps the player of the night under the duel, so it
+        // holds the figure's box (the same boxes, hidden) and the duel is as
+        // tall as in combate: the player does not move when the fight starts.
+        <div className="fx__big fx__big--hold" aria-hidden="true">
+          <span className="num num-xl">0</span>
+          <small>
+            golpes
+            <br />
+            sig.
+          </small>
+        </div>
+      ) : null}
+      <div className="fx__seal">
+        {tone === "win" ? (
+          <div className="seal">
+            {/* «Gana» and the surname in boxes of their own: they stack in a
+                two-line stamp at every width (directo-duelo.css), the surname
+                sized from its corner and --seal-n. */}
+            <span className="plate seal__w" style={{ "--seal-n": last.length } as CSSProperties}>
+              <CheckIcon />
+              <span className="seal__g">Gana</span> <span className="seal__n">{last}</span>
+              <Mark corner={corner} />
+            </span>
+            {/* --seal-m: the line's length, which sizes it from its corner (directo-duelo.css) */}
+            {line ? (
+              <span className="plate plate--line seal__m" style={{ "--seal-m": line.length } as CSSProperties}>
+                {line}
+              </span>
+            ) : null}
+            <span className="plate plate--line seal__p">Provisional</span>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function LeadBar({ row, sig, total }: { row: LiveRow; sig: { red: number; blue: number }; total: boolean }) {
+  const sum = sig.red + sig.blue;
+  const k = sum > 0 ? Math.round((sig.red / sum) * 1000) / 1000 : 0.5;
+  const red = displayLastName(row.bout.red.name);
+  const blue = displayLastName(row.bout.blue.name);
+  return (
+    <div className="lb">
+      <p className="lb__h">
+        <span className="lbl">
+          {total ? "Golpes significativos · total del combate" : "Quién va por delante · golpes significativos"}
+        </span>
+      </p>
+      <div className="lb__bar" style={{ "--k": k } as CSSProperties} role="img" aria-label={`${red} ${sig.red}, ${blue} ${sig.blue}`}>
+        <span className="lb__cut" aria-hidden="true"></span>
+        <span className="lb__r" aria-hidden="true">
+          <Mark corner="red" />
+          {red} {sig.red}
+        </span>
+        <span className="lb__b" aria-hidden="true">
+          {sig.blue} {blue}
+          <Mark corner="blue" />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function Sealing() {
+  // No role=status: the page's own p.sr says it (amendment 10).
+  return (
+    <div className="sealing">
+      <span className="sealing__d" aria-hidden="true">
+        <i></i>
+        <i></i>
+        <i></i>
+      </span>
+      <p>
+        <b>Sellando el resultado</b>
+        <span className="sealing__l">
+          ESPN ya ha cerrado el combate, pero todavía no publica al ganador. Llega en 1-2 minutos y aquí no se adivina.
+        </span>
+        <span className="sealing__s">Llega en 1-2 minutos</span>
+      </p>
+    </div>
+  );
+}
+
+/** «Madrid» wall clock of the start («16:00 CET»). */
+function startClock(at: Date): string {
+  const parts = new Intl.DateTimeFormat("es-ES", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Madrid",
+    timeZoneName: "short",
+  }).formatToParts(at);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("hour")}:${part("minute")} ${part("timeZoneName")}`.trim();
+}
+
+/**
+ * The previa's countdown, in hours and minutes (no seconds hand: the page
+ * refreshes every 90 s in the previa, and the mock-up's battery wants no «seg»).
+ */
+function Countdown({ startsAt, now, target }: { startsAt: Date; now: Date; target: string }) {
+  const left = startsAt.getTime() - now.getTime();
+  const minutes = Math.max(0, Math.ceil(left / 60_000));
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return (
+    <div className="clockrow panel">
+      <p className="lbl clockrow__h">
+        Faltan para {target} · {startClock(startsAt)}
+      </p>
+      {left <= 0 ? (
+        <p className="clock__now">Empieza ya</p>
+      ) : (
+        <div className="clock">
+          <div
+            className="clock__row"
+            role="timer"
+            aria-label={`Faltan ${h} ${h === 1 ? "hora" : "horas"} y ${m} ${m === 1 ? "minuto" : "minutos"} para ${target}`}
+          >
+            <div className="clock__u">
+              <span className="num" data-u="h">
+                {h}
+              </span>
+              <small>horas</small>
+            </div>
+            <span className="clock__sep" aria-hidden="true">
+              :
+            </span>
+            <div className="clock__u">
+              <span className="num" data-u="m">
+                {String(m).padStart(2, "0")}
+              </span>
+              <small>min</small>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * What the previa counts down to. The mock-up says «las preliminares»; the
+ * opener is a preliminary on every card that has them («prelims» or
+ * «early_prelims»), and a card without them (or without the segment) says
+ * «el primer combate».
+ */
+function countdownTarget(opener: LiveRow): string {
+  const segment = opener.bout.cardSegment;
+  return segment != null && segment !== "main" ? "las preliminares" : "el primer combate";
+}
+
+/** «Casas 71 %» for each corner of the next fight; nothing on an even line or without odds. */
+function oddsExtra(row: LiveRow, corner: Corner): string | null {
+  if (row.pick.kind !== "fav") return null;
+  const pct = row.pick.corner === corner ? row.pick.pct : 100 - row.pick.pct;
+  return `Casas ${pct}${NBSP}%`;
+}
+
+export function LiveDuel({
+  fase,
+  row,
+  bodies,
+  sig,
+  startsAt = null,
+  now = new Date(),
+}: {
+  fase: DuelPhase;
+  /** The fight in focus (LiveView.focus): on, sealing, just decided, next, the opener or the main event. */
+  row: LiveRow;
+  /** LiveExtras.bodies: the two body photos (null → silhouette or headshot). */
+  bodies: { red: WinnerBody | null; blue: WinnerBody | null } | null;
+  /** Significant strikes landed, from live_fight_stats; null before ESPN sends any. */
+  sig: { red: number; blue: number } | null;
+  /** Previa: when the first fight starts. */
+  startsAt?: Date | null;
+  now?: Date;
+}) {
+  const live = fase === "combate" || fase === "sellando" || fase === "resultado";
+  const strikes = sig ?? { red: 0, blue: 0 };
+  const loser = decided(fase) ? loserOf(row) : null;
+  const tone = (corner: Corner) => (loser == null ? null : loser === corner ? "lose" : "win");
+
+  const extra = (corner: Corner): string | null => {
+    // the mock-up marks the opener under the red corner only (fx('r',…,{sub:'abre la noche'}))
+    if (fase === "previa") return corner === "red" ? "abre la noche" : null;
+    if (fase === "entre") return oddsExtra(row, corner);
+    if (fase === "terminado") return "Estelar";
+    return null;
+  };
+
+  const midText =
+    fase === "previa"
+      ? `Combate ${row.position}`
+      : fase === "entre"
+        ? "Siguiente"
+        : fase === "terminado"
+          ? "Estelar"
+          : fase === "resultado"
+            ? row.outcome === "draw"
+              ? "Empate"
+              : row.outcome === "nc"
+                ? "Sin resultado"
+                : "Final"
+            : "Golpes sig.";
+
+  let foot: ReactNode = null;
+  if (fase === "sellando") foot = <Sealing />;
+  else if (fase === "combate" || fase === "resultado") foot = <LeadBar row={row} sig={strikes} total={fase === "resultado"} />;
+  else if (fase === "entre")
+    foot = <p className="lb__note">Empieza cuando ESPN lo dé en curso: entonces aquí saldrán los golpes en directo.</p>;
+
+  return (
+    <div className="duel" data-fase={fase} data-lose={loser === "red" ? "r" : loser === "blue" ? "b" : undefined}>
+      <div className="cara__fondo" aria-hidden="true"></div>
+      {/* keyed by phase: a new phase mounts a new layer, which fades in (opacity only) */}
+      <Photo key={`r-${row.bout.fightId}-${fase}`} corner="red" fighter={row.bout.red} division={row.bout.weightClass} body={bodies?.red ?? null} tone={tone("red")} fase={fase} />
+      <Photo key={`b-${row.bout.fightId}-${fase}`} corner="blue" fighter={row.bout.blue} division={row.bout.weightClass} body={bodies?.blue ?? null} tone={tone("blue")} fase={fase} />
+      <div className="duel__velo" aria-hidden="true"></div>
+      {fase === "previa" && startsAt ? <Countdown startsAt={startsAt} now={now} target={countdownTarget(row)} /> : null}
+      <FighterCorner corner="red" row={row} fase={fase} big={live ? strikes.red : null} extra={extra("red")} />
+      <div className="mid">
+        <VsGlove size={60} />
+        <span>{midText}</span>
+      </div>
+      <FighterCorner corner="blue" row={row} fase={fase} big={live ? strikes.blue : null} extra={extra("blue")} />
+      {foot != null || live ? <div className="duel__slot">{foot}</div> : null}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- the .pr cell
+
+type Verdict = { kind: "ok" | "ko" | "wait"; title: string; text: string };
+
+function VerdictIcon({ kind }: { kind: Verdict["kind"] }) {
+  return (
+    <svg className="ico" aria-hidden="true" viewBox="0 0 24 24">
+      {kind === "ok" ? (
+        <path d="M5 12.5l4.5 4.5L19 7.5" />
+      ) : kind === "ko" ? (
+        <path d="M6 6l12 12M18 6 6 18" />
+      ) : (
+        <>
+          <circle cx="12" cy="12" r="8" />
+          <path d="M12 8v4.5l3 2" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+const WAIT_TEXT = "En cuanto se selle el resultado, aquí pondrá si ganó el favorito.";
+
+function verdictOf(fase: DuelPhase, row: LiveRow): Verdict | null {
+  const pick = row.pick;
+  if (pick.kind !== "fav") return null; // even line or no odds: there is no favourite to judge
+  const fav = displayLastName(pick.name);
+  if (fase === "combate") return { kind: "wait", title: "Se sabrá al final", text: WAIT_TEXT };
+  if (fase === "sellando") return { kind: "wait", title: "Esperando al ganador", text: WAIT_TEXT };
+  if (!decided(fase)) return null;
+  if (row.outcome === "draw" || row.outcome === "nc") {
+    return {
+      kind: "wait",
+      title: row.outcome === "draw" ? "Empate" : "Sin resultado",
+      text: "Nadie gana: no cuenta ni a favor ni en contra del favorito.",
+    };
+  }
+  if (row.outcome == null || pick.hit == null) return null;
+  const winner = displayLastName(fighterOf(row, row.outcome).name);
+  const pct = `${pick.pct}${NBSP}%`;
+  if (fase === "terminado") {
+    const method = liveMethod(row.bout.method);
+    const how = [method ? `por ${inSentence(method)}` : null, row.bout.endRound != null ? `en el ${ordinal(row.bout.endRound)} asalto` : null]
+      .filter(Boolean)
+      .join(" ");
+    return pick.hit
+      ? { kind: "ok", title: "Ganó el favorito del estelar", text: `${fav} ${pct}${how ? `, ${how}` : ""}.` }
+      : {
+          kind: "ko",
+          title: "Sorpresa en el estelar",
+          text: `Ganó ${winner}${how ? ` ${how}` : ""}; las casas daban a ${fav} un ${pct}.`,
+        };
+  }
+  return pick.hit
+    ? { kind: "ok", title: "Ganó el favorito", text: `Ganó ${winner}, al que las casas daban un ${pct}.` }
+    : { kind: "ko", title: "Sorpresa", text: `Ganó ${winner}; las casas daban a ${fav} un ${pct}.` };
+}
+
+/**
+ * The previa's note under the bar when the opener has no odds (directo.html:
+ * «El combate que abre la noche, X contra Y, no tiene cuotas.»); null when it
+ * has them. The page passes it to LivePrediction as `note`.
+ */
+export function openerNoOddsNote(opener: LiveRow): string | null {
+  if (redShare(opener) != null) return null;
+  return `El combate que abre la noche, ${displayLastName(opener.bout.red.name)} contra ${displayLastName(opener.bout.blue.name)}, no tiene cuotas.`;
+}
+
+/**
+ * The «.pr» cell under the player (amendment 5): «Favorito de las casas» with
+ * the odds bar (SplitBar, from the odds without the margin, never the model)
+ * and the verdict. A 50/50 line names nobody.
+ */
+export function LivePrediction({
+  fase,
+  row,
+  aside,
+  note = null,
+}: {
+  fase: DuelPhase;
+  /** The fight the bar is about (the focus; in the previa, whatever the page chooses). */
+  row: LiveRow;
+  /** What the bar is about, after «Favorito de las casas · ». Defaults from the phase. */
+  aside?: string;
+  /** A line under the bar (the previa's openerNoOddsNote). */
+  note?: string | null;
+}) {
+  const share = redShare(row);
+  const red = displayLastName(row.bout.red.name);
+  const blue = displayLastName(row.bout.blue.name);
+  const about = aside ?? (fase === "entre" ? `combate ${row.position}` : fase === "terminado" ? "estelar" : null);
+  const verdict = verdictOf(fase, row);
+  const pick = row.pick;
+  const noteLine = note ? <p className="pr__note">{note}</p> : null;
+
+  if (share == null || pick.kind === "none") {
+    return (
+      <div className="pr">
+        <p className="pred__h">
+          <span className="lbl">Favorito de las casas{about ? ` · ${about}` : ""}</span>
+        </p>
+        <p className="pr__none">
+          Sin cuotas para {red} contra {blue}.
+        </p>
+        {noteLine}
+      </div>
+    );
+  }
+
+  return (
+    <div className="pr">
+      <div className="pred">
+        <p className="pred__h">
+          <span className="lbl">Favorito de las casas{about ? ` · ${about}` : ""}</span>
+          <span className="lbl">{pick.kind === "fav" ? `${displayLastName(pick.name)} ${pick.pct}${NBSP}%` : "Sin favorito"}</span>
+        </p>
+        <SplitBar
+          red={share}
+          label={(r, b) => `Las casas de apuestas dan a ${row.bout.red.name} un ${r} % y a ${row.bout.blue.name} un ${b} %`}
+        />
+        <p className="pred__n">
+          <span>{red}</span>
+          <span>{blue}</span>
+        </p>
+      </div>
+      {verdict ? (
+        <div className={`verdict verdict--${verdict.kind}`}>
+          <span className="verdict__i">
+            <VerdictIcon kind={verdict.kind} />
+          </span>
+          <p>
+            <b>{verdict.title}</b>
+            {verdict.text}
+          </p>
+        </div>
+      ) : null}
+      {noteLine}
+    </div>
+  );
+}

@@ -1,0 +1,58 @@
+import type { LiveSnapshot } from "@/lib/live-snapshot";
+import type { LiveExtras, LiveView } from "@/lib/live-view-types";
+import { getFighterBody, type WinnerBody } from "@/lib/queries/event-form";
+import { getLastEventResults, getNextEventHero } from "@/lib/queries/events";
+
+// What /en-vivo shows besides the card (T6b, B2). LiveSnapshot does not grow
+// (live-snapshot.test pins its order of queries); these reads go here:
+// - the focus fight's body photos (getFighterBody ×2), for the duel;
+// - the next event and the last one, ONLY with no event («sin»).
+//
+// It never throws. Each extra that fails is null and the page draws without
+// it: an error here must not send /en-vivo to error.tsx and unmount the video
+// (what a failing weigh-in did before s3).
+//
+// 🪤 The 60 s caches of getEventDetail / getFightDetail are not touched here.
+// Server only: no client imports it (the layout's JS budget).
+
+async function quietly<T>(label: string, read: () => Promise<T>): Promise<T | null> {
+  try {
+    return await read();
+  } catch (error) {
+    console.error(`loadLiveExtras: ${label} degraded to null:`, (error as { message?: string })?.message);
+    return null;
+  }
+}
+
+async function focusBodies(view: LiveView): Promise<LiveExtras["bodies"]> {
+  const bout = view.focus?.bout;
+  if (!bout) {
+    return null;
+  }
+  const bodyOf = (id: number | null): Promise<WinnerBody | null> =>
+    id == null ? Promise.resolve(null) : getFighterBody(id);
+  try {
+    const [red, blue] = await Promise.all([bodyOf(bout.red.id), bodyOf(bout.blue.id)]);
+    return { red, blue };
+  } catch (error) {
+    console.error("loadLiveExtras: getFighterBody degraded to null:", (error as { message?: string })?.message);
+    return null;
+  }
+}
+
+export async function loadLiveExtras(view: LiveView, snap: LiveSnapshot): Promise<LiveExtras> {
+  if (snap.fixture) {
+    // Canned mode: canned extras, no query (and the 1100's JSON stays out of
+    // the real path, as in loadLiveSnapshot).
+    const { enVivoFixtureExtras } = await import("@/lib/__fixtures__/en-vivo-estados");
+    return enVivoFixtureExtras(snap.fixture, view.focus != null, snap.now);
+  }
+
+  const idle = view.state === "sin";
+  const [bodies, nextHero, lastEvent] = await Promise.all([
+    focusBodies(view),
+    idle ? quietly("getNextEventHero", () => getNextEventHero()) : Promise.resolve(null),
+    idle ? quietly("getLastEventResults", () => getLastEventResults()) : Promise.resolve(null),
+  ]);
+  return { bodies, nextHero, lastEvent };
+}
