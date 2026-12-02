@@ -84,21 +84,28 @@ async function getEventFormUncached(
   return out;
 }
 
-/** Last five UFC fights before the event, per fighter (newest first). Never throws. */
-export const getEventForm = unstable_cache(
-  async (eventId: number, fighterIds: number[]) => {
-    try {
-      return await getEventFormUncached(eventId, fighterIds);
-    } catch (error) {
-      // The streak is an extra of an unfolded row: without it the card still
-      // reads. The page draws «sin datos» rather than falling over.
-      console.error(`getEventForm(${eventId}) failed:`, (error as { message?: string }).message);
-      return null;
-    }
-  },
+// 🪤 A failure is caught OUTSIDE unstable_cache, never inside: Next keeps what
+// the cached function returns, so a null from a passing failure stayed for the
+// whole TTL (the owner's review, 2-dic: the home's «Resultados» drew Navajo
+// Stirling's face for an hour). Thrown, it is not kept and the next request
+// reads the base again (event-form.cache.test.ts).
+const getEventFormCached = unstable_cache(
+  (eventId: number, fighterIds: number[]) => getEventFormUncached(eventId, fighterIds),
   ["event-form"],
   { revalidate: 300, tags: ["events"] },
 );
+
+/** Last five UFC fights before the event, per fighter (newest first). Never throws. */
+export async function getEventForm(eventId: number, fighterIds: number[]) {
+  try {
+    return await getEventFormCached(eventId, fighterIds);
+  } catch (error) {
+    // The streak is an extra of an unfolded row: without it the card still
+    // reads. The page draws «sin datos» rather than falling over.
+    console.error(`getEventForm(${eventId}) failed:`, (error as { message?: string }).message);
+    return null;
+  }
+}
 
 export type WinnerBody = {
   fullBodyUrl: string | null;
@@ -107,34 +114,39 @@ export type WinnerBody = {
   standingBodyUrlR: string | null;
 };
 
-/** The body photos of one fighter (the past event's main event winner). */
-export const getFighterBody = unstable_cache(
+// Cached 1 h; it throws on a failure, so the failure is not kept (above).
+const getFighterBodyCached = unstable_cache(
   async (fighterId: number): Promise<WinnerBody | null> => {
-    try {
-      const rows = await sql<{
-        full_body_url: string | null;
-        standing_body_url: string | null;
-        standing_body_url_l: string | null;
-        standing_body_url_r: string | null;
-      }>(
-        `SELECT full_body_url, standing_body_url, standing_body_url_l, standing_body_url_r
-         FROM fighters WHERE id = $1`,
-        [fighterId],
-      );
-      const r = rows[0];
-      return r
-        ? {
-            fullBodyUrl: r.full_body_url,
-            standingBodyUrl: r.standing_body_url,
-            standingBodyUrlL: r.standing_body_url_l,
-            standingBodyUrlR: r.standing_body_url_r,
-          }
-        : null;
-    } catch (error) {
-      console.error(`getFighterBody(${fighterId}) failed:`, (error as { message?: string }).message);
-      return null;
-    }
+    const rows = await sql<{
+      full_body_url: string | null;
+      standing_body_url: string | null;
+      standing_body_url_l: string | null;
+      standing_body_url_r: string | null;
+    }>(
+      `SELECT full_body_url, standing_body_url, standing_body_url_l, standing_body_url_r
+       FROM fighters WHERE id = $1`,
+      [fighterId],
+    );
+    const r = rows[0];
+    return r
+      ? {
+          fullBodyUrl: r.full_body_url,
+          standingBodyUrl: r.standing_body_url,
+          standingBodyUrlL: r.standing_body_url_l,
+          standingBodyUrlR: r.standing_body_url_r,
+        }
+      : null;
   },
   ["fighter-body"],
   { revalidate: 3600, tags: ["fighters"] },
 );
+
+/** The body photos of one fighter (the past event's main event winner). Never throws. */
+export async function getFighterBody(fighterId: number): Promise<WinnerBody | null> {
+  try {
+    return await getFighterBodyCached(fighterId);
+  } catch (error) {
+    console.error(`getFighterBody(${fighterId}) failed:`, (error as { message?: string }).message);
+    return null;
+  }
+}
