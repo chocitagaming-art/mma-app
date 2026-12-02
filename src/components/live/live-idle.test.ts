@@ -220,6 +220,57 @@ describe("LiveIdle: «Así acabó la última»", () => {
   });
 });
 
+describe("LiveIdle: the last winner's figure in «Así acabó la última» (h-13)", () => {
+  const BODY = {
+    fullBodyUrl: "https://ufc.com/stirling-full.png",
+    standingBodyUrl: null,
+    standingBodyUrlL: null,
+    standingBodyUrlR: null,
+  };
+
+  it("with the main event's winner: the home's figure between the headline and the box", () => {
+    const out = renderToStaticMarkup(createElement(LiveIdle, { hero: hero(), last: LAST, lastWinnerBody: BODY }));
+    expect(out).toMatch(/<div class="res-top res-top--win">/);
+    const fig = /<figure class="rh__win"[^>]*>[\s\S]*?<\/figure>/.exec(out)?.[0] ?? "";
+    expect(fig).not.toBe("");
+    // Its own caption id: the home's «hres-win-c» is another page's.
+    expect(fig).toMatch(/^<figure class="rh__win" aria-labelledby="recap-win-c">/);
+    expect(fig).toMatch(/<figcaption id="recap-win-c">/);
+    expect(fig).toMatch(/<img[^>]*src="https:\/\/ufc\.com\/stirling-full\.png"/);
+    expect(fig).toMatch(/<img[^>]*loading="lazy"/);
+    const cap = /<figcaption[^>]*>([\s\S]*?)<\/figcaption>/.exec(fig)?.[1] ?? "";
+    expect(cap).toContain('<span class="plate plate--tally">Gana</span>');
+    expect(cap).toContain("<b>Navajo Stirling</b>");
+    expect(text(cap)).toContain("KO/TKO");
+    const titular = out.indexOf('class="titular');
+    const figura = out.indexOf('<figure class="rh__win"');
+    const caja = out.indexOf('<aside class="acierto"');
+    expect(titular).toBeGreaterThan(-1);
+    expect(figura).toBeGreaterThan(titular);
+    expect(caja).toBeGreaterThan(figura);
+    // Inside the .hres recap, so portada-resultados.css lays it out.
+    expect(out.indexOf('class="band band--2 hres idle__recap"')).toBeLessThan(figura);
+  });
+
+  it("without body photos the figure stays (it falls back to his headshot, as on the home)", () => {
+    const out = render({ hero: hero(), last: LAST });
+    expect(out).toContain('<figure class="rh__win"');
+    expect(out).toContain("res-top--win");
+  });
+
+  it("no winner in the main event (draw or no result yet): no figure", () => {
+    for (const over of [
+      { winnerId: null, method: "Draw" },
+      { winnerId: null, method: null },
+    ]) {
+      const last = { ...LAST, bouts: [{ ...LAST.bouts[0], ...over }, LAST.bouts[1]] };
+      const out = renderToStaticMarkup(createElement(LiveIdle, { hero: hero(), last, lastWinnerBody: BODY }));
+      expect(out).not.toContain("rh__win");
+      expect(out).not.toContain("res-top--win");
+    }
+  });
+});
+
 describe("LiveIdle: words", () => {
   it("speaks the vocabulary of DESIGN («En directo», never «En vivo»; the market, never the model)", () => {
     const all = [render({ hero: hero(), last: LAST }), render({ hero: null, last: null })].map(text).join(" ");

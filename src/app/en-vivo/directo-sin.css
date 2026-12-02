@@ -58,6 +58,102 @@
   /* the recap's titular sits next to the box, the box never squeezes it */
   .dir .idle__recap .res-top .titular { max-width: 28ch; }
 
+  /* ---------- h-13 (2-dic, option 3 of maqueta-h7/variantes/h13-sin-velada.js) ----------
+     The next main event at the home hero's size (retransmision.css §21, .cara--portada), on
+     /en-vivo's own stage: from 901 px the corners run the whole stage (700 px tall, as the home's,
+     never above the bio cut's own 700) and the h1 and the panel share the middle column; at
+     601-900 px, 320 px as the home; on a phone, today's 240-300 px (already taller than the
+     home's 200: they do not shrink). Scoped to the idle view's face-off (.idle > .cara): the
+     event page's data-face-off="event" never sits under .dir, and the live states draw no .idle,
+     so the player's reserved heights (P0-4) are not touched. 4+ classes: they win over
+     retransmision.css's .cara__c .cara__ph media rules whatever the order the sheets load in. */
+
+  /* the line under the h1 sat on the cage's top rail and was hard to read: a dark plate behind it */
+  .dir .idle__p {
+    background: rgba(8, 8, 10, .78);
+    padding: .45em .9em;
+    box-shadow: 0 0 24px 8px rgba(8, 8, 10, .55);
+  }
+
+  @media (min-width: 901px) {
+    .dir .idle > .cara[data-face-off="event"] {
+      --stage: clamp(600px, calc(100svh - var(--cabecera-h)), 860px);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(430px, 500px) minmax(0, 1fr);
+      grid-template-rows: auto 1fr auto;
+    }
+    .dir .idle > .cara[data-face-off="event"] > .cara__head {
+      grid-column: 2;
+      grid-row: 1;
+      position: relative;
+      z-index: 6;
+      width: 100%;
+      max-width: none;
+      padding: var(--s5) 0 0;
+    }
+    .dir .idle > .cara[data-face-off="event"] > .cara__grid { display: contents; }
+    .dir .idle > .cara[data-face-off="event"] .cara__c { grid-row: 1 / 3; z-index: 1; }
+    .dir .idle > .cara[data-face-off="event"] .cara__c--r { grid-column: 1; }
+    .dir .idle > .cara[data-face-off="event"] .cara__c--b { grid-column: 3; }
+    .dir .idle > .cara[data-face-off="event"] .cara__mid {
+      grid-column: 2;
+      grid-row: 2;
+      align-self: end;
+      padding: var(--s3) 0 var(--s5);
+    }
+    .dir .idle > .cara[data-face-off="event"] > .cara__base { grid-column: 1 / -1; grid-row: 3; }
+    .dir .idle > .cara[data-face-off="event"] .cara__c .cara__ph { height: min(var(--stage), 700px); }
+    /* the bio portrait at its own proportion, against the centre (the home's rule).
+       !important: FighterFullBody sets w-full as a Tailwind utility, a later layer */
+    .dir .idle > .cara[data-face-off="event"] .cara__ph[data-photo-kind="bio"] > img {
+      width: auto !important;
+      max-width: none;
+      flex: none;
+    }
+    .dir .idle > .cara[data-face-off="event"] .cara__mid .vs { width: 48px; height: 48px; margin-bottom: var(--s2); }
+    /* the h1 in a 500 px column: the home headline's size */
+    .dir .idle__h { font-size: clamp(2.6rem, 4.4vw, 4.2rem); }
+    /* with the winner in the middle, the home's 22ch (portada-resultados.css), set here too so
+       the 28ch above cannot win by load order */
+    .dir .idle__recap .res-top.res-top--win .titular { max-width: 22ch; }
+  }
+  @media (min-width: 601px) and (max-width: 900px) {
+    .dir .idle > .cara[data-face-off="event"] .cara__c .cara__ph { height: 320px; }
+  }
+
+  /* the last event's winner: the home hides him up to 900 px (portada-resultados.css); here he
+     stays, a row of photo and caption above the box. No motion (the rise is only from 901 px). */
+  @media (max-width: 900px) {
+    .dir .idle__recap .rh__win {
+      display: grid;
+      grid-template-columns: 112px minmax(0, 1fr);
+      align-items: end;
+      gap: var(--s3);
+      margin: 0 0 var(--s4);
+      border-bottom: 1px solid var(--rule);
+    }
+    .dir .idle__recap .rh__win .rh__ph {
+      height: 150px;
+      -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent);
+      mask-image: linear-gradient(to bottom, #000 78%, transparent);
+    }
+    .dir .idle__recap .rh__win figcaption {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      padding-bottom: var(--s3);
+      font: 500 .85rem/1.2 var(--f-text);
+      color: var(--ink-2);
+    }
+    .dir .idle__recap .rh__win figcaption b {
+      font: 800 1.3rem/1 var(--f-display);
+      font-stretch: 85%;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+  }
+
   /* error.tsx: «Automático», the note under the buttons */
   .dir .auto {
     display: flex;

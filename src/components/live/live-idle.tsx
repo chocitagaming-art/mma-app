@@ -7,11 +7,13 @@ import { Titular } from "@/components/broadcast/titular";
 import { EventCardRow } from "@/components/evento/card-row";
 import { FavoriteTallyBox } from "@/components/evento/favorite-tally";
 import { EventCountdown } from "@/components/home/event-countdown";
-import { favoriteTally, mainBoutOf, mainResultHeadline } from "@/lib/event-card";
+import { LastWinnerFigure } from "@/components/home/last-winner-figure";
+import { favoriteTally, lastEventWinner, mainBoutOf, mainResultHeadline } from "@/lib/event-card";
 import { displayLastName } from "@/lib/fight-headline";
 import { rankPlate } from "@/lib/fighter-rank";
 import { formatDate, formatRecord } from "@/lib/format";
 import { firstSegmentStart } from "@/lib/live-event";
+import type { WinnerBody } from "@/lib/queries/event-form";
 import { ciudadDeLaSede } from "@/lib/sede";
 import { diaLogicoDeVelada } from "@/lib/ufc-today";
 import type { LastEventResults, NextEventHero, NextEventHeroFighter } from "@/lib/types";
@@ -30,6 +32,10 @@ import type { LastEventResults, NextEventHero, NextEventHeroFighter } from "@/li
 // - «Así acabó la última»: the home's «Resultados» pieces (headline from the
 //   main event, FavoriteTallyBox, EventCardRow, «Ver el evento completo»),
 //   inside .hres so they take the home's own rules. favoriteTally as is.
+//   h-13 (2-dic): with the main event's winner, his full-body figure between
+//   the headline and the box, the home's own (LastWinnerFigure, laid out by
+//   portada-resultados.css from 901 px); unlike the home, also on a phone and
+//   a tablet, as a small row (directo-sin.css).
 // - No live region: the page's p.sr is the one (amendment 10).
 // Server component: the extras (getNextEventHero / getLastEventResults) come
 // from loadLiveExtras; nothing here reads the database.
@@ -188,8 +194,9 @@ function Stage({ hero }: { hero: NextEventHero | null }) {
   );
 }
 
-function Recap({ event }: { event: LastEventResults }) {
+function Recap({ event, winnerBody }: { event: LastEventResults; winnerBody: WinnerBody | null }) {
   const main = mainBoutOf(event.bouts);
+  const winner = lastEventWinner(event);
   const headline = main ? mainResultHeadline(main) : null;
   const tally = favoriteTally(event.bouts);
   const cardLabel = event.bouts.some((b) => b.cardSegment === "main") ? "Cartelera estelar" : "Cartelera";
@@ -211,7 +218,9 @@ function Recap({ event }: { event: LastEventResults }) {
           }
         />
         {headline || tally ? (
-          <div className={tally ? "res-top" : "res-top res-top--solo"}>
+          <div
+            className={["res-top", tally ? null : "res-top--solo", winner ? "res-top--win" : null].filter(Boolean).join(" ")}
+          >
             {headline ? (
               <Titular secondary lede={headline.lede || undefined}>
                 {headline.pre}
@@ -221,6 +230,15 @@ function Recap({ event }: { event: LastEventResults }) {
             ) : (
               <span />
             )}
+            {winner ? (
+              <LastWinnerFigure
+                winner={winner}
+                body={winnerBody}
+                method={main?.method ?? null}
+                division={main?.weightClass ?? null}
+                captionId="recap-win-c"
+              />
+            ) : null}
             {tally ? (
               <FavoriteTallyBox tally={tally} sections={[{ key: "main", label: cardLabel, bouts: event.bouts }]} />
             ) : null}
@@ -254,11 +272,20 @@ function Recap({ event }: { event: LastEventResults }) {
   );
 }
 
-export function LiveIdle({ hero, last }: { hero: NextEventHero | null; last: LastEventResults | null }) {
+export function LiveIdle({
+  hero,
+  last,
+  lastWinnerBody = null,
+}: {
+  hero: NextEventHero | null;
+  last: LastEventResults | null;
+  /** The body photos of last's main event winner (loadLiveExtras); null falls back to his headshot. */
+  lastWinnerBody?: WinnerBody | null;
+}) {
   return (
     <div className="idle">
       <Stage hero={hero} />
-      {last ? <Recap event={last} /> : null}
+      {last ? <Recap event={last} winnerBody={lastWinnerBody} /> : null}
     </div>
   );
 }
