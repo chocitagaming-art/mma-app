@@ -1,0 +1,117 @@
+/* /en-vivo · the film of the fight (B6, tanda 6b). Route CSS: imported from page.tsx, loading.tsx
+   and error.tsx, never from globals.css (amendment 3 of plan-t6b).
+
+   🪤 Every rule hangs from the page root, .dir: Next keeps a route's CSS
+   loaded after a client navigation, and .ev, .more, .lb, .st… already mean
+   something on other pages. Keyframes are global: name them dir-*.
+   Tokens: only those of retransmision.css (contrast-retransmision.test).
+   Motion: transform/opacity only, still under prefers-reduced-motion, and
+   never on [data-turn], [data-live-slot], .tvw or .screen.
+   Guarded by src/lib/directo-css.test.ts.
+
+   Component: src/components/live/live-film.tsx (mock-up final/v2/directo.html,
+   .film*). The mock-up's --accent is --acc here. Life comes from React keeping
+   what did not change: a new mark or round separator MOUNTS and plays its
+   entry once; the heads, the hatch, the now line and the reveal clip keep
+   their element and get a new inline transform, which the .ease transition
+   carries (≤ 300 ms). The rest of the time, nothing moves. */
+
+@layer components {
+  .dir .film{margin:0}
+
+  /* the score line: face, mark, surname and figure per corner; the clock in the middle */
+  .dir .film__now{display:flex;align-items:flex-end;justify-content:space-between;gap:8px 16px;margin:0 0 6px;padding:6px 0 8px;border-bottom:1px solid var(--rule)}
+  .dir .film__sd{display:flex;align-items:center;gap:.4em;margin:0;min-width:0;font:700 .8rem/1 var(--f-display);font-stretch:112%;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2)}
+  .dir .film__sd--b{flex-direction:row-reverse}
+  .dir .film__sd .num{font:800 2rem/.9 var(--f-display);font-stretch:118%;letter-spacing:0;color:var(--ink);font-variant-numeric:tabular-nums;min-width:2ch}
+  .dir .film__sd--b .num{text-align:right}
+  .dir .film__nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dir .film__clk{display:flex;flex-direction:column;align-items:center;gap:3px;margin:0;font:700 .72rem/1 var(--f-display);font-stretch:114%;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+  .dir .film__clk b{font:800 1.05rem/1 var(--f-display);font-stretch:112%;letter-spacing:.02em;color:var(--ink);font-variant-numeric:tabular-nums}
+
+  /* corner marks: ● red, ◆ blue (shape, not only colour) */
+  .dir .film .mk{display:inline-block;width:.62em;height:.62em;flex:none;background:currentColor}
+  .dir .film .mk--r{border-radius:50%;color:var(--acc)}
+  .dir .film .mk--b{transform:rotate(45deg) scale(.86);color:var(--blue)}
+
+  /* faces: 40 px (32 at ≤ 600), 24 in the legend, with the corner's colour as a bottom rule.
+     The rule is an ::after over the photo: an inset shadow on the box would sit under the img. */
+  .dir .film__av{position:relative;flex:none;width:40px;height:40px;overflow:hidden;background:var(--plate-2)}
+  .dir .film__av::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 -3px 0 var(--acc),inset 0 0 0 1px var(--rule)}
+  .dir .film__av--b::after{box-shadow:inset 0 -3px 0 var(--blue),inset 0 0 0 1px var(--rule)}
+  .dir .film__av--s{width:24px;height:24px}
+  .dir .film__av--s.film__av--r::after{box-shadow:inset 0 -2px 0 var(--acc),inset 0 0 0 1px var(--rule)}
+  .dir .film__av--s.film__av--b::after{box-shadow:inset 0 -2px 0 var(--blue),inset 0 0 0 1px var(--rule)}
+
+  /* the chart */
+  .dir .film__svg{display:block;width:100%;height:auto;overflow:visible}
+  .dir .film__svg text{font:600 12px var(--f-display);font-stretch:110%;fill:var(--ink-3);letter-spacing:.04em}
+  .dir .film__grid line,.dir .film__hatchline{stroke:var(--rule)}
+  .dir .film .rsep line{stroke:var(--ink-3)}
+  .dir .film .rsep rect{fill:var(--plate-2)}
+  .dir .film__svg .rl{font:800 11px var(--f-display);font-stretch:118%;letter-spacing:.08em;fill:var(--ink-2)}
+  .dir .film__band--r{fill:var(--acc)}
+  .dir .film__band--b{fill:var(--blue)}
+  .dir .film__line--r{stroke:var(--acc)}
+  .dir .film__line--b{stroke:var(--blue)}
+  .dir .film__nowline{stroke:var(--ink-3)}
+  .dir .film__head--r circle:not(.pulse){fill:var(--acc)}
+  .dir .film__head--r .pulse{stroke:var(--acc)}
+  .dir .film__head--b rect{fill:var(--blue)}
+  .dir .film__head--b .pulse{stroke:var(--blue)}
+
+  /* marks: the glyph in the corner's colour, over a halo of the background so it reads over lines and bands */
+  .dir .film .fm--r{color:var(--acc)}
+  .dir .film .fm--b{color:var(--blue)}
+  .dir .film .fm__halo{stroke:var(--bg)}
+  .dir .film .fm__halo-fill{fill:var(--bg)}
+  .dir .film__svg .fm__n{font:800 10px var(--f-display);font-stretch:112%;letter-spacing:0;fill:currentColor;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+
+  /* legend and note */
+  .dir .film__leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 0;padding:0;list-style:none;font-size:.84rem;color:var(--ink-2)}
+  .dir .film__leg li{display:inline-flex;align-items:center;gap:.45em}
+  .dir .film__leg .film__who{font-weight:600;color:var(--ink)}
+  .dir .film__leg svg{width:14px;height:14px;flex:none;overflow:visible}
+  .dir .film__leg .film__ln{width:22px;height:6px}
+  .dir .film__ln--r line{stroke:var(--acc)}
+  .dir .film__ln--b line{stroke:var(--blue)}
+  .dir .film__sw{display:inline-flex;gap:2px}
+  .dir .film__leg .film__sw svg{width:10px}
+  .dir .film__nota{margin:6px 0 0;font-size:.8rem;line-height:1.45;color:var(--ink-3);max-width:62ch}
+
+  @media (max-width:600px){
+    .dir .film__av:not(.film__av--s){width:32px;height:32px}
+    .dir .film__sd .num{font-size:1.7rem}
+  }
+
+  /* DESIGN's 12 px floor holds inside the SVG too. The chart's 440-unit viewBox shrinks with the
+     column (screen − 32 px), so on phones its text grows in viewBox units: 15 units ≥ 12 px down
+     to a 384 px screen, 16.5 down to 352. Guarded by live-film.test.ts («CSS: … 12 px»). */
+  @media (max-width:600px){
+    .dir .film__svg text,.dir .film__svg .rl,.dir .film__svg .fm__n{font-size:15px}
+  }
+  @media (max-width:383px){
+    .dir .film__svg text,.dir .film__svg .rl,.dir .film__svg .fm__n{font-size:16.5px}
+  }
+
+  /* ---------- motion (t6-10 «con vida»): transform/opacity only, ≤ 300 ms ---------- */
+  /* the heads, the hatch of the future, the now line and the clip that uncovers the lines follow the clock */
+  .dir .film .ease{transition:transform 300ms var(--ease-inout)}
+  /* a round separator appears when the clock reaches it: the rule drops, the plate fades in */
+  .dir .film .rsep{animation:dir-film-fade 220ms var(--ease-out) 80ms both}
+  .dir .film .rsep line{transform-box:fill-box;transform-origin:50% 0;animation:dir-film-drop 280ms var(--ease-out) both}
+  /* a mark falls in with its sample: a short fade and a 2 px settle, nothing else */
+  .dir .film .fm{animation:dir-film-mark 240ms var(--ease-out) both}
+  /* each head beats once per new sample (the pulse is keyed by the sample count) */
+  .dir .film .pulse{transform-box:fill-box;transform-origin:center;opacity:0;animation:dir-film-pulse 300ms var(--ease-out) 1}
+
+  @keyframes dir-film-fade{from{opacity:0}to{opacity:1}}
+  @keyframes dir-film-drop{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+  @keyframes dir-film-mark{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:none}}
+  @keyframes dir-film-pulse{from{transform:scale(1);opacity:.5}to{transform:scale(2.2);opacity:0}}
+
+  /* reduced motion: the last frame, still */
+  @media (prefers-reduced-motion:reduce){
+    .dir .film .ease,.dir .film .rsep,.dir .film .rsep line,.dir .film .fm,.dir .film .pulse{transition:none;animation:none}
+  }
+}

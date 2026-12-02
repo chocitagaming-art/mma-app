@@ -1,478 +1,447 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, MapPin } from "lucide-react";
+import { ArrowRight, Scale, Swords } from "lucide-react";
 
-import { EventBoutRow } from "@/components/event-bout-row";
-import { EventStartTime } from "@/components/event-start-time";
-import { AutoRefresh } from "@/components/live/auto-refresh";
-import {
-  LiveBoutStatsPanel,
-  hasLiveStatsContent,
-} from "@/components/live/live-bout-stats";
-import { EventCountdown } from "@/components/home/event-countdown";
-import { FightVideoPlayer } from "@/components/fight-video-player";
-import { buttonType } from "@/components/ui/button";
-import { groupBoutsBySegment } from "@/lib/event-sections";
-import { formatDate, formatMethod } from "@/lib/format";
-import { diasHastaLaVelada, formatFechaVeladaCorta } from "@/lib/ufc-today";
-import {
-  computeBoutStates,
-  isMainEventFinished,
-  liveSignals,
-  type BoutLiveState,
-} from "@/lib/live-event";
+import { Rotulo } from "@/components/broadcast/rotulo";
 import { EventLiveEmbed } from "@/components/event-live-embed";
 import { EventWeighInsSection } from "@/components/event-weigh-ins";
+import { FightVideoPlayer } from "@/components/fight-video-player";
+import { LiveBoutRow } from "@/components/live/live-bout-row";
+import { LiveDuel, LivePrediction, openerNoOddsNote } from "@/components/live/live-duel";
+import { LiveFilm } from "@/components/live/live-film";
+import { LiveHead, LiveTicker, type LiveHeadEvent } from "@/components/live/live-head";
+import { LiveIdle } from "@/components/live/live-idle";
+import { LiveNight } from "@/components/live/live-night";
+import { LiveStatsBand, type SlotTimes } from "@/components/live/live-stats-band";
+import { ResultDrop } from "@/components/live/result-drop";
+import { mainBoutOf } from "@/lib/event-card";
+import { parseEventTimestamp } from "@/lib/event-time";
+import { displayLastName } from "@/lib/fight-headline";
+import type { LiveFightStats } from "@/lib/live-stats";
+import { loadLiveExtras } from "@/lib/live-extras";
 import { loadLiveSnapshot } from "@/lib/live-snapshot";
+import { buildLiveView, liveSegmentAt, screenOff, type ScreenOffReason } from "@/lib/live-view";
+import type { LiveRow, LiveView } from "@/lib/live-view-types";
 import { getLivePick, needsLiveDetection, resolveEventVideo } from "@/lib/ufc-tv";
-import { cn } from "@/lib/utils";
-import type { EventBout } from "@/lib/types";
+import { diasHastaLaVelada } from "@/lib/ufc-today";
 
-// T3-A (fase A): el evento de hoy EN DIRECTO. live-results (mma-ingesta) escribe
-// los resultados provisionales en la BD durante el evento; esta página los lee
-// en cada render (force-dynamic) y AutoRefresh la re-renderiza cada 45 s.
+// Route CSS of /en-vivo, all under .dir (amendment 3 of plan-t6b; guarded by
+// src/lib/directo-css.test.ts). The same list in loading.tsx and error.tsx.
+import "./directo-cabecera.css";
+import "./directo-duelo.css";
+import "./directo-pelicula.css";
+import "./directo-fila.css";
+import "./directo-bandas.css";
+import "./directo-sin.css";
+import "./directo-cae.css";
+import "./directo-pagina.css";
+
+// /en-vivo, the night of the event (tanda 6b, piece B12; final/v2/directo.html).
+// One chain, all on the server: loadLiveSnapshot (the reads) → buildLiveView
+// (the seven states: lib/live-view.ts) → loadLiveExtras (photos, next/last
+// event) → the blocks of components/live/. AutoRefresh (inside LiveHead)
+// re-renders it every 20 s during the night and every 90 s before it.
+//
+// Rules this file keeps (plan-t6b and its amendments):
+// - The broadcast player sits in ONE cell of the AHORA grid (.tvw) in every
+//   state, and nothing animated is an ancestor of it (P0-4, turnero-intacto):
+//   no class here animates, and «lo que cae» (ResultDrop) never marks it.
+// - Whether the player shows its switched-off screen is screenOff(video, the
+//   event's end, the slot on the air), NEVER the page state (P0-3): between two
+//   prelims the free stream stays the same node.
+// - Two live regions only (amendment 10): the p.sr below, with the state's
+//   message, and AutoRefresh's connection notice.
+// - The broadcast embed, the face-off and the weigh-ins stay written here as
+//   they are (live-embed-callsites and video-titles-callsites read this file);
+//   the face-off and the weigh-ins keep their own players (the single player is
+//   postponed, d-6), and the .more anchors scroll to them.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "En vivo",
+  title: "En directo",
   description:
-    "Sigue el evento de UFC en directo: estado de cada combate y resultados provisionales al momento.",
+    "Sigue la velada de UFC en directo: el combate en curso, sus estadísticas y los resultados provisionales al momento.",
   alternates: { canonical: "/en-vivo" },
 };
 
-// Chip de estado por pelea. Paletas ya usadas por la cartelera: primary (rojo
-// UFC), ámbar del GoldBadge (contraste verificado en claro y oscuro) y --win.
-function StateChip({ state }: { state: BoutLiveState }) {
-  const base =
-    "inline-flex shrink-0 items-center gap-1.5 rounded-sm border px-1.5 py-px font-mono text-[0.6rem] font-bold uppercase tracking-[0.1em]";
+const HOUR = new Intl.DateTimeFormat("es-ES", {
+  timeZone: "Europe/Madrid",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+const HOUR_ZONE = new Intl.DateTimeFormat("es-ES", {
+  timeZone: "Europe/Madrid",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZoneName: "short",
+});
 
-  switch (state) {
-    case "live":
-      return (
-        <span className={cn(base, "border-primary/40 bg-primary/10 text-primary")}>
-          <span className="live-dot inline-block size-1.5 rounded-full bg-primary shadow-[0_0_8px_1px_var(--primary)]" />
-          En curso
-        </span>
-      );
-    case "next":
-      return (
-        <span
-          className={cn(
-            base,
-            "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400",
-          )}
-        >
-          A continuación
-        </span>
-      );
-    case "sealing":
-      // ESPN closed the fight and the winner is not published yet: neither
-      // «En curso» nor an empty «Finalizada». Nothing is guessed.
-      return (
-        <span className={cn(base, "border-foreground/30 bg-muted text-foreground")}>
-          Sellando
-        </span>
-      );
-    case "finished":
-      return (
-        <span className={cn(base, "border-win/40 bg-win/10 text-win")}>
-          Finalizada
-        </span>
-      );
+const last = (name: string) => displayLastName(name) || name;
+
+// ── The switched-off screen ─────────────────────────────────────────────────
+
+type OffText = { plate: string; title: string; text: string };
+
+/**
+ * What the switched-off screen says for each reason of screenOff (D4: no pay
+ * platform named). `days` is diasHastaLaVelada: the pre phase opens 24 h
+ * ahead, so on the Friday afternoon a bare «a las 16:00» reads as an hour gone
+ * by; the day goes with it, as in the page's p.sr (previaMessage).
+ */
+function offText(reason: ScreenOffReason, opensAt: Date | null, days: number | null): OffText {
+  switch (reason) {
+    case "terminado":
+      return {
+        plate: "Finalizado",
+        title: "La velada ha terminado",
+        text: "La retransmisión en abierto ya no está en directo. Los resultados, en la cartelera de abajo.",
+      };
+    case "estelar":
+      return {
+        plate: "Fuera de emisión",
+        title: "El estelar no se emite gratis",
+        text: "La UFC solo da en abierto las preliminares en su canal de YouTube.",
+      };
+    case "previa": {
+      const at = opensAt ? HOUR.format(opensAt) : null;
+      const day = days === 0 ? "hoy" : days === 1 ? "mañana" : null;
+      return {
+        plate: at ? (day ? `${day === "hoy" ? "Hoy" : "Mañana"} a las ${at}` : `Empieza a las ${at}`) : "Por empezar",
+        title: at ? `La señal se abre${day ? ` ${day}` : ""} a las ${at}` : "La señal aún no se ha abierto",
+        text: "La UFC emite gratis las preliminares en su canal de YouTube.",
+      };
+    }
     default:
-      return (
-        <span className={cn(base, "border-border bg-muted text-muted-foreground")}>
-          Por empezar
-        </span>
-      );
+      return {
+        plate: "Fuera de emisión",
+        title: "Sin señal en abierto",
+        text: "La UFC no ha abierto la retransmisión de este tramo en su canal de YouTube.",
+      };
   }
 }
 
-// Línea de resultado (método · asalto · tiempo), visible en la franja de estado
-// SOLO en móvil: en pantallas sm+ ya la pinta el centro de EventBoutRow.
-function mobileResultLine(bout: EventBout): string | null {
-  if (!bout.method) {
-    return null;
-  }
-  return [formatMethod(bout.method), bout.endRound ? `R${bout.endRound}` : null, bout.endTime]
-    .filter(Boolean)
-    .join(" · ");
+function OffScreen({ reason, opensAt, days }: { reason: ScreenOffReason; opensAt: Date | null; days: number | null }) {
+  const t = offText(reason, opensAt, days);
+  return (
+    <div className="screen mon" data-off={reason}>
+      <div className="mon__noise" aria-hidden="true"></div>
+      <span className="plate plate--dim screen__bug">{t.plate}</span>
+      <div className="screen__off">
+        <b>{t.title}</b>
+        <span>{t.text}</span>
+      </div>
+    </div>
+  );
 }
+
+// ── The card ────────────────────────────────────────────────────────────────
+
+const GROUP_NAME: Record<string, string> = {
+  main: "Cartelera estelar",
+  prelims: "Preliminares",
+  early_prelims: "Preliminares tempranas",
+};
+
+type CardGroup = { key: string; name: string; at: Date | null; rows: LiveRow[] };
+
+/** The view's rows (already in the page's order) cut into runs of the same slot. */
+function cardGroups(rows: LiveRow[], slots: SlotTimes): CardGroup[] {
+  const groups: CardGroup[] = [];
+  for (const row of rows) {
+    const segment = row.bout.cardSegment ?? "";
+    const key = segment in GROUP_NAME ? segment : "main";
+    const tail = groups[groups.length - 1];
+    if (tail && tail.key === key) {
+      tail.rows.push(row);
+    } else {
+      groups.push({
+        key,
+        name: GROUP_NAME[key],
+        at: slots[key as keyof SlotTimes] ?? null,
+        rows: [row],
+      });
+    }
+  }
+  return groups;
+}
+
+/** The fight's significant strikes from ESPN's live row, null before both are known. */
+function sigOf(row: LiveRow, stats: LiveFightStats | undefined): { red: number; blue: number } | null {
+  const r = row.bout.red.id != null ? stats?.byFighter[String(row.bout.red.id)]?.ssl : null;
+  const b = row.bout.blue.id != null ? stats?.byFighter[String(row.bout.blue.id)]?.ssl : null;
+  return r != null && b != null ? { red: r, blue: b } : null;
+}
+
+const ON_STAGE = new Set<LiveView["state"]>(["combate", "sellando", "resultado"]);
 
 export default async function LivePage() {
-  // All the reading lives in lib/live-snapshot.ts (tanda 6, F1): the refresh
-  // Server Action runs the same load in strict mode before refreshing (s3).
-  // With EN_VIVO_FIXTURE=1 and its cookie (never in production) the data is
-  // canned; `fixture` says which state, and is marked on the page.
-  const { fixture, now, candidate, phase, event, weighIns, liveStats, sampleSeries } =
-    await loadLiveSnapshot();
-  // ESPN's signals (lib/live-event.ts, liveSignals): which fight is being
-  // fought (state 'in' and round >= 1: ESPN already says 'in' during the
-  // walkouts), which ones it closed and when ('post' or STATUS_END_OF_FIGHT,
-  // which arrives with 'in'; ver el aviso de computeBoutStates: el 25-jul una
-  // pelea retirada se quedó «EN CURSO» mientras la de al lado peleaba), and
-  // which ones have been closed long enough to stop «sealing».
-  const signals = liveSignals(liveStats.values(), sampleSeries, now);
-  // Evento recién terminado: el estelar ya cayó (por resultado en fights O por
-  // ESPN, que cubre empates/NC). An ESPN close only counts once the sealing
-  // cap is over (closedIds): a main event still SEALING keeps the page live
-  // and refreshing until the winner arrives. Aunque la ventana 'live' siga
-  // abierta NO es "En directo": modo "Finalizado".
-  const over = event ? isMainEventFinished(event.bouts, signals.closedIds) : false;
+  // With EN_VIVO_FIXTURE=1 and its cookie (never in production) the data are
+  // canned; `fixture` says which state, and is marked on the page's root so an
+  // e2e can FAIL (not skip) against a real server.
+  const snap = await loadLiveSnapshot();
+  const { fixture, now, candidate, event, weighIns, liveStats, sampleSeries } = snap;
+  const view = buildLiveView(snap, now);
+  const extras = await loadLiveExtras(view, snap);
   const fixtureMark = fixture ? { "data-en-vivo-fixture": fixture } : {};
+  const message = (
+    <p className="sr" aria-live="polite" id="live-msg">
+      {view.srMessage}
+    </p>
+  );
 
-  // La fecha que ve el espectador español, no la de la sede: para el 1087,
-  // `event_date` dice 8-ago y su estelar cae a las 02:00 del domingo 9.
-  const fechaProxima = candidate ? formatFechaVeladaCorta(candidate) : null;
-
-  // Sin candidato/detalle, o fase 'none' que NO sea un evento recién acabado:
-  // estado vacío con el siguiente evento como invitación a actuar.
-  if (!candidate || !event || (phase === "none" && !over)) {
+  if (view.state === "sin" || !candidate || !event) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14" {...fixtureMark}>
-        <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-primary">
-          En vivo
-        </p>
-        <h1 className="mt-1 font-display text-3xl font-extrabold uppercase leading-[0.95] tracking-tight text-foreground sm:text-4xl">
-          Ahora mismo no hay ningún evento en directo
-        </h1>
-        <p className="mt-3 max-w-xl text-sm text-muted-foreground">
-          El día de cada evento, esta página sigue la cartelera en vivo: qué
-          combate está en la jaula y los resultados según van cayendo.
-        </p>
-        <div className="mt-6">
-          {/* The button type, not a <Button>: the event's whole name rides in
-              the label and has to be able to wrap on a phone; a Button never
-              wraps (whitespace-nowrap). */}
-          {candidate ? (
-            <Link
-              href={`/eventos/${candidate.id}`}
-              className={cn(
-                buttonType,
-                "inline-flex items-center gap-2 rounded-md border border-primary px-4 py-2 text-[15px] leading-4 text-primary transition-colors hover:bg-primary/10",
-              )}
-            >
-              Próximo evento: {candidate.name}
-              {fechaProxima ? ` · ${fechaProxima}` : ""}
-            </Link>
-          ) : (
-            <Link
-              href="/eventos?view=proximos"
-              className={cn(
-                buttonType,
-                "inline-flex items-center gap-2 rounded-md border border-primary px-4 py-2 text-[15px] leading-4 text-primary transition-colors hover:bg-primary/10",
-              )}
-            >
-              Ver próximos eventos
-            </Link>
-          )}
-        </div>
+      <div className="dir" {...fixtureMark}>
+        <LiveIdle hero={extras.nextHero} last={extras.lastEvent} />
+        {message}
       </div>
     );
   }
 
-  const live = phase === "live" && !over;
-  // El vídeo del bloque «Retransmisión oficial»: el escrito a mano en
-  // events.live_video_id si lo hay (la columna manda, y 'off' lo apaga todo) y,
-  // si no, el directo de la velada que haya detectado UFC TV en YouTube para
-  // ESTE evento (lib/ufc-tv.ts).
+  // The main event fell (by result or by ESPN, past the sealing cap): the
+  // page is «terminado». A main event still SEALING keeps it live.
+  const over = view.state === "terminado";
+
+  // The broadcast: the id written by hand in events.live_video_id if there is
+  // one (the column rules, and 'off' switches it all off), else the live UFC TV
+  // detected on YouTube for THIS event (lib/ufc-tv.ts). Asked in 'pre' and
+  // 'live' (the Spanish preview starts ~1 h before the first slot), never once
+  // over. The face-off and the weigh-in are never repeated as the broadcast.
   //
-  // Se pregunta en fase 'pre' y 'live', no solo en 'live': la previa en
-  // español arranca ~1 h antes del primer tramo, y la fase 'live' no se abre
-  // hasta 30 min antes. Con el evento terminado no se pregunta: el bloque ya
-  // no se pintaría (eventOver). Y no se repite el careo ni el pesaje.
-  //
-  // 🪤 Va con `await` directo, sin <Suspense>: la primera petición de cada
-  // tramo de 120 s espera a YouTube (como mucho 3 s: son dos tandas de dos
-  // llamadas en paralelo, ~0,2 s cada una medida el 28-sep); las
-  // demás del tramo leen la caché. Ver liveBucket en lib/ufc-tv.ts.
+  // 🪤 Plain `await`, no <Suspense>: the first request of each 120 s bucket
+  // waits for YouTube (3 s at most); the others read the cache (liveBucket).
   const detectedLive =
     needsLiveDetection(event.liveVideoId) && !over ? (await getLivePick(event)).evento : undefined;
   const eventVideo = resolveEventVideo(event.liveVideoId, event.liveVideoTitle, detectedLive, [
     event.faceoffVideoId,
     event.weighinVideoId,
   ]);
-  // "Evento de hoy" se pintaba en TODA la fase `pre`, que son las 24 h previas:
-  // el viernes por la noche esta página rotulaba como "de hoy" la velada del
-  // sábado, mientras /ufc-hoy decía "dentro de 1 día". Mismo criterio que el
-  // chip del header y que /ufc-hoy: el día lógico de Madrid.
-  const diasHastaLaProxima = diasHastaLaVelada(candidate, now);
-  const rotuloDeFase =
-    diasHastaLaProxima === 0
-      ? "Evento de hoy"
-      : diasHastaLaProxima === 1
-        ? "Evento de mañana"
-        : "Próximo evento";
-  const sections = groupBoutsBySegment(event.bouts);
-  const states = computeBoutStates(
-    // Evento terminado: nadie "En curso" aunque la ventana horaria siga abierta.
-    event.bouts,
-    over ? "none" : phase,
-    candidate,
-    now,
-    signals.closedIds,
-    signals.inProgressIds,
-    signals.endedAt,
-  );
-  const finishedCount = event.bouts.filter(
-    (bout) => states.get(bout.fightId) === "finished",
-  ).length;
-  // El careo vivía DENTRO de la rama previa al evento, así que desaparecía en
-  // cuanto la página entraba en fase directo — o sea a las 12:30 UTC, justo
-  // cuando llega la gente. Ahora se define una vez y se usa en las tres fases;
-  // lo que cambia es dónde: antes del evento preside, y una vez arrancado pasa
-  // debajo de la cartelera, porque en directo manda el resultado.
-  //
-  // 🪤 «Careo oficial» rotula la SECCIÓN; lo que es el vídeo lo dice su TÍTULO
-  // REAL, debajo del reproductor (migración 029). Mismo criterio que la ficha
-  // del evento: el short de 17 s que se coló en el UFC 331 iba rotulado «Careo
-  // oficial» sin que nada lo desmintiera. Sin título —los 29 careos anteriores a
-  // la migración— se queda como estaba.
-  const faceoff = event.faceoffVideoId ? (
-    <div className="w-full max-w-2xl">
-      <p className="mb-2 text-center font-mono text-[0.7rem] font-semibold uppercase tracking-[0.15em] text-primary">
-        Careo oficial
-      </p>
-      <FightVideoPlayer
-        videoId={event.faceoffVideoId}
-        title={event.faceoffVideoTitle ?? `Careo · ${event.name}`}
+  const off = screenOff(eventVideo, over, liveSegmentAt(candidate, now));
+
+  const slots: SlotTimes = {
+    early_prelims: parseEventTimestamp(candidate.earlyPrelimsTime),
+    prelims: parseEventTimestamp(candidate.prelimsTime),
+    main: parseEventTimestamp(candidate.startTime ?? event.startTime),
+  };
+  const firstSlot = slots.early_prelims ?? slots.prelims ?? slots.main ?? null;
+  const headEvent: LiveHeadEvent = {
+    eventDate: candidate.eventDate,
+    startTime: candidate.startTime,
+    prelimsTime: candidate.prelimsTime,
+    earlyPrelimsTime: candidate.earlyPrelimsTime,
+    name: event.name,
+    location: event.location,
+  };
+
+  const focus = view.focus;
+  const focusStats = focus ? liveStats.get(focus.bout.fightId) : undefined;
+  const period = focusStats?.period ?? null;
+
+  // The odds bar: the fight in focus; in the previa, the main event (the
+  // mock-up's «Favorito de las casas · estelar, 19:00»), with a note when the
+  // opener has no odds.
+  const mainBout = mainBoutOf(view.rows.map((r) => r.bout));
+  const mainRow = view.rows.find((r) => r.bout === mainBout) ?? null;
+  const prediction =
+    view.state === "previa" && mainRow
+      ? {
+          row: mainRow,
+          aside: slots.main ? `estelar, ${HOUR.format(slots.main)}` : "estelar",
+          note: focus && focus !== mainRow ? openerNoOddsNote(focus) : null,
+        }
+      : focus
+        ? { row: focus, aside: undefined, note: null }
+        : null;
+
+  // The film of the fight on, sealing or just decided (LiveFilm is null with no samples).
+  const film =
+    focus && ON_STAGE.has(view.state) ? (
+      <LiveFilm
+        samples={sampleSeries.get(focus.bout.fightId) ?? []}
+        red={focus.bout.red}
+        blue={focus.bout.blue}
+        scheduledRounds={focus.bout.scheduledRounds}
+        live={view.state === "combate"}
+        weightClass={focus.bout.weightClass}
       />
-      {event.faceoffVideoTitle ? (
-        <p className="mt-2 text-center text-sm font-medium text-balance">
-          {event.faceoffVideoTitle}
-        </p>
-      ) : null}
-    </div>
-  ) : null;
-  // Revisión adversarial: la cuenta atrás apunta al PRIMER tramo (23:00) pero
-  // la meta-línea muestra la hora del main card (03:00) — sin etiqueta parecen
-  // contradictorias. Etiquetamos a qué tramo cuenta.
-  const countdownTarget =
-    candidate.earlyPrelimsTime ?? candidate.prelimsTime ?? event.startTime;
-  const countdownLabel = candidate.earlyPrelimsTime
-    ? "las preliminares iniciales"
-    : candidate.prelimsTime
-      ? "las preliminares"
-      : "la cartelera estelar";
+    ) : null;
+
+  const groups = cardGroups(view.rows, slots);
+  const prelimsFirst = groups.length > 1 && groups[0].key !== "main";
+  const hasWeighIns = weighIns.length > 0 || Boolean(event.weighinVideoId);
+  const mainVs = mainBout ? `${last(mainBout.red.name)} vs. ${last(mainBout.blue.name)}` : event.name;
+  // The anchors promise only what is below: on a Friday the weigh-in rows are
+  // in and its video (written by hand, migration 029) usually is not.
+  const weighInWhat =
+    event.weighinVideoId && weighIns.length > 0 ? "el vídeo y los pesos" : event.weighinVideoId ? "el vídeo" : "los pesos";
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14" {...fixtureMark}>
-      <p
-        className={cn(
-          "flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.2em]",
-          over ? "text-win" : "text-primary",
-        )}
-      >
-        {over ? null : (
-          <span className="live-dot inline-block size-2 rounded-full bg-primary shadow-[0_0_12px_2px_var(--primary)]" />
-        )}
-        {over ? "Finalizado" : live ? "En directo" : rotuloDeFase}
-      </p>
-      <h1 className="mt-1 font-display text-3xl font-extrabold uppercase leading-[0.95] tracking-tight text-foreground sm:text-4xl">
-        {event.name}
-      </h1>
+    <div className="dir" {...fixtureMark}>
+      <LiveTicker view={view} event={headEvent} now={now} />
 
-      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 font-mono text-xs text-muted-foreground">
-        <span className="flex items-center gap-1.5">
-          <CalendarDays className="size-3.5" />
-          {fechaProxima ?? formatDate(event.eventDate)}
-        </span>
-        <EventStartTime startTime={event.startTime} />
-        {event.location ? (
-          <span className="flex items-center gap-1.5">
-            <MapPin className="size-3.5" />
-            {event.location}
-          </span>
-        ) : null}
-        {/* No broadcast channel (i9, 29-nov): the base's `broadcast` is the
-            scraper's guess from the name, not data. */}
-      </div>
-
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-5">
-        {over ? (
-          // Evento terminado: recuento estático, sin AutoRefresh ni cuenta atrás.
-          <p
-            role="status"
-            className="font-mono text-xs tabular text-muted-foreground"
-          >
-            {finishedCount} de {event.bouts.length} combates resueltos ·
-            resultados finales provisionales
-          </p>
-        ) : live ? (
-          <>
-            {/* 20s en fase live: el bucle de ventana refresca la BD cada ~20s
-                (interval-seconds), asi el directo se siente en vivo (antes 45s). */}
-            <AutoRefresh intervalSeconds={20} />
-            {/* aria-live: los lectores de pantalla se enteran cuando cae un
-                resultado sin re-explorar la lista (revisión adversarial). */}
-            <p
-              role="status"
-              aria-live="polite"
-              className="font-mono text-xs tabular text-muted-foreground"
-            >
-              {finishedCount} de {event.bouts.length} combates resueltos
-            </p>
-          </>
-        ) : (
-          <div className="flex w-full flex-col items-center gap-4 py-2">
-            {/* Careo oficial ENCIMA del cronómetro (pedido del dueño): el ritual
-                previo tiene más sentido justo antes de la cuenta atrás. Mismo
-                video id que la ficha del evento (getEventDetail). */}
-            {faceoff}
-            <p className="font-mono text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-              Empiezan {countdownLabel} en
-            </p>
-            <EventCountdown
-              startTime={countdownTarget}
-              eventDate={event.eventDate}
+      {/* AHORA: the event, the state line, the duel, the player and the odds. */}
+      <section className="ahora air" aria-labelledby="ev-h">
+        <div className="wrap ahora__g">
+          <LiveHead view={view} event={headEvent} now={now} period={period} />
+          {focus ? (
+            <LiveDuel
+              fase={view.state}
+              row={focus}
+              bodies={extras.bodies}
+              sig={sigOf(focus, focusStats)}
+              startsAt={firstSlot}
+              now={now}
             />
-            <p className="text-center text-sm text-muted-foreground">
-              Los resultados aparecerán aquí en cuanto arranque la cartelera.
-            </p>
-            <AutoRefresh intervalSeconds={90} />
+          ) : null}
+          <div className="tvw">
+            {off == null && eventVideo && eventVideo !== "off" ? (
+              <EventLiveEmbed
+                videoId={eventVideo.videoId}
+                videoTitle={eventVideo.title}
+                channel={eventVideo.channel}
+                eventName={event.name}
+                // 🪤 WITHOUT THIS THE PAGE CONTRADICTS ITSELF: the head says
+                // «Finalizado» and the embed went on with «Retransmisión
+                // oficial» over «UFC 330 | Previa del Evento ¡EN VIVO!» for 2-4 h
+                // on the night of UFC 330 (15-ago-2026). screenOff already
+                // switches the screen off once over; this is the embed's own gate.
+                eventOver={over}
+              />
+            ) : (
+              <OffScreen reason={off ?? "sin-senal"} opensAt={firstSlot} days={diasHastaLaVelada(candidate, now)} />
+            )}
           </div>
-        )}
-        <Link
-          href={`/eventos/${event.id}`}
-          className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground transition-colors hover:text-primary"
-        >
-          Ver ficha del evento →
-        </Link>
-      </div>
-
-      {sections.length > 0 ? (
-        <div className="mt-8 space-y-8">
-          {sections.map((section) => (
-            <section key={section.key}>
-              <h2 className="mb-3 font-display text-sm font-bold uppercase tracking-[0.12em] text-muted-foreground">
-                {section.label}
-              </h2>
-              <div className="overflow-hidden rounded-lg border border-border bg-card">
-                {section.bouts.map((bout) => {
-                  const state = states.get(bout.fightId) ?? "pending";
-                  const resultLine =
-                    state === "finished" ? mobileResultLine(bout) : null;
-                  // Panel de stats en vivo (pedido del dueño: al expandir la
-                  // flecha, los datos como en el fightcenter de ESPN). Solo
-                  // se pasa si de verdad hay algo que pintar — sin fila viva
-                  // el acordeón queda como en la fase A.
-                  const boutStats = liveStats.get(bout.fightId);
-                  const statsPanel =
-                    boutStats && hasLiveStatsContent(bout, boutStats) ? (
-                      <LiveBoutStatsPanel
-                        bout={bout}
-                        stats={boutStats}
-                        timelineSamples={sampleSeries.get(bout.fightId)}
-                      />
-                    ) : undefined;
-                  return (
-                    <div
-                      key={bout.fightId}
-                      className={cn(
-                        "border-b border-border last:border-b-0",
-                        state === "live" &&
-                          "border-l-2 border-l-primary bg-primary/[0.04]",
-                      )}
-                    >
-                      <div className="flex flex-wrap items-center gap-2 px-4 pt-2.5 sm:px-5">
-                        <StateChip state={state} />
-                        {state === "finished" ? (
-                          <span className="font-mono text-[0.6rem] uppercase tracking-[0.1em] text-muted-foreground">
-                            Provisional
-                          </span>
-                        ) : null}
-                        {resultLine ? (
-                          <span className="font-mono text-[0.6rem] text-muted-foreground sm:hidden">
-                            {resultLine}
-                          </span>
-                        ) : null}
-                      </div>
-                      <EventBoutRow
-                        bout={bout}
-                        showRanks
-                        eventDate={event.eventDate}
-                        statsPanel={statsPanel}
-                        // La pelea EN CURSO llega abierta. Se deriva SOLO de
-                        // state==='live' (no de Boolean(statsPanel)): un fallo
-                        // transitorio del fetch de stats degradaba statsPanel a
-                        // undefined y hacía oscilar defaultOpen, reabriendo un
-                        // panel que el usuario había cerrado (re-revisión). El
-                        // estado 'live' es estable ante esos fallos.
-                        panelDefaultOpen={state === "live" || state === "sealing"}
-                        // La fila grande, como la ficha y /ufc-hoy (el dueño,
-                        // 30-oct-2026 por la noche: el «Ver en directo» de la
-                        // ficha llevaba a caras pequeñas). El reproductor del
-                        // directo sigue DEBAJO de la cartelera, así que en el
-                        // móvil baja con ella.
-                        headshotSize="large"
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
+          {prediction ? (
+            <LivePrediction fase={view.state} row={prediction.row} aside={prediction.aside} note={prediction.note} />
+          ) : null}
         </div>
-      ) : (
-        <p className="mt-8 text-sm text-muted-foreground">
-          Cartelera por confirmar.
-        </p>
-      )}
+      </section>
 
-      {/* El directo en abierto de la UFC, entre la cartelera y el pesaje. Esta
-          es LA página de la noche de la velada, así que aquí importa más que en
-          ningún otro sitio. Va antes del careo por lo mismo que en la ficha del
-          evento: el careo es de la víspera y esto es de ahora. Con 'off' en la
-          columna no se pinta: resolveEventVideo devuelve 'off', no un vídeo. */}
-      {eventVideo && eventVideo !== "off" ? (
-        <EventLiveEmbed
-          videoId={eventVideo.videoId}
-          videoTitle={eventVideo.title}
-          channel={eventVideo.channel}
-          eventName={event.name}
-          // 🪤 SIN ESTO LA PÁGINA SE CONTRADICE A SÍ MISMA: la cabecera ya dice
-          // «Finalizado» (`over`, se calcula arriba con isMainEventFinished) y
-          // aquí abajo seguía el rótulo «Retransmisión oficial» con el título
-          // del vídeo de YouTube, que la noche del UFC 330 (15-ago-2026) era
-          // «UFC 330 | Previa del Evento ¡EN VIVO!». La mentira duró entre 2 y
-          // 4 h: `over` pasó a true a las 04:19Z (ESPN 'post' del estelar) y el
-          // evento no salió de getLiveEventCandidate hasta que el cron le puso
-          // status='completed' (06:24Z).
-          //
-          // BASTA CON `over`, al revés que en la ficha del evento: allí se le
-          // suman status='completed' y livePhase==='none' porque esa ficha se
-          // abre en cualquier evento del histórico. Aquí los dos son
-          // redundantes — getLiveEventCandidate ya excluye status='completed'
-          // por SQL (queries/live.ts) y el guard del estado vacío (arriba) solo
-          // deja llegar a la fase 'none' cuando `over` es true.
-          eventOver={over}
-          className="mt-8"
-        />
+      <LiveStatsBand view={view} film={film} stats={focusStats ?? null} slots={slots} now={now} />
+      <LiveNight view={view} slots={slots} />
+
+      {/* The card: LiveBoutRow, one link per fight to its page. No fold (D3). */}
+      <section className="band band--2" aria-labelledby="card-t">
+        <div className="wrap">
+          <Rotulo
+            major
+            title="Resultados"
+            id="card-t"
+            meta={
+              <>
+                <b>
+                  {view.resolved} de {view.total}
+                </b>{" "}
+                ·{" "}
+                {prelimsFirst
+                  ? "las preliminares van primero mientras están en el aire"
+                  : "en el orden del cartel oficial"}
+              </>
+            }
+          />
+          {groups.length > 0 ? (
+            groups.map((group) => (
+              <div key={`${group.key}-${group.rows[0].bout.fightId}`} className="cl">
+                <p className="cl__g lbl">
+                  <b>{group.name}</b>
+                  {group.at ? ` · ${HOUR_ZONE.format(group.at)}` : null}
+                </p>
+                <ol className="board board--dir">
+                  {group.rows.map((row) => (
+                    <LiveBoutRow
+                      key={row.bout.fightId}
+                      row={row}
+                      round={row.confirmed ? (liveStats.get(row.bout.fightId)?.period ?? null) : null}
+                    />
+                  ))}
+                </ol>
+              </div>
+            ))
+          ) : (
+            <p className="card__none">Cartelera por confirmar.</p>
+          )}
+          <div className="card__foot">
+            <p>
+              Los resultados de esta noche son <b>provisionales</b>: llegan de ESPN. Si la decisión fue unánime o
+              dividida, y las tarjetas de los jueces, se confirman mañana con UFCStats.
+            </p>
+            <Link className="btn btn--line" href={`/eventos/${event.id}`}>
+              Ficha del evento
+              <ArrowRight className="ico" aria-hidden="true" />
+            </Link>
+          </div>
+          {hasWeighIns || event.faceoffVideoId ? (
+            <nav className="more" aria-label="Más vídeos de la velada">
+              {hasWeighIns ? (
+                <a className="more__a" href="#pesaje">
+                  <Scale className="ico" aria-hidden="true" />
+                  <span>
+                    <b>Pesaje oficial</b>
+                    <span>{`${mainVs} · ${weighInWhat}, más abajo`}</span>
+                  </span>
+                  <ArrowRight className="ico go" aria-hidden="true" />
+                </a>
+              ) : null}
+              {event.faceoffVideoId ? (
+                <a className="more__a" href="#careo">
+                  <Swords className="ico" aria-hidden="true" />
+                  <span>
+                    <b>Careo oficial</b>
+                    {/* The event, as the mock-up («Careos · UFC Doha»): the
+                        face-off video may not be the main event's. */}
+                    <span>{`${event.name} · el vídeo, más abajo`}</span>
+                  </span>
+                  <ArrowRight className="ico go" aria-hidden="true" />
+                </a>
+              ) : null}
+            </nav>
+          ) : null}
+        </div>
+      </section>
+
+      {/* The face-off, its own player (P1-9). «Careo oficial» names the SECTION;
+          what the video is, its REAL title says under the player (migration
+          029): the 17 s short that slipped into UFC 331 went out as «Careo
+          oficial» with nothing to say otherwise. */}
+      {event.faceoffVideoId ? (
+        <section className="band dir-vid" id="careo" aria-labelledby="careo-t">
+          <div className="wrap">
+            <Rotulo title="Careo oficial" id="careo-t" />
+            <div className="dir-vid__p">
+              <FightVideoPlayer
+                videoId={event.faceoffVideoId}
+                title={event.faceoffVideoTitle ?? `Careo · ${event.name}`}
+              />
+              {event.faceoffVideoTitle ? <p className="dir-vid__cap">{event.faceoffVideoTitle}</p> : null}
+            </div>
+          </div>
+        </section>
       ) : null}
 
-      {/* Con la velada ya arrancada el careo baja aquí en vez de desaparecer:
-          sigue siendo el ritual previo, pero por debajo de lo que la gente
-          viene a ver. En la fase previa se pinta arriba, presidiendo. */}
-      {!live && !over ? null : faceoff ? (
-        <div className="mt-8 flex justify-center">{faceoff}</div>
+      {/* The official weigh-in (the owner wants it here too: this is where people
+          are on the night). It hides itself with no rows and no video. */}
+      {hasWeighIns ? (
+        <div className="band dir-wi" id="pesaje">
+          <div className="wrap">
+            <EventWeighInsSection
+              weighIns={weighIns}
+              bouts={event.bouts}
+              videoId={event.weighinVideoId}
+              videoTitle={event.weighinVideoTitle}
+              eventName={event.name}
+            />
+          </div>
+        </div>
       ) : null}
 
-      {/* Pesaje oficial, encargo del dueño: existía solo en la ficha del evento
-          y esta es la página donde está la gente la noche de la velada. La
-          sección se oculta sola si no hay filas ni vídeo. El vídeo del pesaje
-          (migración 029) va con ella, encima de la tabla. */}
-      <EventWeighInsSection
-        weighIns={weighIns}
-        videoId={event.weighinVideoId}
-        videoTitle={event.weighinVideoTitle}
-        eventName={event.name}
+      {message}
+      <ResultDrop
+        rows={view.rows.map((r) => ({ fightId: r.bout.fightId, state: r.state }))}
+        focusId={focus?.bout.fightId ?? null}
       />
-
-      <p className="mt-8 font-mono text-xs text-muted-foreground">
-        Los resultados en directo son provisionales (fuente ESPN) y se
-        sustituyen por los oficiales en cuanto se publican.
-      </p>
     </div>
   );
 }
