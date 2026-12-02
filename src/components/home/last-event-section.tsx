@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { Rotulo } from "@/components/broadcast/rotulo";
-import { Titular } from "@/components/broadcast/titular";
+import { markKeyword, Titular, type HeadlineKeyword } from "@/components/broadcast/titular";
 import { EventCardRow } from "@/components/evento/card-row";
 import { FavoriteTallyBox } from "@/components/evento/favorite-tally";
 import { FighterFullBody } from "@/components/fighter/fighter-full-body";
@@ -11,6 +11,9 @@ import { fightsLabel } from "@/lib/eventos-lista";
 import { formatDate, formatMethod } from "@/lib/format";
 import type { WinnerBody } from "@/lib/queries/event-form";
 import type { EventBoutFighter, LastEventResults } from "@/lib/types";
+
+/** mainResultHeadline's verbs, lowercase: a surname («Gane») never matches. */
+const RESULT_KEYWORD: HeadlineKeyword = { re: /\b(tumba|somete|gana|empatan)\b/ };
 
 /** The box's closing line (final/v2/portada.html §3): only while the model's forecast for that event is not kept (p-1, `modelForecastKept`). */
 const MODEL_NOTE = "Cuando guardemos la predicción del modelo antes de cada velada, aquí saldrán sus aciertos.";
@@ -82,7 +85,8 @@ export function LastEventSection({
           <div className={topClass}>
             {headline ? (
               <Titular secondary lede={headline.lede || undefined} className="home-res-titular">
-                {headline.pre}
+                {/* «Titulares» option 2: the verb in red too («tumba», «somete», «gana»). */}
+                {markKeyword(headline.pre, RESULT_KEYWORD)}
                 {headline.figure ? <b>{headline.figure}</b> : null}
                 {headline.post}
               </Titular>

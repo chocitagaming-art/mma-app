@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { CountryFlag } from "@/components/country-flag";
 import { FighterFullBody } from "@/components/fighter/fighter-full-body";
 import { VsGlove } from "@/components/vs-glove";
 import type { BodyPhotoPreference } from "@/lib/fighter-photo";
@@ -61,6 +62,7 @@ function Corner({
   preference,
   loading,
   fetchPriority,
+  flag = false,
 }: {
   corner: "red" | "blue";
   fighter: FaceOffFighter;
@@ -68,6 +70,8 @@ function Corner({
   preference: BodyPhotoPreference;
   loading?: "lazy" | "eager";
   fetchPriority?: "high" | "auto";
+  /** h-12: the country's flag before its name (only the home hero, for now). */
+  flag?: boolean;
 }) {
   const isRed = corner === "red";
   // Only a real record links (an upcoming bout can have a TBD rival).
@@ -143,8 +147,19 @@ function Corner({
             {/* data-testid: e2e/careo-fotos.spec.ts writes long real nicknames here. */}
             <span data-testid="face-off-nickname">{nick}</span>
             {/* A corner still to be named has no country to say. */}
+            {href && flag ? (
+              <CountryFlag nationality={fighter.nationality} className="cara__flag me-1.5 align-[-2px]" />
+            ) : null}
             {href ? `${country ?? "País desconocido"} · ` : null}
           </span>
+          {/* h-12: under 901 px the nickname and country hide (.l3__nk), so the
+              flag goes before the record there instead. */}
+          {href && flag ? (
+            <CountryFlag
+              nationality={fighter.nationality}
+              className="cara__flag cara__flag--m me-1.5 align-[-2px] min-[901px]:hidden"
+            />
+          ) : null}
           <b>{fighter.record}</b>
           {fighter.recordNote ? <small>{fighter.recordNote}</small> : null}
         </p>
@@ -244,6 +259,7 @@ export function FaceOff({
           preference={preference}
           loading={loading}
           fetchPriority={fetchPriority}
+          flag={variant === "portada"}
         />
         <div className="cara__mid">
           <VsGlove size={58} className="vs" />
@@ -256,6 +272,7 @@ export function FaceOff({
           preference={preference}
           loading={loading}
           fetchPriority={fetchPriority}
+          flag={variant === "portada"}
         />
       </div>
       <div className="cara__base">

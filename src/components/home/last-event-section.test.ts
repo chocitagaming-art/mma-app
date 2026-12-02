@@ -149,9 +149,14 @@ describe("«Resultados» de la portada", () => {
     expect(out).toContain('<ol class="board" aria-label="Cartelera">');
   });
 
-  it("conserva el titular escrito desde el estelar, con la cifra en <b>", () => {
+  // «Titulares», option 2 (owner, 2-dic-2026): the figure stays in its red <b>
+  // and the verb goes red too, in a <span> that keeps the headline's letter.
+  it("conserva el titular escrito desde el estelar: la cifra en <b> y el verbo en rojo", () => {
     const out = html();
-    expect(out).toMatch(/<p class="titular titular--b[^"]*">Stirling tumba a Prochazka a <b>2<\/b> segundos del final del 2\.º asalto/);
+    expect(out).toMatch(
+      /<p class="titular titular--b[^"]*">Stirling <span class="h-kw text-\[var\(--acc\)\]">tumba<\/span> a Prochazka a <b>2<\/b> segundos del final del 2\.º asalto/,
+    );
+    expect(out.match(/class="h-kw /g)).toHaveLength(1);
   });
 
   it("el recuadro «Favorito de las casas» cuenta como la ficha del evento: 2 de 3", () => {

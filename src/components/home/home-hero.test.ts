@@ -109,6 +109,29 @@ describe("HomeHero", () => {
     expect(html).not.toContain("PRÓXIMO EVENTO");
   });
 
+  // h-12 (owner's review, 2-dic-2026): the card rows draw the flag before the
+  // country and the home's face-off did not (an oversight). Two per corner: one
+  // before the country (desktop) and one before the record (under 901 px,
+  // where the country hides); none for a country we cannot resolve.
+  it("h-12: la bandera va delante del país en cada esquina, y delante del récord en el móvil", () => {
+    const html = render({
+      event: event(),
+      fight: fight({
+        red: { ...competitor(1, "Israel Adesanya"), nationality: "Nigeria" },
+        blue: { ...competitor(2, "Shara Magomedov"), nationality: "Russia" },
+      }),
+      coMain: null,
+    });
+    expect(count(html, /src="https:\/\/flagcdn\.com\/ng\.svg"/g)).toBe(2);
+    expect(count(html, /src="https:\/\/flagcdn\.com\/ru\.svg"/g)).toBe(2);
+    expect(count(html, /class="[^"]*cara__flag--m[^"]*min-\[901px\]:hidden/g)).toBe(2);
+    // the flag comes BEFORE the country's name, inside the nickname/country span
+    expect(html).toMatch(/flagcdn\.com\/ng\.svg"[^>]*>Nigeria · /);
+
+    const unknown = render({ event: event(), fight: fight(), coMain: null });
+    expect(unknown).not.toContain("flagcdn.com");
+  });
+
   // BEFORE the corners took the standing photo (ufc.com's whole figure, 185×649):
   // small figures with room to spare on desktop, and a blurry crop at the waist.
   // NOW the maquette's portrait (final/v2/portada.html §1): ufc.com's

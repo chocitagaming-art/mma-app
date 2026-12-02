@@ -8,6 +8,7 @@ import { LastEventSection, lastEventWinner } from "@/components/home/last-event-
 import { P4PSection } from "@/components/home/p4p-section";
 import { LiveBanner } from "@/components/live/live-banner";
 import { JaulaBand } from "@/components/broadcast/jaula-band";
+import { markKeyword } from "@/components/broadcast/titular";
 import { HomeHero } from "@/components/home/home-hero";
 import { ResultsTicker } from "@/components/broadcast/results-ticker";
 import { TickerShorts } from "@/components/broadcast/ticker-shorts";
@@ -156,7 +157,9 @@ export default async function HomePage() {
       <div data-home-section="cifras">
         <JaulaBand className="hdb" labelledBy="db-t">
           <h2 className="titular" id="db-t" data-cifras="">
-            <b>{formatCount(stats.fightStats)}</b> registros de estadísticas detrás de cada predicción
+            <b>{formatCount(stats.fightStats)}</b> registros de estadísticas detrás de cada{" "}
+            {/* «Titulares» option 2 (owner, 2-dic-2026): the key word in red too. */}
+            {markKeyword("predicción", { re: /predicción/ })}
           </h2>
           <div className="score">
             {statItems.map((stat) => (

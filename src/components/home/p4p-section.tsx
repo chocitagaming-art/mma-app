@@ -26,7 +26,8 @@ export function P4PSection({ men, women }: { men: FeaturedFighters; women: Featu
       const segs = p4pHeadline(panel.fighters, { female: panel.female, source: panel.source });
       return {
         ...panel,
-        headline: segs ? <HeadlineSegs segs={segs} /> : null,
+        // «Titulares» option 2: «cinturón» in gold, the colour of belts.
+        headline: segs ? <HeadlineSegs segs={segs} keyword={{ re: /cinturón/, tone: "belt" }} /> : null,
         content: <P4PList fighters={panel.fighters} female={panel.female} />,
       };
     });
