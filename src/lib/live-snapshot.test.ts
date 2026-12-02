@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { computeBoutStates, liveSignals } from "@/lib/live-event";
+import { favoriteTally } from "@/lib/event-card";
+import { computeBoutStates, isMainEventFinished, liveSignals } from "@/lib/live-event";
+import type { LiveSnapshot } from "@/lib/live-snapshot";
+import { RESULT_MAX_MS } from "@/lib/live-view-types";
 import type { LiveEventCandidate } from "@/lib/queries/live";
 import type { EventDetail } from "@/lib/types";
 
@@ -11,15 +14,22 @@ import type { EventDetail } from "@/lib/types";
 const calls: string[] = [];
 const state: {
   cookie: string | undefined;
+  rounds: string | undefined;
+  odds: string | undefined;
   candidate: LiveEventCandidate | null;
   weighInsFail: boolean;
   sqlFail: RegExp | null;
-} = { cookie: undefined, candidate: null, weighInsFail: false, sqlFail: null };
+} = { cookie: undefined, rounds: undefined, odds: undefined, candidate: null, weighInsFail: false, sqlFail: null };
 
 vi.mock("next/headers", () => ({
   cookies: async () => {
     calls.push("cookies");
-    return { get: (name: string) => (name === "en_vivo_fixture" && state.cookie ? { name, value: state.cookie } : undefined) };
+    const jar: Record<string, string | undefined> = {
+      en_vivo_fixture: state.cookie,
+      en_vivo_fixture_asaltos: state.rounds,
+      en_vivo_fixture_cuotas: state.odds,
+    };
+    return { get: (name: string) => (jar[name] ? { name, value: jar[name] } : undefined) };
   },
 }));
 
@@ -62,7 +72,8 @@ vi.mock("@/lib/queries/events", () => ({
   },
 }));
 
-const { loadLiveSnapshot, readEnVivoFixture } = await import("@/lib/live-snapshot");
+const { EN_VIVO_FIXTURE_STATES, loadLiveSnapshot, readEnVivoFixture, readEnVivoFixtureOdds, readEnVivoFixtureRounds } =
+  await import("@/lib/live-snapshot");
 
 const NOW = new Date("2026-12-05T23:30:00Z");
 
@@ -88,6 +99,8 @@ const original = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]
 beforeEach(() => {
   calls.length = 0;
   state.cookie = undefined;
+  state.rounds = undefined;
+  state.odds = undefined;
   state.candidate = null;
   state.weighInsFail = false;
   state.sqlFail = null;
@@ -111,6 +124,9 @@ describe("readEnVivoFixture", () => {
   it("needs EN_VIVO_FIXTURE=1 AND a known cookie", () => {
     expect(readEnVivoFixture({ EN_VIVO_FIXTURE: "1" }, "combate")).toBe("combate");
     expect(readEnVivoFixture({ EN_VIVO_FIXTURE: "1" }, "sellando")).toBe("sellando");
+    expect(readEnVivoFixture({ EN_VIVO_FIXTURE: "1" }, "resultado")).toBe("resultado");
+    expect(readEnVivoFixture({ EN_VIVO_FIXTURE: "1" }, "entre")).toBe("entre");
+    expect(readEnVivoFixture({ EN_VIVO_FIXTURE: "1" }, "terminado")).toBe("terminado");
     expect(readEnVivoFixture({}, "combate")).toBeNull();
     expect(readEnVivoFixture({ EN_VIVO_FIXTURE: "combate" }, "combate")).toBeNull();
     expect(readEnVivoFixture({ EN_VIVO_FIXTURE: "1" }, "resultado-falso")).toBeNull();
@@ -119,6 +135,26 @@ describe("readEnVivoFixture", () => {
 
   it("is ignored in production, whatever the cookie says", () => {
     expect(readEnVivoFixture({ EN_VIVO_FIXTURE: "1", VERCEL_ENV: "production" }, "combate")).toBeNull();
+  });
+});
+
+describe("readEnVivoFixtureRounds (the 5-round focus, P0-4)", () => {
+  it("only «5», and only with the canned mode on outside production", () => {
+    expect(readEnVivoFixtureRounds({ EN_VIVO_FIXTURE: "1" }, "5")).toBe(5);
+    expect(readEnVivoFixtureRounds({ EN_VIVO_FIXTURE: "1" }, "3")).toBeNull();
+    expect(readEnVivoFixtureRounds({ EN_VIVO_FIXTURE: "1" }, undefined)).toBeNull();
+    expect(readEnVivoFixtureRounds({}, "5")).toBeNull();
+    expect(readEnVivoFixtureRounds({ EN_VIVO_FIXTURE: "1", VERCEL_ENV: "production" }, "5")).toBeNull();
+  });
+});
+
+describe("readEnVivoFixtureOdds (the night's first result, P0-4)", () => {
+  it("only «foco», and only with the canned mode on outside production", () => {
+    expect(readEnVivoFixtureOdds({ EN_VIVO_FIXTURE: "1" }, "foco")).toBe("foco");
+    expect(readEnVivoFixtureOdds({ EN_VIVO_FIXTURE: "1" }, "todas")).toBeNull();
+    expect(readEnVivoFixtureOdds({ EN_VIVO_FIXTURE: "1" }, undefined)).toBeNull();
+    expect(readEnVivoFixtureOdds({}, "foco")).toBeNull();
+    expect(readEnVivoFixtureOdds({ EN_VIVO_FIXTURE: "1", VERCEL_ENV: "production" }, "foco")).toBeNull();
   });
 });
 
@@ -209,9 +245,59 @@ describe("loadLiveSnapshot · strict (the refresh action's check)", () => {
   });
 });
 
+// Canned mode (T6b, B2 + amendment 1): the seven states come from ONE source,
+// replayVelada over the frozen 1100 (UFC Fight Night: Prochazka vs. Stirling),
+// moved so that the chosen instant is `now`. combate → sellando → resultado →
+// entre follow the SAME focus fight, 18724 (Topuria vs Luna, the last prelim,
+// won by Luna, the blue underdog, S-DEC), with the same event and video.
+const FOCUS = 18724;
+const NEXT = 18721; // first fight of the main card
+const MAIN = 18718; // Prochazka vs Stirling
+const FIRST_PRELIM = 21570;
+
+function statesOf(snapshot: LiveSnapshot, now: Date = NOW) {
+  const signals = liveSignals(snapshot.liveStats.values(), snapshot.sampleSeries, now);
+  const states = computeBoutStates(
+    snapshot.event!.bouts,
+    snapshot.phase,
+    snapshot.candidate!,
+    now,
+    signals.closedIds,
+    signals.inProgressIds,
+    signals.endedAt,
+  );
+  return { signals, states };
+}
+
+function boutOf(snapshot: LiveSnapshot, fightId: number) {
+  const bout = snapshot.event!.bouts.find((one) => one.fightId === fightId);
+  if (!bout) {
+    throw new Error(`no bout ${fightId}`);
+  }
+  return bout;
+}
+
+function lastSampleAt(snapshot: LiveSnapshot, fightId: number): number {
+  const series = snapshot.sampleSeries.get(fightId) ?? [];
+  const last = series[series.length - 1];
+  return Date.parse(last.sampledAt.replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00"));
+}
+
+// The page's load with a given cookie (the canned mode must be on).
+async function canned(cookie: string, now: Date = NOW): Promise<LiveSnapshot> {
+  state.cookie = cookie;
+  return loadLiveSnapshot(now);
+}
+
 describe("loadLiveSnapshot · canned mode", () => {
   beforeEach(() => {
     process.env.EN_VIVO_FIXTURE = "1";
+  });
+
+  it("the seven states of the page, no more", () => {
+    expect([...EN_VIVO_FIXTURE_STATES].sort()).toEqual(
+      ["combate", "entre", "previa", "resultado", "sellando", "sin", "terminado"],
+    );
   });
 
   it("combate: the canned event, without touching the base or the queries", async () => {
@@ -220,25 +306,77 @@ describe("loadLiveSnapshot · canned mode", () => {
     expect(snapshot.fixture).toBe("combate");
     expect(calls).toEqual(["cookies"]);
     expect(snapshot.phase).toBe("live");
-    const event = snapshot.event!;
-    const signals = liveSignals(snapshot.liveStats.values(), snapshot.sampleSeries, NOW);
-    const states = computeBoutStates(
-      event.bouts, snapshot.phase, snapshot.candidate!, NOW, undefined, signals.inProgressIds, signals.endedAt,
-    );
-    expect([...states.entries()].filter(([, s]) => s === "live").map(([id]) => id)).toEqual([14232]);
-    expect(states.get(12872)).toBe("finished");
-    expect(snapshot.sampleSeries.get(14232)?.length).toBe(21);
+    const { signals, states } = statesOf(snapshot);
+    expect([...states.entries()].filter(([, s]) => s === "live").map(([id]) => id)).toEqual([FOCUS]);
+    // Confirmed by ESPN ('in', round ≥ 1), not deduced from the running order.
+    expect([...signals.inProgressIds]).toEqual([FOCUS]);
+    expect(states.get(FIRST_PRELIM)).toBe("finished");
+    expect(states.get(NEXT)).toBe("pending");
+    // Round 2, 1:59 left: the 16th sample of 18724, taken 10 s before now.
+    expect(snapshot.sampleSeries.get(FOCUS)?.length).toBe(16);
+    const row = snapshot.liveStats.get(FOCUS)!;
+    expect(row.state).toBe("in");
+    expect(row.period).toBe(2);
+    expect(row.displayClock).toBe("1:59");
+    expect(NOW.getTime() - lastSampleAt(snapshot, FOCUS)).toBe(10_000);
+    expect(boutOf(snapshot, FOCUS).winnerId).toBeNull();
   });
 
-  it("sellando: ESPN 'post' a minute ago and no winner → sealing", async () => {
+  it("sellando: ESPN 'post' 30 s ago and no winner → sealing, and nothing CONFIRMED on", async () => {
     state.cookie = "sellando";
     const snapshot = await loadLiveSnapshot(NOW);
-    const signals = liveSignals(snapshot.liveStats.values(), snapshot.sampleSeries, NOW);
-    const states = computeBoutStates(
-      snapshot.event!.bouts, snapshot.phase, snapshot.candidate!, NOW, undefined, signals.inProgressIds, signals.endedAt,
-    );
-    expect(states.get(14232)).toBe("sealing");
-    expect([...states.values()]).not.toContain("live");
+    const { signals, states } = statesOf(snapshot);
+    expect(states.get(FOCUS)).toBe("sealing");
+    expect(boutOf(snapshot, FOCUS).winnerId).toBeNull();
+    expect(NOW.getTime() - signals.endedAt.get(FOCUS)!.getTime()).toBe(30_000);
+    // The main card has started, so computeBoutStates DEDUCES the next fight
+    // «live» from the running order (critique P0-2). ESPN has not said so:
+    // no `in` for it, and the page (buildLiveView) keeps «sellando».
+    expect(signals.inProgressIds.size).toBe(0);
+    expect(snapshot.sampleSeries.has(NEXT)).toBe(false);
+    expect([...states.entries()].filter(([, s]) => s === "live").map(([id]) => id)).toEqual([NEXT]);
+  });
+
+  it("resultado: the focus with its winner, ended 3 min ago, and the next not on yet", async () => {
+    state.cookie = "resultado";
+    const snapshot = await loadLiveSnapshot(NOW);
+    const { signals, states } = statesOf(snapshot);
+    const focus = boutOf(snapshot, FOCUS);
+    expect(focus.winnerId).toBe(6693);
+    expect(focus.winnerId).toBe(focus.blue.id);
+    expect(focus.method).toBe("S-DEC");
+    expect(states.get(FOCUS)).toBe("finished");
+    expect(NOW.getTime() - signals.endedAt.get(FOCUS)!.getTime()).toBe(3 * 60_000);
+    expect(signals.inProgressIds.size).toBe(0);
+    expect(snapshot.sampleSeries.has(NEXT)).toBe(false);
+  });
+
+  it("entre: nothing on, the focus ended over RESULT_MAX_MS ago and the next without an `in`", async () => {
+    state.cookie = "entre";
+    const snapshot = await loadLiveSnapshot(NOW);
+    expect(snapshot.phase).toBe("live");
+    const { signals, states } = statesOf(snapshot);
+    expect(signals.inProgressIds.size).toBe(0);
+    expect([...states.values()]).not.toContain("sealing");
+    expect(states.get(FOCUS)).toBe("finished");
+    expect(NOW.getTime() - signals.endedAt.get(FOCUS)!.getTime()).toBeGreaterThan(RESULT_MAX_MS);
+    // ESPN has nothing of the next fight yet: no sample, no live row.
+    expect(snapshot.sampleSeries.has(NEXT)).toBe(false);
+    expect(snapshot.liveStats.has(NEXT)).toBe(false);
+    expect(boutOf(snapshot, NEXT).winnerId).toBeNull();
+  });
+
+  it("terminado: the main event with its winner, every fight decided", async () => {
+    state.cookie = "terminado";
+    const snapshot = await loadLiveSnapshot(NOW);
+    const { signals } = statesOf(snapshot);
+    const main = boutOf(snapshot, MAIN);
+    expect(main.winnerId).toBe(6667);
+    expect(main.method).toBe("KO/TKO - Punch");
+    expect(snapshot.candidate!.mainEventFinished).toBe(true);
+    expect(isMainEventFinished(snapshot.event!.bouts, signals.closedIds)).toBe(true);
+    expect(snapshot.event!.bouts.every((one) => one.winnerId != null || one.method != null)).toBe(true);
+    expect(signals.inProgressIds.size).toBe(0);
   });
 
   it("previa: the pre phase, no results", async () => {
@@ -246,6 +384,9 @@ describe("loadLiveSnapshot · canned mode", () => {
     const snapshot = await loadLiveSnapshot(NOW);
     expect(snapshot.phase).toBe("pre");
     expect(snapshot.event!.bouts.every((one) => one.winnerId == null && one.method == null)).toBe(true);
+    expect(snapshot.liveStats.size).toBe(0);
+    expect(snapshot.sampleSeries.size).toBe(0);
+    expect(snapshot.weighIns.length).toBeGreaterThan(0);
   });
 
   it("sin: no event at all", async () => {
@@ -262,4 +403,120 @@ describe("loadLiveSnapshot · canned mode", () => {
     expect(snapshot.event!.liveVideoId).toMatch(/^[\w-]{11}$/);
     expect(snapshot.event!.liveVideoTitle).toBeTruthy();
   });
+
+  it("combate, sellando y resultado comparten evento, foco y vídeo (amendment 1)", async () => {
+    const snaps = {
+      combate: await canned("combate"),
+      sellando: await canned("sellando"),
+      resultado: await canned("resultado"),
+      entre: await canned("entre"),
+      previa: await canned("previa"),
+      terminado: await canned("terminado"),
+    };
+    // The focus of each state, read from the data the way the page reads it.
+    const focusOf = {
+      combate: [...statesOf(snaps.combate).signals.inProgressIds],
+      sellando: [...statesOf(snaps.sellando).states.entries()]
+        .filter(([, s]) => s === "sealing")
+        .map(([id]) => id),
+      resultado: [...statesOf(snaps.resultado).signals.endedAt.entries()]
+        .sort((a, b) => b[1].getTime() - a[1].getTime())
+        .slice(0, 1)
+        .map(([id]) => id),
+      entre: [...statesOf(snaps.entre).signals.endedAt.entries()]
+        .sort((a, b) => b[1].getTime() - a[1].getTime())
+        .slice(0, 1)
+        .map(([id]) => id),
+    };
+    expect(focusOf).toEqual({ combate: [FOCUS], sellando: [FOCUS], resultado: [FOCUS], entre: [FOCUS] });
+    const ids = new Set(Object.values(snaps).map((one) => one.event!.id));
+    const videos = new Set(Object.values(snaps).map((one) => one.event!.liveVideoId));
+    const names = new Set(Object.values(snaps).map((one) => one.event!.name));
+    expect(ids.size).toBe(1);
+    expect(videos.size).toBe(1);
+    expect(names.size).toBe(1);
+    // Same card, same order, in every state (the turnero's rectangle).
+    const cards = new Set(
+      Object.values(snaps).map((one) => one.event!.bouts.map((bout) => bout.fightId).join(",")),
+    );
+    expect(cards.size).toBe(1);
+  });
+
+  // P0-4 with five rounds (a co-main title fight): the e2e turnero needs a
+  // 5-round focus that goes combate → sellando → resultado with the player on,
+  // and the 1100's main event cannot (its result ends the night: «terminado»,
+  // player off). So the cookie en_vivo_fixture_asaltos=5 schedules the SAME
+  // focus, 18724, at five rounds; nothing else of the night changes.
+  it("en_vivo_fixture_asaltos=5: the focus is scheduled at 5 rounds in combate, sellando and resultado; the rest as is", async () => {
+    for (const one of ["combate", "sellando", "resultado"]) {
+      state.rounds = undefined;
+      const three = await canned(one);
+      state.rounds = "5";
+      const five = await canned(one);
+      expect({ state: one, rounds: boutOf(three, FOCUS).scheduledRounds }).toEqual({ state: one, rounds: 3 });
+      expect({ state: one, rounds: boutOf(five, FOCUS).scheduledRounds }).toEqual({ state: one, rounds: 5 });
+      // Same night otherwise: the other bouts, the samples and the states.
+      const others = (snap: LiveSnapshot) => snap.event!.bouts.filter((bout) => bout.fightId !== FOCUS);
+      expect(others(five)).toEqual(others(three));
+      expect(five.sampleSeries).toEqual(three.sampleSeries);
+      expect([...statesOf(five).states.entries()]).toEqual([...statesOf(three).states.entries()]);
+      expect({ ...boutOf(five, FOCUS), scheduledRounds: 3 }).toEqual(boutOf(three, FOCUS));
+    }
+  });
+
+  // P0-4, third pass (2-dic, review): «✓ Favorito X de N» appears on the side
+  // of .ev with the night's FIRST result that has odds, and before the fix it
+  // widened .ev__side so .ev grew and the player under it dropped (901-1180 px).
+  // The canned focus is the last prelim, so the tally already existed in
+  // combate. en_vivo_fixture_cuotas=foco leaves odds on the focus only: no
+  // tally in combate and sellando, «0 de 1» in resultado (Luna, the underdog).
+  it("en_vivo_fixture_cuotas=foco: odds on the focus only, so the tally first appears in resultado", async () => {
+    state.odds = "foco";
+    for (const one of ["combate", "sellando"]) {
+      const snapshot = await canned(one);
+      expect({ state: one, tally: favoriteTally(snapshot.event!.bouts) }).toEqual({ state: one, tally: null });
+    }
+    const result = await canned("resultado");
+    expect(favoriteTally(result.event!.bouts)).toMatchObject({ ok: 0, n: 1 });
+    const focus = boutOf(result, FOCUS);
+    expect([focus.oddsRed, focus.oddsBlue]).toEqual([1.348, 3.31]);
+    const others = result.event!.bouts.filter((bout) => bout.fightId !== FOCUS);
+    expect(others.every((bout) => bout.oddsRed == null && bout.oddsBlue == null)).toBe(true);
+    // Without the cookie the night keeps its odds (and its tally in combate).
+    state.odds = undefined;
+    expect(favoriteTally((await canned("combate")).event!.bouts)).not.toBeNull();
+  });
+
+  it("en_vivo_fixture_asaltos alone (no state cookie) does nothing: the real path", async () => {
+    state.rounds = "5";
+    state.candidate = null;
+    const snapshot = await loadLiveSnapshot(NOW);
+    expect(snapshot.fixture).toBeNull();
+  });
+
+  it("relative to `now`: the same state any day gives the same picture", async () => {
+    const later = new Date(NOW.getTime() + 3 * 86_400_000 + 1_234);
+    const a = await canned("combate", NOW);
+    const b = await canned("combate", later);
+    expect(b.now).toBe(later);
+    expect(b.sampleSeries.get(FOCUS)?.length).toBe(a.sampleSeries.get(FOCUS)?.length);
+    expect(later.getTime() - lastSampleAt(b, FOCUS)).toBe(10_000);
+    expect([...statesOf(b, later).states.entries()]).toEqual([...statesOf(a).states.entries()]);
+  });
+
+  // The shift moves eventDate by whole UTC days (the days startTime moved), so
+  // the canned night stays coherent whatever hour the test runs.
+  for (const at of ["2026-12-05T12:00:00Z", "2026-12-05T23:30:00Z", "2026-12-05T00:10:00Z"]) {
+    it(`eventDate is startTime's day in every state, now = ${at}`, async () => {
+      const now = new Date(at);
+      for (const one of ["previa", "combate", "sellando", "resultado", "entre", "terminado"]) {
+        const snapshot = await canned(one, now);
+        const event = snapshot.event!;
+        expect({ state: one, day: event.eventDate }).toEqual({ state: one, day: event.startTime!.slice(0, 10) });
+      }
+      const { enVivoFixtureExtras } = await import("@/lib/__fixtures__/en-vivo-estados");
+      const hero = enVivoFixtureExtras("sin", false, now).nextHero!;
+      expect(hero.eventDate).toBe(hero.startTime!.slice(0, 10));
+    });
+  }
 });

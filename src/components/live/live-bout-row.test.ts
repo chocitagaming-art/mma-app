@@ -1,0 +1,369 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import { LIVE_ROW_LAYOUT, LiveBoutRow } from "@/components/live/live-bout-row";
+import { cardPick } from "@/lib/event-card";
+import { boutOutcome } from "@/lib/fight-result";
+import type { LiveRow } from "@/lib/live-view-types";
+import type { EventBout, EventBoutFighter } from "@/lib/types";
+
+// THE ROW OF /en-vivo (tanda 6b, piece B7; final/v2/directo.html, the card's
+// `.fr--*` rows). A row of its own (D2): the state column (150 px), the corner
+// marks ●/◆ while it is not over and V/D once it is, a face in EVERY row (40 px,
+// 36 at ≤ 480: D6; no photo → silhouette), the loser in grey (static), «EMPATE»
+// / «SIN RESULTADO» with no V/D, the bookmakers' favourite (cardPick, never the
+// model; an even line names nobody), the whole row a link to the fight and no
+// fold (D3). data-testid="bout-row" stays (amendment 9: the e2e wait for it).
+
+function fighter(id: number, name: string, extra: Partial<EventBoutFighter> = {}): EventBoutFighter {
+  return {
+    id,
+    name,
+    nickname: null,
+    headshotUrl: `https://img.example/${id}.png`,
+    nationality: null,
+    wins: 10,
+    losses: 2,
+    draws: 0,
+    rank: null,
+    heightCm: null,
+    reachCm: null,
+    stance: null,
+    birthDate: null,
+    ...extra,
+  };
+}
+
+function bout(extra: Partial<EventBout> = {}): EventBout {
+  return {
+    fightId: 7101,
+    weightClass: "Bantamweight",
+    method: null,
+    endRound: null,
+    endTime: null,
+    scheduledRounds: 3,
+    winnerId: null,
+    boutOrder: 7,
+    cardSegment: "prelims",
+    status: null,
+    isTitleFight: false,
+    oddsRed: 1.4,
+    oddsBlue: 3.2,
+    red: fighter(1, "Aleksandre Topuria"),
+    blue: fighter(2, "Santiago Luna"),
+    ...extra,
+  };
+}
+
+function row(b: EventBout, extra: Partial<LiveRow> = {}): LiveRow {
+  return {
+    bout: b,
+    state: "pending",
+    confirmed: false,
+    outcome: boutOutcome({ winnerId: b.winnerId, method: b.method, redId: b.red.id, blueId: b.blue.id }),
+    pick: cardPick(b),
+    position: 7,
+    total: 12,
+    clock: null,
+    endedAt: null,
+    ...extra,
+  };
+}
+
+function html(r: LiveRow, props: { round?: number | null } = {}): string {
+  return renderToStaticMarkup(createElement(LiveBoutRow, { row: r, ...props }));
+}
+
+/** The row element: the one that carries data-testid="bout-row". */
+function rowTag(markup: string): string {
+  const m = /<a\b[^>]*data-testid="bout-row"[^>]*>/.exec(markup);
+  expect(m, "no <a data-testid=\"bout-row\">").not.toBeNull();
+  return m![0];
+}
+
+function classesOf(tag: string): string[] {
+  return (/class="([^"]*)"/.exec(tag)?.[1] ?? "").split(/\s+/).filter(Boolean);
+}
+
+/** The text of the state column (.fr__st), tags stripped. */
+function stateText(markup: string): string {
+  const m = /<span class="fr__div fr__st">([\s\S]*?)<\/span><span class="fr__f/.exec(markup);
+  expect(m, "no .fr__st column").not.toBeNull();
+  return m![1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/** The markup of one corner (.fr__f--r / --b), up to the next corner or the info. */
+function corner(markup: string, side: "r" | "b"): string {
+  const start = markup.indexOf(`fr__f fr__f--${side}`);
+  expect(start, `no ${side} corner`).toBeGreaterThan(-1);
+  const open = markup.lastIndexOf("<span", start);
+  const end = side === "r" ? markup.indexOf('<span class="fr__vs"', start) : markup.indexOf('<span class="fr__info"', start);
+  return markup.slice(open, end);
+}
+
+function info(markup: string): string {
+  const start = markup.indexOf('<span class="fr__info"');
+  expect(start).toBeGreaterThan(-1);
+  return markup.slice(start);
+}
+
+const decided = bout({ winnerId: 2, method: "Decision - Unanimous", endRound: 3, endTime: "5:00" });
+
+describe("LiveBoutRow: the five states, with their text and their .fr--*", () => {
+  it("finished → fr--fin, «Finalizada» + «Provisional»", () => {
+    const m = html(row(decided, { state: "finished", endedAt: new Date() }));
+    expect(classesOf(rowTag(m))).toEqual(expect.arrayContaining(["fr", "fr--fin"]));
+    expect(stateText(m)).toBe("Finalizada Provisional");
+  });
+
+  it("live and confirmed → fr--live, «● En curso» + «Asalto 3 · 2:41»", () => {
+    const m = html(row(bout(), { state: "live", confirmed: true, clock: "2:41" }), { round: 3 });
+    expect(classesOf(rowTag(m))).toEqual(expect.arrayContaining(["fr", "fr--live"]));
+    expect(stateText(m)).toBe("En curso Asalto 3 · 2:41");
+    // The red tally plate with its dot (the dot is decoration).
+    expect(m).toMatch(/<span class="plate plate--tally"><span class="dot" aria-hidden="true"><\/span>En curso<\/span>/);
+  });
+
+  it("live without the round → the clock alone; without the clock → «Combate N de M»", () => {
+    expect(stateText(html(row(bout(), { state: "live", confirmed: true, clock: "2:41" })))).toBe("En curso 2:41");
+    expect(stateText(html(row(bout(), { state: "live", confirmed: true })))).toBe("En curso Combate 7 de 12");
+  });
+
+  it("amendment 2: a live row ESPN has not confirmed reads «A continuación», never «En curso»", () => {
+    const m = html(row(bout(), { state: "live", confirmed: false, clock: "2:41" }), { round: 3 });
+    expect(classesOf(rowTag(m))).toContain("fr--next");
+    expect(classesOf(rowTag(m))).not.toContain("fr--live");
+    expect(stateText(m)).toBe("A continuación Combate 7 de 12");
+  });
+
+  it("sealing → fr--seal, the outline plate «Sellando» + «Final · sin ganador aún»", () => {
+    const m = html(row(bout(), { state: "sealing", endedAt: new Date() }));
+    expect(classesOf(rowTag(m))).toEqual(expect.arrayContaining(["fr", "fr--seal"]));
+    expect(stateText(m)).toBe("Sellando Final · sin ganador aún");
+    expect(m).toContain('<span class="plate plate--line">Sellando</span>');
+  });
+
+  it("next → fr--next, «A continuación» + «Combate 7 de 12»", () => {
+    const m = html(row(bout(), { state: "next" }));
+    expect(classesOf(rowTag(m))).toEqual(expect.arrayContaining(["fr", "fr--next"]));
+    expect(stateText(m)).toBe("A continuación Combate 7 de 12");
+  });
+
+  it("pending → fr--pend, the dim plate «Por empezar» + «Combate 7 de 12»", () => {
+    const m = html(row(bout(), { state: "pending" }));
+    expect(classesOf(rowTag(m))).toEqual(expect.arrayContaining(["fr", "fr--pend"]));
+    expect(stateText(m)).toBe("Por empezar Combate 7 de 12");
+    expect(m).toContain('<span class="plate plate--dim">Por empezar</span>');
+  });
+
+  it("each row carries exactly one state class", () => {
+    for (const state of ["finished", "live", "sealing", "next", "pending"] as const) {
+      const r = row(state === "finished" ? decided : bout(), { state, confirmed: true });
+      const states = classesOf(rowTag(html(r))).filter((c) => c.startsWith("fr--"));
+      expect(states, state).toHaveLength(1);
+    }
+  });
+});
+
+describe("LiveBoutRow: finished, the winner and the loser", () => {
+  const m = html(row(decided, { state: "finished" }));
+
+  it("V for the winner and D for the loser, as words for a screen reader (Gana / Pierde)", () => {
+    expect(corner(m, "b")).toMatch(/class="res res--v"[^>]*aria-label="Gana"[^>]*>V</);
+    expect(corner(m, "r")).toMatch(/class="res res--d"[^>]*aria-label="Pierde"[^>]*>D</);
+    expect(m).not.toContain("mk mk--");
+  });
+
+  it("the loser's corner is .lose (the grey face, static) and the winner's .win (the ink rule)", () => {
+    expect(corner(m, "r")).toMatch(/^<span class="fr__f fr__f--r lose"/);
+    expect(corner(m, "b")).toMatch(/^<span class="fr__f fr__f--b win"/);
+  });
+
+  it("the info: method, division, «R3 · 5:00»", () => {
+    const i = info(m);
+    expect(i).toContain('<span class="fr__m">Decisión unánime<small>Gallo</small></span>');
+    expect(i).toContain('<span class="fr__t">R3 · 5:00</span>');
+  });
+
+  it("the favourite lost: «Sorpresa», with the bookmakers in the title and no model", () => {
+    const i = info(m);
+    expect(i).toMatch(/class="hit hit--ko"[^>]*title="Favorito de las casas: Aleksandre Topuria · cuota 1,40"/);
+    expect(i).toContain("Sorpresa");
+    expect(i).toMatch(/<small>Topuria \d+ %<\/small>/);
+    expect(m).not.toMatch(/modelo|acierta|predicci/i);
+  });
+
+  it("the favourite won: «Favorito»", () => {
+    const won = bout({ winnerId: 1, method: "KO/TKO", endRound: 1, endTime: "2:10" });
+    const i = info(html(row(won, { state: "finished" })));
+    expect(i).toMatch(/class="hit hit--ok"/);
+    expect(i).toContain("Favorito");
+    expect(i).not.toContain("Sorpresa");
+  });
+});
+
+describe("LiveBoutRow: a draw and a no contest", () => {
+  for (const [method, label, letter] of [
+    ["Draw", "EMPATE", "E"],
+    ["Overturned", "SIN RESULTADO", "NC"],
+  ] as const) {
+    it(`${method} → «${label}», neither corner wins or loses`, () => {
+      const b = bout({ method, endRound: 3, endTime: "5:00" });
+      const m = html(row(b, { state: "finished" }));
+      expect(info(m)).toContain(`<span class="fr__m">${label}<small>Gallo</small></span>`);
+      expect(m).not.toMatch(/res--v|res--d/);
+      expect(m).not.toMatch(/fr__f--[rb] (win|lose)/);
+      expect(corner(m, "r")).toMatch(new RegExp(`class="res res--n"[^>]*>${letter}<`));
+      expect(stateText(m)).toBe("Finalizada Provisional");
+    });
+  }
+});
+
+describe("LiveBoutRow: D8, sealed too long and still no winner", () => {
+  const m = html(row(bout(), { state: "finished", endedAt: new Date() }));
+
+  it("«Finalizada» on the dim (grey) plate + «Sin ganador aún»", () => {
+    expect(classesOf(rowTag(m))).toContain("fr--fin");
+    expect(stateText(m)).toBe("Finalizada Sin ganador aún");
+    expect(m).toContain('<span class="plate plate--dim">Finalizada</span>');
+    expect(rowTag(m)).toContain('data-outcome="pending"');
+  });
+
+  it("nobody in grey and no V/D: the corner marks stay", () => {
+    expect(m).not.toMatch(/res--v|res--d|fr__f--[rb] (win|lose)/);
+    expect(corner(m, "r")).toMatch(/class="mk mk--r"[^>]*aria-label="Esquina roja"/);
+    expect(corner(m, "b")).toMatch(/class="mk mk--b"[^>]*aria-label="Esquina azul"/);
+  });
+});
+
+describe("LiveBoutRow: not over yet", () => {
+  const m = html(row(bout(), { state: "next" }));
+
+  it("● / ◆ corner marks with their names, no V/D", () => {
+    expect(corner(m, "r")).toMatch(/class="mk mk--r" role="img" aria-label="Esquina roja"/);
+    expect(corner(m, "b")).toMatch(/class="mk mk--b" role="img" aria-label="Esquina azul"/);
+    expect(m).not.toMatch(/class="res /);
+  });
+
+  it("the info: division + «Preliminar» (or «Estelar»), and a hidden dash for the time", () => {
+    expect(info(m)).toContain('<span class="fr__m">Gallo<small>Preliminar</small></span>');
+    expect(info(m)).toContain('<span class="fr__t fr__t--0" aria-hidden="true">—</span>');
+    expect(info(html(row(bout({ cardSegment: "main" }), { state: "next" })))).toContain("<small>Estelar</small>");
+  });
+
+  it("«Favorito: TOPURIA NN %», titled «Favorito de las casas»", () => {
+    const i = info(m);
+    expect(i).toMatch(/<span class="fr__p" title="Favorito de las casas: Aleksandre Topuria · cuota 1,40">Favorito: <b>Topuria \d+ %<\/b><\/span>/);
+  });
+
+  it("50/50: no name and no «50/50», only «Sin favorito»", () => {
+    const even = bout({ oddsRed: 1.91, oddsBlue: 1.92 });
+    for (const state of ["next", "finished"] as const) {
+      const b = state === "finished" ? { ...even, winnerId: 2, method: "KO/TKO", endRound: 1, endTime: "1:00" } : even;
+      const i = info(html(row(b, { state })));
+      expect(i).toContain("Sin favorito");
+      expect(i).toMatch(/title="Favorito de las casas: ninguno, cuotas igualadas"/);
+      expect(i).not.toMatch(/Topuria|Luna|50\s*\/\s*50|50 %|Sorpresa/);
+    }
+  });
+
+  it("no odds → «Sin cuotas»", () => {
+    const i = info(html(row(bout({ oddsRed: null, oddsBlue: null }), { state: "next" })));
+    expect(i).toContain('<span class="fr__p">Sin cuotas</span>');
+  });
+});
+
+describe("LiveBoutRow: faces, the link and the hook for the e2e", () => {
+  it("a face in every state, also a pending row: the photo, or the silhouette with no photo", () => {
+    for (const state of ["finished", "live", "sealing", "next", "pending"] as const) {
+      const m = html(row(state === "finished" ? decided : bout(), { state, confirmed: true }));
+      expect(m.match(/<span class="fr__av"/g), state).toHaveLength(2);
+      expect(corner(m, "r"), state).toMatch(/<img\b/);
+    }
+    const noPhoto = bout({ red: fighter(1, "Aleksandre Topuria", { headshotUrl: null }) });
+    expect(corner(html(row(noPhoto, { state: "pending" })), "r")).toMatch(/<img\b[^>]*silhouette|<img\b[^>]*silueta/i);
+  });
+
+  it("the whole row is ONE link to /fights/{id}, with data-testid=\"bout-row\" and no fold (D3)", () => {
+    const m = html(row(bout(), { state: "pending" }));
+    expect(rowTag(m)).toContain('href="/fights/7101"');
+    expect(m.match(/<a\b/g)).toHaveLength(1);
+    expect(m).not.toMatch(/<button\b|aria-expanded/);
+    expect(m).toMatch(/^<li data-fight="7101">/);
+  });
+
+  it("the face fills its 40/36 px box: none of FighterHeadshot's framed-thumbnail utilities survive", () => {
+    // 🪤 directo-fila.css lives in @layer components and Tailwind's utilities
+    // (size-12, rounded-md, border, bg-muted, object-top) win over it whatever
+    // the specificity, so the row must override them through className (twMerge).
+    for (const r of [row(decided, { state: "finished" }), row(bout({ red: fighter(1, "Aleksandre Topuria", { headshotUrl: null }) }))]) {
+      const m = html(r);
+      const faces = [...m.matchAll(/<span class="fr__av"[^>]*><div class="([^"]*)"[^>]*><img\b[^>]*class="([^"]*)"/g)];
+      expect(faces, "no .fr__av > div > img").toHaveLength(2);
+      for (const [, box, img] of faces) {
+        const cls = box.split(/\s+/);
+        expect(cls).toEqual(expect.arrayContaining(["size-full", "rounded-none", "border-0", "bg-transparent"]));
+        for (const bad of ["size-12", "rounded-md", "border", "border-border", "bg-muted"]) expect(cls, bad).not.toContain(bad);
+        expect(img.split(/\s+/)).toContain("object-[50%_12%]");
+        expect(img.split(/\s+/)).not.toContain("object-top");
+      }
+    }
+  });
+
+  it("the face is decoration (aria-hidden, as the mock-up's face()): the link reads each name once", () => {
+    const m = html(row(decided, { state: "finished" }));
+    expect(m.match(/<span class="fr__av" aria-hidden="true">/g)).toHaveLength(2);
+    // What a screen reader gets from the link: no «Foto de …» / «Silueta de …».
+    const visible = m.replace(/<span class="fr__av" aria-hidden="true">[\s\S]*?<\/span>/g, "");
+    expect(visible).not.toMatch(/Foto de|Silueta de/);
+  });
+
+  it("names and records in each corner", () => {
+    const m = html(row(bout(), { state: "pending" }));
+    expect(corner(m, "r")).toContain('<span class="fr__n">Aleksandre Topuria<small>10-2-0</small></span>');
+    expect(corner(m, "b")).toContain('<span class="fr__n">Santiago Luna<small>10-2-0</small></span>');
+  });
+
+  it("LIVE_ROW_LAYOUT names the boxes the row draws (the skeleton copies them)", () => {
+    const m = html(row(decided, { state: "finished" }));
+    expect(LIVE_ROW_LAYOUT.board).toBe("board board--dir");
+    for (const cls of [
+      LIVE_ROW_LAYOUT.state,
+      LIVE_ROW_LAYOUT.corner.r,
+      LIVE_ROW_LAYOUT.corner.b,
+      LIVE_ROW_LAYOUT.face,
+      LIVE_ROW_LAYOUT.name,
+      LIVE_ROW_LAYOUT.vs,
+      LIVE_ROW_LAYOUT.info,
+      LIVE_ROW_LAYOUT.method,
+      LIVE_ROW_LAYOUT.time,
+      LIVE_ROW_LAYOUT.pick,
+    ]) {
+      expect(m, cls).toContain(`class="${cls}`);
+    }
+  });
+});
+
+describe("directo-fila.css: the geometry of the row (D6, final/v2)", () => {
+  const css = readFileSync(fileURLToPath(new URL("../../app/en-vivo/directo-fila.css", import.meta.url)), "utf8").replace(
+    /\/\*[\s\S]*?\*\//g,
+    "",
+  );
+
+  it("seven columns on a wide screen, with the 150 px state column first", () => {
+    expect(css).toMatch(/\.dir \.board--dir \.fr\s*\{[^}]*grid-template-columns:\s*150px minmax\(0, ?1fr\) 30px minmax\(0, ?1fr\) 140px 84px 170px/);
+  });
+
+  it("faces of 40 px, 36 px at ≤ 480 px", () => {
+    expect(css).toMatch(/\.dir \.fr__av\s*\{[^}]*width:\s*40px;[^}]*height:\s*40px/);
+    expect(css).toMatch(/@media \(max-width:\s*480px\)\s*\{[\s\S]*?\.dir \.fr__av\s*\{[^}]*width:\s*36px;[^}]*height:\s*36px/);
+  });
+
+  it("the loser's face in grey is static: no transition or animation in the sheet touches it", () => {
+    expect(css).toMatch(/\.dir \.fr--fin \.fr__f\.lose \.fr__av img\s*\{[^}]*filter:\s*grayscale/);
+    expect(css).not.toMatch(/transition[^;]*filter/);
+  });
+});

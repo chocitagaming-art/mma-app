@@ -68,12 +68,16 @@ test("un refresco fallido no recarga la página ni corta el vídeo", async ({ pa
     "el servidor no está en modo de datos fijos (EN_VIVO_FIXTURE=1): esta prueba no mediría nada",
   ).toHaveCount(1, { timeout: 90_000 });
   await esperarHidratacion(page);
-  // AutoRefresh says «Actualizado hace N s» only once mounted: before that,
-  // jumping the clock would jump nothing.
-  await expect(page.getByText(/Actualizado hace \d+ s/)).toBeVisible();
+  // AutoRefresh marks its freshness line data-fresh="run" only once mounted
+  // (tanda 6b, B8 + amendment 11: the server render never says «run», and the
+  // line has no «Actualizado hace N s» any more): before that, jumping the
+  // clock would jump nothing.
+  await expect(page.locator('[data-fresh="run"]')).toHaveCount(1);
 
-  // The broadcast takes its turn once more than half of it is in view.
-  const slot = page.locator("[data-turn]").first();
+  // The broadcast takes its turn once more than half of it is in view. The
+  // event's own slot by its id: another player (the ticker, «lo que cae»)
+  // could mount a [data-turn] before it.
+  const slot = page.locator('[data-turn="evento"]');
   await slot.scrollIntoViewIfNeeded();
   const iframe = slot.locator("iframe");
   await expect(iframe, "el directo no llegó a montarse").toHaveCount(1, { timeout: 20_000 });
@@ -171,9 +175,11 @@ test("una pestaña de un despliegue anterior vuelve una vez al refresco del rout
     "el servidor no está en modo de datos fijos (EN_VIVO_FIXTURE=1): esta prueba no mediría nada",
   ).toHaveCount(1, { timeout: 90_000 });
   await esperarHidratacion(page);
-  // AutoRefresh says «Actualizado hace N s» only once mounted: before that,
-  // jumping the clock would jump nothing.
-  await expect(page.getByText(/Actualizado hace \d+ s/)).toBeVisible();
+  // AutoRefresh marks its freshness line data-fresh="run" only once mounted
+  // (tanda 6b, B8 + amendment 11: the server render never says «run», and the
+  // line has no «Actualizado hace N s» any more): before that, jumping the
+  // clock would jump nothing.
+  await expect(page.locator('[data-fresh="run"]')).toHaveCount(1);
 
   await page.route("**/en-vivo*", async (route) => {
     const request = route.request();

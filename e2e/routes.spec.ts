@@ -51,9 +51,13 @@ for (const route of ROUTES) {
     expect(response, `sin respuesta HTTP en ${route}`).not.toBeNull();
     expect(response!.status(), `HTTP ${response!.status()} en ${route}`).toBeLessThan(400);
 
-    // Asserto DURO 2: sin error boundary de React ("Algo salió mal" del error.tsx).
+    // Asserto DURO 2: sin error boundary de React. La expresión tiene que casar
+    // con el h1 de CADA error.tsx: «La transmisión se cortó» (app/error.tsx),
+    // «Reconectando con el directo» (app/en-vivo/error.tsx, T6b B10; antes la
+    // prueba no veía el límite propio de /en-vivo) y el de Next por defecto.
+    // «Algo salió mal» era el texto del error.tsx viejo y se queda por si vuelve.
     await expect(
-      page.getByText(/Algo salió mal|Application error/i),
+      page.getByText(/Algo salió mal|La transmisión se cortó|Reconectando con el directo|Application error/i),
       `error boundary visible en ${route}`,
     ).toHaveCount(0);
 

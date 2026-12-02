@@ -1,0 +1,172 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { LiveSnapshot } from "@/lib/live-snapshot";
+import type { LivePageState, LiveView } from "@/lib/live-view-types";
+import type { WinnerBody } from "@/lib/queries/event-form";
+import type { LastEventResults, NextEventHero } from "@/lib/types";
+
+// T6b, B2: what /en-vivo shows besides the card (the duel's body photos, the
+// next event and the last one when there is no event). It never throws: an
+// extra that fails is drawn without it, never with error.tsx (it would
+// unmount the video, as the weigh-ins did before s3).
+
+const calls: string[] = [];
+const fail = { body: false, hero: false, last: false };
+const bodies = new Map<number, WinnerBody | null>();
+
+vi.mock("@/lib/queries/event-form", () => ({
+  getFighterBody: async (id: number) => {
+    calls.push(`body:${id}`);
+    if (fail.body) {
+      throw new Error("fighters timeout");
+    }
+    return bodies.has(id) ? bodies.get(id) : BODY;
+  },
+}));
+
+vi.mock("@/lib/queries/events", () => ({
+  getNextEventHero: async () => {
+    calls.push("hero");
+    if (fail.hero) {
+      throw new Error("events timeout");
+    }
+    return HERO;
+  },
+  getLastEventResults: async () => {
+    calls.push("last");
+    if (fail.last) {
+      throw new Error("events timeout");
+    }
+    return LAST;
+  },
+}));
+
+const BODY: WinnerBody = {
+  fullBodyUrl: "https://example.test/full.png",
+  standingBodyUrl: null,
+  standingBodyUrlL: null,
+  standingBodyUrlR: null,
+};
+const HERO = { id: 1106, name: "UFC 333", mainEvent: null } as unknown as NextEventHero;
+const LAST = { id: 1100, name: "UFC Fight Night", bouts: [] } as unknown as LastEventResults;
+
+const { loadLiveExtras } = await import("@/lib/live-extras");
+
+const NOW = new Date("2026-12-05T23:30:00Z");
+
+function view(state: LivePageState, focus: { red: number | null; blue: number | null } | null): LiveView {
+  return {
+    state,
+    focus: focus
+      ? ({ bout: { fightId: 18724, red: { id: focus.red }, blue: { id: focus.blue } } } as unknown as LiveView["focus"])
+      : null,
+    rows: [],
+    resolved: 0,
+    total: 0,
+    tally: null,
+    headline: { lead: "", strong: null, small: null },
+    srMessage: "",
+    refreshSeconds: null,
+  };
+}
+
+function snap(fixture: LiveSnapshot["fixture"] = null): LiveSnapshot {
+  return {
+    fixture,
+    now: NOW,
+    candidate: null,
+    phase: "live",
+    event: null,
+    weighIns: [],
+    liveStats: new Map(),
+    sampleSeries: new Map(),
+  };
+}
+
+beforeEach(() => {
+  calls.length = 0;
+  fail.body = false;
+  fail.hero = false;
+  fail.last = false;
+  bodies.clear();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("loadLiveExtras · real path", () => {
+  it("combate: the two bodies of the focus, and neither the next event nor the last are asked for", async () => {
+    const extras = await loadLiveExtras(view("combate", { red: 6250, blue: 6693 }), snap());
+    expect(calls.sort()).toEqual(["body:6250", "body:6693"]);
+    expect(extras).toEqual({ bodies: { red: BODY, blue: BODY }, nextHero: null, lastEvent: null });
+  });
+
+  it("getFighterBody lanza → bodies: null, without throwing", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fail.body = true;
+    const extras = await loadLiveExtras(view("resultado", { red: 6250, blue: 6693 }), snap());
+    expect(extras.bodies).toBeNull();
+  });
+
+  it("one fighter without photos: that corner is null, the other one stays", async () => {
+    bodies.set(6250, null);
+    const extras = await loadLiveExtras(view("sellando", { red: 6250, blue: 6693 }), snap());
+    expect(extras.bodies).toEqual({ red: null, blue: BODY });
+  });
+
+  it("a corner with no id (TBD) is not asked for", async () => {
+    const extras = await loadLiveExtras(view("previa", { red: null, blue: 6693 }), snap());
+    expect(calls).toEqual(["body:6693"]);
+    expect(extras.bodies).toEqual({ red: null, blue: BODY });
+  });
+
+  it("estado sin: asks for the next event and the last one, and no body (there is no focus)", async () => {
+    const extras = await loadLiveExtras(view("sin", null), snap());
+    expect(calls.sort()).toEqual(["hero", "last"]);
+    expect(extras).toEqual({ bodies: null, nextHero: HERO, lastEvent: LAST });
+  });
+
+  it("estado sin: one of the two failing leaves the other", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fail.hero = true;
+    const extras = await loadLiveExtras(view("sin", null), snap());
+    expect(extras).toEqual({ bodies: null, nextHero: null, lastEvent: LAST });
+    fail.hero = false;
+    fail.last = true;
+    expect((await loadLiveExtras(view("sin", null), snap())).lastEvent).toBeNull();
+  });
+
+  it("everything failing at once still resolves", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fail.body = fail.hero = fail.last = true;
+    await expect(loadLiveExtras(view("sin", null), snap())).resolves.toEqual({
+      bodies: null,
+      nextHero: null,
+      lastEvent: null,
+    });
+  });
+});
+
+describe("loadLiveExtras · canned mode", () => {
+  it("combate: canned bodies without photos (silhouette), and no query at all", async () => {
+    const extras = await loadLiveExtras(view("combate", { red: 6250, blue: 6693 }), snap("combate"));
+    expect(calls).toEqual([]);
+    expect(extras.nextHero).toBeNull();
+    expect(extras.lastEvent).toBeNull();
+    for (const body of [extras.bodies?.red, extras.bodies?.blue]) {
+      expect(body).toEqual({ fullBodyUrl: null, standingBodyUrl: null, standingBodyUrlL: null, standingBodyUrlR: null });
+    }
+  });
+
+  it("sin: a canned next event ahead of now and a canned last event with results", async () => {
+    const extras = await loadLiveExtras(view("sin", null), snap("sin"));
+    expect(calls).toEqual([]);
+    expect(extras.bodies).toBeNull();
+    const start = Date.parse(extras.nextHero!.startTime!.replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00"));
+    expect(start).toBeGreaterThan(NOW.getTime());
+    expect(extras.nextHero!.mainEvent?.red.name).toBe("Jiri Prochazka");
+    expect(extras.lastEvent!.bouts.length).toBeGreaterThan(0);
+    expect(extras.lastEvent!.bouts.every((bout) => bout.winnerId != null || bout.method != null)).toBe(true);
+  });
+});

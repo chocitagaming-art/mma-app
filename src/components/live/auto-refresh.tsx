@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { unstable_isUnrecognizedActionError, useRouter } from "next/navigation";
 
 import { refrescarDirecto } from "@/app/en-vivo/actions";
@@ -25,13 +25,12 @@ const emptySubscribe = () => () => {};
 export function AutoRefresh({ intervalSeconds = 45 }: { intervalSeconds?: number }) {
   const router = useRouter();
   // SSR-safe (patrón event-countdown): el servidor no tiene reloj del cliente,
-  // así que hasta montar se pinta el estado estático "en directo".
+  // así que hasta montar la barrita está quieta y data-fresh no dice «run».
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false,
   );
-  const [lastRefresh, setLastRefresh] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
   const [nextAt, setNextAt] = useState(() => Date.now() + intervalSeconds * 1_000);
   const [failures, setFailures] = useState(0);
@@ -67,7 +66,6 @@ export function AutoRefresh({ intervalSeconds = 45 }: { intervalSeconds?: number
     if (ok) {
       failuresRef.current = 0;
       setFailures(0);
-      setLastRefresh(Date.now());
       setNextAt(Date.now() + intervalSeconds * 1_000);
       return;
     }
@@ -113,29 +111,45 @@ export function AutoRefresh({ intervalSeconds = 45 }: { intervalSeconds?: number
   }, [attempt]);
 
   const failing = mounted && failures > 0;
-  const seconds = mounted
-    ? Math.max(0, Math.floor((now - lastRefresh) / 1_000))
-    : null;
   const retryIn = Math.max(0, Math.ceil((nextAt - now) / 1_000));
+  // The bar drains over the wait in course: the period, or the grown wait
+  // after a failure (refresh-backoff.ts), so it empties when the next try goes.
+  const period = failures > 0 ? nextDelay(failures, intervalSeconds) : intervalSeconds;
+  // 90 s is the pre-event pace (page.tsx); during the night it is 20 s.
+  const preEvent = intervalSeconds >= 60;
 
+  // B8 (tanda 6b, final/v2/directo.html `.fresh`): no figures, no «updated N s
+  // ago» counter; a small bar that drains over the period and restarts on every
+  // pass (keyed by nextAt). Amendment 11: data-fresh says «run» only once
+  // mounted, so the e2e that waits for it knows the timers are really running.
   return (
-    <p className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
-      <span
-        className={cn(
-          "inline-block size-1.5 rounded-full",
-          failing
-            ? "bg-muted-foreground"
-            : "live-dot bg-primary shadow-[0_0_8px_1px_var(--primary)]",
-        )}
-      />
-      {failing
-        ? null
-        : seconds != null
-          ? `Actualizado hace ${seconds} s · se actualiza solo`
-          : "Actualización automática activada"}
-      {/* Always in the DOM, so the screen reader hears it when it fills. The
-          countdown changes every second: it is aria-hidden, or it would be
-          read out every second. */}
+    <p
+      className={cn("fresh st__fresh", mounted && "run")}
+      data-fresh={mounted ? "run" : "ssr"}
+      data-failing={failing ? "true" : undefined}
+      style={{ "--per": `${period}s` } as CSSProperties}
+    >
+      <span className="fresh__bar" aria-hidden="true">
+        <span className="fg" key={nextAt}></span>
+      </span>
+      {failing ? null : preEvent ? (
+        <span>Comprueba de nuevo cada {intervalSeconds}&nbsp;s hasta que empiece</span>
+      ) : (
+        // The pass's words and the warning in boxes of their own: a very narrow line
+        // (/en-vivo at 901 px with five rounds) drops the pass's words whole and keeps
+        // «la tele va 1-2 min por delante», the warning against spoilers.
+        <span>
+          <span className="fr-p">
+            <span className="fr-l">Próxima pasada en menos de {intervalSeconds}&nbsp;s</span>
+            <span className="fr-s">Pasada cada {intervalSeconds}&nbsp;s</span> ·{" "}
+          </span>
+          <span className="fr-w">la tele va 1-2 min por delante</span>
+        </span>
+      )}
+      {/* The ONE live region of this component (amendment 10; the page's p.sr is
+          the other). Always in the DOM, so the screen reader hears it when it
+          fills. The countdown changes every second: it is aria-hidden, or it
+          would be read out every second. */}
       <span role="status" aria-live="polite">
         {failing ? (
           <>

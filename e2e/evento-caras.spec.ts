@@ -22,10 +22,10 @@ import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } fro
 //   · El próximo evento: caras a color, «Favorito de las casas», el póster.
 //   · Las canceladas, plegadas, siguen a 36/48 px con la fila de siempre.
 //   · /ufc-hoy con la fila propia (la del directo solo en directo) y /en-vivo,
-//     con la fila grande del directo.
+//     con la fila del directo de la tanda 6b (LiveBoutRow, caras de 40/36 px).
 //   · El esqueleto de carga de la ficha cae donde cae la página.
 //
-// 🪤 /ufc-hoy, /en-vivo y el próximo evento cambian cada semana: se buscan por
+// 🪤 /ufc-hoy y el próximo evento cambian cada semana (/en-vivo va con datos fijos): se buscan por
 // estructura, y cuando no hay qué medir el test se SALTA diciendo por qué
 // (nunca «no encontré nada» callado). La 1093 es fija: si pierde algo, ROJO.
 //
@@ -90,43 +90,15 @@ async function asentar(page: Page, width: number): Promise<void> {
 // como «no hay qué medir»: una página que tarda, se queda en el esqueleto o se
 // rompe tampoco pinta filas, y eso es ROJO, no un salto (si no, el spec del
 // marcador del directo saldría verde sin haber medido nada).
-//   · /en-vivo: el estado vacío (src/app/en-vivo/page.tsx, «Ahora mismo no hay
-//     ningún evento en directo») o la velada sin combates («Cartelera por
-//     confirmar.»).
 //   · /ufc-hoy: sin velada candidata («Ahora mismo no hay ninguna velada
 //     anunciada en el calendario.»). Con candidata, aunque el veredicto sea
 //     «Hoy no hay UFC.», pinta la cartelera de la próxima: tiene que haber filas.
+// /en-vivo ya no está aquí (tanda 6b, B12, enmienda 9): se abre con los datos
+// fijos (cookie `en_vivo_fixture`), así que SIEMPRE tiene cartelera que medir y
+// no depende del día de la semana.
 const SIN_CARTELERA: Record<string, RegExp> = {
-  "/en-vivo": /^(Ahora mismo no hay ningún evento en directo|Cartelera por confirmar\.)$/,
   "/ufc-hoy": /^Ahora mismo no hay ninguna velada anunciada en el calendario\.$/,
 };
-
-/** Abre `url` y espera a una fila VISIBLE. Devuelve "vacia" SOLO si la página
- *  dice que no hay cartelera (SIN_CARTELERA); cualquier otra cosa sin filas
- *  en 15 s es ROJO, con el motivo. */
-async function abrir(page: Page, url: string): Promise<"filas" | "vacia"> {
-  await page.goto(url);
-  await esperarHidratacion(page);
-  // 🪤 React deja el contenido unos cientos de ms en div[hidden][id^="S:"]:
-  // se espera a una fila VISIBLE, o al texto VISIBLE de «no hay cartelera».
-  const fila = page.locator('[data-testid="bout-row"]:visible').first();
-  const vacio = SIN_CARTELERA[url];
-  const aviso = vacio
-    ? page.locator("h1:visible, p:visible").filter({ hasText: vacio }).first()
-    : null;
-  try {
-    await (aviso ? fila.or(aviso) : fila).first().waitFor({ state: "visible", timeout: 15_000 });
-  } catch {
-    throw new Error(
-      vacio
-        ? `${url} no pinta filas y tampoco dice que no haya velada (¿esqueleto, error o página lenta?)`
-        : `${url} no pinta su cartelera`,
-    );
-  }
-  if (!(await fila.isVisible())) return "vacia";
-  await page.evaluate(() => document.fonts.ready);
-  return "filas";
-}
 
 type Cara = {
   donde: string;
@@ -361,7 +333,7 @@ async function comprobarFilasGrandes(page: Page, donde: string, width: number): 
 // (52 hasta 700; eran 40/36 hasta r-9, 30-nov-2026), el ganador a color y el perdedor en gris, «Título» y los
 // bonos de fight_bonuses en placas, el botón de desplegar de 44 px y, abierto,
 // la racha de los 5 últimos combates en la UFC con el más reciente a la
-// IZQUIERDA. La fila del directo se sigue midiendo en /ufc-hoy y /en-vivo, más
+// IZQUIERDA. La fila del directo se sigue midiendo en /ufc-hoy (y la de /en-vivo, la suya), más
 // abajo, y en la ficha solo sale con la velada en directo (tanda 6).
 
 // r-9 (30-nov-2026): the owner wanted bigger faces, 56 px (52 on a phone);
@@ -778,16 +750,19 @@ test("/ufc-hoy: la cartelera con la cara de cada luchador y el estelar con sus d
 });
 
 // ── /en-vivo, el marcador del directo ──
-// Solo hay filas desde 24 h antes de la velada (fase «pre») hasta que el cron
-// la cierra. En directo (fase «live») cada fila lleva su chip, el combate en
-// curso llega con el panel ABIERTO y la página se refresca cada 20 s.
+// Tanda 6b, B12 (enmienda 9): la cartelera de /en-vivo es la fila del directo
+// (LiveBoutRow, final/v2/directo.html): columna de estado de 150 px con su placa
+// y su línea, caras de 40 px (36 a ≤ 480, D6) en TODAS las filas y una clase
+// .fr--{fin|live|seal|next|pend} por estado. Sin desplegable (D3). Se abre con
+// los datos fijos (EN_VIVO_FIXTURE=1 y la cookie), así que mide lo mismo un
+// martes que un sábado; contra un servidor sin ese modo es ROJO, no un salto.
 
 type BloqueEnVivo = {
-  chip: string;
-  chipEncima: boolean;
+  estado: string;
+  clase: string;
   filaTop: number;
-  abierto: boolean | null;
-  panelAlto: number;
+  caras: number[];
+  columna: number;
 };
 
 async function bloquesEnVivo(page: Page): Promise<BloqueEnVivo[]> {
@@ -795,94 +770,85 @@ async function bloquesEnVivo(page: Page): Promise<BloqueEnVivo[]> {
     [...document.querySelectorAll<HTMLElement>('[data-testid="bout-row"]')]
       .filter((fila) => fila.checkVisibility())
       .map((fila) => {
-        // El bloque de cada combate: la franja del chip y, debajo, la fila.
-        const bloque = fila.closest("section > div > div") as HTMLElement;
-        const franja = bloque.firstElementChild as HTMLElement;
-        const boton = fila.parentElement?.parentElement?.querySelector<HTMLElement>(":scope > button");
-        const panel = boton ? document.getElementById(boton.getAttribute("aria-controls") ?? "") : null;
+        const st = fila.querySelector<HTMLElement>(".fr__st");
         return {
-          chip: franja.textContent?.trim() ?? "",
-          chipEncima: franja.getBoundingClientRect().bottom <= fila.getBoundingClientRect().top + 1,
+          estado: st?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+          clase: [...fila.classList].find((c) => c.startsWith("fr--")) ?? "",
           filaTop: Math.round(fila.getBoundingClientRect().top + window.scrollY),
-          abierto: boton ? boton.getAttribute("aria-expanded") === "true" : null,
-          panelAlto: panel ? panel.getBoundingClientRect().height : 0,
+          caras: [...fila.querySelectorAll<HTMLElement>(".fr__av")].map((c) =>
+            Math.round(c.getBoundingClientRect().width),
+          ),
+          columna: st ? Math.round(st.getBoundingClientRect().width) : 0,
         };
       }),
   );
 }
 
-test("/en-vivo: el marcador con las caras grandes (72/96 px), el chip encima, el panel en curso abierto y el refresco quieto", async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
-  const estado = await abrir(page, "/en-vivo");
-  test.skip(
-    estado === "vacia",
-    "/en-vivo dice que no hay evento en directo (o «Cartelera por confirmar.»): fuera de las 24 h previas y del directo no pinta filas",
-  );
-  let enCurso = 0;
-  for (const width of ANCHOS_CORTOS) {
-    // La fila grande, como la ficha y /ufc-hoy: caras de 72/96 con el original
-    // de ufc.com, cada pieza en su esquina, el ranking pegado al nombre y sin
-    // desbordar.
-    // Sin exigir un chevron por fila: un combate de dos debutantes sin ficha
-    // física y sin stats no lo lleva, y eso no es un fallo. El que hay, lo mide
-    // comprobarFilasGrandes (la altura de su fila).
-    await comprobarFilasGrandes(page, "/en-vivo", width);
-    const bloques = await bloquesEnVivo(page);
-    expect(bloques.length, `/en-vivo a ${width}: filas sin su bloque`).toBeGreaterThan(0);
-    enCurso += bloques.filter((b) => b.chip.startsWith("En curso")).length;
-    for (const b of bloques) {
-      expect.soft(b.chipEncima, `/en-vivo a ${width}: el chip «${b.chip}» no va encima de su fila`).toBe(true);
-      if (b.chip.startsWith("En curso")) {
-        expect.soft(b.abierto, `/en-vivo a ${width}: el combate en curso llega con el panel cerrado`).toBe(true);
-        expect.soft(b.panelAlto, `/en-vivo a ${width}: el panel en curso no se ve`).toBeGreaterThan(0);
-      }
-    }
-  }
-  const enDirecto = await page.getByText("En directo", { exact: true }).count();
-  // Entre combate y combate (o en la media hora antes del primero) no hay
-  // ninguno «En curso»: es legítimo, pero entonces el panel abierto no se ha
-  // probado, y se dice.
-  console.log(`/en-vivo: ${enDirecto ? "en directo" : "fase previa"}, ${enCurso / ANCHOS_CORTOS.length} combate(s) en curso`);
-  if (enDirecto && enCurso === 0) {
-    test.info().annotations.push({
-      type: "aviso",
-      description: "/en-vivo en directo sin ningún combate «En curso»: el panel abierto no se ha probado",
-    });
-  }
-  if (enDirecto === 0) {
-    // Fase previa (las 24 h antes): las filas ya se han medido arriba; el
-    // refresco es de 90 s y no hay directo que mover. Se dice, no se salta:
-    // lo de arriba SÍ se ha comprobado.
-    test.info().annotations.push({
-      type: "aviso",
-      description: "/en-vivo en fase previa: el refresco de 20 s del directo no se ha medido",
-    });
-    return;
-  }
+const PLACA_EN_VIVO = /^(Finalizada|En curso|Sellando|A continuación|Por empezar)/;
+const CARA_EN_VIVO = (ancho: number) => (ancho <= 480 ? 36 : 40);
 
-  // El refresco del directo (AutoRefresh cada 20 s; desde s3 es la Server
-  // Action refrescarDirecto, un POST con cabecera next-action, no un GET rsc):
-  // nada se mueve si no cambia nada.
-  await asentar(page, 390);
-  const antes = await bloquesEnVivo(page);
-  const refresco = page.waitForRequest(
-    (peticion: Request) =>
-      new URL(peticion.url()).pathname === "/en-vivo" &&
-      peticion.method() === "POST" &&
-      Boolean(peticion.headers()["next-action"]),
-    { timeout: 45_000 },
-  );
-  await (await refresco).response();
-  await page.waitForTimeout(1_000);
-  const despues = await bloquesEnVivo(page);
-  expect(despues.map((b) => b.chip), "el refresco cambió los chips (¿cambió el directo de verdad?)").toEqual(
-    antes.map((b) => b.chip),
-  );
-  expect(despues.map((b) => b.filaTop), "el refresco movió las filas").toEqual(antes.map((b) => b.filaTop));
-  expect(despues.map((b) => b.abierto), "el refresco abrió o cerró paneles").toEqual(antes.map((b) => b.abierto));
-});
+for (const fijo of ["combate", "previa"] as const) {
+  test(`/en-vivo (${fijo}): la fila del directo, con su columna de estado y las caras de 40/36 px${fijo === "combate" ? ", y el refresco quieto" : ""}`, async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    test.setTimeout(150_000);
+    const host = new URL(baseURL ?? "http://localhost:3217").hostname;
+    await context.addCookies([{ name: "en_vivo_fixture", value: fijo, domain: host, path: "/" }]);
+    await page.goto("/en-vivo");
+    await expect(
+      page.locator(`[data-en-vivo-fixture="${fijo}"]`),
+      "el servidor no está en modo de datos fijos (EN_VIVO_FIXTURE=1): esta prueba no mediría nada",
+    ).toHaveCount(1, { timeout: 90_000 });
+    await esperarHidratacion(page);
+    await page.evaluate(() => document.fonts.ready);
+
+    for (const width of ANCHOS_CORTOS) {
+      await asentar(page, width);
+      const donde = `/en-vivo (${fijo}) a ${width}`;
+      const bloques = await bloquesEnVivo(page);
+      // La 1100 tiene 12 combates.
+      expect(bloques.length, `${donde}: filas`).toBe(12);
+      for (const b of bloques) {
+        expect.soft(b.clase, `${donde}: una fila sin su clase de estado`).toMatch(/^fr--(fin|live|seal|next|pend)$/);
+        expect.soft(b.estado, `${donde}: la columna de estado dice «${b.estado}»`).toMatch(PLACA_EN_VIVO);
+        expect.soft(b.caras, `${donde}: las caras de «${b.estado}»`).toEqual([CARA_EN_VIVO(width), CARA_EN_VIVO(width)]);
+        // Por encima de 1100 la columna de estado es la de la maqueta: 150 px.
+        if (width > 1100) expect.soft(b.columna, `${donde}: la columna de estado`).toBeCloseTo(150, 0);
+      }
+      const enCurso = bloques.filter((b) => b.clase === "fr--live");
+      if (fijo === "combate") {
+        expect(enCurso.map((b) => b.estado.slice(0, 8)), `${donde}: un combate «En curso»`).toEqual(["En curso"]);
+      } else {
+        expect(enCurso, `${donde}: en la previa no hay nada en curso`).toEqual([]);
+      }
+      await expectNoHorizontalOverflow(page, donde);
+    }
+    if (fijo !== "combate") return;
+
+    // El refresco del directo (AutoRefresh cada 20 s; desde s3 es la Server
+    // Action refrescarDirecto, un POST con cabecera next-action, no un GET rsc):
+    // nada se mueve si no cambia nada. Los datos fijos son el mismo instante en
+    // cada pasada, así que no cambia nada.
+    await asentar(page, 390);
+    const antes = await bloquesEnVivo(page);
+    const refresco = page.waitForRequest(
+      (peticion: Request) =>
+        new URL(peticion.url()).pathname === "/en-vivo" &&
+        peticion.method() === "POST" &&
+        Boolean(peticion.headers()["next-action"]),
+      { timeout: 45_000 },
+    );
+    await (await refresco).response();
+    await page.waitForTimeout(1_000);
+    const despues = await bloquesEnVivo(page);
+    expect(despues.map((b) => b.estado), "el refresco cambió los estados (¿cambió el directo de verdad?)").toEqual(
+      antes.map((b) => b.estado),
+    );
+    expect(despues.map((b) => b.filaTop), "el refresco movió las filas").toEqual(antes.map((b) => b.filaTop));
+  });
+}
 
 // ── El esqueleto de carga de la ficha, contra la página que llega ──
 // De «Próximos» se pincha la primera velada con póster y cartelera, con la

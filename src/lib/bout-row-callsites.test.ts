@@ -79,8 +79,9 @@ const MAPA: Record<string, "large" | "default"> = {
   // /ufc-hoy, la cartelera de la velada (30-oct), SOLO mientras la velada está
   // en directo (s22, tanda 4): fuera del directo pinta EventCardRow, como la ficha.
   "app/ufc-hoy/page.tsx · seccion.bouts": "large",
-  // /en-vivo, el marcador del directo (30-oct por la noche).
-  "app/en-vivo/page.tsx · section.bouts": "large",
+  // /en-vivo ya no la pinta (tanda 6b, B12, 2-dic-2026): su cartelera es la
+  // fila propia del directo, LiveBoutRow (columna de estado de 150 px y caras de
+  // 40/36 px, D6). Lo vigila el describe de abajo.
 };
 
 describe("sitios que pintan EventBoutRow", () => {
@@ -97,4 +98,18 @@ describe("sitios que pintan EventBoutRow", () => {
       expect(sitio?.tamano, `${clave}: headshotSize`).toBe(tamano);
     });
   }
+});
+
+// /en-vivo pinta su cartelera con <LiveBoutRow> (tanda 6b, B12), la fila del
+// directo de final/v2/directo.html: si vuelve la de siempre, ROJO aquí y no un
+// sitio nuevo en el mapa de arriba que pase desapercibido.
+describe("/en-vivo pinta LiveBoutRow", () => {
+  it("🔴 app/en-vivo pinta <LiveBoutRow y ningún <EventBoutRow", () => {
+    const rutas = recorrerTsx("app/en-vivo/");
+    const fuentes = rutas.map((ruta) => [ruta, leerFuente(ruta)] as const);
+    const conFila = fuentes.filter(([, src]) => /<LiveBoutRow\b/.test(src)).map(([ruta]) => ruta);
+    expect(conFila, "/en-vivo ya no pinta su cartelera con LiveBoutRow").toEqual(["app/en-vivo/page.tsx"]);
+    const conVieja = fuentes.filter(([, src]) => /<EventBoutRow\b/.test(src)).map(([ruta]) => ruta);
+    expect(conVieja, "/en-vivo vuelve a pintar la fila de siempre").toEqual([]);
+  });
 });
