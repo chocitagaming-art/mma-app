@@ -48,7 +48,12 @@ describe("directo-sin.css · h-13, the next main event at the home's size", () =
     expect(rule(desktop, STAGE)).toContain("--stage: clamp(600px, calc(100svh - var(--cabecera-h)), 860px)");
     expect(rule(desktop, `${STAGE} > .cara__grid`)).toContain("display: contents");
     expect(rule(desktop, `${STAGE} .cara__c .cara__ph`)).toContain("height: min(var(--stage), 700px)");
-    expect(rule(desktop, ".dir .idle__h")).toContain("font-size: clamp(2.6rem, 4.4vw, 4.2rem)");
+    expect(rule(desktop, `${STAGE} .idle__h`)).toContain("font-size: clamp(2.6rem, 4.4vw, 4.2rem)");
+  });
+
+  it("the smaller h1 is the three-column stage's only: the solo stage (.idle__solo, no corners) keeps --t-display", () => {
+    expect(rule(desktop, ".dir .idle__h")).toBe("");
+    expect(desktop).not.toMatch(/(^|[,}]\s*)\.dir \.idle__h\b/);
   });
 
   it("601-900 px: 320 px as the home; the phone keeps retransmision.css's 240-300 (no rule below 601)", () => {
@@ -77,6 +82,14 @@ describe("directo-sin.css · h-13, the last winner also on a phone and a tablet"
     expect(rule(phone, ".dir .idle__recap .rh__win")).toContain("display: grid");
     expect(rule(phone, ".dir .idle__recap .rh__win")).toContain("grid-template-columns: 112px minmax(0, 1fr)");
     expect(rule(phone, ".dir .idle__recap .rh__win .rh__ph")).toContain("height: 150px");
+  });
+
+  it("with no body photo, the headshot fallback (144 px at sm, 176 at md) is capped to the 112×150 box", () => {
+    // max-* and not width/height: FighterHeadshot's size-* are Tailwind utilities (a later
+    // layer), and they set only width and height.
+    const cap = rule(phone, '.dir .idle__recap .rh__win .rh__ph[data-photo-kind="headshot"] [data-testid="face-off-photo"] > div');
+    expect(cap).toContain("max-width: 112px");
+    expect(cap).toContain("max-height: 112px");
   });
 
   it("from 901 px the titular next to the winner takes the home's 22ch (not the recap's 28ch by load order)", () => {

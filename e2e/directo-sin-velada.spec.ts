@@ -99,8 +99,16 @@ test("h-13: «Así acabó la última» enseña al ganador también en el móvil 
         cap: box(".dir .idle__recap .rh__win figcaption"),
         titular: box(".dir .idle__recap .res-top .titular"),
         caja: box(".dir .idle__recap .res-top .acierto"),
+        // the headshot fallback (no body photo, as with the canned data): its square must fit
+        // the box, not be cut by its overflow
+        face: box('.dir .idle__recap .rh__win .rh__ph[data-photo-kind="headshot"] [data-testid="face-off-photo"] > div'),
       };
     });
+    if (m.face && m.ph) {
+      expect(m.face.left, `${width} px: el headshot del ganador se sale por la izquierda`).toBeGreaterThanOrEqual(m.ph.left - 1);
+      expect(m.face.right, `${width} px: el headshot del ganador se sale por la derecha`).toBeLessThanOrEqual(m.ph.right + 1);
+      expect(m.face.bottom, `${width} px: el headshot del ganador se sale por abajo`).toBeLessThanOrEqual(m.ph.bottom + 1);
+    }
     expect(m.fig && m.ph && m.cap, `${width} px: la figura no tiene caja`).toBeTruthy();
     expect(m.ph!.height, `${width} px: alto de la foto del ganador`).toBeGreaterThanOrEqual(width <= 900 ? 150 : 300);
     await expect(fig.locator("figcaption")).toContainText("Gana");

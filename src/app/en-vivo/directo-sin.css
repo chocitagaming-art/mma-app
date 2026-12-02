@@ -111,8 +111,9 @@
       flex: none;
     }
     .dir .idle > .cara[data-face-off="event"] .cara__mid .vs { width: 48px; height: 48px; margin-bottom: var(--s2); }
-    /* the h1 in a 500 px column: the home headline's size */
-    .dir .idle__h { font-size: clamp(2.6rem, 4.4vw, 4.2rem); }
+    /* the h1 in a 500 px column: the home headline's size. Only on the three-column stage: the
+       solo stage (.idle__solo, no corners) keeps its 760 px head and --t-display */
+    .dir .idle > .cara[data-face-off="event"] .idle__h { font-size: clamp(2.6rem, 4.4vw, 4.2rem); }
     /* with the winner in the middle, the home's 22ch (portada-resultados.css), set here too so
        the 28ch above cannot win by load order */
     .dir .idle__recap .res-top.res-top--win .titular { max-width: 22ch; }
@@ -136,6 +137,13 @@
       height: 150px;
       -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent);
       mask-image: linear-gradient(to bottom, #000 78%, transparent);
+    }
+    /* no body photo: FighterFullBody falls back to the headshot, 144 px at sm and 176 at md,
+       wider and taller than this 112×150 box. max-* because its size-* are Tailwind utilities
+       (a later layer) that set only width and height */
+    .dir .idle__recap .rh__win .rh__ph[data-photo-kind="headshot"] [data-testid="face-off-photo"] > div {
+      max-width: 112px;
+      max-height: 112px;
     }
     .dir .idle__recap .rh__win figcaption {
       display: flex;
