@@ -18,11 +18,13 @@ describe("FightVideoPlayer look", () => {
     expect(html).not.toContain('class="vm group"');
   });
 
-  it("monitor: no rounded frame, the toned-down thumbnail and the octagon", () => {
+  it("monitor: no rounded frame, the toned-down thumbnail and the «▶ Ver» corner tab (h-10, no octagon)", () => {
     const html = paint({ videoId: "AD5HnrXf5MY", title: "Pesaje", look: "monitor" });
     expect(html).toMatch(/<button[^>]*class="vm group"/);
     expect(html).not.toContain("rounded-lg");
-    expect(html).toContain('class="oct"');
+    expect(html).not.toContain('class="oct"');
+    // The tab is decorative («Ver»): the button keeps its own name.
+    expect(html).toMatch(/<span class="vm__play" aria-hidden="true"><svg[^>]*>[\s\S]*?<\/svg><span>Ver<\/span><\/span>/);
     expect(html).toContain('aria-label="Reproducir: Pesaje"');
   });
 });

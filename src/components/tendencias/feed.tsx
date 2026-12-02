@@ -13,7 +13,7 @@ import { safeExternalUrl } from "@/lib/utils";
 // and its column with LeadStory and SideStory too (portada-news). A news
 // story is a link to its own web (third-party CDNs: NewsImage, never
 // next/image); a video plays HERE, in the page's lightbox (YtLite, the turn
-// manager: one at a time), with the octagon mark of the «monitor» look.
+// manager: one at a time), with the «▶ Ver» corner tab of the «monitor» look.
 // Server components; NewsImage and YtLite are the only client pieces.
 
 function TvIcon() {

@@ -104,6 +104,28 @@ describe("the poster shows the video's thumbnail, not the octagon", () => {
     expect(thumbs(html)).toHaveLength(0);
   });
 
+  it("h-7: the ▶ is a white outline square on dark glass, never the red fill; the Hall of Fame's gold stays gold", () => {
+    const play = (html: string) => /<span data-poster-play="" class="([^"]+)"/.exec(html)?.[1].split(/\s+/) ?? [];
+    const live = play(
+      render(
+        createElement(LiveEmbedPlayer, {
+          id: "evento",
+          src: "https://www.youtube-nocookie.com/embed/AD5HnrXf5MY?autoplay=1&mute=1&playsinline=1",
+          title: "Directo",
+          label: "Retransmisión oficial",
+          watchUrl: "https://www.youtube.com/watch?v=AD5HnrXf5MY",
+        }),
+      ),
+    );
+    expect(live).toEqual(expect.arrayContaining(["size-[60px]", "text-white", "shadow-[inset_0_0_0_2px_#fff]", "group-hover:bg-white"]));
+    expect(live.join(" ")).not.toMatch(/primary|tally/);
+    const gold = play(
+      render(createElement(ClickToPlay, { videoId: "E2fUq7gT8z4", title: "x", label: "Ver combate", tone: "gold" })),
+    );
+    expect(gold).toEqual(expect.arrayContaining(["size-14", "bg-[#f5c542]"]));
+    expect(gold).not.toContain("text-white");
+  });
+
   it("no player draws the octagon any more (source)", () => {
     for (const file of ["./click-to-play.tsx", "./live-embed-player.tsx", "./poster-art.tsx"]) {
       const source = readFileSync(fileURLToPath(new URL(file, import.meta.url)), "utf8");

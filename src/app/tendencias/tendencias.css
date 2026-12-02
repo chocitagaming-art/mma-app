@@ -9,13 +9,14 @@
    3. «Canales»: the index (.chans) and the one shelf (.shelf), side by side
       from 900 px and the shelf under its channel on a phone (.chdir).
    The videos are YouTubeFacade with look="monitor" (.vm): the toned-down
-   thumbnail and the octagon mark; they still play in the lightbox.
+   thumbnail and the «▶ Ver» corner tab (h-10, 2-dic: it was an octagon);
+   they still play in the lightbox.
 
    🪤 Every rule hangs from the page root, .tnd (page.tsx and loading.tsx wrap
    their content in it): Next keeps a route's CSS loaded after a client
    navigation, and .card, .chip, .story, .lead, .empty would reach other pages.
 
-   Motion: only transform/opacity (the pictures on hover, the octagon), and
+   Motion: only transform/opacity (the pictures on hover), and
    nothing waits for it; with reduced motion nothing moves. */
 
 @layer components {
@@ -319,36 +320,42 @@
   .tnd .vm:hover .vm__shade {
     opacity: 0.3;
   }
-  /* the octagon: white outline, never a red fill */
-  .tnd .vm .oct {
+  /* the ▶ (h-10, the owner's option 3 «Pestaña en la esquina», 2-dic): no
+     octagon, a white tab in the bottom-left corner, «▶ Ver», with the plates'
+     diagonal cut. White, never red: inviting to watch is not live. No motion
+     (the hover only lightens it). The lightbox's focus ring is the button's
+     ::after at z-index 10, painted over the tab. */
+  .tnd .vm .vm__play {
     position: absolute;
-    left: 50%;
-    top: 50%;
-    display: grid;
-    place-items: center;
-    width: clamp(44px, 23%, 84px);
-    aspect-ratio: 1;
-    background: #fff;
-    clip-path: var(--cut-oct);
-    transform: translate(-50%, -50%);
-    transition: transform 0.22s var(--ease-out);
+    left: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 20px 0 10px;
+    background: #f5f3ef;
+    color: #0b0b0e;
+    font: 800 0.8rem / 1 var(--f-display);
+    font-stretch: 80%;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
   }
-  .tnd .vm .oct::before {
-    content: "";
-    position: absolute;
-    inset: 2px;
-    background: #0b0b0e;
-    clip-path: var(--cut-oct);
-  }
-  .tnd .vm .oct svg {
-    position: relative;
-    width: 42%;
-    height: 42%;
-    margin-left: 6%;
+  .tnd .vm .vm__play svg {
+    flex: none;
+    width: 13px;
+    height: 13px;
     fill: currentColor;
   }
-  .tnd .vm:hover .oct {
-    transform: translate(-50%, -50%) scale(1.07);
+  .tnd .vm:hover .vm__play {
+    background: #fff;
+  }
+  /* the small side thumbnails (128-150 px): a smaller tab */
+  .tnd .story__img .vm .vm__play {
+    height: 24px;
+    padding: 0 16px 0 8px;
+    font-size: 0.7rem;
   }
 
   /* ---------- 3. Canales: the index and the shelf ---------- */
@@ -609,7 +616,6 @@
   @media (prefers-reduced-motion: reduce) {
     .tnd :is(.lead__img, .story__img, .card__m) img,
     .tnd .vm .vm__img,
-    .tnd .vm .oct,
     .tnd .ftab::after,
     .tnd .chan .ico {
       transition: none;
@@ -619,9 +625,6 @@
     .tnd a.card:hover .card__m img,
     .tnd .vm:hover .vm__img {
       transform: none;
-    }
-    .tnd .vm:hover .oct {
-      transform: translate(-50%, -50%);
     }
   }
 }

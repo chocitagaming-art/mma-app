@@ -1,5 +1,10 @@
 import { unstable_cache } from "next/cache";
 
+import {
+  candidateBroadcastState,
+  manualBroadcastState,
+  type BroadcastState,
+} from "@/lib/broadcast-state";
 import { parseEventTimestamp } from "@/lib/event-time";
 import { firstSegmentStart, type LiveEventTimes } from "@/lib/live-event";
 import { isPlayableInSpain, parseIsoDuration, type VideoDetail } from "@/lib/youtube";
@@ -223,8 +228,15 @@ export type UfcLiveSnapshot = { fetchedAt: string; items: LiveCandidate[] };
 export type FullFightPool = { fetchedAt: string; videos: LoopVideo[] };
 
 // `channel` es null para un id escrito a mano: la columna no dice de qué canal
-// es, y el rótulo no se lo inventa.
-export type EventVideo = { videoId: string; title: string | null; channel: UfcChannel | null };
+// es, y el rótulo no se lo inventa. `state` es lo que dice la etiqueta del
+// rótulo (h-7, lib/broadcast-state.ts): «En directo» solo para un directo
+// DETECTADO con P0D; uno a mano nunca lo es.
+export type EventVideo = {
+  videoId: string;
+  title: string | null;
+  channel: UfcChannel | null;
+  state: BroadcastState;
+};
 
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -733,12 +745,17 @@ export function resolveEventVideo(
     if (manual.toLowerCase() === LIVE_VIDEO_OFF || !isYouTubeVideoId(manual)) {
       return "off";
     }
-    return { videoId: manual, title: manualTitle ?? null, channel: null };
+    return { videoId: manual, title: manualTitle ?? null, channel: null, state: manualBroadcastState(manualTitle) };
   }
   if (!detected || alreadyShown.includes(detected.videoId)) {
     return null;
   }
-  return { videoId: detected.videoId, title: detected.title, channel: detected.channel };
+  return {
+    videoId: detected.videoId,
+    title: detected.title,
+    channel: detected.channel,
+    state: candidateBroadcastState(detected),
+  };
 }
 
 // ¿Hace falta preguntar a YouTube por el directo de este evento? Con cualquier

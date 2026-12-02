@@ -433,12 +433,13 @@ describe("/en-vivo · directo-pagina.css (the player's cell and the anchors)", (
     return out;
   }
 
-  it("the player sits on top of its cell and the embed's labels go under it (the mock-up's .tvw__foot)", () => {
-    const column = decls(".dir .tvw section > div");
-    expect(column.get("display")).toBe("flex");
-    expect(column.get("flex-direction")).toBe("column");
-    expect(decls(".dir .tvw section > div > h2").get("order")).toBe("1");
-    expect(decls(".dir .tvw section > div > p").get("order")).toBe("1");
+  it("the player sits on top of its cell by markup now (h-7): no CSS reorders the embed's old labels", () => {
+    // The labels are the broadcast band, the player's NEXT sibling
+    // (broadcast-band.test.ts checks the order in EventLiveEmbed's HTML).
+    expect(decls(".dir .tvw section > div").size).toBe(0);
+    expect(decls(".dir .tvw section > div > h2").size).toBe(0);
+    expect(decls(".dir .tvw section > div > p").size).toBe(0);
+    expect(css).not.toMatch(/\.tvw section h2/);
   });
 
   it("the switched-off screen and the skeleton's monitor reserve what the player does (min-h-[202px])", () => {

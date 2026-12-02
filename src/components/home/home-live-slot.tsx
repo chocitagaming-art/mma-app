@@ -131,6 +131,7 @@ export async function HomeLiveSlot({
           videoId={plan.video.videoId}
           videoTitle={plan.video.title}
           channel={plan.video.channel}
+          state={plan.video.state}
           eventName={nextEvent.name}
           // La columna de la portada, la misma de UFC TV: el hueco no cambia
           // de tamaño al pasar del bucle de peleas al directo de la velada.

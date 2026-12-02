@@ -707,7 +707,7 @@ describe("buildLiveView · rows, counts and the 50 %", () => {
 });
 
 describe("screenOff: the off screen never reads the page state (P0-3)", () => {
-  const video = { videoId: "abcdefghijk", title: "UFC Doha | Preliminares", channel: null };
+  const video = { videoId: "abcdefghijk", title: "UFC Doha | Preliminares", channel: null, state: "video" as const };
 
   it("between two prelims, with the free stream → null (the same player stays)", () => {
     expect(screenOff(video, false, "prelims")).toBeNull();
@@ -724,7 +724,7 @@ describe("screenOff: the off screen never reads the page state (P0-3)", () => {
   });
 
   it("a hand-written id with no title paints no player (EventLiveEmbed) → the off screen", () => {
-    const untitled = { videoId: "abcdefghijk", title: null, channel: null };
+    const untitled = { videoId: "abcdefghijk", title: null, channel: null, state: "video" as const };
     expect(screenOff(untitled, false, "prelims")).toBe("sin-senal");
     expect(screenOff(untitled, false, "main")).toBe("estelar");
   });

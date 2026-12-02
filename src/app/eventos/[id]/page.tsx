@@ -565,6 +565,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           videoId={eventVideo.videoId}
           videoTitle={eventVideo.title}
           channel={eventVideo.channel}
+          state={eventVideo.state}
           eventName={event.name}
           // 🪤 NO BASTA CON isMainEventFinished, y lo cazó un control positivo:
           // se puso el vídeo en UFC 306 (2024, completed) y la sección SE PINTÓ.

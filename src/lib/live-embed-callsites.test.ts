@@ -548,9 +548,12 @@ describe("los reproductores miden al menos 200 px de alto por dentro", () => {
   ] as const) {
     it(nombre, () => {
       const clases = clasesDeLaCajaDelTurno(html);
-      for (const clase of [MINIMO, "aspect-video", "w-full", "border"]) {
+      for (const clase of [MINIMO, "aspect-video", "w-full"]) {
         expect(clases, `${nombre}: a la caja del turno le falta ${clase}`).toContain(clase);
       }
+      // h-7 (2-dic, «el vídeo limpio»): no border since the broadcast band
+      // frames it; 202 px stays (what the off screen and the skeleton reserve).
+      expect(clases, `${nombre}: la caja del turno vuelve a llevar borde`).not.toContain("border");
     });
   }
 

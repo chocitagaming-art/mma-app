@@ -70,36 +70,36 @@
   .wib .vm:hover .vm__shade {
     opacity: 0.3;
   }
-  /* the octagon: white outline, never a red fill */
-  .wib .vm .oct {
+  /* the ▶ (h-10, the owner's option 3 «Pestaña en la esquina», 2-dic): no
+     octagon, a white tab in the bottom-left corner, «▶ Ver», with the plates'
+     diagonal cut; bigger than /tendencias' so the big player reads as «you
+     can play this». White, never red. No motion (the hover only lightens it).
+     The keyboard ring is the button's own outline, outside the box. */
+  .wib .vm .vm__play {
     position: absolute;
-    left: 50%;
-    top: 50%;
-    display: grid;
-    place-items: center;
-    width: clamp(44px, 14%, 84px);
-    aspect-ratio: 1;
+    left: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 44px;
+    padding: 0 30px 0 16px;
+    background: #f5f3ef;
+    color: #0b0b0e;
+    font: 800 1.05rem / 1 var(--f-display);
+    font-stretch: 80%;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+  }
+  .wib .vm .vm__play svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
+  }
+  .wib .vm:hover .vm__play {
     background: #fff;
-    clip-path: var(--cut-oct);
-    transform: translate(-50%, -50%);
-    transition: transform 0.22s var(--ease-out);
-  }
-  .wib .vm .oct::before {
-    content: "";
-    position: absolute;
-    inset: 2px;
-    background: #0b0b0e;
-    clip-path: var(--cut-oct);
-  }
-  .wib .vm .oct svg {
-    position: relative;
-    width: 42%;
-    height: 42%;
-    margin-left: 6%;
-    fill: #fff;
-  }
-  .wib .vm:hover .oct {
-    transform: translate(-50%, -50%) scale(1.07);
   }
   .wib .wib__cap {
     margin: var(--s2) 0 0;
@@ -271,15 +271,11 @@
 
   @media (prefers-reduced-motion: reduce) {
     .wib .vm .vm__img,
-    .wib .vm .oct,
     .wib .vm__shade {
       transition: none;
     }
     .wib .vm:hover .vm__img {
       transform: none;
-    }
-    .wib .vm:hover .oct {
-      transform: translate(-50%, -50%);
     }
   }
 }
