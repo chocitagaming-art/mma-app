@@ -5,14 +5,12 @@
 //
 // 🛑 DEPLOY ONLY AFTER THE MERGE. These 308s ship with the deploy, whatever the
 // base says. If a source profile still exists, its page can no longer be
-// opened: the redirect wins. On 1-dic-2026 the five still existed, and the
-// fight of Saturday 5-dic (21251, event 1105) has fighter_red_id = 9152, so the
-// card, /fights/21251 and the live page link to /fighters/9152. Before
-// deploying, in a READ ONLY transaction:
-//   select id from fighters where id in (9152, 7250, 9133, 3653, 7247);
+// opened: the redirect wins. Before deploying, in a READ ONLY transaction, ask
+// for every `from` of MERGED_FIGHTERS:
+//   select id from fighters where id in (<every from below>);
 // It must return NO rows. Any id that comes back (its merge was postponed or
-// failed): remove its pair from MERGED_FIGHTERS first, above all 9152. The
-// merge script does not run on Friday or Saturday.
+// failed): remove its pair from MERGED_FIGHTERS first. The merge script does
+// not run on Friday or Saturday.
 //
 // ⚠️ No imports here: next.config.ts loads this file, and the config is
 // compiled without the `@/` alias.
