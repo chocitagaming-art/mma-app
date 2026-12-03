@@ -13,6 +13,8 @@ import {
   parsePort,
   pickFreePort,
   readE2eReport,
+  runTee,
+  shouldRetryE2e,
   whyPortTaken,
 } from "./megatest-lib.mjs";
 
@@ -75,6 +77,52 @@ describe("e2eVerdict", () => {
     const v = e2eVerdict(1, readE2eReport(file));
     expect(v.ok).toBe(false);
     expect(v.detail).toContain("— Error: No es el server que toca medir: otra web —");
+  });
+});
+
+describe("shouldRetryE2e", () => {
+  const FONT = "Error while looking up import map: next/font/google queries have exactly one entry";
+  const empty = { passed: 0, failed: 0, skipped: 0, flaky: 0 };
+
+  it("retries once when the build died on Google Fonts before any test ran", () => {
+    expect(shouldRetryE2e({ attempt: 1, ok: false, report: null, output: FONT })).toBe(true);
+    expect(shouldRetryE2e({ attempt: 1, ok: false, report: empty, output: `x
+${FONT}
+y` })).toBe(true);
+  });
+
+  it("never a second retry", () => {
+    expect(shouldRetryE2e({ attempt: 2, ok: false, report: null, output: FONT })).toBe(false);
+  });
+
+  it("a red with tests that ran is a real red, fonts or not", () => {
+    const ran = { passed: 1590, failed: 8, skipped: 2740, flaky: 0 };
+    expect(shouldRetryE2e({ attempt: 1, ok: false, report: ran, output: FONT })).toBe(false);
+  });
+
+  it("a build that fails for any other reason is not retried", () => {
+    const tsError = "Type error: Property 'x' does not exist on type 'Y'.";
+    expect(shouldRetryE2e({ attempt: 1, ok: false, report: null, output: tsError })).toBe(false);
+  });
+
+  it("a green is never retried", () => {
+    expect(shouldRetryE2e({ attempt: 1, ok: true, report: { ...empty, passed: 3 }, output: FONT })).toBe(false);
+  });
+});
+
+describe("runTee", () => {
+  it("returns the exit code and keeps what the command printed", async () => {
+    const r = await runTee(`node -e "console.log('hola'); console.error('adios'); process.exit(3)"`, {});
+    expect(r.status).toBe(3);
+    expect(r.output).toContain("hola");
+    expect(r.output).toContain("adios");
+  });
+
+  it("keeps only the tail of a long output", async () => {
+    const r = await runTee(`node -e "for (let i = 0; i < 5000; i++) console.log('linea ' + i)"`, { keep: 2000 });
+    expect(r.status).toBe(0);
+    expect(r.output.length).toBeLessThanOrEqual(2000);
+    expect(r.output).toContain("linea 4999");
   });
 });
 
