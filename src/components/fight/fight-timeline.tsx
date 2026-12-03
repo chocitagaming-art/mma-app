@@ -661,26 +661,26 @@ export function FightTimeline({
         </Titular>
       ) : null}
       <div className="film__now">
-        <p className="film__sd">
+        <div className="film__sd">
           <span className="film__av film__av--r" aria-hidden="true">
             <FighterHeadshot name={redName} headshotUrl={redHeadshotUrl} size="sm" className="size-10" />
           </span>
           <span className="film__nm">{redLast}</span>
           <span className="film__num">{red.final ?? "—"}</span>
-        </p>
+        </div>
         <p className="film__c">
           Golpes sig. conectados
           <b>
             {rounds} {rounds === 1 ? "asalto" : "asaltos"}
           </b>
         </p>
-        <p className="film__sd film__sd--b">
+        <div className="film__sd film__sd--b">
           <span className="film__av film__av--b" aria-hidden="true">
             <FighterHeadshot name={blueName} headshotUrl={blueHeadshotUrl} size="sm" className="size-10" />
           </span>
           <span className="film__nm">{blueLast}</span>
           <span className="film__num">{blue.final ?? "—"}</span>
-        </p>
+        </div>
       </div>
       {/* Two canvases, one shown at a time by CSS (retransmision.css «Fight
           page h-8»): display:none takes the other one out of the
