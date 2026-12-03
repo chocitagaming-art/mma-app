@@ -86,6 +86,11 @@ describe("roundMirrorRows: un asalto en filas espejo", () => {
     expect(roundMirrorRows(rojo, azul, true).map((f) => f.key)).toContain("sub");
   });
 
+  it("la fila de sumisiones dice que son intentos, no sumisiones logradas", () => {
+    const sub = roundMirrorRows(rojo, azul, true).find((f) => f.key === "sub");
+    expect(sub?.label).toBe("Sumisiones intentadas");
+  });
+
   it("una esquina sin acta del asalto se pinta «—» y sin barra, nunca 0", () => {
     const filas = roundMirrorRows(rojo, null, false);
     expect(filas[0]).toMatchObject({ blue: "—", blueNum: null });
