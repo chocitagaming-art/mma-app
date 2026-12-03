@@ -782,15 +782,20 @@ describe("h-7: the bodies in the middle, the corners at the sides, the glove bet
     expect(rule(phone, ".dir .duel__img")).toMatch(/overflow:\s*hidden/);
   });
 
-  it("the tablet: a taller duel, still ONE rule (--dir-duel-h) for the duel and the skeleton", () => {
-    const tablet = TABLET();
-    expect(tablet, "no 601-900 px block").not.toBe("");
-    const h = rule(tablet, ".dir").match(/--dir-duel-h:\s*([\d.]+)px/);
-    expect(h).not.toBeNull();
-    // over the formula's 330.4 px at 900 (the corners never push it), the mock-up's 460
-    const formula = rule(PHONE(), ".dir").match(/--dir-duel-h:\s*(calc\([^;]+\));/)![1];
-    expect(Number(h![1])).toBeGreaterThan(evalCalc(formula, 72));
-    expect(Number(h![1])).toBe(460);
+  it("the tablet: NOT a taller duel, the phone's --dir-duel-h (P0-4: the player under it stays over half in view)", () => {
+    // Measured 3-dic: with 460 px at 768 × 900 the player was 20 % in view, the turn manager
+    // unmounted it and re-created it (e2e/directo-estados, turnero in 11 widths). The tablet
+    // keeps the phone's formula: no 601-900 px block, and nothing else overrides --dir-duel-h.
+    expect(TABLET(), "a 601-900 px block is back").toBe("");
+    const css = DUEL_CSS().replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css.match(/--dir-duel-h:/g) ?? [], "--dir-duel-h is set in more than one place").toHaveLength(1);
+    const formula = rule(PHONE(), ".dir").match(/--dir-duel-h:\s*(calc\([^;]+\));/);
+    expect(formula, "the phone's --dir-duel-h is not the formula").not.toBeNull();
+  });
+
+  it("the desktop from 1000 px: the seal slot reserves the method line in three lines (160 px column)", () => {
+    const desk = H7_DESK();
+    expect(desk).toMatch(/\.fx__seal\s*\{\s*min-height:\s*calc\(var\(--s3\) \+ 3rem \+ 4px \+ 3\.8 \* 11px \+ 4px \+ 1\.584rem\);/);
   });
 
   it("the desktop from 1000 px: side columns of 20 % (160 px at least), the 72 px middle with the glove between the bodies", () => {

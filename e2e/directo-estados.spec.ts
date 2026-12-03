@@ -690,9 +690,10 @@ test("«resultado»: el sello del ganador y los nombres salen enteros en cada an
           const foot = duel.querySelector(".duel__slot") as HTMLElement;
           const phone = window.matchMedia("(max-width: 900px)").matches;
           // h-7 (review): past a cap, a long surname shrinks in its side column instead of
-          // widening it over the bodies; at 320 px (the one width where both cannot be had)
-          // a 13-15 letter one goes down to about 9.5 px
-          const floor = window.innerWidth < 360 ? 9 : 12;
+          // widening it over the bodies. Only at 320 px and only for a 13-15 letter surname
+          // can 12 px and 30 px bodies not both be had (92 px column: 9.6 px at 15 letters);
+          // everything else keeps main's 12 px. Pending the owner's OK (see the branch notes).
+          const floor = window.innerWidth < 360 && name !== null && name.last.length >= 13 ? 9.5 : 12;
           // Every text node that changes, with what it said, to put it back.
           const undo: (() => void)[] = [];
           const put = (el: HTMLElement, text: string) => {
