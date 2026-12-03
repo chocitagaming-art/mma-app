@@ -177,19 +177,23 @@ test("la pestaña «Canales» de Tendencias es el directorio de canales de /vide
 // seguiría dando 200, sin error boundary y sin desbordarse: las tres cosas que
 // mira el bucle de rutas de arriba. Este test comprueba que la sección está y
 // que trae sus totales, que es lo que la distingue de la tabla que había antes.
-test("la ficha de combate trae el asalto a asalto con sus totales", async ({ page }) => {
+test("la ficha de combate trae el asalto a asalto, con los totales justo debajo", async ({ page }) => {
   // 3821 es uno de los ids estables que ya usa toda la suite: 5 asaltos, a
   // decisión unánime.
   await page.goto("/fights/3821", { waitUntil: "load" });
 
-  const seccion = page.locator("section").filter({ hasText: "Asalto a asalto" });
+  const seccion = page.locator("section#asaltos");
   await expect(seccion, "no está la sección del asalto a asalto").toHaveCount(1);
+  await expect(seccion.getByRole("heading", { level: 2, name: "Asalto a asalto" })).toHaveCount(1);
 
-  // Los cinco asaltos y la fila de totales.
-  await expect(seccion.getByText(/^Asalto 5$/)).toHaveCount(1);
+  // Los cinco asaltos (h-8, opción B: en el móvil uno cada vez, así que se
+  // cuentan en el DOM, no los visibles).
+  await expect(seccion.locator("h3", { hasText: /^Asalto 5$/ })).toHaveCount(1);
+  // h-8 (3-dic-2026): ya no hay «Total del combate» dentro: los totales son
+  // las Estadísticas, que van JUSTO DEBAJO. Si un día faltan, no cuadra nada.
   await expect(
-    seccion.getByText(/Total del combate/i),
-    "faltan los totales: son lo que permite cuadrar con las estadísticas del combate",
+    page.locator("section#asaltos + section#estadisticas"),
+    "los totales (Estadísticas) tienen que ir justo debajo del asalto a asalto",
   ).toHaveCount(1);
 
   // Y que NO se confunda con la función estrella, que va justo encima.
