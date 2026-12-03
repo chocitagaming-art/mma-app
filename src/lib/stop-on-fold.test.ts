@@ -48,11 +48,21 @@ describe("stopOnFold: a folded <details> stops the in-place player", () => {
   });
 
   it("opening again does not stop it (only folding does)", () => {
-    const details = new FakeDetails(false);
+    const details = new FakeDetails(true);
     let stops = 0;
     stopOnFold(iframeIn(details), () => stops++);
     details.unfold();
     expect(stops).toBe(0);
+  });
+
+  // Codex (3-dic, tarde): if the <details> is ALREADY folded when the listener
+  // is registered, its «toggle» has already fired and nothing would ever stop
+  // the iframe. A folded <details> at start means: stop now.
+  it("already folded when it starts listening → it stops at once", () => {
+    const details = new FakeDetails(false);
+    let stops = 0;
+    stopOnFold(iframeIn(details), () => stops++);
+    expect(stops).toBe(1);
   });
 
   it("the page closing it (previa → combate, React sets open=false) stops it too", () => {

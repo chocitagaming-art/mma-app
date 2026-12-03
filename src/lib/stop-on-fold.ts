@@ -11,6 +11,11 @@
 export function stopOnFold(player: Element | null, stop: () => void): () => void {
   const details = player?.closest("details") as (EventTarget & { open: boolean }) | null | undefined;
   if (!details) return () => {};
+  // Already folded when we start listening: its «toggle» is gone, stop now.
+  if (!details.open) {
+    stop();
+    return () => {};
+  }
   const onToggle = () => {
     if (!details.open) stop();
   };
