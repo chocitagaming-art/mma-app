@@ -96,7 +96,7 @@ describe("HomeNewsSection", () => {
       expect(tag).toContain('data-feed-item="news"');
     }
     expect(html).not.toContain('data-feed-item="video"');
-    expect(html).not.toContain("Reproducir:");
+    expect(html).not.toContain("data-facade-play");
   });
 
   it("one button only, «Más noticias en Tendencias», a btn--line with its arrow", () => {

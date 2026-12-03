@@ -103,7 +103,7 @@ async function medir(page: Page, width: number): Promise<Medida> {
     const estilo = getComputedStyle(cont);
     const c = cont.getBoundingClientRect();
     const video = (sec?: Element | null) =>
-      sec?.querySelector('button[aria-label^="Reproducir"], iframe');
+      sec?.querySelector('button[data-facade-play], iframe');
     return {
       contenido: {
         left: c.left + parseFloat(estilo.paddingLeft),
@@ -181,7 +181,7 @@ test(`${EVENTO}: el pesaje sin la caja redondeada ni la cabecera gris de antes [
     .locator("xpath=ancestor::section[1]");
   await expect(pesaje).toHaveCount(1);
   await expect(pesaje.locator("table tbody tr").first()).toBeVisible();
-  await expect(pesaje.locator('button[aria-label^="Reproducir"]')).toBeVisible();
+  await expect(pesaje.locator('button[data-facade-play]')).toBeVisible();
   await expect(pesaje.locator(".rounded-lg"), "el pesaje sigue con una caja redondeada").toHaveCount(0);
   await expect(pesaje.locator("tr.bg-muted\\/40"), "el pesaje sigue con la cabecera gris").toHaveCount(0);
   // One row per bout: a red side and a blue side, never the old one row per fighter.

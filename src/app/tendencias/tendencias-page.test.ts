@@ -145,7 +145,7 @@ describe("/tendencias · Todo y Noticias", () => {
     expect(texto(html)).toContain("Ves 12 de 20");
     // A news card opens its story in another tab; a video plays here.
     expect(html).toContain('href="https://www.marca.com/1"');
-    expect(html).toMatch(/aria-label="Reproducir: Clip \d"/);
+    expect(html).toMatch(/aria-label="Ver: Clip \d"/);
   });
 
   it("Noticias: the category chips with «Todas», the active one marked", async () => {
@@ -194,7 +194,7 @@ describe("/tendencias · pestaña Canales (la antigua /videos)", () => {
     expect(texto(shelf)).toContain("399 mil suscriptores");
     expect(shelf).toContain('href="https://www.youtube.com/@iqfight"');
     expect(texto(shelf)).toContain("Ver canal");
-    expect(shelf.match(/aria-label="Reproducir: /g)).toHaveLength(6);
+    expect(shelf.match(/aria-label="Ver: /g)).toHaveLength(6);
     expect(texto(html)).toContain("2 canales de MMA en español");
     // The avatars without our Referer: yt3.ggpht.com answers 429 with it.
     const avatars = html.match(/<span class="av"[^>]*><img [^>]*>/g) ?? [];

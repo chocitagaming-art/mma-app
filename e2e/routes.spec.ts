@@ -159,7 +159,7 @@ test("la pestaña «Canales» de Tendencias es el directorio de canales de /vide
   await expect(canales.first()).toHaveAttribute("aria-current", "true");
   await expect(estante.getByRole("link", { name: /Ver canal/ })).toHaveAttribute("href", /^https:\/\/www\.youtube\.com\//);
   await expect(
-    estante.locator('button[aria-label^="Reproducir: "]').first().or(estante.getByText("No hay vídeos disponibles ahora mismo.")),
+    estante.locator('button[data-facade-play]').first().or(estante.getByText("No hay vídeos disponibles ahora mismo.")),
   ).toBeVisible();
   // Another channel: its link opens it in the same shelf.
   if ((await canales.count()) > 1) {
