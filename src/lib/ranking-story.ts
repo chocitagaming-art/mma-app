@@ -186,7 +186,11 @@ export function rankHeadline(s: RankSeries): RankHeadline {
     }
     if (!first.champion) return { segs: [`Del número ${first.rank} a `, { b: c, tone: "belt" }] };
     if (pts.length === 1) return { segs: [{ b: cap(c), tone: "belt" }, ` en ${monthYear(last.date)}`] };
-    return { segs: [{ b: cap(c), tone: "belt" }, ` desde ${monthYear(first.date)}`] };
+    // Champion in every point: «desde» only from an observed start (a return, or his entry).
+    let back = pts.length - 1;
+    while (back > 0 && !pts[back].outSince) back--;
+    if (back > 0 || s.enteredObserved) return { segs: [{ b: cap(c), tone: "belt" }, ` desde ${monthYear(pts[back].date)}`] };
+    return { segs: [{ b: cap(c), tone: "belt" }], lede: sinceFirstSnapshot(s, first) };
   }
 
   const out = s.current === false ? ", y fuera" : "";
@@ -225,7 +229,22 @@ export function rankHeadline(s: RankSeries): RankHeadline {
 
   let start = pts.length - 1;
   while (start > 0 && pts[start - 1].rank === last.rank && !pts[start].outSince) start--;
-  return { segs: ["Número ", { b: String(last.rank) }, `${where} desde ${monthYear(pts[start].date)}`] };
+  // start > 0: a real change of place or a return. start === 0: only his entry is observed.
+  if (start > 0 || s.enteredObserved) {
+    return { segs: ["Número ", { b: String(last.rank) }, `${where} desde ${monthYear(pts[start].date)}`] };
+  }
+  return { segs: ["Número ", { b: String(last.rank) }, where], lede: sinceFirstSnapshot(s, first) };
+}
+
+/**
+ * The lede when the same place runs from our FIRST snapshot (not an observed
+ * start): he may have held it long before, so no «desde» in the headline. With
+ * the snapshots known (and no gap in the run) it is in every one we have.
+ */
+function sinceFirstSnapshot(s: RankSeries, first: RankPoint): string {
+  return s.current === null
+    ? `Ya lo era en la primera clasificación que tenemos (${monthYear(first.date)}).`
+    : `En cada clasificación que tenemos desde ${monthYear(first.date)}.`;
 }
 
 export type RankMilestone = {

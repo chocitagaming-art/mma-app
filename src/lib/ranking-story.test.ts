@@ -124,12 +124,38 @@ describe("rankHeadline", () => {
     expect(text(rankHeadline(s).segs)).toBe("Del número 6 a {{campeón}}");
   });
 
-  it("a current champion in every snapshot we have; a woman is «Campeona»", () => {
+  it("a champion since before our first snapshot: no invented «desde»; a woman is «Campeona»", () => {
     const [s] = buildRankSeries(
       [row("womens_flyweight", "2023-01-01", 0, true), row("womens_flyweight", "2023-06-01", 0, true)],
       snaps("womens_flyweight", ["2023-01-01", "2023-06-01"]),
     );
-    expect(text(rankHeadline(s).segs)).toBe("{{Campeona}} desde enero de 2023");
+    const h = rankHeadline(s);
+    expect(text(h.segs)).toBe("{{Campeona}}");
+    expect(h.lede).toBe("En cada clasificación que tenemos desde enero de 2023.");
+  });
+
+  it("a champion since our first snapshot, without the snapshots: only what we saw", () => {
+    const [s] = buildRankSeries(
+      [row("middleweight", "2023-01-01", 0, true), row("middleweight", "2023-06-01", 0, true)],
+      null,
+    );
+    const h = rankHeadline(s);
+    expect(text(h.segs)).toBe("{{Campeón}}");
+    expect(h.lede).toBe("Ya lo era en la primera clasificación que tenemos (enero de 2023).");
+  });
+
+  it("a champion who ENTERED the ranking as champion (observed): «Campeón desde»", () => {
+    const [s] = buildRankSeries(
+      [row("middleweight", "2023-03-01", 0, true), row("middleweight", "2023-06-01", 0, true)],
+      snaps("middleweight", ["2023-01-01", "2023-03-01", "2023-06-01"]),
+    );
+    expect(text(rankHeadline(s).segs)).toBe("{{Campeón}} desde marzo de 2023");
+    // Out of the list in April and May and back as champion: «desde» his return.
+    const [back] = buildRankSeries(
+      [row("middleweight", "2023-01-01", 0, true), row("middleweight", "2023-03-01", 0, true), row("middleweight", "2023-06-01", 0, true)],
+      snaps("middleweight"),
+    );
+    expect(text(rankHeadline(back).segs)).toBe("{{Campeón}} desde junio de 2023");
   });
 
   it("champion again after losing the belt", () => {
@@ -191,7 +217,34 @@ describe("rankHeadline", () => {
       [row("welterweight", "2023-01-01", 5), row("welterweight", "2023-06-01", 5)],
       snaps("welterweight", ["2023-01-01", "2023-06-01"]),
     );
-    expect(text(rankHeadline(flat).segs)).toBe("Número [5] desde enero de 2023");
+    const h = rankHeadline(flat);
+    expect(text(h.segs)).toBe("Número [5]");
+    expect(h.lede).toBe("En cada clasificación que tenemos desde enero de 2023.");
+  });
+
+  it("the same place since a REAL change: «Número 5 desde» the date he got back to it", () => {
+    const [s] = buildRankSeries(
+      [row("welterweight", "2023-01-01", 5), row("welterweight", "2023-02-01", 7), row("welterweight", "2023-03-01", 5), row("welterweight", "2023-06-01", 5)],
+      snaps("welterweight", ["2023-01-01", "2023-02-01", "2023-03-01", "2023-06-01"]),
+    );
+    const h = rankHeadline(s);
+    expect(text(h.segs)).toBe("Número [5] desde marzo de 2023");
+    expect(h.lede).toBeUndefined();
+  });
+
+  it("the same place since he entered the ranking (observed): «desde» his entry", () => {
+    const [s] = buildRankSeries(
+      [row("welterweight", "2023-02-01", 5), row("welterweight", "2023-06-01", 5)],
+      snaps("welterweight", ["2023-01-01", "2023-02-01", "2023-06-01"]),
+    );
+    expect(text(rankHeadline(s).segs)).toBe("Número [5] desde febrero de 2023");
+  });
+
+  it("the same place since our first snapshot, without the snapshots: no «desde», no «cada»", () => {
+    const [s] = buildRankSeries([row("welterweight", "2023-01-01", 5), row("welterweight", "2023-06-01", 5)], null);
+    const h = rankHeadline(s);
+    expect(text(h.segs)).toBe("Número [5]");
+    expect(h.lede).toBe("Ya lo era en la primera clasificación que tenemos (enero de 2023).");
   });
 
   it("the pound-for-pound, and out of it (the mock-up's «… del libra por libra, y fuera»)", () => {
