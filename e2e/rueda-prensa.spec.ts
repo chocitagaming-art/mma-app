@@ -134,7 +134,9 @@ test(`${EVENTO}: la rueda de prensa va en la misma caja que el careo, de 360 a 1
         bloques: {
           "el rótulo de la rueda": caja(rueda?.querySelector("h2"), "el rótulo de la rueda"),
           "el vídeo de la rueda": caja(video(rueda), "el vídeo de la rueda"),
-          "el título de la rueda": caja(rueda?.querySelector("p"), "el título de la rueda"),
+          // [h-10] 3-dic: the title lives in the broadcast band under the video, after its
+          // «VÍDEO» tag; what lines up with the face-off is the band itself.
+          "el rótulo con el título de la rueda": caja(rueda?.querySelector(".bcast"), "el rótulo de la rueda"),
         },
       };
     });

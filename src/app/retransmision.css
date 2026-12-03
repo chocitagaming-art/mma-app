@@ -1569,10 +1569,11 @@ textarea.inp{min-height:216px;resize:vertical}
 .p4r__rec{display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-align:right;white-space:nowrap;color:var(--ink)}
 .p4r__rec [data-fight-count]{font-size:.82rem;color:var(--ink-3)}
 /* [s22] 3-dic (owner: the phone): a 44 x 44 px target that takes no more room than the old
-   32 px link. The padding grows the box, the negative margin gives the same back, so neither the
-   text nor the row moves; 4 px a side leaves 8 px of the 12 px gap before the record/fights. */
+   32 px link. The box grows 6 px up and down and the negative margin gives them back, so neither
+   the text nor the row moves. Nothing sideways: the word is already wider than 44 px, and a
+   horizontal negative margin pushed the target out of its row (e2e portada-p4p, 3-dic). */
 .p4r__cmp{position:relative;z-index:2;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;
-  padding:0 4px;margin:-6px -4px;font:700 .82rem/1 var(--f-cond);letter-spacing:.06em;
+  padding:0;margin:-6px 0;font:700 .82rem/1 var(--f-cond);letter-spacing:.06em;
   text-transform:uppercase;color:var(--ink-2);text-decoration:underline;text-underline-offset:.22em}
 .p4r__cmp:hover{color:var(--ink)}
 .p4r__cmp:focus-visible{outline:2px solid var(--air-ink);outline-offset:2px}

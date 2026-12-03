@@ -308,7 +308,9 @@ test("a 320 y 390 px «Comparar» se toca en 44 × 44 px y deja 8 px al récord"
         const r = a.getBoundingClientRect();
         const prev = a.previousElementSibling?.getBoundingClientRect() ?? null;
         // Same line as the element before it: the gap must stay clear.
-        const juntos = prev !== null && prev.bottom > r.top && prev.top < r.bottom;
+        // (By its text line: the 44 px box reaches 6 px into the line above when it wraps.)
+        const centro = (r.top + r.bottom) / 2;
+        const juntos = prev !== null && prev.top < centro && prev.bottom > centro;
         return { ancho: r.width, alto: r.height, hueco: juntos ? r.left - prev!.right : null };
       }),
     );
