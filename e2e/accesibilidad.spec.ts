@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { medirContrasteEnDegradados } from "./contraste-degradado";
-import { expectNoHorizontalOverflow } from "./helpers";
+import { expectNoHorizontalOverflow, fakeYouTubeEmbeds } from "./helpers";
 
 // T8 de la película — la primera auditoría de accesibilidad automática del repo.
 //
@@ -181,8 +181,8 @@ async function auditar(page: Page) {
   // un tile va sobre el degradado de PREMIUM_TILE, y ante un degradado axe se
   // abstiene: 29 nodos del bloque de agarre caían ahí en silencio mientras la
   // cabecera de este fichero afirmaba cubrir el contraste de texto.
-  // (h-8, 3-dic-2026: la ficha de combate ya no usa tiles; los que quedan
-  // están en la ficha de luchador y en la portada.)
+  // (h-8, 3-dic-2026: la ficha de combate ya no usa tiles; d-13: la ficha de
+  // luchador casi tampoco. Los que quedan: la portada, con favoritos.)
   const candidatos = incomplete
     .filter((v) => v.id === "color-contrast")
     .flatMap((v) =>
@@ -369,22 +369,59 @@ test("los nodos que el resolvedor de degradados NO sabe medir siguen siendo los 
   // Y que efectivamente esté midiendo: un resolvedor que no resuelve nada
   // también devolvería cero fallos.
   //
-  // h-8 (3-dec-2026): the fight page no longer has a single PREMIUM_TILE (the
-  // film, the grip and round by round moved onto the flat `.band`), so on
-  // /fights/14232 there is nothing left for the resolver to RESOLVE: only the
-  // `sinResolver` list above still means something there. The «it is really
-  // measuring» check moves to the fighter page, whose strike silhouette (two
-  // translucent bg-muted/70 panels on the tile's gradient, ~15 texts each) and
-  // ranking trajectory still sit on PREMIUM_TILE. The bar is >10, not >20: the
-  // count there was never measured, and the point is «not zero».
-  await page.goto("/fighters/6493");
+  // h-8 (3-dec-2026): the fight page no longer has a single PREMIUM_TILE, so on
+  // /fights/14232 only the `sinResolver` list above still means something.
+  // d-13 (3-dec-2026): the fighter page lost its tiles too. The strike
+  // silhouette now sits on the flat cage band (its text is on the PHOTO, which
+  // no colour resolver can compose), and the ranking trajectory is being moved
+  // off the tile in parallel (t1/ficha-ranking); UpcomingBouts is still a tile,
+  // but it is empty for a fighter with no bout booked. So the «it is really
+  // measuring» check goes where PREMIUM_TILE still lives and does not depend on
+  // the week's data: the home's «Tus favoritos» strip, seeded with five real
+  // fighters. Each card puts at least two texts on the tile's gradient (the
+  // name and the next-bout line, whatever it says), so ten or more nodes.
+  // Only that strip is audited (include + color-contrast), like the champion
+  // test above: the rest of the home is audited elsewhere.
+  const semilla = [
+    { id: 6493, name: "Charles Oliveira" },
+    { id: 6495, name: "Mateusz Gamrot" },
+    { id: 6344, name: "Quillan Salkilld" },
+    { id: 4361, name: "Cristian Perez" },
+    { id: 263, name: "Lucas Camacho" },
+  ].map((f, i) => ({ ...f, headshotUrl: null, addedAt: i + 1 }));
+  // Seeded before the page runs: the favourites store only hears `storage` and
+  // its own CustomEvent, never a write made afterwards (favoritos.spec.ts).
+  await page.addInitScript((valor) => localStorage.setItem("mma:favorites", valor), JSON.stringify(semilla));
+  // The home mounts YouTube players on its own: the fake one, no real network.
+  await fakeYouTubeEmbeds(page);
+  await page.goto("/");
   await expect(page.locator("#main-content")).toBeVisible();
   await esperarTema(page);
-  const ficha = await auditar(page);
+  const franja = page.locator('[data-home-section="favoritos"]');
+  await expect(franja.getByRole("heading", { name: "Luchadores guardados", level: 2 })).toBeVisible();
+  // Measured once the next-bout line has settled: a node re-rendered between
+  // axe and the resolver would land in `sinResolver` («el selector ya no
+  // encuentra el nodo») instead of being measured.
+  await expect(franja.getByText("Cargando próximo combate…")).toHaveCount(0);
+  await franja.scrollIntoViewIfNeeded();
+  const { incomplete } = await new AxeBuilder({ page })
+    .include('[data-home-section="favoritos"]')
+    .withRules(["color-contrast"])
+    .analyze();
+  const portada = await medirContrasteEnDegradados(
+    page,
+    incomplete.flatMap((v) =>
+      v.nodes.map((n) => ({
+        target: n.target.map(String),
+        html: n.html,
+        mensaje: [...n.any, ...n.all, ...n.none].map((c) => c.message ?? "").join(" "),
+      })),
+    ),
+  );
   expect(
-    ficha.degradados.resueltos,
-    "el resolvedor no midió ni un nodo en /fighters/6493: o axe dejó de devolver incomplete, o el filtro los descarta todos, o la ficha ya no tiene tiles con degradado (entonces busca otra página que los tenga)",
-  ).toBeGreaterThan(10);
+    portada.resueltos,
+    `el resolvedor no midió ni un nodo en la franja de favoritos de la portada: o axe dejó de devolver incomplete, o el filtro los descarta todos, o la franja ya no usa PREMIUM_TILE (entonces busca otra página que lo use). Sin resolver: ${JSON.stringify(portada.sinResolver)}`,
+  ).toBeGreaterThanOrEqual(10);
 });
 
 test("la lista de deuda de accesibilidad sigue vacía", async ({ page }) => {
