@@ -79,6 +79,22 @@
   .dir .film__leg .film__sw svg{width:10px}
   .dir .film__nota{margin:6px 0 0;font-size:.8rem;line-height:1.45;color:var(--ink-3);max-width:62ch}
 
+  /* ---------- option D (s22, maqueta-pelicula, 3-dic): the strip under the player ----------
+     LiveFilm part="strip" is the score line and the chart, in the AHORA grid (area film,
+     directo-pagina.css). It shows at ≤ 600 px only; there the full film of «Combate a
+     combate» keeps its legend and note and drops the same two, so one chart is painted. */
+  .dir .fstrip{display:none}
+  .dir .fstrip .blk-h{margin-bottom:var(--s2)}
+  .dir .fstrip__more{display:inline-flex;align-items:center;min-height:44px;font-size:.84rem;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px}
+  .dir .fstrip__more:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .dir .datos__b .film{scroll-margin-top:calc(var(--site-header-height,65px) + var(--s4))}
+  @media (max-width:600px){
+    .dir .fstrip{display:block;grid-area:film;min-width:0}
+    .dir .datos__b .film:not(.film--strip) > .film__now,
+    .dir .datos__b .film:not(.film--strip) > .film__svg{display:none}
+    .dir .datos__b .film:not(.film--strip) > .film__leg{margin-top:0}
+  }
+
   @media (max-width:600px){
     .dir .film__av:not(.film__av--s){width:32px;height:32px}
     .dir .film__sd .num{font-size:1.7rem}

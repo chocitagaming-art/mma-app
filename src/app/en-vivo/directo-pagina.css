@@ -217,4 +217,14 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
+
+  /* Option D (s22): on phones, the film's strip (LiveFilm part="strip",
+     directo-pelicula.css) gets its own row right under the player and before
+     the odds. Only when the strip is there: an empty named row would still
+     take a gap and nudge the odds in the other states. */
+  @media (max-width: 600px) {
+    .dir .ahora__g:has(> .fstrip) {
+      grid-template-areas: "ev" "head" "duel" "tv" "film" "pr";
+    }
+  }
 }

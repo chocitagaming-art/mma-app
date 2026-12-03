@@ -225,3 +225,110 @@ describe("LiveFilm", () => {
     expect(imports.filter((i) => /fight-grip-live|components\/fight\/fight-timeline/.test(i))).toEqual([]);
   });
 });
+
+/** The last value the sheet gives `prop` on `selector` at a screen width, from its own rules only. */
+function cssDecl(css: string, selector: string, prop: string, screen: number): string | null {
+  let value: string | null = null;
+  for (const rule of cssRules(css)) {
+    if (rule.otherMedia || !rule.selectors.includes(selector)) continue;
+    if (rule.maxWidth != null && screen > rule.maxWidth) continue;
+    const m = new RegExp(`(?:^|;|\\s)${prop}:\\s*([^;]+)`).exec(rule.body);
+    if (m) value = m[1].trim();
+  }
+  return value;
+}
+
+const ids = (html: string) => [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+
+// s22 (3-dic, the owner chose option D of maqueta-pelicula): on phones the score
+// line and the chart go right under the player; legend and note stay below.
+describe("LiveFilm · la tira del móvil (opción D)", () => {
+  const strip = (props: Partial<Parameters<typeof LiveFilm>[0]> = {}) => render({ part: "strip", ...props });
+
+  it("tira: marcador y gráfica, sin leyenda ni nota, y el enlace «Leyenda y detalle, más abajo ↓» al bloque de abajo", () => {
+    const html = strip();
+    expect(html.startsWith('<div class="fstrip">')).toBe(true);
+    expect(html).toContain('class="film__now"');
+    expect(html).toMatch(/<svg class="film__svg"[^>]*role="img"/);
+    expect(html).not.toContain("film__leg");
+    expect(html).not.toContain("film__nota");
+    expect(text(html)).toContain("La película");
+    expect(html).toMatch(/<a class="fstrip__more" href="#pelicula-detalle">Leyenda y detalle, más abajo ↓<\/a>/);
+    // the full film carries the anchor's target
+    expect(render()).toMatch(/<figure class="film" id="pelicula-detalle">/);
+    expect(ids(render())).toContain("pelicula-detalle");
+  });
+
+  it("tira: los mismos datos que la película entera (cifras, reloj, marcas, etiqueta)", () => {
+    const full = render({ live: true });
+    const html = strip({ live: true });
+    const label = (h: string) => /<svg[^>]*role="img"[^>]*aria-label="([^"]*)"/.exec(h)?.[1];
+    expect(label(html)).toBe(label(full));
+    expect(text(/class="film__now">([\s\S]*?)<svg/.exec(html)?.[1] ?? "")).toMatch(/Makhachev 18 .*R2 1:20.* Ejemplar 16/);
+    expect(html.match(/class="fm fm--/g)).toHaveLength(4);
+    expect(html).toContain('class="film__nowline ease"');
+  });
+
+  it("ids: la tira y la película entera conviven en la página sin repetir ninguno", () => {
+    const all = [...ids(strip()), ...ids(render())];
+    expect(all.length).toBeGreaterThan(3);
+    expect(new Set(all).size).toBe(all.length);
+    // and the strip's url(#…) point at its own defs
+    const refs = [...strip().matchAll(/url\(#([^)]+)\)/g)].map((m) => m[1]);
+    expect(refs.length).toBeGreaterThan(0);
+    for (const r of refs) expect(ids(strip())).toContain(r);
+  });
+
+  it("tira sin muestras → null (no deja un título «La película» vacío bajo el vídeo)", () => {
+    expect(strip({ samples: [] })).toBe("");
+  });
+
+  it("CSS: la tira solo se ve a ≤ 600 px, en el área film; ahí la película de abajo pierde marcador y gráfica", () => {
+    const css = readFileSync(join(process.cwd(), "src/app/en-vivo/directo-pelicula.css"), "utf8");
+    for (const w of [1440, 1024, 900, 768, 601]) {
+      expect(cssDecl(css, ".dir .fstrip", "display", w), `tira a ${w}`).toBe("none");
+      expect(cssDecl(css, ".dir .datos__b .film:not(.film--strip) > .film__svg", "display", w), `gráfica de abajo a ${w}`).toBeNull();
+    }
+    for (const w of [600, 390, 360]) {
+      expect(cssDecl(css, ".dir .fstrip", "display", w), `tira a ${w}`).toBe("block");
+      expect(cssDecl(css, ".dir .fstrip", "grid-area", w)).toBe("film");
+      for (const part of ["film__now", "film__svg"]) {
+        expect(cssDecl(css, `.dir .datos__b .film:not(.film--strip) > .${part}`, "display", w), `${part} de abajo a ${w}`).toBe("none");
+      }
+      // legend and note stay
+      expect(cssDecl(css, ".dir .datos__b .film:not(.film--strip) > .film__leg", "display", w)).toBeNull();
+    }
+    // the link is a 44 px touch target with legible text
+    expect(cssDecl(css, ".dir .fstrip__more", "min-height", 390)).toBe("44px");
+    expect(cssFontSizePx(css, ".dir .fstrip__more", 390)).toBeGreaterThanOrEqual(12);
+  });
+
+  it("CSS: a ≤ 600 px la rejilla de AHORA pone la tira justo DEBAJO del vídeo y antes de las cuotas, solo si hay tira", () => {
+    const css = readFileSync(join(process.cwd(), "src/app/en-vivo/directo-pagina.css"), "utf8");
+    const areas = (sel: string, w: number) =>
+      (cssDecl(css, sel, "grid-template-areas", w) ?? "").match(/"[^"]*"/g)?.map((a) => a.replace(/"/g, ""));
+    expect(areas(".dir .ahora__g:has(> .fstrip)", 390)).toEqual(["ev", "head", "duel", "tv", "film", "pr"]);
+    expect(areas(".dir .ahora__g:has(> .fstrip)", 768)).toBeUndefined();
+    // without the strip the phone grid is the old one (no empty row, no extra gap)
+    expect(areas(".dir .ahora__g", 390)).toEqual(["ev", "head", "duel", "tv", "pr"]);
+    // desktop untouched
+    expect(areas(".dir .ahora__g", 1440)).toEqual(["ev ev", "head head", "duel tv", "duel pr"]);
+  });
+
+  it("fuente: page.tsx pinta la tira en AHORA, después del reproductor (.tvw) y antes de las cuotas, con las mismas props", () => {
+    const src = readFileSync(join(process.cwd(), "src/app/en-vivo/page.tsx"), "utf8");
+    const grid = src.indexOf('<div className="wrap ahora__g">');
+    const tvw = src.indexOf('<div className="tvw">', grid);
+    const stripAt = src.indexOf('<LiveFilm {...filmProps} part="strip" />', grid);
+    const odds = src.indexOf("<LivePrediction", grid);
+    const sectionEnd = src.indexOf("</section>", grid);
+    expect(grid).toBeGreaterThan(0);
+    expect(tvw).toBeGreaterThan(grid);
+    expect(stripAt).toBeGreaterThan(tvw);
+    expect(odds).toBeGreaterThan(stripAt);
+    expect(sectionEnd).toBeGreaterThan(odds);
+    // one set of props for both: the strip can never show another fight or another clock
+    expect(src).toContain("const film = filmProps ? <LiveFilm {...filmProps} /> : null;");
+    expect(src.match(/<LiveFilm\b/g)).toHaveLength(2);
+  });
+});

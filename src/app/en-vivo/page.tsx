@@ -263,17 +263,18 @@ export default async function LivePage() {
         : null;
 
   // The film of the fight on, sealing or just decided (LiveFilm is null with no samples).
-  const film =
-    focus && ON_STAGE.has(view.state) ? (
-      <LiveFilm
-        samples={sampleSeries.get(focus.bout.fightId) ?? []}
-        red={focus.bout.red}
-        blue={focus.bout.blue}
-        scheduledRounds={focus.bout.scheduledRounds}
-        live={view.state === "combate"}
-        weightClass={focus.bout.weightClass}
-      />
-    ) : null;
+  const filmProps =
+    focus && ON_STAGE.has(view.state)
+      ? {
+          samples: sampleSeries.get(focus.bout.fightId) ?? [],
+          red: focus.bout.red,
+          blue: focus.bout.blue,
+          scheduledRounds: focus.bout.scheduledRounds,
+          live: view.state === "combate",
+          weightClass: focus.bout.weightClass,
+        }
+      : null;
+  const film = filmProps ? <LiveFilm {...filmProps} /> : null;
 
   const groups = cardGroups(view.rows, slots);
   const prelimsFirst = groups.length > 1 && groups[0].key !== "main";
@@ -326,6 +327,12 @@ export default async function LivePage() {
               </div>
             )}
           </div>
+          {/* Option D (s22, 3-dic): on phones (≤ 600 px) the film's score and chart
+              as a strip right UNDER the player and before the odds; CSS hides it
+              wider and, on phones, hides the same two in «Combate a combate»,
+              whose legend and note stay there. Below the player on purpose: it
+              grows and shrinks with the fight and must never push it (P0-4). */}
+          {filmProps ? <LiveFilm {...filmProps} part="strip" /> : null}
           {prediction ? (
             <LivePrediction fase={view.state} row={prediction.row} aside={prediction.aside} note={prediction.note} />
           ) : null}

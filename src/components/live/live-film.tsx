@@ -72,7 +72,20 @@ export type LiveFilmProps = {
   live?: boolean;
   /** For the silhouette of a fighter with no photo (women's divisions). */
   weightClass?: string | null;
+  /**
+   * "full" (default): the whole film, the one of «Combate a combate».
+   * "strip": option D of the mobile mock-up (maqueta-pelicula, 3-dic): the score
+   * line and the chart only, under the player in the AHORA grid, with a link to
+   * the legend and the note, which stay in the full film below. CSS shows the
+   * strip at ≤ 600 px only and hides the full film's score and chart there, so
+   * each width paints ONE chart. Same props, same server render, no polling of
+   * its own; its SVG ids carry a suffix so the two never collide.
+   */
+  part?: "full" | "strip";
 };
+
+/** The anchor of the strip's «Leyenda y detalle, más abajo ↓». */
+export const FILM_DETAIL_ID = "pelicula-detalle";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -152,7 +165,7 @@ function LegendGlyph({ kind }: { kind: FilmMarkKind }) {
   );
 }
 
-export function LiveFilm({ samples, red, blue, scheduledRounds, live = false, weightClass }: LiveFilmProps) {
+export function LiveFilm({ samples, red, blue, scheduledRounds, live = false, weightClass, part = "full" }: LiveFilmProps) {
   const timeline = buildFightTimeline(samples, red.id, blue.id);
   if (!timeline) return null;
 
@@ -168,8 +181,8 @@ export function LiveFilm({ samples, red, blue, scheduledRounds, live = false, we
   const x = (s: number) => PAD.left + (PW * Math.min(Math.max(s, 0), domain)) / domain;
   const y = (v: number) => PAD.top + PH * (1 - Math.min(Math.max(v, 0), ymax) / ymax);
   const xNow = x(now);
-  // One film per page; the ids only need to be unique there.
-  const uid = `film-${red.id ?? "r"}-${blue.id ?? "b"}`;
+  // One film per page (plus its mobile strip); the ids only need to be unique there.
+  const uid = `film-${red.id ?? "r"}-${blue.id ?? "b"}${part === "strip" ? "-tira" : ""}`;
 
   // ESPN's counts are cumulative from zero: the line starts at the origin.
   const line = (points: TimelinePoint[]) =>
@@ -215,135 +228,158 @@ export function LiveFilm({ samples, red, blue, scheduledRounds, live = false, we
     );
   };
 
-  return (
-    <figure className="film">
-      <div className="film__now">
-        <div className="film__sd film__sd--r">
-          <Face fighter={red} corner="r" weightClass={weightClass} />
-          <span className="mk mk--r" aria-hidden="true" />
-          <span className="film__nm">{names.red}</span> <CountUp className="num" value={totals.red.ssl} />
-        </div>
-        <p className="film__clk" aria-hidden="true">
-          R{clock.round}
-          <b>{clock.clock}</b>
-        </p>
-        <div className="film__sd film__sd--b">
-          <Face fighter={blue} corner="b" weightClass={weightClass} />
-          <span className="mk mk--b" aria-hidden="true" />
-          <span className="film__nm">{names.blue}</span> <CountUp className="num" value={totals.blue.ssl} />
-        </div>
+  const scoreLine = (
+    <div className="film__now">
+      <div className="film__sd film__sd--r">
+        <Face fighter={red} corner="r" weightClass={weightClass} />
+        <span className="mk mk--r" aria-hidden="true" />
+        <span className="film__nm">{names.red}</span> <CountUp className="num" value={totals.red.ssl} />
       </div>
-      <svg className="film__svg" viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={label}>
-        <defs>
-          <pattern id={`${uid}-hatch`} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <line className="film__hatchline" x1="0" y1="0" x2="0" y2="8" strokeWidth="1.5" />
-          </pattern>
-          <clipPath id={`${uid}-plot`}>
-            <rect x={PAD.left} y={PAD.top} width={PW} height={PH} />
-          </clipPath>
-          <clipPath id={`${uid}-reveal`}>
-            <rect
-              className="film__clip ease"
-              x={PAD.left - 4}
-              y="0"
-              width={PW + 8}
-              height={H}
-              style={{ transformOrigin: `${PAD.left - 4}px 0`, transform: `scaleX(${revealScale.toFixed(4)})` }}
-            />
-          </clipPath>
-        </defs>
-
-        {[0, ymax / 2, ymax].map((v) => (
-          <g key={`y${v}`} className="film__grid">
-            <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} strokeDasharray="2 4" />
-            <text x={PAD.left - 6} y={y(v) + 4} textAnchor="end">
-              {v}
-            </text>
-          </g>
-        ))}
-
-        {/* the future, hatched: it slides right as the clock runs */}
-        <g clipPath={`url(#${uid}-plot)`}>
+      <p className="film__clk" aria-hidden="true">
+        R{clock.round}
+        <b>{clock.clock}</b>
+      </p>
+      <div className="film__sd film__sd--b">
+        <Face fighter={blue} corner="b" weightClass={weightClass} />
+        <span className="mk mk--b" aria-hidden="true" />
+        <span className="film__nm">{names.blue}</span> <CountUp className="num" value={totals.blue.ssl} />
+      </div>
+    </div>
+  );
+  const chart = (
+    <svg className="film__svg" viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={label}>
+      <defs>
+        <pattern id={`${uid}-hatch`} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line className="film__hatchline" x1="0" y1="0" x2="0" y2="8" strokeWidth="1.5" />
+        </pattern>
+        <clipPath id={`${uid}-plot`}>
+          <rect x={PAD.left} y={PAD.top} width={PW} height={PH} />
+        </clipPath>
+        <clipPath id={`${uid}-reveal`}>
           <rect
-            className="film__future ease"
-            x={PAD.left}
-            y={PAD.top}
-            width={PW}
-            height={PH}
-            fill={`url(#${uid}-hatch)`}
-            style={{ transform: `translateX(${(xNow - PAD.left).toFixed(1)}px)` }}
+            className="film__clip ease"
+            x={PAD.left - 4}
+            y="0"
+            width={PW + 8}
+            height={H}
+            style={{ transformOrigin: `${PAD.left - 4}px 0`, transform: `scaleX(${revealScale.toFixed(4)})` }}
           />
+        </clipPath>
+      </defs>
+
+      {[0, ymax / 2, ymax].map((v) => (
+        <g key={`y${v}`} className="film__grid">
+          <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} strokeDasharray="2 4" />
+          <text x={PAD.left - 6} y={y(v) + 4} textAnchor="end">
+            {v}
+          </text>
         </g>
+      ))}
 
-        {/* round separators, drawn when the clock reaches them */}
-        {roundStarts.map((s, i) => (
-          <g key={`r${i + 1}`} className="rsep">
-            {i > 0 ? <line x1={x(s)} x2={x(s)} y1={PAD.top - 22} y2={H - 4} strokeWidth="1.2" /> : null}
-            <rect x={x(s) + 4} y={PAD.top - 24} width="26" height="16" />
-            <text className="rl" x={x(s) + 17} y={PAD.top - 12} textAnchor="middle">
-              R{i + 1}
-            </text>
-          </g>
-        ))}
+      {/* the future, hatched: it slides right as the clock runs */}
+      <g clipPath={`url(#${uid}-plot)`}>
+        <rect
+          className="film__future ease"
+          x={PAD.left}
+          y={PAD.top}
+          width={PW}
+          height={PH}
+          fill={`url(#${uid}-hatch)`}
+          style={{ transform: `translateX(${(xNow - PAD.left).toFixed(1)}px)` }}
+        />
+      </g>
 
-        {/* control bands + the two lines; the clip uncovers them */}
-        <g clipPath={`url(#${uid}-reveal)`}>
-          {timeline.control.map((band) => {
-            const span = Math.max(1, band.to - band.from);
-            const share = Math.min(1, band.seconds / span);
-            return (
-              <rect
-                key={`c-${band.owner}-${band.from}`}
-                className={`film__band film__band--${band.owner === "red" ? "r" : "b"}`}
-                x={x(band.from).toFixed(1)}
-                y={PAD.top}
-                width={Math.max(0, x(band.to) - x(band.from)).toFixed(1)}
-                height={PH}
-                opacity={(0.05 + 0.14 * share).toFixed(3)}
-              >
-                <title>{`Control de ${names[band.owner]} · ${filmMmss(band.seconds)}`}</title>
-              </rect>
-            );
-          })}
-          {timeline.blue.points.length > 0 ? (
-            <polyline className="film__line film__line--b" points={line(timeline.blue.points)} fill="none" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" strokeDasharray="7 4" />
-          ) : null}
-          {timeline.red.points.length > 0 ? (
-            <polyline className="film__line film__line--r" points={line(timeline.red.points)} fill="none" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-          ) : null}
+      {/* round separators, drawn when the clock reaches them */}
+      {roundStarts.map((s, i) => (
+        <g key={`r${i + 1}`} className="rsep">
+          {i > 0 ? <line x1={x(s)} x2={x(s)} y1={PAD.top - 22} y2={H - 4} strokeWidth="1.2" /> : null}
+          <rect x={x(s) + 4} y={PAD.top - 24} width="26" height="16" />
+          <text className="rl" x={x(s) + 17} y={PAD.top - 12} textAnchor="middle">
+            R{i + 1}
+          </text>
         </g>
+      ))}
 
-        {/* marks on the line, at the sample that brought them */}
-        {marks.map(markNode)}
-
-        {live ? (
-          <line
-            className="film__nowline ease"
-            x1="0"
-            x2="0"
-            y1={PAD.top}
-            y2={BOTTOM}
-            strokeDasharray="3 3"
-            style={{ transform: `translateX(${xNow.toFixed(1)}px)` }}
-          />
+      {/* control bands + the two lines; the clip uncovers them */}
+      <g clipPath={`url(#${uid}-reveal)`}>
+        {timeline.control.map((band) => {
+          const span = Math.max(1, band.to - band.from);
+          const share = Math.min(1, band.seconds / span);
+          return (
+            <rect
+              key={`c-${band.owner}-${band.from}`}
+              className={`film__band film__band--${band.owner === "red" ? "r" : "b"}`}
+              x={x(band.from).toFixed(1)}
+              y={PAD.top}
+              width={Math.max(0, x(band.to) - x(band.from)).toFixed(1)}
+              height={PH}
+              opacity={(0.05 + 0.14 * share).toFixed(3)}
+            >
+              <title>{`Control de ${names[band.owner]} · ${filmMmss(band.seconds)}`}</title>
+            </rect>
+          );
+        })}
+        {timeline.blue.points.length > 0 ? (
+          <polyline className="film__line film__line--b" points={line(timeline.blue.points)} fill="none" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" strokeDasharray="7 4" />
         ) : null}
-
-        {headBlue ? (
-          // keyed by the axis top: a new Y scale remounts the head in place (lines and
-          // marks jump to it at once); a plain refresh keeps it and it slides
-          <g key={`hb-${ymax}`} className="film__head film__head--b ease" style={{ transform: headBlue }}>
-            <circle key={`pb${beat}`} className="pulse" r="6" fill="none" strokeWidth="2" />
-            <rect x="-4.5" y="-4.5" width="9" height="9" transform="rotate(45)" />
-          </g>
+        {timeline.red.points.length > 0 ? (
+          <polyline className="film__line film__line--r" points={line(timeline.red.points)} fill="none" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
         ) : null}
-        {headRed ? (
-          <g key={`hr-${ymax}`} className="film__head film__head--r ease" style={{ transform: headRed }}>
-            <circle key={`pr${beat}`} className="pulse" r="6" fill="none" strokeWidth="2" />
-            <circle r="5" />
-          </g>
-        ) : null}
-      </svg>
+      </g>
 
+      {/* marks on the line, at the sample that brought them */}
+      {marks.map(markNode)}
+
+      {live ? (
+        <line
+          className="film__nowline ease"
+          x1="0"
+          x2="0"
+          y1={PAD.top}
+          y2={BOTTOM}
+          strokeDasharray="3 3"
+          style={{ transform: `translateX(${xNow.toFixed(1)}px)` }}
+        />
+      ) : null}
+
+      {headBlue ? (
+        // keyed by the axis top: a new Y scale remounts the head in place (lines and
+        // marks jump to it at once); a plain refresh keeps it and it slides
+        <g key={`hb-${ymax}`} className="film__head film__head--b ease" style={{ transform: headBlue }}>
+          <circle key={`pb${beat}`} className="pulse" r="6" fill="none" strokeWidth="2" />
+          <rect x="-4.5" y="-4.5" width="9" height="9" transform="rotate(45)" />
+        </g>
+      ) : null}
+      {headRed ? (
+        <g key={`hr-${ymax}`} className="film__head film__head--r ease" style={{ transform: headRed }}>
+          <circle key={`pr${beat}`} className="pulse" r="6" fill="none" strokeWidth="2" />
+          <circle r="5" />
+        </g>
+      ) : null}
+    </svg>
+  );
+
+  if (part === "strip") {
+    return (
+      <div className="fstrip">
+        <div className="blk-h">
+          <h3>La película</h3>
+        </div>
+        <figure className="film film--strip">
+          {scoreLine}
+          {chart}
+        </figure>
+        <a className="fstrip__more" href={`#${FILM_DETAIL_ID}`}>
+          Leyenda y detalle, más abajo ↓
+        </a>
+      </div>
+    );
+  }
+
+  return (
+    <figure className="film" id={FILM_DETAIL_ID}>
+      {scoreLine}
+      {chart}
       <ul className="film__leg">
         <li className="film__who">
           <Face fighter={red} corner="r" small weightClass={weightClass} />
