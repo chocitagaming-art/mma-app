@@ -1799,6 +1799,36 @@ textarea.inp{min-height:216px;resize:vertical}
 .film__key li{display:flex;align-items:center;gap:8px}
 .film__note{margin:6px 0 0;max-width:66ch;font-size:.82rem;line-height:1.45;color:var(--ink-3)}
 
+/* d-5 film animation (final/pelea.html: drawFilm(true), .pel__tip, #pel-tip).
+   The draw itself is WAAPI in film-chart-interactive.tsx (.film__lines grows
+   from the plot's left edge, 1100 ms, once); here only the label, its hairline
+   and the header fix. */
+.film__plot{position:relative;touch-action:pan-y;outline-offset:4px}
+.film__plot svg{display:block}
+.film__hv{position:absolute;width:1px;margin-left:-.5px;background:var(--ink-2);pointer-events:none}
+.film__tip{position:absolute;left:50%;z-index:3;pointer-events:none;padding:8px 10px;background:var(--plate-2);
+  box-shadow:inset 0 0 0 1px var(--rule),0 12px 30px -10px rgba(0,0,0,.55);font:600 .82rem/1.35 var(--f-text);color:var(--ink);
+  white-space:nowrap;opacity:0;visibility:hidden;transform:translate(-50%,-120%);transition:opacity .15s,visibility .15s}
+.film__tip.on{opacity:1;visibility:visible}
+.film__tip b{font-family:var(--f-display);font-stretch:110%}
+@media (prefers-reduced-motion:reduce){.film__tip{transition:none}}
+/* the header's names (bug at 390 px: «PRO…» for Prochazka). Above 640 the
+   name and its figure sit in one row as before (display:contents); on the
+   phone the name goes ABOVE its figure, the mock-up's own narrow rule («name
+   above the figure so it never runs off the edge»), tighter and allowed to
+   wrap, so a last name reads whole and nothing overflows sideways. */
+.film__tx{display:contents}
+@media (max-width:639px){
+  .film__tx{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+  .film__sd--b .film__tx{align-items:flex-end}
+  /* scoped to .film__tx: the /en-vivo strip (live-film.tsx) reuses .film__nm
+     without it and must keep its own size, tracking and line height */
+  .film__tx > .film__nm{max-width:100%;overflow:visible;white-space:normal;text-overflow:clip;overflow-wrap:anywhere;
+    font-size:clamp(.7rem,3.2vw,.82rem);line-height:1.1;letter-spacing:.02em}
+  .film__tx > .film__num{font-size:1.8rem}
+  .film__c{max-width:6.5rem;font-size:.68rem;letter-spacing:.05em}
+}
+
 /* the grip */
 .grip__h{margin:0;font:800 1.35rem/1.05 var(--f-display);font-stretch:74%;text-transform:uppercase;text-wrap:balance;color:var(--ink)}
 .grip__s{margin:6px 0 0;font-size:.92rem;color:var(--ink-2)}

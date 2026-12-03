@@ -24,6 +24,8 @@ import {
   splitReconciledSeries,
 } from "@/lib/fight-timeline-markers";
 import { formatControlTime } from "@/lib/format";
+import { buildFilmTipStops } from "@/lib/film-tip";
+import { FilmChartInteractive, type FilmStopMark } from "@/components/fight/film-chart-interactive";
 
 // Timeline del directo (migración 024): la "película" del combate. Line chart
 // SVG server-rendered (patrón ranking-trajectory, sin librerías): golpes
@@ -599,6 +601,13 @@ export function FightTimeline({
         </text>
       ))}
 
+      {/* d-5: the lines' group is what the fight page draws in from the left
+          (film-chart-interactive.tsx). Its origin is the plot's left edge, in
+          viewBox units; the server always paints it whole. */}
+      <g
+        className="film__lines"
+        style={{ transformBox: "view-box", transformOrigin: `${layout.pad.left}px 0` }}
+      >
       <CornerPoints
         series={red}
         corner="red"
@@ -615,6 +624,7 @@ export function FightTimeline({
         maxValue={maxValue}
         layout={layout}
       />
+      </g>
 
       {/* El carril, EL ÚLTIMO: va encima de las líneas en orden de pintado,
           pero fuera del área de dibujo, así que no tapa ni un píxel de ellas. */}
@@ -653,6 +663,43 @@ export function FightTimeline({
   const blueLast = displayLastName(blueName);
   const titular = filmHeadline(redLast, blueLast, red.final, blue.final);
 
+  // d-5: the label's stops (minute + each corner's strikes), written here on
+  // the server, and where each one sits on a given canvas.
+  const tipStops = buildFilmTipStops(red.points, blue.points, (s) =>
+    timelinePointLabel(s, periodForSeconds(s)),
+  );
+  const renderInteractive = (layout: Layout) => {
+    const plotWidth = layout.width - layout.pad.left - layout.pad.right;
+    const plotHeight = layout.height - layout.pad.top - layout.pad.bottom;
+    const round4 = (n: number) => Math.round(n * 10_000) / 10_000;
+    const marks: FilmStopMark[] = tipStops.map((stop) => ({
+      x: round4(scaleSeconds(stop.seconds, totalSeconds, layout.pad.left, plotWidth) / layout.width),
+      y: round4(
+        scaleValue(Math.max(stop.red ?? 0, stop.blue ?? 0), maxValue, layout.pad.top, plotHeight) /
+          layout.height,
+      ),
+    }));
+    return (
+      <FilmChartInteractive
+        stops={tipStops}
+        marks={marks}
+        geometry={{
+          width: layout.width,
+          height: layout.height,
+          padLeft: layout.pad.left,
+          padTop: layout.pad.top,
+          plotWidth,
+          plotHeight,
+          totalSeconds,
+        }}
+        redName={redLast}
+        blueName={blueLast}
+      >
+        {renderChart(layout)}
+      </FilmChartInteractive>
+    );
+  };
+
   return (
     <div className="film">
       {titular ? (
@@ -665,8 +712,10 @@ export function FightTimeline({
           <span className="film__av film__av--r" aria-hidden="true">
             <FighterHeadshot name={redName} headshotUrl={redHeadshotUrl} size="sm" className="size-10" />
           </span>
-          <span className="film__nm">{redLast}</span>
-          <span className="film__num">{red.final ?? "—"}</span>
+          <span className="film__tx">
+            <span className="film__nm">{redLast}</span>
+            <span className="film__num">{red.final ?? "—"}</span>
+          </span>
         </div>
         <p className="film__c">
           Golpes sig. conectados
@@ -678,15 +727,17 @@ export function FightTimeline({
           <span className="film__av film__av--b" aria-hidden="true">
             <FighterHeadshot name={blueName} headshotUrl={blueHeadshotUrl} size="sm" className="size-10" />
           </span>
-          <span className="film__nm">{blueLast}</span>
-          <span className="film__num">{blue.final ?? "—"}</span>
+          <span className="film__tx">
+            <span className="film__nm">{blueLast}</span>
+            <span className="film__num">{blue.final ?? "—"}</span>
+          </span>
         </div>
       </div>
       {/* Two canvases, one shown at a time by CSS (retransmision.css «Fight
           page h-8»): display:none takes the other one out of the
           accessibility tree too, so a screen reader hears ONE chart. */}
-      <div className="film__chart film__chart--wide">{renderChart(FULL)}</div>
-      <div className="film__chart film__chart--narrow">{renderChart(NARROW)}</div>
+      <div className="film__chart film__chart--wide">{renderInteractive(FULL)}</div>
+      <div className="film__chart film__chart--narrow">{renderInteractive(NARROW)}</div>
       <ul className="film__key">
         <li>
           <span aria-hidden className="inline-block size-2.5 rounded-full bg-corner-red" />
