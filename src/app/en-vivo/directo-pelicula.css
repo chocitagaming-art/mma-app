@@ -93,6 +93,10 @@
     .dir .datos__b .film:not(.film--strip) > .film__now,
     .dir .datos__b .film:not(.film--strip) > .film__svg{display:none}
     .dir .datos__b .film:not(.film--strip) > .film__leg{margin-top:0}
+    /* «La película» once (reviewer, 3-dic): the strip above already says it. Only when the film
+       follows (no samples → no strip, and the heading stays). Without :has() (Safari < 15.4) it
+       just shows twice, as before. The block keeps its id and note: the strip's link lands there. */
+    .dir .datos__b > .blk-h:has(+ .film) > h3{display:none}
   }
 
   @media (max-width:600px){

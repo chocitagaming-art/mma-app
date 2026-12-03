@@ -37,21 +37,27 @@ export function manualBroadcastState(title: string | null | undefined): Broadcas
 }
 
 /**
- * The title as the band shows it: a trailing « · En directo…» or
- * « · Repetición…» is cut ONLY when the tag already says it (the maqueta did
- * the same). When the tag does not say it, the title keeps it: a live pinned
- * by hand gets the grey «Vídeo» tag, and its « · En directo» is then the only
- * thing on the band that tells it is live. The rest of the title is YouTube's
- * or the owner's, untouched.
+ * The title as the band shows it: a « · En directo» or « · Repetición» piece
+ * (with an optional «(…)», as in «En directo (repetición)») is cut ONLY when
+ * the tag already says it (the maqueta did the same). When the tag does not
+ * say it, the title keeps it: a live pinned by hand gets the grey «Vídeo» tag,
+ * and its « · En directo» is then the only thing on the band that tells it is
+ * live. The rest of the title is YouTube's or the owner's, untouched.
+ *
+ * Only that piece goes: what follows it stays (Codex, 3-dic: the old `.*$`
+ * also ate « · Preliminares en español» after it). Never the first piece.
  */
 export function bandTitle(title: string, state: BroadcastState): string {
-  const suffix =
+  const piece =
     state === "live"
-      ? /\s*·\s*en directo\b.*$/i
+      ? /^en directo(?:\s*\([^)]*\))?$/i
       : state === "replay"
-        ? /\s*·\s*(?:en directo|repetici[oó]n)\b.*$/i
+        ? /^(?:en directo|repetici[oó]n)(?:\s*\([^)]*\))?$/i
         : null;
-  if (!suffix) return title.trim();
-  const cut = title.replace(suffix, "").trim();
+  if (!piece) return title.trim();
+  const pieces = title.trim().split(/\s*·\s*/);
+  const kept = pieces.filter((p, i) => i === 0 || !piece.test(p));
+  if (kept.length === pieces.length) return title.trim();
+  const cut = kept.join(" · ").trim();
   return cut || title.trim();
 }
