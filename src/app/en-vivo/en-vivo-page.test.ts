@@ -426,6 +426,14 @@ describe("/en-vivo · the page around the states", () => {
     expect(combate).toMatch(/\d+ de 12/);
   });
 
+  it("the card's Rótulo in the singular: a card of one fight says «1 combate»", async () => {
+    fixture.tweak = (s) => (s.event ? { ...s, event: { ...s.event, bouts: s.event.bouts.slice(0, 1) } } : s);
+    const previa = cardRotulo(await render("previa"));
+    expect(previa).toMatch(/^Cartelera /);
+    expect(previa).toContain("1 combate");
+    expect(previa).not.toContain("1 combates");
+  });
+
   it("ONE subtitle: «el combate que toca, arriba» while one is on or up next, nothing else", async () => {
     const combate = cardRotulo(await render("combate"));
     expect(combate).toContain("el combate que toca, arriba");

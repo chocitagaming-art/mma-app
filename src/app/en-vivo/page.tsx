@@ -17,6 +17,7 @@ import { LiveStatsBand, type SlotTimes } from "@/components/live/live-stats-band
 import { ResultDrop } from "@/components/live/result-drop";
 import { mainBoutOf } from "@/lib/event-card";
 import { parseEventTimestamp } from "@/lib/event-time";
+import { cardHeading } from "@/lib/live-card-heading";
 import type { LiveFightStats } from "@/lib/live-stats";
 import { loadLiveExtras } from "@/lib/live-extras";
 import { LIVE_PLAYER_COLUMN } from "@/lib/live-player-column";
@@ -307,7 +308,7 @@ export default async function LivePage() {
   // ONE subtitle says so, only when there is one.
   const lifted = view.rows.some((r) => r.state === "live" || r.state === "next");
   // Nothing decided yet (the previa): it is the card, not «Resultados».
-  const noResults = view.resolved === 0;
+  const heading = cardHeading(view);
 
   return (
     <div className="dir" {...fixtureMark}>
@@ -371,11 +372,11 @@ export default async function LivePage() {
         <div className="wrap">
           <Rotulo
             major
-            title={noResults ? "Cartelera" : "Resultados"}
+            title={heading.title}
             id="card-t"
             meta={
               <>
-                <b>{noResults ? `${view.total} combates` : `${view.resolved} de ${view.total}`}</b>
+                <b>{heading.count}</b>
                 {lifted ? " · el combate que toca, arriba" : null}
               </>
             }
