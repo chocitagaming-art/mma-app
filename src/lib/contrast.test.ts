@@ -49,6 +49,19 @@ const TEMAS = [
   { nombre: "oscuro", tokens: oscuro, alphaMuted: 0.3 },
 ] as const;
 
+// h-8 (3-dic-2026): en la ficha de combate el agarre ya NO va en un tile: va
+// sobre el fondo liso de la banda (`.band` de retransmision.css, que pinta
+// `background: var(--bg)`). Claro: --bg de `:root:not(.dark)`. Oscuro: --bg
+// apunta a --air-bg, el negro de plató de `:root`. Se leen del CSS, no se copian.
+const RETRANSMISION = readFileSync(
+  fileURLToPath(new URL("../app/retransmision.css", import.meta.url)),
+  "utf8",
+);
+const FONDO_BANDA = {
+  claro: parseColorTokens(extractBlock(RETRANSMISION, ":root:not(.dark)") ?? "")["--bg"],
+  oscuro: parseColorTokens(extractBlock(RETRANSMISION, ":root") ?? "")["--air-bg"],
+} as const;
+
 describe("aritmética de contraste", () => {
   it("parsea hex de 6 y de 3 cifras, y rechaza lo que no lo es", () => {
     expect(parseHex("#d20a0a")).toEqual([210, 10, 10]);
@@ -124,13 +137,27 @@ describe("T7 · el tramo «nadie sujetaba» cumple WCAG 1.4.11", () => {
     expect(CSS).toContain("--color-grip-nobody: var(--grip-nobody);");
   });
 
-  for (const { nombre, tokens, alphaMuted } of TEMAS) {
+  it("el fondo de la banda se lee del CSS en los dos temas", () => {
+    expect(FONDO_BANDA.claro).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(FONDO_BANDA.oscuro).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(RETRANSMISION).toMatch(/\.band\{[^}]*background:var\(--bg\)/);
+  });
+
+  it("el separador de la barra es el fondo de la banda, no --card", () => {
+    // Con --card (blanco) sobre --bg (gris) en claro, el hueco entre tramos se
+    // veía como una raya blanca: ya no era «el fondo que asoma».
+    const grip = readFileSync(
+      fileURLToPath(new URL("../components/fight/fight-grip.tsx", import.meta.url)),
+      "utf8",
+    );
+    expect(grip).toContain('<span className="w-0.5 shrink-0 bg-[var(--bg)]" />');
+    expect(grip).not.toMatch(/shrink-0 bg-card/);
+  });
+
+  for (const { nombre, tokens } of TEMAS) {
     describe(`tema ${nombre}`, () => {
-      const { arriba, abajo } = superficies(tokens, alphaMuted);
-      const fondos = [
-        ["arriba del degradado", arriba],
-        ["abajo del degradado", abajo],
-      ] as const;
+      const banda = FONDO_BANDA[nombre];
+      const fondos = [["sobre la banda", banda]] as const;
 
       // Los TRES tramos de la barra tienen que despegarse del fondo, no solo el
       // nuevo: si el rojo o el azul dejaran de cumplir, la barra sería igual de
@@ -155,7 +182,7 @@ describe("T7 · el tramo «nadie sujetaba» cumple WCAG 1.4.11", () => {
       // que T7 exista. Este test lo deja fijado: mientras siga por debajo de
       // 3:1, volver a él es una regresión, no una simplificación.
       it("--border NO vale para un tramo que significa", () => {
-        const ratio = contrastRatio(tokens["--border"], arriba);
+        const ratio = contrastRatio(tokens["--border"], banda);
         expect(ratio).not.toBeNull();
         expect(ratio as number).toBeLessThan(UMBRAL);
       });
@@ -182,10 +209,10 @@ describe("T7 · el tramo «nadie sujetaba» cumple WCAG 1.4.11", () => {
       });
 
       it("el separador sí se distingue de los tres tramos que separa", () => {
-        // El separador es el color de la superficie del tile (--card), que es
-        // lo que se ve por el hueco entre tramo y tramo.
+        // El separador es el color de la banda (--bg), que es lo que se ve por
+        // el hueco entre tramo y tramo.
         for (const [, color] of tramos) {
-          const ratio = contrastRatio(tokens["--card"], color);
+          const ratio = contrastRatio(banda, color);
           expect(ratio).not.toBeNull();
           expect(ratio as number).toBeGreaterThanOrEqual(UMBRAL);
         }

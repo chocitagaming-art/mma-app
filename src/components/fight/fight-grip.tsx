@@ -83,7 +83,7 @@ function GripBar({
     >
       {segments.map((segment, i) => (
         <Fragment key={segment.corner}>
-          {i > 0 ? <span className="w-0.5 shrink-0 bg-card" /> : null}
+          {i > 0 ? <span className="w-0.5 shrink-0 bg-[var(--bg)]" /> : null}
           <span
             className={cn("h-full", RELLENO[segment.corner])}
             // 🪤 UN PIXEL DE SUELO, y solo uno. Sacar el separador del overlay
@@ -257,7 +257,7 @@ export function FightGrip(props: FightGripProps) {
           tabulación por construcción, no por parche. Y no necesita "use client". */}
       {/* h-8, option B: on a wide screen, next to the film, every round's
           split stays in sight (retransmision.css shows .grip__rows only from
-          900 px). aria-hidden because the same figures are in the table of the
+          1100 px). aria-hidden because the same figures are in the table of the
           disclosure below, with its headers: a screen reader gets them there
           once, not twice. */}
       {asaltos > 1 ? (
