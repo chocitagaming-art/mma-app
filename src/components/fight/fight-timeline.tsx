@@ -1,4 +1,7 @@
-import { PREMIUM_TILE } from "@/components/fighter/premium-tile";
+import { Titular } from "@/components/broadcast/titular";
+import { FighterHeadshot } from "@/components/fighter-headshot";
+import { filmHeadline } from "@/lib/fight-film-headline";
+import { displayLastName } from "@/lib/fight-headline";
 import {
   ROUND_SECONDS,
   buildFightTimeline,
@@ -21,7 +24,6 @@ import {
   splitReconciledSeries,
 } from "@/lib/fight-timeline-markers";
 import { formatControlTime } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 // Timeline del directo (migración 024): la "película" del combate. Line chart
 // SVG server-rendered (patrón ranking-trajectory, sin librerías): golpes
@@ -46,9 +48,14 @@ import { cn } from "@/lib/utils";
 // azul abajo), igual que las esquinas ya se codifican por FORMA (círculo/rombo)
 // y no solo por color. Lo fija src/lib/contrast.test.ts.
 
-const WIDTH = 760;
-
 type Layout = {
+  // Width of the viewBox. h-8 (3-dic-2026): the phone gets its OWN canvas
+  // (NARROW, 360) instead of shrinking the 760 one to ~0,40x, which left the
+  // axis text at ~5 px on a 390 px phone.
+  width: number;
+  // The compact film of /en-vivo keeps its mono labels; the fight page's
+  // films use the broadcast face (retransmision.css «.film svg text»).
+  mono: boolean;
   height: number;
   pad: { top: number; right: number; bottom: number; left: number };
   // El SVG escala completo con el viewBox de 760: en un contenedor de ~310px
@@ -72,11 +79,21 @@ type Layout = {
 // publicadas dibujan sus líneas píxel a píxel donde las dibujaban. Si alguien
 // mueve solo una de las dos constantes, el área de dibujo se come el carril o
 // las etiquetas "R n" se meten dentro de él.
+// FULL's fontSize went from 11 to 13 with h-8: on a wide screen the film now
+// shares its band with the grip and is drawn at ~0,9x (13 × 0,9 ≈ 12 px).
 const FULL: Layout = {
+  width: 760, mono: false,
   height: 314, pad: { top: 20, right: 16, bottom: 48, left: 44 },
-  fontSize: 11, lane: 4,
+  fontSize: 13, lane: 4,
+};
+// The phone (< 640 px): drawn at ~1:1, so 12 units are ~12 px on screen.
+const NARROW: Layout = {
+  width: 360, mono: false,
+  height: 250, pad: { top: 16, right: 10, bottom: 46, left: 32 },
+  fontSize: 12, lane: 5,
 };
 const COMPACT: Layout = {
+  width: 760, mono: true,
   height: 210, pad: { top: 14, right: 12, bottom: 50, left: 44 },
   fontSize: 17, lane: 7,
 };
@@ -116,7 +133,7 @@ function layOutSeries(
   maxValue: number,
   layout: Layout,
 ) {
-  const plotWidth = WIDTH - layout.pad.left - layout.pad.right;
+  const plotWidth = layout.width - layout.pad.left - layout.pad.right;
   const plotHeight = layout.height - layout.pad.top - layout.pad.bottom;
   return series.points.map((p) => ({
     ...p,
@@ -154,6 +171,10 @@ type FightTimelineProps = {
   redName: string;
   blueName: string;
   compact?: boolean;
+  // The fight page's header shows both faces (h-8). Optional: the compact
+  // film of /en-vivo has no header.
+  redHeadshotUrl?: string | null;
+  blueHeadshotUrl?: string | null;
 };
 
 function CornerPoints({
@@ -313,7 +334,7 @@ function bandRect(
   totalSeconds: number,
   layout: Layout,
 ): { x: number; width: number } {
-  const plotWidth = WIDTH - layout.pad.left - layout.pad.right;
+  const plotWidth = layout.width - layout.pad.left - layout.pad.right;
   const x = scaleSeconds(band.from, totalSeconds, layout.pad.left, plotWidth);
   const end = scaleSeconds(band.to, totalSeconds, layout.pad.left, plotWidth);
   return { x, width: Math.max(0, end - x) };
@@ -424,6 +445,8 @@ export function FightTimeline({
   redName,
   blueName,
   compact = false,
+  redHeadshotUrl = null,
+  blueHeadshotUrl = null,
 }: FightTimelineProps) {
   const timeline = buildFightTimeline(
     compact ? decimateSamples(samples, COMPACT_MAX_SAMPLES) : samples,
@@ -435,11 +458,6 @@ export function FightTimeline({
   }
   const { red, blue, totalSeconds, rounds, maxValue, control } = timeline;
   const layout = compact ? COMPACT : FULL;
-  const plotWidth = WIDTH - layout.pad.left - layout.pad.right;
-  const plotHeight = layout.height - layout.pad.top - layout.pad.bottom;
-  const plotRight = layout.pad.left + plotWidth;
-  const plotBottom = layout.pad.top + plotHeight;
-  const { labelY } = bandLayout(layout, plotBottom);
 
   // Límites de asalto dentro del dominio (el último asalto acaba donde acaba
   // la pelea, no en 5:00) y una etiqueta "R n" centrada en cada tramo.
@@ -505,9 +523,16 @@ export function FightTimeline({
     `${blueName} ${blue.final ?? "—"}, en ${rounds} ${rounds === 1 ? "asalto" : "asaltos"}.` +
     (hasControl ? ` Bajo el eje, la franja de agarre: ${bandsPhrase}.` : "");
 
-  const chart = (
+  const renderChart = (layout: Layout) => {
+  const plotWidth = layout.width - layout.pad.left - layout.pad.right;
+  const plotHeight = layout.height - layout.pad.top - layout.pad.bottom;
+  const plotRight = layout.pad.left + plotWidth;
+  const plotBottom = layout.pad.top + plotHeight;
+  const { labelY } = bandLayout(layout, plotBottom);
+  const textClass = layout.mono ? "font-mono" : undefined;
+  return (
     <svg
-      viewBox={`0 0 ${WIDTH} ${layout.height}`}
+      viewBox={`0 0 ${layout.width} ${layout.height}`}
       className="h-auto w-full"
       role="img"
       aria-label={ariaLabel}
@@ -539,7 +564,7 @@ export function FightTimeline({
               dominantBaseline="middle"
               fill="var(--muted-foreground)"
               fontSize={layout.fontSize}
-              className="font-mono"
+              className={textClass}
             >
               {value}
             </text>
@@ -568,7 +593,7 @@ export function FightTimeline({
           textAnchor="middle"
           fill="var(--muted-foreground)"
           fontSize={layout.fontSize}
-          className="font-mono"
+          className={textClass}
         >
           R{band.round}
         </text>
@@ -605,11 +630,12 @@ export function FightTimeline({
       ) : null}
     </svg>
   );
+  };
 
   if (compact) {
     return (
       <div className="pt-2">
-        {chart}
+        {renderChart(COMPACT)}
         <p className="pt-1 text-center font-mono text-[0.55rem] uppercase tracking-[0.12em] text-muted-foreground">
           Evolución · golpes sig.
           {hasControl ? " y agarre" : " conectados"}
@@ -619,67 +645,83 @@ export function FightTimeline({
     );
   }
 
+  // h-8 (owner, 3-dic-2026, option B): no tile and no mono. A header with both
+  // faces and the film's final totals, a headline written from them, the chart
+  // (its own narrow canvas on the phone) and the key under it. The band and its
+  // «La película del combate» heading belong to the page (fights/[id]/page.tsx).
+  const redLast = displayLastName(redName);
+  const blueLast = displayLastName(blueName);
+  const titular = filmHeadline(redLast, blueLast, red.final, blue.final);
+
   return (
-    <section className={cn(PREMIUM_TILE, "p-5 sm:p-6")}>
-      <p className="text-center font-mono text-xs font-semibold uppercase tracking-[0.2em] text-primary">
-        La película del combate
-      </p>
-      {/* 🪤 «SUJETABA», NUNCA «CONTROL». Lo razona fight-grip.tsx:26-29: la tabla
-          de «Asalto a asalto» de esta misma ficha ya tiene una columna
-          «Control», y en español «tenía el control» se lee como «iba ganando»,
-          que es un veredicto y no un hecho. En el código sí se llama
-          ControlBand/ctrl, que es la clave del contrato de ESPN. */}
-      <p className="mt-1 text-center text-xs text-muted-foreground">
-        {hasControl
-          ? "Las líneas son los golpes significativos conectados; la franja de abajo, los tramos en que uno sujetaba al otro. En directo (fuente ESPN)."
-          : "Golpes significativos conectados acumulados, capturados en directo (fuente ESPN)."}
-        {hasKd ? " Los anillos marcan knockdowns." : ""}
-        {hasTd ? " Las tachas, los derribos." : ""}
-        {hasReconciled
-          ? " El tramo discontinuo es el recuento que ESPN rehízo al cerrar."
-          : ""}
-      </p>
-      <div className="mt-4">{chart}</div>
-      <ul className="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
-        <li className="flex items-center gap-2">
-          <span
-            aria-hidden
-            className="inline-block size-2.5 rounded-full bg-corner-red"
-          />
-          <span className="text-xs font-medium text-muted-foreground">
-            {redName}
-            {red.final != null ? ` — ${red.final}` : ""}
+    <div className="film">
+      {titular ? (
+        <Titular secondary className="film__tit">
+          {titular.lead} <b>{titular.hi}</b> a <b>{titular.lo}</b>
+        </Titular>
+      ) : null}
+      <div className="film__now">
+        <p className="film__sd">
+          <span className="film__av film__av--r" aria-hidden="true">
+            <FighterHeadshot name={redName} headshotUrl={redHeadshotUrl} size="sm" className="size-10" />
           </span>
+          <span className="film__nm">{redLast}</span>
+          <span className="film__num">{red.final ?? "—"}</span>
+        </p>
+        <p className="film__c">
+          Golpes sig. conectados
+          <b>
+            {rounds} {rounds === 1 ? "asalto" : "asaltos"}
+          </b>
+        </p>
+        <p className="film__sd film__sd--b">
+          <span className="film__av film__av--b" aria-hidden="true">
+            <FighterHeadshot name={blueName} headshotUrl={blueHeadshotUrl} size="sm" className="size-10" />
+          </span>
+          <span className="film__nm">{blueLast}</span>
+          <span className="film__num">{blue.final ?? "—"}</span>
+        </p>
+      </div>
+      {/* Two canvases, one shown at a time by CSS (retransmision.css «Fight
+          page h-8»): display:none takes the other one out of the
+          accessibility tree too, so a screen reader hears ONE chart. */}
+      <div className="film__chart film__chart--wide">{renderChart(FULL)}</div>
+      <div className="film__chart film__chart--narrow">{renderChart(NARROW)}</div>
+      <ul className="film__key">
+        <li>
+          <span aria-hidden className="inline-block size-2.5 rounded-full bg-corner-red" />
+          {redLast} · círculos
         </li>
-        <li className="flex items-center gap-2">
+        <li>
           <span aria-hidden className="inline-block size-2.5 rotate-45 bg-corner-blue" />
-          <span className="text-xs font-medium text-muted-foreground">
-            {blueName}
-            {blue.final != null ? ` — ${blue.final}` : ""}
-          </span>
+          {blueLast} · rombos
         </li>
-        {/* La tercera fila es EL CARRIL EN MINIATURA, no un cuadrado de color:
-            enseña la convención (rojo arriba, azul abajo) sin tener que
-            explicarla, y el orden de las dos filas de arriba ya la repite.
-            🪤 Y NO LLEVA CIFRA. Ver el aria-label: los totales de agarre son
-            del bloque de justo debajo, que los saca del acta. Añadir aquí un
-            «— 12:30» pondría dos números del mismo hecho, de dos fuentes
-            distintas, a un dedo de distancia. */}
+        {/* The third row is THE LANE IN MINIATURE (red on top, blue below).
+            🪤 It carries NO figure: the grip totals belong to the grip block
+            next to it, which takes them from the official record. A «12:30»
+            here would be two numbers of the same fact from two sources. */}
         {hasControl ? (
-          <li className="flex items-center gap-2">
-            <span
-              aria-hidden
-              className="inline-flex h-2.5 w-5 flex-col justify-between"
-            >
+          <li>
+            <span aria-hidden className="inline-flex h-2.5 w-5 flex-col justify-between">
               <span className="h-1 w-full bg-corner-red" />
               <span className="h-1 w-full bg-corner-blue" />
             </span>
-            <span className="text-xs font-medium text-muted-foreground">
-              quién sujetaba
-            </span>
+            Franja de abajo: quién sujetaba
           </li>
         ) : null}
       </ul>
-    </section>
+      {/* 🪤 «SUJETABA», NUNCA «CONTROL»: «tenía el control» se lee como «iba
+          ganando», que es un veredicto y no un hecho. En el código sí se llama
+          ControlBand/ctrl, que es la clave del contrato de ESPN. */}
+      <p className="film__note">
+        {hasControl
+          ? "Las líneas suman los golpes significativos que entraron; la franja de abajo, los tramos en que uno sujetaba al otro."
+          : "Las líneas suman los golpes significativos que entraron."}
+        {hasKd ? " Los anillos marcan knockdowns." : ""}
+        {hasTd ? " Las tachas, los derribos." : ""}
+        {hasReconciled ? " El tramo discontinuo es el recuento que ESPN rehízo al cerrar." : ""}
+        {" "}Muestras tomadas en directo (fuente ESPN).
+      </p>
+    </div>
   );
 }

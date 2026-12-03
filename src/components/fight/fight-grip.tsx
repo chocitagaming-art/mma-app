@@ -1,6 +1,5 @@
 import { Fragment } from "react";
 
-import { PREMIUM_TILE } from "@/components/fighter/premium-tile";
 import {
   buildFightGripView,
   gripSegments,
@@ -80,7 +79,7 @@ function GripBar({
       // agarrarse a algo: colgarlo de las clases de Tailwind ya rompió el test
       // una vez, al quitar `relative` de aquí.
       data-testid="grip-bar"
-      className={cn("flex w-full overflow-hidden rounded-sm", className)}
+      className={cn("flex w-full overflow-hidden", className)}
     >
       {segments.map((segment, i) => (
         <Fragment key={segment.corner}>
@@ -174,13 +173,15 @@ export function FightGrip(props: FightGripProps) {
   );
 
   return (
-    <section data-testid="fight-grip" className={cn(PREMIUM_TILE, "p-5 sm:p-6")}>
+    // h-8 (owner, 3-dic-2026, option B): no tile any more. It lives in the
+    // film's band (fights/[id]/page.tsx): to the right of the film on a wide
+    // screen, under it on the phone, and alone at full width when the fight
+    // has no film (most of them).
+    <div data-testid="fight-grip" className="grip">
       {/* El titular va en caja normal, no gritado: 46 caracteres en mayúsculas
           son tres líneas a 375 px, y el titular canónico mide exactamente 46. */}
-      <p className="text-balance font-display text-lg leading-tight font-bold sm:text-xl">
-        {headline.headline}
-      </p>
-      <p className="mt-1.5 text-sm text-muted-foreground">{headline.subhead}</p>
+      <p className="grip__h">{headline.headline}</p>
+      <p className="grip__s">{headline.subhead}</p>
 
       {/* 🪤 Los dos apellidos con justify-between y SIN flex-wrap. Con
           `flex-wrap … justify-center` (lo que hace fight-timeline.tsx:292) a
@@ -196,7 +197,7 @@ export function FightGrip(props: FightGripProps) {
         </span>
       </div>
 
-      <GripBar segments={segments} className="mt-1.5 h-7" />
+      <GripBar segments={segments} className="mt-1.5 h-6" />
 
       {/* 🪤 Las tres cifras NO caben en una fila a 375 px. Medido: los tres
           rótulos suman 336 px de mono y el carril útil son 335. Puestas en una
@@ -204,12 +205,12 @@ export function FightGrip(props: FightGripProps) {
           amasijo. Van en dos alturas: las dos esquinas a sus extremos —bajo su
           nombre y su tramo, que es lo que mantiene el mapeo izquierda = rojo—
           y el residuo centrado debajo, que es donde está su tramo. */}
-      <div className="mt-2 flex items-baseline justify-between gap-3 font-mono text-[0.7rem] text-muted-foreground">
+      <div className="grip__fig mt-2 flex items-baseline justify-between gap-3 text-muted-foreground">
         <span className="tabular whitespace-nowrap">{cifraDe(segments, "red")}</span>
         <span className="tabular whitespace-nowrap">{cifraDe(segments, "blue")}</span>
       </div>
       {segments.some((s) => s.corner === "nobody") ? (
-        <p className="tabular mt-1 text-center font-mono text-[0.7rem] text-muted-foreground">
+        <p className="grip__fig tabular mt-1 text-center text-muted-foreground">
           nadie sujetaba {cifraDe(segments, "nobody")}
         </p>
       ) : null}
@@ -221,7 +222,7 @@ export function FightGrip(props: FightGripProps) {
           solo leía `violations`. Ahora lo mide e2e/contraste-degradado.ts.
           Sigue siendo la línea más tenue del bloque (5,30 contra los 6,78 del
           texto de encima), que es lo que la ordena por detrás de las cifras. */}
-      <p className="tabular mt-0.5 text-center font-mono text-[0.7rem] text-muted-foreground/90">
+      <p className="grip__fig tabular mt-0.5 text-center text-muted-foreground/90">
         de {totalClock} de combate
       </p>
 
@@ -230,11 +231,11 @@ export function FightGrip(props: FightGripProps) {
           pelea, dos titulares opuestos: el denominador es un botón de encuadre
           disfrazado de dato. */}
       {headline.grappledLine ? (
-        <p className="mt-4 text-sm">{headline.grappledLine}</p>
+        <p className="mt-4 text-[0.95rem]">{headline.grappledLine}</p>
       ) : null}
 
       {headline.note ? (
-        <p className="mt-2 text-sm text-muted-foreground">{headline.note}</p>
+        <p className="mt-2 text-[0.95rem] text-muted-foreground">{headline.note}</p>
       ) : null}
 
       {/* 🪤 «Datos oficiales» era la TERCERA forma de nombrar la fuente en la
@@ -245,7 +246,7 @@ export function FightGrip(props: FightGripProps) {
           Y dice «Control:» y no «Datos» a secas porque solo el reparto sale del
           acta: el titular y la nota usan fights.method y fights.winner_id, que
           en la noche del evento son el resultado provisional de ESPN. */}
-      <p className="mt-3 text-right text-[0.7rem] text-muted-foreground">
+      <p className="mt-3 text-[0.8rem] text-muted-foreground">
         Control: acta oficial (fuente ufcstats)
       </p>
 
@@ -254,9 +255,44 @@ export function FightGrip(props: FightGripProps) {
           así que lo plegado sigue siendo tabulable. Aquí el panel lleva una
           tabla, y con <details> el contenido cerrado queda fuera del orden de
           tabulación por construcción, no por parche. Y no necesita "use client". */}
+      {/* h-8, option B: on a wide screen, next to the film, every round's
+          split stays in sight (retransmision.css shows .grip__rows only from
+          900 px). aria-hidden because the same figures are in the table of the
+          disclosure below, with its headers: a screen reader gets them there
+          once, not twice. */}
+      {asaltos > 1 ? (
+        <ul className="grip__rows" aria-hidden="true">
+          {rounds.map(({ round, covers, split, unmeasured }) => (
+            <li key={round}>
+              <b>
+                {covers && covers.length > 1
+                  ? `Asaltos ${covers[0]}-${covers[covers.length - 1]}`
+                  : `Asalto ${round}`}
+              </b>
+              {split ? (
+                <>
+                  <GripBar segments={gripSegments(split)} className="h-2.5" />
+                  <small>
+                    {redLastName} {cifraDe(gripSegments(split), "red")} · nadie{" "}
+                    {cifraDe(gripSegments(split), "nobody")} · {blueLastName}{" "}
+                    {cifraDe(gripSegments(split), "blue")}
+                  </small>
+                </>
+              ) : (
+                <small>
+                  {unmeasured === "no-cuadra"
+                    ? "los datos de este asalto no cuadran"
+                    : "sin acta de este asalto"}
+                </small>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
       {asaltos > 0 ? (
-        <details className="group mt-4 border-t border-border pt-3">
-          <summary className="cursor-pointer list-none font-mono text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <details className="group grip__more">
+          <summary className="cursor-pointer list-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             <span aria-hidden className="mr-1.5 inline-block group-open:hidden">
               ▾
             </span>
@@ -307,7 +343,7 @@ export function FightGrip(props: FightGripProps) {
                     <th
                       key={corner}
                       scope="col"
-                      className="w-1/3 truncate px-1.5 py-2 text-center font-display text-[0.7rem] font-bold tracking-wide uppercase"
+                      className="w-1/3 truncate px-1.5 py-2 text-center font-display text-[0.8rem] font-bold tracking-wide uppercase"
                     >
                       <span
                         className={cn(
@@ -333,7 +369,7 @@ export function FightGrip(props: FightGripProps) {
                       <th
                         colSpan={3}
                         scope="colgroup"
-                        className="px-1.5 py-1.5 text-left font-mono text-[0.6rem] font-semibold tracking-[0.14em] text-muted-foreground uppercase"
+                        className="px-1.5 py-1.5 text-left font-display text-[0.75rem] font-bold tracking-[0.06em] text-muted-foreground uppercase"
                       >
                         <span className="flex items-center gap-2">
                           {/* «Asaltos 1-2» cuando los dos van en la misma fila
@@ -361,7 +397,7 @@ export function FightGrip(props: FightGripProps) {
                         (["red", "nobody", "blue"] as const).map((corner) => (
                           <td
                             key={corner}
-                            className="tabular px-1.5 py-2 text-center font-mono text-xs whitespace-nowrap"
+                            className="tabular px-1.5 py-2 text-center font-display text-[0.85rem] whitespace-nowrap"
                           >
                             {cifraDe(gripSegments(split), corner)}
                           </td>
@@ -381,7 +417,7 @@ export function FightGrip(props: FightGripProps) {
                         // el reparto.
                         <td
                           colSpan={3}
-                          className="px-1.5 py-2 text-center font-mono text-[0.7rem] text-muted-foreground"
+                          className="px-1.5 py-2 text-center text-[0.8rem] text-muted-foreground"
                         >
                           {unmeasured === "no-cuadra"
                             ? "los datos de este asalto no cuadran"
@@ -395,13 +431,13 @@ export function FightGrip(props: FightGripProps) {
             </table>
           </div>
 
-          <p className="mt-3 text-xs text-muted-foreground">
+          <p className="mt-3 text-[0.8rem] text-muted-foreground">
             Sujeto = en el suelo o contra la valla, sin poder soltarse. Nadie =
             ninguno de los dos sujeta al otro. No dice desde dónde se sujeta: el
             acta no distingue la posición.
           </p>
         </details>
       ) : null}
-    </section>
+    </div>
   );
 }
