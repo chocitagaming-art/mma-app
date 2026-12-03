@@ -55,6 +55,8 @@ test("GET /api/health → 200 sin consultar la BD", async ({ request }) => {
 // verdad la prueba el test de resultados reales de aquí abajo.
 const GET_ROUTES = [
   "/api/live/now",
+  // h-9: the footer's main-event caption (200 also with no card: estelar null).
+  "/api/live/estelar",
   "/api/search?q=jo",
   "/api/fighters/search?q=silva",
   "/api/eventos/search?q=ufc",
