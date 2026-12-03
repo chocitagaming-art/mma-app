@@ -1827,9 +1827,11 @@ textarea.inp{min-height:216px;resize:vertical}
 @media (max-width:639px){
   .film__tx{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
   .film__sd--b .film__tx{align-items:flex-end}
-  .film__nm{max-width:100%;overflow:visible;white-space:normal;text-overflow:clip;overflow-wrap:anywhere;
+  /* scoped to .film__tx: the /en-vivo strip (live-film.tsx) reuses .film__nm
+     without it and must keep its own size, tracking and line height */
+  .film__tx > .film__nm{max-width:100%;overflow:visible;white-space:normal;text-overflow:clip;overflow-wrap:anywhere;
     font-size:clamp(.7rem,3.2vw,.82rem);line-height:1.1;letter-spacing:.02em}
-  .film__num{font-size:1.8rem}
+  .film__tx > .film__num{font-size:1.8rem}
   .film__c{max-width:6.5rem;font-size:.68rem;letter-spacing:.05em}
 }
 

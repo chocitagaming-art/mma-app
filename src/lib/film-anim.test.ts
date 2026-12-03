@@ -73,6 +73,18 @@ describe("d-5 · en el móvil los apellidos de la cabecera se leen enteros", () 
     expect(phone).toMatch(/\.film__nm\{[^}]*font-size:clamp\(/);
   });
 
+  it("la regla móvil del nombre cuelga de .film__tx: la tira del directo (live-film, sin .film__tx) no hereda su tamaño", () => {
+    const phone = block.slice(block.indexOf("@media (max-width:639px)"));
+    // every phone rule on the name or its figure must be scoped to the card header
+    expect(phone).toMatch(/\.film__tx > \.film__nm\{[^}]*font-size:clamp\(/);
+    expect(phone).toMatch(/\.film__tx > \.film__num\{/);
+    // a rule that STARTS with the bare class (line start or right after a brace) is unscoped
+    expect(phone).not.toMatch(/(^|[{}])\s*\.film__nm\{/m);
+    expect(phone).not.toMatch(/(^|[{}])\s*\.film__num\{/m);
+    // the live strip really has no .film__tx, so the scoped rule cannot reach it
+    expect(leer("../components/live/live-film.tsx")).not.toContain("film__tx");
+  });
+
   it("el nombre va encima de su cifra (la regla estrecha de la maqueta)", () => {
     expect(film.match(/<span className="film__tx">/g)).toHaveLength(2);
     expect(block).toContain(".film__tx{display:contents}");
