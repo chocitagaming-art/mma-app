@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+
+import { layoutRankChart, rankChartSummary } from "@/lib/ranking-chart";
+import { buildRankSeries, rankMilestones, type RankSnapshots } from "@/lib/ranking-story";
+import type { FighterRankingHistoryEntry } from "@/lib/types";
+
+// The chart of «Trayectoria de ranking» (d-13b), laid out on the server.
+
+function row(division: string, snapshotDate: string, rankPosition: number, isChampion = false): FighterRankingHistoryEntry {
+  return { division, snapshotDate, rankPosition, isChampion };
+}
+
+const LONG = [
+  row("middleweight", "2019-01-01", 6),
+  row("middleweight", "2019-11-01", 0, true),
+  row("middleweight", "2022-12-01", 1),
+  row("middleweight", "2025-11-01", 9),
+];
+const LONG_SNAPS: RankSnapshots = { middleweight: ["2019-01-01", "2019-11-01", "2022-12-01", "2025-11-01"] };
+
+describe("layoutRankChart", () => {
+  it("a real time axis: x follows the days, not the order of the snapshots", () => {
+    const [s] = buildRankSeries(LONG, LONG_SNAPS);
+    const g = layoutRankChart(s, [], "wide");
+    const [a, b, c, d] = g.points.map((p) => p.x);
+    // 10 months, then 37, then 35: the gaps keep their proportion
+    expect((c - b) / (b - a)).toBeGreaterThan(3);
+    expect(d).toBeGreaterThan(c);
+    expect(g.xTicks.map((t) => t.label)).toEqual(["2019", "2020", "2021", "2022", "2023", "2024", "2025"]);
+  });
+
+  it("the top is better: the champion row is the highest, then #1 … #15", () => {
+    const [s] = buildRankSeries(LONG, LONG_SNAPS);
+    const g = layoutRankChart(s, [], "wide");
+    const ys = g.points.map((p) => p.y);
+    expect(ys[1]).toBe(g.plot.top); // champion
+    expect(ys[1]).toBeLessThan(ys[2]); // #1 below the champion
+    expect(ys[2]).toBeLessThan(ys[0]); // #6 below #1
+    expect(g.yTicks.map((t) => t.label)).toEqual(["Campeón", "#1", "#5", "#10", "#15"]);
+    expect(g.champY).toBe(g.plot.top);
+    expect(g.champ).not.toBe("");
+  });
+
+  it("narrow: «C» on the axis, short years, the milestones in rows under it", () => {
+    const [s] = buildRankSeries(LONG, LONG_SNAPS);
+    const hitos = rankMilestones(s, []);
+    const g = layoutRankChart(s, hitos, "narrow");
+    expect(g.yTicks[0].label).toBe("C");
+    expect(g.xTicks[0].label).toBe("'19");
+    expect(g.marks).toHaveLength(hitos.length);
+    for (const m of g.marks) expect(m.cy).toBeGreaterThan(g.plot.bottom);
+    expect(g.h).toBeGreaterThan(300 - 34 + 34);
+  });
+
+  it("women: «Campeona» on the axis and in the tooltips", () => {
+    const [s] = buildRankSeries([row("womens_bantamweight", "2025-07-01", 0, true), row("womens_bantamweight", "2025-08-01", 0, true)], null);
+    const g = layoutRankChart(s, [], "wide");
+    expect(g.yTicks[0].label).toBe("Campeona");
+    expect(g.points.map((p) => p.tip)).toEqual(["1 jul 2025 · Campeona", "1 ago 2025 · Campeona"]);
+    expect(g.end.label).toBe("Campeona");
+  });
+
+  it("the pound-for-pound starts at #1 (no champion row)", () => {
+    const [s] = buildRankSeries([row("mens_pound_for_pound", "2025-01-01", 1), row("mens_pound_for_pound", "2025-03-01", 4)], null);
+    const g = layoutRankChart(s, [], "wide");
+    expect(g.yTicks.map((t) => t.label)).toEqual(["#1", "#5", "#10", "#15"]);
+    expect(g.points[0].y).toBe(g.plot.top);
+    expect(g.champY).toBeNull();
+  });
+
+  it("a short span counts months", () => {
+    const [s] = buildRankSeries([row("flyweight", "2025-09-10", 12), row("flyweight", "2025-11-19", 10)], null);
+    const g = layoutRankChart(s, [], "wide");
+    expect(g.xTicks.map((t) => t.label)).toEqual(["sept 25", "oct 25", "nov 25"]);
+  });
+
+  it("out of the ranking: dashed gap between two stays, hollow end and no «today»", () => {
+    const [s] = buildRankSeries(
+      [row("lightweight", "2023-01-01", 8), row("lightweight", "2023-04-01", 10)],
+      { lightweight: ["2023-01-01", "2023-02-01", "2023-04-01", "2023-05-01"] },
+    );
+    const g = layoutRankChart(s, [], "wide");
+    expect(g.gaps).toMatch(/^M[\d.]+ [\d.]+L[\d.]+ [\d.]+$/);
+    expect(g.end.current).toBe(false);
+    expect(g.end.x).toBe(g.points[1].x);
+  });
+
+  it("current: the line runs on to the «today» diamond with his place", () => {
+    const [s] = buildRankSeries(LONG, LONG_SNAPS);
+    const g = layoutRankChart(s, [], "wide");
+    expect(g.end).toMatchObject({ current: true, label: "#9" });
+    expect(g.end.x).toBeGreaterThan(g.points[3].x);
+    expect(g.end.x).toBeLessThanOrEqual(g.w);
+  });
+
+  it("is deterministic (same input, same drawing: server and client agree)", () => {
+    const [s] = buildRankSeries(LONG, LONG_SNAPS);
+    expect(layoutRankChart(s, rankMilestones(s, []), "wide")).toEqual(layoutRankChart(s, rankMilestones(s, []), "wide"));
+  });
+});
+
+describe("rankChartSummary", () => {
+  it("says the span, the best place and the last one", () => {
+    const [s] = buildRankSeries(LONG, LONG_SNAPS);
+    expect(rankChartSummary(s)).toBe(
+      "Peso Medio, de 1 ene 2019 a 1 nov 2025: mejor puesto campeón; en la última clasificación, número 9.",
+    );
+  });
+});
