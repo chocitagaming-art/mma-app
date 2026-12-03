@@ -1,4 +1,6 @@
 import { toIsoDateOnly } from "@/lib/structured-data";
+import { formatControlTime } from "@/lib/format";
+import type { MirrorRow } from "@/lib/tale-tape";
 import type { FightRoundStats } from "@/lib/types";
 
 // FASE 9 — la lógica del "asalto a asalto", separada del componente para que
@@ -241,4 +243,74 @@ export function estadoDesglose(
   }
   const anio = Number(iso.slice(0, 4));
   return anio < PRIMER_ANIO_CON_ASALTOS ? "aviso" : "nada";
+}
+
+// ---------------------------------------------------------------------------
+// h-8, option B (owner, 3-dic-2026): each round as mirrored rows (.mir), the
+// same piece as «Estadísticas del combate». No «Total» block any more: the
+// fight's totals are the stats band right under it.
+// ---------------------------------------------------------------------------
+
+function cuenta(
+  key: string,
+  label: string,
+  red: CornerRoundStats,
+  blue: CornerRoundStats,
+  landed: (s: FightRoundStats) => number,
+  attempted?: (s: FightRoundStats) => number,
+): MirrorRow {
+  return {
+    key,
+    label,
+    red: red ? String(landed(red)) : "—",
+    blue: blue ? String(landed(blue)) : "—",
+    redSub: red && attempted ? `de ${attempted(red)}` : undefined,
+    blueSub: blue && attempted ? `de ${attempted(blue)}` : undefined,
+    redNum: red ? landed(red) : null,
+    blueNum: blue ? landed(blue) : null,
+  };
+}
+
+/**
+ * One round's figures as mirrored rows. A corner without a record of the round
+ * gets «—» and no bar (never a 0, which would claim it threw nothing), and a
+ * control time the record did not keep is «—» too, not «0:00».
+ */
+export function roundMirrorRows(
+  red: CornerRoundStats,
+  blue: CornerRoundStats,
+  conSumisiones: boolean,
+): MirrorRow[] {
+  const control = (s: CornerRoundStats) =>
+    s && s.controlTimeSeconds != null ? s.controlTimeSeconds : null;
+  const redCtrl = control(red);
+  const blueCtrl = control(blue);
+  return [
+    cuenta("sig", "Golpes sig.", red, blue, (s) => s.sigStrikesLanded, (s) => s.sigStrikesAttempted),
+    cuenta("td", "Derribos", red, blue, (s) => s.takedownsLanded, (s) => s.takedownsAttempted),
+    ...(conSumisiones
+      ? [cuenta("sub", "Sumisiones", red, blue, (s) => s.submissionAttempts)]
+      : []),
+    cuenta("kd", "Knockdowns", red, blue, (s) => s.knockdowns),
+    {
+      key: "ctrl",
+      label: "Control",
+      red: formatControlTime(redCtrl),
+      blue: formatControlTime(blueCtrl),
+      redNum: redCtrl,
+      blueNum: blueCtrl,
+    },
+  ];
+}
+
+/** Columns of rounds on a wide screen: never more than three side by side. */
+export function roundColumns(rounds: number): number {
+  if (rounds <= 3) return Math.max(1, rounds);
+  return rounds === 4 ? 2 : 3;
+}
+
+/** The round shown first on the phone: the one where it ended, else the last. */
+export function initialRoundIndex(rounds: readonly number[], endRound: number | null): number {
+  const at = endRound == null ? -1 : rounds.indexOf(endRound);
+  return at >= 0 ? at : Math.max(0, rounds.length - 1);
 }
