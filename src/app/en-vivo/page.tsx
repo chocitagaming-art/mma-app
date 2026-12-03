@@ -307,7 +307,7 @@ export default async function LivePage() {
   // s22: the fight on or up next tops its block (lib/live-view.ts liftOnNow);
   // ONE subtitle says so, only when there is one.
   const lifted = view.rows.some((r) => r.state === "live" || r.state === "next");
-  // Nothing decided yet (the previa): it is the card, not «Resultados».
+  // The previa: it is the card, not «Resultados» (lib/live-card-heading.ts).
   const heading = cardHeading(view);
 
   return (
