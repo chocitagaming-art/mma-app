@@ -377,7 +377,9 @@ describe("/en-vivo · the page around the states", () => {
     expect(withFaceoff).not.toContain('href="#careo"');
     // the face-off band itself is still there
     expect(withFaceoff).toContain('id="careo"');
-    expect(texto(withFaceoff)).not.toContain("más abajo");
+    // the only «más abajo» left is the film strip's own link to its legend (t1/pelicula-d)
+    const rest = texto(withFaceoff).replaceAll("Leyenda y detalle, más abajo", "");
+    expect(rest).not.toContain("más abajo");
   });
 
   it("the weigh-in folds: closed in combate, sellando, resultado, entre and terminado; open in the previa", async () => {
