@@ -375,7 +375,7 @@ test("«Siguiente» enseña el short siguiente, y Escape cierra el monitor y dev
 // still mounts nothing, and a small «Ver en YouTube» link stays for whoever
 // wants the short there.
 
-const playHere = (page: Page) => monitor(page).getByRole("button", { name: /^Reproducir aquí: / });
+const playHere = (page: Page) => monitor(page).getByRole("button", { name: /^Ver: / });
 const monitorPlayer = (page: Page) => monitor(page).locator("iframe");
 
 test("sh-1: el ▶ del monitor reproduce el short ahí mismo, sin abrir otra pestaña", async ({ page }) => {

@@ -39,7 +39,7 @@ import { isYouTubePlaceholder } from "@/lib/youtube-thumbnail";
 function facadePlayName(visible: string, title: string): string {
   const head = title.slice(0, visible.length).toLocaleLowerCase("es");
   const next = title.charAt(visible.length);
-  return head === visible.toLocaleLowerCase("es") && !/[0-9A-Za-zÀ-ÿ]/.test(next)
+  return head === visible.toLocaleLowerCase("es") && !/[\p{L}\p{N}]/u.test(next)
     ? title
     : `${visible}: ${title}`;
 }

@@ -72,4 +72,11 @@ describe("the Shorts' monitor (ticker-shorts.tsx, retransmision.css §8)", () =>
     const face = read("./broadcast/ticker-shorts.tsx");
     expect(face).toMatch(/<span className="mon__play" aria-hidden="true">\s*<PlayIcon \/>\s*<span>Ver<\/span>/);
   });
+  it("the poster's accessible name starts with that «Ver» (WCAG 2.5.3 «Label in Name»)", () => {
+    // It was «Reproducir aquí: <title>», written nowhere on the monitor: saying
+    // «pulsa Ver» by voice did not find the button.
+    const face = read("./broadcast/ticker-shorts.tsx");
+    expect(face).toContain("linkLabel={`Ver: ${short.title}`}");
+    expect(face).not.toContain("Reproducir aquí");
+  });
 });

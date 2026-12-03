@@ -115,7 +115,7 @@ export function TickerShorts({ shorts }: { shorts: TickerShort[] }) {
             videoId={short.id}
             title={`Short de la UFC: ${short.title}`}
             label={short.title}
-            linkLabel={`Reproducir aquí: ${short.title}`}
+            linkLabel={`Ver: ${short.title}`}
             poster={<MonitorFace short={short} />}
             className="mon shpop__mon aspect-[9/13]"
           />

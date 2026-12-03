@@ -38,6 +38,9 @@ describe("YouTubeFacade: the ▶'s accessible name contains what it shows (WCAG 
     // a whole word only: «Verónica» does not start with the tab's «Ver»
     const monitor = paint({ ...BASE, title: "Verónica Macedo, KO", look: "monitor" });
     expect(nameOf(monitor)).toBe("Ver: Verónica Macedo, KO");
+    // any letter counts, also those past ÿ (Polish «ą»)
+    const polish = paint({ ...BASE, title: "Verąx, KO", look: "monitor" });
+    expect(nameOf(polish)).toBe("Ver: Verąx, KO");
   });
 
   it("monitor look: the «▶ Ver» tab, so the name starts with «Ver»", () => {
