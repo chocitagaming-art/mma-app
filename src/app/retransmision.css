@@ -819,7 +819,7 @@ button.nav-a{border:0;background:none;cursor:pointer}
    the spotlights): measured on the real pixels, white text over them dropped to
    1.06:1 (e2e/jaula-contraste.spec.ts, 28-nov). A veil behind the text, the photo
    still visible on the right; uniform on phones, where the text is full width. */
-.p3__show .jaula__fondo::after{background:linear-gradient(90deg,rgba(8,8,10,.9),rgba(8,8,10,.82) 55%,rgba(8,8,10,.45))}
+.p3__show .jaula__fondo::after{background:linear-gradient(90deg,rgba(8,8,10,.9),rgba(8,8,10,.82) 55%,rgba(8,8,10,.62))}
 @media (max-width:700px){.p3__show .jaula__fondo::after{background:rgba(8,8,10,.86)}}
 .p3__t{margin:0;max-width:19ch;min-height:1.72em;font:800 clamp(3.2rem,8vw,6rem)/.86 var(--f-display);font-stretch:62%;text-transform:uppercase;letter-spacing:-.012em;color:var(--air-ink);text-wrap:balance}
 .p3__t b{font-stretch:118%;letter-spacing:-.03em;font-weight:800}
@@ -848,6 +848,56 @@ button.nav-a{border:0;background:none;cursor:pointer}
   .p3__idx>div{grid-template-columns:1fr;padding:var(--s3) 0 4px}
   .p3__idx ul{column-gap:var(--s4)}
   .p3__end{gap:var(--s5)}
+}
+
+/* h-9 (owner, 3-dic-2026; maqueta-h9, option A «Rótulo de tele»): the main event
+   on the right of «Volvemos…» (footer-estelar.tsx). From 901 px the band is two
+   columns ALWAYS (also while empty, also with no card): the headline never
+   reflows when the caption arrives. The caption keeps a min-height, and so does
+   its waiting space (.p3e--hueco), so the data lands without a jump. The veil
+   went from .45 to .62 on the right (above) so the caption's surroundings read.
+   Solid backgrounds behind every word: it sits on the cage photo. No negative
+   side margin anywhere (it would widen the page at 320-390 px). */
+@media (min-width:901px){
+  .p3__show>.wrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);column-gap:var(--s7);align-items:center}
+  .p3__show .p3__t{font-size:clamp(3rem,5vw,5.2rem)}
+  .p3e{justify-self:end;width:100%;max-width:540px}
+}
+@media (max-width:900px){.p3e{margin-top:var(--s7)}}
+.p3e{min-width:0;min-height:21rem}
+.p3e:not(.p3e--hueco){display:flex;flex-direction:column;background:var(--air-bg)}
+.p3e__top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--s2) var(--s3);padding:var(--s3) var(--s4)}
+.p3e__dot{margin-right:2px}
+@media (prefers-reduced-motion:no-preference){.p3e__dot{animation:tally 1.8s var(--ease-out) infinite}}
+.p3e__row{display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:var(--s4);min-height:88px;padding-right:var(--s4);color:inherit;text-decoration:none;background:var(--air-bg);transition:background-color var(--d-fast)}
+.p3e__row:hover{background:var(--air-plate)}
+.p3e__row--r{box-shadow:inset 5px 0 0 var(--tally-fill)}
+.p3e__row--b{box-shadow:inset 5px 0 0 var(--blue-fill)}
+.p3e__row--letras{grid-template-columns:minmax(0,1fr) auto;padding-left:calc(5px + var(--s4))}
+.p3e__face{position:relative;align-self:stretch;overflow:hidden;margin-left:5px;background:var(--air-plate)}
+.p3e__face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top}
+.p3e__n{margin:0;min-width:0;font:800 1.7rem/1 var(--f-display);font-stretch:70%;text-transform:uppercase;color:var(--air-ink);overflow-wrap:anywhere}
+.p3e__row--letras .p3e__n{font-size:2.4rem;line-height:.9;font-stretch:62%}
+.p3e__n small{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px;font:500 .84rem/1.25 var(--f-text);text-transform:none;color:var(--air-ink-2)}
+.p3e__flag{display:inline-block;width:20px;height:15px;object-fit:cover;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+.p3e__rec{font:700 1.3rem/1 var(--f-display);font-stretch:110%;color:var(--air-ink);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.p3e__rec small{display:block;margin-top:5px;font:600 .7rem/1 var(--f-display);letter-spacing:.07em;text-transform:uppercase;color:var(--air-ink-3)}
+.p3e__vs{display:block;width:max-content;margin-block:-6px;margin-left:calc(5px + 76px + var(--s4));position:relative;z-index:1;padding:.3em .8em .25em .6em;font:800 .8rem/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;background:var(--air-ink);color:var(--air-bg);clip-path:var(--cut-plate)}
+.p3e__odds{padding:var(--s4) var(--s4) var(--s2)}
+.p3e__odds-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+.p3e__pct{white-space:nowrap}
+.p3e__pct b{font:800 1.25rem/1 var(--f-display);font-stretch:110%;color:var(--air-ink);font-variant-numeric:tabular-nums}
+.p3e__bar{display:flex;height:8px;gap:3px}
+.p3e__bar i{display:block;height:100%}
+.p3e__bar-r{background:var(--tally-fill)}.p3e__bar-b{background:var(--blue-fill)}
+.p3e__foot{display:flex;justify-content:flex-end;margin-top:auto;padding:0 var(--s4) var(--s2)}
+.p3e__foot .go{text-decoration:underline;text-decoration-color:var(--tally-fill);text-decoration-thickness:2px;text-underline-offset:.3em}
+@media (max-width:420px){
+  .p3e__row{grid-template-columns:64px minmax(0,1fr) auto;gap:var(--s3);padding-right:var(--s3)}
+  .p3e__row--letras{grid-template-columns:minmax(0,1fr) auto;padding-left:calc(5px + var(--s3))}
+  .p3e__vs{margin-left:calc(5px + 64px + var(--s3))}
+  .p3e__n{font-size:1.45rem}
+  .p3e__row--letras .p3e__n{font-size:2rem}
 }
 
 /* ---------- 19. SMALL PAGES KIT + LEGAL (Tanda 3, 28-nov) -------------

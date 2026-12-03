@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
+import { FooterEstelar, FooterEstelarHueco } from "@/components/footer-estelar";
 import { useLiveNow } from "@/components/live/use-live-now";
 import { useNow } from "@/components/use-now";
+import { leerEstelar, modoDelPie, type Estelar } from "@/lib/footer-estelar";
 import { cuentaAtras, volvemos } from "@/lib/volvemos";
 
 // The top of footer 3: «Volvemos el sábado 5 de diciembre» over the cage seen
@@ -15,6 +17,15 @@ import { cuentaAtras, volvemos } from "@/lib/volvemos";
 // Loaded lazily by FooterShowLazy (footer-show-lazy.tsx) when the footer gets
 // near: its code is not part of the JavaScript every page downloads. It renders
 // the band's CONTENT; the band (JaulaBand) is the server's and stays mounted.
+//
+// h-9 (3-dic): on the right, the main event as a TV caption (footer-estelar.tsx)
+// when there is a card ahead or one on air. It comes from /api/live/estelar,
+// asked here, so only once the footer is near (this module loads then). While
+// it comes, a reserved space (FooterEstelarHueco) keeps the height; if it fails,
+// times out or there is no main event, the right side simply stays empty.
+
+/** Give up on the caption after this long: the footer stays as it was. */
+const ESTELAR_TIMEOUT_MS = 8_000;
 
 const HOUR = new Intl.DateTimeFormat("es-ES", {
   timeZone: "Europe/Madrid",
@@ -60,67 +71,102 @@ export function FooterShow() {
 
   const left = ready && hasCard ? cuentaAtras(prelims, now) : null;
 
+  // The caption: wanted only with a card ahead or on air, for THAT card.
+  const modo = ready ? modoDelPie({ live, hasCard }) : null;
+  const wantId = modo ? (payload?.eventId ?? null) : null;
+  const [estelar, setEstelar] = useState<{ id: number; data: Estelar | null } | null>(null);
+  useEffect(() => {
+    if (wantId == null) return;
+    let alive = true;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), ESTELAR_TIMEOUT_MS);
+    const done = (data: Estelar | null) => {
+      if (alive) setEstelar({ id: wantId, data });
+    };
+    // Every failure (no network, 503, a bad answer, the timeout) ends the same
+    // way, silently: no caption.
+    fetch("/api/live/estelar", { signal: ctl.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: unknown) => done(leerEstelar(json, wantId)))
+      .catch(() => done(null))
+      .finally(() => clearTimeout(timer));
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      ctl.abort();
+    };
+  }, [wantId]);
+
+  let side = null;
+  if (modo && wantId != null) {
+    if (estelar?.id !== wantId) side = <FooterEstelarHueco />;
+    else if (estelar.data) side = <FooterEstelar estelar={estelar.data} modo={modo} />;
+  }
+
   return (
     <>
-      <h2 className="p3__t">
-        {headline ? (
-          <>
-            {headline.lead} <b>{headline.strong}</b>
-          </>
+      <div className="p3__txt">
+        <h2 className="p3__t">
+          {headline ? (
+            <>
+              {headline.lead} <b>{headline.strong}</b>
+            </>
+          ) : null}
+        </h2>
+        {ready && payload ? (
+          <p className="p3__sub">
+            {live ? (
+              <>
+                La velada está en marcha
+                {pair ? (
+                  <>
+                    : <b>{pair}</b> cierra la noche
+                  </>
+                ) : null}
+                . Cada resultado cae en la página del directo en cuanto se
+                anuncia.
+              </>
+            ) : hasCard ? (
+              <>
+                Preliminares{city ? ` de UFC ${city}` : ""} a las{" "}
+                {HOUR.format(new Date(prelims))}
+                {Number.isNaN(main)
+                  ? ""
+                  : ` y estelar a las ${HOUR.format(new Date(main))}`}{" "}
+                (hora de España)
+                {pair ? (
+                  <>
+                    , con <b>{pair}</b>
+                  </>
+                ) : null}
+                .
+                {left
+                  ? ` Faltan ${left.days} ${left.days === 1 ? "día" : "días"} y ${left.hours} ${left.hours === 1 ? "hora" : "horas"}.`
+                  : null}
+              </>
+            ) : (
+              <>
+                Aún no hay velada anunciada. En cuanto la UFC publique la
+                cartelera, la cuenta atrás sale aquí.
+              </>
+            )}
+          </p>
         ) : null}
-      </h2>
-      {ready && payload ? (
-        <p className="p3__sub">
-          {live ? (
-            <>
-              La velada está en marcha
-              {pair ? (
-                <>
-                  : <b>{pair}</b> cierra la noche
-                </>
-              ) : null}
-              . Cada resultado cae en la página del directo en cuanto se
-              anuncia.
-            </>
-          ) : hasCard ? (
-            <>
-              Preliminares{city ? ` de UFC ${city}` : ""} a las{" "}
-              {HOUR.format(new Date(prelims))}
-              {Number.isNaN(main)
-                ? ""
-                : ` y estelar a las ${HOUR.format(new Date(main))}`}{" "}
-              (hora de España)
-              {pair ? (
-                <>
-                  , con <b>{pair}</b>
-                </>
-              ) : null}
-              .
-              {left
-                ? ` Faltan ${left.days} ${left.days === 1 ? "día" : "días"} y ${left.hours} ${left.hours === 1 ? "hora" : "horas"}.`
-                : null}
-            </>
-          ) : (
-            <>
-              Aún no hay velada anunciada. En cuanto la UFC publique la
-              cartelera, la cuenta atrás sale aquí.
-            </>
-          )}
-        </p>
-      ) : null}
-      {ready && (live || hasCard) ? (
-        <div className="p3__acts">
-          {/* Outline button: the header already carries the red way into the live
-            page (one --go per screen, DESIGN rule 3). */}
-          <Link
-            className="btn btn--line"
-            href={live ? "/en-vivo" : `/eventos/${payload?.eventId}`}
-          >
-            {live ? "Ir al directo" : "Ver la cartelera"}
-            <ArrowIcon />
-          </Link>
-        </div>
-      ) : null}
+        {ready && (live || hasCard) ? (
+          <div className="p3__acts">
+            {/* Outline button: the header already carries the red way into the live
+              page (one --go per screen, DESIGN rule 3). */}
+            <Link
+              className="btn btn--line"
+              href={live ? "/en-vivo" : `/eventos/${payload?.eventId}`}
+            >
+              {live ? "Ir al directo" : "Ver la cartelera"}
+              <ArrowIcon />
+            </Link>
+          </div>
+        ) : null}
+      </div>
+      {side}
     </>
   );
 }
