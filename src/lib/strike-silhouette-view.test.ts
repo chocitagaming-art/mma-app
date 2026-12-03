@@ -165,6 +165,38 @@ describe("silhouetteHeadline", () => {
     expect(h.small).toBe("De 1.049 golpes significativos recibidos; no hay datos de los que conecta.");
   });
 
+  // A debutant knocked out in 20 s: he threw 12, landed none. The column below
+  // draws «conecta 0 de 12», so the headline must not say «no hay datos».
+  const MISSED_12: FighterStrikeBreakdown = {
+    ...EMPTY,
+    head: z(0, 12),
+    distance: z(0, 12),
+  };
+
+  it("he threw but landed nothing: it says so, not «no hay datos»", () => {
+    const h = silhouetteHeadline({ offense: MISSED_12, defense: ADESANYA.defense })!;
+    expect(h.text).toBe("de lo que le conectan va a la cabeza");
+    expect(h.small).toBe("De 1.049 golpes significativos recibidos; no conecta ninguno de los 12 que lanza.");
+  });
+
+  it("they threw at him but landed nothing: it says so, not «no hay datos»", () => {
+    const h = silhouetteHeadline({ offense: ADESANYA.offense, defense: MISSED_12 })!;
+    expect(h.text).toBe("de lo que conecta va a la cabeza");
+    expect(h.small).toBe(
+      "De 1.313 golpes significativos conectados; no le conectan ninguno de los 12 que le lanzan.",
+    );
+  });
+
+  it("a single attempt and nothing landed: singular wording", () => {
+    const one: FighterStrikeBreakdown = { ...EMPTY, leg: z(0, 1), distance: z(0, 1) };
+    expect(silhouetteHeadline({ offense: one, defense: ADESANYA.defense })!.small).toBe(
+      "De 1.049 golpes significativos recibidos; no conecta el único que lanza.",
+    );
+    expect(silhouetteHeadline({ offense: ADESANYA.offense, defense: one })!.small).toBe(
+      "De 1.313 golpes significativos conectados; no le conectan el único que le lanzan.",
+    );
+  });
+
   it("no data at all → null", () => {
     expect(silhouetteHeadline({ offense: EMPTY, defense: EMPTY })).toBeNull();
   });

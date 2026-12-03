@@ -117,6 +117,31 @@ export function silhouetteFigureLabel(zones: SilZone[], kind: "offense" | "defen
 
 export type SilHeadline = { figure: string; text: string; small: string };
 
+const landedTotal = (data: FighterStrikeBreakdown) => data.head.landed + data.body.landed + data.leg.landed;
+
+/** Strikes thrown: the zones' attempts, or the positions' when the zones carry none. */
+function attemptedTotal(data: FighterStrikeBreakdown): number {
+  const zones = data.head.attempted + data.body.attempted + data.leg.attempted;
+  const positions = data.distance.attempted + data.clinch.attempted + data.ground.attempted;
+  return Math.max(zones, positions);
+}
+
+/**
+ * The side with nothing landed. With no attempt either there is no data; with
+ * attempts the column below draws «conecta 0 de N», so the headline says the
+ * same thing instead of «no hay datos».
+ */
+function missedClause(data: FighterStrikeBreakdown, kind: "offense" | "defense"): string {
+  const attempted = attemptedTotal(data);
+  if (attempted <= 0) return kind === "offense" ? "no hay datos de los que conecta" : "no hay datos de los que recibe";
+  if (kind === "offense") {
+    return attempted === 1 ? "no conecta el único que lanza" : `no conecta ninguno de los ${formatCount(attempted)} que lanza`;
+  }
+  return attempted === 1
+    ? "no le conectan el único que le lanzan"
+    : `no le conectan ninguno de los ${formatCount(attempted)} que le lanzan`;
+}
+
 // Below this gap (in points) the two splits read as the same one.
 const SAME_SPLIT = 5;
 
@@ -153,9 +178,9 @@ export function silhouetteHeadline(profile: FighterStrikeProfile): SilHeadline |
         ? `Reparte casi igual que recibe: ${pct(o.head)} a la cabeza, ${pct(o.body)} al cuerpo y ${pct(o.leg)} a las piernas.`
         : `Reparte ${g.gap > 0 ? "más" : "menos"} ${g.to}: ${pct(o[g.key])} de lo que conecta, frente al ${pct(d[g.key])} de lo que recibe.`;
   } else if (o) {
-    small = `De ${formatCount(profile.offense.head.landed + profile.offense.body.landed + profile.offense.leg.landed)} golpes significativos conectados; no hay datos de los que recibe.`;
+    small = `De ${formatCount(landedTotal(profile.offense))} golpes significativos conectados; ${missedClause(profile.defense, "defense")}.`;
   } else {
-    small = `De ${formatCount(profile.defense.head.landed + profile.defense.body.landed + profile.defense.leg.landed)} golpes significativos recibidos; no hay datos de los que conecta.`;
+    small = `De ${formatCount(landedTotal(profile.defense))} golpes significativos recibidos; ${missedClause(profile.offense, "offense")}.`;
   }
 
   return { figure: pct(best), text, small };
