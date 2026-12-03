@@ -1,0 +1,308 @@
+/* /fighters/[id] · «Trayectoria de ranking» (d-13b, final/ficha.html §6:
+   .chart-tabs, .chart, .tip, .hitos). Route CSS: imported from the fighter
+   page, next to ficha.css, never from globals.css.
+
+   🪤 Every rule hangs from .ficha .rk: Next keeps a route's CSS loaded after a
+   client navigation, and .chart, .tip, .now, .mk… are generic names. Keyframes
+   are global: named rk-*. Tokens: only those of retransmision.css.
+
+   Component: src/components/fighter/ranking-trajectory-air.tsx. Two drawings
+   of the same data (wide ≥ 600 px, narrow below) laid out on the server; CSS
+   shows one. Motion: transform/opacity only; at rest the chart is complete
+   (the entrance plays once, when .rk gets .in on entering the screen), and
+   with reduced motion nothing moves. */
+
+@layer components {
+  /* ---------- tabs (only with more than one series) ---------- */
+  .ficha .rk .chart-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    max-width: 100%;
+    margin-bottom: var(--s4);
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  .ficha .rk .chart-tabs button {
+    min-height: 44px;
+    padding: 0 1.2em;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    color: var(--ink-2);
+    font: 700 1rem/1 var(--f-cond);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    transition: color 0.2s;
+  }
+  .ficha .rk .chart-tabs button:hover {
+    color: var(--ink);
+  }
+  .ficha .rk .chart-tabs button[aria-selected="true"] {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .ficha .rk .chart-tabs button:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 3px;
+  }
+
+  /* ---------- the chart ---------- */
+  .ficha .rk .chart {
+    position: relative;
+    touch-action: pan-y;
+  }
+  .ficha .rk .chart:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 3px;
+  }
+  .ficha .rk .chart__svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  .ficha .rk .chart__svg--narrow {
+    display: none;
+  }
+  @media (max-width: 599px) {
+    .ficha .rk .chart__svg--wide {
+      display: none;
+    }
+    .ficha .rk .chart__svg--narrow {
+      display: block;
+    }
+  }
+  .ficha .rk .grid line {
+    stroke: var(--rule);
+    stroke-width: 1;
+  }
+  .ficha .rk .grid line.yr {
+    opacity: 0.5;
+  }
+  .ficha .rk .ax {
+    font: 600 12px var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: 0.06em;
+    fill: var(--ink-3);
+    text-transform: uppercase;
+  }
+  .ficha .rk .ln {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 3;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .ficha .rk .ln--champ {
+    stroke: var(--gold-ink);
+    stroke-width: 5;
+  }
+  .ficha .rk .ln--gap {
+    stroke: var(--ink-3);
+    stroke-dasharray: 3 6;
+    stroke-width: 2;
+  }
+  .ficha .rk .band-c {
+    fill: var(--gold-ink);
+    fill-opacity: 0.1;
+  }
+  .ficha .rk .mk rect {
+    fill: var(--bg);
+    stroke: var(--ink);
+    stroke-width: 2;
+  }
+  .ficha .rk .mk text {
+    font: 800 12px var(--f-display);
+    fill: var(--ink);
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+  .ficha .rk .guide {
+    stroke: var(--ink-3);
+    stroke-width: 1;
+    stroke-dasharray: 2 3;
+  }
+  .ficha .rk .now rect.c {
+    fill: var(--ink);
+  }
+  .ficha .rk .now--out rect.c {
+    fill: var(--bg);
+    stroke: var(--ink-3);
+    stroke-width: 2;
+  }
+  .ficha .rk .now rect.p {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 2;
+    transform-box: fill-box;
+    transform-origin: center;
+    opacity: 0;
+  }
+  .ficha .rk .now text {
+    font: 800 14px var(--f-display);
+    font-stretch: 110%;
+    fill: var(--ink);
+    text-transform: uppercase;
+  }
+  .ficha .rk .now--out text {
+    fill: var(--ink-2);
+  }
+
+  /* the tooltip: date and place of the nearest snapshot */
+  .ficha .rk .tip {
+    position: absolute;
+    z-index: 1;
+    pointer-events: none;
+    padding: 8px 10px;
+    background: var(--ink);
+    color: var(--bg);
+    font: 700 0.85rem/1.2 var(--f-display);
+    text-transform: uppercase;
+    white-space: nowrap;
+    transform: translate(-50%, -130%);
+  }
+  .ficha .rk .tip--l {
+    transform: translate(-12px, -130%);
+  }
+  .ficha .rk .tip--r {
+    transform: translate(calc(-100% + 12px), -130%);
+  }
+
+  /* ---------- legend: only what this chart draws ---------- */
+  .ficha .rk .rk__key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s3) var(--s5);
+    margin: var(--s3) 0 0;
+    padding: 0;
+    list-style: none;
+    font: 700 0.8rem/1.2 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .ficha .rk .rk__key li {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .ficha .rk .rk__key i {
+    display: inline-block;
+    flex: none;
+  }
+  .ficha .rk .k-champ {
+    width: 22px;
+    height: 5px;
+    background: var(--gold-ink);
+  }
+  .ficha .rk .k-gap {
+    width: 22px;
+    height: 0;
+    border-top: 2px dashed var(--ink-3);
+  }
+  .ficha .rk .k-now {
+    width: 9px;
+    height: 9px;
+    margin: 0 2px;
+    background: var(--ink);
+    transform: rotate(45deg);
+  }
+  .ficha .rk .k-now--out {
+    background: none;
+    box-shadow: inset 0 0 0 2px var(--ink-3);
+  }
+
+  /* ---------- milestones ---------- */
+  .ficha .rk .hitos {
+    list-style: none;
+    margin: var(--s5) 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--s4);
+  }
+  .ficha .rk .hitos li {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+  }
+  .ficha .rk .hitos .n {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    box-shadow: inset 0 0 0 2px var(--ink);
+    font: 800 0.8rem/1 var(--f-display);
+  }
+  .ficha .rk .hitos b {
+    display: block;
+    font: 800 1.05rem/1.1 var(--f-display);
+    font-stretch: 85%;
+    text-transform: uppercase;
+  }
+  .ficha .rk .hitos span {
+    font-size: 0.86rem;
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 1100px) {
+    .ficha .rk .hitos {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (max-width: 900px) {
+    .ficha .rk .hitos {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* ---------- the entrance: once, on entering the screen ---------- */
+  .ficha .rk.in .lns {
+    transform-box: view-box;
+    animation: rk-draw 750ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .ficha .rk.in .mk {
+    animation: rk-show 300ms var(--ease-out) both;
+    animation-delay: var(--d, 450ms);
+  }
+  .ficha .rk.in .now rect.p {
+    animation: rk-ping 1.8s var(--ease-out) 0.8s 1 both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ficha .rk.in .lns,
+    .ficha .rk.in .mk,
+    .ficha .rk.in .now rect.p {
+      animation: none;
+    }
+  }
+}
+
+@keyframes rk-draw {
+  from {
+    transform: scaleX(0);
+    opacity: 0.2;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+@keyframes rk-show {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rk-ping {
+  from {
+    transform: scale(1) rotate(45deg);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(3) rotate(45deg);
+    opacity: 0;
+  }
+}

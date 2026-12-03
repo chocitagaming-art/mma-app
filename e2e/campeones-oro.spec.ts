@@ -29,11 +29,13 @@ import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
 // división). Lo que se vigila:
 //   · En /clasificacion, cada bloque de campeón dice «Campeona» en una división
 //     femenina y «Campeón» en una masculina (la de su cabecera, «(F)»).
-//   · La ficha de cada campeona dice «Campeona» en su insignia roja de la
-//     cabecera, «El #1 (y la campeona) aparecen arriba.» y «Campeona» en los
-//     puntos de su trayectoria; la de un campeón sigue diciendo «Campeón».
-//   · La de una mujer que NO es campeona también dice «(y la campeona)», y
-//     ningún punto suyo dice «Campeón».
+//   · La ficha de cada campeona dice «Campeona» en su insignia de la cabecera
+//     y en su trayectoria de ranking (eje, titular, leyenda, hitos); la de un
+//     campeón sigue diciendo «Campeón». (d-13b: la frase «El #1 (y la
+//     campeona) aparecen arriba.» y los <title> de cada punto se fueron con el
+//     gráfico viejo; el eje dice ahora «Campeona» en su fila de arriba.)
+//   · La de una mujer que NO es campeona también dice «Campeona» en su
+//     trayectoria, y nunca «Campeón».
 //
 // 🪤 SIN NOMBRES FIJOS: el ranking cambia cada semana. Los campeones se leen de
 // /clasificacion, que es quien los publica (sus bloques dorados), y se cruzan
@@ -395,24 +397,14 @@ test("la ficha de cada campeona dice «Campeona» (insignia, frase y trayectoria
     await expect(insignia, `${donde}: insignias de campeón`).toHaveCount(1);
     await expect(insignia, `${donde}: la insignia`).toHaveText(esperada);
     await expect(insignia, `${donde}: la placa es la dorada`).toHaveClass(/(^|\s)plate--gold(\s|$)/);
-    // La frase de «Trayectoria de ranking».
-    const articulo = esperada === "Campeona" ? "la campeona" : "el campeón";
-    await expect(page.locator("main"), `${donde}: la frase de la trayectoria`).toContainText(
-      `El #1 (y ${articulo}) aparecen arriba.`,
-    );
-    // Los puntos de la trayectoria (el <title> de cada uno): alguno de campeón,
-    // y ninguno del otro género.
-    const puntos = await page
-      .locator("main svg circle > title")
-      .evaluateAll((ts) => ts.map((t) => t.textContent ?? ""));
-    expect(
-      puntos.filter((p) => p.includes(` — ${esperada} (`)).length,
-      `${donde}: ningún punto «${esperada}» en la trayectoria (${puntos.length} puntos)`,
-    ).toBeGreaterThan(0);
-    expect(
-      puntos.filter((p) => p.includes(` — ${otra} (`)),
-      `${donde}: puntos «${otra}» en la trayectoria`,
-    ).toEqual([]);
+    // «Trayectoria de ranking» (d-13b, .rk): su eje, su titular, su leyenda y
+    // sus hitos dicen «Campeona»/«Campeón» en su género, y nunca el otro. Se lee
+    // el texto de TODA la sección (las dos pestañas y los dos dibujos, el ancho
+    // y el estrecho, aunque uno esté oculto): el género no puede depender de la
+    // pestaña ni del ancho.
+    const trayectoria = (await page.locator("main .rk").textContent()) ?? "";
+    expect(trayectoria, `${donde}: la trayectoria no dice «${esperada}»`).toContain(esperada);
+    expect(trayectoria, `${donde}: «${otra}» en la trayectoria`).not.toMatch(new RegExp(otra, "i"));
   }
 });
 
@@ -422,7 +414,7 @@ test("la ficha de cada campeona dice «Campeona» (insignia, frase y trayectoria
 // abre la ficha del #1 de cada división femenina (sin el libra por libra, que
 // mezcla campeonas), leído de /clasificacion: sin nombres fijos. Si alguna fue
 // campeona (Zhang Weili lo fue), sus puntos de entonces dicen «Campeona».
-test("la ficha de una mujer que no es campeona dice «la campeona» en su trayectoria, y nunca «Campeón»", async ({
+test("la ficha de una mujer que no es campeona dice «Campeona» en su trayectoria, y nunca «Campeón»", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "movil-light", "compara textos: no depende del ancho ni del tema");
@@ -449,17 +441,11 @@ test("la ficha de una mujer que no es campeona dice «la campeona» en su trayec
   for (const a of aspirantes) {
     const donde = `${a.href} (#1 de ${a.division})`;
     await page.goto(a.href!);
-    await expect(page.locator("main"), `${donde}: la frase de la trayectoria`).toContainText(
-      "El #1 (y la campeona) aparecen arriba.",
-    );
-    const puntos = await page
-      .locator("main svg circle > title")
-      .evaluateAll((ts) => ts.map((t) => t.textContent ?? ""));
-    expect(puntos.length, `${donde}: la trayectoria sin puntos`).toBeGreaterThan(0);
-    expect(
-      puntos.filter((p) => p.includes(" — Campeón (")),
-      `${donde}: puntos «Campeón» en la trayectoria`,
-    ).toEqual([]);
+    // d-13b: el eje de su división arranca en la fila de la campeona
+    // («Campeona» en el ancho, «C» en el estrecho), la tenga o no.
+    const trayectoria = (await page.locator("main .rk").textContent()) ?? "";
+    expect(trayectoria, `${donde}: la trayectoria no dice «Campeona»`).toContain("Campeona");
+    expect(trayectoria, `${donde}: «Campeón» en la trayectoria`).not.toMatch(/campeón/i);
   }
 });
 

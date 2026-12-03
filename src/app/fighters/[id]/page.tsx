@@ -16,7 +16,7 @@ import { CountryFlag } from "@/components/country-flag";
 import { FavoriteToggle } from "@/components/favorites/favorite-toggle";
 import { FighterFullBody } from "@/components/fighter/fighter-full-body";
 import { FighterSocialLinks } from "@/components/fighter/fighter-social-links";
-import { RankingTrajectory } from "@/components/fighter/ranking-trajectory";
+import { RankingTrajectorySection } from "@/components/fighter/ranking-trajectory-section";
 import { StrikeSilhouetteAir, StrikeSilhouetteHeadline } from "@/components/fighter/strike-silhouette-air";
 import { FocoBand } from "@/components/fighter/foco-band";
 import { NextBoutFaceOff } from "@/components/fight/fight-face-off";
@@ -79,6 +79,7 @@ import { resolveFightVideoUrl } from "@/lib/video";
 
 import "./ficha.css";
 import "../../ficha-silueta.css";
+import "../../ficha-ranking.css";
 
 // /fighters/[id] in the Retransmisión design (s22, tanda 4, «ficha-orden»;
 // final/ficha.html, DESIGN.md §12), top to bottom:
@@ -1028,13 +1029,13 @@ export default async function FighterDetailPage({
       {rankingHistory.length > 0 ? (
         <section className="band band--2" aria-labelledby="rk-t">
           <div className="wrap">
-            <Rotulo id="rk-t" title="Trayectoria de ranking" meta="Posición oficial a lo largo del tiempo · arriba es mejor" />
-            <p className="note note--top">
-              {`Evolución de la posición de ${fighter.name} en el ranking oficial a lo largo del tiempo. El #1 (y ${isFemale ? "la campeona" : "el campeón"}) aparecen arriba.`}
-            </p>
-            <div className="legacy">
-              <RankingTrajectory history={rankingHistory} />
-            </div>
+            <Rotulo
+              id="rk-t"
+              title="Trayectoria de ranking"
+              meta="Posición oficial en cada clasificación · arriba es mejor · eje de tiempo real"
+            />
+            {/* d-13b: headline, tabs, chart and milestones from his rows (ficha-ranking.css). */}
+            <RankingTrajectorySection history={rankingHistory} fights={history} />
           </div>
         </section>
       ) : null}

@@ -41,3 +41,29 @@ describe("getRankings: la foto de medio cuerpo", () => {
     expect(divisions[0]?.ranked[0]?.fullBodyUrl).toBe("https://ufc.com/body.png");
   });
 });
+
+describe("getRankingSnapshotDates (d-13b): when each division was published", () => {
+  beforeEach(() => mockedSql.mockReset());
+
+  it("groups the dates by division, in order", async () => {
+    mockedSql.mockResolvedValueOnce([
+      { division: "flyweight", snapshot_date: "2025-01-01" },
+      { division: "flyweight", snapshot_date: "2025-02-01" },
+      { division: "middleweight", snapshot_date: "2025-02-01" },
+    ] as never);
+    const { getRankingSnapshotDates } = await import("@/lib/queries/rankings");
+    expect(await getRankingSnapshotDates()).toEqual({
+      flyweight: ["2025-01-01", "2025-02-01"],
+      middleweight: ["2025-02-01"],
+    });
+    expect(String(mockedSql.mock.calls[0]?.[0])).toMatch(/group by division, snapshot_date/);
+  });
+
+  it("degrades to null when the table fails (the chart then infers nothing)", async () => {
+    mockedSql.mockRejectedValueOnce(new Error("relation does not exist"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { getRankingSnapshotDates } = await import("@/lib/queries/rankings");
+    expect(await getRankingSnapshotDates()).toBeNull();
+    spy.mockRestore();
+  });
+});

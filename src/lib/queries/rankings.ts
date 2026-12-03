@@ -195,3 +195,37 @@ export const getFighterRankingHistory = cache(async (
     isChampion: row.is_champion,
   }));
 });
+
+type SnapshotDateRow = { division: string; snapshot_date: string };
+
+async function getRankingSnapshotDatesUncached(): Promise<Record<string, string[]>> {
+  const rows = await sql<SnapshotDateRow>(
+    `select division, snapshot_date::text as snapshot_date
+     from rankings
+     group by division, snapshot_date
+     order by division, snapshot_date`,
+  );
+  const out: Record<string, string[]> = {};
+  for (const row of rows) (out[row.division] ??= []).push(row.snapshot_date);
+  return out;
+}
+
+// d-13b: the dates each division was published, so the fighter's trajectory
+// knows when he was OUT of the ranking (a snapshot of his division without
+// him) instead of guessing it from the distance between his own rows. Shared
+// by every fighter page and cached like getRankings (1 h, tag «rankings»);
+// on failure, null without caching it: the chart then draws no gaps and
+// never says «hoy».
+const getRankingSnapshotDatesCached = unstable_cache(getRankingSnapshotDatesUncached, ["ranking-snapshot-dates"], {
+  revalidate: 3600,
+  tags: ["rankings"],
+});
+
+export async function getRankingSnapshotDates(): Promise<Record<string, string[]> | null> {
+  try {
+    return await getRankingSnapshotDatesCached();
+  } catch (error) {
+    console.error("getRankingSnapshotDates: la tabla rankings aún no está lista:", error);
+    return null;
+  }
+}
