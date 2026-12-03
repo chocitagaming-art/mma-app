@@ -305,6 +305,13 @@ describe("LiveFilm · la tira del móvil (opción D)", () => {
     expect(cssFontSizePx(css, ".dir .fstrip__more", 390)).toBeGreaterThanOrEqual(12);
   });
 
+  it("CSS: a ≤ 600 px «La película» sale UNA vez: el título del bloque de abajo se oculta si lleva la película", () => {
+    const css = readFileSync(join(process.cwd(), "src/app/en-vivo/directo-pelicula.css"), "utf8");
+    const sel = ".dir .datos__b > .blk-h:has(+ .film) > h3";
+    for (const w of [600, 390, 360]) expect(cssDecl(css, sel, "display", w), `a ${w}`).toBe("none");
+    for (const w of [1440, 768, 601]) expect(cssDecl(css, sel, "display", w), `a ${w}`).toBeNull();
+  });
+
   it("CSS: a ≤ 600 px la rejilla de AHORA pone la tira justo DEBAJO del vídeo y antes de las cuotas, solo si hay tira", () => {
     const css = readFileSync(join(process.cwd(), "src/app/en-vivo/directo-pagina.css"), "utf8");
     const areas = (sel: string, w: number) =>
