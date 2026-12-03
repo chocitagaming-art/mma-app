@@ -297,6 +297,13 @@
   @media (min-width:1000px) {
     .dir .duel { grid-template-columns: max(20%, 160px) minmax(0, 1fr) max(20%, 160px); }
     .dir .duel:is([data-fase="combate"], [data-fase="sellando"], [data-fase="resultado"], [data-fase="entre"]) { min-height: 580px; }
+    /* P0-4: in the 160 px side column «No pudo continuar ·» (≈ 151 px at the 11 px floor) does
+       not fit the method plate's 139.6 px inside its padding, so the longest method line takes
+       THREE lines (41.8 px, measured at 1024: the slot grew 11 px). The slot reserves them in
+       the four phases with a player: 135.1 px instead of 124.1 */
+    .dir .duel:is([data-fase="combate"], [data-fase="sellando"], [data-fase="resultado"], [data-fase="entre"]) .fx__seal {
+      min-height: calc(var(--s3) + 3rem + 4px + 3.8 * 11px + 4px + 1.584rem);
+    }
     .dir .duel > .fx--r { grid-column: 1; }
     .dir .duel > .fx--b { grid-column: 3; }
     .dir .duel > .mid { grid-column: 2; justify-self: center; width: 72px; }
@@ -451,13 +458,13 @@
     .dir .sealing__s { display: inline; }
   }
 
-  /* h-7: on the tablet the duel is taller, as in the mock-up, so the bodies in the middle
-     column are not a strip. Still ONE rule: --dir-duel-h, which the duel holds in the four
-     phases and the skeleton's stage reserves (directo-fila.css); the formula above is
-     322.4-330.4 px here, well under it, so the corners never push it. */
-  @media (min-width:601px) and (max-width:900px) {
-    .dir { --dir-duel-h: 460px; }
-  }
+  /* h-7: NO taller duel on the tablet (601-900 px), though the mock-up has one. The player is
+     under the duel there and an automatic player is unmounted once half or less of it is in
+     view (lib/playback-turn.ts, YouTube's rules). Measured at 768 × 900 (3-dic): with the
+     phone's formula (322.4 px) the player starts at 678 px and 51 % of its 432 px is in view;
+     with 460 px it started at 816, 20 % in view, it was unmounted and re-created on the way
+     back (P0-4, e2e/directo-estados). On a 768 × 1024 iPad it would be 48 %: unmounted too.
+     So the tablet keeps --dir-duel-h of the phone; the bodies get ≈ 170 × 226 px at 768. */
 
   @media (prefers-reduced-motion:reduce) {
     .dir .duel__ph,
