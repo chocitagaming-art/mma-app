@@ -11,6 +11,12 @@ import type { Page } from "@playwright/test";
 // de ese fichero afirmaba cubrir el contraste de texto, y para todo lo que va
 // dentro de un tile era falso.
 //
+// Desde h-8 (3-dic-2026) la ficha de COMBATE ya no tiene tiles: la película, el
+// agarre y el asalto a asalto van sobre el fondo liso de `.band`, y axe los
+// mide solo. PREMIUM_TILE sigue en la ficha de LUCHADOR (silueta de golpes,
+// trayectoria de ranking, próximos combates), que es donde este resolvedor
+// trabaja ahora.
+//
 // Por ese hueco se coló que «de 15:00 de combate» (fight-grip.tsx, un
 // `text-muted-foreground/80` de 11,2 px) diera 4,35:1 en tema claro, donde el
 // texto pequeño pide 4,5. En las 8.612 fichas que publican el bloque.
