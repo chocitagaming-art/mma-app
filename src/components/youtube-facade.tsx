@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { POSTER_FOCUS_CLASS } from "@/components/playback/playback-turn-provider";
 import { PosterArt } from "@/components/playback/poster-art";
 import { VideoModal } from "@/components/video-modal";
+import { stopOnFold } from "@/lib/stop-on-fold";
 import { cn } from "@/lib/utils";
 import { isYouTubePlaceholder } from "@/lib/youtube-thumbnail";
 
@@ -78,6 +79,14 @@ export function YouTubeFacade({
     if (playing && !lightbox) {
       iframeRef.current?.focus();
     }
+  }, [playing, lightbox]);
+
+  // In-place mode inside a <details> (the weigh-in on /en-vivo, folded from the
+  // fight on): a closed <details> only hides the iframe, which kept SOUNDING.
+  // Folding it takes the player back to the poster (Codex, 3-dic).
+  useEffect(() => {
+    if (!playing || lightbox) return;
+    return stopOnFold(iframeRef.current, () => setPlaying(false));
   }, [playing, lightbox]);
 
   // The default look's thumbnail is a plain <img> (PosterArt) server-rendered:
