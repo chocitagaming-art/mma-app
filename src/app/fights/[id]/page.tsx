@@ -11,7 +11,7 @@ import { FightGrip } from "@/components/fight/fight-grip";
 import { FightOfficials } from "@/components/fight/officials";
 import { FightTimeline } from "@/components/fight/fight-timeline";
 import { RoundByRound } from "@/components/fight/round-by-round";
-import { SkillRadarChart } from "@/components/fight/skill-radar";
+import { SkillRadar } from "@/components/fight/skill-radar";
 import { FightPredictionProvider, MarketModelComparison } from "@/components/market-model-comparison";
 import { buildFightGripView } from "@/lib/fight-grip-view";
 import { buildFightTimeline } from "@/lib/fight-timeline";
@@ -22,7 +22,7 @@ import { getFightSampleSeries } from "@/lib/queries/live";
 import { getSkillRadarEntries } from "@/lib/queries/skill-radar";
 import { parseId } from "@/lib/route-params";
 import { buildFightRadar } from "@/lib/skill-radar";
-import { buildFightStatRows, buildRadarRows, skillRadarNotice } from "@/lib/tale-tape";
+import { buildFightStatRows, skillRadarNotice } from "@/lib/tale-tape";
 import { parseYouTubeId } from "@/lib/video";
 
 type FightDetailPageProps = {
@@ -307,19 +307,11 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
               </>
             }
           />
+          {/* d-4: the .rdr block (final/pelea.html §17): pentagon + mirrored
+              table from the same figures, the percentile in plain words and
+              what each axis measures. */}
           {hasRadarData ? (
-            <>
-              <SkillRadarChart radar={radar} redName={fight.red.name} blueName={fight.blue.name} />
-              <div className="mt-6">
-                <MirrorTable
-                  rows={buildRadarRows(radar)}
-                  redName={fight.red.name}
-                  blueName={fight.blue.name}
-                  column="Percentil"
-                  label={`Radar de habilidades: ${fight.red.name} a la izquierda, ${fight.blue.name} a la derecha`}
-                />
-              </div>
-            </>
+            <SkillRadar radar={radar} redName={fight.red.name} blueName={fight.blue.name} />
           ) : null}
           {!radar.red || !radar.blue ? (
             <p className="mir__note" data-radar-notice>

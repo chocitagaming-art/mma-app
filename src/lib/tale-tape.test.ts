@@ -183,7 +183,7 @@ describe("mirror tables built from the same rows everywhere", () => {
     const axes = { striking: 84, grappling: 40, defense: 72, experience: 90, cardio: 61 };
     const rows = buildRadarRows({ red: axes, blue: null, divisionLabel: "Peso medio" });
     expect(rows).toHaveLength(5);
-    expect(rows[0]).toMatchObject({ label: "Striking", red: "84", blue: "—", blueNum: null });
+    expect(rows[0]).toMatchObject({ label: "Golpeo", red: "84", blue: "—", blueNum: null });
   });
 });
 

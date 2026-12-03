@@ -598,7 +598,7 @@
    </div>
    Hover or focus a row (or an axis wedge of the chart) and that axis lights up in both.
    The axis with the biggest gap (.max) carries an ink plate in the chart and the gap
-   drawn as a bar between the two vertices. Rest state = final frame; .in plays it once. */
+   drawn as a bar between the two vertices. Rest state = final frame; the entrance plays once (WAAPI). */
 .rdr{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:var(--s7);align-items:center}
 .rdr__fig{margin:0;min-width:0}
 .rdr__svg{position:relative;max-width:520px;margin:0 auto}
@@ -674,21 +674,15 @@
 .rdr__more dt{font:700 var(--t-xs)/1.6 var(--f-display);font-stretch:118%;letter-spacing:.07em;text-transform:uppercase;color:var(--ink)}
 .rdr__more dd{margin:0}
 /* motion, one authored moment: the web appears, both shapes grow from the centre
-   (blue, then red), the vertices land, the gap bar draws itself, the values come in axis by axis */
-@keyframes rdr-grow{from{transform:scale(.06);opacity:0}}
-@keyframes rdr-draw{from{stroke-dashoffset:var(--len,200)}}
-.rdr.in .rdr__svg .web{animation:show 500ms var(--ease-out) both}
-.rdr.in .rdr__svg .ser{animation:rdr-grow 1100ms var(--ease-out) both;animation-delay:180ms}
-.rdr.in .rdr__svg .ser--r{animation-delay:380ms}
-.rdr.in .rdr__svg .mk{animation:show 360ms var(--ease-out) both;animation-delay:1150ms}
-.rdr.in .rdr__svg .gap{animation:rdr-draw 700ms var(--ease-out) both;animation-delay:1350ms}
-.rdr.in .rdr__svg .axv{animation:show 420ms var(--ease-out) both;animation-delay:calc(650ms + var(--d,0ms))}
-.rdr.in .rdr__bar i{animation:grow 900ms var(--ease-out) both;animation-delay:var(--d,0ms)}
+   (blue, then red), the vertices land, the gap bar draws itself, the values come in axis by axis.
+   d-4 (3-dic-2026): in the app it is played with the Web Animations API by
+   components/fight/skill-radar-figure.tsx (same timings as the mock-up), once, when the block
+   enters the viewport; the markup is always the final frame, so there is no .in class here. */
 @media (max-width:1100px){.rdr{grid-template-columns:1fr;gap:var(--s5)}}
 @media (max-width:640px){
   .rdr__r{grid-template-columns:minmax(0,1fr) 2.6rem 7.4rem 2.6rem minmax(0,1fr);gap:8px}
 }
-@media (prefers-reduced-motion:reduce){.rdr .rdr__svg *,.rdr .rdr__bar i{animation:none!important}.rdr__svg .mr,.rdr__svg .mb{transition:none}}
+@media (prefers-reduced-motion:reduce){.rdr__svg .mr,.rdr__svg .mb,.rdr__svg .sp,.rdr__svg .lab,.rdr__svg .ax,.rdr__r{transition:none}}
 
 
 /* ---------- 18. HEADER 1 «Señal en directo» + FOOTER 3 «Volvemos» (tanda 2, 28-nov) ----------

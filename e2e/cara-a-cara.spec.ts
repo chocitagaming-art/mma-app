@@ -175,7 +175,7 @@ test("pelea terminada: el resultado va en el panel, «Gana …» en tinta y el p
   await expect(page.locator("#estadisticas .mir__r")).toHaveCount(6);
   // Sousa (2 fights with stats) and Miranda (1): neither reaches the 3 the
   // radar needs, so the section stays and says it ONCE (skillRadarNotice).
-  await expect(page.locator("#radar .mir__r")).toHaveCount(0);
+  await expect(page.locator("#radar .rdr__r")).toHaveCount(0);
   await expect(page.locator("#radar [data-radar-notice]")).toHaveText(
     "Ninguno de los dos tiene datos suficientes (menos de 3 peleas UFC con estadísticas registradas).",
   );
@@ -203,7 +203,7 @@ test("radar: con datos de los dos, el gráfico y sus cinco ejes en espejo, sin a
   // Adesanya (19 fights with stats) and Magomedov (7): both have a radar.
   await abrir(page, "/fights/21245");
   const radar = page.locator("#radar");
-  await expect(radar.locator(".mir__r")).toHaveCount(5);
+  await expect(radar.locator(".rdr__r")).toHaveCount(5);
   await expect(radar.locator("svg").first()).toBeVisible();
   await expect(radar.locator("[data-radar-notice]")).toHaveCount(0);
 });

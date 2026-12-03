@@ -11,10 +11,11 @@ export type SkillAxes = {
 };
 
 // Orden fijo de los ejes en el pentágono (índice 0 arriba, sentido horario).
-// Las etiquetas Striking/Grappling se quedan en inglés (términos MMA de uso
-// corriente); el resto en español, según la maqueta aprobada por el dueño.
+// d-4 (3-dic-2026): «Striking» pasa a «Golpeo», como en la maqueta nueva
+// (final/pelea.html §17); «Grappling» se queda en inglés (término MMA de uso
+// corriente).
 export const SKILL_AXES: { key: keyof SkillAxes; label: string }[] = [
-  { key: "striking", label: "Striking" },
+  { key: "striking", label: "Golpeo" },
   { key: "grappling", label: "Grappling" },
   { key: "defense", label: "Defensa" },
   { key: "experience", label: "Experiencia" },
@@ -134,5 +135,313 @@ export function buildFightRadar(
     red: red?.axes ?? null,
     blue: blue?.axes ?? null,
     divisionLabel: division ? (SKILL_DIVISION_LABELS[division] ?? null) : null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// d-4 · the new radar (final/pelea.html §17, retransmision.css §17 .rdr).
+// The view model of the whole .rdr block: the chart and the mirrored table are
+// both drawn from `RadarView.axes`, so they can never disagree.
+// ---------------------------------------------------------------------------
+
+/** Geometry of the mock-up's drawRadar (viewBox 560×430). */
+export const RADAR_GEOMETRY = {
+  width: 560,
+  height: 430,
+  cx: 280,
+  cy: 231,
+  radius: 148,
+  labelRadius: 170,
+  hitRadius: 218,
+} as const;
+
+/** Rings of the web (25/50/75/100) and the two that carry a figure. */
+export const RADAR_RINGS = [25, 50, 75, 100] as const;
+export const RADAR_RING_TICKS = [50, 100] as const;
+
+/** Up to this many points apart, an axis reads «Parejos» (mock-up: 84-82, 66-65). */
+export const PARITY_GAP = 3;
+
+type Point = { x: number; y: number };
+
+function axisAngle(index: number, total: number): number {
+  return -Math.PI / 2 + (2 * Math.PI * index) / total;
+}
+
+/** A percentile ready to show: rounded and clamped; anything that is not a number is a missing axis. */
+export function radarAxisValue(value: number | null | undefined): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  return Math.round(clampValue(value));
+}
+
+/**
+ * Index of the axis with the biggest gap between the corners, or null when
+ * there is nothing to single out: a side missing, every axis tied or within
+ * PARITY_GAP. Ties between gaps go to the first axis (the mock-up's rule).
+ */
+export function biggestGapIndex(
+  red: (number | null)[] | null,
+  blue: (number | null)[] | null,
+): number | null {
+  if (!red || !blue) return null;
+  let best: number | null = null;
+  let bestGap = PARITY_GAP;
+  red.forEach((r, i) => {
+    const b = blue[i];
+    if (r == null || b == null) return;
+    const gap = Math.abs(r - b);
+    if (gap > bestGap) {
+      best = i;
+      bestGap = gap;
+    }
+  });
+  return best;
+}
+
+/** The small line under an axis name: «Parejos» or «+N Apellido»; null without both figures. */
+export function axisGapNote(
+  red: number | null,
+  blue: number | null,
+  redShort: string,
+  blueShort: string,
+): string | null {
+  if (red == null || blue == null) return null;
+  const gap = red - blue;
+  if (Math.abs(gap) <= PARITY_GAP) return "Parejos";
+  return `+${Math.abs(gap)} ${gap > 0 ? redShort : blueShort}`;
+}
+
+/** Vertex of a 0-100 value on an axis of the chart (a missing value sits at the centre). */
+export function radarVertex(index: number, total: number, value: number | null): Point {
+  const { cx, cy, radius } = RADAR_GEOMETRY;
+  return radarPoint(index, total, value ?? 0, cx, cy, radius);
+}
+
+/** `points` of one corner's shape on the chart. */
+export function radarShapePoints(values: (number | null)[]): string {
+  const { cx, cy, radius } = RADAR_GEOMETRY;
+  return radarPolygonPoints(
+    values.map((value) => value ?? 0),
+    cx,
+    cy,
+    radius,
+  );
+}
+
+/** `points` of a ring of the web at `level` (0-100). */
+export function radarRingPoints(level: number, total: number): string {
+  return radarShapePoints(Array.from({ length: total }, () => level));
+}
+
+/** The figure of a ring, on the bisector between the first two axes, where no vertex can land. */
+export function radarRingTick(level: number, total: number): Point {
+  const { cx, cy, radius } = RADAR_GEOMETRY;
+  const angle = -Math.PI / 2 + Math.PI / total;
+  const d = ((radius * level) / 100) * Math.cos(Math.PI / total) - 6;
+  return { x: round2(cx + Math.cos(angle) * d), y: round2(cy + Math.sin(angle) * d + 6) };
+}
+
+/** Where an axis label goes: the name over the two values, anchored by side. */
+export function radarLabelLayout(
+  index: number,
+  total: number,
+): { x: number; yName: number; yValue: number; anchor: "start" | "middle" | "end" } {
+  const { cx, cy, labelRadius } = RADAR_GEOMETRY;
+  const c = Math.cos(axisAngle(index, total));
+  const s = Math.sin(axisAngle(index, total));
+  const x = cx + c * labelRadius;
+  const y = cy + s * labelRadius;
+  const anchor = Math.abs(c) < 0.2 ? "middle" : c > 0 ? "start" : "end";
+  const yName = s < -0.9 ? y - 34 : s < 0 ? y - 4 : y + 16;
+  return { x: round2(x), yName: round2(yName), yValue: round2(yName + 27), anchor };
+}
+
+/** The wedge that lets the pointer light one axis from the chart. */
+export function radarHitWedge(index: number, total: number): string {
+  const { cx, cy, hitRadius } = RADAR_GEOMETRY;
+  const a = axisAngle(index, total);
+  const d = Math.PI / total;
+  return [
+    [cx, cy],
+    [cx + Math.cos(a - d) * hitRadius, cy + Math.sin(a - d) * hitRadius],
+    [cx + Math.cos(a) * hitRadius, cy + Math.sin(a) * hitRadius],
+    [cx + Math.cos(a + d) * hitRadius, cy + Math.sin(a + d) * hitRadius],
+  ]
+    .map(([x, y]) => `${round2(x)},${round2(y)}`)
+    .join(" ");
+}
+
+/** A blue vertex: a diamond, so the corners read without colour (red = circle). */
+export function diamondPoints(x: number, y: number, size = 8): string {
+  return [
+    [x, y - size],
+    [x + size, y],
+    [x, y + size],
+    [x - size, y],
+  ]
+    .map(([px, py]) => `${round2(px)},${round2(py)}`)
+    .join(" ");
+}
+
+/**
+ * First guess of the ink plate behind the biggest-gap label (20px uppercase,
+ * narrow). The client measures the real box with getBBox once the fonts are
+ * in; this keeps server and first client render identical and close enough.
+ */
+export function estimateLabelPlate(
+  label: string,
+  x: number,
+  y: number,
+  anchor: "start" | "middle" | "end",
+): { x: number; y: number; width: number; height: number } {
+  const textWidth = label.length * 13;
+  const left = anchor === "start" ? x : anchor === "middle" ? x - textWidth / 2 : x - textWidth;
+  return { x: round2(left - 7), y: round2(y - 18), width: round2(textWidth + 14), height: 25 };
+}
+
+export type RadarCornerName = { name: string; short: string };
+
+export type RadarAxisView = {
+  key: keyof SkillAxes;
+  label: string;
+  red: number | null;
+  blue: number | null;
+  /** «Parejos», «+10 Prochazka» or null (a figure missing). */
+  note: string | null;
+  /** Bar at full strength: the higher figure, both on a tie, the only one when the other is missing. */
+  redAdv: boolean;
+  blueAdv: boolean;
+  /** Figure in ink: only a strict lead over the other corner. */
+  redLead: boolean;
+  blueLead: boolean;
+};
+
+export type RadarView = {
+  axes: RadarAxisView[];
+  hasRed: boolean;
+  hasBlue: boolean;
+  /** Axis with the biggest gap (.max, ink plate and gap bar), or null. */
+  maxIndex: number | null;
+  /** Body of the .rdr__pct line, after «Percentil, en sencillo:»; null with no figure at all. */
+  percentile: string | null;
+  /** Accessible name of the chart: every figure and the biggest gap, in words. */
+  ariaLabel: string;
+  red: RadarCornerName;
+  blue: RadarCornerName;
+};
+
+// How each axis reads in «X tenga 72 en defensa quiere decir que …».
+const BETTER_THAN: Record<keyof SkillAxes, string> = {
+  striking: "golpea mejor que",
+  grappling: "tiene mejor grappling que",
+  defense: "defiende mejor que",
+  experience: "tiene más experiencia que",
+  cardio: "tiene más cardio que",
+};
+
+function percentileSentence(
+  axis: RadarAxisView,
+  value: number,
+  short: string,
+  divisionLabel: string | null,
+): string {
+  const scope = divisionLabel
+    ? `luchadores del ${divisionLabel.toLowerCase()} con datos`
+    : "luchadores de su división con datos";
+  const meaning =
+    value >= 100
+      ? `ninguno de los ${scope} le supera`
+      : value <= 0
+        ? `es el último entre los ${scope}`
+        : `${BETTER_THAN[axis.key]} ${value} de cada 100 ${scope}`;
+  return (
+    "el puesto de cada uno dentro de su división, de 0 a 100. " +
+    `Que ${short} tenga ${value} en ${axis.label.toLowerCase()} quiere decir que ${meaning}; 50 es justo la mitad.`
+  );
+}
+
+/** The example of the percentile line: the leader of the biggest gap, else the highest figure (red first). */
+function percentileExample(
+  axes: RadarAxisView[],
+  maxIndex: number | null,
+): { axis: RadarAxisView; side: "red" | "blue"; value: number } | null {
+  if (maxIndex != null) {
+    const axis = axes[maxIndex];
+    const side = (axis.red ?? 0) >= (axis.blue ?? 0) ? "red" : "blue";
+    return { axis, side, value: (side === "red" ? axis.red : axis.blue) ?? 0 };
+  }
+  let best: { axis: RadarAxisView; side: "red" | "blue"; value: number } | null = null;
+  for (const side of ["red", "blue"] as const) {
+    for (const axis of axes) {
+      const value = axis[side];
+      if (value != null && (best == null || value > best.value)) best = { axis, side, value };
+    }
+  }
+  return best;
+}
+
+/** View model of the .rdr block for one fight (server side; plain data for the client island). */
+export function buildRadarView(
+  radar: FightSkillRadar,
+  red: RadarCornerName,
+  blue: RadarCornerName,
+): RadarView {
+  const redValues = radar.red ? SKILL_AXES.map(({ key }) => radarAxisValue(radar.red?.[key])) : null;
+  const blueValues = radar.blue ? SKILL_AXES.map(({ key }) => radarAxisValue(radar.blue?.[key])) : null;
+
+  const axes: RadarAxisView[] = SKILL_AXES.map(({ key, label }, i) => {
+    const r = redValues?.[i] ?? null;
+    const b = blueValues?.[i] ?? null;
+    return {
+      key,
+      label,
+      red: r,
+      blue: b,
+      note: axisGapNote(r, b, red.short, blue.short),
+      redAdv: r != null && (b == null || r >= b),
+      blueAdv: b != null && (r == null || b >= r),
+      redLead: r != null && b != null && r > b,
+      blueLead: r != null && b != null && b > r,
+    };
+  });
+
+  const maxIndex = biggestGapIndex(redValues, blueValues);
+
+  const example = percentileExample(axes, maxIndex);
+  const percentile = example
+    ? percentileSentence(
+        example.axis,
+        example.value,
+        example.side === "red" ? red.short : blue.short,
+        radar.divisionLabel,
+      )
+    : null;
+
+  const sideWords = (corner: RadarCornerName, values: (number | null)[] | null) =>
+    values
+      ? `${corner.name}: ${axes.map((axis, i) => `${axis.label.toLowerCase()} ${values[i] ?? "—"}`).join(", ")}.`
+      : `${corner.name}: sin datos.`;
+  let gapWords = "";
+  if (redValues && blueValues) {
+    if (maxIndex == null) {
+      gapWords = ` Sin diferencias de más de ${PARITY_GAP} puntos.`;
+    } else {
+      const axis = axes[maxIndex];
+      const d = (axis.red ?? 0) - (axis.blue ?? 0);
+      gapWords = ` Mayor diferencia: ${axis.label.toLowerCase()}, ${Math.abs(d)} a favor de ${d > 0 ? red.name : blue.name}.`;
+    }
+  }
+  const scope = radar.divisionLabel ? `al ${radar.divisionLabel.toLowerCase()}` : "a su división";
+  const ariaLabel = `Radar de percentiles frente ${scope}. ${sideWords(red, redValues)} ${sideWords(blue, blueValues)}${gapWords}`;
+
+  return {
+    axes,
+    hasRed: redValues != null,
+    hasBlue: blueValues != null,
+    maxIndex,
+    percentile,
+    ariaLabel,
+    red,
+    blue,
   };
 }

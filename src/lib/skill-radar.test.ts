@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  axisGapNote,
+  biggestGapIndex,
   buildFightRadar,
+  buildRadarView,
+  diamondPoints,
+  RADAR_GEOMETRY,
+  radarAxisValue,
+  radarLabelLayout,
+  radarShapePoints,
   clampValue,
   radarAxisPoint,
   radarPoint,
@@ -134,5 +142,208 @@ describe("buildFightRadar", () => {
     );
     expect(radar.red).toEqual(AXES);
     expect(radar.divisionLabel).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// d-4 · the new radar (final/pelea.html §17): view model of the .rdr block.
+// ---------------------------------------------------------------------------
+
+const RED: SkillAxes = { striking: 84, grappling: 43, defense: 28, experience: 74, cardio: 66 };
+const BLUE: SkillAxes = { striking: 82, grappling: 33, defense: 72, experience: 33, cardio: 65 };
+const NAMES = {
+  red: { name: "Jiri Prochazka", short: "Prochazka" },
+  blue: { name: "Jamahal Stirling", short: "Stirling" },
+};
+
+function view(red: SkillAxes | null, blue: SkillAxes | null, divisionLabel: string | null = "Peso semipesado") {
+  return buildRadarView({ red, blue, divisionLabel }, NAMES.red, NAMES.blue);
+}
+
+describe("SKILL_AXES labels", () => {
+  it("«Striking» se dice «Golpeo», como en la maqueta", () => {
+    expect(SKILL_AXES.map((axis) => axis.label)).toEqual([
+      "Golpeo",
+      "Grappling",
+      "Defensa",
+      "Experiencia",
+      "Cardio",
+    ]);
+  });
+});
+
+describe("radarAxisValue", () => {
+  it("redondea y acota; lo que no es un número es un eje que falta (null)", () => {
+    expect(radarAxisValue(72.4)).toBe(72);
+    expect(radarAxisValue(140)).toBe(100);
+    expect(radarAxisValue(-3)).toBe(0);
+    expect(radarAxisValue(Number.NaN)).toBeNull();
+    expect(radarAxisValue(undefined)).toBeNull();
+    expect(radarAxisValue(null)).toBeNull();
+  });
+});
+
+describe("biggestGapIndex", () => {
+  it("el eje de mayor diferencia (Defensa, 44 puntos)", () => {
+    expect(biggestGapIndex([84, 43, 28, 74, 66], [82, 33, 72, 33, 65])).toBe(2);
+  });
+
+  it("empate entre diferencias: gana el primero en el orden de los ejes", () => {
+    expect(biggestGapIndex([50, 70, 50, 30, 50], [50, 50, 50, 50, 50])).toBe(1);
+  });
+
+  it("empate total: no hay eje destacado", () => {
+    expect(biggestGapIndex([60, 60, 60, 60, 60], [60, 60, 60, 60, 60])).toBeNull();
+  });
+
+  it("todos parejos (≤ 3 puntos): no hay eje destacado", () => {
+    expect(biggestGapIndex([60, 61, 62, 63, 64], [63, 60, 60, 60, 61])).toBeNull();
+  });
+
+  it("ejes en 0 por los dos lados: no hay eje destacado", () => {
+    expect(biggestGapIndex([0, 0, 0, 0, 0], [0, 0, 0, 0, 0])).toBeNull();
+  });
+
+  it("falta un luchador: no hay diferencia que medir", () => {
+    expect(biggestGapIndex([84, 43, 28, 74, 66], null)).toBeNull();
+    expect(biggestGapIndex(null, [84, 43, 28, 74, 66])).toBeNull();
+  });
+
+  it("un eje que falta en un lado no cuenta para la diferencia", () => {
+    expect(biggestGapIndex([90, 43, 28, 74, 66], [null, 33, 72, 33, 65])).toBe(2);
+  });
+
+  it("valores 100 frente a 0: diferencia máxima", () => {
+    expect(biggestGapIndex([100, 50, 50, 50, 50], [0, 50, 50, 50, 50])).toBe(0);
+  });
+});
+
+describe("axisGapNote", () => {
+  it("«Parejos» hasta 3 puntos; si no, «+N Apellido» del que va por delante", () => {
+    expect(axisGapNote(84, 82, "Prochazka", "Stirling")).toBe("Parejos");
+    expect(axisGapNote(66, 63, "Prochazka", "Stirling")).toBe("Parejos");
+    expect(axisGapNote(43, 33, "Prochazka", "Stirling")).toBe("+10 Prochazka");
+    expect(axisGapNote(28, 72, "Prochazka", "Stirling")).toBe("+44 Stirling");
+  });
+
+  it("sin uno de los dos valores no hay nota", () => {
+    expect(axisGapNote(84, null, "Prochazka", "Stirling")).toBeNull();
+    expect(axisGapNote(null, null, "Prochazka", "Stirling")).toBeNull();
+  });
+});
+
+describe("radarShapePoints", () => {
+  it("ejes en 0: los cinco puntos en el centro", () => {
+    const pts = radarShapePoints([0, 0, 0, 0, 0]).split(" ");
+    expect(pts).toHaveLength(5);
+    const { cx, cy } = RADAR_GEOMETRY;
+    for (const p of pts) expect(p).toBe(`${cx},${cy}`);
+  });
+
+  it("valores 100: el primer vértice en lo alto del anillo exterior", () => {
+    const { cx, cy, radius } = RADAR_GEOMETRY;
+    expect(radarShapePoints([100, 100, 100, 100, 100]).split(" ")[0]).toBe(`${cx},${cy - radius}`);
+  });
+
+  it("un eje que falta se dibuja en el centro (0), no rompe el polígono", () => {
+    const pts = radarShapePoints([100, null, 100, 100, 100]).split(" ");
+    expect(pts[1]).toBe(`${RADAR_GEOMETRY.cx},${RADAR_GEOMETRY.cy}`);
+  });
+});
+
+describe("radarLabelLayout", () => {
+  it("el eje de arriba centrado y encima; los de la derecha empiezan, los de la izquierda acaban", () => {
+    expect(radarLabelLayout(0, 5).anchor).toBe("middle");
+    expect(radarLabelLayout(1, 5).anchor).toBe("start");
+    expect(radarLabelLayout(2, 5).anchor).toBe("start");
+    expect(radarLabelLayout(3, 5).anchor).toBe("end");
+    expect(radarLabelLayout(4, 5).anchor).toBe("end");
+    const top = radarLabelLayout(0, 5);
+    expect(top.yName).toBeLessThan(RADAR_GEOMETRY.cy - RADAR_GEOMETRY.radius);
+    expect(top.yValue - top.yName).toBe(27);
+  });
+});
+
+describe("diamondPoints", () => {
+  it("rombo de 8 alrededor del vértice", () => {
+    expect(diamondPoints(10, 20)).toBe("10,12 18,20 10,28 2,20");
+  });
+});
+
+describe("buildRadarView", () => {
+  it("los dos con datos: filas, eje destacado, notas y ventaja", () => {
+    const v = view(RED, BLUE);
+    expect(v.axes.map((a) => [a.label, a.red, a.blue, a.note])).toEqual([
+      ["Golpeo", 84, 82, "Parejos"],
+      ["Grappling", 43, 33, "+10 Prochazka"],
+      ["Defensa", 28, 72, "+44 Stirling"],
+      ["Experiencia", 74, 33, "+41 Prochazka"],
+      ["Cardio", 66, 65, "Parejos"],
+    ]);
+    expect(v.maxIndex).toBe(2);
+    expect(v.axes[2]).toMatchObject({ redLead: false, blueLead: true, redAdv: false, blueAdv: true });
+    expect(v.hasRed && v.hasBlue).toBe(true);
+  });
+
+  it("la frase del percentil usa una cifra de la página: el que lidera el eje destacado", () => {
+    expect(view(RED, BLUE).percentile).toBe(
+      "el puesto de cada uno dentro de su división, de 0 a 100. Que Stirling tenga 72 en defensa quiere decir que defiende mejor que 72 de cada 100 luchadores del peso semipesado con datos; 50 es justo la mitad.",
+    );
+  });
+
+  it("sin etiqueta de división (cada uno contra la suya) la frase dice «su división»", () => {
+    expect(view(RED, BLUE, null).percentile).toContain("de cada 100 luchadores de su división con datos");
+  });
+
+  it("la etiqueta accesible del gráfico dice los diez valores y la mayor diferencia", () => {
+    expect(view(RED, BLUE).ariaLabel).toBe(
+      "Radar de percentiles frente al peso semipesado. Jiri Prochazka: golpeo 84, grappling 43, defensa 28, experiencia 74, cardio 66. Jamahal Stirling: golpeo 82, grappling 33, defensa 72, experiencia 33, cardio 65. Mayor diferencia: defensa, 44 a favor de Jamahal Stirling.",
+    );
+  });
+
+  it("empate total: ningún eje destacado, nadie con ventaja en la cifra", () => {
+    const v = view(RED, RED);
+    expect(v.maxIndex).toBeNull();
+    expect(v.axes.every((a) => a.note === "Parejos" && !a.redLead && !a.blueLead)).toBe(true);
+    // equal bars are both full-strength, as in the mirrored tables
+    expect(v.axes.every((a) => a.redAdv && a.blueAdv)).toBe(true);
+    expect(v.ariaLabel).toContain("Sin diferencias de más de 3 puntos.");
+    // the example quotes the highest figure, red first on ties: Golpeo 84
+    expect(v.percentile).toContain("Que Prochazka tenga 84 en golpeo quiere decir que golpea mejor que 84 de cada 100");
+  });
+
+  it("falta un luchador: su lado va con «—» (null), sin notas ni eje destacado", () => {
+    const v = view(RED, null);
+    expect(v.hasRed).toBe(true);
+    expect(v.hasBlue).toBe(false);
+    expect(v.axes.every((a) => a.blue === null && a.note === null)).toBe(true);
+    expect(v.maxIndex).toBeNull();
+    expect(v.axes[0]).toMatchObject({ redAdv: true, redLead: false });
+    expect(v.ariaLabel).toContain("Jamahal Stirling: sin datos.");
+    expect(v.percentile).toContain("Que Prochazka tenga 84 en golpeo");
+  });
+
+  it("ejes en 0: la frase no dice «mejor que 0 de cada 100»", () => {
+    const zero: SkillAxes = { striking: 0, grappling: 0, defense: 0, experience: 0, cardio: 0 };
+    const v = view(zero, zero);
+    expect(v.maxIndex).toBeNull();
+    expect(v.percentile).toContain("Que Prochazka tenga 0 en golpeo quiere decir que es el último entre los luchadores del peso semipesado con datos");
+  });
+
+  it("valores 100: la frase no dice «mejor que 100 de cada 100»", () => {
+    const top: SkillAxes = { striking: 100, grappling: 100, defense: 100, experience: 100, cardio: 100 };
+    const v = view(top, BLUE);
+    expect(v.maxIndex).toBe(1); // 100 vs 33: grappling (67) ties experience, first axis wins
+    expect(v.percentile).toContain(
+      "Que Prochazka tenga 100 en grappling quiere decir que ninguno de los luchadores del peso semipesado con datos le supera",
+    );
+  });
+
+  it("falta un eje (dato corrupto): «—» en ese eje, el resto sigue", () => {
+    const broken = { ...RED, defense: Number.NaN } as SkillAxes;
+    const v = view(broken, BLUE);
+    expect(v.axes[2]).toMatchObject({ red: null, blue: 72, note: null, redAdv: false, blueAdv: true });
+    expect(v.maxIndex).toBe(3);
+    expect(v.ariaLabel).toContain("defensa —");
   });
 });
