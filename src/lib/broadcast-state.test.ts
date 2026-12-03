@@ -72,6 +72,15 @@ describe("bandTitle: the state is on the tag, not repeated in the title", () => 
     expect(bandTitle("UFC 332 Prelims LIVE", "live")).toBe("UFC 332 Prelims LIVE");
     expect(bandTitle("En directo · UFC 330", "live")).toBe("En directo · UFC 330");
   });
+  it("cuts only the « · En directo» piece, never what follows it (Codex, 3-dic)", () => {
+    expect(bandTitle("UFC 330 · En directo · Preliminares en español", "live")).toBe(
+      "UFC 330 · Preliminares en español",
+    );
+    expect(bandTitle("UFC 330 · Repetición · Cartelera estelar", "replay")).toBe("UFC 330 · Cartelera estelar");
+    expect(bandTitle("UFC 330 · En directo (repetición) · Pesaje", "replay")).toBe("UFC 330 · Pesaje");
+    // a piece that only STARTS with the words is the owner's text, not the state
+    expect(bandTitle("UFC 330 · En directo desde Las Vegas", "live")).toBe("UFC 330 · En directo desde Las Vegas");
+  });
   it("never leaves the band without a title", () => {
     expect(bandTitle(" · En directo", "live")).toBe("· En directo");
   });
