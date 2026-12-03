@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { MirrorTable } from "@/components/broadcast/mirror-table";
 import { ResultMark } from "@/components/broadcast/result-mark";
 import { Rotulo } from "@/components/broadcast/rotulo";
+import { FILM_DETAIL_ID } from "@/components/live/live-film";
 import type { CardPick } from "@/lib/event-card";
 import { displayLastName } from "@/lib/fight-headline";
 import { bucketWinMethod } from "@/lib/fighter-highlights";
@@ -146,9 +147,9 @@ function HitMark({ pick }: { pick: CardPick }) {
   );
 }
 
-function BlockHead({ title, note }: { title: string; note?: ReactNode }) {
+function BlockHead({ title, note, id }: { title: string; note?: ReactNode; id?: string }) {
   return (
-    <div className="blk-h">
+    <div className="blk-h" id={id}>
       <h3>{title}</h3>
       {note ? <p>{note}</p> : null}
     </div>
@@ -287,7 +288,10 @@ function FilmColumn({ row, film }: { row: LiveRow; film: ReactNode }) {
   const { red, blue } = row.bout;
   return (
     <>
+      {/* The target of the phone strip's «Leyenda y detalle, más abajo ↓»
+          (LiveFilm part="strip"): the block's own heading, then its legend. */}
       <BlockHead
+        id={FILM_DETAIL_ID}
         title="La película"
         note={`Muestras reales de ESPN · ${lastName(red.name)} vs. ${lastName(blue.name)}, combate ${row.position} de esta noche`}
       />

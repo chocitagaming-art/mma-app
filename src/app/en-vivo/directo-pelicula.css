@@ -87,7 +87,7 @@
   .dir .fstrip .blk-h{margin-bottom:var(--s2)}
   .dir .fstrip__more{display:inline-flex;align-items:center;min-height:44px;font-size:.84rem;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px}
   .dir .fstrip__more:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-  .dir .datos__b .film{scroll-margin-top:calc(var(--site-header-height,65px) + var(--s4))}
+  .dir .datos__b > .blk-h{scroll-margin-top:calc(var(--site-header-height,65px) + var(--s4))}
   @media (max-width:600px){
     .dir .fstrip{display:block;grid-area:film;min-width:0}
     .dir .datos__b .film:not(.film--strip) > .film__now,

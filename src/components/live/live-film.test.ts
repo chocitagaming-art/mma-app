@@ -254,9 +254,11 @@ describe("LiveFilm · la tira del móvil (opción D)", () => {
     expect(html).not.toContain("film__nota");
     expect(text(html)).toContain("La película");
     expect(html).toMatch(/<a class="fstrip__more" href="#pelicula-detalle">Leyenda y detalle, más abajo ↓<\/a>/);
-    // the full film carries the anchor's target
-    expect(render()).toMatch(/<figure class="film" id="pelicula-detalle">/);
-    expect(ids(render())).toContain("pelicula-detalle");
+    // the target is the heading of the full film's block, not the film itself
+    expect(ids(render())).not.toContain("pelicula-detalle");
+    const band = readFileSync(join(process.cwd(), "src/components/live/live-stats-band.tsx"), "utf8");
+    expect(band).toMatch(/<BlockHead\s+id=\{FILM_DETAIL_ID\}\s+title="La película"/);
+    expect(band).toMatch(/<div className="blk-h" id=\{id\}>/);
   });
 
   it("tira: los mismos datos que la película entera (cifras, reloj, marcas, etiqueta)", () => {

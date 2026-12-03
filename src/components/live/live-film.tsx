@@ -84,7 +84,7 @@ export type LiveFilmProps = {
   part?: "full" | "strip";
 };
 
-/** The anchor of the strip's «Leyenda y detalle, más abajo ↓». */
+/** The anchor of the strip's «Leyenda y detalle, más abajo ↓»: the heading of the full film's block (live-stats-band.tsx). */
 export const FILM_DETAIL_ID = "pelicula-detalle";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -377,7 +377,7 @@ export function LiveFilm({ samples, red, blue, scheduledRounds, live = false, we
   }
 
   return (
-    <figure className="film" id={FILM_DETAIL_ID}>
+    <figure className="film">
       {scoreLine}
       {chart}
       <ul className="film__leg">
