@@ -91,3 +91,61 @@ describe("d-5 · en el móvil los apellidos de la cabecera se leen enteros", () 
     expect(block).toMatch(/\.film__tx\{display:flex;flex-direction:column/);
   });
 });
+
+// d-14 (3-dic-2026) · the film of /fights is now fight-film-chart.tsx (mock-up
+// final/v2/directo.html). It keeps d-5 through the SAME island: the owner's
+// draw (1100 ms, once, still with reduced motion) on its own group
+// '.pfilm__lines', and the phone rule that lets «Prochazka» read whole, now on
+// '.pfilm__tx'. /en-vivo (live-film.tsx) stays out of both.
+describe("d-14 · la película de la ficha conserva d-5", () => {
+  const chart = leer("../components/fight/fight-film-chart.tsx");
+  const ficha = leer("../components/fight/fight-film.tsx");
+  const live = leer("../components/live/live-film.tsx");
+  const at = css.indexOf("/* d-14 · la película de la ficha");
+  const pfilm = css.slice(at, css.indexOf("/* fin d-14", at));
+
+  it("fight-film-chart pasa drawSelector '.pfilm__lines' y su grupo nace sin transform ni opacidad", () => {
+    expect(chart).toContain('drawSelector=".pfilm__lines"');
+    expect(chart).toContain('className="pfilm__lines"');
+    expect(chart).toMatch(/style=\{\{ transformBox: "view-box", transformOrigin: `\$\{plot\.left\}px 0` \}\}/);
+    // never the old group: the default selector of the island must not match it
+    expect(chart).not.toMatch(/["'.]film__lines/);
+    expect(chart).not.toMatch(/Math\.random|Date\.now|new Date/);
+  });
+
+  it("la isla dibuja el grupo que le pasan; sin drawSelector, el de FightTimeline", () => {
+    expect(island).toContain('drawSelector = ".film__lines"');
+    expect(island).toMatch(/querySelectorAll<SVGGElement>\(selector\)/);
+    expect(island).toContain("drawTarget(root, drawSelector)");
+    expect(island).toMatch(/\}, \[drawSelector\]\);/);
+  });
+
+  it("1100 ms, una vez y nada con reduced-motion: la misma receta, y el pulso del final es de UNA iteración", () => {
+    expect(island).toMatch(/const DRAW_MS = 1100;/);
+    expect(island).toContain("io.disconnect()");
+    expect(island).toContain("(prefers-reduced-motion: reduce)");
+    expect(at, "falta el bloque CSS d-14 en retransmision.css").toBeGreaterThan(-1);
+    expect(pfilm).toMatch(/animation:pfilm-pulse 300ms var\(--ease-out\) 1\}/);
+    expect(pfilm).not.toMatch(/infinite/);
+    expect(pfilm).toMatch(/@media \(prefers-reduced-motion:reduce\)\{\.pfilm__head \.pfilm__pulse\{animation:none\}\}/);
+    // what moves lives inside no-preference
+    const moving = pfilm.slice(pfilm.indexOf("@media (prefers-reduced-motion:no-preference)"));
+    expect(moving.indexOf("animation:pfilm-pulse")).toBeGreaterThan(-1);
+  });
+
+  it(".pfilm__tx en el móvil: por debajo de 640 px el apellido va encima de su cifra y se parte sin «…»", () => {
+    expect(ficha.match(/<span className="pfilm__tx">/g)).toHaveLength(2);
+    const phone = pfilm.slice(pfilm.indexOf("@media (width < 640px)"));
+    expect(pfilm.indexOf("@media (width < 640px)"), "falta la regla móvil del marcador").toBeGreaterThan(-1);
+    expect(phone).toMatch(/\.pfilm__tx\{flex-direction:column/);
+    expect(phone).toMatch(/\.pfilm__nm\{[^}]*white-space:normal/);
+    expect(phone).toMatch(/\.pfilm__nm\{[^}]*text-overflow:clip/);
+    expect(phone).toMatch(/\.pfilm__nm\{[^}]*overflow-wrap:anywhere/);
+  });
+
+  it("live-film.tsx sigue sin 'film__tx' y no toca nada de la película de la ficha", () => {
+    expect(live).not.toContain("film__tx");
+    expect(live).not.toContain("pfilm");
+    expect(live).not.toContain("drawSelector");
+  });
+});

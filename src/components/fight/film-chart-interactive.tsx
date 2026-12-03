@@ -50,7 +50,21 @@ type Props = {
   geometry: FilmTipGeometry & { height: number; padTop: number; plotHeight: number };
   redName: string;
   blueName: string;
+  /**
+   * The group the draw grows from the left. Default '.film__lines' (FightTimeline);
+   * the fight-page film (fight-film-chart.tsx, d-14) passes '.pfilm__lines'.
+   */
+  drawSelector?: string;
 };
+
+/**
+ * The group to draw, looked up when the chart enters the screen: the first
+ * match that is actually laid out (a canvas hidden by CSS has no client rects).
+ */
+function drawTarget(root: HTMLElement, selector: string): SVGGElement | null {
+  const all = Array.from(root.querySelectorAll<SVGGElement>(selector));
+  return all.find((el) => el.getClientRects().length > 0) ?? all[0] ?? null;
+}
 
 function reducedMotion(): boolean {
   try {
@@ -68,7 +82,15 @@ function focusVisible(el: Element): boolean {
   }
 }
 
-export function FilmChartInteractive({ children, stops, marks, geometry, redName, blueName }: Props) {
+export function FilmChartInteractive({
+  children,
+  stops,
+  marks,
+  geometry,
+  redName,
+  blueName,
+  drawSelector = ".film__lines",
+}: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<number | null>(null);
@@ -84,25 +106,41 @@ export function FilmChartInteractive({ children, stops, marks, geometry, redName
   useEffect(() => {
     const root = rootRef.current;
     if (!root || reducedMotion() || !("IntersectionObserver" in window)) return;
-    const lines = root.querySelector<SVGGElement>(".film__lines");
-    if (!lines || typeof lines.animate !== "function") return;
+    if (!root.querySelector(drawSelector)) return;
     const io = new IntersectionObserver(
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return;
         io.disconnect();
-        lines.animate(
-          [
-            { transform: "scaleX(0)", opacity: 0.2 },
-            { transform: "scaleX(1)", opacity: 1 },
-          ],
-          { duration: DRAW_MS, easing: DRAW_EASING },
-        );
+        // Looked up NOW, not when the effect ran: the fight-page film swaps the
+        // server's two preset canvases for one measured canvas right after
+        // mounting, so an element found earlier may be detached by now.
+        const lines = drawTarget(root, drawSelector);
+        if (!lines || typeof lines.animate !== "function") return;
+        // While it draws, the root says so: CSS may hold the marks and the
+        // heads back and fade them in when the lines are complete. When the
+        // draw has FINISHED it says that too ([data-drawn], once): the fight
+        // page's heads pulse on it, so they pulse once, at the end of the draw
+        // (not on the server HTML, nor when the measured canvas mounts).
+        root.setAttribute("data-drawing", "");
+        const stop = () => root.removeAttribute("data-drawing");
+        lines
+          .animate(
+            [
+              { transform: "scaleX(0)", opacity: 0.2 },
+              { transform: "scaleX(1)", opacity: 1 },
+            ],
+            { duration: DRAW_MS, easing: DRAW_EASING },
+          )
+          .finished.then(() => {
+            stop();
+            root.setAttribute("data-drawn", "");
+          }, stop);
       },
       { threshold: 0, rootMargin: "0px 0px -12% 0px" },
     );
     io.observe(root);
     return () => io.disconnect();
-  }, []);
+  }, [drawSelector]);
 
   // A tap outside closes a label opened by touch.
   useEffect(() => {

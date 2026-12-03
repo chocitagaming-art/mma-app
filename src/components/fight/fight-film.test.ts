@@ -1,0 +1,279 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import { FightFilm, type FightFilmProps } from "@/components/fight/fight-film";
+import f14232 from "@/lib/__fixtures__/grip-live-14232.json";
+import { filmHeadline } from "@/lib/fight-film-headline";
+import { buildFightTimeline, type FightTimeline, type FightTimelineSample } from "@/lib/fight-timeline";
+import type { FightCompetitor } from "@/lib/types";
+
+// d-14 (d14-5): the server piece of «La película» on /fights/[id]
+// (final/v2/directo.html, .film): the headline that was already there
+// (decision 9), the scoreboard (face + ●/◆ + surname + figure, the official
+// clock in the centre), the chart (fight-film-chart.tsx), the legend in v2's
+// order and the note.
+
+const leer = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
+
+// ── 14232, Sousa (red, 7245) vs Miranda (blue, 9109): U-DEC, R3 5:00 ──
+const SAMPLES_14232 = f14232 as unknown as FightTimelineSample[];
+const RED_ID = 7245;
+const BLUE_ID = 9109;
+
+function competitor(id: number | null, name: string, headshotUrl: string | null): FightCompetitor {
+  return {
+    id,
+    name,
+    nickname: null,
+    headshotUrl,
+    nationality: null,
+    stance: null,
+    heightCm: null,
+    reachCm: null,
+    wins: 0,
+    losses: 0,
+    draws: 0,
+  };
+}
+
+// Invented names on purpose: a real one could resolve to a curated local face.
+const RED = competitor(RED_ID, "Zeferino Sousa", "https://dmxg5wxfqgb4u.cloudfront.net/zs.png");
+const BLUE = competitor(BLUE_ID, "Quirino Miranda", null);
+
+function props(over: Partial<FightFilmProps> = {}): FightFilmProps {
+  return {
+    samples: SAMPLES_14232,
+    red: RED,
+    blue: BLUE,
+    scheduledRounds: 3,
+    weightClass: "Lightweight",
+    endRound: 3,
+    endTime: "5:00",
+    ...over,
+  };
+}
+
+const html = (over: Partial<FightFilmProps> = {}) => renderToStaticMarkup(createElement(FightFilm, props(over)));
+
+/** The scoreboard row (.pfilm__now), up to the chart. */
+function scoreboard(markup: string): string {
+  const from = markup.indexOf('class="pfilm__now"');
+  const to = markup.indexOf('class="pfilm__chart"');
+  expect(from).toBeGreaterThan(-1);
+  expect(to).toBeGreaterThan(from);
+  return markup.slice(from, to);
+}
+
+/** The legend (.pfilm__leg). */
+function legend(markup: string): string {
+  const from = markup.indexOf('class="pfilm__leg"');
+  expect(from).toBeGreaterThan(-1);
+  return markup.slice(from, markup.indexOf("</ul>", from));
+}
+
+const textOf = (markup: string) =>
+  markup
+    .replace(/<title>[\s\S]*?<\/title>/g, "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+// A synthetic fight with every kind of mark and grip for both corners: red
+// lands a knockdown, a takedown and a submission attempt; blue holds the grip.
+function sample(period: number, clock: string, red: Record<string, number>, blue: Record<string, number>): FightTimelineSample {
+  const base = { kd: 0, tsl: 0, tsa: 0, ssl: 0, ssa: 0, hl: 0, ha: 0, bl: 0, ba: 0, ll: 0, la: 0, tdl: 0, tda: 0, sub: 0, ctrl: 0 };
+  return {
+    state: "in",
+    statusName: "STATUS_IN_PROGRESS",
+    period,
+    displayClock: clock,
+    byFighter: { "1": { ...base, ...red }, "2": { ...base, ...blue } },
+    sampledAt: "2026-11-01 22:00:00+00",
+  } as unknown as FightTimelineSample;
+}
+const ALL_KINDS = [
+  sample(1, "5:00", { ssl: 0 }, { ssl: 0 }),
+  sample(1, "4:00", { ssl: 6 }, { ssl: 4 }),
+  sample(1, "3:00", { ssl: 12, kd: 1 }, { ssl: 7, ctrl: 40 }),
+  sample(1, "2:00", { ssl: 15, kd: 1, tdl: 1 }, { ssl: 9, ctrl: 60 }),
+  sample(1, "1:00", { ssl: 18, kd: 1, tdl: 1, sub: 1 }, { ssl: 12, ctrl: 60 }),
+];
+
+describe("FightFilm · la película de la ficha", () => {
+  it("sin muestras: samples [] → ''", () => {
+    expect(html({ samples: [] })).toBe("");
+  });
+
+  it("sin muestras de ninguno de los dos (ids que no están) → ''", () => {
+    expect(html({ red: competitor(1, "A B", null), blue: competitor(2, "C D", null) })).toBe("");
+  });
+
+  it("caras: 4 .pfilm__av (marcador y leyenda), aria-hidden", () => {
+    const out = html();
+    const faces = [...out.matchAll(/<span class="(pfilm__av[^"]*)"([^>]*)>/g)];
+    expect(faces).toHaveLength(4);
+    for (const [, , attrs] of faces) expect(attrs).toContain('aria-hidden="true"');
+    // two 40 px ones in the scoreboard, two small (24 px) ones in the legend
+    expect(faces.filter(([, cls]) => cls.includes("pfilm__av--s"))).toHaveLength(2);
+    expect(faces.filter(([, cls]) => cls.includes("pfilm__av--r"))).toHaveLength(2);
+    expect(faces.filter(([, cls]) => cls.includes("pfilm__av--b"))).toHaveLength(2);
+  });
+
+  it("caras: sin foto → silueta de la división (femenina en una división de mujeres)", () => {
+    const out = html({ weightClass: "Women's Flyweight" });
+    expect(out).toContain("silhouette-headshot-female");
+    expect(out).not.toContain("silhouette-headshot-male");
+    const male = html({ weightClass: "Lightweight" });
+    expect(male).toContain("silhouette-headshot-male");
+  });
+
+  it("marcador: cifras finales y reloj oficial en el primer render", () => {
+    const t = buildFightTimeline(SAMPLES_14232, RED_ID, BLUE_ID) as FightTimeline;
+    const board = textOf(scoreboard(html({ endRound: 3, endTime: "4:34" })));
+    expect(board).toContain(`Sousa ${t.red.final}`);
+    expect(board).toContain(`Miranda ${t.blue.final}`);
+    expect(board).toMatch(/R3 4:34/);
+    expect(board).not.toMatch(/Golpes sig\. conectados|asaltos/i);
+    // the face, then the mark, then the name: ● for red, ◆ for blue
+    const sb = scoreboard(html());
+    expect(sb).toMatch(/pfilm__sd--r[\s\S]*pfilm__av--r[\s\S]*pfilm__mk--r[\s\S]*pfilm__nm[^>]*>Sousa/);
+    expect(sb).toMatch(/pfilm__sd--b[\s\S]*pfilm__av--b[\s\S]*pfilm__mk--b[\s\S]*pfilm__nm[^>]*>Miranda/);
+  });
+
+  it("marcador: sin acta, el reloj de la última muestra", () => {
+    const board = textOf(scoreboard(html({ endRound: null, endTime: null })));
+    expect(board).toMatch(/R3 5:00/);
+  });
+
+  it("lector de pantalla: con acta «Final del combate:»; sin acta (en curso) «Última muestra:», nunca «final»", () => {
+    expect(scoreboard(html({ endRound: 3, endTime: "4:34" }))).toContain('<span class="sr-only">Final del combate: </span>');
+    const live = html({ endRound: null, endTime: null });
+    expect(scoreboard(live)).toContain('<span class="sr-only">Última muestra: </span>');
+    expect(live).not.toMatch(/final del combate/i);
+  });
+
+  it("titular (decisión 9): el de la película vieja, idéntico y encima del marcador", () => {
+    const t = buildFightTimeline(SAMPLES_14232, RED_ID, BLUE_ID) as FightTimeline;
+    const h = filmHeadline("Sousa", "Miranda", t.red.final, t.blue.final);
+    expect(h).not.toBeNull();
+    const out = html();
+    const tit = `<p class="titular titular--b pfilm__tit">${h!.lead} <b>${h!.hi}</b> a <b>${h!.lo}</b></p>`;
+    expect(out).toContain(tit);
+    expect(out.indexOf(tit)).toBeLessThan(out.indexOf('class="pfilm__now"'));
+  });
+
+  it("sin titular cuando falta la cifra de uno (filmHeadline null), y el marcador sigue con «—»", () => {
+    const out = html({ samples: ALL_KINDS, red: competitor(1, "A Uno", null), blue: competitor(99, "B Dos", null) });
+    expect(out).not.toContain("titular");
+    expect(textOf(scoreboard(out))).toContain("Dos —");
+  });
+
+  it("leyenda en orden: continua, discontinua, Derribo, Intento de sumisión, Caída (KD), Agarre…", () => {
+    const out = html({
+      samples: ALL_KINDS,
+      red: competitor(1, "Ana Roja", null),
+      blue: competitor(2, "Bea Azul", null),
+      endRound: 1,
+      endTime: "4:00",
+    });
+    const leg = textOf(legend(out));
+    const order = ["continua", "discontinua", "Derribo", "Intento de sumisión", "Caída (KD)", "Agarre, del color de quien sujeta"];
+    const at = order.map((w) => leg.indexOf(w));
+    for (const [i, pos] of at.entries()) expect(pos, order[i]).toBeGreaterThan(-1);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(leg).toMatch(/Roja\s*continua/);
+    expect(leg).toMatch(/Azul\s*discontinua/);
+  });
+
+  it("leyenda: las seis filas SIEMPRE, como v2 (directo.html:1812-1816), aunque no haya marcas ni agarre", () => {
+    const plain = [
+      sample(1, "5:00", {}, {}),
+      sample(1, "4:00", { ssl: 5 }, { ssl: 3 }),
+      sample(1, "3:00", { ssl: 9 }, { ssl: 6 }),
+    ];
+    const out = html({ samples: plain, red: competitor(1, "A Uno", null), blue: competitor(2, "B Dos", null) });
+    expect(out).not.toContain('data-mark="');
+    const leg = legend(out);
+    expect([...leg.matchAll(/<li[ >]/g)]).toHaveLength(6);
+    const text = textOf(leg);
+    const order = ["continua", "discontinua", "Derribo", "Intento de sumisión", "Caída (KD)", "Agarre, del color de quien sujeta"];
+    const at = order.map((w) => text.indexOf(w));
+    for (const [i, pos] of at.entries()) expect(pos, order[i]).toBeGreaterThan(-1);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    // and with every kind of mark, still six (no duplicates)
+    const all = html({ samples: ALL_KINDS, red: competitor(1, "Ana Roja", null), blue: competitor(2, "Bea Azul", null) });
+    expect([...legend(all).matchAll(/<li[ >]/g)]).toHaveLength(6);
+  });
+
+  it("vocabulario de la casa: nunca «control» visible ni en el aria de la ficha", () => {
+    const out = html({ samples: ALL_KINDS, red: competitor(1, "Ana Roja", null), blue: competitor(2, "Bea Azul", null) });
+    expect(out).not.toMatch(/control/i);
+    expect(out).toContain("Agarre, del color de quien sujeta");
+  });
+
+  it("la nota: la de la ficha, y la frase de la corrección de ESPN en 14232 (la azul cae)", () => {
+    const out = html();
+    expect(out).toMatch(/<p class="pfilm__nota">[^<]*golpes significativos/);
+    expect(out).toContain("ESPN rehízo la cuenta");
+  });
+
+  it("la nota: «El reparto oficial del agarre sale del acta» solo si el bloque de agarre está (beside)", () => {
+    const nota = (markup: string) => /<p class="pfilm__nota">([^<]*)<\/p>/.exec(markup)?.[1] ?? "";
+    expect(nota(html({ beside: true }))).toContain("El reparto oficial del agarre sale del acta.");
+    const alone = nota(html({ beside: false }));
+    expect(alone).toContain("golpes significativos");
+    expect(alone).not.toMatch(/agarre oficial|al lado|acta/);
+  });
+
+  it("el lienzo: FightFilmChart dentro, con los lienzos de servidor y el aria de la ficha", () => {
+    const out = html();
+    expect(out).toContain('class="pfilm__chart"');
+    expect(out).toMatch(/class="pfilm__svg pfilm__svg--w\d+"/);
+    expect(out).toMatch(/aria-label="Golpes significativos según las muestras de ESPN/);
+  });
+
+  it("con el agarre al lado: la figura lleva .pfilm--beside (el CSS elige su lienzo de servidor)", () => {
+    expect(html()).toMatch(/<figure class="pfilm"/);
+    expect(html({ beside: true })).toMatch(/<figure class="pfilm pfilm--beside"/);
+  });
+
+  it("sin <div> en <p>: ningún <p> de fight-film.tsx contiene FighterHeadshot", () => {
+    const src = leer("src/components/fight/fight-film.tsx");
+    for (const m of src.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)) {
+      expect(m[1], `un <p> con una cara dentro: ${m[0].slice(0, 60)}`).not.toMatch(/FighterHeadshot|<Face\b/);
+    }
+    // and in the HTML: no <div> inside any <p>
+    const out = html();
+    for (const m of out.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)) expect(m[1]).not.toMatch(/<div\b/);
+  });
+});
+
+describe("page.tsx · la banda #pelicula pinta FightFilm", () => {
+  const page = leer("src/app/fights/[id]/page.tsx");
+
+  it("la ficha llama a <FightFilm con los datos del combate y el agarre al lado", () => {
+    const band = page.slice(page.indexOf('id="pelicula"'), page.indexOf("<RoundByRound"));
+    expect(band).toContain("<FightFilm");
+    expect(band).not.toContain("<FightTimeline");
+    for (const prop of [
+      "samples={filmSamples}",
+      "red={fight.red}",
+      "blue={fight.blue}",
+      "scheduledRounds={fight.scheduledRounds}",
+      "weightClass={fight.weightClass}",
+      "endRound={fight.endRound}",
+      "endTime={fight.endTime}",
+      "beside={hasGrip}",
+    ]) {
+      expect(band, prop).toContain(prop);
+    }
+  });
+
+  it("cancelada: sin película ni agarre (la condición de la banda no cambia)", () => {
+    expect(page).toMatch(/const hasFilm =\s*!isCancelled && buildFightTimeline\(filmSamples, fight\.red\.id, fight\.blue\.id\) != null/);
+    expect(page).toMatch(/const hasGrip =\s*!isCancelled/);
+  });
+});

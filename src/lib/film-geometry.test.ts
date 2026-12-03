@@ -1,0 +1,479 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import { LiveFilm } from "@/components/live/live-film";
+import {
+  FILM_COLUMN,
+  FILM_PAD,
+  FILM_PRESETS,
+  FILM_SUB_PATH,
+  FILM_TD_PATH,
+  filmBox,
+  filmColumnWidth,
+  filmPresetFor,
+  filmScene,
+  type FilmBox,
+  type FilmScene,
+} from "@/lib/film-geometry";
+import { filmMarks, type FilmMark } from "@/lib/film-marks";
+import {
+  buildFightTimeline,
+  mapFightTimelineSample,
+  type FightTimeline,
+  type FightTimelineSample,
+} from "@/lib/fight-timeline";
+import type { EventBoutFighter } from "@/lib/types";
+
+// d-14 (d14-2): lib/film-geometry.ts is the pure geometry of the film, copied
+// from live-film.tsx so /fights can paint what /en-vivo paints without touching
+// LiveFilm before a Saturday. The equivalence test below reads LiveFilm's own
+// markup: if LiveFilm changes one day, it fails ON PURPOSE.
+
+function fighter(id: number, name: string): EventBoutFighter {
+  return {
+    id,
+    name,
+    nickname: null,
+    headshotUrl: null,
+    nationality: null,
+    wins: 0,
+    losses: 0,
+    draws: 0,
+    rank: null,
+    heightCm: null,
+    reachCm: null,
+    stance: null,
+    birthDate: null,
+  };
+}
+
+const RED = fighter(201, "Islam Makhachev");
+const BLUE = fighter(202, "Pedro Ejemplar");
+
+type Side = { ssl?: number; kd?: number; tdl?: number; sub?: number; ctrl?: number };
+
+function sample(period: number, clock: string, red: Side, blue: Side = {}): FightTimelineSample {
+  const mapped = mapFightTimelineSample({
+    state: "in",
+    status_name: `STATUS_IN_PROGRESS_${period}`,
+    period,
+    display_clock: clock,
+    stats: { "201": { ssl: 0, ...red }, "202": { ssl: 0, ...blue } },
+    sampled_at: "2026-11-29 22:00:00+00",
+  });
+  if (!mapped) throw new Error("bad fixture");
+  return mapped;
+}
+
+// The same samples as live-film.test.ts: control bands, a ×2 takedown, a
+// padlock and a knockdown ring.
+const SAMPLES = [
+  sample(1, "4:40", { ssl: 2 }, { ssl: 1 }),
+  sample(1, "4:10", { ssl: 5 }, { ssl: 3 }),
+  sample(1, "3:50", { ssl: 7, tdl: 1, ctrl: 20 }, { ssl: 4 }),
+  sample(1, "3:20", { ssl: 9, tdl: 1, ctrl: 45, sub: 1 }, { ssl: 4 }),
+  sample(1, "2:50", { ssl: 11, tdl: 3, ctrl: 60, sub: 1 }, { ssl: 8, kd: 1 }),
+  sample(2, "3:40", { ssl: 18, tdl: 3, ctrl: 95, sub: 1 }, { ssl: 16, kd: 1 }),
+];
+
+const TIMELINE = buildFightTimeline(SAMPLES, RED.id, BLUE.id) as FightTimeline;
+const MARKS = filmMarks(TIMELINE);
+
+/** LiveFilm's fixed canvas (live-film.tsx: W 440, H 230). Not filmBox(440), which gives 229. */
+const LIVE_BOX: FilmBox = { width: 440, height: 230, pad: FILM_PAD };
+
+const liveHtml = (scheduledRounds?: number | null) =>
+  renderToStaticMarkup(createElement(LiveFilm, { samples: SAMPLES, red: RED, blue: BLUE, scheduledRounds }));
+
+/** A hand-made timeline for the cases that do not need real samples. */
+function timeline(over: Partial<FightTimeline> = {}): FightTimeline {
+  return {
+    red: { points: [], final: null, tdTotal: 0 },
+    blue: { points: [], final: null, tdTotal: 0 },
+    totalSeconds: 400,
+    rounds: 2,
+    maxValue: 40,
+    control: [],
+    ...over,
+  };
+}
+
+const f1 = (n: number) => n.toFixed(1);
+
+/** What LiveFilm draws, read back from its markup. */
+function readLive(html: string) {
+  const one = (re: RegExp) => re.exec(html)?.[1] ?? null;
+  const chunks = html.split('<g class="fm fm--').slice(1);
+  return {
+    lineRed: one(/class="film__line film__line--r" points="([^"]+)"/),
+    lineBlue: one(/class="film__line film__line--b" points="([^"]+)"/),
+    headRed: one(/class="film__head film__head--r ease" style="transform:([^"]+)"/),
+    headBlue: one(/class="film__head film__head--b ease" style="transform:([^"]+)"/),
+    reveal: one(/class="film__clip ease"[^>]*style="[^"]*transform:scaleX\(([^)]+)\)/),
+    future: one(/class="film__future ease"[^>]*style="transform:translateX\(([^)]+)px\)/),
+    plates: [...html.matchAll(/<g class="rsep">(?:<line[^>]*>(?:<\/line>)?)?<rect x="([^"]+)"[^>]*>(?:<\/rect>)?<text class="rl" x="([^"]+)"/g)].map(
+      (m) => [m[1], m[2]],
+    ),
+    separators: [...html.matchAll(/<g class="rsep"><line x1="([^"]+)"/g)].map((m) => m[1]),
+    grid: [...html.matchAll(/<g class="film__grid"><line x1="[^"]+" x2="[^"]+" y1="([^"]+)"[^>]*>(?:<\/line>)?<text x="([^"]+)" y="([^"]+)"[^>]*>([^<]+)<\/text>/g)].map(
+      (m) => [m[1], m[2], m[3], m[4]],
+    ),
+    bands: [...html.matchAll(/class="film__band film__band--([rb])" x="([^"]+)" y="[^"]+" width="([^"]+)" height="[^"]+" opacity="([^"]+)"/g)].map(
+      (m) => [m[1], m[2], m[3], m[4]],
+    ),
+    marks: chunks.map((c) => ({
+      corner: c[0],
+      kind: /data-mark="(\w+)"/.exec(c)?.[1],
+      at: /transform="translate\(([^)]+)\)"/.exec(c)?.[1],
+      count: /class="fm__n" x="([^"]+)" y="([^"]+)"/.exec(c)?.slice(1, 3) ?? null,
+    })),
+  };
+}
+
+/** The same, from the scene, formatted the way LiveFilm formats it. */
+function readScene(s: FilmScene) {
+  const { pad } = s.box;
+  return {
+    lineRed: s.lines.red,
+    lineBlue: s.lines.blue,
+    headRed: s.heads.red ? `translate(${f1(s.heads.red.x)}px,${f1(s.heads.red.y)}px)` : null,
+    headBlue: s.heads.blue ? `translate(${f1(s.heads.blue.x)}px,${f1(s.heads.blue.y)}px)` : null,
+    reveal: s.revealScale.toFixed(4),
+    future: s.future ? f1(s.future.translateX) : null,
+    plates: s.rounds.map((r) => [String(r.px), String(r.x + 17)]),
+    separators: s.rounds.slice(1).map((r) => String(r.x)),
+    grid: s.ticks.map((t) => [String(t.y), String(pad.left - 6), String(t.y + 4), String(t.value)]),
+    bands: s.bands.map((b) => [b.owner === "red" ? "r" : "b", f1(b.x), f1(b.width), b.opacity.toFixed(3)]),
+    marks: s.marks.map((m) => ({
+      corner: m.corner === "red" ? "r" : "b",
+      kind: m.kind,
+      at: `${f1(m.gx)} ${f1(m.gy)}`,
+      count: m.countY == null ? null : [f1(m.gx), f1(m.countY)],
+    })),
+  };
+}
+
+describe("film-geometry · equivale a LiveFilm", () => {
+  it("equivale a LiveFilm: a 440×230 da los mismos puntos, cabezas, glifos, placas, rayas y bandas", () => {
+    const live = readLive(liveHtml());
+    const scene = readScene(filmScene(TIMELINE, MARKS, { box: LIVE_BOX }));
+    // the fixture really exercises every layer (a vacuous match proves nothing)
+    expect(live.bands.length).toBeGreaterThan(0);
+    expect(live.marks).toHaveLength(4);
+    expect(live.marks.some((m) => m.count)).toBe(true);
+    expect(live.plates).toHaveLength(2);
+    expect(live.separators).toHaveLength(1);
+    expect(live.grid).toHaveLength(3);
+    expect(live.lineRed).not.toBeNull();
+    expect(live.reveal).not.toBeNull();
+    expect(live.future).not.toBeNull();
+    expect(scene).toEqual(live);
+  });
+
+  it("equivale a LiveFilm también con 5 asaltos programados (el eje de 1.500 s)", () => {
+    const live = readLive(liveHtml(5));
+    const scene = readScene(filmScene(TIMELINE, MARKS, { box: LIVE_BOX, scheduledRounds: 5 }));
+    expect(scene).toEqual(live);
+  });
+
+  it("sin opciones nuevas = LiveFilm: domainSeconds null/undefined y hatchFuture true no cambian nada", () => {
+    const base = filmScene(TIMELINE, MARKS, { box: LIVE_BOX });
+    const explicit = filmScene(TIMELINE, MARKS, { box: LIVE_BOX, domainSeconds: null, hatchFuture: true });
+    expect(readScene(explicit)).toEqual(readScene(base));
+    expect(explicit.domain).toBe(base.domain);
+  });
+
+  it("glifos iguales: TD_PATH y SUB_PATH son la misma cadena que en live-film.tsx", () => {
+    const src = readFileSync(join(process.cwd(), "src/components/live/live-film.tsx"), "utf8");
+    expect(/const TD_PATH = "([^"]+)"/.exec(src)?.[1]).toBe(FILM_TD_PATH);
+    expect(/const SUB_PATH = "([^"]+)"/.exec(src)?.[1]).toBe(FILM_SUB_PATH);
+  });
+
+  it("el relleno de LiveFilm es el mismo: PAD 30/12/30/18", () => {
+    const src = readFileSync(join(process.cwd(), "src/components/live/live-film.tsx"), "utf8");
+    expect(src).toContain("const PAD = { left: 30, right: 12, top: 30, bottom: 18 };");
+    expect(FILM_PAD).toEqual({ left: 30, right: 12, top: 30, bottom: 18 });
+  });
+});
+
+describe("film-geometry · cajas", () => {
+  it("cajas: 358 → 358×220; 480 → 480×250; 700 → 700×270; 120 → ancho 280", () => {
+    expect([filmBox(358).width, filmBox(358).height]).toEqual([358, 220]);
+    expect([filmBox(480).width, filmBox(480).height]).toEqual([480, 250]);
+    expect([filmBox(700).width, filmBox(700).height]).toEqual([700, 270]);
+    expect(filmBox(120).width).toBe(280);
+    expect(filmBox(120).height).toBe(220);
+    expect(filmBox(358.6).width).toBe(359);
+  });
+
+  it("presets de servidor: cada uno es filmBox de su ancho, con nombre único y el relleno de la película", () => {
+    expect(FILM_PRESETS.length).toBeGreaterThanOrEqual(3);
+    const names = FILM_PRESETS.map((p) => p.name);
+    expect(new Set(names).size).toBe(names.length);
+    for (const p of FILM_PRESETS) {
+      expect(p.name).toMatch(/^[a-z0-9]+$/);
+      expect(p.box).toEqual(filmBox(p.box.width));
+      expect(p.box.pad).toEqual(FILM_PAD);
+      // no dead canvas: every preset shows somewhere
+      expect(p.alone != null || p.beside != null).toBe(true);
+    }
+  });
+
+  it("el área del gráfico sale de la caja: plot = caja menos el relleno", () => {
+    const s = filmScene(TIMELINE, MARKS, { box: filmBox(700) });
+    expect(s.plot).toEqual({ left: 30, top: 30, width: 658, height: 222, right: 688, bottom: 252 });
+  });
+});
+
+// d14-4, finding of the reviewer: with only two canvases (360 and 720) stretched
+// to the column, the 12-unit text read 9,8 px at 640 and 19,6 px at 639. The
+// server now ships one canvas per band of viewports, so that BEFORE hydrating
+// the text stays within 12-15 real px from 320 to 1440 px (the meta of d-14).
+describe("film-geometry · lienzos de servidor y la columna real", () => {
+  const css = readFileSync(join(process.cwd(), "src/app/retransmision.css"), "utf8");
+  const text = (viewport: number, beside: boolean, scrollbar = 0) => {
+    const preset = filmPresetFor(viewport, beside);
+    return (12 * filmColumnWidth(viewport, beside, scrollbar)) / preset.box.width;
+  };
+
+  it("el modelo de la columna casa con retransmision.css (--gut, --max, .pelea-film--dos)", () => {
+    expect(css).toContain(`--gut:clamp(${FILM_COLUMN.gut.min}px,${FILM_COLUMN.gut.vw}vw,${FILM_COLUMN.gut.max}px)`);
+    expect(css).toContain(`--max:${FILM_COLUMN.max}px`);
+    expect(css).toMatch(/\.wrap\{max-width:var\(--max\);margin:0 auto;padding:0 var\(--gut\)\}/);
+    expect(css).toContain("--s7:48px");
+    const dos = new RegExp(
+      `@media \\(min-width:${FILM_COLUMN.beside.from}px\\)\\{\\s*\\.pelea-film--dos\\{grid-template-columns:minmax\\(0,${FILM_COLUMN.beside.fr[0]}fr\\) minmax\\(0,${FILM_COLUMN.beside.fr[1]}fr\\);gap:var\\(--s7\\)`,
+    );
+    expect(css).toMatch(dos);
+    expect(FILM_COLUMN.beside.gap).toBe(48);
+  });
+
+  it("columna: 640 → ~589; 1100 con el agarre al lado → ~626; 1280 sin agarre → ~1178; 1440 → 1208", () => {
+    expect(filmColumnWidth(640, false)).toBeCloseTo(588.8, 1);
+    expect(filmColumnWidth(1099, true)).toBeCloseTo(1011.1, 1);
+    expect(filmColumnWidth(1100, true)).toBeCloseTo(625.8, 1);
+    expect(filmColumnWidth(1280, false)).toBeCloseTo(1177.6, 1);
+    expect(filmColumnWidth(1440, false)).toBe(1208);
+    expect(filmColumnWidth(320, false)).toBe(288);
+    // a 17 px scrollbar eats the layout width, not the vw of the gutter
+    expect(filmColumnWidth(1280, false, 17)).toBeCloseTo(1160.6, 1);
+  });
+
+  it("los casos del revisor (639, 640, 1099, 1100, 1280) quedan entre 12 y 15 px", () => {
+    for (const [v, beside] of [
+      [639, false],
+      [640, false],
+      [1099, true],
+      [1100, true],
+      [1280, false],
+      [1280, true],
+    ] as const) {
+      const px = text(v, beside);
+      expect(px, `${v} px${beside ? " con agarre" : ""}`).toBeGreaterThanOrEqual(12);
+      expect(px, `${v} px${beside ? " con agarre" : ""}`).toBeLessThanOrEqual(15);
+    }
+  });
+
+  it("de 320 a 1440 px, solo o con el agarre al lado, el texto antes de hidratar mide entre 12 y 15 px (con barra de 17 px desde 640)", () => {
+    const bad: string[] = [];
+    for (let v = 320; v <= 1440; v++) {
+      for (const beside of [false, true]) {
+        for (const scrollbar of v >= 640 ? [0, 17] : [0]) {
+          const px = text(v, beside, scrollbar);
+          if (px < 12 - 1e-9 || px > 15 + 1e-9) bad.push(`${v}${beside ? "+agarre" : ""}/${scrollbar}: ${px.toFixed(2)}`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("los tramos «sola» cubren todos los anchos sin huecos ni solapes; «con el agarre al lado» empieza en 1100", () => {
+    const alone = FILM_PRESETS.filter((p) => p.alone).map((p) => p.alone!).sort((a, b) => a.min - b.min);
+    expect(alone[0].min).toBe(0);
+    for (let i = 1; i < alone.length; i++) expect(alone[i].min).toBe((alone[i - 1].max as number) + 1);
+    expect(alone[alone.length - 1].max).toBeNull();
+    const beside = FILM_PRESETS.filter((p) => p.beside).map((p) => p.beside!).sort((a, b) => a.min - b.min);
+    expect(beside[0].min).toBe(FILM_COLUMN.beside.from);
+    for (let i = 1; i < beside.length; i++) expect(beside[i].min).toBe((beside[i - 1].max as number) + 1);
+    expect(beside[beside.length - 1].max).toBeNull();
+    // below 1100 the grip goes UNDER the film: the same canvas as alone
+    expect(filmPresetFor(1099, true)).toBe(filmPresetFor(1099, false));
+    expect(filmPresetFor(1100, true)).not.toBe(filmPresetFor(1100, false));
+  });
+
+});
+
+describe("film-geometry · eje", () => {
+  it("eje: maxValue 57 → [0,30,60]; 40 → [0,20,40]; 61 → [0,40,80]", () => {
+    const ticks = (maxValue: number) =>
+      filmScene(timeline({ maxValue }), [], { box: LIVE_BOX }).ticks.map((t) => t.value);
+    expect(ticks(57)).toEqual([0, 30, 60]);
+    expect(ticks(40)).toEqual([0, 20, 40]);
+    expect(ticks(61)).toEqual([0, 40, 80]);
+  });
+
+  it("las rayas van de abajo (0) a arriba (máximo)", () => {
+    const s = filmScene(timeline({ maxValue: 40 }), [], { box: LIVE_BOX });
+    expect(s.ticks.map((t) => t.y)).toEqual([212, 121, 30]);
+  });
+});
+
+describe("film-geometry · dominio programado (LiveFilm)", () => {
+  it("dominio: 5 asaltos y now 400 → 1500; null → 900; now 950 con 3 asaltos → 950", () => {
+    expect(filmScene(timeline({ totalSeconds: 400 }), [], { box: LIVE_BOX, scheduledRounds: 5 }).domain).toBe(1500);
+    expect(filmScene(timeline({ totalSeconds: 400 }), [], { box: LIVE_BOX, scheduledRounds: null }).domain).toBe(900);
+    expect(
+      filmScene(timeline({ totalSeconds: 950, rounds: 3 }), [], { box: LIVE_BOX, scheduledRounds: 3 }).domain,
+    ).toBe(950);
+  });
+
+  it("placas: KO a 200 s en 3 asaltos → solo R1 (el resto del eje, rayado)", () => {
+    const s = filmScene(timeline({ totalSeconds: 200, rounds: 1 }), [], { box: LIVE_BOX, scheduledRounds: 3 });
+    expect(s.rounds.map((r) => r.n)).toEqual([1]);
+    expect(s.domain).toBe(900);
+    expect(s.future).not.toBeNull();
+  });
+
+  it("revealScale: now=0 → el mínimo de LiveFilm, 4/(PW+8), nunca 0", () => {
+    const s = filmScene(timeline({ totalSeconds: 0, rounds: 1 }), [], { box: LIVE_BOX });
+    expect(s.revealScale).toBeCloseTo(4 / (398 + 8), 10);
+    expect(s.revealScale).toBeGreaterThanOrEqual(0.0001);
+  });
+});
+
+describe("film-geometry · dominio oficial de la ficha (decisión 3)", () => {
+  it("dominio oficial: domainSeconds 874 (R3 4:34) con muestras hasta 860 → 874 y placas R1-R3", () => {
+    const s = filmScene(timeline({ totalSeconds: 860, rounds: 3 }), [], {
+      box: LIVE_BOX,
+      scheduledRounds: 5,
+      domainSeconds: 874,
+    });
+    expect(s.domain).toBe(874);
+    expect(s.rounds.map((r) => r.n)).toEqual([1, 2, 3]);
+    expect(s.x(874)).toBe(LIVE_BOX.width - FILM_PAD.right);
+  });
+
+  it("nunca menor que la última muestra: domainSeconds 500 con muestras hasta 620 → 620", () => {
+    const s = filmScene(timeline({ totalSeconds: 620, rounds: 3 }), [], { box: LIVE_BOX, domainSeconds: 500 });
+    expect(s.domain).toBe(620);
+    expect(s.xNow).toBe(LIVE_BOX.width - FILM_PAD.right);
+  });
+
+  it("KO en R1 de un combate a 5: domainSeconds 200 → el eje acaba en 200 y solo R1", () => {
+    const s = filmScene(timeline({ totalSeconds: 190, rounds: 1 }), [], {
+      box: LIVE_BOX,
+      scheduledRounds: 5,
+      domainSeconds: 200,
+    });
+    expect(s.domain).toBe(200);
+    expect(s.rounds.map((r) => r.n)).toEqual([1]);
+  });
+
+  it("corte exacto: domainSeconds 600 (R2 5:00) → R1 y R2, sin placa R3 en el borde", () => {
+    const s = filmScene(timeline({ totalSeconds: 600, rounds: 2 }), [], { box: LIVE_BOX, domainSeconds: 600 });
+    expect(s.rounds.map((r) => r.n)).toEqual([1, 2]);
+  });
+
+  it("placas de asaltos sin muestras: acta en R3 y muestras solo hasta 600 → R3 también sale", () => {
+    const s = filmScene(timeline({ totalSeconds: 600, rounds: 2 }), [], { box: LIVE_BOX, domainSeconds: 874 });
+    expect(s.rounds.map((r) => r.n)).toEqual([1, 2, 3]);
+  });
+
+  it("domainSeconds no válido (0, negativo o NaN) → el de las muestras", () => {
+    for (const d of [0, -5, Number.NaN]) {
+      expect(filmScene(timeline({ totalSeconds: 410 }), [], { box: LIVE_BOX, domainSeconds: d }).domain).toBe(410);
+    }
+  });
+
+  it("placa en el borde: KO R2 0:08 (308 s) → la placa R2 entera (26 px) dentro del gráfico, a cualquier ancho", () => {
+    for (const box of [LIVE_BOX, ...FILM_PRESETS.map((p) => p.box), filmBox(1208)]) {
+      const s = filmScene(timeline({ totalSeconds: 300, rounds: 2 }), [], { box, domainSeconds: 308, hatchFuture: false });
+      expect(s.rounds.map((r) => r.n)).toEqual([1, 2]);
+      for (const r of s.rounds) {
+        expect(r.px, `R${r.n} a ${box.width}`).toBeGreaterThanOrEqual(s.plot.left);
+        expect(r.px + 26, `R${r.n} a ${box.width}`).toBeLessThanOrEqual(s.plot.right);
+      }
+      // the separator still marks the real start of R2
+      expect(s.rounds[1].x).toBe(s.x(300));
+    }
+  });
+
+  it("placa sin acotar cuando cabe: R3 4:34 (874 s) → cada placa en x+4, como LiveFilm", () => {
+    const s = filmScene(timeline({ totalSeconds: 860, rounds: 3 }), [], { box: LIVE_BOX, domainSeconds: 874 });
+    for (const r of s.rounds) expect(r.px).toBe(r.x + 4);
+  });
+
+  it("sin domainSeconds (LiveFilm) la placa no se acota nunca: px = x+4", () => {
+    const s = filmScene(timeline({ totalSeconds: 308, rounds: 2 }), [], { box: LIVE_BOX, scheduledRounds: 2 });
+    for (const r of s.rounds) expect(r.px).toBe(r.x + 4);
+  });
+
+  it("sin rayado: hatchFuture false → future null; por defecto, el rayado empieza en el ahora", () => {
+    const off = filmScene(TIMELINE, MARKS, { box: LIVE_BOX, hatchFuture: false });
+    expect(off.future).toBeNull();
+    const on = filmScene(TIMELINE, MARKS, { box: LIVE_BOX });
+    expect(on.future?.translateX).toBeCloseTo(on.xNow - FILM_PAD.left, 10);
+  });
+
+  it("el dominio oficial mueve los puntos: la última muestra cae en el borde derecho", () => {
+    const s = filmScene(TIMELINE, MARKS, { box: LIVE_BOX, domainSeconds: TIMELINE.totalSeconds, hatchFuture: false });
+    expect(s.heads.red?.x).toBe(LIVE_BOX.width - FILM_PAD.right);
+    expect(s.lines.red?.split(" ").at(-1)?.split(",")[0]).toBe(f1(LIVE_BOX.width - FILM_PAD.right));
+  });
+});
+
+describe("film-geometry · marcas", () => {
+  const mark = (over: Partial<FilmMark>): FilmMark => ({
+    id: "red-td-1",
+    corner: "red",
+    kind: "td",
+    count: 1,
+    seconds: 200,
+    value: 20,
+    clock: "R1 3:20",
+    side: "up",
+    level: 1,
+    ...over,
+  });
+
+  it("apilado: dos glifos en la misma muestra, por delante → gy a −15 y −29", () => {
+    const s = filmScene(timeline({ maxValue: 40 }), [mark({ level: 1 }), mark({ id: "red-sub-1", kind: "sub", level: 2 })], {
+      box: LIVE_BOX,
+    });
+    const my = s.y(20);
+    expect(s.marks.map((m) => m.gy)).toEqual([my - 15, my - 29]);
+    expect(s.marks.every((m) => m.gx === s.x(200))).toBe(true);
+  });
+
+  it("apilado acotado: arriba no pasa de pt−2; abajo, de bottom+6", () => {
+    const top = filmScene(timeline({ maxValue: 40 }), [mark({ value: 40, level: 2 })], { box: LIVE_BOX });
+    expect(top.marks[0].gy).toBe(FILM_PAD.top - 2);
+    const low = filmScene(timeline({ maxValue: 40 }), [mark({ value: 0, side: "down", level: 2 })], { box: LIVE_BOX });
+    expect(low.marks[0].gy).toBe(top.plot.bottom + 6);
+  });
+
+  it("el anillo de KD va sobre el punto, sin apilar ni cifra", () => {
+    const s = filmScene(timeline({ maxValue: 40 }), [mark({ kind: "kd", level: 0, count: 2 })], { box: LIVE_BOX });
+    expect(s.marks[0].gy).toBe(s.y(20));
+    expect(s.marks[0].countY).toBeNull();
+  });
+
+  it("×n más allá de la marca: por delante 8 por encima, por detrás 15 por debajo", () => {
+    const s = filmScene(
+      timeline({ maxValue: 40 }),
+      [mark({ count: 2 }), mark({ id: "blue-td-1", corner: "blue", count: 3, side: "down" })],
+      { box: LIVE_BOX },
+    );
+    expect(s.marks[0].countY).toBe(s.marks[0].gy - 8);
+    expect(s.marks[1].countY).toBe(s.marks[1].gy + 15);
+  });
+
+  it("conserva la marca tal cual (id, título y datos) para la capa de React", () => {
+    const m = mark({ count: 2 });
+    const s = filmScene(timeline({ maxValue: 40 }), [m], { box: LIVE_BOX });
+    expect(s.marks[0]).toMatchObject(m);
+  });
+});

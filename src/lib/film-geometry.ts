@@ -1,0 +1,299 @@
+// d-14 (d14-2): the PURE geometry of «La película» — no React, no DOM.
+//
+// Copied from live-film.tsx (the x/y scales, the lines, the heads, the stacked
+// marks, the round plates, the grid and the control bands) and from the
+// mock-up final/v2/directo.html (buildFilm: W = the real width of the column,
+// H = W·0,52 clamped to 220-270), so that the film of /fights/[id] paints the
+// same drawing as /en-vivo and as the mock-up. LiveFilm is NOT migrated to this
+// module in this batch: film-geometry.test.ts renders LiveFilm and checks that
+// filmScene, at LiveFilm's 440×230, gives the very same numbers. If LiveFilm
+// changes one day, that test fails on purpose.
+//
+// 🪤 FilmScene carries two functions (x, y): it never crosses from a server
+// component to a client one. Compute it inside the component that draws it,
+// from plain data (timeline, marks, box).
+//
+// Two options exist only for the fight page (decision 3 of the owner, 3-dic):
+//   · domainSeconds: the X axis ends at the official end of the fight, not at
+//     the scheduled rounds, and only the rounds actually fought get a plate;
+//   · hatchFuture: false → no hatched «future» (the fight is over).
+// Without them the scene is exactly LiveFilm's.
+
+import { ROUND_SECONDS, type ControlBandOwner, type FightTimeline, type TimelinePoint } from "@/lib/fight-timeline";
+import { filmAxisMax, type FilmCorner, type FilmMark, type FilmMarkKind } from "@/lib/film-marks";
+
+/** The padding of the plot inside the SVG (live-film.tsx PAD; directo.html pl/pr/pt/pb). */
+export const FILM_PAD = { left: 30, right: 12, top: 30, bottom: 18 } as const;
+export type FilmPad = typeof FILM_PAD;
+
+export type FilmBox = { width: number; height: number; pad: FilmPad };
+
+/** Glyphs of the mock-up (GLY): a double chevron and a padlock, centred on 0,0. Same strings as live-film.tsx. */
+export const FILM_TD_PATH = "M-4 -4.5 0 -.5 4 -4.5M-4 .5 0 4.5 4 .5";
+export const FILM_SUB_PATH = "M-2.6 -.8V-2.6a2.6 2.6 0 0 1 5.2 0V-.8";
+
+export const FILM_KIND_NAME: Record<FilmMarkKind, string> = {
+  td: "Derribo",
+  sub: "Intento de sumisión",
+  kd: "Caída (KD)",
+};
+
+/** The canvas for a column `w` px wide, as the mock-up sizes it: W ≥ 280, H = W·0,52 within 220-270. */
+export function filmBox(w: number): FilmBox {
+  const width = Math.max(280, Math.round(w));
+  const height = Math.round(Math.max(220, Math.min(270, width * 0.52)));
+  return { width, height, pad: FILM_PAD };
+}
+
+/**
+ * The column the film sits in, as retransmision.css lays it out: `.wrap`
+ * (max-width --max, padding 0 --gut, border-box) and, from 1100 px, the grip
+ * BESIDE the film (`.pelea-film--dos`: minmax(0,1.85fr) minmax(0,1fr), gap
+ * --s7). film-geometry.test.ts reads the stylesheet: if one changes, it fails.
+ */
+export const FILM_COLUMN = {
+  gut: { min: 16, vw: 4, max: 56 },
+  max: 1320,
+  beside: { from: 1100, gap: 48, fr: [1.85, 1] },
+} as const;
+
+/**
+ * The width of the film's column at a viewport (px, the width media queries
+ * see). `scrollbar` is a classic scrollbar: it eats the layout width but not
+ * the vw of the gutter. Below 1100 the grip goes UNDER the film.
+ */
+export function filmColumnWidth(viewport: number, beside: boolean, scrollbar = 0): number {
+  const { gut: g, max, beside: b } = FILM_COLUMN;
+  const gut = Math.min(g.max, Math.max(g.min, (viewport * g.vw) / 100));
+  const content = Math.min(viewport - scrollbar, max) - 2 * gut;
+  if (!beside || viewport < b.from) return content;
+  return ((content - b.gap) * b.fr[0]) / (b.fr[0] + b.fr[1]);
+}
+
+/**
+ * Viewports (whole px, inclusive) where a server canvas shows. max null = no
+ * upper end. A fractional viewport belongs to its whole part (filmPresetFor
+ * floors it), so the CSS writes each band as «(min <= width < max+1)»: two
+ * neighbouring bands touch with no hole (pfilm-css.test.ts sweeps 392,5 px…).
+ */
+export type FilmViewportRange = { min: number; max: number | null };
+
+export type FilmPreset = {
+  /** Class suffix (`pfilm__svg--<name>`) and part of its SVG ids. */
+  name: string;
+  box: FilmBox;
+  /** Where it shows with the film alone, or with the grip under it (< 1100). */
+  alone: FilmViewportRange | null;
+  /** Where it shows with the grip BESIDE it (`.pelea-film--dos`, ≥ 1100). */
+  beside: FilmViewportRange | null;
+};
+
+const preset = (width: number, alone: FilmViewportRange | null, beside: FilmViewportRange | null = null): FilmPreset => ({
+  name: `w${width}`,
+  box: filmBox(width),
+  alone,
+  beside,
+});
+
+/**
+ * The canvases the server paints until the client measures the column, one per
+ * band of viewports, so that the 12-unit text, stretched to the column, reads
+ * 12-15 real px from 320 to 1440 px BEFORE hydrating (the meta of d-14), alone
+ * or with the grip beside it, and with a 17 px scrollbar from 640 up. Two
+ * canvases (360 and 720) gave 9,8 px at 640 and 19,6 px at 639 (reviewer of
+ * d14-4). Each band keeps column/width within 1-1,25; 7 bands is the least
+ * that covers 288-1208 px of column alone (1,25⁶ < 1208/288). The CSS that
+ * shows one at a time (d14-5) is written from this table, and checked
+ * against it. Ordered by width.
+ */
+export const FILM_PRESETS: readonly FilmPreset[] = [
+  preset(288, { min: 0, max: 392 }),
+  preset(361, { min: 393, max: 490 }),
+  preset(451, { min: 491, max: 612 }),
+  preset(563, { min: 613, max: 764 }),
+  preset(614, null, { min: FILM_COLUMN.beside.from, max: null }),
+  preset(686, { min: 765, max: 932 }),
+  preset(841, { min: 933, max: 1142 }),
+  preset(1034, { min: 1143, max: null }),
+];
+
+const inRange = (r: FilmViewportRange | null, v: number) => r != null && v >= r.min && (r.max == null || v <= r.max);
+
+/** The server canvas the CSS shows at a viewport (`beside`: the page has the grip next to the film). */
+export function filmPresetFor(viewport: number, beside: boolean): FilmPreset {
+  const v = Math.max(0, Math.floor(viewport));
+  const besideNow = beside && v >= FILM_COLUMN.beside.from;
+  const found = FILM_PRESETS.find((p) => (besideNow ? inRange(p.beside, v) : inRange(p.alone, v)));
+  if (!found) throw new Error(`film-geometry: no server canvas for ${viewport} px`);
+  return found;
+}
+
+export type FilmSceneOptions = {
+  box: FilmBox;
+  /** Rounds the fight is scheduled for (3 or 5): the width of the X axis. Default 3. Ignored with domainSeconds. */
+  scheduledRounds?: number | null;
+  /**
+   * Fight page only: the X axis ends here (the official end of the fight, in
+   * seconds) and only the rounds fought get a plate. Never shorter than the
+   * last sample. null/undefined → LiveFilm's scheduled axis; 0, negative or
+   * NaN → the last sample.
+   */
+  domainSeconds?: number | null;
+  /** false → no hatched future (fight page). Default true, as LiveFilm. */
+  hatchFuture?: boolean;
+};
+
+export type FilmPlot = { left: number; top: number; width: number; height: number; right: number; bottom: number };
+export type FilmTick = { value: number; y: number };
+/** The width of a round plate (its rect; the «Rn» text sits at its centre). */
+export const FILM_PLATE_WIDTH = 26;
+
+export type FilmRoundPlate = {
+  n: number;
+  /** Where the round starts: the separator line. */
+  x: number;
+  /**
+   * The left edge of the plate. LiveFilm's x + 4; on the fight page's official
+   * axis it is clamped so the whole plate stays inside the plot (a KO at R2 0:08
+   * starts R2 a few px before the right edge).
+   */
+  px: number;
+};
+export type FilmHead = { x: number; y: number };
+export type FilmBandRect = {
+  owner: ControlBandOwner;
+  from: number;
+  to: number;
+  /** Measured seconds of grip in the band (its <title>). */
+  seconds: number;
+  x: number;
+  width: number;
+  opacity: number;
+};
+export type FilmSceneMark = FilmMark & {
+  /** Where the glyph is drawn (the KD ring sits on the point; the rest stack away from the other line). */
+  gx: number;
+  gy: number;
+  /** The y of the «×n» text, or null when there is none (count 1, or a KD ring). */
+  countY: number | null;
+};
+
+export type FilmScene = {
+  box: FilmBox;
+  plot: FilmPlot;
+  domain: number;
+  ymax: number;
+  /** The last second with a sample. */
+  now: number;
+  xNow: number;
+  /** scaleX of the clip that uncovers the lines (LiveFilm's reveal). */
+  revealScale: number;
+  /** The three rules: 0, the half and the top. */
+  ticks: FilmTick[];
+  /** One per round plate (R1…); the separator line is drawn for n > 1. */
+  rounds: FilmRoundPlate[];
+  /** `points` of each polyline («x,y x,y…», one decimal), null when the corner has no points. */
+  lines: Record<FilmCorner, string | null>;
+  heads: Record<FilmCorner, FilmHead | null>;
+  bands: FilmBandRect[];
+  marks: FilmSceneMark[];
+  /** The hatched future: translateX of a plot-wide rect. null with hatchFuture: false. */
+  future: { translateX: number } | null;
+  x: (seconds: number) => number;
+  y: (value: number) => number;
+};
+
+export function filmScene(t: FightTimeline, marks: readonly FilmMark[], o: FilmSceneOptions): FilmScene {
+  const { box } = o;
+  const { pad } = box;
+  const pw = box.width - pad.left - pad.right;
+  const ph = box.height - pad.top - pad.bottom;
+  const bottom = pad.top + ph;
+  const plot: FilmPlot = { left: pad.left, top: pad.top, width: pw, height: ph, right: pad.left + pw, bottom };
+
+  const now = t.totalSeconds;
+  const official = o.domainSeconds != null;
+  let domain: number;
+  let starts: number[];
+  if (official) {
+    const d = o.domainSeconds as number;
+    domain = Number.isFinite(d) && d > 0 ? Math.max(d, now) : Math.max(now, 1);
+    // only the rounds fought: a fight ending at R2 5:00 (600 s) has no R3 plate on its edge
+    const fought = Math.max(1, Math.ceil(domain / ROUND_SECONDS));
+    starts = Array.from({ length: fought }, (_, i) => i * ROUND_SECONDS);
+  } else {
+    // LiveFilm, verbatim
+    const rounds = Math.max(o.scheduledRounds ?? 3, t.rounds, 1);
+    domain = Math.max(rounds * ROUND_SECONDS, now);
+    starts = Array.from({ length: rounds }, (_, i) => i * ROUND_SECONDS).filter((s) => s <= now);
+  }
+  const ymax = filmAxisMax(t.maxValue);
+
+  // Same expressions, same order as live-film.tsx: the equivalence test compares floats as strings.
+  const x = (s: number) => pad.left + (pw * Math.min(Math.max(s, 0), domain)) / domain;
+  const y = (v: number) => pad.top + ph * (1 - Math.min(Math.max(v, 0), ymax) / ymax);
+  const xNow = x(now);
+
+  // ESPN's counts are cumulative from zero: the line starts at the origin.
+  const line = (points: readonly TimelinePoint[]) =>
+    points.length === 0
+      ? null
+      : [{ seconds: 0, value: 0 }, ...points.filter((p, i) => i > 0 || p.seconds > 0 || p.value > 0)]
+          .map((p) => `${x(p.seconds).toFixed(1)},${y(p.value).toFixed(1)}`)
+          .join(" ");
+  const head = (points: readonly TimelinePoint[]): FilmHead | null => {
+    const last = points[points.length - 1];
+    return last ? { x: x(last.seconds), y: y(last.value) } : null;
+  };
+
+  const bands = t.control.map((band): FilmBandRect => {
+    const span = Math.max(1, band.to - band.from);
+    const share = Math.min(1, band.seconds / span);
+    return {
+      owner: band.owner,
+      from: band.from,
+      to: band.to,
+      seconds: band.seconds,
+      x: x(band.from),
+      width: Math.max(0, x(band.to) - x(band.from)),
+      opacity: 0.05 + 0.14 * share,
+    };
+  });
+
+  const sceneMarks = marks.map((m): FilmSceneMark => {
+    const gx = x(m.seconds);
+    const my = y(m.value);
+    let gy = my;
+    if (m.kind !== "kd") {
+      const dy = (m.side === "up" ? -1 : 1) * (m.level * 14 + 1);
+      gy = Math.max(pad.top - 2, Math.min(bottom + 6, my + dy));
+    }
+    // the count sits beyond the mark, never beside it (the next sample is ~17 px away)
+    const countY = m.count > 1 && m.kind !== "kd" ? (m.side === "up" ? gy - 8 : gy + 15) : null;
+    return { ...m, gx, gy, countY };
+  });
+
+  return {
+    box,
+    plot,
+    domain,
+    ymax,
+    now,
+    xNow,
+    revealScale: Math.max(0.0001, (xNow - pad.left + 4) / (pw + 8)),
+    ticks: [0, ymax / 2, ymax].map((value) => ({ value, y: y(value) })),
+    rounds: starts.map((s, i) => {
+      const rx = x(s);
+      // LiveFilm, verbatim, unless the official axis ends right after the round starts
+      const px = official ? Math.max(plot.left, Math.min(rx + 4, plot.right - FILM_PLATE_WIDTH)) : rx + 4;
+      return { n: i + 1, x: rx, px };
+    }),
+    lines: { red: line(t.red.points), blue: line(t.blue.points) },
+    heads: { red: head(t.red.points), blue: head(t.blue.points) },
+    bands,
+    marks: sceneMarks,
+    future: o.hatchFuture === false ? null : { translateX: xNow - pad.left },
+    x,
+    y,
+  };
+}

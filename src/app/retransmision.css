@@ -1862,3 +1862,110 @@ textarea.inp{min-height:216px;resize:vertical}
 }
 @media (prefers-reduced-motion:no-preference){.rbr__tabs button{transition:color .15s,box-shadow .2s}}
 }
+/* d-14 · la película de la ficha (/fights/[id], fight-film.tsx + fight-film-chart.tsx; final/v2/directo.html
+   .film and buildFilm). Only `.pfilm*` selectors: the old film (.film__*) and /en-vivo (.dir) keep their own
+   rules, and nothing here reaches them (pfilm-css.test.ts). Colours by token, so the light and the dark
+   theme both read: lines, bands, marks and heads in --acc/--blue, halos in --bg (the band's own background).
+   SVG text at 12 px, never lowered: the canvas is drawn at the real width of the column after mounting; until
+   then the server paints one canvas per band of viewports (FILM_PRESETS, lib/film-geometry.ts) and the media
+   queries below show the one of the band (12-15 real px). The d-5 label (.film__tip…) keeps its global rules. */
+@layer components {
+.pfilm{margin:0}
+.pfilm__tit{margin:0 0 var(--s4);max-width:30ch}
+/* the scoreboard: face + ●/◆ + surname + figure per corner, blue mirrored, the official clock in the centre */
+.pfilm__now{display:flex;align-items:flex-end;justify-content:space-between;gap:8px 16px;margin:0 0 6px;padding:6px 0 8px;border-bottom:1px solid var(--rule)}
+.pfilm__sd{display:flex;align-items:center;gap:.4em;min-width:0;margin:0;font:700 .8rem/1 var(--f-display);font-stretch:112%;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2)}
+.pfilm__sd--b{flex-direction:row-reverse;text-align:right}
+.pfilm__tx{display:flex;align-items:center;gap:.4em;min-width:0}
+.pfilm__sd--b .pfilm__tx{flex-direction:row-reverse}
+.pfilm__nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pfilm__num{flex:none;min-width:2ch;font:800 2rem/.9 var(--f-display);font-stretch:118%;letter-spacing:0;color:var(--ink);font-variant-numeric:tabular-nums}
+.pfilm__mk{display:inline-block;flex:none;width:.62em;height:.62em;background:currentColor}
+.pfilm__mk--r{border-radius:50%;color:var(--acc)}
+.pfilm__mk--b{transform:rotate(45deg) scale(.86);color:var(--blue)}
+/* the faces: the corner's stripe + a 1 px edge drawn OVER the photo (an inset shadow of the box would sit under it) */
+.pfilm__av{position:relative;flex:none;display:block;width:40px;height:40px;overflow:hidden;background:var(--plate-2)}
+.pfilm__av::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 1px var(--rule)}
+.pfilm__av--r::after{box-shadow:inset 0 -3px 0 var(--acc),inset 0 0 0 1px var(--rule)}
+.pfilm__av--b::after{box-shadow:inset 0 -3px 0 var(--blue),inset 0 0 0 1px var(--rule)}
+.pfilm__av--s{width:24px;height:24px}
+.pfilm__av--s.pfilm__av--r::after{box-shadow:inset 0 -2px 0 var(--acc),inset 0 0 0 1px var(--rule)}
+.pfilm__av--s.pfilm__av--b::after{box-shadow:inset 0 -2px 0 var(--blue),inset 0 0 0 1px var(--rule)}
+.pfilm__clk{position:relative;display:flex;flex:none;flex-direction:column;align-items:center;gap:3px;margin:0;font:700 .72rem/1 var(--f-display);font-stretch:114%;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.pfilm__clk b{font:800 1.05rem/1 var(--f-display);font-stretch:112%;letter-spacing:.02em;color:var(--ink);font-variant-numeric:tabular-nums}
+@media (max-width:600px){
+  .pfilm__av:not(.pfilm__av--s){width:32px;height:32px}
+  .pfilm__sd{font-size:.72rem}
+  .pfilm__num{font-size:1.7rem}
+}
+/* d-5 on the phone: the surname ABOVE its figure and allowed to wrap, so «Prochazka» reads whole. From 640 px the
+   surname sits centred on its figure (v2 .film__sd align-items:center). Range syntax: no 639-640 px hole. */
+@media (width < 640px){
+  .pfilm__tx{flex-direction:column;align-items:flex-start;gap:4px}
+  .pfilm__sd--b .pfilm__tx{flex-direction:column;align-items:flex-end}
+  .pfilm__nm{max-width:100%;overflow:visible;white-space:normal;text-overflow:clip;overflow-wrap:anywhere;line-height:1.1}
+}
+
+/* the chart */
+.pfilm__svg{display:block;width:100%;height:auto;overflow:visible}
+.pfilm__svg text{font:600 12px var(--f-display);font-stretch:110%;fill:var(--ink-3);letter-spacing:.04em}
+.pfilm__svg .pfilm__rl{font:800 12px var(--f-display);font-stretch:118%;letter-spacing:.08em;fill:var(--ink-2)}
+.pfilm__svg .pfilm__n{font:800 12px var(--f-display);font-stretch:112%;letter-spacing:0;fill:currentColor;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+.pfilm__grid line{stroke:var(--rule)}
+.pfilm__rsep line{stroke:var(--ink-3)}
+.pfilm__rsep rect{fill:var(--plate-2)}
+.pfilm__line--r{stroke:var(--acc)}
+.pfilm__line--b{stroke:var(--blue)}
+.pfilm__band--r{fill:var(--acc)}
+.pfilm__band--b{fill:var(--blue)}
+.pfilm__fm--r,.pfilm__head--r{color:var(--acc)}
+.pfilm__fm--b,.pfilm__head--b{color:var(--blue)}
+.pfilm__halo{stroke:var(--bg)}
+.pfilm__halo-fill{fill:var(--bg)}
+.pfilm__head circle,.pfilm__head rect{fill:currentColor}
+.pfilm__head .pfilm__pulse{fill:none;stroke:currentColor;opacity:0;transform-box:fill-box;transform-origin:center}
+/* the server canvases, one at a time (FILM_PRESETS: alone, or with the grip beside it from 1100 px). Two
+   classes each: the old '.film__plot svg{display:block}' (0,1,1) must not show them all. Range syntax
+   (a <= width < b): with max-width:392px / min-width:393px a fractional viewport (392.5 px, zoom or DPR)
+   matched neither and showed no canvas until hydrating. */
+.pfilm__svg.pfilm__svg--w288,.pfilm__svg.pfilm__svg--w361,.pfilm__svg.pfilm__svg--w451,.pfilm__svg.pfilm__svg--w563,
+.pfilm__svg.pfilm__svg--w614,.pfilm__svg.pfilm__svg--w686,.pfilm__svg.pfilm__svg--w841,.pfilm__svg.pfilm__svg--w1034{display:none}
+@media (width < 393px){.pfilm__svg.pfilm__svg--w288{display:block}}
+@media (393px <= width < 491px){.pfilm__svg.pfilm__svg--w361{display:block}}
+@media (491px <= width < 613px){.pfilm__svg.pfilm__svg--w451{display:block}}
+@media (613px <= width < 765px){.pfilm__svg.pfilm__svg--w563{display:block}}
+@media (765px <= width < 933px){.pfilm__svg.pfilm__svg--w686{display:block}}
+@media (933px <= width < 1143px){.pfilm__svg.pfilm__svg--w841{display:block}}
+@media (width >= 1143px){.pfilm__svg.pfilm__svg--w1034{display:block}}
+@media (width >= 1100px){
+  .pfilm--beside .pfilm__svg.pfilm__svg--w841,.pfilm--beside .pfilm__svg.pfilm__svg--w1034{display:none}
+  .pfilm--beside .pfilm__svg.pfilm__svg--w614{display:block}
+}
+
+/* the legend and the note */
+.pfilm__leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 0;padding:0;list-style:none;font-size:.84rem;color:var(--ink-2)}
+.pfilm__leg li{display:inline-flex;align-items:center;gap:.45em}
+.pfilm__leg .pfilm__who{font-weight:600;color:var(--ink)}
+.pfilm__leg svg{width:14px;height:14px;flex:none;overflow:visible}
+.pfilm__leg .pfilm__ln{width:22px;height:6px}
+.pfilm__ln--r line{stroke:var(--acc)}
+.pfilm__ln--b line{stroke:var(--blue)}
+.pfilm__sw{display:inline-flex;gap:2px}
+.pfilm__leg .pfilm__sw svg{width:10px}
+.pfilm__sw--r{fill:var(--acc)}
+.pfilm__sw--b{fill:var(--blue)}
+.pfilm__nota{margin:6px 0 0;max-width:62ch;font-size:.8rem;line-height:1.45;color:var(--ink-3)}
+
+/* motion (d-5): while the island draws the lines (film-chart-interactive.tsx sets [data-drawing] on its
+   root), the marks and the heads wait, then fade in; each head pulses ONCE, when the island sets [data-drawn]
+   at the end of the draw (never on the server HTML nor when the measured canvas replaces the presets).
+   Reduced motion: the island never draws, so [data-drawn] never comes and nothing pulses. */
+@media (prefers-reduced-motion:no-preference){
+  .pfilm__fm,.pfilm__head{transition:opacity 240ms var(--ease-out)}
+  .pfilm__chart [data-drawing] .pfilm__fm,.pfilm__chart [data-drawing] .pfilm__head{opacity:0;transition:none}
+  .pfilm__chart [data-drawn] .pfilm__pulse{animation:pfilm-pulse 300ms var(--ease-out) 1}
+}
+@media (prefers-reduced-motion:reduce){.pfilm__head .pfilm__pulse{animation:none}}
+@keyframes pfilm-pulse{from{transform:scale(1);opacity:.5}to{transform:scale(2.2);opacity:0}}
+}
+/* fin d-14 · la película de la ficha */
