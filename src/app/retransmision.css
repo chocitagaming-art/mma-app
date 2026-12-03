@@ -1783,6 +1783,8 @@ textarea.inp{min-height:216px;resize:vertical}
   .rbr__grid{grid-template-columns:repeat(var(--cols,1),minmax(0,1fr))}
   .rbr .mir__r{grid-template-columns:minmax(0,1fr) 4.2rem 6.6rem 4.2rem minmax(0,1fr);gap:8px;padding:11px 0}
   .rbr .mir__v{font-size:1.1rem}
+  /* the round label: at 6.6rem «KNOCKDOWNS» in the 118 % face ran ~100 px of 105; the phone's narrow face */
+  .rbr .mir__k{font-stretch:100%;letter-spacing:.02em;overflow-wrap:anywhere;hyphens:auto}
 }
 @media (prefers-reduced-motion:no-preference){.rbr__tabs button{transition:color .15s,box-shadow .2s}}
 }

@@ -173,6 +173,15 @@ describe("estilo nuevo: sin tarjetas ni letra mono", () => {
     expect(film).toMatch(/fontSize: 12/);
   });
 
+  it("🪤 en columnas (≥1100 px) la etiqueta del asalto usa la letra estrecha: «KNOCKDOWNS» cabe en 6,6rem", () => {
+    const css = leer("../app/retransmision.css");
+    const bloque = css.slice(css.indexOf("/* ── Fight page h-8"));
+    expect(bloque).toMatch(
+      /\.rbr \.mir__r\{grid-template-columns:minmax\(0,1fr\) 4\.2rem 6\.6rem 4\.2rem/,
+    );
+    expect(bloque).toMatch(/\.rbr \.mir__k\{font-stretch:100%;letter-spacing:\.02em;overflow-wrap:anywhere/);
+  });
+
   it("🪤 las pestañas de asaltos no deciden nada por la ruta ni por el ancho en el primer pintado", () => {
     const tabs = leer("../components/fight/round-tabs.tsx");
     expect(tabs).not.toMatch(/usePathname|matchMedia|window\./);
