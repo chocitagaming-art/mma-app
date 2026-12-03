@@ -17,7 +17,8 @@ import { FavoriteToggle } from "@/components/favorites/favorite-toggle";
 import { FighterFullBody } from "@/components/fighter/fighter-full-body";
 import { FighterSocialLinks } from "@/components/fighter/fighter-social-links";
 import { RankingTrajectory } from "@/components/fighter/ranking-trajectory";
-import { StrikeSilhouette } from "@/components/fighter/strike-silhouette";
+import { StrikeSilhouetteAir, StrikeSilhouetteHeadline } from "@/components/fighter/strike-silhouette-air";
+import { FocoBand } from "@/components/fighter/foco-band";
 import { NextBoutFaceOff } from "@/components/fight/fight-face-off";
 import { UpcomingBouts } from "@/components/fighter/upcoming-bouts";
 import { FighterHeadshot } from "@/components/fighter-headshot";
@@ -77,6 +78,7 @@ import { getUfcShorts, type UfcShortsList } from "@/lib/ufc-shorts";
 import { resolveFightVideoUrl } from "@/lib/video";
 
 import "./ficha.css";
+import "../../ficha-silueta.css";
 
 // /fighters/[id] in the Retransmisión design (s22, tanda 4, «ficha-orden»;
 // final/ficha.html, DESIGN.md §12), top to bottom:
@@ -1013,16 +1015,13 @@ export default async function FighterDetailPage({
         </div>
       </section>
 
-      {/* 5 · Strike silhouette (UFC). */}
+      {/* 5 · Strike silhouette (UFC), on a cage band whose spotlight comes on as it scrolls in. */}
       {hasUfcStats ? (
-        <section className="band" aria-labelledby="sl-t">
-          <div className="wrap">
-            <Rotulo id="sl-t" title="Silueta de golpes" meta="Dónde golpea y dónde le golpean · golpes significativos UFC" />
-            <div className="legacy">
-              <StrikeSilhouette profile={strikeProfile} />
-            </div>
-          </div>
-        </section>
+        <FocoBand labelledBy="sl-t">
+          <Rotulo id="sl-t" title="Silueta de golpes" meta="Dónde golpea y dónde le golpean · golpes significativos UFC" />
+          <StrikeSilhouetteHeadline profile={strikeProfile} />
+          <StrikeSilhouetteAir profile={strikeProfile} />
+        </FocoBand>
       ) : null}
 
       {/* 6 · Ranking trajectory. */}
