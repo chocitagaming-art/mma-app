@@ -25,91 +25,11 @@
     line-height: 1;
   }
 
-  /* ---------- the video: FightVideoPlayer look="monitor" (amendment 4) ---------- */
+  /* ---------- the video: FightVideoPlayer + VideoBand (t1/careo-marco) ----------
+     The live player's frame and broadcast band (youtube-facade.tsx default
+     look, playback/broadcast-band.css): nothing of the player is styled here. */
   .wib .wib__v {
     margin-bottom: var(--s6);
-  }
-  .wib .wib__mon {
-    position: relative;
-    aspect-ratio: 16 / 9;
-    background: #050506;
-  }
-  /* playing: the iframe replaces the button in the same 16:9 box */
-  .wib .wib__mon > iframe {
-    display: block;
-  }
-  .wib .vm {
-    position: absolute;
-    inset: 0;
-    display: block;
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-    padding: 0;
-    border: 0;
-    cursor: pointer;
-    background: #050506;
-    color: #fff;
-  }
-  /* the thumbnails are loud: toned down, never recoloured (static, not animated) */
-  .wib .vm .vm__img {
-    object-fit: cover;
-    filter: saturate(0.72) contrast(0.96);
-    transition: transform 300ms var(--ease-out);
-  }
-  .wib .vm:hover .vm__img {
-    transform: scale(1.04);
-  }
-  .wib .vm__shade {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(0deg, rgba(5, 5, 6, 0.55), transparent 55%);
-    transition: opacity var(--d-fast);
-    pointer-events: none;
-  }
-  .wib .vm:hover .vm__shade {
-    opacity: 0.3;
-  }
-  /* the ▶ (h-10, the owner's option 3 «Pestaña en la esquina», 2-dic): no
-     octagon, a white tab in the bottom-left corner, «▶ Ver», with the plates'
-     diagonal cut; bigger than /tendencias' so the big player reads as «you
-     can play this». White, never red. No motion (the hover only lightens it).
-     The keyboard ring is the button's own outline, outside the box. */
-  .wib .vm .vm__play {
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    height: 44px;
-    padding: 0 30px 0 16px;
-    background: #f5f3ef;
-    color: #0b0b0e;
-    font: 800 1.05rem / 1 var(--f-display);
-    font-stretch: 80%;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
-  }
-  .wib .vm .vm__play svg {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    fill: currentColor;
-  }
-  .wib .vm:hover .vm__play {
-    background: #fff;
-  }
-  .wib .wib__cap {
-    margin: var(--s2) 0 0;
-    font-size: 0.82rem;
-    line-height: 1.4;
-    color: var(--ink-3);
-  }
-  .wib .wib__cap b {
-    font-weight: 600;
-    color: var(--ink);
   }
 
   /* ---------- the headline (from the data) and the note ---------- */
@@ -266,16 +186,6 @@
     .wib .wi .wi__w small {
       display: block;
       margin: 3px 0 0;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .wib .vm .vm__img,
-    .wib .vm__shade {
-      transition: none;
-    }
-    .wib .vm:hover .vm__img {
-      transform: none;
     }
   }
 }

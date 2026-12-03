@@ -172,12 +172,6 @@
     max-width: 768px;
     margin: 0 auto;
   }
-  .dir .dir-vid__cap {
-    margin: 10px 0 0;
-    font-size: 0.9rem;
-    font-weight: 600;
-    text-wrap: balance;
-  }
   .dir .dir-wi {
     padding-top: 0;
   }

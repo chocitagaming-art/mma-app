@@ -1,13 +1,13 @@
-import { Mic } from "lucide-react";
-
 import { FightVideoPlayer } from "@/components/fight-video-player";
+import { VideoBand } from "@/components/playback/broadcast-band";
 
 // La RUEDA DE PRENSA del evento (migración 033 de mma-ingesta): un sitio nuevo
 // de la ficha, decidido por el dueño el 22-oct-2026, que hasta ahora tenía
 // careo, pesaje y directo pero no la conferencia.
 //
 // Mismo diseño que el careo y el pesaje: un video id + su título REAL, la misma
-// fachada (FightVideoPlayer) y la misma columna de 768 px. Si no hay vídeo no
+// fachada (FightVideoPlayer), el mismo rótulo de retransmisión debajo
+// (VideoBand) y la misma columna de 768 px. Si no hay vídeo no
 // se pinta nada, ni un hueco ni un «no disponible». El id se fija SOLO a mano
 // con fijar_videos_evento: ningún cron lo busca.
 //
@@ -40,19 +40,17 @@ export function EventPressConferenceSection({
 
   return (
     <section className="mx-auto mt-8 w-full max-w-3xl">
-      <h2 className="mb-3 flex items-center gap-2 font-display text-sm font-bold uppercase tracking-[0.12em] text-muted-foreground">
-        <Mic className="size-4" />
-        Rueda de prensa
+      {/* t1/careo-marco (3-dic): the face-off's frame, heading and band. */}
+      <h2 className="mb-4 leading-none">
+        <span className="rotulo__t">Rueda de prensa</span>
       </h2>
-      <div className="w-full">
+      <VideoBand brand="Rueda de prensa" title={videoTitle}>
         <FightVideoPlayer
           videoId={videoId}
           title={videoTitle ?? `Rueda de prensa · ${eventName}`}
+          label="Rueda de prensa"
         />
-        {videoTitle ? (
-          <p className="mt-2 text-sm font-medium text-balance">{videoTitle}</p>
-        ) : null}
-      </div>
+      </VideoBand>
     </section>
   );
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { FightVideoPlayer } from "@/components/fight-video-player";
+import { VideoBand } from "@/components/playback/broadcast-band";
 import { formatWeightClass } from "@/lib/format";
 import { lbsToKg } from "@/lib/weigh-in";
 import type { EventBout, EventWeighIn } from "@/lib/types";
@@ -246,24 +247,17 @@ export function EventWeighInsSection({
 
       {videoId ? (
         <div className="wib__v">
-          {/* 🪤 The monitor look is ONLY for the weigh-ins (amendment 4): the
-              face-off and the press conference keep the default frame. */}
-          <div className="wib__mon">
+          {/* t1/careo-marco (3-dic): a BIG player, so the frame of the live
+              player and the face-off (square, the real thumbnail, the square
+              white ▶) and the broadcast band under it. The «▶ Ver» monitor
+              tab is for the small players only (h-10). */}
+          <VideoBand brand="Pesaje oficial" title={videoTitle}>
             <FightVideoPlayer
               videoId={videoId}
               title={videoTitle ?? `Pesaje · ${eventName ?? "UFC"}`}
-              look="monitor"
+              label="Pesaje oficial"
             />
-          </div>
-          <p className="wib__cap">
-            {videoTitle ? (
-              <>
-                <b>{videoTitle}</b> · Vídeo alojado en YouTube
-              </>
-            ) : (
-              "Vídeo alojado en YouTube"
-            )}
-          </p>
+          </VideoBand>
         </div>
       ) : null}
 

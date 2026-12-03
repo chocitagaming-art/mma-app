@@ -14,7 +14,16 @@ import { youtubeThumbnail } from "@/lib/youtube-thumbnail";
 // not sddefault: every upload has it, so there is no grey 120×90 placeholder
 // to catch (lib/youtube-thumbnail.ts). Without a valid id, the brand's glow.
 //
-// It goes INSIDE the poster's link (PosterLink): no links or buttons here.
+// It goes INSIDE the poster's link (PosterLink) or the facade's button
+// (youtube-facade.tsx: the face-off, the weigh-in, the press conference and a
+// fight's video, t1/careo-marco): no links or buttons here.
+//
+// The brand's glow is painted UNDER the thumbnail too, not only without one:
+// the <img> is lazy, and on a phone the event's face-off sits ~5,000 px down,
+// past the distance where the browser starts a lazy image, so its download
+// only begins when the visitor gets there (measured on /eventos/1099 at 390
+// px, 3-dic: no request before the scroll, 383 ms after it). Without the glow
+// that gap was a flat empty box (the owner's 390 px capture).
 //
 // 🪤 The picture, the veil and the glow sit at -z-10, BEHIND the link's own
 // outline: the keyboard focus ring is an inset outline (POSTER_FOCUS_CLASS,
@@ -38,6 +47,9 @@ export function PosterArt({
   hint,
   tone = "brand",
   size = "md",
+  src,
+  onThumbError,
+  onThumbLoad,
 }: {
   videoId: string | null;
   // What the poster says it plays («Ver combate · UFC 52», «UFC TV · …»).
@@ -47,12 +59,29 @@ export function PosterArt({
   tone?: PosterArtTone;
   // md: the clips (text-base); sm: the live players (text-sm), as before.
   size?: "sm" | "md";
+  // A thumbnail of the caller's (the facade's sddefault, with its hqdefault
+  // fallback: lib/youtube-thumbnail.ts) instead of this video's hqdefault.
+  src?: string;
+  onThumbError?: () => void;
+  onThumbLoad?: (naturalWidth: number) => void;
 }) {
   const gold = tone === "gold";
-  const thumb = videoId && isYouTubeVideoId(videoId) ? youtubeThumbnail(videoId, "hqdefault") : null;
+  const thumb = src ?? (videoId && isYouTubeVideoId(videoId) ? youtubeThumbnail(videoId, "hqdefault") : null);
+  const glow = (
+    <span
+      aria-hidden
+      className={cn(
+        "absolute inset-0 -z-10",
+        gold
+          ? "[background:radial-gradient(60%_80%_at_50%_100%,rgb(212_160_23/0.32),transparent_70%)]"
+          : "[background:radial-gradient(65%_75%_at_50%_100%,color-mix(in_oklch,var(--brand-ink-primary)_22%,transparent),transparent_70%)]",
+      )}
+    />
+  );
 
   return (
     <>
+      {glow}
       {thumb ? (
         <>
           {/* A plain <img>: next/image would send it through /_next/image
@@ -66,6 +95,8 @@ export function PosterArt({
             decoding="async"
             referrerPolicy="no-referrer"
             data-poster-thumb=""
+            onError={onThumbError}
+            onLoad={onThumbLoad ? (event) => onThumbLoad(event.currentTarget.naturalWidth) : undefined}
             className="absolute inset-0 -z-10 size-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none"
           />
           <span
@@ -73,17 +104,7 @@ export function PosterArt({
             className="absolute inset-0 -z-10 [background:linear-gradient(0deg,rgb(6_6_8/0.92)_0%,rgb(6_6_8/0.55)_45%,rgb(6_6_8/0.35)_100%)]"
           />
         </>
-      ) : (
-        <span
-          aria-hidden
-          className={cn(
-            "absolute inset-0 -z-10",
-            gold
-              ? "[background:radial-gradient(60%_80%_at_50%_100%,rgb(212_160_23/0.32),transparent_70%)]"
-              : "[background:radial-gradient(65%_75%_at_50%_100%,color-mix(in_oklch,var(--brand-ink-primary)_22%,transparent),transparent_70%)]",
-          )}
-        />
-      )}
+      ) : null}
       {/* The ▶ (h-7, the owner's option 2, 2-dic): a SQUARE white outline on a
           dark glass, filled white on hover. White because inviting to watch is
           not «live» (red is live / action / result only, DESIGN.md); the Hall

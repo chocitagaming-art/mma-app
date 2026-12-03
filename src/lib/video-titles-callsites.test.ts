@@ -75,13 +75,17 @@ describe("el título real del vídeo del careo", () => {
   it("y además lo enseñan en pantalla, no solo en el texto accesible", () => {
     // El texto accesible del reproductor lo lee un lector de pantalla; el que
     // mira la ficha necesita VER de qué vídeo se trata. Son dos usos distintos
-    // del mismo dato y el segundo es el que cazó el short del UFC 331.
+    // del mismo dato y el segundo es el que cazó el short del UFC 331. Desde
+    // t1/careo-marco (3-dic) se ve en el rótulo de retransmisión, debajo del
+    // reproductor: <VideoBand title={…faceoffVideoTitle}>.
     for (const ruta of PAGINAS_CON_CAREO) {
       const src = leerFuente(ruta);
-      expect(
-        src.split("faceoffVideoTitle").length - 1,
-        `${ruta} usa faceoffVideoTitle una sola vez: falta el título visible`,
-      ).toBeGreaterThanOrEqual(3); // el ternario del guard, el fallback y el <p>
+      const inicio = src.indexOf('<VideoBand brand="Careo oficial"');
+      expect(inicio, `${ruta} ya no pone el careo en su rótulo de retransmisión`).toBeGreaterThan(-1);
+      const banda = src.slice(inicio, src.indexOf(">", inicio) + 1);
+      expect(banda, `${ruta}: el rótulo del careo no lleva el título real`).toContain(
+        "title={event.faceoffVideoTitle}",
+      );
     }
   });
 

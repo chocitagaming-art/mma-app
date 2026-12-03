@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { MirrorTable } from "@/components/broadcast/mirror-table";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { FightVideoPlayer } from "@/components/fight-video-player";
+import { VideoBand } from "@/components/playback/broadcast-band";
 import { FightPageFaceOff, showsModelBlock } from "@/components/fight/fight-face-off";
 import { FightOddsLine } from "@/components/fight/fight-odds";
 import { FightGrip } from "@/components/fight/fight-grip";
@@ -140,7 +141,16 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
         <section className="band band--tight" id="video" aria-label={`Vídeo del combate: ${fight.red.name} vs ${fight.blue.name}`}>
           <div className="wrap">
             <div className="mx-auto w-full max-w-3xl">
-              <FightVideoPlayer videoId={youTubeId} title={`${fight.red.name} vs ${fight.blue.name}`} />
+              {/* t1/careo-marco: the live player's frame and band. No title
+                  of the video is stored, so the band has no heading (the
+                  section's aria-label names it). */}
+              <VideoBand brand="Vídeo del combate" title={null}>
+                <FightVideoPlayer
+                  videoId={youTubeId}
+                  title={`${fight.red.name} vs ${fight.blue.name}`}
+                  label="Ver combate"
+                />
+              </VideoBand>
             </div>
           </div>
         </section>

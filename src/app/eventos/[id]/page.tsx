@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Clapperboard } from "lucide-react";
 
 import { BackLink } from "@/components/broadcast/back-link";
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
@@ -19,6 +18,7 @@ import { BonusPlate, EventCardRow } from "@/components/evento/card-row";
 import { FavoriteTallyBox } from "@/components/evento/favorite-tally";
 import { EventMainFaceOff } from "@/components/fight/fight-face-off";
 import { FightVideoPlayer } from "@/components/fight-video-player";
+import { VideoBand } from "@/components/playback/broadcast-band";
 import { FighterFullBody } from "@/components/fighter/fighter-full-body";
 import {
   bonusSummary,
@@ -605,21 +605,19 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           habría dejado «Careo oficial» pegado a la izquierda. */}
       {event.faceoffVideoId ? (
         <section className="mx-auto mt-8 w-full max-w-3xl">
-          <h2 className="mb-3 flex items-center gap-2 font-display text-sm font-bold uppercase tracking-[0.12em] text-muted-foreground">
-            <Clapperboard className="size-4" />
-            Careo oficial
+          {/* t1/careo-marco (3-dic): the heading in the page's rótulo (as the
+              weigh-in's) and the player in the live player's frame, with the
+              real title on the broadcast band under it (VideoBand). */}
+          <h2 className="mb-4 leading-none">
+            <span className="rotulo__t">Careo oficial</span>
           </h2>
-          <div className="w-full">
+          <VideoBand brand="Careo oficial" title={event.faceoffVideoTitle}>
             <FightVideoPlayer
               videoId={event.faceoffVideoId}
               title={event.faceoffVideoTitle ?? `Careo · ${event.name}`}
+              label="Careo oficial"
             />
-            {event.faceoffVideoTitle ? (
-              <p className="mt-2 text-sm font-medium text-balance">
-                {event.faceoffVideoTitle}
-              </p>
-            ) : null}
-          </div>
+          </VideoBand>
         </section>
       ) : null}
 
