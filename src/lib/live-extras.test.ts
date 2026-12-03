@@ -237,8 +237,58 @@ describe("loadLiveExtras · canned mode", () => {
     try {
       const extras = await loadLiveExtras(view("sin", null), snap("sin"));
       const winner = lastEventWinner(extras.lastEvent!);
-      expect(calls).toEqual([`body:${winner!.id}`]);
+      expect(calls).toContain(`body:${winner!.id}`);
       expect(extras.lastWinnerBody).toEqual(BODY);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("sin + EN_VIVO_FIXTURE_FOTOS=1: the next main event's two corners with their REAL bodies (full body, not the face)", async () => {
+    vi.stubEnv("EN_VIVO_FIXTURE_FOTOS", "1");
+    try {
+      const extras = await loadLiveExtras(view("sin", null), snap("sin"));
+      const main = extras.nextHero!.mainEvent!;
+      const winner = lastEventWinner(extras.lastEvent!);
+      expect(calls.sort()).toEqual([`body:${main.blue.id}`, `body:${main.red.id}`, `body:${winner!.id}`].sort());
+      for (const corner of [main.red, main.blue]) {
+        expect(corner.fullBodyUrl).toBe(BODY.fullBodyUrl);
+        expect(corner.standingBodyUrl).toBeNull();
+        // The rest of the corner stays canned (name, headshot, record).
+        expect(corner.headshotUrl).toBe(main.red === corner ? main.red.headshotUrl : main.blue.headshotUrl);
+      }
+      expect(main.red.name).toBe("Jiri Prochazka");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("sin + EN_VIVO_FIXTURE_FOTOS=1: a corner with no body in the base keeps none (the face-off falls back to his face)", async () => {
+    vi.stubEnv("EN_VIVO_FIXTURE_FOTOS", "1");
+    try {
+      const canned = await loadLiveExtras(view("sin", null), snap("sin"));
+      const redId = canned.nextHero!.mainEvent!.red.id!;
+      bodies.set(redId, null);
+      const extras = await loadLiveExtras(view("sin", null), snap("sin"));
+      const main = extras.nextHero!.mainEvent!;
+      expect(main.red.fullBodyUrl).toBeNull();
+      expect(main.red.standingBodyUrl).toBeNull();
+      expect(main.red.headshotUrl).toBe(canned.nextHero!.mainEvent!.red.headshotUrl);
+      expect(main.blue.fullBodyUrl).toBe(BODY.fullBodyUrl);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("sin + EN_VIVO_FIXTURE_FOTOS=1 and the base failing: the canned next event, without throwing", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubEnv("EN_VIVO_FIXTURE_FOTOS", "1");
+    fail.body = true;
+    try {
+      const extras = await loadLiveExtras(view("sin", null), snap("sin"));
+      expect(extras.nextHero!.mainEvent!.red.name).toBe("Jiri Prochazka");
+      expect(extras.nextHero!.mainEvent!.red.fullBodyUrl).toBeNull();
+      expect(extras.nextHero!.mainEvent!.blue.fullBodyUrl).toBeNull();
     } finally {
       vi.unstubAllEnvs();
     }
