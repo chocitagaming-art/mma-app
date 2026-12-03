@@ -1253,8 +1253,13 @@ textarea.inp{min-height:216px;resize:vertical}
   /* The label column fits its longest word (29-nov: «SIGNIFICATIVOS» and
      «KNOCKDOWNS» ran onto the blue figure at 390): a wider column, the
      condensed face without the wide tracking, and a break as the last resort. */
-  .mir__r{grid-template-columns:minmax(0,1fr) 3.9rem 6.8rem 3.9rem minmax(0,1fr);gap:6px}
-  .mir__v{font-size:1.1rem}
+  /* s22 / h-7 (3-dic): the figure columns are sized in ch of the figures' own face (the row
+     carries it, so 7ch is «999/999») and the figures are tabular, so a «/» is never wider than
+     a digit: «119/246» ran 7 px into the blue bar at 320-390 with 3.9rem of a 118 % face.
+     85 % keeps both bars visible at 320 (≈ 11 px each, measured with Saira). */
+  .mir__r{font:700 1.1rem/1 var(--f-display);font-stretch:85%;font-variant-numeric:tabular-nums;
+    grid-template-columns:minmax(0,1fr) 7ch 6.8rem 7ch minmax(0,1fr);gap:6px}
+  .mir__v{font-size:1.1rem;font-stretch:85%;font-variant-numeric:tabular-nums}
   .mir__k{font-stretch:100%;letter-spacing:.02em;overflow-wrap:anywhere;hyphens:auto}
 }
 
