@@ -1,6 +1,11 @@
 import type { ReactNode } from "react";
 
-import { BROADCAST_STATE_LABEL, bandTitle, type BroadcastState } from "@/lib/broadcast-state";
+import {
+  BROADCAST_STATE_LABEL,
+  bandTitle,
+  manualBroadcastState,
+  type BroadcastState,
+} from "@/lib/broadcast-state";
 import { cn } from "@/lib/utils";
 
 import "./broadcast-band.css";
@@ -30,17 +35,23 @@ export function BroadcastBand({
   brand,
   source,
   heading: Heading = "h2",
+  brandInHeading = true,
   children,
 }: {
   state: BroadcastState;
   // The video's real title (or what the loop is), never the fight we guess.
-  title: string;
+  // null: no title is known (the 29 face-offs matched before migration 029,
+  // a fight's video): no heading, nothing written that the video did not say.
+  title: string | null;
   // Whose block it is: «Retransmisión oficial», «UFC TV».
   brand: string;
   // The signal's owner, with «(fuente YouTube)».
   source: string;
   heading?: "h2" | "h3";
-  // The player (LiveEmbedPlayer).
+  // false when the section already has its own heading with the brand
+  // («Careo oficial»): the band's heading is then the title alone.
+  brandInHeading?: boolean;
+  // The player (LiveEmbedPlayer, FightVideoPlayer).
   children: ReactNode;
 }) {
   const live = state === "live";
@@ -57,10 +68,12 @@ export function BroadcastBand({
             {BROADCAST_STATE_LABEL[state]}
           </span>
           <div className="bcast__txt">
-            <Heading className="bcast__t">
-              <span className="sr-only">{brand}: </span>
-              {bandTitle(title, state)}
-            </Heading>
+            {title ? (
+              <Heading className="bcast__t">
+                {brandInHeading ? <span className="sr-only">{brand}: </span> : null}
+                {bandTitle(title, state)}
+              </Heading>
+            ) : null}
             <p className="bcast__s">
               <b>{brand}</b> · {source}
             </p>
@@ -68,5 +81,43 @@ export function BroadcastBand({
         </div>
       </div>
     </div>
+  );
+}
+
+// The on-demand videos of an event and a fight (t1/careo-marco, 3-dic: the
+// owner, «el careo oficial sigue teniendo aspecto de la web entera»): the
+// face-off, the press conference, the weigh-in and a fight's video wear the
+// SAME band as the live player, under the player. Never «En directo»: their
+// ids are written by hand or matched from a feed, so the tag is the grey
+// «Vídeo», or «Repetición» when the title says so (manualBroadcastState).
+// The source claims no channel: the weigh-in of UFC 331 came from a third
+// party (TheMacLife) and the press conference of UFC 333 is a re-upload.
+export const ON_DEMAND_SOURCE = "Vídeo alojado en YouTube";
+
+export function VideoBand({
+  brand,
+  title,
+  heading = "h3",
+  children,
+}: {
+  // What the block is: «Careo oficial», «Pesaje oficial»…
+  brand: string;
+  // The video's real title, or null.
+  title: string | null;
+  heading?: "h2" | "h3";
+  // The FightVideoPlayer.
+  children: ReactNode;
+}) {
+  return (
+    <BroadcastBand
+      state={manualBroadcastState(title)}
+      title={title}
+      brand={brand}
+      source={ON_DEMAND_SOURCE}
+      heading={heading}
+      brandInHeading={false}
+    >
+      {children}
+    </BroadcastBand>
   );
 }

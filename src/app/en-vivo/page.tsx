@@ -6,6 +6,7 @@ import { Rotulo } from "@/components/broadcast/rotulo";
 import { EventLiveEmbed } from "@/components/event-live-embed";
 import { EventWeighInsSection } from "@/components/event-weigh-ins";
 import { FightVideoPlayer } from "@/components/fight-video-player";
+import { VideoBand } from "@/components/playback/broadcast-band";
 import { LiveBoutRow } from "@/components/live/live-bout-row";
 import { LiveDuel, LivePrediction, openerNoOddsNote } from "@/components/live/live-duel";
 import { LiveFilm } from "@/components/live/live-film";
@@ -423,11 +424,14 @@ export default async function LivePage() {
           <div className="wrap">
             <Rotulo title="Careo oficial" id="careo-t" />
             <div className="dir-vid__p">
-              <FightVideoPlayer
-                videoId={event.faceoffVideoId}
-                title={event.faceoffVideoTitle ?? `Careo · ${event.name}`}
-              />
-              {event.faceoffVideoTitle ? <p className="dir-vid__cap">{event.faceoffVideoTitle}</p> : null}
+              {/* t1/careo-marco: the live player's frame and band (VideoBand). */}
+              <VideoBand brand="Careo oficial" title={event.faceoffVideoTitle}>
+                <FightVideoPlayer
+                  videoId={event.faceoffVideoId}
+                  title={event.faceoffVideoTitle ?? `Careo · ${event.name}`}
+                  label="Careo oficial"
+                />
+              </VideoBand>
             </div>
           </div>
         </section>

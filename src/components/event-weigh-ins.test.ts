@@ -197,9 +197,12 @@ describe("EventWeighInsSection (13.12): the frame", () => {
     expect(head.match(/scope="col"/g)).toHaveLength(3);
   });
 
-  it("monitor: the weigh-in video plays in the monitor look (no rounded frame), with its real title", () => {
+  it("the weigh-in video: the live player's frame and band (t1/careo-marco), with its real title", () => {
     const html = paint({ weighIns: [], bouts: BOUTS, videoId: "AD5HnrXf5MY", videoTitle: "Moicano vs Nolan Weigh-Ins" });
-    expect(html).toMatch(/<button[^>]*class="vm group"/);
+    // A big player: the square white ▶, not the small players' «▶ Ver» tab.
+    expect(html).not.toContain('class="vm group"');
+    expect(html).toContain("data-poster-play");
+    expect(html).toContain('<h3 class="bcast__t">Moicano vs Nolan Weigh-Ins</h3>');
     expect(html).toContain('aria-label="Reproducir: Moicano vs Nolan Weigh-Ins"');
     expect(html).toContain("Moicano vs Nolan Weigh-Ins");
     expect(html).toContain("Vídeo alojado en YouTube");

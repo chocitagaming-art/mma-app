@@ -39,7 +39,11 @@ describe("isYouTubePlaceholder", () => {
 describe("FightVideoPlayer", () => {
   it("🔴 pide la portada en sddefault, no en hqdefault", () => {
     const html = renderToStaticMarkup(
-      createElement(FightVideoPlayer, { videoId: "AD5HnrXf5MY", title: "Moicano vs Nolan Weigh-Ins" }),
+      createElement(FightVideoPlayer, {
+        videoId: "AD5HnrXf5MY",
+        title: "Moicano vs Nolan Weigh-Ins",
+        label: "Pesaje oficial",
+      }),
     );
     // En vitest next/image no lee el `unoptimized` de next.config.ts y la URL
     // sale por /_next/image, codificada: «/» o «%2F».

@@ -3,7 +3,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 // h-10 (the owner, 2-dic, option 3 «Pestaña en la esquina»): no octagon on any
-// ▶ of the web. The video monitors (.vm: /tendencias and the weigh-ins) and
+// ▶ of the web. The video monitors (.vm: /tendencias; the weigh-ins until
+// t1/careo-marco) and
 // the Shorts' monitor of the ticker get a white «▶ Ver» tab in the
 // bottom-left corner, with the plates' diagonal cut. Read from the sources:
 // the shapes are CSS.
@@ -18,10 +19,14 @@ function rules(css: string, token: string): { sel: string; body: string }[] {
     .filter((r) => r.sel.includes(token));
 }
 
-const SHEETS = [
-  { name: "tendencias.css", css: read("../app/tendencias/tendencias.css"), root: ".tnd" },
-  { name: "pesaje.css", css: read("./pesaje.css"), root: ".wib" },
-];
+// Only /tendencias: since t1/careo-marco (3-dic) the weigh-in is a big player
+// in the live player's frame (fight-video-player.test.ts), and pesaje.css has
+// no .vm rule left (checked below).
+const SHEETS = [{ name: "tendencias.css", css: read("../app/tendencias/tendencias.css"), root: ".tnd" }];
+
+it("pesaje.css: no monitor (.vm) rule is left for the weigh-in's big player", () => {
+  expect(rules(read("./pesaje.css"), ".vm")).toEqual([]);
+});
 
 describe("the video monitor's ▶ (YouTubeFacade look=\"monitor\")", () => {
   it("the facade draws the tab, not the octagon", () => {
