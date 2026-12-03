@@ -1,0 +1,213 @@
+/* /fighters/[id] · «Silueta de golpes» (d-13, final/ficha.html §5, DESIGN.md
+   «Silueta de golpes»). Route CSS: imported from the fighter page, never from
+   globals.css. Component: src/components/fighter/strike-silhouette-air.tsx,
+   on a FocoBand (src/components/fighter/foco-band.tsx).
+
+   🪤 Every rule hangs from the page root, .ficha: Next keeps a route's CSS
+   loaded after a client navigation, and .body, .pos, .tr are generic names.
+   Keyframes are global: name them sil-*.
+   Tokens: only those of retransmision.css. «Lanza» in ink, «Recibe» in ink-3;
+   no red (it is not an action, the live show or a result).
+   Motion: transform/opacity only, only once the band lights up as it scrolls
+   in (data-luz, set by FocoBand), and never under reduced motion. The rest
+   state is the final frame. */
+
+@layer components {
+  .ficha .sil {
+    --sil-mask: url("/brand/strike-silhouette-mask.png");
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--s7);
+  }
+  .ficha .sil__col {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "h h" "fig rest";
+    column-gap: var(--s6);
+    row-gap: var(--s4);
+    align-items: start;
+    min-width: 0;
+  }
+  .ficha .sil__col > h3 {
+    grid-area: h;
+    margin: 0;
+  }
+  .ficha .sil__col > .body {
+    grid-area: fig;
+  }
+  .ficha .sil__col > .sil__rest {
+    grid-area: rest;
+    min-width: 0;
+  }
+  .ficha .sil__none {
+    margin: 0;
+    color: var(--ink-2);
+  }
+
+  /* the figure: the CC0 mask in three bands, the tint relative to the biggest zone */
+  .ficha .sil .body {
+    position: relative;
+    width: 118px;
+    aspect-ratio: 334 / 1000;
+    margin: 0 128px var(--s2) 0;
+  }
+  .ficha .sil .body__z {
+    position: absolute;
+    inset: 0;
+    -webkit-mask: var(--sil-mask) 0 0 / 100% 100% no-repeat;
+    mask: var(--sil-mask) 0 0 / 100% 100% no-repeat;
+    /* Windows high contrast would wipe the backgrounds and with them the figure */
+    forced-color-adjust: none;
+  }
+  .ficha .sil .body__z--base {
+    background: var(--ink-3);
+    opacity: 0.24;
+  }
+  .ficha .sil .body__z--h {
+    clip-path: inset(0 0 87.5% 0);
+  }
+  .ficha .sil .body__z--b {
+    clip-path: inset(12.5% 0 40% 0);
+  }
+  .ficha .sil .body__z--l {
+    clip-path: inset(60% 0 0 0);
+  }
+  .ficha .sil__col--o .body__z:not(.body__z--base) {
+    background: var(--ink);
+  }
+  .ficha .sil__col--d .body__z:not(.body__z--base) {
+    background: var(--ink-3);
+  }
+  .ficha .sil .body__lead {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: calc(100% - var(--x) + 24px);
+    border-top: 1px dashed var(--ink-3);
+  }
+  .ficha .sil .body__lead::before {
+    content: "";
+    position: absolute;
+    left: -3px;
+    top: -4px;
+    width: 7px;
+    height: 7px;
+    background: var(--ink);
+    transform: rotate(45deg);
+  }
+  .ficha .sil .body__lab {
+    position: absolute;
+    left: calc(100% + 30px);
+    top: var(--y);
+    transform: translateY(-50%);
+    white-space: nowrap;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .ficha .sil .body__lab small {
+    font-size: 0.8rem;
+    color: var(--ink-2);
+  }
+
+  /* total and the three positions */
+  .ficha .sil__tot .num {
+    display: block;
+  }
+  .ficha .sil__tot p {
+    margin: 6px 0 var(--s4);
+    color: var(--ink-2);
+    font-size: 0.92rem;
+  }
+  .ficha .sil .pos {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--rule);
+  }
+  .ficha .sil .pos > li {
+    display: grid;
+    grid-template-columns: 86px minmax(0, 1fr) 52px;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .ficha .sil .pos b {
+    font: 700 var(--t-xs) / 1 var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .ficha .sil .pos .tr {
+    position: relative;
+    height: 8px;
+    background: var(--plate-2);
+  }
+  .ficha .sil .pos .tr i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--w);
+    background: var(--ink-3);
+    transform-origin: left;
+    forced-color-adjust: none;
+  }
+  .ficha .sil__col--o .pos .tr i {
+    background: var(--ink);
+  }
+  .ficha .sil .pos .num {
+    text-align: right;
+    font-size: 1rem;
+  }
+  .ficha .sil .pos small {
+    grid-column: 2 / -1;
+    margin-top: -4px;
+    font-size: 0.78rem;
+    color: var(--ink-3);
+  }
+
+  /* the spotlight: off only while the band waits below the fold (FocoBand) */
+  .ficha .jaula[data-luz="apagada"] .jaula__luz {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  .ficha .jaula[data-luz="apagada"] .jaula__cono {
+    opacity: 0;
+    transform: scaleY(0.2);
+  }
+
+  /* the entrance, once, when the light comes on. sil-show has no «to»: each
+     zone ends at its own inline opacity (the mock-up's `show` ended them all at 1). */
+  @media (prefers-reduced-motion: no-preference) {
+    .ficha .jaula[data-luz="encendida"] .sil .body__z:not(.body__z--base) {
+      animation: sil-show 800ms var(--ease-out) both;
+    }
+    .ficha .jaula[data-luz="encendida"] .sil .pos .tr i {
+      animation: sil-grow 900ms var(--ease-out) 300ms both;
+    }
+  }
+  @keyframes sil-show {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes sil-grow {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  /* widths: the two columns stack at ≤ 1100, each column stacks at ≤ 900 */
+  @media (max-width: 1100px) {
+    .ficha .sil {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 900px) {
+    .ficha .sil__col {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "h" "fig" "rest";
+    }
+  }
+}
