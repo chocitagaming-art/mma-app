@@ -206,7 +206,7 @@ describe("EventWeighInsSection (13.12): the frame", () => {
     expect(html).not.toContain('class="vm group"');
     expect(html).toContain("data-poster-play");
     expect(html).toContain('<h3 class="bcast__t">Moicano vs Nolan Weigh-Ins</h3>');
-    expect(html).toContain('aria-label="Reproducir: Moicano vs Nolan Weigh-Ins"');
+    expect(html).toContain('aria-label="Pesaje oficial: Moicano vs Nolan Weigh-Ins"');
     expect(html).toContain("Moicano vs Nolan Weigh-Ins");
     expect(html).toContain("Vídeo alojado en YouTube");
     // no table without weigh-ins, and no claim that the feed is the UFC's
@@ -216,7 +216,7 @@ describe("EventWeighInsSection (13.12): the frame", () => {
 
   it("without the video title, the fallback name goes only to the accessible name", () => {
     const html = paint({ weighIns: [], bouts: BOUTS, videoId: "AD5HnrXf5MY", eventName: "UFC Doha" });
-    expect(html).toContain('aria-label="Reproducir: Pesaje · UFC Doha"');
+    expect(html).toContain('aria-label="Pesaje oficial: Pesaje · UFC Doha"');
     expect(html.replace(/aria-label="[^"]*"/g, "")).not.toContain("Pesaje · UFC Doha");
   });
 

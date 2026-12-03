@@ -29,6 +29,21 @@ import { isYouTubePlaceholder } from "@/lib/youtube-thumbnail";
 //    old rounded box with the round red ▶ that the face-off, the weigh-in,
 //    the press conference and a fight's video still had.
 //  - monitor: the small players of /tendencias (below).
+
+// The ▶'s accessible name (WCAG 2.5.3 «Label in Name», Codex's review after
+// the 3-dic deploy): it STARTS with the words painted on it (the default
+// look's label, the monitor's «Ver») and then says which video. It used to be
+// «Reproducir: <title>», a word the poster never shows. A title that already
+// starts with the label («Rueda de prensa · UFC 333») is not repeated; a
+// whole word only («Ver» is not the start of «Verónica»).
+function facadePlayName(visible: string, title: string): string {
+  const head = title.slice(0, visible.length).toLocaleLowerCase("es");
+  const next = title.charAt(visible.length);
+  return head === visible.toLocaleLowerCase("es") && !/[0-9A-Za-zÀ-ÿ]/.test(next)
+    ? title
+    : `${visible}: ${title}`;
+}
+
 export function YouTubeFacade({
   videoId,
   title,
@@ -117,7 +132,9 @@ export function YouTubeFacade({
       <button
         ref={buttonRef}
         onClick={() => setPlaying(true)}
-        aria-label={`Reproducir: ${title}`}
+        aria-label={facadePlayName(monitor ? "Ver" : label, title)}
+        // The tests' handle (the e2e used to find the ▶ by «Reproducir: …»).
+        data-facade-play=""
         // Lightbox: the focus ring is drawn by an ::after ON TOP of the
         // thumbnail. On the home and on /tendencias the button is as wide as its
         // card, whose overflow-hidden cut the global outline (2 px outside) down

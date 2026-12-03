@@ -399,7 +399,7 @@ describe("/en-vivo · the page around the states", () => {
     const inside = html.slice(start, end);
     expect(inside).toContain('class="wib');
     expect(inside).toContain("Pesaje oficial");
-    expect(inside).toMatch(/aria-label="Reproducir: /);
+    expect(inside).toMatch(/<button[^>]*aria-label="Pesaje oficial: [^"]+"[^>]*data-facade-play=""/);
     // The facade only: no iframe until played, and no playback-turn slot.
     expect(inside).not.toContain("<iframe");
     expect(inside).not.toContain("data-turn");

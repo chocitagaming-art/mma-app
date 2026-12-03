@@ -160,7 +160,7 @@ test("el modal de vídeo se abre, bloquea el scroll y se cierra con Escape", asy
   // The channel directory (/videos until s22, tanda 4; now a 308 to this tab).
   await page.goto("/tendencias?tipo=canales");
 
-  const reproducir = page.locator('button[aria-label^="Reproducir: "]').first();
+  const reproducir = page.locator('button[data-facade-play]').first();
   // Los vídeos vienen de la API de YouTube: si ese día no devuelve nada, no hay
   // nada que abrir y se dice, en vez de fallar por algo ajeno.
   //

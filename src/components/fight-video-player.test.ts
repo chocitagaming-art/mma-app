@@ -42,7 +42,7 @@ describe("FightVideoPlayer: the live player's frame", () => {
     expect(play.some((c) => c.startsWith("rounded"))).toBe(false);
     expect(html).toContain(">Careo oficial</span>");
     expect(html).toContain("Toca para ver");
-    expect(html).toContain('aria-label="Reproducir: Careo"');
+    expect(html).toContain('aria-label="Careo oficial: Careo"');
     expect(html).not.toContain("<iframe");
   });
 

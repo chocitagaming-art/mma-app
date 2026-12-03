@@ -80,7 +80,7 @@ test(`${EVENTO}: la rueda de prensa, con el título real del vídeo y justo desp
 
   // El título que pone el vídeo, a la vista y como nombre del ▶.
   await expect(rueda.getByText(TITULO, { exact: true })).toBeVisible();
-  const play = rueda.getByRole("button", { name: `Reproducir: ${TITULO}`, exact: true });
+  const play = rueda.getByRole("button", { name: `Rueda de prensa: ${TITULO}`, exact: true });
   await expect(play).toBeVisible();
   // Y es ESE vídeo, no otro con el mismo nombre: la miniatura lleva el id.
   await expect(play.locator("img")).toHaveAttribute("src", new RegExp(`/vi/${VIDEO}/`));
@@ -128,7 +128,7 @@ test(`${EVENTO}: la rueda de prensa va en la misma caja que el careo, de 360 a 1
           ?.closest("section");
       const careo = sec("Careo oficial");
       const rueda = sec("Rueda de prensa");
-      const video = (s?: Element | null) => s?.querySelector('button[aria-label^="Reproducir"], iframe');
+      const video = (s?: Element | null) => s?.querySelector('button[data-facade-play], iframe');
       return {
         careo: caja(video(careo), "el vídeo del careo"),
         bloques: {
@@ -155,7 +155,7 @@ test(`${EVENTO}: la rueda de prensa va en la misma caja que el careo, de 360 a 1
 test(`${EVENTO}: el ▶ de la rueda de prensa monta ESE vídeo en su sitio, como el del careo`, async ({ page }) => {
   await abrir(page);
   const rueda = seccion(page, "Rueda de prensa").seccion;
-  await rueda.getByRole("button", { name: `Reproducir: ${TITULO}`, exact: true }).click();
+  await rueda.getByRole("button", { name: `Rueda de prensa: ${TITULO}`, exact: true }).click();
   const iframe = rueda.locator("iframe");
   await expect(iframe).toHaveAttribute("src", `https://www.youtube-nocookie.com/embed/${VIDEO}?autoplay=1`);
   await expect(iframe).toHaveAttribute("title", TITULO);

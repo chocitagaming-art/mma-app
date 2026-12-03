@@ -49,7 +49,7 @@ describe("la sección «Rueda de prensa»", () => {
     );
     expect(html.indexOf("bcast__t")).toBeGreaterThan(html.indexOf("<button"));
     expect(html).toContain(
-      'aria-label="Reproducir: UFC 333: CONFERENCIA DE PRENSA COMPLETA EN ESPAÑOL"',
+      'aria-label="Rueda de prensa: UFC 333: CONFERENCIA DE PRENSA COMPLETA EN ESPAÑOL"',
     );
   });
 
@@ -57,7 +57,7 @@ describe("la sección «Rueda de prensa»", () => {
     // Igual que el careo sin título: el lector de pantalla necesita un nombre,
     // pero en pantalla no se escribe una frase que el vídeo no ha dicho.
     const html = pintar({ ...UFC_333, videoTitle: null });
-    expect(html).toContain('aria-label="Reproducir: Rueda de prensa · UFC 333: Volkanovski vs. Evloev"');
+    expect(html).toContain('aria-label="Rueda de prensa · UFC 333: Volkanovski vs. Evloev"');
     // Ni el título de reserva ni ningún otro a la vista: el rótulo de
     // retransmisión se queda sin titular (solo la etiqueta y la fuente).
     expect(html.replace(/aria-label="[^"]*"/g, "")).not.toContain("Volkanovski");

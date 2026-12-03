@@ -99,7 +99,7 @@ const seccion = (page: Page) => page.locator("section[data-home-feed]");
 const noticias = (page: Page) => seccion(page).locator(".news");
 // /tendencias?tipo=videos: every piece is a video (the river of cards).
 const videos = (page: Page) => page.locator('main [data-feed-item="video"]');
-const facadeDe = (pieza: Locator) => pieza.locator('button[aria-label^="Reproducir: "]');
+const facadeDe = (pieza: Locator) => pieza.locator('button[data-facade-play]');
 const dialogo = (page: Page) => page.getByRole("dialog");
 const reproductorDelModal = (page: Page) => dialogo(page).locator("[data-turn]");
 const hamburguesa = (page: Page) => page.locator('button[aria-controls="mobile-nav"]');
@@ -185,7 +185,7 @@ for (const motor of ["chromium", "webkit"] as const) {
 
       // No video in «Noticias», and no play button.
       await expect(seccion(pagina).locator('[data-feed-item="video"]')).toHaveCount(0);
-      await expect(noticias(pagina).locator('button[aria-label^="Reproducir: "]')).toHaveCount(0);
+      await expect(noticias(pagina).locator('button[data-facade-play]')).toHaveCount(0);
       // Every piece is a news story that opens outside.
       const piezas = noticias(pagina).locator("[data-feed-item]");
       await expect(piezas).toHaveCount(6);
