@@ -293,3 +293,54 @@ test("de 601 a 1180 px ningún nombre parte una palabra, la placa no pisa «Comp
     await expectNoHorizontalOverflow(page, `portada a ${ancho}, libra por libra`);
   }
 });
+
+// [s22] 3-dic (owner: «en móvil … bien puesto todo»): «Comparar» is a 44 x 44 px
+// target with 8 px clear of what comes before it (the record or the fight
+// count), without moving its row. The CSS (padding + negative margin) is pinned
+// in src/app/portada-movil-css.test.ts; here, what the phone paints.
+test("a 320 y 390 px «Comparar» se toca en 44 × 44 px y deja 8 px al récord", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "movil-light", "geometría: basta un proyecto");
+  for (const ancho of [320, 390]) {
+    await page.setViewportSize({ width: ancho, height: 844 });
+    const { panelM } = await abrirLibraPorLibra(page);
+    const medidas = await panelM.locator(".p4r__cmp").evaluateAll((links) =>
+      links.map((a) => {
+        const r = a.getBoundingClientRect();
+        const prev = a.previousElementSibling?.getBoundingClientRect() ?? null;
+        // Same line as the element before it: the gap must stay clear.
+        const juntos = prev !== null && prev.bottom > r.top && prev.top < r.bottom;
+        return { ancho: r.width, alto: r.height, hueco: juntos ? r.left - prev!.right : null };
+      }),
+    );
+    expect(medidas.length, `${ancho}: hay filas`).toBeGreaterThan(0);
+    for (const m of medidas) {
+      expect(m.ancho, `${ancho}: ancho de «Comparar»`).toBeGreaterThanOrEqual(44);
+      expect(m.alto, `${ancho}: alto de «Comparar»`).toBeGreaterThanOrEqual(44);
+      if (m.hueco !== null) expect(m.hueco, `${ancho}: hueco con el récord`).toBeGreaterThanOrEqual(7.5);
+    }
+  }
+});
+
+// [h-11] 3-dic: in the next card's co-main the «vs» hung at the end of the red
+// side's line («… 17-2-0 VS» / «YAROSLAV AMOSOV»). On a phone it opens the blue
+// side's line. Only when the card has a co-main (the base is production's).
+test("a 390 px el «VS» del co-estelar abre la línea del azul", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "movil-light", "geometría: basta un proyecto");
+  await page.goto("/");
+  const co = page.locator(".co__m").first();
+  test.skip((await co.count()) === 0, "la próxima velada no tiene co-estelar");
+  const g = await co.evaluate((m) => {
+    const vs = m.querySelector<HTMLElement>(".vsx")!;
+    // The text box of «vs» itself, not the forced break before it.
+    const range = document.createRange();
+    range.selectNodeContents(vs.lastChild ?? vs);
+    const v = [...range.getClientRects()].pop()!;
+    const caja = m.getBoundingClientRect();
+    const azul = vs.nextElementSibling ?? vs.nextSibling?.parentElement ?? vs;
+    const a = (azul as HTMLElement).getBoundingClientRect();
+    return { vsIzq: v.left - caja.left, vsTop: v.top, rojoTop: caja.top, azulTop: a.top, alto: v.height };
+  });
+  expect(g.vsIzq, "el «VS» empieza la línea").toBeLessThan(2);
+  expect(g.vsTop - g.rojoTop, "el «VS» no se queda en la línea del rojo").toBeGreaterThan(g.alto / 2);
+  expect(Math.abs(g.azulTop - g.vsTop), "el azul va en la misma línea que su «VS»").toBeLessThan(g.alto);
+});

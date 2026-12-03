@@ -13,6 +13,7 @@ import { useNow } from "@/components/use-now";
 import { etiquetaFranja } from "@/lib/franja-velada";
 import { trackVisit } from "@/lib/nav-history";
 import { cuentaAtras } from "@/lib/cuenta-atras";
+import { headerHasStrip, isLivePage } from "@/lib/header-strip";
 import { pilotOnAir } from "@/lib/pilot-on-air";
 
 // Header 1 «Señal en directo» (remodelación s22, chosen by the owner 27-nov;
@@ -26,8 +27,8 @@ import { pilotOnAir } from "@/lib/pilot-on-air";
 //     27-nov): Luchadores (with the Salón de la Fama under it, decided 28-nov) ·
 //     Clasificación · Eventos / Tendencias · En directo · Enfrentamiento. «Vídeos»
 //     is a tab of Tendencias now (owner decision 5, 27-nov).
-//   · On pages that carry the results ticker (TICKER_ROUTES) there is no strip:
-//     two strips, never three.
+//   · On pages that carry the results ticker there is no strip, two strips,
+//     never three (lib/header-strip.ts: the fighter page and /en-vivo).
 //   · The mobile menu (#mobile-nav, below 981 px) keeps focus inside, makes the
 //     page behind it inert, closes with Escape and on every navigation.
 //
@@ -52,11 +53,9 @@ const fightersFlyoutLinks = [
   { href: "/salon-de-la-fama", label: "Salón de la Fama", note: "Los miembros, con foto y bandera" },
 ];
 
-// Pages that already carry the results ticker under the header (owner decision 2,
-// 27-nov: home, fighter page and live page). Each one joins this list in the batch
-// that gives it the ticker; until then the strip shows everywhere.
-// The fighter page joined in batch 4 (s22).
-const TICKER_ROUTES: RegExp[] = [/^\/fighters\/\d+\/?$/];
+// Pages that already carry the results ticker under the header go without the
+// strip (owner decision 2, 27-nov): the list lives in lib/header-strip.ts, with
+// the fighter page (batch 4, s22) and /en-vivo (3-dic, [h-11]).
 
 const POLL_EN_VELADA_MS = 2 * 60_000;
 
@@ -244,7 +243,11 @@ export function SiteHeader({
     setOpen(false);
   }
 
-  const fused = TICKER_ROUTES.some((route) => route.test(pathname));
+  const fused = !headerHasStrip(pathname);
+  // On /en-vivo the state line («Próxima», «Ir al directo») repeats what the
+  // page and its ticker already say, or leads to the page itself: the mobile
+  // menu leaves it out as well, like the strip.
+  const onLivePage = isLivePage(pathname);
   const live = payload?.phase === "live";
   const onAir = pilotOnAir(payload?.phase);
   const soon = payload?.phase === "pre";
@@ -535,7 +538,7 @@ export function SiteHeader({
             </li>
           ))}
         </ul>
-        {live || soon || hasCard ? <div className="m1__foot">{stateLine(true)}</div> : null}
+        {!onLivePage && (live || soon || hasCard) ? <div className="m1__foot">{stateLine(true)}</div> : null}
       </nav>
     </header>
   );
