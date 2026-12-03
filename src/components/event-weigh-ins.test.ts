@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -294,5 +297,41 @@ describe("divisionLimitLbs", () => {
     expect(divisionLimitLbs("Catchweight")).toBeNull();
     expect(divisionLimitLbs("Open Weight")).toBeNull();
     expect(divisionLimitLbs(null)).toBeNull();
+  });
+});
+
+// s22 (3-dic, the capture at 390 of /en-vivo): «TAHIR ABDULLAYEV» broke into
+// bits of 2-3 letters on the blue side. The phone block meant both sides as a
+// column (name, then weight and plate under it), but the blue side's
+// row-reverse is more specific than the phone's .wi__f, so it kept name and
+// weight side by side and the plate took the name's room.
+describe("pesaje.css on the phone (s22): the name never breaks mid-word", () => {
+  const css = readFileSync(fileURLToPath(new URL("./pesaje.css", import.meta.url)), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const phone = css.slice(css.indexOf("@media (max-width: 640px)"), css.indexOf("@media (prefers-reduced-motion"));
+  /** The declarations of the rule whose selector is exactly `sel` inside `block`. */
+  const decls = (block: string, sel: string) => {
+    const out = new Map<string, string>();
+    for (const [, s, body] of block.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (s.replace(/^[\s\S]*@media[^{]*$/, "").trim() !== sel) continue;
+      for (const d of body.split(";")) {
+        const i = d.indexOf(":");
+        if (i > 0) out.set(d.slice(0, i).trim(), d.slice(i + 1).trim());
+      }
+    }
+    return out;
+  };
+
+  it("the blue side is a column too, as specific as the row-reverse it overrides", () => {
+    expect(decls(css.slice(0, css.indexOf("@media")), ".wib .wi .wi__c:last-child .wi__f").get("flex-direction")).toBe("row-reverse");
+    const blue = decls(phone, ".wib .wi .wi__c:last-child .wi__f");
+    expect(blue.get("flex-direction")).toBe("column");
+    expect(blue.get("align-items")).toBe("flex-end");
+    expect(decls(phone, ".wib .wi .wi__f").get("flex-direction")).toBe("column");
+  });
+
+  it("the name wraps between words, not anywhere", () => {
+    const name = decls(phone, ".wib .wi .wi__n");
+    expect(name.get("white-space")).toBe("normal");
+    expect(name.get("overflow-wrap")).toBe("break-word");
   });
 });

@@ -4,7 +4,7 @@ import { createElement, isValidElement, type ReactElement, type ReactNode } from
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { LiveDuel, LivePrediction, openerNoOddsNote, type DuelPhase } from "@/components/live/live-duel";
+import { LiveDuel, LivePrediction, openerNoOddsNote, waitLineOf, type DuelPhase } from "@/components/live/live-duel";
 import { cardPick } from "@/lib/event-card";
 import { displayLastName } from "@/lib/fight-headline";
 import { boutOutcome } from "@/lib/fight-result";
@@ -243,7 +243,8 @@ describe("LiveDuel: the duel per phase", () => {
     // the opener is a preliminary (cardSegment «prelims»): the mock-up's words
     expect(html).toContain("Faltan para las preliminares · ");
     expect(html).toContain('aria-label="Faltan 2 horas y 5 minutos para las preliminares"');
-    expect(html).toMatch(/data-u="h"[^>]*>2</);
+    // s22: two digits for the hours too («02 : 05»), as the minutes
+    expect(html).toMatch(/data-u="h"[^>]*>02</);
     expect(html).toMatch(/data-u="m"[^>]*>05</);
     expect(html).not.toContain('class="lb"');
     expect(html).not.toContain("num-xl");
@@ -880,20 +881,41 @@ describe("h-7: the bodies in the middle, the corners at the sides, the glove bet
 });
 
 describe("LivePrediction: the .pr cell (odds bar + verdict, amendment 5)", () => {
-  it("combate → «Favorito de las casas», the bar, and «Se sabrá al final»", () => {
+  // s22 (the owner, 3-dic): on the phone the ~110 px «Se sabrá al final» /
+  // «Esperando al ganador» box went; one short line under the bar says it.
+  it("combate → «Favorito de las casas», the bar, and ONE short line under it (no verdict box)", () => {
     const html = pred("combate", row(bout()));
     expect(html).toMatch(/^<div class="pr">/);
     expect(html).toContain("Favorito de las casas");
     expect(html).toContain("Rojas 71 %");
     expect(html).toContain('class="pred__bar"');
-    expect(html).toContain("verdict verdict--wait");
-    expect(html).toContain("Se sabrá al final");
+    expect(html).not.toContain("verdict");
+    expect(html).not.toContain("Se sabrá al final");
+    expect(count(html, /<p class="pr__wait">/)).toBe(1);
+    expect(html).toContain('<p class="pr__wait">Al final se sabrá si gana el favorito.</p>');
+    // the line comes after the bar's names
+    expect(html.indexOf("pr__wait")).toBeGreaterThan(html.indexOf("pred__n"));
   });
 
-  it("sellando → «Esperando al ganador»", () => {
+  it("sellando → one line «Esperando al ganador…», no verdict box", () => {
     const html = pred("sellando", row(bout(), { state: "sealing" }));
-    expect(html).toContain("verdict verdict--wait");
-    expect(html).toContain("Esperando al ganador");
+    expect(html).not.toContain("verdict");
+    expect(html).toContain('<p class="pr__wait">Esperando al ganador para saber si ganó el favorito.</p>');
+  });
+
+  it("the wait line is short (one line on a 390 px phone) and only in combate / sellando", () => {
+    for (const fase of ["combate", "sellando"] as DuelPhase[]) {
+      const line = waitLineOf(fase, row(bout()));
+      expect(line, fase).not.toBeNull();
+      expect(line!.length, fase).toBeLessThanOrEqual(56);
+    }
+    for (const fase of ["previa", "entre", "resultado", "terminado"] as DuelPhase[]) {
+      expect(pred(fase, row(FAV_WINS, { state: "finished" })), fase).not.toContain("pr__wait");
+    }
+  });
+
+  it("the CSS styles the wait line in every width", () => {
+    expect(rule(BASE(), ".dir .pr__wait")).toMatch(/font-size/);
   });
 
   it("resultado, the favourite won → ok", () => {
@@ -915,7 +937,7 @@ describe("LivePrediction: the .pr cell (odds bar + verdict, amendment 5)", () =>
       const html = pred(fase, row(even, { state: fase === "resultado" ? "finished" : "live" }));
       expect(html, fase).toContain("Sin favorito");
       expect(html, fase).not.toMatch(/(?:Rojas|Azcona) 50/);
-      expect(html, fase).not.toMatch(/verdict--ok|verdict--ko|Ganó el favorito|Sorpresa|Se sabrá al final/);
+      expect(html, fase).not.toMatch(/verdict--ok|verdict--ko|Ganó el favorito|Sorpresa|Se sabrá al final|pr__wait/);
     }
   });
 

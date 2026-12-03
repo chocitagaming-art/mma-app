@@ -837,7 +837,7 @@ test("«resultado»: el sello del ganador y los nombres salen enteros en cada an
 // next fight started. «entre» holds the figure's box now. At every width the
 // player, .st and the duel's top are exactly those of «combate» and
 // «resultado»; on the phone the whole duel, and on the desktop (where the
-// duel also stretches to the odds' column beside it, which has a verdict in
+// duel also stretches to the odds' column beside it, which has a wait line in
 // «combate» and none in «entre») its reserved boxes: the figure, the seal
 // slot and the foot.
 test("«entre»: el reproductor y el duelo no cambian respecto a «combate» y «resultado», en cada ancho", async ({

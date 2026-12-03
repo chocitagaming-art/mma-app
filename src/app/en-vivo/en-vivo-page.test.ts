@@ -148,10 +148,17 @@ function aDayLater(s: LiveSnapshot): LiveSnapshot {
   };
 }
 
-/** The second line of the .more anchor to `href`, or null without it. */
-function moreLine(html: string, href: "#pesaje" | "#careo"): string | null {
-  const m = new RegExp(`<a class="more__a" href="${href}">[\\s\\S]*?<b>[^<]*</b><span>([^<]*)</span>`).exec(html);
-  return m ? m[1] : null;
+/** The opening tag of the weigh-in's <details> and its summary text, or null without it. */
+function weighInFold(html: string): { open: boolean; summary: string } | null {
+  const m = /<details class="dir-wi__d"([^>]*)><summary class="dir-wi__s"><span>([^<]*)<\/span>/.exec(html);
+  return m ? { open: /\sopen=""/.test(m[1]), summary: m[2] } : null;
+}
+
+/** The card's Rótulo: its title and its meta line, as text. */
+function cardRotulo(html: string): string {
+  const start = html.indexOf('id="card-t"');
+  const from = html.lastIndexOf("<div", start) >= 0 ? html.lastIndexOf("<", start) : start;
+  return texto(html.slice(from, html.indexOf('<div class="cl"', start)));
 }
 
 function count(html: string, re: RegExp): number {
@@ -358,33 +365,78 @@ describe("/en-vivo · the page around the states", () => {
     expect(first(await render("terminado"))).toBe("Cartelera estelar");
   });
 
-  it("the weigh-in stays its own block, reachable from a .more anchor", async () => {
+  // s22 (the owner, 3-dic, the phone): no .more anchors («… más abajo»); the
+  // weigh-in folds into a <details>, closed from the fight on, open in the previa.
+  it("no .more anchors any more, to the weigh-in or the face-off", async () => {
     const html = await render("combate");
-    expect(html).toMatch(/<a class="more__a" href="#pesaje"/);
-    expect(html).toContain('id="pesaje"');
-    expect(texto(html)).toContain("Pesaje oficial");
-    // The 1100 has no face-off video: no anchor to nowhere.
-    expect(html).not.toContain('href="#careo"');
-  });
-
-  it("the .more anchors only promise what is there: video and weights, only the weights, only the video", async () => {
-    // The 1100: 24 weigh-in rows and the weigh-in video.
-    expect(moreLine(await render("combate"), "#pesaje")).toBe("Prochazka vs. Stirling · el vídeo y los pesos, más abajo");
-    // A Friday: the rows are in, the video (written by hand, migration 029) is not.
-    fixture.tweak = (s) => (s.event ? { ...s, event: { ...s.event, weighinVideoId: null, weighinVideoTitle: null } } : s);
-    const rowsOnly = moreLine(await render("combate"), "#pesaje");
-    expect(rowsOnly).toBe("Prochazka vs. Stirling · los pesos, más abajo");
-    expect(rowsOnly).not.toContain("vídeo");
-    // The video and no rows.
-    fixture.tweak = (s) => ({ ...s, weighIns: [] });
-    expect(moreLine(await render("combate"), "#pesaje")).toBe("Prochazka vs. Stirling · el vídeo, más abajo");
-  });
-
-  it("the face-off anchor names the event, as the mock-up does, never the main event's pair", async () => {
-    // The face-off video may not be the main event's (the 17 s short of UFC 331).
+    expect(html).not.toContain('class="more');
+    expect(html).not.toContain('href="#pesaje"');
     fixture.tweak = (s) =>
       s.event ? { ...s, event: { ...s.event, faceoffVideoId: "dQw4w9WgXcQ", faceoffVideoTitle: "Careos" } } : s;
-    expect(moreLine(await render("combate"), "#careo")).toBe("UFC Fight Night: Prochazka vs. Stirling · el vídeo, más abajo");
+    const withFaceoff = await render("combate");
+    expect(withFaceoff).not.toContain('href="#careo"');
+    // the face-off band itself is still there
+    expect(withFaceoff).toContain('id="careo"');
+    expect(texto(withFaceoff)).not.toContain("más abajo");
+  });
+
+  it("the weigh-in folds: closed in combate, sellando, resultado, entre and terminado; open in the previa", async () => {
+    for (const state of ["combate", "sellando", "resultado", "entre", "terminado"] as const) {
+      const fold = weighInFold(await render(state));
+      expect(fold, state).not.toBeNull();
+      expect(fold?.open, state).toBe(false);
+    }
+    expect(weighInFold(await render("previa"))?.open).toBe(true);
+  });
+
+  it("the fold holds the whole section (rows and its player) and says what is inside, from the data", async () => {
+    const html = await render("combate");
+    expect(html).toContain('id="pesaje"');
+    const start = html.indexOf('<details class="dir-wi__d"');
+    const end = html.indexOf("</details>", start);
+    const inside = html.slice(start, end);
+    expect(inside).toContain('class="wib');
+    expect(inside).toContain("Pesaje oficial");
+    expect(inside).toMatch(/aria-label="Reproducir: /);
+    // The facade only: no iframe until played, and no playback-turn slot.
+    expect(inside).not.toContain("<iframe");
+    expect(inside).not.toContain("data-turn");
+    // The 1100: 24 weigh-in rows.
+    expect(weighInFold(html)?.summary).toBe("Ver el pesaje · 24 luchadores");
+    // The video and no rows.
+    fixture.tweak = (s) => ({ ...s, weighIns: [] });
+    expect(weighInFold(await render("combate"))?.summary).toBe("Ver el pesaje · vídeo");
+  });
+
+  it("the fold's summary is a real <summary> with the chevron hidden from readers", async () => {
+    const html = await render("combate");
+    expect(html).toMatch(/<summary class="dir-wi__s"><span>[^<]+<\/span><svg[^>]*aria-hidden="true"/);
+  });
+
+  // s22: «Cartelera» while nothing is decided; one subtitle, only when a fight is on or up next.
+  it("the card's Rótulo: «Cartelera · N combates» with nothing decided, «Resultados · N de M» after", async () => {
+    const previa = cardRotulo(await render("previa"));
+    expect(previa).toMatch(/^Cartelera /);
+    expect(previa).toContain("12 combates");
+    expect(previa).not.toMatch(/Resultados|de 12/);
+    const combate = cardRotulo(await render("combate"));
+    expect(combate).toMatch(/^Resultados /);
+    expect(combate).toMatch(/\d+ de 12/);
+  });
+
+  it("ONE subtitle: «el combate que toca, arriba» while one is on or up next, nothing else", async () => {
+    const combate = cardRotulo(await render("combate"));
+    expect(combate).toContain("el combate que toca, arriba");
+    expect(combate).not.toMatch(/las preliminares van primero|orden del cartel oficial/);
+    const terminado = cardRotulo(await render("terminado"));
+    expect(terminado).not.toMatch(/el combate que toca|las preliminares van primero|orden del cartel oficial/);
+  });
+
+  it("the fight on is the first row of its block on the page (combate: Topuria vs. Luna)", async () => {
+    const html = await render("combate");
+    const firstRow = html.slice(html.indexOf('data-testid="bout-row"'), html.indexOf("</li>", html.indexOf('data-testid="bout-row"')));
+    expect(texto(firstRow)).toMatch(/Topuria/);
+    expect(texto(firstRow)).toMatch(/Luna/);
   });
 
   it("vocabulary: «En directo», never «En vivo», and nothing of the model's picks", async () => {
@@ -461,5 +513,16 @@ describe("/en-vivo · directo-pagina.css (the player's cell and the anchors)", (
       expect(decls(target).get("scroll-margin-top"), target).toBe("calc(var(--site-header-height,65px) + var(--s4))");
     }
     expect(decls(".dir .dir-wi .wib").size).toBe(0);
+  });
+
+  it("s22: the weigh-in fold's summary is a 44 px+ target with its own marker, and nothing of .more is left", () => {
+    const s = decls(".dir .dir-wi__s");
+    expect(parseInt(s.get("min-height") ?? "0", 10)).toBeGreaterThanOrEqual(44);
+    expect(s.get("list-style")).toBe("none");
+    expect(s.get("cursor")).toBe("pointer");
+    expect(decls(".dir .dir-wi__s::-webkit-details-marker").get("display")).toBe("none");
+    expect(decls(".dir .dir-wi__s:focus-visible").get("outline")).toMatch(/2px solid/);
+    expect(decls(".dir .dir-wi__d[open] .dir-wi__chev").get("transform")).toBe("rotate(180deg)");
+    expect(css).not.toMatch(/\.more\b/);
   });
 });

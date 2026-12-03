@@ -255,12 +255,18 @@
       gap: 3px;
       align-items: flex-start;
     }
+    /* s22: the blue side too. Its row-reverse above (.wi__c:last-child .wi__f)
+       is more specific than .wi__f here, so without this the right side kept
+       name and weight on one line, and a «No dio el peso» plate left the name
+       ~40 px: «TAHIR ABDULLAYEV» broke into bits of 2-3 letters at 390. */
     .wib .wi .wi__c:last-child .wi__f {
+      flex-direction: column;
       align-items: flex-end;
     }
     .wib .wi .wi__n {
       white-space: normal;
-      overflow-wrap: anywhere;
+      /* between words first; inside one only if it cannot fit a line at all */
+      overflow-wrap: break-word;
       font-size: 0.95rem;
     }
     .wib .wi .wi__w small {

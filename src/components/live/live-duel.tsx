@@ -331,7 +331,7 @@ function Countdown({ startsAt, now, target }: { startsAt: Date; now: Date; targe
           >
             <div className="clock__u">
               <span className="num" data-u="h">
-                {h}
+                {String(h).padStart(2, "0")}
               </span>
               <small>horas</small>
             </div>
@@ -472,14 +472,23 @@ function VerdictIcon({ kind }: { kind: Verdict["kind"] }) {
   );
 }
 
-const WAIT_TEXT = "En cuanto se selle el resultado, aquí pondrá si ganó el favorito.";
+/**
+ * s22 (the owner, 3-dic, the phone): while the fight is on or sealing there is
+ * nothing to judge yet, so instead of a ~110 px verdict box the bar gets ONE
+ * short line under it. Null when there is no favourite (even line, no odds).
+ */
+export function waitLineOf(fase: DuelPhase, row: LiveRow): string | null {
+  if (row.pick.kind !== "fav") return null;
+  if (fase === "combate") return "Al final se sabrá si gana el favorito.";
+  if (fase === "sellando") return "Esperando al ganador para saber si ganó el favorito.";
+  return null;
+}
 
 function verdictOf(fase: DuelPhase, row: LiveRow): Verdict | null {
   const pick = row.pick;
   if (pick.kind !== "fav") return null; // even line or no odds: there is no favourite to judge
   const fav = displayLastName(pick.name);
-  if (fase === "combate") return { kind: "wait", title: "Se sabrá al final", text: WAIT_TEXT };
-  if (fase === "sellando") return { kind: "wait", title: "Esperando al ganador", text: WAIT_TEXT };
+  // combate / sellando: no box, waitLineOf's single line (s22).
   if (!decided(fase)) return null;
   if (row.outcome === "draw" || row.outcome === "nc") {
     return {
@@ -543,6 +552,7 @@ export function LivePrediction({
   const blue = displayLastName(row.bout.blue.name);
   const about = aside ?? (fase === "entre" ? `combate ${row.position}` : fase === "terminado" ? "estelar" : null);
   const verdict = verdictOf(fase, row);
+  const waitLine = waitLineOf(fase, row);
   const pick = row.pick;
   const noteLine = note ? <p className="pr__note">{note}</p> : null;
 
@@ -576,6 +586,7 @@ export function LivePrediction({
           <span>{blue}</span>
         </p>
       </div>
+      {waitLine ? <p className="pr__wait">{waitLine}</p> : null}
       {verdict ? (
         <div className={`verdict verdict--${verdict.kind}`}>
           <span className="verdict__i">

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Scale, Swords } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { EventLiveEmbed } from "@/components/event-live-embed";
@@ -16,7 +16,6 @@ import { LiveStatsBand, type SlotTimes } from "@/components/live/live-stats-band
 import { ResultDrop } from "@/components/live/result-drop";
 import { mainBoutOf } from "@/lib/event-card";
 import { parseEventTimestamp } from "@/lib/event-time";
-import { displayLastName } from "@/lib/fight-headline";
 import type { LiveFightStats } from "@/lib/live-stats";
 import { loadLiveExtras } from "@/lib/live-extras";
 import { LIVE_PLAYER_COLUMN } from "@/lib/live-player-column";
@@ -60,7 +59,9 @@ import "./directo-pagina.css";
 // - The broadcast embed, the face-off and the weigh-ins stay written here as
 //   they are (live-embed-callsites and video-titles-callsites read this file);
 //   the face-off and the weigh-ins keep their own players (the single player is
-//   postponed, d-6), and the .more anchors scroll to them.
+//   postponed, d-6). s22 (the owner, 3-dic, the phone): no .more anchors to
+//   them any more; from the fight on, the weigh-in folds into a closed
+//   <details> (WEIGH_IN_OPEN), and its facade mounts no iframe until played.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -84,8 +85,6 @@ const HOUR_ZONE = new Intl.DateTimeFormat("es-ES", {
   hourCycle: "h23",
   timeZoneName: "short",
 });
-
-const last = (name: string) => displayLastName(name) || name;
 
 // ── The switched-off screen ─────────────────────────────────────────────────
 
@@ -183,6 +182,20 @@ function sigOf(row: LiveRow, stats: LiveFightStats | undefined): { red: number; 
 
 const ON_STAGE = new Set<LiveView["state"]>(["combate", "sellando", "resultado"]);
 
+/**
+ * s22 (the owner, 3-dic): the weigh-in is open only in the previa (the night
+ * before, people come for it); from the fight on it folds, so on the phone the
+ * card is not followed by a screen and a half of weights. Every other state
+ * that draws it (combate, sellando, resultado, entre, terminado) starts closed.
+ */
+const WEIGH_IN_OPEN = new Set<LiveView["state"]>(["previa"]);
+
+/** «Ver el pesaje · 24 luchadores ▾»: what the fold holds, from the data. */
+function weighInSummary(fighters: number, hasVideo: boolean): string {
+  if (fighters > 0) return `Ver el pesaje · ${fighters} ${fighters === 1 ? "luchador" : "luchadores"}`;
+  return hasVideo ? "Ver el pesaje · vídeo" : "Ver el pesaje";
+}
+
 export default async function LivePage() {
   // With EN_VIVO_FIXTURE=1 and its cookie (never in production) the data are
   // canned; `fixture` says which state, and is marked on the page's root so an
@@ -276,13 +289,12 @@ export default async function LivePage() {
     ) : null;
 
   const groups = cardGroups(view.rows, slots);
-  const prelimsFirst = groups.length > 1 && groups[0].key !== "main";
   const hasWeighIns = weighIns.length > 0 || Boolean(event.weighinVideoId);
-  const mainVs = mainBout ? `${last(mainBout.red.name)} vs. ${last(mainBout.blue.name)}` : event.name;
-  // The anchors promise only what is below: on a Friday the weigh-in rows are
-  // in and its video (written by hand, migration 029) usually is not.
-  const weighInWhat =
-    event.weighinVideoId && weighIns.length > 0 ? "el vídeo y los pesos" : event.weighinVideoId ? "el vídeo" : "los pesos";
+  // s22: the fight on or up next tops its block (lib/live-view.ts liftOnNow);
+  // ONE subtitle says so, only when there is one.
+  const lifted = view.rows.some((r) => r.state === "live" || r.state === "next");
+  // Nothing decided yet (the previa): it is the card, not «Resultados».
+  const noResults = view.resolved === 0;
 
   return (
     <div className="dir" {...fixtureMark}>
@@ -340,17 +352,12 @@ export default async function LivePage() {
         <div className="wrap">
           <Rotulo
             major
-            title="Resultados"
+            title={noResults ? "Cartelera" : "Resultados"}
             id="card-t"
             meta={
               <>
-                <b>
-                  {view.resolved} de {view.total}
-                </b>{" "}
-                ·{" "}
-                {prelimsFirst
-                  ? "las preliminares van primero mientras están en el aire"
-                  : "en el orden del cartel oficial"}
+                <b>{noResults ? `${view.total} combates` : `${view.resolved} de ${view.total}`}</b>
+                {lifted ? " · el combate que toca, arriba" : null}
               </>
             }
           />
@@ -385,32 +392,6 @@ export default async function LivePage() {
               <ArrowRight className="ico" aria-hidden="true" />
             </Link>
           </div>
-          {hasWeighIns || event.faceoffVideoId ? (
-            <nav className="more" aria-label="Más vídeos de la velada">
-              {hasWeighIns ? (
-                <a className="more__a" href="#pesaje">
-                  <Scale className="ico" aria-hidden="true" />
-                  <span>
-                    <b>Pesaje oficial</b>
-                    <span>{`${mainVs} · ${weighInWhat}, más abajo`}</span>
-                  </span>
-                  <ArrowRight className="ico go" aria-hidden="true" />
-                </a>
-              ) : null}
-              {event.faceoffVideoId ? (
-                <a className="more__a" href="#careo">
-                  <Swords className="ico" aria-hidden="true" />
-                  <span>
-                    <b>Careo oficial</b>
-                    {/* The event, as the mock-up («Careos · UFC Doha»): the
-                        face-off video may not be the main event's. */}
-                    <span>{`${event.name} · el vídeo, más abajo`}</span>
-                  </span>
-                  <ArrowRight className="ico go" aria-hidden="true" />
-                </a>
-              ) : null}
-            </nav>
-          ) : null}
         </div>
       </section>
 
@@ -434,17 +415,27 @@ export default async function LivePage() {
       ) : null}
 
       {/* The official weigh-in (the owner wants it here too: this is where people
-          are on the night). It hides itself with no rows and no video. */}
+          are on the night). It hides itself with no rows and no video. s22: in
+          a <details>, open in the previa only (WEIGH_IN_OPEN). Its player is a
+          facade (YouTubeFacade, in-place): no iframe until it is played, and it
+          is not in the playback turn, so the fold never competes with the
+          broadcast. */}
       {hasWeighIns ? (
         <div className="band dir-wi" id="pesaje">
           <div className="wrap">
-            <EventWeighInsSection
-              weighIns={weighIns}
-              bouts={event.bouts}
-              videoId={event.weighinVideoId}
-              videoTitle={event.weighinVideoTitle}
-              eventName={event.name}
-            />
+            <details className="dir-wi__d" open={WEIGH_IN_OPEN.has(view.state)}>
+              <summary className="dir-wi__s">
+                <span>{weighInSummary(weighIns.length, Boolean(event.weighinVideoId))}</span>
+                <ChevronDown className="ico dir-wi__chev" aria-hidden="true" />
+              </summary>
+              <EventWeighInsSection
+                weighIns={weighIns}
+                bouts={event.bouts}
+                videoId={event.weighinVideoId}
+                videoTitle={event.weighinVideoTitle}
+                eventName={event.name}
+              />
+            </details>
           </div>
         </div>
       ) : null}

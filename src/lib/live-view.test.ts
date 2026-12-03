@@ -615,7 +615,59 @@ describe("buildLiveView · rows, counts and the 50 %", () => {
 
     const done = withResult(bouts, 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
     const after = buildLiveView(snap({ now: MAIN - 10 * MIN, bouts: done }));
-    expect(after.rows.map((r) => r.bout.fightId)).toEqual([104, 103, 102, 101]);
+    // The main card first now; inside it, 103 (up next: its slot has not
+    // started) goes first (s22, the fight that is due on top).
+    expect(after.rows.find((r) => r.bout.fightId === 103)?.state).toBe("next");
+    expect(after.rows.map((r) => r.bout.fightId)).toEqual([103, 104, 102, 101]);
+  });
+
+  it("s22: inside its block, the fight on goes first; the rest keep their order", () => {
+    // The opener (101, the LAST prelim in the list) is on: it tops the prelims.
+    const bouts = card();
+    const view = buildLiveView(
+      snap({ now: PRELIMS + 10 * MIN, bouts, live: [liveRow(byId(bouts, 101), "in", { period: 1 })] }),
+    );
+    expect(view.state).toBe("combate");
+    expect(view.rows.map((r) => r.bout.fightId)).toEqual([101, 102, 104, 103]);
+  });
+
+  it("s22: the fight up next (a deduced «live») goes first in its block too, never out of it", () => {
+    // Between the two prelims: 101 done, 102 deduced from the order (not
+    // confirmed by ESPN) → «next». It is already the first prelim; the main
+    // card stays in its own block, in its own order.
+    const view = buildLiveView(snap({ now: PRELIMS + 30 * MIN, bouts: afterOpener() }));
+    expect(view.rows.find((r) => r.bout.fightId === 102)?.state).toBe("next");
+    expect(view.rows.map((r) => r.bout.fightId)).toEqual([102, 101, 104, 103]);
+    // The main event (104, first in the main card's list) does not jump the
+    // block when it is on: it is already first, and 103 stays second.
+    let done = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
+    done = withResult(done, 103, { winnerId: 6, method: "Submission", endRound: 1, endTime: "3:30" });
+    const onMain = buildLiveView(
+      snap({ now: MAIN + 40 * MIN, bouts: done, live: [liveRow(byId(done, 104), "in", { period: 1 })] }),
+    );
+    expect(onMain.rows.map((r) => r.bout.fightId)).toEqual([104, 103, 102, 101]);
+  });
+
+  it("s22: with two slots of prelims the fight on is lifted inside ITS slot, so the page's blocks stay whole", () => {
+    // An early prelim on (105, early_prelims) under two prelims and two main
+    // card fights: it tops the early prelims, after the prelims block, and
+    // never cuts that block in two (the page draws one group per run of a slot).
+    const early: EventBout = { ...bout(105, 6, "prelims", fighter(9, "Ana Uno"), fighter(10, "Eva Dos"), null), cardSegment: "early_prelims" };
+    const early2: EventBout = { ...bout(106, 5, "prelims", fighter(11, "Ida Tres"), fighter(12, "Uma Cuatro"), null), cardSegment: "early_prelims" };
+    const bouts = [...card(), early2, early];
+    const view = buildLiveView(
+      snap({ now: PRELIMS + 5 * MIN, bouts, live: [liveRow(early, "in", { period: 1 })] }),
+    );
+    expect(view.state).toBe("combate");
+    // Before: 102, 101, 106, 105 | 104, 103. Now 105 tops the early prelims only.
+    expect(view.rows.map((r) => `${r.bout.cardSegment}:${r.bout.fightId}`)).toEqual([
+      "prelims:102",
+      "prelims:101",
+      "early_prelims:105",
+      "early_prelims:106",
+      "main:104",
+      "main:103",
+    ]);
   });
 
   it("a withdrawn prelim left «pending» does not keep the prelims first once the main card is on", () => {
@@ -630,7 +682,8 @@ describe("buildLiveView · rows, counts and the 50 %", () => {
     );
     expect(onMain.state).toBe("combate");
     expect(onMain.rows.find((r) => r.bout.fightId === 101)?.state).toBe("pending");
-    expect(onMain.rows.map((r) => r.bout.fightId)).toEqual([104, 103, 102, 101]);
+    // 103 is on: first in the main card (s22); the prelims, after it.
+    expect(onMain.rows.map((r) => r.bout.fightId)).toEqual([103, 104, 102, 101]);
 
     bouts = withResult(bouts, 103, { winnerId: 6, method: "Submission", endRound: 1, endTime: "3:30" });
     bouts = withResult(bouts, 104, { winnerId: 8, method: "KO/TKO", endRound: 2, endTime: "4:58" });
