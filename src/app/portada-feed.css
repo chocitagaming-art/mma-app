@@ -194,8 +194,10 @@
   }
   /* UFC TV (h-7, 2-dic, «Rótulo de retransmisión»): the player on top, full
      width, and the broadcast band under it (playback/broadcast-band.css): no
-     strip above it any more. Centred in its cell when the channel's card
-     next to it is taller. --primary stays the on-air red inside the TV (6.2:1
+     strip above it any more. Pinned to the top of its cell (Codex, 3-dic):
+     centred, a two-line title ate the spare height and lifted the player out
+     of line with the channel's card; at the top, the extra line only grows
+     the band downwards. --primary stays the on-air red inside the TV (6.2:1
      on black). Plain near-black below 901 px: a CSS background is fetched as
      soon as the box is laid out, and the cage photo (121 KB) would cost every
      phone that visits the home for a texture seen at 10 % (the footer stopped
@@ -205,7 +207,7 @@
     --primary: var(--tally-hot);
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    justify-content: flex-start;
     background: #050506;
   }
   .hvids .tv--live::before {

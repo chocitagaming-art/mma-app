@@ -158,6 +158,15 @@ describe("the CSS of «Vídeos» (app/portada-feed.css)", () => {
     expect(css).not.toMatch(/\.hvids \.tv--live \.tv__bug\s*\{[^}]*position:\s*absolute/);
     expect(css).not.toMatch(/\.hvids \.tv__bug\s*\{[^}]*position:\s*absolute/);
   });
+  it("UFC TV keeps its player at the top of the TV: a two-line title must not lift it (Codex, 3-dic)", () => {
+    // With justify-content:center, any spare height in the cell is split above
+    // and below: a taller band (a two-line title) eats some of it and the
+    // player moves up, out of line with the channel's card next to it.
+    const rule = /\.hvids \.tv--live\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule, "no .hvids .tv--live rule found").toMatch(/display:\s*flex/);
+    expect(rule).not.toMatch(/justify-content:\s*center/);
+    expect(rule).toMatch(/justify-content:\s*flex-start/);
+  });
 });
 
 /** `css` without its `@media (min-width: 901px) { … }` blocks, and those blocks' bodies. */
