@@ -289,7 +289,7 @@ export function roundMirrorRows(
     cuenta("sig", "Golpes sig.", red, blue, (s) => s.sigStrikesLanded, (s) => s.sigStrikesAttempted),
     cuenta("td", "Derribos", red, blue, (s) => s.takedownsLanded, (s) => s.takedownsAttempted),
     ...(conSumisiones
-      ? [cuenta("sub", "Sumisiones", red, blue, (s) => s.submissionAttempts)]
+      ? [cuenta("sub", "Sumisiones intentadas", red, blue, (s) => s.submissionAttempts)]
       : []),
     cuenta("kd", "Knockdowns", red, blue, (s) => s.knockdowns),
     {
