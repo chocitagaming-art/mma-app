@@ -260,7 +260,9 @@ test("la tabla de asaltos y el bloque de agarre nombran igual al mismo luchador"
 
   const celdaAgarre = bloque(page).locator("thead th").first();
   const tabla = page.getByRole("region", { name: /Desglose por asaltos/i });
-  const celdaTabla = tabla.locator('tbody th[scope="row"]').first();
+  // h-8 (3-dic-2026): the rounds are mirrored rows; the red name is the
+  // header's left cell (.mir__h .l) of each round.
+  const celdaTabla = tabla.locator(".mir__h .l").first();
 
   // 🪤 `textContent` Y NO `innerText`, y esto costó un rojo aprenderlo.
   //
@@ -300,7 +302,9 @@ test("🪤 el lector de pantalla NO pierde el nombre completo al unificar", asyn
   // luchadores distintos de esta base: sin nombre delante no es una abreviatura.
   const tabla = page.getByRole("region", { name: /Desglose por asaltos/i });
   const etiqueta = (await tabla.getAttribute("aria-label")) ?? "";
-  const celda = (await tabla.locator('tbody th[scope="row"]').first().innerText()).trim();
+  // textContent (h-8): on the phone only one round shows, and innerText of a
+  // hidden round skips the CSS upper case. Both sides are compared in upper case.
+  const celda = ((await tabla.locator(".mir__h .l").first().textContent()) ?? "").trim().toUpperCase();
 
   // 🪤 `innerText` devuelve el texto YA transformado por el CSS: la celda lleva
   // «Sousa» en el DOM y se lee «SOUSA». Comparar en crudo contra el aria-label

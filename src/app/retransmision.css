@@ -1718,3 +1718,73 @@ textarea.inp{min-height:216px;resize:vertical}
     .pcarga__tksh{width:48px}
   }
 }
+
+/* ── Fight page h-8 (owner, 3-dic-2026; final/maqueta-h8, option B) ──────────
+   The film and the grip in ONE band (#pelicula): side by side from 1100 px (the
+   film at ~0,9x of its 760 canvas, so its 13-unit labels stay ~12 px), the grip
+   under the chart below that. Round by round (#asaltos): one round at a time on
+   the phone (buttons, round-tabs.tsx), every round shown from 900 px, side by side from 1100.
+   No tiles, no mono: the broadcast faces and the .mir rows. */
+@layer components {
+.pelea-film--dos{display:grid;gap:var(--s6)}
+.pelea-film--dos .grip{padding-top:var(--s5);border-top:1px solid var(--rule)}
+@media (min-width:1100px){
+  .pelea-film--dos{grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);gap:var(--s7);align-items:start}
+  .pelea-film--dos .grip{padding:0 0 0 var(--s6);border-top:0;border-left:1px solid var(--rule)}
+}
+
+/* the film: header with both faces and the final totals */
+.film__tit{margin:0 0 var(--s4);max-width:30ch}
+.film__now{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:var(--s2);padding:0 0 10px;border-bottom:1px solid var(--rule)}
+.film__sd{display:flex;align-items:center;gap:10px;min-width:0;margin:0;overflow:hidden;font:700 .82rem/1 var(--f-display);font-stretch:112%;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2)}
+.film__sd--b{flex-direction:row-reverse;text-align:right}
+.film__av{flex:none;display:block;width:40px;height:40px;overflow:hidden;background:var(--plate-2)}
+.film__av--r{border-bottom:3px solid var(--tally-hot)}
+.film__av--b{border-bottom:3px solid var(--blue-hot)}
+.film__nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.film__num{flex:none;font:800 2.1rem/.9 var(--f-display);font-stretch:118%;color:var(--ink);font-variant-numeric:tabular-nums}
+.film__c{max-width:7.5rem;margin:0;text-align:center;font:700 .75rem/1.25 var(--f-display);font-stretch:112%;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3)}
+.film__c b{display:block;margin-top:2px;font-size:.95rem;color:var(--ink)}
+@media (max-width:399px){.film__av{display:none}}
+/* one canvas at a time: the narrow one (360) on the phone, the 760 one above */
+.film__chart{margin-top:var(--s3)}
+.film__chart--narrow{display:none}
+@media (max-width:639px){.film__chart--wide{display:none}.film__chart--narrow{display:block}}
+.film svg text{font-family:var(--f-display);font-stretch:112%;letter-spacing:.03em}
+.film__key{display:flex;flex-wrap:wrap;gap:6px 16px;margin:var(--s3) 0 0;padding:0;list-style:none;font-size:.84rem;color:var(--ink-2)}
+.film__key li{display:flex;align-items:center;gap:8px}
+.film__note{margin:6px 0 0;max-width:66ch;font-size:.82rem;line-height:1.45;color:var(--ink-3)}
+
+/* the grip */
+.grip__h{margin:0;font:800 1.35rem/1.05 var(--f-display);font-stretch:74%;text-transform:uppercase;text-wrap:balance;color:var(--ink)}
+.grip__s{margin:6px 0 0;font-size:.92rem;color:var(--ink-2)}
+.grip__fig{font:600 .9rem/1.25 var(--f-display);font-stretch:100%;font-variant-numeric:tabular-nums}
+.grip__rows{display:none;margin:var(--s4) 0 0;padding:0;list-style:none}
+.grip__rows li{display:grid;grid-template-columns:5.6rem minmax(0,1fr);align-items:center;gap:4px 10px;padding:8px 0;border-top:1px solid var(--rule);font-size:.85rem;color:var(--ink-2)}
+.grip__rows b{font:800 .95rem/1 var(--f-display);font-stretch:96%;text-transform:uppercase;color:var(--ink)}
+.grip__rows small{grid-column:2;font-size:.78rem;color:var(--ink-3)}
+@media (min-width:1100px){.grip__rows{display:block}}
+.grip__more{margin-top:var(--s4);border-top:1px solid var(--rule)}
+.grip__more summary{display:flex;align-items:center;min-height:48px;font:700 .95rem/1 var(--f-cond);letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2)}
+.grip__more summary::-webkit-details-marker{display:none}
+
+/* round by round */
+.rbr__tabs{display:flex;margin:0 0 var(--s4);overflow-x:auto;box-shadow:inset 0 -1px 0 var(--rule)}
+.rbr__tabs button{flex:1 1 0;min-width:0;min-height:48px;padding:0 4px;background:none;border:0;color:var(--ink-2);font:800 1.05rem/1 var(--f-display);font-stretch:80%;text-transform:uppercase;cursor:pointer;box-shadow:inset 0 -3px 0 transparent}
+.rbr__tabs button[aria-pressed=true]{color:var(--ink);box-shadow:inset 0 -3px 0 var(--ink)}
+.rbr__tabs button small{display:block;margin-top:3px;font:600 .75rem/1.1 var(--f-display);font-stretch:100%;letter-spacing:.03em;text-transform:none;color:var(--ink-3)}
+.rbr__grid{display:grid;gap:var(--s6)}
+.rnd__h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2);margin:0 0 var(--s3)}
+.rnd__h h3{margin:0;font:800 1.45rem/1 var(--f-display);font-stretch:72%;text-transform:uppercase;color:var(--ink)}
+@media (max-width:899px){.rbr__panel[data-off]{display:none}}
+@media (min-width:900px){.rbr__tabs{display:none}}
+/* columns only where three fit: 3 × 15 rem of figures + bars (900-1099: one under another) */
+@media (min-width:1100px){
+  .rbr__grid{grid-template-columns:repeat(var(--cols,1),minmax(0,1fr))}
+  .rbr .mir__r{grid-template-columns:minmax(0,1fr) 4.2rem 6.6rem 4.2rem minmax(0,1fr);gap:8px;padding:11px 0}
+  .rbr .mir__v{font-size:1.1rem}
+  /* the round label: at 6.6rem «KNOCKDOWNS» in the 118 % face ran ~100 px of 105; the phone's narrow face */
+  .rbr .mir__k{font-stretch:100%;letter-spacing:.02em;overflow-wrap:anywhere;hyphens:auto}
+}
+@media (prefers-reduced-motion:no-preference){.rbr__tabs button{transition:color .15s,box-shadow .2s}}
+}

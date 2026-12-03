@@ -58,6 +58,11 @@ test("pelea terminada (14232): el resultado arriba y la línea de cuotas al fina
   expect(orden[0], "lo primero es el cara a cara con el resultado").toBe("cara");
   expect(orden.at(-1), `la línea de cuotas es lo último (orden: ${orden.join(", ")})`).toBe("cuotas");
   expect(orden.indexOf("estadisticas"), "las estadísticas van antes que las cuotas").toBeGreaterThan(0);
+  // h-8, opción B (3-dic-2026): película + agarre en una banda, después el
+  // asalto a asalto, después las estadísticas y el radar.
+  const b = ["pelicula", "asaltos", "estadisticas", "radar"].map((id) => orden.indexOf(id));
+  expect(b.every((i) => i > 0), `faltan bandas (orden: ${orden.join(", ")})`).toBe(true);
+  expect([...b].sort((x, y) => x - y), `orden: ${orden.join(", ")}`).toEqual(b);
 
   const cuotas = page.locator("#cuotas");
   await expect(cuotas.getByRole("heading", { level: 2, name: "Favorito de las casas" })).toBeVisible();

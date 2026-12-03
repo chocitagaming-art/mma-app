@@ -181,6 +181,8 @@ async function auditar(page: Page) {
   // un tile va sobre el degradado de PREMIUM_TILE, y ante un degradado axe se
   // abstiene: 29 nodos del bloque de agarre caían ahí en silencio mientras la
   // cabecera de este fichero afirmaba cubrir el contraste de texto.
+  // (h-8, 3-dic-2026: la ficha de combate ya no usa tiles; los que quedan
+  // están en la ficha de luchador y en la portada.)
   const candidatos = incomplete
     .filter((v) => v.id === "color-contrast")
     .flatMap((v) =>
@@ -320,6 +322,8 @@ test("los nodos que el resolvedor de degradados NO sabe medir siguen siendo los 
     test.info().project.name !== "movil-light",
     "el recuento es el mismo en los seis proyectos; se comprueba una vez",
   );
+  // Two pages, two axe runs (h-8): give it the room of two tests.
+  test.slow();
 
   await page.goto("/fights/14232");
   await expect(page.locator("#main-content")).toBeVisible();
@@ -364,10 +368,23 @@ test("los nodos que el resolvedor de degradados NO sabe medir siguen siendo los 
 
   // Y que efectivamente esté midiendo: un resolvedor que no resuelve nada
   // también devolvería cero fallos.
+  //
+  // h-8 (3-dec-2026): the fight page no longer has a single PREMIUM_TILE (the
+  // film, the grip and round by round moved onto the flat `.band`), so on
+  // /fights/14232 there is nothing left for the resolver to RESOLVE: only the
+  // `sinResolver` list above still means something there. The «it is really
+  // measuring» check moves to the fighter page, whose strike silhouette (two
+  // translucent bg-muted/70 panels on the tile's gradient, ~15 texts each) and
+  // ranking trajectory still sit on PREMIUM_TILE. The bar is >10, not >20: the
+  // count there was never measured, and the point is «not zero».
+  await page.goto("/fighters/6493");
+  await expect(page.locator("#main-content")).toBeVisible();
+  await esperarTema(page);
+  const ficha = await auditar(page);
   expect(
-    degradados.resueltos,
-    "el resolvedor no midió ni un nodo: o axe dejó de devolver incomplete, o el filtro los descarta todos",
-  ).toBeGreaterThan(20);
+    ficha.degradados.resueltos,
+    "el resolvedor no midió ni un nodo en /fighters/6493: o axe dejó de devolver incomplete, o el filtro los descarta todos, o la ficha ya no tiene tiles con degradado (entonces busca otra página que los tenga)",
+  ).toBeGreaterThan(10);
 });
 
 test("la lista de deuda de accesibilidad sigue vacía", async ({ page }) => {

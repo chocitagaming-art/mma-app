@@ -13,6 +13,8 @@ import { FightTimeline } from "@/components/fight/fight-timeline";
 import { RoundByRound } from "@/components/fight/round-by-round";
 import { SkillRadarChart } from "@/components/fight/skill-radar";
 import { FightPredictionProvider, MarketModelComparison } from "@/components/market-model-comparison";
+import { buildFightGripView } from "@/lib/fight-grip-view";
+import { buildFightTimeline } from "@/lib/fight-timeline";
 import { marketFavorite } from "@/lib/odds";
 import { getFightGripStats } from "@/lib/queries/fight-grip";
 import { getFightDetail, getFightRoundStats } from "@/lib/queries/fights";
@@ -111,6 +113,31 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
       : [];
   const hasRadarData = radar.red != null || radar.blue != null;
 
+  // h-8, option B (owner, 3-dic-2026): the film and the grip share ONE band.
+  // The page asks the same pure functions the two components ask, so the band
+  // (and its heading) only exists when there is something to draw in it. A
+  // cancelled fight never draws either (orphan samples or rows can remain).
+  const filmSamples = sampleSeries.get(fightId) ?? [];
+  const hasFilm =
+    !isCancelled && buildFightTimeline(filmSamples, fight.red.id, fight.blue.id) != null;
+  const gripInput = {
+    redControlSeconds: gripStats.redControlSeconds,
+    blueControlSeconds: gripStats.blueControlSeconds,
+    rounds: gripStats.rounds,
+    // 🪤 Los nombres, del join con `fighters` (fight.red.name), NUNCA de
+    // fights.fighter_red_name: esa columna está a NULL en 8.694 de las 8.852
+    // filas y el bloque desaparecería en el 98 % de las fichas.
+    redName: fight.red.name,
+    blueName: fight.blue.name,
+    redId: fight.red.id,
+    blueId: fight.blue.id,
+    winnerId: fight.winnerId,
+    method: fight.method,
+    endRound: fight.endRound,
+    endTime: fight.endTime,
+  };
+  const hasGrip = !isCancelled && buildFightGripView(gripInput) != null;
+
   return (
     <div>
       {/* s22 (tanda 4, «cara-a-cara-unico»): the result and the face-off in ONE
@@ -154,6 +181,70 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
             </div>
           </div>
         </section>
+      ) : null}
+
+      {/* h-8, option B (final/maqueta-h8): the film and the grip in ONE band,
+          right under the result. On a wide screen side by side, the grip with
+          every round in sight; on the phone the grip right under the chart.
+          Without a film (most fights: it only exists since jul-2026) the grip
+          takes the whole width under its own heading. Neither → no band. */}
+      {hasFilm || hasGrip ? (
+        <section className="band" id="pelicula" aria-labelledby="pe-t">
+          <div className="wrap">
+            <Rotulo
+              id="pe-t"
+              title={hasFilm ? "La película del combate" : "Agarrados o de pie"}
+              meta={
+                hasFilm ? (
+                  <>
+                    <b>Golpes y agarre</b> · minuto a minuto
+                  </>
+                ) : (
+                  <>
+                    <b>Acta oficial</b> · UFCStats
+                  </>
+                )
+              }
+            />
+            <div className={hasFilm && hasGrip ? "pelea-film pelea-film--dos" : "pelea-film"}>
+              {hasFilm ? (
+                <FightTimeline
+                  samples={filmSamples}
+                  redId={fight.red.id}
+                  blueId={fight.blue.id}
+                  redName={fight.red.name}
+                  blueName={fight.blue.name}
+                  redHeadshotUrl={fight.red.headshotUrl}
+                  blueHeadshotUrl={fight.blue.headshotUrl}
+                />
+              ) : null}
+              {/* Sale del acta de ufcstats, no del directo, así que se pinta en
+                  casi todas las fichas. Tubería propia (getFightGripStats): los
+                  asaltos SIN ACTA llegan como null, no como 0. */}
+              {hasGrip ? <FightGrip {...gripInput} /> : null}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {/* BE4 + fase 9: el desglose por asaltos (h-8: justo después de la
+          película y antes de las estadísticas). El componente pinta su propia
+          banda, #asaltos, y devuelve null cuando no hay nada que contar. El
+          método y el final marcan el asalto en el que se acabó; `eventDate`
+          decide el estado vacío (ver `estadoDesglose`). Una cancelada no pinta
+          desglose aunque le queden filas de asaltos. */}
+      {!isCancelled ? (
+        <RoundByRound
+          rounds={roundStats}
+          redId={fight.red.id}
+          blueId={fight.blue.id}
+          redName={fight.red.name}
+          blueName={fight.blue.name}
+          method={fight.method}
+          endRound={fight.endRound}
+          endTime={fight.endTime}
+          eventDate={fight.eventDate}
+        />
       ) : null}
 
       {/* Fight stats (6.16) + the judges' cards (BE8, 6.13), under the result. */}
@@ -200,55 +291,6 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
         </section>
       ) : null}
 
-      {/* final/pelea.html §3: the film and the grip, under the stats. Their
-          insides are tanda 6's («La película con vida»). An empty section (no
-          samples and no record of control) is hidden. */}
-      <div className="wrap space-y-8 py-[var(--s8)] empty:hidden" id="pelicula">
-      {/* Timeline del directo (mig. 024): la "película" del combate con las
-          muestras capturadas en vivo. Solo pinta si hay serie (eventos desde
-          jul-2026 + backfill UFC 329); sin muestras devuelve null. Una
-          cancelada JAMÁS pinta película aunque queden muestras huérfanas
-          (el bucle pudo morir antes de observar la cancelación). */}
-      {!isCancelled ? (
-        <FightTimeline
-          samples={sampleSeries.get(fightId) ?? []}
-          redId={fight.red.id}
-          blueId={fight.blue.id}
-          redName={fight.red.name}
-          blueName={fight.blue.name}
-        />
-      ) : null}
-
-      {/* La película, T7-T9: cuánto del combate se peleó AGARRADO y quién
-          sujetaba a quién. Va entre la película de golpes y el asalto a asalto
-          a propósito: los otros dos hablan de golpes y este de segundos, así
-          que no añade un tercer marcador a la misma pantalla.
-          Sale del acta de ufcstats (8.612 combates), no del directo, así que
-          se pinta en casi todas las fichas mientras que la película solo
-          existe en 32. El mismo guard de cancelado que sus dos vecinos: sin él
-          una pelea que no se celebró pintaría reparto de agarre con filas
-          huérfanas. Si no hay acta de control o no hay reloj de fin, el
-          componente devuelve null y la sección no existe. */}
-      {!isCancelled ? (
-        <FightGrip
-          redControlSeconds={gripStats.redControlSeconds}
-          blueControlSeconds={gripStats.blueControlSeconds}
-          rounds={gripStats.rounds}
-          // 🪤 Los nombres, del join con `fighters` (fight.red.name), NUNCA de
-          // fights.fighter_red_name: esa columna está a NULL en 8.694 de las
-          // 8.852 filas y el bloque desaparecería en el 98 % de las fichas.
-          redName={fight.red.name}
-          blueName={fight.blue.name}
-          redId={fight.red.id}
-          blueId={fight.blue.id}
-          winnerId={fight.winnerId}
-          method={fight.method}
-          endRound={fight.endRound}
-          endTime={fight.endTime}
-        />
-      ) : null}
-      </div>
-
       {/* Skill radar (percentiles by division, 6.17). With one side it draws
           that side and says what is missing (6.18); with none, the section
           stays with the explanation: until 25-jul it vanished without a word
@@ -286,34 +328,6 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
           ) : null}
         </div>
       </section>
-
-      <div className="wrap py-[var(--s8)] empty:hidden" id="asaltos">
-      {/* BE4 + fase 9: desglose por asaltos, bajo las estadísticas del combate
-          (última sección del tale-of-the-tape). El método y el final se pasan
-          para marcar el asalto en el que se acabó; en un combate futuro no hay
-          método y entonces la sección no se pinta. `eventDate` decide el estado
-          vacío: sin ella, un combate recién terminado —con método de ESPN pero
-          todavía sin el desglose de ufcstats— diría que es tan antiguo que no
-          se registraban asaltos. Ver `estadoDesglose`.
-          Y el mismo guard que la película justo encima: una cancelada no pinta
-          desglose aunque le queden filas de asaltos. Hoy no hay ninguna
-          cancelada con método, así que no se dispara — pero el día que la haya,
-          el sitio no va a contar el asalto a asalto de un combate que no se
-          celebró. */}
-      {!isCancelled ? (
-        <RoundByRound
-          rounds={roundStats}
-          redId={fight.red.id}
-          blueId={fight.blue.id}
-          redName={fight.red.name}
-          blueName={fight.blue.name}
-          method={fight.method}
-          endRound={fight.endRound}
-          endTime={fight.endTime}
-          eventDate={fight.eventDate}
-        />
-      ) : null}
-      </div>
 
       {/* final/pelea.html §6: the odds of a finished or cancelled fight, one
           line at the very bottom, «Favorito de las casas». An upcoming bout has
