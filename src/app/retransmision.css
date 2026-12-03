@@ -1344,6 +1344,13 @@ textarea.inp{min-height:216px;resize:vertical}
 .co__m a:hover{text-decoration:underline}
 .co__m small{white-space:nowrap;font:500 .9rem var(--f-text);color:var(--ink-3);text-transform:none;letter-spacing:0}
 .co__m .vsx{color:var(--ink-3);margin:0 .4em;font-weight:600}
+/* [h-11] 3-dic (owner): on a phone the «vs» hung at the end of the red side's line
+   («… 17-2-0 VS» / «YAROSLAV AMOSOV»). A forced line break before it opens the blue side's
+   line with it: «VS YAROSLAV AMOSOV». CSS only, the markup and the desktop line stay. */
+@media (max-width:600px){
+  .co__m .vsx{margin-left:0}
+  .co__m .vsx::before{content:"\A";white-space:pre}
+}
 .acts{display:flex;flex-wrap:wrap;gap:var(--s4) var(--s5)}
 /* no card yet: the top and the panel alone on the stage */
 .cara--solo .cara__head{padding:var(--s7) var(--gut) var(--s5)}
@@ -1556,7 +1563,11 @@ textarea.inp{min-height:216px;resize:vertical}
 .p4r__meta{display:inline-flex;align-items:center;gap:6px}
 .p4r__rec{display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-align:right;white-space:nowrap;color:var(--ink)}
 .p4r__rec [data-fight-count]{font-size:.82rem;color:var(--ink-3)}
-.p4r__cmp{position:relative;z-index:2;display:inline-flex;align-items:center;min-height:32px;font:700 .82rem/1 var(--f-cond);letter-spacing:.06em;
+/* [s22] 3-dic (owner: the phone): a 44 x 44 px target that takes no more room than the old
+   32 px link. The padding grows the box, the negative margin gives the same back, so neither the
+   text nor the row moves; 4 px a side leaves 8 px of the 12 px gap before the record/fights. */
+.p4r__cmp{position:relative;z-index:2;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;
+  padding:0 4px;margin:-6px -4px;font:700 .82rem/1 var(--f-cond);letter-spacing:.06em;
   text-transform:uppercase;color:var(--ink-2);text-decoration:underline;text-underline-offset:.22em}
 .p4r__cmp:hover{color:var(--ink)}
 .p4r__cmp:focus-visible{outline:2px solid var(--air-ink);outline-offset:2px}
