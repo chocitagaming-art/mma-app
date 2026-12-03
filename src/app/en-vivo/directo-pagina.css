@@ -10,13 +10,13 @@
    Guarded by src/lib/directo-css.test.ts.
 
    From final/v2/directo.html (.ahora/.ahora__g :687-688, .tvw/.screen :830-841,
-   .card__foot/.more/.cl__g :1005-1016, ≤ 1100 :1044, ≤ 900 :1052-1107), with:
+   .card__foot/.cl__g :1005-1016, ≤ 1100 :1044, ≤ 900 :1052-1107), with:
    - NOTHING here moves. The mock-up's `.ahora.swap .tvw{animation:fadeup}` is not
      copied: the player's cell keeps its rectangle (P0-4, turnero-intacto).
    - The switched-off screen is .screen.mon + .screen__off, drawn only when
      screenOff (lib/live-view.ts) says so, never from the page state (P0-3).
-   - The .more are anchors to the face-off and weigh-in blocks below (the single
-     player is postponed, d-6), so there is no «se abre en el reproductor de arriba».
+   - No .more anchors any more (s22, 3-dic): the face-off is its own band and the
+     weigh-in folds into a <details> (.dir-wi__d), open in the previa only.
    - The areas «ev» and «head» are .ev/.st (directo-cabecera.css), «duel» and «pr»
      are .duel/.pr (directo-duelo.css); this sheet owns the grid and «tv». */
 
@@ -121,52 +121,6 @@
     font-size: 0.9rem;
     color: var(--ink-2);
   }
-  .dir .more {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--s4);
-    margin-top: var(--s7);
-  }
-  .dir .more__a {
-    display: flex;
-    align-items: center;
-    gap: var(--s4);
-    min-height: 72px;
-    padding: var(--s3) var(--s4);
-    background: var(--plate);
-    box-shadow: inset 0 0 0 1px var(--rule);
-    color: var(--ink);
-    text-decoration: none;
-  }
-  .dir .more__a:hover {
-    box-shadow: inset 0 0 0 2px var(--ink);
-  }
-  .dir .more__a:focus-visible {
-    outline: 2px solid var(--acc);
-    outline-offset: 2px;
-  }
-  .dir .more__a > .ico {
-    width: 28px;
-    height: 28px;
-    color: var(--ink-2);
-  }
-  .dir .more__a b {
-    display: block;
-    font: 800 1.2rem/1 var(--f-display);
-    font-stretch: 76%;
-    text-transform: uppercase;
-  }
-  .dir .more__a span span {
-    display: block;
-    margin-top: 4px;
-    font-size: 0.84rem;
-    color: var(--ink-3);
-  }
-  .dir .more__a .go {
-    margin-left: auto;
-    color: var(--ink-3);
-  }
-
   /* ---------- the face-off and the weigh-in, below the card ---------- */
   .dir .dir-vid__p {
     max-width: 768px;
@@ -175,12 +129,56 @@
   .dir .dir-wi {
     padding-top: 0;
   }
-  /* The .more anchors land with the heading clear of the fixed header (59/65
+  /* #pesaje / #careo land with the heading clear of the fixed header (59/65
      px), as #main-content, .sec and .sent do. The .wib keeps its mt-8: it is a
      utility, and @layer utilities beats this layer. */
   .dir .dir-wi,
   .dir .dir-vid {
     scroll-margin-top: calc(var(--site-header-height,65px) + var(--s4));
+  }
+  /* s22: the weigh-in folds (a <details>, open in the previa only). The
+     summary is the mock-up's plate row: the whole bar is the hit area (56 px,
+     over the 44 px floor), the native marker hidden for the chevron, which
+     turns when open. Static: nothing animates (the fold opens at once). */
+  .dir .dir-wi__d {
+    max-width: 48rem;
+    margin: 0 auto;
+  }
+  .dir .dir-wi__s {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s4);
+    min-height: 56px;
+    padding: var(--s3) var(--s4);
+    background: var(--plate);
+    box-shadow: inset 0 0 0 1px var(--rule);
+    color: var(--ink);
+    font: 800 1.15rem/1.05 var(--f-display);
+    font-stretch: 76%;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    list-style: none;
+  }
+  .dir .dir-wi__s::-webkit-details-marker {
+    display: none;
+  }
+  .dir .dir-wi__s:hover {
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+  .dir .dir-wi__s:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+  }
+  .dir .dir-wi__chev {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    color: var(--ink-2);
+  }
+  .dir .dir-wi__d[open] .dir-wi__chev {
+    transform: rotate(180deg);
   }
 
   @media (max-width: 1100px) {
@@ -206,9 +204,6 @@
     /* the player and its broadcast band bleed to the edges together */
     .dir .screen__off {
       padding: var(--s4) var(--gut);
-    }
-    .dir .more {
-      grid-template-columns: minmax(0, 1fr);
     }
   }
 

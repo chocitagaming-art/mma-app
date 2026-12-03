@@ -138,7 +138,8 @@ function positions(bouts: EventBout[]): Map<number, number> {
  * first while they are on the air: some prelim not finished yet (a sealing
  * one still counts) AND no main card fight confirmed on or ended. Never once
  * the event is over. So a prelim withdrawn mid-night and left «pending» (event
- * 1062) does not keep the prelims on top for the whole main card.
+ * 1062) does not keep the prelims on top for the whole main card. Then, in
+ * each block, the fight on or up next goes first (liftOnNow).
  */
 function cardOrder(rows: LiveRow[], over: boolean): LiveRow[] {
   const isMain = (r: LiveRow) => r.bout.cardSegment === "main";
@@ -146,12 +147,41 @@ function cardOrder(rows: LiveRow[], over: boolean): LiveRow[] {
   const prelimsOnAir =
     !over && !mainStarted && rows.some((r) => !isMain(r) && r.state !== "finished");
   const group = (r: LiveRow) => (isMain(r) === prelimsOnAir ? 1 : 0);
-  return [...rows].sort((a, b) => {
+  const sorted = [...rows].sort((a, b) => {
     const g = group(a) - group(b);
     if (g !== 0) return g;
     // Same group: bout_order ascending is the running order backwards.
     return b.position - a.position;
   });
+  return liftOnNow(sorted);
+}
+
+/** The block a row is listed in: the page's cardGroups key (an unknown segment goes with the main card). */
+function blockOf(row: LiveRow): string {
+  const segment = row.bout.cardSegment;
+  return segment === "prelims" || segment === "early_prelims" ? segment : "main";
+}
+
+const ON_NOW = (row: LiveRow) => row.state === "live" || row.state === "next";
+
+/**
+ * s22 (the owner, 3-dic, «en móvil tiene que quedar muy bien estructurado»):
+ * inside its block (each run of the same slot, as the page cuts them), the
+ * fight on or up next (state live/next) goes FIRST, so on the phone it is not
+ * found under the pending ones; the rest of the block keeps its order. Only
+ * within its run: the blocks themselves never move.
+ */
+function liftOnNow(rows: LiveRow[]): LiveRow[] {
+  const out: LiveRow[] = [];
+  let start = 0;
+  while (start < rows.length) {
+    let end = start + 1;
+    while (end < rows.length && blockOf(rows[end]) === blockOf(rows[start])) end++;
+    const run = rows.slice(start, end);
+    out.push(...run.filter(ON_NOW), ...run.filter((r) => !ON_NOW(r)));
+    start = end;
+  }
+  return out;
 }
 
 // ── Texts ───────────────────────────────────────────────────────────────────
