@@ -439,6 +439,50 @@ describe("/en-vivo · the page around the states", () => {
     expect(texto(firstRow)).toMatch(/Luna/);
   });
 
+  // The fight on or up next leads its block (liftOnNow), so the block's first
+  // row changes with every fight: the block's React key must not follow it, or
+  // the 20 s router.refresh remounts the whole block once per fight.
+  it("each block keeps its React key while the night moves on (combate → sellando → resultado → entre)", async () => {
+    const keysOf = async (state: EnVivoFixtureState) => {
+      fixture.cookie = state;
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(NOW));
+      const keys: string[] = [];
+      const firsts: string[] = [];
+      const walk = (node: unknown): void => {
+        if (Array.isArray(node)) return node.forEach(walk);
+        if (!node || typeof node !== "object" || !("props" in node)) return;
+        const el = node as { key: string | null; props: { className?: unknown; children?: unknown } };
+        if (el.props.className === "cl") {
+          keys.push(String(el.key));
+          // The block's first row: the first keyed child of its <ol>.
+          const ol = (el.props.children as { props: { children: { key: string | null }[] } }[])[1];
+          firsts.push(String(ol.props.children[0].key));
+          return;
+        }
+        walk(el.props.children);
+      };
+      walk(await LivePage());
+      vi.useRealTimers();
+      return { keys, firsts };
+    };
+    const combate = await keysOf("combate");
+    expect(combate.keys.length).toBeGreaterThan(0);
+    expect(new Set(combate.keys).size).toBe(combate.keys.length);
+    const byKey = (r: { keys: string[]; firsts: string[] }) => new Map(r.keys.map((k, i) => [k, r.firsts[i]]));
+    const before = byKey(combate);
+    let moved = false;
+    for (const state of ["sellando", "resultado", "entre"] as const) {
+      const other = await keysOf(state);
+      // The blocks may swap places (the prelims go first while on the air):
+      // React moves keyed siblings, it remounts only a key it has not seen.
+      expect([...other.keys].sort(), state).toEqual([...combate.keys].sort());
+      for (const [key, html] of byKey(other)) if (html !== before.get(key)) moved = true;
+    }
+    // The fixture does move the lifted fight (a block's first row) across these states.
+    expect(moved).toBe(true);
+  });
+
   it("vocabulary: «En directo», never «En vivo», and nothing of the model's picks", async () => {
     for (const state of [...LIVE, "sin"] as const) {
       const t = texto(await render(state));

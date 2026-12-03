@@ -150,11 +150,19 @@ const GROUP_NAME: Record<string, string> = {
   early_prelims: "Preliminares tempranas",
 };
 
-type CardGroup = { key: string; name: string; at: Date | null; rows: LiveRow[] };
+/**
+ * `id` is the block's React key: its slot plus how many blocks of that slot
+ * came before it. Never a row's fightId: the fight on or up next is lifted to
+ * the top of its block (liftOnNow), so the first row changes with every fight
+ * and a key built on it would remount the whole block (rows, headshots, focus)
+ * once per fight on the router.refresh.
+ */
+type CardGroup = { key: string; id: string; name: string; at: Date | null; rows: LiveRow[] };
 
 /** The view's rows (already in the page's order) cut into runs of the same slot. */
 function cardGroups(rows: LiveRow[], slots: SlotTimes): CardGroup[] {
   const groups: CardGroup[] = [];
+  const seen = new Map<string, number>();
   for (const row of rows) {
     const segment = row.bout.cardSegment ?? "";
     const key = segment in GROUP_NAME ? segment : "main";
@@ -162,8 +170,11 @@ function cardGroups(rows: LiveRow[], slots: SlotTimes): CardGroup[] {
     if (tail && tail.key === key) {
       tail.rows.push(row);
     } else {
+      const nth = seen.get(key) ?? 0;
+      seen.set(key, nth + 1);
       groups.push({
         key,
+        id: `${key}-${nth}`,
         name: GROUP_NAME[key],
         at: slots[key as keyof SlotTimes] ?? null,
         rows: [row],
@@ -363,7 +374,7 @@ export default async function LivePage() {
           />
           {groups.length > 0 ? (
             groups.map((group) => (
-              <div key={`${group.key}-${group.rows[0].bout.fightId}`} className="cl">
+              <div key={group.id} className="cl">
                 <p className="cl__g lbl">
                   <b>{group.name}</b>
                   {group.at ? ` · ${HOUR_ZONE.format(group.at)}` : null}
