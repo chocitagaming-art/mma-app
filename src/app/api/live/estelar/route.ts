@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { construirEstelar } from "@/lib/footer-estelar";
-import { getNextEventHero } from "@/lib/queries/events";
-import { getFightDetail } from "@/lib/queries/fights";
+import { getEstelarDelPie } from "@/lib/queries/estelar";
 
 // h-9 (owner, 3-dic-2026): the main event for the footer's TV caption
 // (footer-estelar.tsx). A route of its own on purpose, NOT more fields in
@@ -19,12 +17,8 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const hero = await getNextEventHero();
-    const fightId = hero?.mainEvent?.fightId ?? null;
-    // The odds and the rounds are extras: without them the caption still goes.
-    const fight = fightId != null ? await getFightDetail(fightId).catch(() => null) : null;
     return NextResponse.json(
-      { estelar: construirEstelar(hero, fight) },
+      { estelar: await getEstelarDelPie() },
       { headers: { "cache-control": "public, max-age=0, s-maxage=300, stale-while-revalidate=600" } },
     );
   } catch {

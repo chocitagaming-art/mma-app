@@ -1,7 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it, vi } from "vitest";
+
+// construirEstelar lives next to its queries (lib/queries/estelar.ts): no
+// database and no Next cache here.
+vi.mock("@/lib/db", () => ({ sql: vi.fn() }));
+vi.mock("next/cache", () => ({ unstable_cache: (fn: (...args: never[]) => unknown) => fn }));
 
 import {
-  construirEstelar,
   leerEstelar,
   metaEstelar,
   modoDelPie,
@@ -9,6 +15,7 @@ import {
   puestoLabel,
   type Estelar,
 } from "@/lib/footer-estelar";
+import { construirEstelar } from "@/lib/queries/estelar";
 import type { FightDetail, NextEventHero, NextEventHeroFighter } from "@/lib/types";
 
 // h-9 (owner, 3-dic): the footer's «Volvemos el sábado» band carries, on its
@@ -160,5 +167,12 @@ describe("leerEstelar", () => {
     expect(leerEstelar(null, 1105)).toBeNull();
     expect(leerEstelar("<html>", 1105)).toBeNull();
     expect(leerEstelar({ estelar: { ...e, azul: { nombre: 3 } } }, 1105)).toBeNull();
+  });
+});
+
+describe("the footer's side stays light", () => {
+  it("lib/footer-estelar.ts imports nothing (flags, odds and photos stay on the server)", () => {
+    const code = readFileSync(fileURLToPath(new URL("./footer-estelar.ts", import.meta.url)), "utf8");
+    expect(code).not.toMatch(/^import /m);
   });
 });

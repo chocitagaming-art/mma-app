@@ -1,15 +1,9 @@
-import { splitPercents } from "@/components/broadcast/split-bar";
-import { countryNameEs, nationalityToCountryCode } from "@/lib/flags";
-import { formatRecord, formatWeightClass } from "@/lib/format";
-import { localHeadshot, localHeadshotOverride } from "@/lib/local-headshots";
-import { marketFavorite } from "@/lib/odds";
-import type { FightDetail, NextEventHero, NextEventHeroFighter } from "@/lib/types";
-
 // h-9 (owner, 3-dic-2026; maqueta-h9, option A «Rótulo de tele»): the main
 // event as a TV caption on the right of the footer's «Volvemos el sábado».
-// The route /api/live/estelar builds it on the server (flags, country names and
-// the headshot fallbacks stay there, out of the footer's JavaScript) and the
-// footer only checks the answer and paints it.
+// The route /api/live/estelar builds it on the server (lib/queries/estelar.ts:
+// flags, country names and the headshot fallbacks stay there, out of the
+// footer's JavaScript) and the footer only checks the answer and paints it.
+// 🪤 This module is imported by the footer (client): keep it free of imports.
 
 export type EstelarEsquina = {
   id: number;
@@ -48,46 +42,6 @@ export function partirNombre(name: string): { nombre: string; apellido: string }
   const clean = name.trim().replace(/\s+/g, " ");
   const i = clean.indexOf(" ");
   return i < 0 ? { nombre: "", apellido: clean } : { nombre: clean.slice(0, i), apellido: clean.slice(i + 1) };
-}
-
-function esquina(f: NextEventHeroFighter): EstelarEsquina | null {
-  if (f.id == null) return null;
-  return {
-    id: f.id,
-    nombre: f.name,
-    apellido: partirNombre(f.name).apellido,
-    pais: countryNameEs(f.nationality),
-    bandera: nationalityToCountryCode(f.nationality),
-    record: formatRecord(f.wins, f.losses, f.draws),
-    puesto: puestoLabel(f.rank),
-    // Same order as FighterHeadshot: curated override > database > curated fallback.
-    foto: localHeadshotOverride(f.name) ?? f.headshotUrl ?? localHeadshot(f.name),
-  };
-}
-
-/**
- * The caption from the home's own data: the next event's main event
- * (getNextEventHero: lowest bout_order not cancelled) and its detail (odds and
- * rounds; null is fine). Null when there is nothing to show: no card, no main
- * event, or a rival still to be named («Rivales por anunciar»).
- */
-export function construirEstelar(hero: NextEventHero | null, fight: FightDetail | null): Estelar | null {
-  const main = hero?.mainEvent ?? null;
-  if (!hero || !main) return null;
-  const roja = esquina(main.red);
-  const azul = esquina(main.blue);
-  if (!roja || !azul) return null;
-  const market = fight ? marketFavorite(fight.oddsRed, fight.oddsBlue) : null;
-  const pct = market ? splitPercents(market.redImplied) : null;
-  return {
-    eventId: hero.id,
-    fightId: main.fightId,
-    division: main.weightClass ? formatWeightClass(main.weightClass) : null,
-    asaltos: fight?.scheduledRounds ?? null,
-    roja,
-    azul,
-    casas: pct ? { roja: pct.red, azul: pct.blue } : null,
-  };
 }
 
 /** «Peso Medio · 5 asaltos», or the part that is known. */
