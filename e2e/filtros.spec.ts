@@ -38,7 +38,11 @@ test.beforeEach(({}, testInfo) => {
 // "Spain") y la guardia (traducida, "Zurda") en un texto sr-only que también
 // lee el lector de pantalla: está en el textContent, y por eso los asertos de
 // contenido de abajo siguen valiendo tal cual.
-const FILAS = 'a[href^="/fighters/"]';
+//
+// 🪤 Solo las de la LISTA (roster-grid), como luchadores.spec.ts: desde h-9 el
+// pie trae el rótulo del estelar con sus dos enlaces a /fighters/ (Adesanya y
+// Magomedov), que no son filas del filtro (megatest del 3-dic, 11 en vez de 9).
+const FILAS = '[data-testid="roster-grid"] a[href^="/fighters/"]';
 
 // "Mostrando <n> de <total> luchadores", con punto de millares es-ES desde el
 // 17-oct (formatCount: "2.892"). Antes era "of" y sin punto; e2e/luchadores.spec.ts
