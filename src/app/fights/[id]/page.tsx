@@ -144,7 +144,7 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
               {/* t1/careo-marco: the live player's frame and band. No title
                   of the video is stored, so the band has no heading (the
                   section's aria-label names it). */}
-              <VideoBand brand="Vídeo oficial del combate" title={null}>
+              <VideoBand brand="Vídeo del combate" title={null}>
                 <FightVideoPlayer
                   videoId={youTubeId}
                   title={`${fight.red.name} vs ${fight.blue.name}`}
