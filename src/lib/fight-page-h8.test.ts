@@ -186,4 +186,15 @@ describe("estilo nuevo: sin tarjetas ni letra mono", () => {
     const tabs = leer("../components/fight/round-tabs.tsx");
     expect(tabs).not.toMatch(/usePathname|matchMedia|window\./);
   });
+
+  // 🪤 Megatest del 3-dic: FighterHeadshot pinta un <div>, y un <div> dentro de
+  // un <p> es HTML no válido. El navegador cierra el <p> antes, el árbol ya no
+  // es el del servidor y React (error #418) vuelve a pintar la página entera:
+  // el <details> del agarre se cerraba solo y las fotos se «soltaban» del DOM.
+  it("🪤 la cabecera de la película no mete la cara (un <div>) dentro de un <p>", () => {
+    const film = leer("../components/fight/fight-timeline.tsx");
+    for (const m of film.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)) {
+      expect(m[1], `un <p> con FighterHeadshot dentro: ${m[0].slice(0, 60)}`).not.toMatch(/FighterHeadshot/);
+    }
+  });
 });
