@@ -363,6 +363,12 @@ describe("directo-fila.css: the geometry of the row (D6, final/v2)", () => {
     expect(css).toMatch(/@media \(max-width:\s*480px\)\s*\{[\s\S]*?\.dir \.fr__av\s*\{[^}]*width:\s*36px;[^}]*height:\s*36px/);
   });
 
+  it("c4: faces of 56 px from 1240 px (as /eventos), in their own block", () => {
+    const block = css.match(/@media \(min-width:\s*1240px\)\s*\{\s*\.dir \.fr__av\s*\{([^}]*)\}\s*\}/);
+    expect(block, "the 1240 px block with only the face rule").not.toBeNull();
+    expect(block![1]).toMatch(/width:\s*56px;[^}]*height:\s*56px/);
+  });
+
   it("the loser's face in grey is static: no transition or animation in the sheet touches it", () => {
     expect(css).toMatch(/\.dir \.fr--fin \.fr__f\.lose \.fr__av img\s*\{[^}]*filter:\s*grayscale/);
     expect(css).not.toMatch(/transition[^;]*filter/);
