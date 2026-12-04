@@ -21,7 +21,7 @@ import { cardHeading } from "@/lib/live-card-heading";
 import type { LiveFightStats } from "@/lib/live-stats";
 import { loadLiveExtras } from "@/lib/live-extras";
 import { LIVE_PLAYER_COLUMN } from "@/lib/live-player-column";
-import { loadLiveSnapshot } from "@/lib/live-snapshot";
+import { loadLiveSnapshot, withFixtureSignal } from "@/lib/live-snapshot";
 import { buildLiveView, liveSegmentAt, screenOff, type ScreenOffReason } from "@/lib/live-view";
 import type { LiveRow, LiveView } from "@/lib/live-view-types";
 import { getLivePick, needsLiveDetection, resolveEventVideo } from "@/lib/ufc-tv";
@@ -247,10 +247,14 @@ export default async function LivePage() {
   // waits for YouTube (3 s at most); the others read the cache (liveBucket).
   const detectedLive =
     needsLiveDetection(event.liveVideoId) && !over ? (await getLivePick(event)).evento : undefined;
-  const eventVideo = resolveEventVideo(event.liveVideoId, event.liveVideoTitle, detectedLive, [
-    event.faceoffVideoId,
-    event.weighinVideoId,
-  ]);
+  // withFixtureSignal: d-16's canned «En directo» (a no-op on the real path).
+  const eventVideo = withFixtureSignal(
+    resolveEventVideo(event.liveVideoId, event.liveVideoTitle, detectedLive, [
+      event.faceoffVideoId,
+      event.weighinVideoId,
+    ]),
+    snap.fixtureSignal,
+  );
   const off = screenOff(eventVideo, over, liveSegmentAt(candidate, now));
 
   const slots: SlotTimes = {
