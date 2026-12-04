@@ -203,6 +203,26 @@ describe("fichaFilmLabel", () => {
     expect(label).toContain("final del combate");
   });
 
+  // Codex (3-dic): a corner with no samples showed «—» on the scoreboard but «0 golpes…» in the aria.
+  it("esquina sin muestras de ESPN: «Azul: sin datos de ESPN», nunca un 0 inventado", () => {
+    const samples = [
+      sample(1, "4:00", { ssl: 3 }),
+      sample(1, "3:00", { ssl: 6 }),
+      sample(1, "2:00", { ssl: 9 }),
+    ].map((s) => ({ ...s, byFighter: { [String(RED)]: s.byFighter[String(RED)] } }));
+    const timeline = buildFightTimeline(samples, RED, BLUE)!;
+    expect(timeline.blue.final).toBeNull();
+    const label = fichaFilmLabel(
+      { red: "Rojo", blue: "Azul" },
+      fichaFilmTotals(samples, RED, BLUE, timeline),
+      fichaFilmClock(timeline.totalSeconds, 1, "3:00"),
+      { red: timeline.red.final != null, blue: timeline.blue.final != null },
+    );
+    expect(label).toContain("Rojo 9 golpes");
+    expect(label).toContain("Azul: sin datos de ESPN.");
+    expect(label).not.toMatch(/Azul 0/);
+  });
+
   it("combate en curso (sin acta): no dice «final del combate», sino la última muestra", () => {
     const label = fichaFilmLabel(
       { red: "Stirling", blue: "Prochazka" },

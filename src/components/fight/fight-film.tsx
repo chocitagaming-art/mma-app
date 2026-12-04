@@ -120,7 +120,10 @@ export function FightFilm({ samples, red, blue, weightClass, endRound, endTime, 
   const domainSeconds = fichaFilmDomain(timeline.totalSeconds, endRound, endTime);
   const roundsFought = fichaFilmRounds(domainSeconds, endRound, endTime);
   const clock = fichaFilmClock(timeline.totalSeconds, endRound, endTime);
-  const label = fichaFilmLabel(names, totals, clock);
+  const label = fichaFilmLabel(names, totals, clock, {
+    red: timeline.red.final != null,
+    blue: timeline.blue.final != null,
+  });
   const note = fichaFilmNote(fichaFilmCorrected(timeline), beside);
   // One film per page: the ids of the fighters make its SVG ids unique.
   const uid = `pfilm-${red.id ?? "r"}-${blue.id ?? "b"}`;

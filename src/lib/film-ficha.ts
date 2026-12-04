@@ -117,16 +117,23 @@ function cornerWords(name: string, t: FilmCornerTotals): string {
  * knockdowns per corner; no grip time (FightGrip says it from the record).
  * Without a record (`official: false`, a fight still going on) it ends at the
  * last sample, not at «the end of the fight».
+ *
+ * `measured`: whether each corner has a line (timeline[corner].final != null).
+ * A corner ESPN never measured is «sin datos de ESPN», as the scoreboard's «—»,
+ * never a row of made-up zeros (Codex, 3-dic). Default: both measured.
  */
 export function fichaFilmLabel(
   names: { red: string; blue: string },
   totals: FichaFilmTotals,
   clock: { round: number; clock: string; official?: boolean },
+  measured: { red: boolean; blue: boolean } = { red: true, blue: true },
 ): string {
   const until = clock.official === false ? "hasta la última muestra, en el asalto" : "hasta el final del combate en el asalto";
+  const words = (corner: FilmCorner) =>
+    measured[corner] ? cornerWords(names[corner], totals[corner]) : `${names[corner]}: sin datos de ESPN`;
   return (
     `Golpes significativos según las muestras de ESPN, ${until} ${clock.round}, ${clock.clock}. ` +
-    `${cornerWords(names.red, totals.red)}; ${cornerWords(names.blue, totals.blue)}.`
+    `${words("red")}; ${words("blue")}.`
   );
 }
 
