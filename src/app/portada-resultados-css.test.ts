@@ -62,6 +62,25 @@ describe("portada-resultados.css", () => {
     expect(phone).not.toMatch(/\.titular \{[^}]*font-size/);
   });
 
+  // movil-3 review (4-dic): an «auto» track grew to the longest word of the name and pushed the
+  // photo and the name out of the column (off a 320 px screen with «Magomedsharipov»), and the
+  // headshot fallback's cap was on a square inside a wrapper that sized to it (cut 6 px a side).
+  it("movil-3: the figure is the column's width, whatever the name, and so is the headshot", () => {
+    const phone = phoneBlock().replace(/\/\*[\s\S]*?\*\//g, "");
+    const rule = (sel: string) =>
+      phone.match(new RegExp(`${(HOME + " " + sel).replace(/[.()[\]"=]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] ?? "";
+    expect(rule(".rh__win")).toMatch(/grid-template-columns: minmax\(0, 1fr\);/);
+    const b = rule(".rh__win figcaption b");
+    expect(b).toMatch(/max-width: 100%;/);
+    expect(b).toMatch(/overflow-wrap: anywhere;/);
+    const shot = '.rh__win .rh__ph[data-photo-kind="headshot"] [data-testid="face-off-photo"]';
+    expect(rule(shot)).toMatch(/max-width: 100%;/);
+    expect(rule(`${shot} > div`)).toMatch(/max-width: 100%;/);
+    expect(rule(`${shot} > div`)).toMatch(/max-height: min\(140px, clamp\(100px, 31vw, 150px\)\);/);
+    // the cap is the photo column's own width
+    expect(phone).toContain("grid-template-columns: minmax(0, 1fr) clamp(100px, 31vw, 150px);");
+  });
+
   // h-11 (owner, 2-dic-2026, option 2): the headline stopped at 22ch and left a
   // gap before the winner's photo; now it grows into it, only on desktop.
   it("h-11: from 901 px the headline has no 22ch cap and grows to fill the gap before the photo", () => {

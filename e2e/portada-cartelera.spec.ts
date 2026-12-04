@@ -229,6 +229,27 @@ test("movil-3: a 390 la foto del ganador va al lado del titular, dentro de la se
     expect(foto.y + foto.height).toBeLessThanOrEqual(m.figura!.bottom + TOLERANCIA_PX);
   }
   await expectNoHorizontalOverflow(page, "portada a 390 con el ganador");
+  // what the figure CARRIES stays inside it too, side to side, also with the longest surnames
+  // (review of movil-3: «MAGOMEDSHARIPOV» widened the «auto» track and ran 10 px out at 390,
+  // off the screen at 320). The name is the real one first, then a long one written in.
+  for (const [width, nombre] of [
+    [390, null],
+    [390, "Zabit Magomedsharipov"],
+    [320, "Zabit Magomedsharipov"],
+  ] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    const fuera = await page.evaluate((nombre) => {
+      const fig = document.querySelector<HTMLElement>('section[aria-labelledby="res-t"] figure.rh__win')!;
+      if (nombre) fig.querySelector("figcaption b")!.textContent = nombre;
+      const f = fig.getBoundingClientRect();
+      return [".rh__ph", '[data-testid="face-off-photo"]', "figcaption", "figcaption b"]
+        .map((sel) => [sel, fig.querySelector(sel)?.getBoundingClientRect()] as const)
+        .filter(([, r]) => r && r.width > 0 && (r.left < f.left - 0.5 || r.right > f.right + 0.5))
+        .map(([sel, r]) => `${sel}: ${Math.round(r!.left)}-${Math.round(r!.right)} en ${Math.round(f.left)}-${Math.round(f.right)}`);
+    }, nombre);
+    expect(fuera, `${width} px${nombre ? ` con «${nombre}»` : ""}: algo se sale de la figura`).toEqual([]);
+  }
+  await expectNoHorizontalOverflow(page, "portada a 320 con un apellido largo");
 });
 
 test("portada-res: a 820 la figura no se ve y no se pide su foto", async ({ page }, testInfo) => {

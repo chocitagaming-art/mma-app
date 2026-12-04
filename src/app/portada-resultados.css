@@ -156,6 +156,9 @@
       grid-row: 1;
       align-self: stretch;
       display: grid;
+      /* the column's width, not its longest word's: an «auto» track grew to «MAGOMEDSHARIPOV»
+         (131 px in 100 at 320) and pushed photo and name past the screen (review of movil-3) */
+      grid-template-columns: minmax(0, 1fr);
       align-content: start;
       gap: 6px;
       margin: 0;
@@ -167,10 +170,16 @@
       -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent);
       mask-image: linear-gradient(to bottom, #000 78%, transparent);
     }
-    /* no body photo: the headshot fallback (size-* utilities) kept inside the column */
+    /* no body photo: the headshot fallback (size-* utilities) kept inside the column. The cap is
+       on the wrapper too: it sized to its content, so the square's max-width: 100% capped nothing
+       and at 320 its 112 px were cut 6 px a side in the 100 px column (review of movil-3). The
+       height cap is the column's width as well, so a capped face stays square. */
+    .hres:not(.idle__recap) .rh__win .rh__ph[data-photo-kind="headshot"] [data-testid="face-off-photo"] {
+      max-width: 100%;
+    }
     .hres:not(.idle__recap) .rh__win .rh__ph[data-photo-kind="headshot"] [data-testid="face-off-photo"] > div {
       max-width: 100%;
-      max-height: 140px;
+      max-height: min(140px, clamp(100px, 31vw, 150px));
     }
     .hres:not(.idle__recap) .rh__win figcaption {
       display: flex;
@@ -181,10 +190,16 @@
       font: 500 0.75rem/1.15 var(--f-text);
       color: var(--ink-2);
     }
+    /* a surname wider than the column breaks, hyphenated where the language allows, rather than
+       running out of the figure (and off a 320 px screen) */
     .hres:not(.idle__recap) .rh__win figcaption b {
+      max-width: 100%;
       font: 800 0.95rem/1 var(--f-display);
       font-stretch: 85%;
       text-transform: uppercase;
+      overflow-wrap: anywhere;
+      -webkit-hyphens: auto;
+      hyphens: auto;
       color: var(--ink);
     }
   }
