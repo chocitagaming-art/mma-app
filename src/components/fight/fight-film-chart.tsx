@@ -26,9 +26,10 @@ import { periodForSeconds, timelinePointLabel, type FightTimeline } from "@/lib/
 // Like the mock-up, the SVG is drawn at the REAL width of the column
 // (W = clientWidth, H = W·0,52 within 220-270: lib/film-geometry.ts), so its
 // 12 px text is 12 real px at any width. The server cannot measure, so until
-// the client mounts it paints one canvas per band of viewports (FILM_PRESETS,
-// lib/film-geometry.ts) and the CSS shows the one of the band: stretched to
-// the column, its text reads 12-15 real px from 320 to 1440 px before
+// the client mounts it paints one canvas per band of column widths
+// (FILM_PRESETS, lib/film-geometry.ts) and the CSS shows the one of the band
+// (@container on .pfilm__chart, so a classic scrollbar or the grip beside it
+// count): stretched to the column, its text reads 12-15 real px before
 // hydrating. (Two canvases, 360 and 720, gave 9,8 px at 640 and 19,6 at 639.)
 // The server HTML and the first client render are the same (no hydration
 // mismatch). After mounting, a layout effect

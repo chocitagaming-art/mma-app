@@ -1871,8 +1871,8 @@ textarea.inp{min-height:216px;resize:vertical}
    rules, and nothing here reaches them (pfilm-css.test.ts). Colours by token, so the light and the dark
    theme both read: lines, bands, marks and heads in --acc/--blue, halos in --bg (the band's own background).
    SVG text at 12 px, never lowered: the canvas is drawn at the real width of the column after mounting; until
-   then the server paints one canvas per band of viewports (FILM_PRESETS, lib/film-geometry.ts) and the media
-   queries below show the one of the band (12-15 real px). The d-5 label (.film__tip…) keeps its global rules. */
+   then the server paints one canvas per band of column widths (FILM_PRESETS, lib/film-geometry.ts) and the
+   container queries below show the one of the band (12-15 real px). The d-5 label (.film__tip…) keeps its global rules. */
 @layer components {
 .pfilm{margin:0}
 .pfilm__tit{margin:0 0 var(--s4);max-width:30ch}
@@ -1944,23 +1944,23 @@ textarea.inp{min-height:216px;resize:vertical}
 .pfilm__halo-fill{fill:var(--bg)}
 .pfilm__head circle,.pfilm__head rect{fill:currentColor}
 .pfilm__head .pfilm__pulse{fill:none;stroke:currentColor;opacity:0;transform-box:fill-box;transform-origin:center}
-/* the server canvases, one at a time (FILM_PRESETS: alone, or with the grip beside it from 1100 px). Two
-   classes each: the old '.film__plot svg{display:block}' (0,1,1) must not show them all. Range syntax
-   (a <= width < b): with max-width:392px / min-width:393px a fractional viewport (392.5 px, zoom or DPR)
-   matched neither and showed no canvas until hydrating. */
-.pfilm__svg.pfilm__svg--w288,.pfilm__svg.pfilm__svg--w361,.pfilm__svg.pfilm__svg--w451,.pfilm__svg.pfilm__svg--w563,
-.pfilm__svg.pfilm__svg--w614,.pfilm__svg.pfilm__svg--w686,.pfilm__svg.pfilm__svg--w841,.pfilm__svg.pfilm__svg--w1034{display:none}
-@media (width < 393px){.pfilm__svg.pfilm__svg--w288{display:block}}
-@media (393px <= width < 491px){.pfilm__svg.pfilm__svg--w361{display:block}}
-@media (491px <= width < 613px){.pfilm__svg.pfilm__svg--w451{display:block}}
-@media (613px <= width < 765px){.pfilm__svg.pfilm__svg--w563{display:block}}
-@media (765px <= width < 933px){.pfilm__svg.pfilm__svg--w686{display:block}}
-@media (933px <= width < 1143px){.pfilm__svg.pfilm__svg--w841{display:block}}
-@media (width >= 1143px){.pfilm__svg.pfilm__svg--w1034{display:block}}
-@media (width >= 1100px){
-  .pfilm--beside .pfilm__svg.pfilm__svg--w841,.pfilm--beside .pfilm__svg.pfilm__svg--w1034{display:none}
-  .pfilm--beside .pfilm__svg.pfilm__svg--w614{display:block}
-}
+/* the server canvases, one at a time (FILM_PRESETS), picked by the width of the COLUMN: .pfilm__chart is an
+   inline-size container. A viewport media query also counts a classic scrollbar the column does not have
+   (17 px: 11,43 px text at 393, Codex 3-dic) and needed its own canvas for the grip beside the film; the
+   column already says both. Two classes each: the old '.film__plot svg{display:block}' (0,1,1) must not show
+   them all. Range syntax (a <= width < b), bands that touch: a fractional column falls in exactly one.
+   Without container queries (Safari < 16) the middle one shows, stretched, until the client measures. */
+.pfilm__chart{container-type:inline-size}
+.pfilm__svg.pfilm__svg--w288,.pfilm__svg.pfilm__svg--w360,.pfilm__svg.pfilm__svg--w450,.pfilm__svg.pfilm__svg--w562,
+.pfilm__svg.pfilm__svg--w702,.pfilm__svg.pfilm__svg--w877,.pfilm__svg.pfilm__svg--w1096{display:none}
+@container (width < 360px){.pfilm__svg.pfilm__svg--w288{display:block}}
+@container (360px <= width < 450px){.pfilm__svg.pfilm__svg--w360{display:block}}
+@container (450px <= width < 562px){.pfilm__svg.pfilm__svg--w450{display:block}}
+@container (562px <= width < 702px){.pfilm__svg.pfilm__svg--w562{display:block}}
+@container (702px <= width < 877px){.pfilm__svg.pfilm__svg--w702{display:block}}
+@container (877px <= width < 1096px){.pfilm__svg.pfilm__svg--w877{display:block}}
+@container (width >= 1096px){.pfilm__svg.pfilm__svg--w1096{display:block}}
+@supports not (container-type:inline-size){.pfilm__svg.pfilm__svg--w562{display:block}}
 
 /* the legend and the note */
 .pfilm__leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 0;padding:0;list-style:none;font-size:.84rem;color:var(--ink-2)}

@@ -122,6 +122,17 @@ describe("FightFilm · la película de la ficha", () => {
     expect(faces.filter(([, cls]) => cls.includes("pfilm__av--b"))).toHaveLength(2);
   });
 
+  // Codex (3-dic): the faces inherited object-top; the mock-up crops at 50% 12%.
+  it("caras: el recorte de la maqueta (object-position 50% 12%), en las 4 y no el «object-top» heredado", () => {
+    const out = html();
+    const imgs = [...out.matchAll(/<img[^>]*class="([^"]*)"/g)].map(([, cls]) => cls);
+    expect(imgs).toHaveLength(4);
+    for (const cls of imgs) {
+      expect(cls).toContain("object-[50%_12%]");
+      expect(cls.split(/\s+/)).not.toContain("object-top");
+    }
+  });
+
   it("caras: sin foto → silueta de la división (femenina en una división de mujeres)", () => {
     const out = html({ weightClass: "Women's Flyweight" });
     expect(out).toContain("silhouette-headshot-female");

@@ -14,6 +14,7 @@ import {
   filmBox,
   filmColumnWidth,
   filmPresetFor,
+  filmPresetForColumn,
   filmScene,
   type FilmBox,
   type FilmScene,
@@ -217,8 +218,8 @@ describe("film-geometry · cajas", () => {
       expect(p.name).toMatch(/^[a-z0-9]+$/);
       expect(p.box).toEqual(filmBox(p.box.width));
       expect(p.box.pad).toEqual(FILM_PAD);
-      // no dead canvas: every preset shows somewhere
-      expect(p.alone != null || p.beside != null).toBe(true);
+      // no dead canvas: every preset shows on a band of columns
+      expect(p.column.max == null || p.column.max > p.column.min).toBe(true);
     }
   });
 
@@ -234,8 +235,9 @@ describe("film-geometry · cajas", () => {
 // the text stays within 12-15 real px from 320 to 1440 px (the meta of d-14).
 describe("film-geometry · lienzos de servidor y la columna real", () => {
   const css = readFileSync(join(process.cwd(), "src/app/retransmision.css"), "utf8");
+  // The CSS picks the canvas by the COLUMN (@container), so the scrollbar counts for both.
   const text = (viewport: number, beside: boolean, scrollbar = 0) => {
-    const preset = filmPresetFor(viewport, beside);
+    const preset = filmPresetFor(viewport, beside, scrollbar);
     return (12 * filmColumnWidth(viewport, beside, scrollbar)) / preset.box.width;
   };
 
@@ -277,11 +279,14 @@ describe("film-geometry · lienzos de servidor y la columna real", () => {
     }
   });
 
-  it("de 320 a 1440 px, solo o con el agarre al lado, el texto antes de hidratar mide entre 12 y 15 px (con barra de 17 px desde 640)", () => {
+  // Codex (3-dic): with a classic 17 px scrollbar at 393 px the viewport bands showed w361 in a 344 px column
+  // (11,43 px). Picked by the column, the scrollbar is just a narrower column. From 337 px: under that a 17 px
+  // scrollbar leaves less than 288 px of column, where filmBox (never under 280) cannot keep 12 px either.
+  it("de 320 a 1600 px, solo o con el agarre al lado, con o sin barra de 17 px, el texto antes de hidratar mide entre 12 y 15 px", () => {
     const bad: string[] = [];
-    for (let v = 320; v <= 1440; v++) {
+    for (let v = 320; v <= 1600; v += 0.5) {
       for (const beside of [false, true]) {
-        for (const scrollbar of v >= 640 ? [0, 17] : [0]) {
+        for (const scrollbar of v >= 337 ? [0, 17] : [0]) {
           const px = text(v, beside, scrollbar);
           if (px < 12 - 1e-9 || px > 15 + 1e-9) bad.push(`${v}${beside ? "+agarre" : ""}/${scrollbar}: ${px.toFixed(2)}`);
         }
@@ -290,18 +295,29 @@ describe("film-geometry · lienzos de servidor y la columna real", () => {
     expect(bad).toEqual([]);
   });
 
-  it("los tramos «sola» cubren todos los anchos sin huecos ni solapes; «con el agarre al lado» empieza en 1100", () => {
-    const alone = FILM_PRESETS.filter((p) => p.alone).map((p) => p.alone!).sort((a, b) => a.min - b.min);
-    expect(alone[0].min).toBe(0);
-    for (let i = 1; i < alone.length; i++) expect(alone[i].min).toBe((alone[i - 1].max as number) + 1);
-    expect(alone[alone.length - 1].max).toBeNull();
-    const beside = FILM_PRESETS.filter((p) => p.beside).map((p) => p.beside!).sort((a, b) => a.min - b.min);
-    expect(beside[0].min).toBe(FILM_COLUMN.beside.from);
-    for (let i = 1; i < beside.length; i++) expect(beside[i].min).toBe((beside[i - 1].max as number) + 1);
-    expect(beside[beside.length - 1].max).toBeNull();
-    // below 1100 the grip goes UNDER the film: the same canvas as alone
+  it("los tramos de columna cubren de 0 a infinito sin huecos ni solapes, y cada uno empieza en su ancho", () => {
+    const bands = FILM_PRESETS.map((p) => p.column);
+    expect(bands[0].min).toBe(0);
+    for (let i = 1; i < bands.length; i++) {
+      expect(bands[i].min).toBe(bands[i - 1].max);
+      expect(bands[i].min).toBe(FILM_PRESETS[i].box.width);
+    }
+    // within a band the stretch stays at most 1,25 (15 px)
+    for (const p of FILM_PRESETS) {
+      if (p.column.max != null) expect(p.column.max / p.box.width, p.name).toBeLessThanOrEqual(1.25);
+    }
+    expect(bands[bands.length - 1].max).toBeNull();
+    expect(filmColumnWidth(1600, false) / FILM_PRESETS[FILM_PRESETS.length - 1].box.width).toBeLessThanOrEqual(1.25);
+  });
+
+  it("el lienzo es el de la columna: 1099 con agarre = 1099 sin él (el agarre va debajo); 1100 con agarre, otro", () => {
     expect(filmPresetFor(1099, true)).toBe(filmPresetFor(1099, false));
     expect(filmPresetFor(1100, true)).not.toBe(filmPresetFor(1100, false));
+    expect(filmPresetForColumn(359.99).name).toBe("w288");
+    expect(filmPresetForColumn(360).name).toBe("w360");
+    expect(filmPresetForColumn(5000).name).toBe("w1096");
+    // the case of Codex: 393 px with a 17 px scrollbar is a 344 px column → w288 (12 × 344 / 288 = 14,3 px)
+    expect(filmPresetFor(393, false, 17).name).toBe("w288");
   });
 
 });

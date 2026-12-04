@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { FILM_COLUMN, FILM_PRESETS, filmColumnWidth, filmPresetFor } from "@/lib/film-geometry";
+import { FILM_COLUMN, FILM_PRESETS, filmColumnWidth, filmPresetForColumn } from "@/lib/film-geometry";
 
 // d-14 (d14-5): the guard of the `.pfilm` block of retransmision.css, the
 // sheet of «La película» on /fights/[id].
@@ -72,8 +72,17 @@ function parse(css: string): Rule[] {
  * max-width:392px / min-width:393px leaves a hole.
  */
 function mediaMatches(at: string[], viewport: number): boolean {
+  return queryMatches(at, "@media", viewport);
+}
+
+/** The same reader for the `@container` bands of the server canvases (the width of .pfilm__chart). */
+function containerMatches(at: string[], column: number): boolean {
+  return queryMatches(at, "@container", column);
+}
+
+function queryMatches(at: string[], kind: "@media" | "@container", viewport: number): boolean {
   return at
-    .filter((a) => a.startsWith("@media"))
+    .filter((a) => a.startsWith(kind))
     .every((a) => {
       const tests: boolean[] = [];
       for (const m of a.matchAll(/min-width:\s*(\d+(?:\.\d+)?)px/g)) tests.push(viewport >= Number(m[1]));
@@ -95,17 +104,20 @@ function mediaMatches(at: string[], viewport: number): boolean {
 
 const specificity = (sel: string) => (sel.match(/[.:[]/g) ?? []).length;
 
-/** The server canvas the CSS shows at a viewport, read from the cascade of the block. */
-function shownBy(rules: Rule[], viewport: number, beside: boolean): string[] {
+/**
+ * The server canvas the CSS shows in a column of `column` px, read from the cascade of the block (a
+ * browser with container queries: the `@supports not` fallback is left out).
+ */
+function shownBy(rules: Rule[], column: number): string[] {
   return FILM_PRESETS.filter((p) => {
     let best: { spec: number; order: number; show: boolean } | null = null;
     for (const r of rules) {
       const display = /display:\s*(none|block)/.exec(r.body);
       if (!display) continue;
-      if (r.at.some((a) => a.startsWith("@media")) && !mediaMatches(r.at, viewport)) continue;
+      if (r.at.some((a) => a.startsWith("@supports not"))) continue;
+      if (r.at.some((a) => a.startsWith("@container")) && !containerMatches(r.at, column)) continue;
       for (const sel of r.selectors) {
         if (!new RegExp(`\\.pfilm__svg--${p.name}(?![\\w-])`).test(sel)) continue;
-        if (sel.includes(".pfilm--beside") && !beside) continue;
         const cand = { spec: specificity(sel), order: r.order, show: display[1] === "block" };
         if (!best || cand.spec > best.spec || (cand.spec === best.spec && cand.order > best.order)) best = cand;
       }
@@ -160,12 +172,12 @@ describe("pfilm-css · raíz y alcance", () => {
 describe("pfilm-css · 12 px", () => {
   it("CSS 12 px: '.pfilm__svg text' a 12px sin ninguna media query que lo baje", () => {
     const rules = parse(block());
-    const base = rules.filter((r) => r.selectors.includes(".pfilm__svg text") && !r.at.some((a) => a.startsWith("@media")));
+    const base = rules.filter((r) => r.selectors.includes(".pfilm__svg text") && r.at.every((a) => a.startsWith("@layer")));
     expect(base).toHaveLength(1);
     expect(base[0].body).toMatch(/font:\s*600 12px var\(--f-display\)/);
     expect(base[0].body).toMatch(/font-stretch:\s*110%/);
     const lowered = rules.filter(
-      (r) => r.at.some((a) => a.startsWith("@media")) && r.selectors.some((s) => s.startsWith(".pfilm__svg")) && /font/.test(r.body),
+      (r) => r.at.some((a) => /^@(media|container)/.test(a)) && r.selectors.some((s) => s.startsWith(".pfilm__svg")) && /font/.test(r.body),
     );
     expect(lowered.map((r) => r.selectors.join(","))).toEqual([]);
   });
@@ -184,36 +196,49 @@ describe("pfilm-css · 12 px", () => {
     expect(css).not.toMatch(/\.pfilm__svg--m\b/);
   });
 
-  it("la cascada del CSS enseña el mismo lienzo que filmPresetFor, uno y solo uno, de 0 a 1600 px", () => {
+  // Codex (3-dic): picked by the viewport, a classic scrollbar left a 344 px column with the 361 canvas at
+  // 393 px (11,43 px). The canvases are picked by the COLUMN now (@container on .pfilm__chart).
+  it("la columna es un contenedor y ningún lienzo depende de una media query de la ventana", () => {
+    const rules = parse(block());
+    const chart = rules.filter((r) => r.selectors.includes(".pfilm__chart") && r.at.every((x) => x.startsWith("@layer")));
+    expect(chart.map((r) => r.body).join(";")).toMatch(/container-type:\s*inline-size/);
+    const byViewport = rules.filter(
+      (r) => r.at.some((x) => x.startsWith("@media")) && r.selectors.some((sel) => /\.pfilm__svg--w\d+/.test(sel)),
+    );
+    expect(byViewport.map((r) => r.selectors.join(","))).toEqual([]);
+  });
+
+  it("la cascada del CSS enseña el mismo lienzo que filmPresetForColumn, uno y solo uno, de 0 a 1700 px de columna", () => {
     const rules = parse(block());
     const wrong: string[] = [];
-    for (let v = 280; v <= 1600; v++) {
-      for (const beside of [false, true]) {
-        const shown = shownBy(rules, v, beside);
-        const want = filmPresetFor(v, beside).name;
-        if (shown.length !== 1 || shown[0] !== want) wrong.push(`${v}${beside ? " (agarre al lado)" : ""}: ${shown.join("+") || "ninguno"} ≠ ${want}`);
-      }
+    for (let c = 0; c <= 1700; c++) {
+      const shown = shownBy(rules, c);
+      const want = filmPresetForColumn(c).name;
+      if (shown.length !== 1 || shown[0] !== want) wrong.push(`${c}: ${shown.join("+") || "ninguno"} ≠ ${want}`);
     }
     expect(wrong.slice(0, 10)).toEqual([]);
   });
 
-  it("sin huecos con anchos fraccionarios: a 392,5 / 639,5 / 1099,99 px… sale UN lienzo, el de filmPresetFor", () => {
+  it("sin huecos con anchos fraccionarios: a 359,5 / 449,99 / 1095,98 px de columna… sale UN lienzo, el de filmPresetForColumn", () => {
     const rules = parse(block());
     const wrong: string[] = [];
-    for (let v = 280; v <= 1600; v++) {
+    for (let c = 280; c <= 1600; c++) {
       for (const frac of [0.02, 0.25, 0.5, 0.98, 0.99]) {
-        const vw = v + frac;
-        for (const beside of [false, true]) {
-          const shown = shownBy(rules, vw, beside);
-          const want = filmPresetFor(vw, beside).name;
-          if (shown.length !== 1 || shown[0] !== want) wrong.push(`${vw}${beside ? " (agarre al lado)" : ""}: ${shown.join("+") || "ninguno"} ≠ ${want}`);
-        }
+        const cw = c + frac;
+        const shown = shownBy(rules, cw);
+        const want = filmPresetForColumn(cw).name;
+        if (shown.length !== 1 || shown[0] !== want) wrong.push(`${cw}: ${shown.join("+") || "ninguno"} ≠ ${want}`);
       }
     }
     expect(wrong.slice(0, 10)).toEqual([]);
   });
 
-  it("el lector de media queries entiende las dos sintaxis (y así vigila de verdad los huecos)", () => {
+  it("sin container queries (Safari < 16) sale UN lienzo de respaldo, hasta que el cliente mide", () => {
+    const fallback = parse(block()).filter((r) => r.at.some((x) => x.startsWith("@supports not")) && /display:\s*block/.test(r.body));
+    expect(fallback.flatMap((r) => r.selectors).filter((sel) => /\.pfilm__svg--w\d+/.test(sel))).toHaveLength(1);
+  });
+
+  it("el lector de media y container queries entiende las dos sintaxis (y así vigila de verdad los huecos)", () => {
     expect(mediaMatches(["@media (max-width:392px)"], 392.5)).toBe(false);
     expect(mediaMatches(["@media (min-width:393px) and (max-width:490px)"], 392.5)).toBe(false);
     expect(mediaMatches(["@media (width < 393px)"], 392.99)).toBe(true);
@@ -223,19 +248,27 @@ describe("pfilm-css · 12 px", () => {
     expect(mediaMatches(["@media (393px <= width < 491px)"], 491)).toBe(false);
     expect(mediaMatches(["@media (width >= 1100px)"], 1099.99)).toBe(false);
     expect(mediaMatches(["@media (prefers-reduced-motion:reduce)"], 500)).toBe(false);
+    expect(containerMatches(["@container (360px <= width < 450px)"], 359.99)).toBe(false);
+    expect(containerMatches(["@container (360px <= width < 450px)"], 360)).toBe(true);
+    expect(containerMatches(["@container (width >= 1096px)"], 1096)).toBe(true);
+    // each reader only looks at its own kind of query (the other kind is not a band it judges)
+    expect(containerMatches(["@media (width < 360px)"], 300)).toBe(true);
+    expect(mediaMatches(["@container (width < 360px)"], 300)).toBe(true);
   });
 
-  it("CSS 12 px: con los lienzos de servidor y su columna real a 360/390/639/640/1099/1100/1280/1440 px, entre 12 y 15 px", () => {
+  it("CSS 12 px: con los lienzos de servidor y su columna real a 360-1440 px, solo o con el agarre, con o sin barra, entre 12 y 15 px", () => {
     const rules = parse(block());
-    for (const v of [360, 390, 639, 640, 1099, 1100, 1280, 1440]) {
+    for (const v of [360, 390, 393, 410, 491, 500, 639, 640, 1099, 1100, 1280, 1440]) {
       for (const beside of [false, true]) {
-        for (const scrollbar of v >= 640 ? [0, 17] : [0]) {
-          const [name] = shownBy(rules, v, beside);
+        for (const scrollbar of [0, 17]) {
+          const column = filmColumnWidth(v, beside, scrollbar);
+          const [name] = shownBy(rules, column);
           const preset = FILM_PRESETS.find((p) => p.name === name);
           expect(preset, `${v}`).toBeDefined();
-          const px = (12 * filmColumnWidth(v, beside, scrollbar)) / preset!.box.width;
-          expect(px, `${v} px${beside ? " con el agarre" : ""}${scrollbar ? " y barra" : ""}: ${px.toFixed(2)}`).toBeGreaterThanOrEqual(12);
-          expect(px).toBeLessThanOrEqual(15);
+          const px = (12 * column) / preset!.box.width;
+          const que = `${v} px${beside ? " con el agarre" : ""}${scrollbar ? " y barra" : ""}: ${px.toFixed(2)}`;
+          expect(px, que).toBeGreaterThanOrEqual(12);
+          expect(px, que).toBeLessThanOrEqual(15);
         }
       }
     }

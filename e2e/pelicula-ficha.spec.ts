@@ -198,7 +198,7 @@ test("e2e letra antes de hidratar: el lienzo de servidor que enseña el CSS, ent
     await page.goto(`/fights/${CON_PELICULA}`);
     // The CSS did load: the widest server canvas is hidden below its breakpoint
     // (and the narrowest above it), whatever the width.
-    const oculto = ancho >= 1143 ? "pfilm__svg--w288" : "pfilm__svg--w1034";
+    const oculto = ancho >= 1143 ? "pfilm__svg--w288" : "pfilm__svg--w1096";
     await expect
       .poll(
         () =>

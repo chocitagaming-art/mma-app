@@ -52,14 +52,21 @@ export type FightFilmProps = {
   endTime: string | null;
   /**
    * The page has the official grip block (FightGrip, page.tsx hasGrip): BESIDE
-   * the film from 1100 px (`.pelea-film--dos`; the narrower column has its own
-   * server canvas, FILM_PRESETS w614), under it below. The note only points at
+   * the film from 1100 px (`.pelea-film--dos`; the server canvas follows the
+   * column, @container), under it below. The note only points at
    * «el agarre oficial, al lado» when it is there.
    */
   beside?: boolean;
 };
 
 type Corner = "r" | "b";
+
+/**
+ * The crop of v2 (directo.html .film__av img: object-position 50% 12%) and of
+ * the live row's faces (live-bout-row.tsx FACE_IMG): a vertical photo in a
+ * square face shows the forehead to the chin, not the top of the head.
+ */
+const FACE_IMG = "object-[50%_12%]";
 
 function Face({
   corner,
@@ -81,6 +88,7 @@ function Face({
         size="sm"
         sizes={small ? "38px" : "64px"}
         className="pfilm__face size-full rounded-none border-0 bg-transparent"
+        imageClassName={FACE_IMG}
       />
     </span>
   );

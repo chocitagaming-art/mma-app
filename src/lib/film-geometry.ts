@@ -71,61 +71,62 @@ export function filmColumnWidth(viewport: number, beside: boolean, scrollbar = 0
 }
 
 /**
- * Viewports (whole px, inclusive) where a server canvas shows. max null = no
- * upper end. A fractional viewport belongs to its whole part (filmPresetFor
- * floors it), so the CSS writes each band as «(min <= width < max+1)»: two
- * neighbouring bands touch with no hole (pfilm-css.test.ts sweeps 392,5 px…).
+ * Column widths (real px of `.pfilm__chart`, the CSS container) where a server
+ * canvas shows: min <= column < max (max null = no upper end). Fractional
+ * columns are fine: each band starts exactly where the previous one ends.
  */
-export type FilmViewportRange = { min: number; max: number | null };
+export type FilmColumnRange = { min: number; max: number | null };
 
 export type FilmPreset = {
   /** Class suffix (`pfilm__svg--<name>`) and part of its SVG ids. */
   name: string;
   box: FilmBox;
-  /** Where it shows with the film alone, or with the grip under it (< 1100). */
-  alone: FilmViewportRange | null;
-  /** Where it shows with the grip BESIDE it (`.pelea-film--dos`, ≥ 1100). */
-  beside: FilmViewportRange | null;
+  /** The columns where it shows (an `@container` band of retransmision.css). */
+  column: FilmColumnRange;
 };
 
-const preset = (width: number, alone: FilmViewportRange | null, beside: FilmViewportRange | null = null): FilmPreset => ({
+const preset = (width: number, max: number | null): FilmPreset => ({
   name: `w${width}`,
   box: filmBox(width),
-  alone,
-  beside,
+  column: { min: width === FILM_PRESET_WIDTHS[0] ? 0 : width, max },
 });
 
 /**
- * The canvases the server paints until the client measures the column, one per
- * band of viewports, so that the 12-unit text, stretched to the column, reads
- * 12-15 real px from 320 to 1440 px BEFORE hydrating (the meta of d-14), alone
- * or with the grip beside it, and with a 17 px scrollbar from 640 up. Two
- * canvases (360 and 720) gave 9,8 px at 640 and 19,6 px at 639 (reviewer of
- * d14-4). Each band keeps column/width within 1-1,25; 7 bands is the least
- * that covers 288-1208 px of column alone (1,25⁶ < 1208/288). The CSS that
- * shows one at a time (d14-5) is written from this table, and checked
- * against it. Ordered by width.
+ * The canvases the server paints until the client measures the column, so that
+ * the 12-unit text, stretched to the column, reads 12-15 real px BEFORE
+ * hydrating (the meta of d-14). Two canvases (360 and 720) gave 9,8 px at 640
+ * and 19,6 px at 639 (reviewer of d14-4).
+ *
+ * The CSS picks one by the width of the COLUMN (`@container` on .pfilm__chart),
+ * not of the viewport: a classic scrollbar eats 17 px of the column that a
+ * viewport media query still counts, and at 393 px the text came out at 11,43
+ * px (Codex, 3-dic). Picked by the column, alone or with the grip beside it,
+ * with or without a scrollbar, the same table holds. Each canvas covers
+ * [its width, the next one's): column/width within 1-1,25, so 12-15 px; 7
+ * canvases cover 288-1208 px (1,25⁶ > 1208/288). Below 288 px of column
+ * (viewports under 320) the first one stretches under 12, as the measured one
+ * does (filmBox never draws under 280). Ordered by width.
  */
-export const FILM_PRESETS: readonly FilmPreset[] = [
-  preset(288, { min: 0, max: 392 }),
-  preset(361, { min: 393, max: 490 }),
-  preset(451, { min: 491, max: 612 }),
-  preset(563, { min: 613, max: 764 }),
-  preset(614, null, { min: FILM_COLUMN.beside.from, max: null }),
-  preset(686, { min: 765, max: 932 }),
-  preset(841, { min: 933, max: 1142 }),
-  preset(1034, { min: 1143, max: null }),
-];
+const FILM_PRESET_WIDTHS = [288, 360, 450, 562, 702, 877, 1096] as const;
 
-const inRange = (r: FilmViewportRange | null, v: number) => r != null && v >= r.min && (r.max == null || v <= r.max);
+export const FILM_PRESETS: readonly FilmPreset[] = FILM_PRESET_WIDTHS.map((w, i) =>
+  preset(w, FILM_PRESET_WIDTHS[i + 1] ?? null),
+);
 
-/** The server canvas the CSS shows at a viewport (`beside`: the page has the grip next to the film). */
-export function filmPresetFor(viewport: number, beside: boolean): FilmPreset {
-  const v = Math.max(0, Math.floor(viewport));
-  const besideNow = beside && v >= FILM_COLUMN.beside.from;
-  const found = FILM_PRESETS.find((p) => (besideNow ? inRange(p.beside, v) : inRange(p.alone, v)));
-  if (!found) throw new Error(`film-geometry: no server canvas for ${viewport} px`);
+/** The server canvas the CSS shows for a column of `column` px. */
+export function filmPresetForColumn(column: number): FilmPreset {
+  const c = Math.max(0, column);
+  const found = FILM_PRESETS.find((p) => c >= p.column.min && (p.column.max == null || c < p.column.max));
+  if (!found) throw new Error(`film-geometry: no server canvas for a ${column} px column`);
   return found;
+}
+
+/**
+ * The server canvas the CSS shows at a viewport (`beside`: the page has the grip
+ * next to the film; `scrollbar`: a classic scrollbar's width). Just the column's.
+ */
+export function filmPresetFor(viewport: number, beside: boolean, scrollbar = 0): FilmPreset {
+  return filmPresetForColumn(filmColumnWidth(viewport, beside, scrollbar));
 }
 
 export type FilmSceneOptions = {
