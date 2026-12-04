@@ -312,7 +312,12 @@ test("e2e móvil 320-600: marcador de d-15, apellidos enteros en una línea y el
           return r.getBoundingClientRect();
         };
         const reloj = caja(now.querySelector(".pfilm__clk b")!);
-        const resto = [...now.querySelectorAll(".pfilm__av, .pfilm__num, .pfilm__mk")].map(caja);
+        // The figure's box stretches across its grid cell (up to the clock at ≤ 640 px): what must
+        // stay clear of the clock is its TEXT, measured like the surnames.
+        const resto = [
+          ...[...now.querySelectorAll(".pfilm__av, .pfilm__mk")].map(caja),
+          ...[...now.querySelectorAll(".pfilm__num")].map(texto),
+        ];
         const nowBox = caja(now);
         const out = {
           nombres: nms.map((el) => {
