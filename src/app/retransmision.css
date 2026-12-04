@@ -462,7 +462,8 @@
 /* ---------- 13. RESULTS BOARD ------------------------------------------ */
 .board{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
 .fr{position:relative;display:grid;grid-template-columns:110px minmax(0,1fr) 30px minmax(0,1fr) 150px 84px 150px;gap:var(--s4);align-items:center;padding:14px var(--s3);border-bottom:1px solid var(--rule);transition:background-color var(--d-fast)}
-.fr:hover{background:var(--plate-2)}
+/* hover only with a pointer that hovers: a tap on a phone left the row grey (sticky :hover) */
+@media (hover:hover){.fr:hover{background:var(--plate-2)}}
 .fr__div{font:600 var(--t-xs)/1.1 var(--f-display);font-stretch:112%;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
 .fr__f{display:flex;align-items:center;gap:10px;min-width:0}
 .fr__f--b{flex-direction:row-reverse;text-align:right}
@@ -806,7 +807,7 @@ button.nav-a{border:0;background:none;cursor:pointer}
 /* r-3: up to 479 px (iPhone Pro Max 430/440 too) the chip drops «Próxima»; its
    aria-label still says «Próxima velada en N días…». */
 @media (max-width:479px){.c1 .c1__mini .lbl{display:none}.c1 .c1__mini{padding:0 8px}}
-@media (max-width:640px){.c1__venue,.c1__got{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+@media (max-width:640px){.c1__venue,.c1__got{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 .p3{color:var(--air-ink-2);background:var(--air-bg);border-top:3px solid var(--tally-fill)}
 .p3__show{padding:var(--s9) 0 var(--s8)}
 /* The headline and the text sit on the photo's brightest parts (the top rail and
@@ -1454,6 +1455,20 @@ textarea.inp{min-height:216px;resize:vertical}
 @media (max-width:600px){
   .hh__act .btn{flex:1 1 100%;font-size:1rem}
   .cara--portada .cara__c .cara__ph{height:200px}
+  /* movil-2 (owner, 4-dic, option A): the glove off its own row (24 + 58 + 12 px between the
+     records and the panel) and into the seam between the two corners, 48 px, as in
+     final/v2/portada.html (≤ 900: .cx__div absolute, no row of its own). An adaptation: here it
+     sits between the «Esquina roja/azul» plates (its centre on the lower thirds' top, the photo's
+     200 px less the l3's -44 px), not between the names, which are bigger here than in the
+     mock-up. .cara__grid is the containing block (position:relative, §20). Centred with
+     left/right + auto margins, not a transform: the glove's entrance (DESIGN §8) uses transform.
+     Pinned by src/app/portada-movil-css.test.ts: the three numbers are read from this sheet */
+  .cara--portada .cara__grid--io .cara__mid{position:static;padding-top:var(--s3)}
+  .cara--portada .cara__grid--io .cara__mid .vs{position:absolute;z-index:4;left:0;right:0;top:calc(200px - 44px - 24px);width:48px;height:48px;margin:0 auto}
+}
+/* movil-2: at 320-359 px the two plates leave 40 px between them */
+@media (max-width:359px){
+  .cara--portada .cara__grid--io .cara__mid .vs{top:calc(200px - 44px - 20px);width:40px;height:40px}
 }
 
 /* the database band (final/v2/portada.html §4): the headline, then three counts as a scoreboard */
@@ -1530,7 +1545,7 @@ textarea.inp{min-height:216px;resize:vertical}
 .hres .fr__n{display:block}
 .hres .fr__n small i{font-style:normal}
 .hres .fr__n .fr__flag{margin-inline-end:6px;vertical-align:-2px}
-.hres .board .fr:hover .fr__f.win .fr__nm{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.14em}
+@media (hover:hover){.hres .board .fr:hover .fr__f.win .fr__nm{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.14em}}
 .hres .fr__av{position:relative;flex:none;width:56px;height:56px;overflow:hidden;background:var(--plate-2);box-shadow:inset 0 0 0 1px var(--rule)}
 .hres .fr__av>div{width:100%;height:100%;border:0;border-radius:0;background:transparent}
 .hres .fr__f.lose .fr__av img{filter:grayscale(.85) brightness(.82);opacity:.75}
@@ -1595,7 +1610,7 @@ textarea.inp{min-height:216px;resize:vertical}
 .p4r{position:relative;display:grid;grid-template-columns:48px 128px minmax(0,1fr) auto;gap:0 var(--s4);align-items:center;
   min-height:104px;padding:var(--s3) 0;border-bottom:1px solid var(--air-rule)}
 .p4r__n{text-align:right;color:var(--ink-3);transition:color .2s}
-.p4r:hover .p4r__n{color:var(--ink)}
+@media (hover:hover){.p4r:hover .p4r__n{color:var(--ink)}}
 .p4r--champ .p4r__n{color:var(--gold-ink)}
 /* the face stands on the row's bottom line: the row's own padding is given back below it */
 .p4r__ph{align-self:end;position:relative;width:128px;height:80px;margin-bottom:calc(-1 * var(--s3))}
@@ -1603,7 +1618,7 @@ textarea.inp{min-height:216px;resize:vertical}
 .p4r__who{min-width:0}
 .p4r__name{display:block;font:800 1.75rem/1 var(--f-display);font-stretch:72%;text-transform:uppercase;letter-spacing:.005em;color:var(--ink);text-decoration:none;overflow-wrap:break-word}
 .p4r__name::after{content:"";position:absolute;inset:0;z-index:1}
-.p4r:hover .p4r__name{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.14em}
+@media (hover:hover){.p4r:hover .p4r__name{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.14em}}
 .p4r__name:focus-visible{outline:none}
 .p4r:has(.p4r__name:focus-visible){outline:2px solid var(--air-ink);outline-offset:-2px}
 .p4r__nick{margin:4px 0 0;font-size:.88rem;color:var(--ink-3)}
@@ -1866,3 +1881,129 @@ textarea.inp{min-height:216px;resize:vertical}
 }
 @media (prefers-reduced-motion:no-preference){.rbr__tabs button{transition:color .15s,box-shadow .2s}}
 }
+/* d-14 · la película de la ficha (/fights/[id], fight-film.tsx + fight-film-chart.tsx; final/v2/directo.html
+   .film and buildFilm). Only `.pfilm*` selectors: the old film (.film__*) and /en-vivo (.dir) keep their own
+   rules, and nothing here reaches them (pfilm-css.test.ts). Colours by token, so the light and the dark
+   theme both read: lines, bands, marks and heads in --acc/--blue, halos in --bg (the band's own background).
+   SVG text at 12 px, never lowered: the canvas is drawn at the real width of the column after mounting; until
+   then the server paints one canvas per band of column widths (FILM_PRESETS, lib/film-geometry.ts) and the
+   container queries below show the one of the band (12-15 real px). The d-5 label (.film__tip…) keeps its global rules. */
+@layer components {
+.pfilm{margin:0}
+.pfilm__tit{margin:0 0 var(--s4);max-width:30ch}
+/* the scoreboard: face + ●/◆ + surname + figure per corner, blue mirrored, the official clock in the centre */
+.pfilm__now{display:flex;align-items:flex-end;justify-content:space-between;gap:8px 16px;margin:0 0 6px;padding:6px 0 8px;border-bottom:1px solid var(--rule)}
+.pfilm__sd{display:flex;align-items:center;gap:.4em;min-width:0;margin:0;font:700 .8rem/1 var(--f-display);font-stretch:112%;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2)}
+.pfilm__sd--b{flex-direction:row-reverse;text-align:right}
+.pfilm__tx{display:flex;align-items:center;gap:.4em;min-width:0}
+.pfilm__sd--b .pfilm__tx{flex-direction:row-reverse}
+.pfilm__nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pfilm__num{flex:none;min-width:2ch;font:800 2rem/.9 var(--f-display);font-stretch:118%;letter-spacing:0;color:var(--ink);font-variant-numeric:tabular-nums}
+.pfilm__mk{display:inline-block;flex:none;width:.62em;height:.62em;background:currentColor}
+.pfilm__mk--r{border-radius:50%;color:var(--acc)}
+.pfilm__mk--b{transform:rotate(45deg) scale(.86);color:var(--blue)}
+/* the faces: the corner's stripe + a 1 px edge drawn OVER the photo (an inset shadow of the box would sit under it) */
+.pfilm__av{position:relative;flex:none;display:block;width:40px;height:40px;overflow:hidden;background:var(--plate-2)}
+.pfilm__av::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 1px var(--rule)}
+.pfilm__av--r::after{box-shadow:inset 0 -3px 0 var(--acc),inset 0 0 0 1px var(--rule)}
+.pfilm__av--b::after{box-shadow:inset 0 -3px 0 var(--blue),inset 0 0 0 1px var(--rule)}
+.pfilm__av--s{width:24px;height:24px}
+.pfilm__av--s.pfilm__av--r::after{box-shadow:inset 0 -2px 0 var(--acc),inset 0 0 0 1px var(--rule)}
+.pfilm__av--s.pfilm__av--b::after{box-shadow:inset 0 -2px 0 var(--blue),inset 0 0 0 1px var(--rule)}
+.pfilm__clk{position:relative;display:flex;flex:none;flex-direction:column;align-items:center;gap:3px;margin:0;font:700 .75rem/1 var(--f-display);font-stretch:114%;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.pfilm__clk b{font:800 1.05rem/1 var(--f-display);font-stretch:112%;letter-spacing:.02em;color:var(--ink);font-variant-numeric:tabular-nums}
+@media (max-width:600px){
+  .pfilm__av:not(.pfilm__av--s){width:32px;height:32px}
+  /* the surname keeps its .8rem (12,8 px, as d-15's live strip): .72rem was 11,5 px, under DESIGN's 12 px floor */
+  .pfilm__num{font-size:1.7rem}
+}
+/* On the phone, the layout d-15 gave the live film's strip (en-vivo/directo-pelicula.css): each corner is a small
+   grid, the surname ON TOP across its whole half and, under it, face + mark + figure; the clock sits between the
+   two figures. Face beside a name-over-figure stack (d-5) left ~88 px for the surname at 320 and split «HOLLOWAY»
+   mid-word. .pfilm__tx steps aside (display:contents) so the surname and the figure are cells of the corner's grid.
+   From 640 px the surname sits centred on its figure (v2 .film__sd align-items:center). Range syntax: no hole. */
+@media (width < 640px){
+  .pfilm__now{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:8px;align-items:end}
+  .pfilm__sd{grid-row:1;display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:"nm nm nm" "av mk num";gap:6px .4em;align-items:center}
+  .pfilm__sd--r{grid-column:1}
+  .pfilm__sd--b{grid-column:2;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"nm nm nm" "num mk av"}
+  .pfilm__tx{display:contents}
+  .pfilm__sd > .pfilm__av{grid-area:av}
+  .pfilm__sd > .pfilm__mk{grid-area:mk}
+  .pfilm__tx > .pfilm__num{grid-area:num}
+  .pfilm__sd--b .pfilm__num{justify-self:end}
+  .pfilm__nm{grid-area:nm;max-width:100%;overflow:visible;white-space:normal;text-overflow:clip;overflow-wrap:anywhere;line-height:1.1}
+  .pfilm__sd--b .pfilm__nm{justify-self:end;text-align:right}
+  .pfilm__clk{grid-row:1;grid-column:1 / -1;justify-self:center;align-self:end}
+}
+/* the narrowest phones: a little less width per letter, so 13-15 letter surnames still fit on one line at 320 */
+@media (width < 360px){
+  .pfilm__nm{font-stretch:100%;letter-spacing:.02em}
+}
+
+/* the chart */
+.pfilm__svg{display:block;width:100%;height:auto;overflow:visible}
+.pfilm__svg text{font:600 12px var(--f-display);font-stretch:110%;fill:var(--ink-3);letter-spacing:.04em}
+.pfilm__svg .pfilm__rl{font:800 12px var(--f-display);font-stretch:118%;letter-spacing:.08em;fill:var(--ink-2)}
+.pfilm__svg .pfilm__n{font:800 12px var(--f-display);font-stretch:112%;letter-spacing:0;fill:currentColor;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+.pfilm__grid line{stroke:var(--rule)}
+.pfilm__rsep line{stroke:var(--ink-3)}
+.pfilm__rsep rect{fill:var(--plate-2)}
+.pfilm__line--r{stroke:var(--acc)}
+.pfilm__line--b{stroke:var(--blue)}
+.pfilm__band--r{fill:var(--acc)}
+.pfilm__band--b{fill:var(--blue)}
+.pfilm__fm--r,.pfilm__head--r{color:var(--acc)}
+.pfilm__fm--b,.pfilm__head--b{color:var(--blue)}
+.pfilm__halo{stroke:var(--bg)}
+.pfilm__halo-fill{fill:var(--bg)}
+.pfilm__head circle,.pfilm__head rect{fill:currentColor}
+.pfilm__head .pfilm__pulse{fill:none;stroke:currentColor;opacity:0;transform-box:fill-box;transform-origin:center}
+/* the server canvases, one at a time (FILM_PRESETS), picked by the width of the COLUMN: .pfilm__chart is an
+   inline-size container. A viewport media query also counts a classic scrollbar the column does not have
+   (17 px: 11,43 px text at 393, Codex 3-dic) and needed its own canvas for the grip beside the film; the
+   column already says both. Two classes each: the old '.film__plot svg{display:block}' (0,1,1) must not show
+   them all. Range syntax (a <= width < b), bands that touch: a fractional column falls in exactly one.
+   Without container queries (Safari < 16) the middle one shows, stretched, until the client measures. */
+.pfilm__chart{container-type:inline-size}
+.pfilm__svg.pfilm__svg--w288,.pfilm__svg.pfilm__svg--w360,.pfilm__svg.pfilm__svg--w450,.pfilm__svg.pfilm__svg--w562,
+.pfilm__svg.pfilm__svg--w702,.pfilm__svg.pfilm__svg--w877,.pfilm__svg.pfilm__svg--w1096{display:none}
+@container (width < 360px){.pfilm__svg.pfilm__svg--w288{display:block}}
+@container (360px <= width < 450px){.pfilm__svg.pfilm__svg--w360{display:block}}
+@container (450px <= width < 562px){.pfilm__svg.pfilm__svg--w450{display:block}}
+@container (562px <= width < 702px){.pfilm__svg.pfilm__svg--w562{display:block}}
+@container (702px <= width < 877px){.pfilm__svg.pfilm__svg--w702{display:block}}
+@container (877px <= width < 1096px){.pfilm__svg.pfilm__svg--w877{display:block}}
+@container (width >= 1096px){.pfilm__svg.pfilm__svg--w1096{display:block}}
+@supports not (container-type:inline-size){.pfilm__svg.pfilm__svg--w562{display:block}}
+
+/* the legend and the note */
+.pfilm__leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 0;padding:0;list-style:none;font-size:.84rem;color:var(--ink-2)}
+.pfilm__leg li{display:inline-flex;align-items:center;gap:.45em}
+.pfilm__leg .pfilm__who{font-weight:600;color:var(--ink)}
+.pfilm__leg svg{width:14px;height:14px;flex:none;overflow:visible}
+.pfilm__leg .pfilm__ln{width:22px;height:6px}
+.pfilm__ln--r line{stroke:var(--acc)}
+.pfilm__ln--b line{stroke:var(--blue)}
+.pfilm__sw{display:inline-flex;gap:2px}
+.pfilm__leg .pfilm__sw svg{width:10px}
+.pfilm__sw--r{fill:var(--acc)}
+.pfilm__sw--b{fill:var(--blue)}
+.pfilm__nota{margin:6px 0 0;max-width:62ch;font-size:.8rem;line-height:1.45;color:var(--ink-3)}
+/* the d-5 label's third line on the fight page: the marks of that sample («Derribo de Sousa»). The label is
+   white-space:nowrap; this line wraps within 16em so a long pair never makes it wider than a 288 px column */
+.pfilm__ev{display:block;max-width:16em;margin-top:2px;white-space:normal;font-size:.78rem;color:var(--ink-2)}
+
+/* motion (d-5): while the island draws the lines (film-chart-interactive.tsx sets [data-drawing] on its
+   root), the marks and the heads wait, then fade in; each head pulses ONCE, when the island sets [data-drawn]
+   at the end of the draw (never on the server HTML nor when the measured canvas replaces the presets).
+   Reduced motion: the island never draws, so [data-drawn] never comes and nothing pulses. */
+@media (prefers-reduced-motion:no-preference){
+  .pfilm__fm,.pfilm__head{transition:opacity 240ms var(--ease-out)}
+  .pfilm__chart [data-drawing] .pfilm__fm,.pfilm__chart [data-drawing] .pfilm__head{opacity:0;transition:none}
+  .pfilm__chart [data-drawn] .pfilm__pulse{animation:pfilm-pulse 300ms var(--ease-out) 1}
+}
+@media (prefers-reduced-motion:reduce){.pfilm__head .pfilm__pulse{animation:none}}
+@keyframes pfilm-pulse{from{transform:scale(1);opacity:.5}to{transform:scale(2.2);opacity:0}}
+}
+/* fin d-14 · la película de la ficha */

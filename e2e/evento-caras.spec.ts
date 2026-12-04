@@ -785,10 +785,11 @@ async function bloquesEnVivo(page: Page): Promise<BloqueEnVivo[]> {
 }
 
 const PLACA_EN_VIVO = /^(Finalizada|En curso|Sellando|A continuación|Por empezar)/;
-const CARA_EN_VIVO = (ancho: number) => (ancho <= 480 ? 36 : 40);
+// c4 (4-dic): 56 px desde 1240 px, como /eventos; 40 en medio y 36 en el móvil.
+const CARA_EN_VIVO = (ancho: number) => (ancho <= 480 ? 36 : ancho >= 1240 ? 56 : 40);
 
 for (const fijo of ["combate", "previa"] as const) {
-  test(`/en-vivo (${fijo}): la fila del directo, con su columna de estado y las caras de 40/36 px${fijo === "combate" ? ", y el refresco quieto" : ""}`, async ({
+  test(`/en-vivo (${fijo}): la fila del directo, con su columna de estado y las caras de 56/40/36 px${fijo === "combate" ? ", y el refresco quieto" : ""}`, async ({
     page,
     context,
     baseURL,

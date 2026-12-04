@@ -7,11 +7,12 @@ import type { EventBoutFighter } from "@/lib/types";
 // method (the event page's .rh__win). Shared by the home's «Resultados»
 // (last-event-section.tsx) and /en-vivo's «Así acabó la última»
 // (live-idle.tsx, h-13): both sections are .hres, so portada-resultados.css
-// lays it out from 901 px; below, the home hides it and /en-vivo shows it as a
+// lays it out from 901 px; on a phone (≤ 700 px, movil-3, 4-dic) the home sets
+// it beside the headline, on a tablet it hides it, and /en-vivo shows it as a
 // small row (directo-sin.css).
 //
-// Lazy: it is never either page's LCP, and on the home it is display:none up
-// to 900 px, so a phone never asks for it there.
+// Lazy: it is never either page's LCP; on a phone it is asked for only near the
+// section, and on the home's tablet (701-900 px, display:none) never.
 // No record in the caption: the row's is the stored one, not the one the win
 // left him with (as on /eventos/[id]).
 export function LastWinnerFigure({

@@ -421,6 +421,16 @@
     }
   }
 
+  /* c4 (4-dic, owner): on a wide desktop the faces match /eventos (r-9, 56 px). Only from 1240 px:
+     between 1101 and ~1219 px the one-line row is already tight and longer names would overflow.
+     Phones and tablets keep the mockup's 40/36 px. */
+  @media (min-width: 1240px) {
+    .dir .fr__av {
+      width: 56px;
+      height: 56px;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .dir .fr--live .fr__st .dot {
       animation: none;

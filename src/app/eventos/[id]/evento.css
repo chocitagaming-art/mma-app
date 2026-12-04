@@ -467,10 +467,13 @@
     margin-inline-end: 6px;
     vertical-align: -2px;
   }
-  .evd .board .fr:hover .fr__f.win .fr__nm {
-    text-decoration: underline;
-    text-decoration-thickness: 2px;
-    text-underline-offset: 0.14em;
+  /* hover only with a pointer that hovers: a tap on a phone left the winner underlined */
+  @media (hover: hover) {
+    .evd .board .fr:hover .fr__f.win .fr__nm {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 0.14em;
+    }
   }
   .evd .board--next .fr__n {
     color: var(--ink);

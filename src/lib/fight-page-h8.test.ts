@@ -139,9 +139,22 @@ describe("la página del combate, en el orden de la opción B", () => {
 
   it("película y agarre comparten UNA banda, y la banda no se pinta vacía", () => {
     const banda = page.slice(pos('id="pelicula"') - 400, pos("<RoundByRound"));
-    expect(banda).toContain("<FightTimeline");
     expect(banda).toContain("<FightGrip");
     expect(page).toMatch(/hasFilm \|\| hasGrip/);
+  });
+
+  // d-14 (3-dic-2026): the band paints the film of v2/directo.html
+  // (fight-film.tsx). fight-timeline.tsx stays on disk, unused on /fights,
+  // until it is retired in its own task.
+  it("h8 banda: el bloque {hasFilm ? …} contiene '<FightFilm' y ya no '<FightTimeline'", () => {
+    const banda = page.slice(pos('id="pelicula"'), pos("<RoundByRound"));
+    const at = banda.indexOf("{hasFilm ? (");
+    expect(at, "falta el bloque {hasFilm ? (…) : null} en la banda #pelicula").toBeGreaterThan(-1);
+    const bloque = banda.slice(at, banda.indexOf(") : null}", at));
+    expect(bloque).toContain("<FightFilm");
+    expect(bloque).not.toContain("<FightTimeline");
+    expect(page).not.toMatch(/<FightTimeline\b/);
+    expect(page).toContain('import { FightFilm } from "@/components/fight/fight-film";');
   });
 
   it("una cancelada no pinta película, agarre ni asaltos", () => {
@@ -200,6 +213,27 @@ describe("estilo nuevo: sin tarjetas ni letra mono", () => {
     const film = leer("../components/fight/fight-timeline.tsx");
     for (const m of film.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)) {
       expect(m[1], `un <p> con FighterHeadshot dentro: ${m[0].slice(0, 60)}`).not.toMatch(/FighterHeadshot/);
+    }
+  });
+
+  // d-14: the same trap on the film that /fights paints now. In fight-film.tsx
+  // the face is <Face> (a span that wraps FighterHeadshot, a <div>): neither
+  // it nor any block element may sit inside a <p> (the clock and the note are
+  // the only paragraphs).
+  it("🪤 d-14: ningún <p> de fight-film.tsx ni de fight-film-chart.tsx mete una cara ni un bloque (<div>)", () => {
+    const film = leer("../components/fight/fight-film.tsx");
+    // not vacuous: the film paints faces and has paragraphs
+    expect(film).toContain("FighterHeadshot");
+    expect(film).toMatch(/<Face\b/);
+    const parrafos = [...film.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)];
+    expect(parrafos.length, "fight-film.tsx sin ningún <p>: la guarda no mira nada").toBeGreaterThan(0);
+    for (const file of ["fight-film.tsx", "fight-film-chart.tsx"]) {
+      const src = leer(`../components/fight/${file}`);
+      for (const m of src.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)) {
+        expect(m[1], `${file}: un <p> con una cara o un bloque dentro: ${m[0].slice(0, 60)}`).not.toMatch(
+          /FighterHeadshot|<Face\b|<div\b|<figure\b|<ul\b|<FightFilmChart\b/,
+        );
+      }
     }
   });
 });

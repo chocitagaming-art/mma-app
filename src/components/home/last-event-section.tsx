@@ -32,8 +32,9 @@ export { lastEventWinner };
 // (`sections`, portada-res, decision 9 of 1-dic), like /eventos/[id]: the two
 // pages no longer give the same night two different scores.
 // From 901 px the main event winner stands full-body between the headline and
-// the box (the event page's .rh__win); on a phone and a tablet he is hidden
-// and, lazy, never downloaded (portada-resultados.css).
+// the box (the event page's .rh__win); on a phone (≤ 700 px, movil-3, 4-dic) he
+// stands beside the headline, a narrow column; on a tablet he is hidden and,
+// lazy, never downloaded (portada-resultados.css).
 // showRanks=false: on a past card today's ranking would lie.
 export function LastEventSection({
   event,

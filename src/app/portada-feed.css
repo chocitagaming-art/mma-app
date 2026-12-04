@@ -54,8 +54,11 @@
     aspect-ratio: 16 / 11;
     background: #000;
   }
-  .hnews .lead:hover .lead__img img {
-    transform: scale(1.04);
+  /* hover only with a pointer that hovers (here and below): a tap on a phone left it on */
+  @media (hover: hover) {
+    .hnews .lead:hover .lead__img img {
+      transform: scale(1.04);
+    }
   }
   .hnews .lead__cap {
     position: absolute;
@@ -72,10 +75,12 @@
     text-transform: uppercase;
     text-wrap: balance;
   }
-  .hnews .lead:hover h3 {
-    text-decoration: underline;
-    text-decoration-thickness: 3px;
-    text-underline-offset: 0.12em;
+  @media (hover: hover) {
+    .hnews .lead:hover h3 {
+      text-decoration: underline;
+      text-decoration-thickness: 3px;
+      text-underline-offset: 0.12em;
+    }
   }
   .hnews .lead .meta {
     margin: 0;
@@ -118,8 +123,10 @@
   .hnews .story__img {
     aspect-ratio: 4 / 3;
   }
-  .hnews .story:hover .story__img img {
-    transform: scale(1.06);
+  @media (hover: hover) {
+    .hnews .story:hover .story__img img {
+      transform: scale(1.06);
+    }
   }
   .hnews .story h3 {
     margin: 6px 0;
@@ -128,9 +135,11 @@
     text-transform: uppercase;
     text-wrap: balance;
   }
-  .hnews .story:hover h3 {
-    text-decoration: underline;
-    text-decoration-thickness: 2px;
+  @media (hover: hover) {
+    .hnews .story:hover h3 {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+    }
   }
   .hnews .story .meta {
     margin: 0;
@@ -277,8 +286,10 @@
     height: 18px;
     transition: transform var(--d-fast) var(--ease-out);
   }
-  .hvids .tv--canal:hover .tv__go .ico {
-    transform: translateX(4px);
+  @media (hover: hover) {
+    .hvids .tv--canal:hover .tv__go .ico {
+      transform: translateX(4px);
+    }
   }
 
   @media (max-width: 900px) {

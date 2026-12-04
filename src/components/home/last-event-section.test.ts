@@ -218,7 +218,8 @@ describe("«Resultados» de la portada", () => {
     const fig = /<figure class="rh__win"[\s\S]*?<\/figure>/.exec(out)?.[0] ?? "";
     expect(fig).not.toBe("");
     expect(fig).toMatch(/<img[^>]*src="https:\/\/ufc\.com\/x\.png"/);
-    // Not the LCP of the home, and hidden on a phone: lazy, so a phone never asks for it.
+    // Not the LCP of the home, far down on a phone and hidden on a tablet: lazy, so it is
+    // asked for only near the section (and never on the home's tablet).
     expect(fig).toMatch(/<img[^>]*loading="lazy"/);
     const cap = /<figcaption[^>]*>([\s\S]*?)<\/figcaption>/.exec(fig)?.[1] ?? "";
     expect(cap).toContain('<span class="plate plate--tally">Gana</span>');

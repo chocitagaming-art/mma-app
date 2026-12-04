@@ -357,6 +357,10 @@ test("los nodos que el resolvedor de degradados NO sabe medir siguen siendo los 
     'no hay ancestro con degradado · .btn--line.btn[href="/eventos/N"]',
     'no hay ancestro con degradado · .btn--line.btn[href="/en-vivo"]',
     "no hay ancestro con degradado · .cara__acts > div > .btn--line.btn",
+    // 4-dic ([desborde]): once the header strip stopped widening the phone page, axe found the
+    // footer's «Ver la cartelera» unique by its href alone and writes it bare. Same button, same
+    // cage photo, same pixel check in e2e/jaula-contraste.spec.ts.
+    'no hay ancestro con degradado · a[href="/eventos/N"]',
   ];
   expect(
     degradados.sinResolver

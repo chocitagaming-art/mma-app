@@ -1,0 +1,252 @@
+// d-14 (d14-3): the data «La película» of /fights/[id] needs of its own.
+//
+// The fight page shows a FINISHED fight, so a few things the live film of
+// /en-vivo draws as they came must be read differently here. Everything is
+// done on top of filmMarks/filmTotals, never inside them: /en-vivo keeps
+// drawing exactly what it drew (decision 7 of 3-dic-2026).
+//
+//   · Takedowns and submission attempts ESPN withdrew at the close are capped
+//     at the corner's FINAL figure (fight-timeline.tsx did the same for
+//     takedowns). The cap only takes away, it never invents a mark.
+//   · The accessible label does not say the grip time: FightGrip, next to it,
+//     says it from the official record, and the house word is «agarre», never
+//     «control» (fight-grip.tsx:26-28).
+//   · The clock and the X axis end at the official end of the fight
+//     (endRound/endTime), not at the scheduled rounds: there is no «time not
+//     fought» left to hatch in a fight that is over (decision 3).
+
+import { fightDurationSeconds } from "@/lib/fight-grip";
+import {
+  MAX_PERIOD,
+  periodForSeconds,
+  type FightTimeline,
+  type FightTimelineSample,
+} from "@/lib/fight-timeline";
+import {
+  filmClock,
+  filmMmss,
+  filmTotals,
+  type FilmCorner,
+  type FilmCornerTotals,
+  type FilmMark,
+} from "@/lib/film-marks";
+
+export type FichaFilmTotals = { red: FilmCornerTotals; blue: FilmCornerTotals };
+
+/**
+ * filmTotals, with the submission attempts read like the takedowns: ESPN's LAST
+ * figure for the corner, not the running maximum of the live samples. Never
+ * above what the marks add up to (the cap only takes away).
+ */
+export function fichaFilmTotals(
+  samples: readonly FightTimelineSample[],
+  redId: number | null,
+  blueId: number | null,
+  timeline: FightTimeline,
+): FichaFilmTotals {
+  const live = filmTotals(samples, redId, blueId, timeline);
+  const lastOf = (id: number | null, key: "sub" | "tdl"): number | null => {
+    if (id == null) return null;
+    for (let i = samples.length - 1; i >= 0; i--) {
+      const value = samples[i].byFighter[String(id)]?.[key];
+      if (value != null) return value;
+    }
+    return null;
+  };
+  // Takedowns too: the timeline's tdTotal only reads samples that bring `ssl`
+  // (buildCornerSeries skips the others), so a closing sample with `tdl` and no
+  // `ssl` would keep a withdrawn takedown (Codex, 3-dic: tdl 1 → 2 → 1).
+  const cap = (value: number, last: number | null) => (last == null ? value : Math.max(0, Math.min(value, last)));
+  const corner = (t: FilmCornerTotals, id: number | null): FilmCornerTotals => ({
+    ...t,
+    td: cap(t.td, lastOf(id, "tdl")),
+    sub: cap(t.sub, lastOf(id, "sub")),
+  });
+  return { red: corner(live.red, redId), blue: corner(live.blue, blueId) };
+}
+
+const MARK_ID = /^(red|blue)-(?:kd|td|sub)-(\d+)$/;
+
+/**
+ * The marks of the fight page: takedowns and submission attempts capped, per
+ * corner, at the final figure. The FIRST ones stay (a correction always
+ * withdraws the last one credited). A mark ×2 over budget keeps its id and
+ * drops to ×1. Glyphs stacked on the same point close the gap a withdrawn one
+ * leaves (the knockdown ring, level 0, never moves).
+ */
+export function fichaFilmMarks(marks: readonly FilmMark[], totals: FichaFilmTotals): FilmMark[] {
+  const budget: Record<FilmCorner, { td: number; sub: number }> = {
+    red: { td: totals.red.td, sub: totals.red.sub },
+    blue: { td: totals.blue.td, sub: totals.blue.sub },
+  };
+  const kept: FilmMark[] = [];
+  for (const mark of marks) {
+    if (mark.kind === "kd") {
+      kept.push(mark);
+      continue;
+    }
+    const left = budget[mark.corner][mark.kind];
+    const count = Math.min(mark.count, Math.max(0, left));
+    if (count <= 0) continue;
+    budget[mark.corner][mark.kind] = left - count;
+    kept.push(count === mark.count ? mark : { ...mark, count });
+  }
+  // Re-stack per point (corner + index of the point, read from the stable id).
+  const levels = new Map<string, number>();
+  return kept.map((mark) => {
+    if (mark.kind === "kd") return mark;
+    const match = MARK_ID.exec(mark.id);
+    const point = match ? `${match[1]}-${match[2]}` : mark.id;
+    const level = (levels.get(point) ?? 0) + 1;
+    levels.set(point, level);
+    return level === mark.level ? mark : { ...mark, level };
+  });
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function cornerWords(name: string, t: FilmCornerTotals): string {
+  return (
+    `${name} ${plural(t.ssl, "golpe", "golpes")}, ${plural(t.td, "derribo", "derribos")}, ` +
+    `${plural(t.sub, "intento de sumisión", "intentos de sumisión")} y ${plural(t.kd, "caída", "caídas")}`
+  );
+}
+
+/**
+ * The film's aria-label on the fight page. Strikes, takedowns, attempts and
+ * knockdowns per corner; no grip time (FightGrip says it from the record).
+ * Without a record (`official: false`, a fight still going on) it ends at the
+ * last sample, not at «the end of the fight».
+ *
+ * `measured`: whether each corner has a line (timeline[corner].final != null).
+ * A corner ESPN never measured is «sin datos de ESPN», as the scoreboard's «—»,
+ * never a row of made-up zeros (Codex, 3-dic). Default: both measured.
+ */
+export function fichaFilmLabel(
+  names: { red: string; blue: string },
+  totals: FichaFilmTotals,
+  clock: { round: number; clock: string; official?: boolean },
+  measured: { red: boolean; blue: boolean } = { red: true, blue: true },
+): string {
+  const until = clock.official === false ? "hasta la última muestra, en el asalto" : "hasta el final del combate en el asalto";
+  const words = (corner: FilmCorner) =>
+    measured[corner] ? cornerWords(names[corner], totals[corner]) : `${names[corner]}: sin datos de ESPN`;
+  return (
+    `Golpes significativos según las muestras de ESPN, ${until} ${clock.round}, ${clock.clock}. ` +
+    `${words("red")}; ${words("blue")}.`
+  );
+}
+
+/**
+ * Seconds of the official end of the fight: (endRound − 1)·300 + endTime.
+ * KO in R1 at 0:45 → 45; R3 5:00 → 900; no record → null. Same definition as
+ * the grip block (fight-grip.ts) on purpose: one fight, one duration.
+ */
+export function fichaFilmEndSeconds(endRound: number | null, endTime: string | null): number | null {
+  return fightDurationSeconds(endRound, endTime);
+}
+
+/**
+ * The X domain of the fight page: the official end; without a record, the last
+ * second with a sample; and never shorter than that last second.
+ */
+export function fichaFilmDomain(
+  lastSampleSeconds: number,
+  endRound: number | null,
+  endTime: string | null,
+): number {
+  const end = fichaFilmEndSeconds(endRound, endTime);
+  return Math.max(end ?? lastSampleSeconds, lastSampleSeconds);
+}
+
+/**
+ * Rounds actually fought (R1..Rn plates). The official round of the record
+ * when there is one: «R2 0:00» is two rounds although its 300 s are one, and a
+ * stray «R1 6:28» is one although its 388 s spill into a second (Codex, 3-dic).
+ * Without a record, the rounds of the domain: 900 → 3, never 4.
+ *
+ * The record counts only when it is COMPLETE (round and a valid time), as for
+ * the clock and the axis: endRound 3 with no endTime is no record, or the R3
+ * plate would sit on the right edge of an axis that ends in R2 while the clock
+ * says «R2 2:00» (Codex, 3-dic).
+ */
+export function fichaFilmRounds(
+  domainSeconds: number,
+  endRound: number | null = null,
+  endTime: string | null = null,
+): number {
+  const complete = fichaFilmEndSeconds(endRound, endTime) != null;
+  if (complete && endRound != null && Number.isInteger(endRound) && endRound >= 1 && endRound <= MAX_PERIOD) return endRound;
+  return periodForSeconds(domainSeconds);
+}
+
+/**
+ * The scoreboard clock: the official end of the record (R3 4:34) when there is
+ * one; otherwise, the clock of the last sample (filmClock). `official` says
+ * which: without a record the fight may still be going on, so nothing may call
+ * that clock «the end of the fight».
+ */
+export function fichaFilmClock(
+  now: number,
+  endRound: number | null,
+  endTime: string | null,
+): { round: number; clock: string; label: string; official: boolean } {
+  const end = fichaFilmEndSeconds(endRound, endTime);
+  if (end == null || endRound == null) return { ...filmClock(now), official: false };
+  const clock = filmMmss(end - (endRound - 1) * 300);
+  return { round: endRound, clock, label: `R${endRound} ${clock}`, official: true };
+}
+
+/** What a screen reader hears before the scoreboard clock (the clock itself is «R3 4:34»). */
+export function fichaFilmClockLead(official: boolean): string {
+  return official ? "Final del combate: " : "Última muestra: ";
+}
+
+/**
+ * Where ESPN redid the count, if it did (a cumulative line that goes down):
+ *   · "cierre": one line's LAST stretch goes down (14232: blue 65 → 46 at the
+ *     close);
+ *   · "cierre-dos": BOTH lines' last stretch goes down (18726: red 35 → 29 and
+ *     blue 42 → 13; «una línea baja» would be false, Codex 3-dic);
+ *   · "durante": a line goes down earlier but its last stretch does not
+ *     (10 → 7 → 9: saying «it drops in the last stretch» would be false, Codex
+ *     3-dic);
+ *   · null: no line ever goes down.
+ * Painted as is (decision 6), with the matching sentence in the note.
+ */
+export type FichaFilmCorrection = "cierre" | "cierre-dos" | "durante" | null;
+
+export function fichaFilmCorrected(timeline: FightTimeline): FichaFilmCorrection {
+  let during = false;
+  let closing = 0;
+  for (const corner of ["red", "blue"] as const) {
+    const points = timeline[corner].points;
+    if (points.length >= 2 && points[points.length - 1].value < points[points.length - 2].value) closing++;
+    if (points.some((p, i) => i > 0 && p.value < points[i - 1].value)) during = true;
+  }
+  if (closing === 2) return "cierre-dos";
+  if (closing === 1) return "cierre";
+  return during ? "durante" : null;
+}
+
+/** Visible texts of the fight-page film. House vocabulary: agarre / sujeta. */
+export const FICHA_FILM_TEXT = {
+  legendGrip: "Agarre, del color de quien sujeta",
+} as const;
+
+/**
+ * The note under the film: where each figure comes from. `gripBeside`: the
+ * official grip block (FightGrip) is on the page next to the film; without it
+ * the note does not point at a block that is not there.
+ */
+export function fichaFilmNote(correction: FichaFilmCorrection, gripBeside: boolean): string {
+  let note =
+    "Las líneas son golpes significativos, de las muestras de ESPN tomadas durante el combate. Cada marca cae en " +
+    "la muestra en que llega (una cada ~20-30 s), no en el segundo exacto; la sombra cubre el tramo entre dos " +
+    "muestras en que uno sujetaba al otro.";
+  if (gripBeside) note += " El reparto oficial del agarre sale del acta.";
+  if (correction === "cierre") note += " Al cerrar, ESPN rehízo la cuenta: por eso una línea baja en el último tramo.";
+  if (correction === "cierre-dos") note += " Al cerrar, ESPN rehízo la cuenta: por eso las dos líneas bajan en el último tramo.";
+  if (correction === "durante") note += " ESPN corrigió la cuenta durante el combate: por eso una línea baja en un tramo.";
+  return note;
+}

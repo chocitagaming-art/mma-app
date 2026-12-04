@@ -24,9 +24,11 @@ import {
 //   element is back to its CSS state, which is the final one. Never paused
 //   ahead of time: a paused animation never «finishes», and several e2e specs
 //   wait on `animation.finished`.
-//   prefers-reduced-motion: reduce → nothing moves.
+//   prefers-reduced-motion: reduce → nothing moves, also when it is switched on
+//   after mounting (read again right before drawing; a draw under way stops).
 // · THE LABEL. Pointer, finger or keyboard: the fight minute and each corner's
-//   strikes at the closest stop (lib/film-tip.ts, tested). The hairline and the
+//   strikes at the closest stop (lib/film-tip.ts, tested), and on the fight
+//   page the marks of that sample («Derribo de Sousa»). The hairline and the
 //   label are HTML over the SVG, positioned in % of the canvas, so the server
 //   markup never changes. A screen reader hears the same thing through a polite
 //   live region, only on keyboard moves (a moving mouse would flood it).
@@ -50,7 +52,21 @@ type Props = {
   geometry: FilmTipGeometry & { height: number; padTop: number; plotHeight: number };
   redName: string;
   blueName: string;
+  /**
+   * The group the draw grows from the left. Default '.film__lines' (FightTimeline);
+   * the fight-page film (fight-film-chart.tsx, d-14) passes '.pfilm__lines'.
+   */
+  drawSelector?: string;
 };
+
+/**
+ * The group to draw, looked up when the chart enters the screen: the first
+ * match that is actually laid out (a canvas hidden by CSS has no client rects).
+ */
+function drawTarget(root: HTMLElement, selector: string): SVGGElement | null {
+  const all = Array.from(root.querySelectorAll<SVGGElement>(selector));
+  return all.find((el) => el.getClientRects().length > 0) ?? all[0] ?? null;
+}
 
 function reducedMotion(): boolean {
   try {
@@ -68,7 +84,15 @@ function focusVisible(el: Element): boolean {
   }
 }
 
-export function FilmChartInteractive({ children, stops, marks, geometry, redName, blueName }: Props) {
+export function FilmChartInteractive({
+  children,
+  stops,
+  marks,
+  geometry,
+  redName,
+  blueName,
+  drawSelector = ".film__lines",
+}: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<number | null>(null);
@@ -84,25 +108,73 @@ export function FilmChartInteractive({ children, stops, marks, geometry, redName
   useEffect(() => {
     const root = rootRef.current;
     if (!root || reducedMotion() || !("IntersectionObserver" in window)) return;
-    const lines = root.querySelector<SVGGElement>(".film__lines");
-    if (!lines || typeof lines.animate !== "function") return;
+    if (!root.querySelector(drawSelector)) return;
+    // The draw under way, if any, so it can be stopped.
+    let draw: Animation | null = null;
+    const stopDrawing = () => root.removeAttribute("data-drawing");
     const io = new IntersectionObserver(
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return;
         io.disconnect();
-        lines.animate(
+        // Looked up NOW, not when the effect ran: the fight-page film swaps the
+        // server's two preset canvases for one measured canvas right after
+        // mounting, so an element found earlier may be detached by now.
+        const lines = drawTarget(root, drawSelector);
+        if (!lines || typeof lines.animate !== "function") return;
+        // The preference is read again right before moving: it may have been
+        // switched on after mounting, while the reader scrolled down (Codex, 3-dic).
+        if (reducedMotion()) return;
+        // While it draws, the root says so: CSS may hold the marks and the
+        // heads back and fade them in when the lines are complete. When the
+        // draw has FINISHED it says that too ([data-drawn], once): the fight
+        // page's heads pulse on it, so they pulse once, at the end of the draw
+        // (not on the server HTML, nor when the measured canvas mounts).
+        root.setAttribute("data-drawing", "");
+        const run = lines.animate(
           [
             { transform: "scaleX(0)", opacity: 0.2 },
             { transform: "scaleX(1)", opacity: 1 },
           ],
           { duration: DRAW_MS, easing: DRAW_EASING },
         );
+        draw = run;
+        run.finished.then(
+          () => {
+            draw = null;
+            stopDrawing();
+            root.setAttribute("data-drawn", "");
+          },
+          () => {
+            // cancelled (reduced motion switched on, or unmounted): the lines are
+            // back to their CSS state, the final picture; no [data-drawn], no pulse
+            draw = null;
+            stopDrawing();
+          },
+        );
       },
       { threshold: 0, rootMargin: "0px 0px -12% 0px" },
     );
+    // Reduced motion switched on later: never start, and stop a draw under way.
+    let media: MediaQueryList | null = null;
+    try {
+      media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    } catch {
+      media = null;
+    }
+    const onMotionChange = (e: MediaQueryListEvent) => {
+      if (!e.matches) return;
+      io.disconnect();
+      draw?.cancel();
+    };
+    media?.addEventListener?.("change", onMotionChange);
     io.observe(root);
-    return () => io.disconnect();
-  }, []);
+    return () => {
+      io.disconnect();
+      media?.removeEventListener?.("change", onMotionChange);
+      draw?.cancel();
+      stopDrawing();
+    };
+  }, [drawSelector]);
 
   // A tap outside closes a label opened by touch.
   useEffect(() => {
@@ -214,6 +286,8 @@ export function FilmChartInteractive({ children, stops, marks, geometry, redName
             <b>{text.when}</b>
             <br />
             {text.who}
+            {/* d-14: the marks of that sample (only the fight-page film sends them) */}
+            {text.events ? <span className="pfilm__ev">{text.events}</span> : null}
           </>
         ) : null}
       </div>
