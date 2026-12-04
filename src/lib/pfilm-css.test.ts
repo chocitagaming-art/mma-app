@@ -182,6 +182,23 @@ describe("pfilm-css · 12 px", () => {
     expect(lowered.map((r) => r.selectors.join(","))).toEqual([]);
   });
 
+  // Codex (3-dic): the «R3» of the scoreboard clock was .72rem = 11,52 px, copied
+  // from the mock-up and from /en-vivo (.film__clk keeps it: the live film is not touched).
+  it("ningún texto del bloque d-14 baja de 12 px, tampoco fuera del SVG (el «R3» del reloj, .75rem)", () => {
+    const sizes = parse(block())
+      .filter((r) => !r.at.some((a) => a.startsWith("@keyframes")))
+      .flatMap((r) =>
+        [...r.body.matchAll(/font(?:-size)?:[^;]*?(\d*\.?\d+)(rem|px)/g)].map((m) => ({
+          rule: r.selectors.join(","),
+          px: Number(m[1]) * (m[2] === "rem" ? 16 : 1),
+        })),
+      );
+    expect(sizes.length).toBeGreaterThan(5);
+    expect(sizes.filter((s) => s.px < 12)).toEqual([]);
+    const clk = parse(block()).find((r) => r.selectors.includes(".pfilm__clk"));
+    expect(clk?.body).toMatch(/font:\s*700 \.75rem\/1/);
+  });
+
   it("ningún texto del SVG baja de 12 px (placas Rn y cifras ×n incluidas)", () => {
     const sizes = parse(block())
       .filter((r) => r.selectors.some((s) => s.startsWith(".pfilm__svg")))
