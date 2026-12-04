@@ -12,6 +12,7 @@ import {
   type LiveEventCandidate,
 } from "@/lib/queries/live";
 import type { EventDetail, EventWeighIn } from "@/lib/types";
+import type { EventVideo } from "@/lib/ufc-tv";
 
 // Everything /en-vivo reads, in one place (tanda 6, F1). page.tsx paints it;
 // the refresh Server Action (app/en-vivo/actions.ts) runs it in STRICT mode
@@ -79,6 +80,30 @@ export function readEnVivoFixtureOdds(
   return fixtureModeOn(env) && cookieValue === "foco" ? "foco" : null;
 }
 
+// The fourth canned cookie, d-16: `en_vivo_fixture_senal=directo` serves the
+// canned broadcast as «En directo» (state 'live'). The canned video is written
+// by hand, and a hand-written video is never 'live' (manualBroadcastState), so
+// without this no e2e could see the phone layout of a real live broadcast: the
+// player right under the duel. Same guard as the others: never in production.
+export const EN_VIVO_FIXTURE_SIGNAL_COOKIE = "en_vivo_fixture_senal";
+
+export function readEnVivoFixtureSignal(
+  env: Record<string, string | undefined>,
+  cookieValue: string | undefined,
+): "directo" | null {
+  return fixtureModeOn(env) && cookieValue === "directo" ? "directo" : null;
+}
+
+// Applies that cookie to the resolved broadcast: only a real video object turns
+// 'live'; 'off', null and «no signal» come back untouched (same object).
+export function withFixtureSignal(
+  video: EventVideo | null | "off",
+  signal: "directo" | null | undefined,
+): EventVideo | null | "off" {
+  if (signal !== "directo" || video == null || video === "off") return video;
+  return { ...video, state: "live" };
+}
+
 export type LiveSnapshot = {
   // The canned state served, or null on the real path. The page marks it in
   // the DOM so an e2e can FAIL (not skip) when it hits a real server.
@@ -90,6 +115,8 @@ export type LiveSnapshot = {
   weighIns: EventWeighIn[];
   liveStats: Map<number, LiveFightStats>;
   sampleSeries: Map<number, FightTimelineSample[]>;
+  // d-16: the canned «En directo» (only ever set on the canned path).
+  fixtureSignal?: "directo" | null;
 };
 
 // ── Strict reads ────────────────────────────────────────────────────────────
@@ -183,7 +210,11 @@ export async function loadLiveSnapshot(
       const { enVivoFixtureSnapshot } = await import("@/lib/__fixtures__/en-vivo-estados");
       const rounds = readEnVivoFixtureRounds(process.env, jar.get(EN_VIVO_FIXTURE_ROUNDS_COOKIE)?.value);
       const odds = readEnVivoFixtureOdds(process.env, jar.get(EN_VIVO_FIXTURE_ODDS_COOKIE)?.value);
-      return enVivoFixtureSnapshot(fixture, now, { focusRounds: rounds, onlyFocusOdds: odds === "foco" });
+      const signal = readEnVivoFixtureSignal(process.env, jar.get(EN_VIVO_FIXTURE_SIGNAL_COOKIE)?.value);
+      return {
+        ...enVivoFixtureSnapshot(fixture, now, { focusRounds: rounds, onlyFocusOdds: odds === "foco" }),
+        fixtureSignal: signal,
+      };
     }
   }
 

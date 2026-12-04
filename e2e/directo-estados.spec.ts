@@ -74,6 +74,38 @@ async function setOnlyFocusOdds(context: BrowserContext, baseURL: string | undef
   await context.addCookies([{ name: "en_vivo_fixture_cuotas", value: "foco", domain: host, path: "/" }]);
 }
 
+/**
+ * d-16 (4-dic, the owner): on the phone (≤ 600 px) a video that is NOT «En
+ * directo» closes AHORA, under the film's strip and the odds, so it moves on
+ * purpose when they change. The canned video is «Repetición» (written by hand,
+ * never 'live'), and P0-4's strict «the player does not move» is about a real
+ * live broadcast: the cookie en_vivo_fixture_senal=directo serves the canned
+ * video as «En directo» (lib/live-snapshot.ts). Every test here that compares
+ * the player's vertical position at ≤ 600 px sets it, and checks it took
+ * (expectLiveSignal); null takes it away. The layout without it:
+ * directo-video-orden.spec.ts.
+ */
+async function setSignal(
+  context: BrowserContext,
+  baseURL: string | undefined,
+  signal: "directo" | null,
+): Promise<void> {
+  if (signal === null) {
+    await context.clearCookies({ name: "en_vivo_fixture_senal" });
+    return;
+  }
+  const host = new URL(baseURL ?? "http://localhost:3217").hostname;
+  await context.addCookies([{ name: "en_vivo_fixture_senal", value: signal, domain: host, path: "/" }]);
+}
+
+/** The signal cookie must not be ignored in silence: the broadcast band says «En directo». */
+async function expectLiveSignal(page: Page, label: string): Promise<void> {
+  await expect(
+    page.locator('.dir .tvw [data-broadcast-state="live"]'),
+    `${label}: el vídeo no sale «En directo» (¿el servidor no lee la cookie en_vivo_fixture_senal?)`,
+  ).toHaveCount(1);
+}
+
 async function openState(page: Page, context: BrowserContext, baseURL: string | undefined, state: State) {
   await setState(context, baseURL, state);
   await page.goto("/en-vivo");
@@ -140,7 +172,10 @@ test("turnero: combate → sellando → resultado sin mover el reproductor, y ca
   test.setTimeout(180_000);
   await fakeYouTubeEmbeds(page);
   await page.clock.install();
+  // d-16: P0-4 is about a real live broadcast (see setSignal); movil-light measures at 390.
+  await setSignal(context, baseURL, "directo");
   await openState(page, context, baseURL, "combate");
+  await expectLiveSignal(page, "combate");
   await esperarHidratacion(page);
   // AutoRefresh is mounted (amendment 11): before that, jumping the clock jumps nothing.
   await expect(page.locator('[data-fresh="run"]')).toHaveCount(1);
@@ -172,6 +207,7 @@ test("turnero: combate → sellando → resultado sin mover el reproductor, y ca
     await page.clock.fastForward(21_000);
     expect((await action).status()).toBe(200);
     await expectCanned(page, state);
+    await expectLiveSignal(page, state);
   };
 
   const samePlayer = async (label: string) => {
@@ -243,10 +279,13 @@ test("a 390 px el vídeo asoma por encima de 700 px", async ({ page, context, ba
   test.skip(testInfo.project.name !== "movil-light", "es la medida del móvil (390 px)");
   test.setTimeout(120_000);
   await fakeYouTubeEmbeds(page);
+  // d-16: with «Repetición» the video goes under the odds on purpose (see setSignal).
+  await setSignal(context, baseURL, "directo");
   for (const rounds of [3, 5] as const) {
     await setRounds(context, baseURL, rounds);
     for (const state of ["combate", "sellando", "resultado"] as const) {
       await openState(page, context, baseURL, state);
+      await expectLiveSignal(page, `«${state}» a ${rounds} asaltos`);
       await expect(page.locator(".dir .st .rounds li")).toHaveCount(rounds);
       await page.evaluate(() => window.scrollTo(0, 0));
       const top = await page.locator(".dir .tvw").evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
@@ -286,7 +325,10 @@ for (const { name, rounds, firstResult } of TURNEROS) {
     await page.clock.install();
     await setRounds(context, baseURL, rounds);
     await setOnlyFocusOdds(context, baseURL, firstResult);
+    // d-16: 360 and 390 are among the widths, so P0-4's real live (see setSignal).
+    await setSignal(context, baseURL, "directo");
     await openState(page, context, baseURL, "combate");
+    await expectLiveSignal(page, `combate ${name}`);
     const favourite = page.locator(".dir .ev__side .ev__cnt").nth(1);
     if (firstResult) {
       // Nothing to count yet: the line is there, hidden (its box reserved).
@@ -343,6 +385,7 @@ for (const { name, rounds, firstResult } of TURNEROS) {
       await page.clock.fastForward(21_000);
       expect((await action).status()).toBe(200);
       await expectCanned(page, state);
+      await expectLiveSignal(page, `«${state}» ${name}`);
     };
 
     for (const state of ["sellando", "resultado"] as const) {
@@ -547,6 +590,9 @@ test("el esqueleto reserva el sitio del reproductor: el vídeo no salta al llega
   await fakeYouTubeEmbeds(page);
   await setRounds(context, baseURL, 3);
   await setOnlyFocusOdds(context, baseURL, false);
+  // d-16: the skeleton reserves the place of the «En directo» video, right under
+  // the duel; a «Repetición» lands lower on the phone on purpose (see setSignal).
+  await setSignal(context, baseURL, "directo");
   await setState(context, baseURL, "combate");
   await page.goto("/privacidad");
   await esperarHidratacion(page);
@@ -575,6 +621,7 @@ test("el esqueleto reserva el sitio del reproductor: el vídeo no salta al llega
   }
   release();
   await expectCanned(page, "combate");
+  await expectLiveSignal(page, "combate tras el esqueleto");
   await expect(page.locator(".dir.carga")).toHaveCount(0);
   for (const width of SKELETON_WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
@@ -850,10 +897,13 @@ test("«entre»: el reproductor y el duelo no cambian respecto a «combate» y �
   await fakeYouTubeEmbeds(page);
   await setRounds(context, baseURL, 3);
   await setOnlyFocusOdds(context, baseURL, false);
+  // d-16: 360 and 390 are among the widths, so P0-4's real live (see setSignal).
+  await setSignal(context, baseURL, "directo");
   type Reading = { player: Rect; st: Rect; duel: Partial<Rect>; boxes: number[] };
   const readings: Partial<Record<State, Record<number, Reading>>> = {};
   for (const state of ["combate", "resultado", "entre"] as const) {
     await openState(page, context, baseURL, state);
+    await expectLiveSignal(page, `«${state}»`);
     await page.evaluate(() => document.fonts.ready);
     readings[state] = {};
     for (const width of WIDTHS) {
