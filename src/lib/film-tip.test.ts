@@ -177,6 +177,25 @@ describe("filmTipText: what the label says (and what a screen reader hears)", ()
     });
   });
 
+  // d-14 (Codex, 3-dic): the keyboard and the screen reader hear the marks of the sample too.
+  it("with events: a third line for the label and the events after the strikes, in what is read aloud", () => {
+    const stop = { seconds: 70, label: "R1 · 1:10", red: 8, blue: 5, events: ["Derribo de Sousa", "Caída (KD) de Miranda"] };
+    expect(filmTipText(stop, "Sousa", "Miranda")).toEqual({
+      when: "R1 · 1:10",
+      who: "Sousa 8 · Miranda 5",
+      events: "Derribo de Sousa · Caída (KD) de Miranda",
+      spoken: "R1 · 1:10: Sousa 8 golpes, Miranda 5 golpes. Derribo de Sousa; Caída (KD) de Miranda.",
+    });
+  });
+
+  it("no events (or only blanks): exactly what d-5 said, no events key", () => {
+    for (const events of [undefined, [], ["  "]]) {
+      const out = filmTipText({ seconds: 10, label: "R1 · 0:10", red: 1, blue: 0, events }, "A", "B");
+      expect(out).not.toHaveProperty("events");
+      expect(out.spoken).toBe("R1 · 0:10: A 1 golpe, B 0 golpes.");
+    }
+  });
+
   it("one strike is singular", () => {
     const stop = { seconds: 10, label: "R1 · 0:10", red: 1, blue: 0 };
     expect(filmTipText(stop, "A", "B").spoken).toBe("R1 · 0:10: A 1 golpe, B 0 golpes.");

@@ -16,6 +16,11 @@ export type FilmTipStop = {
   // no point yet (or no series at all). Never a made-up 0.
   red: number | null;
   blue: number | null;
+  /**
+   * What the film marks at this second, in words («Derribo de Sousa»). Only the
+   * fight page's film (d-14) fills it; written on the server, like `label`.
+   */
+  events?: string[];
 };
 
 /**
@@ -113,13 +118,17 @@ export function filmTipText(
   stop: FilmTipStop,
   redName: string,
   blueName: string,
-): { when: string; who: string; spoken: string } {
+): { when: string; who: string; spoken: string; events?: string } {
   const shown = (v: number | null) => (v == null ? "—" : String(v));
   const said = (v: number | null) =>
     v == null ? "sin datos" : `${v} ${v === 1 ? "golpe" : "golpes"}`;
-  return {
+  const base = {
     when: stop.label,
     who: `${redName} ${shown(stop.red)} · ${blueName} ${shown(stop.blue)}`,
     spoken: `${stop.label}: ${redName} ${said(stop.red)}, ${blueName} ${said(stop.blue)}.`,
   };
+  const events = stop.events?.filter((e) => e.trim() !== "") ?? [];
+  if (events.length === 0) return base;
+  // the label shows them on a third line; the screen reader hears them after the strikes
+  return { ...base, events: events.join(" · "), spoken: `${base.spoken} ${events.join("; ")}.` };
 }

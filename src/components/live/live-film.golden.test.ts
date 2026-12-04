@@ -92,6 +92,13 @@ describe("LiveFilm · foto dorada de /en-vivo (d-14 no la cambia)", () => {
     expect(html).toBe(golden("live-film-strip.html"));
   });
 
+  it("golden tira en directo: part='strip', live={true} → igual a live-film-strip-live.html (con film__nowline)", () => {
+    const html = render({ part: "strip", live: true });
+    expect(html).toContain("film__nowline");
+    expect(html).toContain("-tira-");
+    expect(html).toBe(golden("live-film-strip-live.html"));
+  });
+
   it("golden 5 asaltos sin foto: scheduledRounds=5, división femenina, sin headshotUrl → igual a live-film-full-5r.html", () => {
     const html = render({
       scheduledRounds: 5,

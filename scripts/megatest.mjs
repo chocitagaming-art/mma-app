@@ -52,7 +52,16 @@ import { existsSync, rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { e2eVerdict, parsePort, pickFreePort, portHolders, readE2eReport, whyPortTaken } from "./megatest-lib.mjs";
+import {
+  e2eVerdict,
+  parsePort,
+  pickFreePort,
+  portHolders,
+  readE2eReport,
+  runTee,
+  shouldRetryE2e,
+  whyPortTaken,
+} from "./megatest-lib.mjs";
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ING = resolve(APP, "..", "mma-ingesta");
@@ -216,19 +225,34 @@ for (const step of pendientes) {
       continue;
     }
   }
-  // A report left by an earlier run must not vouch for this one.
-  if (step.report) rmSync(step.report, { force: true });
-  const proc = spawnSync(step.cmd, {
-    cwd: step.cwd,
-    stdio: "inherit",
-    shell: true,
-    env: { ...process.env, PYTHONUTF8: "1", ...step.env },
-  });
-  let ok = proc.status === 0;
+  const env = { ...process.env, PYTHONUTF8: "1", ...step.env };
+  let status;
+  let ok;
   let detail = "";
-  if (step.report) ({ ok, detail } = e2eVerdict(proc.status, readE2eReport(step.report)));
+  if (step.report) {
+    // The e2e gate: its output is kept too, to tell a Google Fonts hiccup in
+    // `next build` (retried once, and said in the verdict) from a real red.
+    for (let attempt = 1; ; attempt++) {
+      // A report left by an earlier run (or try) must not vouch for this one.
+      rmSync(step.report, { force: true });
+      const run = await runTee(step.cmd, { cwd: step.cwd, env });
+      status = run.status;
+      const report = readE2eReport(step.report);
+      ({ ok, detail } = e2eVerdict(status, report));
+      if (!shouldRetryE2e({ attempt, ok, report, output: run.output })) {
+        if (attempt > 1) detail += " — 2.º intento: en el 1.º Google Fonts tumbó el build";
+        break;
+      }
+      console.log(
+        "\n\x1b[33m↻ Google Fonts tumbó `next build` antes de correr ningún test. Se repite la puerta UNA vez.\x1b[0m\n",
+      );
+    }
+  } else {
+    status = spawnSync(step.cmd, { cwd: step.cwd, stdio: "inherit", shell: true, env }).status;
+    ok = status === 0;
+  }
   results.push({ name: step.name, ok, detail, seconds: Math.round((Date.now() - started) / 1000) });
-  if (!ok) console.log(`\x1b[31m✗ ${step.name} FALLÓ (exit ${proc.status})${detail ? ` — ${detail}` : ""}\x1b[0m`);
+  if (!ok) console.log(`\x1b[31m✗ ${step.name} FALLÓ (exit ${status})${detail ? ` — ${detail}` : ""}\x1b[0m`);
 }
 
 console.log("\n\x1b[1m═══ Mega Test — veredicto ═══\x1b[0m");

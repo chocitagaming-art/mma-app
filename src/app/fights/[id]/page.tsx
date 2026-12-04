@@ -9,7 +9,7 @@ import { FightPageFaceOff, showsModelBlock } from "@/components/fight/fight-face
 import { FightOddsLine } from "@/components/fight/fight-odds";
 import { FightGrip } from "@/components/fight/fight-grip";
 import { FightOfficials } from "@/components/fight/officials";
-import { FightTimeline } from "@/components/fight/fight-timeline";
+import { FightFilm } from "@/components/fight/fight-film";
 import { RoundByRound } from "@/components/fight/round-by-round";
 import { SkillRadar } from "@/components/fight/skill-radar";
 import { FightPredictionProvider, MarketModelComparison } from "@/components/market-model-comparison";
@@ -208,14 +208,17 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
             />
             <div className={hasFilm && hasGrip ? "pelea-film pelea-film--dos" : "pelea-film"}>
               {hasFilm ? (
-                <FightTimeline
+                // d-14: the film of v2/directo.html (fight-film.tsx). The old
+                // FightTimeline stays in the repo until it is retired.
+                <FightFilm
                   samples={filmSamples}
-                  redId={fight.red.id}
-                  blueId={fight.blue.id}
-                  redName={fight.red.name}
-                  blueName={fight.blue.name}
-                  redHeadshotUrl={fight.red.headshotUrl}
-                  blueHeadshotUrl={fight.blue.headshotUrl}
+                  red={fight.red}
+                  blue={fight.blue}
+                  scheduledRounds={fight.scheduledRounds}
+                  weightClass={fight.weightClass}
+                  endRound={fight.endRound}
+                  endTime={fight.endTime}
+                  beside={hasGrip}
                 />
               ) : null}
               {/* Sale del acta de ufcstats, no del directo, así que se pinta en

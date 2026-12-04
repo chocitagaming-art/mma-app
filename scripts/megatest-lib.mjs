@@ -4,7 +4,7 @@
 //
 // Used by scripts/megatest.mjs and, the server check, by e2e/global-setup.ts.
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { get as httpGet } from "node:http";
 import { get as httpsGet } from "node:https";
@@ -141,6 +141,40 @@ export function e2eVerdict(status, report) {
     detail += " — 0 tests ejecutados: un verde así no prueba nada";
   }
   return { ok, detail };
+}
+
+// Google Fonts sometimes refuses next/font for a moment and `next build` dies in
+// seconds with this line, before Playwright runs a single test (4 times on 2-3 dec
+// 2026, with the network fine: a rerun went green). Only that case is retried,
+// once; any other red stays red.
+export const FONT_FLAKE = /next\/font\/google queries have exactly one entry/;
+
+/** Retry the e2e gate? Only on its 1st try, red, with 0 tests run and the font line in its output. */
+export function shouldRetryE2e({ attempt, ok, report, output }) {
+  if (attempt !== 1 || ok) return false;
+  const ran = report ? report.passed + report.failed : 0;
+  if (ran > 0) return false;
+  return FONT_FLAKE.test(output ?? "");
+}
+
+/**
+ * Run a shell command showing its output live, as stdio "inherit" would, and also
+ * keep the last `keep` characters of it (stdout and stderr) for the verdict.
+ */
+export function runTee(cmd, { cwd, env, keep = 200_000 } = {}) {
+  return new Promise((resolvePromise) => {
+    let output = "";
+    const child = spawn(cmd, { cwd, env, shell: true, stdio: ["inherit", "pipe", "pipe"] });
+    const take = (chunk, sink) => {
+      sink.write(chunk);
+      output += chunk.toString("utf8");
+      if (output.length > keep) output = output.slice(-keep);
+    };
+    child.stdout.on("data", (c) => take(c, process.stdout));
+    child.stderr.on("data", (c) => take(c, process.stderr));
+    child.on("error", (err) => resolvePromise({ status: 1, output: `${output}\n${err.message}`.slice(-keep) }));
+    child.on("close", (code) => resolvePromise({ status: code ?? 1, output }));
+  });
 }
 
 // Is the server at baseURL the one this run must measure? Two proofs, before a
