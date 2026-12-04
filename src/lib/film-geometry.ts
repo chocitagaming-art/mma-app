@@ -282,6 +282,10 @@ export function filmScene(t: FightTimeline, marks: readonly FilmMark[], o: FilmS
     }
   }
 
+  const heads = { red: head(t.red.points), blue: head(t.blue.points) };
+  const lastSecond = (points: readonly TimelinePoint[]) => points[points.length - 1]?.seconds ?? null;
+  const lastSeconds = { red: lastSecond(t.red.points), blue: lastSecond(t.blue.points) };
+
   const sceneMarks = marks.map((m): FilmSceneMark => {
     const gx = x(m.seconds);
     const my = y(m.value);
@@ -290,10 +294,17 @@ export function filmScene(t: FightTimeline, marks: readonly FilmMark[], o: FilmS
       const dir = m.side === "up" ? -1 : 1;
       const dy = dir * (m.level * 14 + 1);
       if (official) {
+        // Fight page only: when ESPN redid the count at the close, the head of
+        // the corner sits at the corrected figure, on the same second as the
+        // mark (which stays at the figure of the sample that brought it). The
+        // stack then starts beyond BOTH, so the head never covers a glyph
+        // (Codex, 3-dic: 18726, Albazi's ● over his padlock).
+        const h = heads[m.corner];
+        const base = h && lastSeconds[m.corner] === m.seconds ? (dir < 0 ? Math.min(my, h.y) : Math.max(my, h.y)) : my;
         // where the farthest glyph of the stack would sit, and the shift that keeps it in
-        const far = my + dir * ((stackTop.get(stackKey(m)) ?? m.level) * 14 + 1);
+        const far = base + dir * ((stackTop.get(stackKey(m)) ?? m.level) * 14 + 1);
         const shift = dir < 0 ? Math.max(0, pad.top - 2 - far) : Math.min(0, bottom + 6 - far);
-        gy = my + dy + shift;
+        gy = base + dy + shift;
       } else {
         gy = Math.max(pad.top - 2, Math.min(bottom + 6, my + dy));
       }
@@ -319,7 +330,7 @@ export function filmScene(t: FightTimeline, marks: readonly FilmMark[], o: FilmS
       return { n: i + 1, x: rx, px };
     }),
     lines: { red: line(t.red.points), blue: line(t.blue.points) },
-    heads: { red: head(t.red.points), blue: head(t.blue.points) },
+    heads,
     bands,
     marks: sceneMarks,
     future: o.hatchFuture === false ? null : { translateX: xNow - pad.left },

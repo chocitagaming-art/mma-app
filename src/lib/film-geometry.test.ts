@@ -19,6 +19,8 @@ import {
   type FilmBox,
   type FilmScene,
 } from "@/lib/film-geometry";
+import velada1100 from "@/lib/__fixtures__/velada-1100.json";
+import { fichaFilmDomain, fichaFilmMarks, fichaFilmRounds, fichaFilmTotals } from "@/lib/film-ficha";
 import { filmMarks, type FilmMark } from "@/lib/film-marks";
 import {
   buildFightTimeline,
@@ -547,6 +549,81 @@ describe("film-geometry · marcas", () => {
     );
     expect(s.marks[0].countY).toBe(s.marks[0].gy - 8);
     expect(s.marks[1].countY).toBe(s.marks[1].gy + 15);
+  });
+
+  // Codex (3-dic): when ESPN redid the count at the close, the head went to the
+  // corrected figure and the stack stayed 15 px from the figure BEFORE it, so
+  // the head landed on the glyphs (18726: Albazi's ● over his padlock; 18720:
+  // Ortega's ◆ over his takedown and padlock). Same flow as fight-film.tsx.
+  type Row = Parameters<typeof mapFightTimelineSample>[0] & { fight_id: number };
+  type Bout = { fightId: number; endRound: number | null; endTime: string | null; red: { id: number }; blue: { id: number } };
+  const V = velada1100 as unknown as { event: { bouts: Bout[] }; samples: Row[] };
+
+  function fichaScene(fightId: number, width: number): FilmScene {
+    const bout = V.event.bouts.find((b) => b.fightId === fightId);
+    if (!bout) throw new Error(`no bout ${fightId}`);
+    const samples = V.samples
+      .filter((r) => r.fight_id === fightId)
+      .map((r) => mapFightTimelineSample(r))
+      .filter((s): s is FightTimelineSample => s != null);
+    const t = buildFightTimeline(samples, bout.red.id, bout.blue.id) as FightTimeline;
+    const marks = fichaFilmMarks(filmMarks(t), fichaFilmTotals(samples, bout.red.id, bout.blue.id, t));
+    const domainSeconds = fichaFilmDomain(t.totalSeconds, bout.endRound, bout.endTime);
+    const roundsFought = fichaFilmRounds(domainSeconds, bout.endRound);
+    return filmScene(t, marks, { box: filmBox(width), domainSeconds, roundsFought, hatchFuture: false });
+  }
+
+  /** Half sizes of what fight-film-chart.tsx draws: the heads with their pulse (r 6 + stroke), the glyphs with their halo. */
+  const HEAD_HALF = 7;
+  const GLYPH_HALF: Record<"td" | "sub", { x: number; top: number; bottom: number }> = {
+    td: { x: 6.25, top: 6.75, bottom: 6.75 },
+    sub: { x: 5.6, top: 6.4, bottom: 6.2 },
+  };
+
+  it("ficha: con la cuenta rehecha al cerrar (18720, 18726), ninguna cabeza tapa una marca", () => {
+    for (const fightId of [18720, 18726]) {
+      for (const width of [288, 358, 390, 626, 1096, 1208]) {
+        const s = fichaScene(fightId, width);
+        const last = s.marks.filter((m) => m.kind !== "kd" && m.gx === s.heads[m.corner]?.x);
+        // the fixture really puts marks on the closing second of the corner
+        expect(last.length).toBeGreaterThan(0);
+        for (const m of s.marks) {
+          if (m.kind === "kd") continue;
+          const g = GLYPH_HALF[m.kind];
+          for (const h of [s.heads.red, s.heads.blue]) {
+            if (!h) continue;
+            const crossX = Math.abs(m.gx - h.x) < g.x + HEAD_HALF;
+            const crossY = m.gy - g.top < h.y + HEAD_HALF && m.gy + g.bottom > h.y - HEAD_HALF;
+            expect(crossX && crossY, `${fightId} @${width}: ${m.id} (${m.gx}, ${m.gy}) vs head (${h.x}, ${h.y})`).toBe(false);
+          }
+        }
+      }
+    }
+  });
+
+  it("ficha: la pila de la última muestra sale más allá de la cabeza corregida; en el directo no cambia", () => {
+    // 18726, w360: Albazi's padlock (down) went to 116.7 with his ● at 118.9
+    const s = fichaScene(18726, 360);
+    const sub = s.marks.find((m) => m.corner === "red" && m.kind === "sub" && m.gx === s.heads.red?.x);
+    expect(sub).toBeDefined();
+    expect(sub!.gy).toBeCloseTo((s.heads.red as { y: number }).y + 15, 6);
+    // without domainSeconds (LiveFilm), the stack still sits 15 px from its own sample
+    const live = filmScene(
+      timeline({
+        maxValue: 40,
+        red: {
+          points: [
+            { seconds: 200, value: 30, period: 1, label: "", sampleIndex: 0, kdDelta: 0, tdDelta: 0, subDelta: 1, subTotal: 1 },
+            { seconds: 200, value: 20, period: 1, label: "", sampleIndex: 1, kdDelta: 0, tdDelta: 0, subDelta: 0, subTotal: 1 },
+          ],
+          final: 20,
+          tdTotal: 0,
+        },
+      }),
+      [mark({ id: "red-sub-0", kind: "sub", value: 30, side: "down", seconds: 200 })],
+      { box: LIVE_BOX },
+    );
+    expect(live.marks[0].gy).toBe(live.y(30) + 15);
   });
 
   it("conserva la marca tal cual (id, título y datos) para la capa de React", () => {
