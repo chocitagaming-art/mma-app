@@ -139,6 +139,13 @@ export type FilmSceneOptions = {
    * NaN → the last sample.
    */
   domainSeconds?: number | null;
+  /**
+   * Fight page only, with domainSeconds: how many round plates (the official
+   * round of the record, fichaFilmRounds). The duration alone gets it wrong at
+   * the edges: «R2 0:00» is 300 s but two rounds. null/undefined or not a
+   * positive whole number → the rounds the domain spans.
+   */
+  roundsFought?: number | null;
   /** false → no hatched future (fight page). Default true, as LiveFilm. */
   hatchFuture?: boolean;
 };
@@ -219,7 +226,9 @@ export function filmScene(t: FightTimeline, marks: readonly FilmMark[], o: FilmS
     const d = o.domainSeconds as number;
     domain = Number.isFinite(d) && d > 0 ? Math.max(d, now) : Math.max(now, 1);
     // only the rounds fought: a fight ending at R2 5:00 (600 s) has no R3 plate on its edge
-    const fought = Math.max(1, Math.ceil(domain / ROUND_SECONDS));
+    const given = o.roundsFought;
+    const fought =
+      given != null && Number.isInteger(given) && given >= 1 ? given : Math.max(1, Math.ceil(domain / ROUND_SECONDS));
     starts = Array.from({ length: fought }, (_, i) => i * ROUND_SECONDS);
   } else {
     // LiveFilm, verbatim
@@ -260,13 +269,33 @@ export function filmScene(t: FightTimeline, marks: readonly FilmMark[], o: FilmS
     };
   });
 
+  // Fight page only: the stacked glyphs of one sample (same corner, second and
+  // side) move TOGETHER when the top one would leave the plot, so they keep
+  // their 14 px apart. Clamped one by one (LiveFilm, verbatim) a takedown and
+  // a padlock near the top both land on pt−2 and hide each other (Codex, 3-dic).
+  const stackTop = new Map<string, number>();
+  const stackKey = (m: FilmMark) => `${m.corner}|${m.seconds}|${m.side}`;
+  if (official) {
+    for (const m of marks) {
+      if (m.kind !== "kd") stackTop.set(stackKey(m), Math.max(stackTop.get(stackKey(m)) ?? 0, m.level));
+    }
+  }
+
   const sceneMarks = marks.map((m): FilmSceneMark => {
     const gx = x(m.seconds);
     const my = y(m.value);
     let gy = my;
     if (m.kind !== "kd") {
-      const dy = (m.side === "up" ? -1 : 1) * (m.level * 14 + 1);
-      gy = Math.max(pad.top - 2, Math.min(bottom + 6, my + dy));
+      const dir = m.side === "up" ? -1 : 1;
+      const dy = dir * (m.level * 14 + 1);
+      if (official) {
+        // where the farthest glyph of the stack would sit, and the shift that keeps it in
+        const far = my + dir * ((stackTop.get(stackKey(m)) ?? m.level) * 14 + 1);
+        const shift = dir < 0 ? Math.max(0, pad.top - 2 - far) : Math.min(0, bottom + 6 - far);
+        gy = my + dy + shift;
+      } else {
+        gy = Math.max(pad.top - 2, Math.min(bottom + 6, my + dy));
+      }
     }
     // the count sits beyond the mark, never beside it (the next sample is ~17 px away)
     const countY = m.count > 1 && m.kind !== "kd" ? (m.side === "up" ? gy - 8 : gy + 15) : null;

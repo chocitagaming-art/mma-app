@@ -11,6 +11,7 @@ import {
   fichaFilmLabel,
   fichaFilmMarks,
   fichaFilmNote,
+  fichaFilmRounds,
   fichaFilmTotals,
 } from "@/lib/film-ficha";
 import { filmMarks } from "@/lib/film-marks";
@@ -109,6 +110,7 @@ export function FightFilm({ samples, red, blue, weightClass, endRound, endTime, 
   const totals = fichaFilmTotals(samples, red.id, blue.id, timeline);
   const marks = fichaFilmMarks(filmMarks(timeline), totals);
   const domainSeconds = fichaFilmDomain(timeline.totalSeconds, endRound, endTime);
+  const roundsFought = fichaFilmRounds(domainSeconds, endRound);
   const clock = fichaFilmClock(timeline.totalSeconds, endRound, endTime);
   const label = fichaFilmLabel(names, totals, clock);
   const note = fichaFilmNote(fichaFilmCorrected(timeline), beside);
@@ -148,6 +150,7 @@ export function FightFilm({ samples, red, blue, weightClass, endRound, endTime, 
         marks={marks}
         names={names}
         domainSeconds={domainSeconds}
+        roundsFought={roundsFought}
         label={label}
         uid={uid}
       />

@@ -382,6 +382,40 @@ describe("film-geometry · dominio oficial de la ficha (decisión 3)", () => {
     expect(s.rounds.map((r) => r.n)).toEqual([1, 2, 3]);
   });
 
+  // Codex (3-dic): plates from the duration alone disagree with the record at the edges.
+  it("placas con el asalto oficial: acta R2 0:00 (300 s) → R1 y R2 (el marcador dice R2)", () => {
+    const s = filmScene(timeline({ totalSeconds: 300, rounds: 1 }), [], {
+      box: LIVE_BOX,
+      domainSeconds: 300,
+      roundsFought: 2,
+      hatchFuture: false,
+    });
+    expect(s.rounds.map((r) => r.n)).toEqual([1, 2]);
+    // R2's plate stays inside the plot; its separator sits at the real start of R2 (the right edge)
+    expect(s.rounds[1].px + 26).toBeLessThanOrEqual(s.plot.right);
+    expect(s.rounds[1].x).toBe(s.x(300));
+  });
+
+  it("placas con el asalto oficial: acta R1 6:28 (388 s) → solo R1; el eje sigue llegando a 388", () => {
+    const s = filmScene(timeline({ totalSeconds: 380, rounds: 2 }), [], {
+      box: LIVE_BOX,
+      domainSeconds: 388,
+      roundsFought: 1,
+      hatchFuture: false,
+    });
+    expect(s.rounds.map((r) => r.n)).toEqual([1]);
+    expect(s.domain).toBe(388);
+  });
+
+  it("roundsFought no válido (0, decimal, NaN) → las placas del dominio; sin domainSeconds se ignora", () => {
+    for (const bad of [0, 1.5, Number.NaN, null]) {
+      const s = filmScene(timeline({ totalSeconds: 600, rounds: 2 }), [], { box: LIVE_BOX, domainSeconds: 601, roundsFought: bad });
+      expect(s.rounds.map((r) => r.n)).toEqual([1, 2, 3]);
+    }
+    const live = filmScene(timeline({ totalSeconds: 600, rounds: 2 }), [], { box: LIVE_BOX, scheduledRounds: 3, roundsFought: 1 });
+    expect(live.rounds.map((r) => r.n)).toEqual([1, 2, 3]);
+  });
+
   it("domainSeconds no válido (0, negativo o NaN) → el de las muestras", () => {
     for (const d of [0, -5, Number.NaN]) {
       expect(filmScene(timeline({ totalSeconds: 410 }), [], { box: LIVE_BOX, domainSeconds: d }).domain).toBe(410);
@@ -453,6 +487,34 @@ describe("film-geometry · marcas", () => {
     expect(top.marks[0].gy).toBe(FILM_PAD.top - 2);
     const low = filmScene(timeline({ maxValue: 40 }), [mark({ value: 0, side: "down", level: 2 })], { box: LIVE_BOX });
     expect(low.marks[0].gy).toBe(top.plot.bottom + 6);
+  });
+
+  // Codex (3-dic): a takedown and a padlock of one sample near the top both landed on pt−2.
+  it("ficha: derribo y candado de la misma muestra junto al techo no se tapan (bajan juntos, a 14 px)", () => {
+    const pila = [mark({ value: 20, level: 1 }), mark({ id: "red-sub-1", kind: "sub", value: 20, level: 2 })];
+    // LiveFilm (no domainSeconds): one by one, verbatim → both on pt−2
+    const live = filmScene(timeline({ maxValue: 20 }), pila, { box: LIVE_BOX });
+    expect(live.marks.map((m) => m.gy)).toEqual([FILM_PAD.top - 2, FILM_PAD.top - 2]);
+    // fight page: the stack moves as one, the top glyph on pt−2
+    const ficha = filmScene(timeline({ maxValue: 20 }), pila, { box: LIVE_BOX, domainSeconds: 900, hatchFuture: false });
+    const [td, sub] = ficha.marks.map((m) => m.gy);
+    expect(sub).toBe(FILM_PAD.top - 2);
+    expect(td - sub).toBe(14);
+  });
+
+  it("ficha: por detrás junto al suelo la pila sube junta; con sitio, igual que LiveFilm", () => {
+    const abajo = [
+      mark({ value: 0, side: "down", level: 1 }),
+      mark({ id: "red-sub-1", kind: "sub", value: 0, side: "down", level: 2 }),
+    ];
+    const ficha = filmScene(timeline({ maxValue: 40 }), abajo, { box: LIVE_BOX, domainSeconds: 900, hatchFuture: false });
+    const [td, sub] = ficha.marks.map((m) => m.gy);
+    expect(sub).toBe(ficha.plot.bottom + 6);
+    expect(sub - td).toBe(14);
+    // room enough: the same −15 / −29 as LiveFilm
+    const sitio = [mark({ level: 1 }), mark({ id: "red-sub-1", kind: "sub", level: 2 })];
+    const a = filmScene(timeline({ maxValue: 40 }), sitio, { box: LIVE_BOX, domainSeconds: 900, hatchFuture: false });
+    expect(a.marks.map((m) => m.gy)).toEqual([a.y(20) - 15, a.y(20) - 29]);
   });
 
   it("el anillo de KD va sobre el punto, sin apilar ni cifra", () => {

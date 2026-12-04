@@ -57,6 +57,8 @@ export type FightFilmChartProps = {
   names: { red: string; blue: string };
   /** The X axis: the official end of the fight in seconds (fichaFilmDomain). */
   domainSeconds: number;
+  /** Round plates: the official round of the record (fichaFilmRounds). */
+  roundsFought?: number | null;
   /** The chart's accessible label (fichaFilmLabel). */
   label: string;
   /** Prefix of the SVG ids; unique on the page. */
@@ -246,7 +248,7 @@ export function FightFilmSvg({
   );
 }
 
-export function FightFilmChart({ timeline, marks, names, domainSeconds, label, uid }: FightFilmChartProps) {
+export function FightFilmChart({ timeline, marks, names, domainSeconds, roundsFought, label, uid }: FightFilmChartProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   // null until the client measures the column: the server's presets.
   const [width, setWidth] = useState<number | null>(null);
@@ -273,7 +275,7 @@ export function FightFilmChart({ timeline, marks, names, domainSeconds, label, u
     };
   }, []);
 
-  const scene = (box: FilmBox) => filmScene(timeline, marks, { box, domainSeconds, hatchFuture: false });
+  const scene = (box: FilmBox) => filmScene(timeline, marks, { box, domainSeconds, roundsFought, hatchFuture: false });
   const measured = width != null ? scene(filmBox(width)) : null;
   const presets = measured ? [] : FILM_PRESETS.map((p) => ({ name: p.name, scene: scene(p.box) }));
   // The island needs ONE geometry; until measuring (no pointer can reach it

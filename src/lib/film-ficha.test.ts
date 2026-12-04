@@ -142,6 +142,34 @@ describe("fichaFilmTotals", () => {
     expect(fichaFilmMarks(filmMarks(timeline), t).filter((m) => m.kind === "sub")).toHaveLength(1);
   });
 
+  // Codex (3-dic): buildCornerSeries skips a sample without `ssl`, so tdTotal missed the closing correction.
+  it("derribos: la última muestra trae tdl y NO ssl (1 → 2 → 1) → 1 derribo y una sola marca", () => {
+    const samples = [
+      sample(1, "4:30", { ssl: 4 }, { ssl: 2 }),
+      sample(1, "3:00", { ssl: 6, tdl: 1 }, { ssl: 4 }),
+      sample(3, "2:00", { ssl: 8, tdl: 2 }, { ssl: 6 }),
+      sample(3, "0:00", { ssl: undefined, tdl: 1 }, { ssl: 7 }, "post"),
+    ];
+    const timeline = buildFightTimeline(samples, RED, BLUE)!;
+    expect(samples[3].byFighter[String(RED)].ssl ?? null).toBeNull(); // the fixture really lacks ssl
+    expect(filmTotals(samples, RED, BLUE, timeline).red.td).toBe(2); // the live total, untouched
+    const t = fichaFilmTotals(samples, RED, BLUE, timeline);
+    expect(t.red.td).toBe(1);
+    const tds = fichaFilmMarks(filmMarks(timeline), t).filter((m) => m.corner === "red" && m.kind === "td");
+    expect(tds).toHaveLength(1);
+    expect(fichaFilmLabel({ red: "A", blue: "B" }, t, { round: 3, clock: "5:00" })).toContain("A 8 golpes, 1 derribo");
+  });
+
+  it("derribos: el tope nunca sube (tdl final mayor que el de las marcas → se queda lo de las marcas)", () => {
+    const samples = [
+      sample(1, "4:30", { ssl: 4 }, { ssl: 2 }),
+      sample(1, "3:00", { ssl: 6, tdl: 1 }, { ssl: 4 }),
+      sample(1, "2:00", { ssl: undefined, tdl: 3 }, { ssl: 5 }),
+    ];
+    const timeline = buildFightTimeline(samples, RED, BLUE)!;
+    expect(fichaFilmTotals(samples, RED, BLUE, timeline).red.td).toBe(1);
+  });
+
   it("nunca sube por encima de lo que pintan las marcas", () => {
     const samples = [
       sample(1, "4:30", { ssl: 3 }, { ssl: 2 }),
@@ -224,6 +252,19 @@ describe("fichaFilmRounds", () => {
     expect(fichaFilmRounds(900)).toBe(3);
     expect(fichaFilmRounds(0)).toBe(1);
   });
+
+  // Codex (3-dic): the duration alone miscounts at the edges.
+  it("con acta manda el asalto oficial: R2 0:00 (300 s) → 2; R1 6:28 (388 s) → 1; R1 5:00 → 1", () => {
+    expect(fichaFilmRounds(fichaFilmDomain(300, 2, "0:00"), 2)).toBe(2);
+    expect(fichaFilmRounds(fichaFilmDomain(380, 1, "6:28"), 1)).toBe(1);
+    expect(fichaFilmRounds(fichaFilmDomain(300, 1, "5:00"), 1)).toBe(1);
+    expect(fichaFilmRounds(874, 3)).toBe(3);
+  });
+
+  it("un asalto de acta no válido (0, negativo, decimal, > 12) → el del dominio", () => {
+    for (const bad of [0, -1, 2.5, 13, Number.NaN]) expect(fichaFilmRounds(601, bad)).toBe(3);
+    expect(fichaFilmRounds(601, null)).toBe(3);
+  });
 });
 
 describe("fichaFilmClock", () => {
@@ -241,29 +282,49 @@ describe("fichaFilmClock", () => {
 });
 
 describe("fichaFilmCorrected", () => {
-  it("14232: la azul cae al cerrar (65 → 46) → true", () => {
+  it("14232: la azul cae al cerrar (65 → 46) → «cierre»", () => {
     const samples = [
       sample(1, "4:00", { ssl: 10 }, { ssl: 20 }),
       sample(3, "1:00", { ssl: 40 }, { ssl: 65 }),
       sample(3, "0:00", { ssl: 48 }, { ssl: 46 }, "post"),
     ];
-    expect(fichaFilmCorrected(buildFightTimeline(samples, RED, BLUE)!)).toBe(true);
+    expect(fichaFilmCorrected(buildFightTimeline(samples, RED, BLUE)!)).toBe("cierre");
   });
-  it("sin bajadas → false", () => {
+  it("sin bajadas → null", () => {
     const samples = [
       sample(1, "4:00", { ssl: 10 }, { ssl: 20 }),
       sample(1, "2:00", { ssl: 14 }, { ssl: 25 }),
     ];
-    expect(fichaFilmCorrected(buildFightTimeline(samples, RED, BLUE)!)).toBe(false);
+    expect(fichaFilmCorrected(buildFightTimeline(samples, RED, BLUE)!)).toBeNull();
+  });
+  // Codex (3-dic): with 10 → 7 → 9 the last stretch goes UP; «baja en el último tramo» would be false.
+  it("10 → 7 → 9: baja antes del final y el último tramo sube → «durante», no «cierre»", () => {
+    const samples = [
+      sample(1, "4:00", { ssl: 10 }, { ssl: 5 }),
+      sample(1, "3:00", { ssl: 7 }, { ssl: 6 }),
+      sample(1, "2:00", { ssl: 9 }, { ssl: 8 }),
+    ];
+    const timeline = buildFightTimeline(samples, RED, BLUE)!;
+    expect(timeline.red.points.map((p) => p.value)).toEqual([10, 7, 9]);
+    expect(fichaFilmCorrected(timeline)).toBe("durante");
+  });
+  it("si una línea baja al final y la otra antes, manda «cierre»", () => {
+    const samples = [
+      sample(1, "4:00", { ssl: 10 }, { ssl: 5 }),
+      sample(1, "3:00", { ssl: 7 }, { ssl: 9 }),
+      sample(1, "2:00", { ssl: 9 }, { ssl: 8 }),
+    ];
+    expect(fichaFilmCorrected(buildFightTimeline(samples, RED, BLUE)!)).toBe("cierre");
   });
 });
 
 describe("textos de la ficha", () => {
   const all = [
     FICHA_FILM_TEXT.legendGrip,
-    fichaFilmNote(false, false),
-    fichaFilmNote(false, true),
-    fichaFilmNote(true, true),
+    fichaFilmNote(null, false),
+    fichaFilmNote(null, true),
+    fichaFilmNote("cierre", true),
+    fichaFilmNote("durante", true),
     fichaFilmLabel({ red: "A", blue: "B" }, totals({ ctrl: 90 }, { ctrl: 30 }), { round: 1, clock: "3:00" }),
   ];
 
@@ -280,25 +341,31 @@ describe("textos de la ficha", () => {
   });
 
   it("la nota dice de dónde sale cada número", () => {
-    const note = fichaFilmNote(false, true);
+    const note = fichaFilmNote(null, true);
     expect(note).toContain("ESPN");
     expect(note).toMatch(/acta/);
   });
 
   it("la frase del agarre oficial solo sale si el bloque de agarre está al lado", () => {
-    expect(fichaFilmNote(false, true)).toContain("El reparto oficial del agarre sale del acta.");
-    expect(fichaFilmNote(true, true)).toContain("El reparto oficial del agarre sale del acta.");
-    for (const corrected of [false, true]) {
-      const note = fichaFilmNote(corrected, false);
+    expect(fichaFilmNote(null, true)).toContain("El reparto oficial del agarre sale del acta.");
+    expect(fichaFilmNote("cierre", true)).toContain("El reparto oficial del agarre sale del acta.");
+    for (const correction of [null, "cierre", "durante"] as const) {
+      const note = fichaFilmNote(correction, false);
       expect(note).not.toMatch(/agarre oficial|al lado|acta/);
       expect(note).toContain("golpes significativos");
     }
   });
 
   it("la frase de la corrección de ESPN solo sale si una línea baja al cerrar", () => {
-    expect(fichaFilmNote(true, true).length).toBeGreaterThan(fichaFilmNote(false, true).length);
-    expect(fichaFilmNote(true, true)).toMatch(/rehízo la cuenta/);
-    expect(fichaFilmNote(false, true)).not.toMatch(/rehízo la cuenta/);
-    expect(fichaFilmNote(true, false)).toMatch(/rehízo la cuenta/);
+    expect(fichaFilmNote("cierre", true).length).toBeGreaterThan(fichaFilmNote(null, true).length);
+    expect(fichaFilmNote("cierre", true)).toMatch(/rehízo la cuenta: por eso una línea baja en el último tramo/);
+    expect(fichaFilmNote(null, true)).not.toMatch(/rehízo|corrigió/);
+    expect(fichaFilmNote("cierre", false)).toMatch(/rehízo la cuenta/);
+  });
+
+  it("si la bajada no es la del final, la nota no dice «último tramo» (10 → 7 → 9)", () => {
+    const note = fichaFilmNote("durante", true);
+    expect(note).toMatch(/corrigió la cuenta durante el combate/);
+    expect(note).not.toMatch(/último tramo|Al cerrar/);
   });
 });
