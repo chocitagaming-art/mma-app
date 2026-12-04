@@ -1454,6 +1454,20 @@ textarea.inp{min-height:216px;resize:vertical}
 @media (max-width:600px){
   .hh__act .btn{flex:1 1 100%;font-size:1rem}
   .cara--portada .cara__c .cara__ph{height:200px}
+  /* movil-2 (owner, 4-dic, option A): the glove off its own row (24 + 58 + 12 px between the
+     records and the panel) and into the seam between the two corners, 48 px, as in
+     final/v2/portada.html (≤ 900: .cx__div absolute, no row of its own). An adaptation: here it
+     sits between the «Esquina roja/azul» plates (its centre on the lower thirds' top, the photo's
+     200 px less the l3's -44 px), not between the names, which are bigger here than in the
+     mock-up. .cara__grid is the containing block (position:relative, §20). Centred with
+     left/right + auto margins, not a transform: the glove's entrance (DESIGN §8) uses transform.
+     Pinned by src/app/portada-movil-css.test.ts: the three numbers are read from this sheet */
+  .cara--portada .cara__grid--io .cara__mid{position:static;padding-top:var(--s3)}
+  .cara--portada .cara__grid--io .cara__mid .vs{position:absolute;z-index:4;left:0;right:0;top:calc(200px - 44px - 24px);width:48px;height:48px;margin:0 auto}
+}
+/* movil-2: at 320-359 px the two plates leave 40 px between them */
+@media (max-width:359px){
+  .cara--portada .cara__grid--io .cara__mid .vs{top:calc(200px - 44px - 20px);width:40px;height:40px}
 }
 
 /* the database band (final/v2/portada.html §4): the headline, then three counts as a scoreboard */
