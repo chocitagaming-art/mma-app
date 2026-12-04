@@ -56,13 +56,26 @@ async function esperarLienzoMedido(page: Page): Promise<Locator> {
   return svg;
 }
 
-/** |svg width − its column's width| in px (the ResizeObserver redraws at most every 120 ms). */
+/**
+ * How far (px) the drawing is from its column: the larger of |svg box − column| and
+ * |viewBox width − column|. The ResizeObserver redraws at most every 120 ms.
+ *
+ * 🪤 The svg box alone is NOT enough: the svg is `width:100%`, so its box follows
+ * the column the moment the viewport changes, while the viewBox is still the old
+ * width's until the client redraws. That is what made the 3-dic megatest read
+ * 13,10 px at 390: the test went 360 → 390, the box already measured 358 and the
+ * viewBox was still 328 (12 × 358 / 328 = 13,10). Only the viewBox says it redrew.
+ */
 function desajusteDeAncho(page: Page): Promise<number> {
   return page.evaluate(() => {
     const svg = document.querySelector<SVGSVGElement>("#pelicula svg.pfilm__svg--m");
     const caja = svg?.closest<HTMLElement>(".pfilm__chart");
     if (!svg || !caja) return Number.POSITIVE_INFINITY;
-    return Math.abs(svg.getBoundingClientRect().width - caja.clientWidth);
+    const columna = caja.clientWidth;
+    const caja2 = Math.abs(svg.getBoundingClientRect().width - columna);
+    // filmBox rounds the width and never draws below 280 (a column under 280 px stretches it)
+    const dibujo = Math.abs(svg.viewBox.baseVal.width - Math.max(280, Math.round(columna)));
+    return Math.max(caja2, dibujo);
   });
 }
 
