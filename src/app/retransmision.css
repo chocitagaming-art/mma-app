@@ -1777,19 +1777,23 @@ textarea.inp{min-height:216px;resize:vertical}
   .pelea-film--dos .grip{padding:0 0 0 var(--s6);border-top:0;border-left:1px solid var(--rule)}
 }
 
-/* the film: header with both faces and the final totals */
+/* the film: header with both faces and the final totals.
+   d-15: the header rules the /en-vivo film shares by class name (.film__now/__sd/__av/__nm) are
+   scoped to /fights with :where(.pelea-film), which keeps their specificity at 0,1,0 so the d-5
+   rules below still win. Unscoped, the 399 px rule hid every face of the LIVE film on phones and
+   the 3 px borders doubled the live faces' own rule. Goes with fight-timeline.tsx (after 5-dic). */
 .film__tit{margin:0 0 var(--s4);max-width:30ch}
-.film__now{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:var(--s2);padding:0 0 10px;border-bottom:1px solid var(--rule)}
-.film__sd{display:flex;align-items:center;gap:10px;min-width:0;margin:0;overflow:hidden;font:700 .82rem/1 var(--f-display);font-stretch:112%;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2)}
-.film__sd--b{flex-direction:row-reverse;text-align:right}
-.film__av{flex:none;display:block;width:40px;height:40px;overflow:hidden;background:var(--plate-2)}
-.film__av--r{border-bottom:3px solid var(--tally-hot)}
-.film__av--b{border-bottom:3px solid var(--blue-hot)}
-.film__nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:where(.pelea-film) .film__now{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:var(--s2);padding:0 0 10px;border-bottom:1px solid var(--rule)}
+:where(.pelea-film) .film__sd{display:flex;align-items:center;gap:10px;min-width:0;margin:0;overflow:hidden;font:700 .82rem/1 var(--f-display);font-stretch:112%;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2)}
+:where(.pelea-film) .film__sd--b{flex-direction:row-reverse;text-align:right}
+:where(.pelea-film) .film__av{flex:none;display:block;width:40px;height:40px;overflow:hidden;background:var(--plate-2)}
+:where(.pelea-film) .film__av--r{border-bottom:3px solid var(--tally-hot)}
+:where(.pelea-film) .film__av--b{border-bottom:3px solid var(--blue-hot)}
+:where(.pelea-film) .film__nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .film__num{flex:none;font:800 2.1rem/.9 var(--f-display);font-stretch:118%;color:var(--ink);font-variant-numeric:tabular-nums}
 .film__c{max-width:7.5rem;margin:0;text-align:center;font:700 .75rem/1.25 var(--f-display);font-stretch:112%;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3)}
 .film__c b{display:block;margin-top:2px;font-size:.95rem;color:var(--ink)}
-@media (max-width:399px){.film__av{display:none}}
+@media (max-width:399px){:where(.pelea-film) .film__av{display:none}}
 /* one canvas at a time: the narrow one (360) on the phone, the 760 one above */
 .film__chart{margin-top:var(--s3)}
 .film__chart--narrow{display:none}

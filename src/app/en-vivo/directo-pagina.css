@@ -216,4 +216,28 @@
       grid-template-areas: "ev" "head" "duel" "tv" "film" "pr";
     }
   }
+
+  /* d-16 (4-dic, the owner's call): on phones, when the video is NOT «En directo» (the red
+     label of the broadcast band, [data-broadcast-state="live"] inside .tvw) it closes the
+     AHORA block, under the film's strip and the odds: a replay is the least urgent thing on
+     a fight night. Only grid areas: the .tvw node is the same in every state, so a broadcast
+     that turns live mid-night moves up without being recreated (P0-4 keeps «same node»; the
+     strict «never moves» holds with «En directo», which is the layout of before). Without
+     :has() (Safari < 15.4) the order stays the old, safe one. Tablets and desktop: untouched. */
+  /* Scoped to the page (.dir:not(.carga)): the loading skeleton has the same grid, and its
+     monitor carries no broadcast state, so unscoped it would reserve the player low and a real
+     «En directo» would jump on arrival. No odds (no focus outside the preview) → no "pr" row
+     at all: an empty named row right above the player would add a second gap. The strip
+     implies odds (LiveFilm needs the focus and its prediction), so it is the last rule. */
+  @media (max-width: 600px) {
+    .dir:not(.carga) .ahora__g:has(> .pr):not(:has(> .tvw [data-broadcast-state="live"])) {
+      grid-template-areas: "ev" "head" "duel" "pr" "tv";
+    }
+    .dir:not(.carga) .ahora__g:not(:has(> .pr)):not(:has(> .tvw [data-broadcast-state="live"])) {
+      grid-template-areas: "ev" "head" "duel" "tv";
+    }
+    .dir:not(.carga) .ahora__g:has(> .fstrip):not(:has(> .tvw [data-broadcast-state="live"])) {
+      grid-template-areas: "ev" "head" "duel" "film" "pr" "tv";
+    }
+  }
 }

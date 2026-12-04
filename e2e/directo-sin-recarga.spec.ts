@@ -33,6 +33,10 @@ function isRefreshRequest(request: Request): boolean {
   const url = new URL(request.url());
   if (url.pathname !== "/en-vivo") return false;
   const headers = request.headers();
+  // A prefetch of /en-vivo (a <Link> to it in view; next-router-prefetch: 1) is not a refresh:
+  // the megatest of 4-dic counted one as «a GET rsc» (trace: metadata-only prefetch, aborted
+  // here, harmless). The GET this file forbids is router.refresh()'s, which never carries it.
+  if (headers["next-router-prefetch"]) return false;
   return Boolean(headers["next-action"]) || headers["rsc"] === "1";
 }
 

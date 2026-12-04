@@ -104,6 +104,31 @@
     .dir .film__sd .num{font-size:1.7rem}
   }
 
+  /* d-15 (4-dic): on phones each corner of the score line is a small grid, the surname ON TOP
+     across its whole half and, under it, face + mark + figure; the clock sits between the two
+     figures. Face beside a name-over-figure stack (d-5's /fights) leaves ~60 px at 320 and splits
+     a surname mid-word; this way «Daniyalbekov» and «Gnizditskiy» read whole down to 320, never
+     with «…». CSS only: live-film.tsx keeps its markup (the golden HTML guards it), so it leans
+     on .film__sd's own children: Face, .mk, .film__nm, CountUp .num. */
+  @media (max-width:600px){
+    .dir .film__now{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:8px;align-items:end}
+    .dir .film__sd{grid-row:1;display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:"nm nm nm" "av mk num";gap:6px .4em;align-items:center}
+    .dir .film__sd--r{grid-column:1}
+    .dir .film__sd--b{grid-column:2;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"nm nm nm" "num mk av"}
+    .dir .film__sd > .film__av{grid-area:av}
+    .dir .film__sd > .mk{grid-area:mk}
+    .dir .film__sd > .num{grid-area:num}
+    .dir .film__sd--b > .num{justify-self:end}
+    .dir .film__sd > .film__nm{grid-area:nm;overflow:visible;white-space:normal;text-overflow:clip;overflow-wrap:anywhere;line-height:1.1}
+    .dir .film__sd--b > .film__nm{justify-self:end;text-align:right}
+    .dir .film__clk{grid-row:1;grid-column:1 / -1;justify-self:center;align-self:end}
+  }
+  /* the narrowest phones: a little less width per letter, so 13-15 letter surnames
+     («Magomedsharipov») still fit on one line at 320 without going under 12 px */
+  @media (max-width:359px){
+    .dir .film__sd > .film__nm{font-stretch:100%;letter-spacing:.02em}
+  }
+
   /* DESIGN's 12 px floor holds inside the SVG too. The chart's 440-unit viewBox shrinks with the
      column (screen − 32 px), so on phones its text grows in viewBox units: 15 units ≥ 12 px down
      to a 384 px screen, 16.5 down to 352. Guarded by live-film.test.ts («CSS: … 12 px»). */

@@ -16,10 +16,19 @@ const state: {
   cookie: string | undefined;
   rounds: string | undefined;
   odds: string | undefined;
+  signal: string | undefined;
   candidate: LiveEventCandidate | null;
   weighInsFail: boolean;
   sqlFail: RegExp | null;
-} = { cookie: undefined, rounds: undefined, odds: undefined, candidate: null, weighInsFail: false, sqlFail: null };
+} = {
+  cookie: undefined,
+  rounds: undefined,
+  odds: undefined,
+  signal: undefined,
+  candidate: null,
+  weighInsFail: false,
+  sqlFail: null,
+};
 
 vi.mock("next/headers", () => ({
   cookies: async () => {
@@ -28,6 +37,7 @@ vi.mock("next/headers", () => ({
       en_vivo_fixture: state.cookie,
       en_vivo_fixture_asaltos: state.rounds,
       en_vivo_fixture_cuotas: state.odds,
+      en_vivo_fixture_senal: state.signal,
     };
     return { get: (name: string) => (jar[name] ? { name, value: jar[name] } : undefined) };
   },
@@ -72,8 +82,16 @@ vi.mock("@/lib/queries/events", () => ({
   },
 }));
 
-const { EN_VIVO_FIXTURE_STATES, loadLiveSnapshot, readEnVivoFixture, readEnVivoFixtureOdds, readEnVivoFixtureRounds } =
-  await import("@/lib/live-snapshot");
+const {
+  EN_VIVO_FIXTURE_SIGNAL_COOKIE,
+  EN_VIVO_FIXTURE_STATES,
+  loadLiveSnapshot,
+  readEnVivoFixture,
+  readEnVivoFixtureOdds,
+  readEnVivoFixtureRounds,
+  readEnVivoFixtureSignal,
+  withFixtureSignal,
+} = await import("@/lib/live-snapshot");
 
 const NOW = new Date("2026-12-05T23:30:00Z");
 
@@ -101,6 +119,7 @@ beforeEach(() => {
   state.cookie = undefined;
   state.rounds = undefined;
   state.odds = undefined;
+  state.signal = undefined;
   state.candidate = null;
   state.weighInsFail = false;
   state.sqlFail = null;
@@ -282,6 +301,53 @@ function lastSampleAt(snapshot: LiveSnapshot, fightId: number): number {
   const last = series[series.length - 1];
   return Date.parse(last.sampledAt.replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00"));
 }
+
+// d-16 (4-dic): the canned «En directo». The canned video is written by hand, so it is
+// never 'live' on its own (manualBroadcastState); this cookie lets an e2e see the phone
+// layout of a real live broadcast.
+describe("readEnVivoFixtureSignal (el «En directo» enlatado, d-16)", () => {
+  it("la cookie se llama en_vivo_fixture_senal", () => {
+    expect(EN_VIVO_FIXTURE_SIGNAL_COOKIE).toBe("en_vivo_fixture_senal");
+  });
+
+  it("solo «directo», y solo con el modo enlatado encendido fuera de producción", () => {
+    expect(readEnVivoFixtureSignal({ EN_VIVO_FIXTURE: "1" }, "directo")).toBe("directo");
+    expect(readEnVivoFixtureSignal({ EN_VIVO_FIXTURE: "1" }, "x")).toBeNull();
+    expect(readEnVivoFixtureSignal({ EN_VIVO_FIXTURE: "1" }, "live")).toBeNull();
+    expect(readEnVivoFixtureSignal({ EN_VIVO_FIXTURE: "1" }, undefined)).toBeNull();
+    expect(readEnVivoFixtureSignal({}, "directo")).toBeNull();
+    expect(readEnVivoFixtureSignal({ EN_VIVO_FIXTURE: "combate" }, "directo")).toBeNull();
+    expect(readEnVivoFixtureSignal({ EN_VIVO_FIXTURE: "1", VERCEL_ENV: "production" }, "directo")).toBeNull();
+  });
+});
+
+describe("withFixtureSignal (d-16)", () => {
+  const replay = {
+    videoId: "abc123def45",
+    title: "UFC 333 · Repetición",
+    channel: null,
+    state: "replay" as const,
+  };
+
+  it("vídeo + «directo» → state 'live' y lo demás igual, sin tocar el original", () => {
+    const out = withFixtureSignal(replay, "directo");
+    expect(out).toEqual({ ...replay, state: "live" });
+    expect(out).not.toBe(replay);
+    expect(replay.state).toBe("replay");
+  });
+
+  it("«off» y null no se convierten en vídeo", () => {
+    expect(withFixtureSignal("off", "directo")).toBe("off");
+    expect(withFixtureSignal(null, "directo")).toBeNull();
+  });
+
+  it("sin señal: el MISMO objeto (el camino real no cambia)", () => {
+    expect(withFixtureSignal(replay, null)).toBe(replay);
+    expect(withFixtureSignal(replay, undefined)).toBe(replay);
+    expect(withFixtureSignal("off", null)).toBe("off");
+    expect(withFixtureSignal(null, null)).toBeNull();
+  });
+});
 
 // The page's load with a given cookie (the canned mode must be on).
 async function canned(cookie: string, now: Date = NOW): Promise<LiveSnapshot> {
@@ -485,6 +551,30 @@ describe("loadLiveSnapshot · canned mode", () => {
     // Without the cookie the night keeps its odds (and its tally in combate).
     state.odds = undefined;
     expect(favoriteTally((await canned("combate")).event!.bouts)).not.toBeNull();
+  });
+
+  it("en_vivo_fixture_senal=directo: la instantánea enlatada lleva fixtureSignal «directo»", async () => {
+    state.signal = "directo";
+    const snapshot = await canned("combate");
+    expect(snapshot.fixture).toBe("combate");
+    expect(snapshot.fixtureSignal).toBe("directo");
+    // the canned video stays the hand-written one: the page applies the signal
+    const { enVivoFixtureSnapshot } = await import("@/lib/__fixtures__/en-vivo-estados");
+    expect(snapshot.event).toEqual(enVivoFixtureSnapshot("combate", NOW).event);
+  });
+
+  it("sin la cookie de señal (o con otro valor) fixtureSignal es null", async () => {
+    expect((await canned("combate")).fixtureSignal).toBeNull();
+    state.signal = "x";
+    expect((await canned("combate")).fixtureSignal).toBeNull();
+  });
+
+  it("en_vivo_fixture_senal sola (sin cookie de estado) no hace nada: el camino real, sin fixtureSignal", async () => {
+    state.signal = "directo";
+    state.candidate = null;
+    const snapshot = await loadLiveSnapshot(NOW);
+    expect(snapshot.fixture).toBeNull();
+    expect(snapshot.fixtureSignal ?? null).toBeNull();
   });
 
   it("en_vivo_fixture_asaltos alone (no state cookie) does nothing: the real path", async () => {
