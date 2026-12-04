@@ -158,7 +158,9 @@ test("«Ver el evento completo» lleva a la ficha, con los mismos combates", asy
 
 // ── portada-res (decision 9 of 1-dic-2026) ────────────────────────────────────
 // From 901 px the main event winner stands full-body BETWEEN the headline and
-// the box (.rh__win, the event page's), inside the section; up to 900 px he is
+// the box (.rh__win, the event page's), inside the section. movil-3 (owner,
+// 4-dic, it changes decision 9): on a phone (≤ 700 px) he stands beside the
+// headline, a narrow column of fixed height; on the tablet (701-900) he is
 // hidden and, lazy, his photo is never asked for. The box counts the whole card
 // (its unit test: last-event-section.test.ts); here, the geometry and the network.
 
@@ -195,9 +197,43 @@ test("portada-res: a 1280 la foto del ganador va entre el titular y la caja, den
   await expectNoHorizontalOverflow(page, "portada a 1280 con el ganador");
 });
 
-test("portada-res: a 390 y a 820 la figura no se ve y no se pide su foto", async ({ page }, testInfo) => {
+test("movil-3: a 390 la foto del ganador va al lado del titular, dentro de la sección y sin crecer", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "escritorio-light", "el ancho se fija a mano: basta un proyecto");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const seccion = await abrirPortada(page);
+  const figura = seccion.locator("figure.rh__win");
+  test.skip((await figura.count()) === 0, "el estelar del último evento no tiene ganador (empate o sin resultado)");
+  await figura.scrollIntoViewIfNeeded();
+  await expect(figura).toBeVisible();
+  await expect(figura.locator("figcaption")).toContainText("Gana");
+  await asentar(page, 390);
+  const m = await page.evaluate(() => {
+    const raiz = document.querySelector<HTMLElement>('section[aria-labelledby="res-t"]')!;
+    const r = (sel: string) => raiz.querySelector(sel)?.getBoundingClientRect() ?? null;
+    return { sec: r(".wrap"), titular: r(".res-top .titular"), figura: r("figure.rh__win"), caja: r("aside.acierto") };
+  });
+  expect(m.titular, "no hay titular").not.toBeNull();
+  expect(m.figura, "no hay figura").not.toBeNull();
+  expect(m.figura!.width, "la figura no tiene ancho").toBeGreaterThan(90);
+  // a fixed height: a standing photo made it 764 px when the row followed the image
+  expect(m.figura!.height, "la figura crece con la foto").toBeLessThan(300);
+  expect(m.titular!.right, "el titular pisa la figura").toBeLessThanOrEqual(m.figura!.left + TOLERANCIA_PX);
+  if (m.caja) expect(m.caja.top, "la caja no va debajo del titular y la figura").toBeGreaterThanOrEqual(m.figura!.bottom - TOLERANCIA_PX);
+  expect(m.figura!.left).toBeGreaterThanOrEqual(m.sec!.left - TOLERANCIA_PX);
+  expect(m.figura!.right).toBeLessThanOrEqual(m.sec!.right + TOLERANCIA_PX);
+  const foto = await figura.locator('[data-testid="face-off-photo"]').first().boundingBox();
+  if (foto) {
+    expect(foto.y).toBeGreaterThanOrEqual(m.figura!.top - TOLERANCIA_PX);
+    expect(foto.y + foto.height).toBeLessThanOrEqual(m.figura!.bottom + TOLERANCIA_PX);
+  }
+  await expectNoHorizontalOverflow(page, "portada a 390 con el ganador");
+});
+
+test("portada-res: a 820 la figura no se ve y no se pide su foto", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "escritorio-light", "cada ancho se fija a mano: basta un proyecto");
-  for (const width of [390, 820]) {
+  for (const width of [820]) {
     await page.setViewportSize({ width, height: 900 });
     const pedidas: string[] = [];
     const apuntar = (req: { url: () => string }) => pedidas.push(req.url());

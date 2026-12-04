@@ -3,17 +3,19 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-// portada-res (decision 9 of 1-dic-2026): the main event winner's photo only
-// from 901 px; on a phone and a tablet the figure is display:none, so the lazy
-// <img> is never downloaded and the phone's page keeps its layout. The real
-// geometry and the network are e2e/portada-cartelera.spec.ts («portada-res»).
+// portada-res (decision 9 of 1-dic-2026): the main event winner's photo from
+// 901 px. movil-3 (owner, 4-dic-2026, option B, it changes decision 9): on a
+// phone (≤ 700 px) too, beside the headline, in a column of FIXED height; on
+// the tablet (701-900) the figure is display:none, so the lazy <img> is never
+// downloaded there. The real geometry and the network are
+// e2e/portada-cartelera.spec.ts («portada-res», «movil-3»).
 
 const css = readFileSync(fileURLToPath(new URL("./portada-resultados.css", import.meta.url)), "utf8");
 const page = readFileSync(fileURLToPath(new URL("./page.tsx", import.meta.url)), "utf8");
 
-/** The text of the `@media (min-width: 901px) {…}` block (balanced braces). */
-function desktopBlock(): string {
-  const start = css.indexOf("@media (min-width: 901px) {");
+/** The text of the first `@media <query> {…}` block (balanced braces). */
+function mediaBlock(query: string): string {
+  const start = css.indexOf(`@media ${query} {`);
   if (start < 0) return "";
   let depth = 0;
   for (let i = css.indexOf("{", start); i < css.length; i++) {
@@ -22,16 +24,42 @@ function desktopBlock(): string {
   }
   return "";
 }
+const desktopBlock = () => mediaBlock("(min-width: 901px)");
+const phoneBlock = () => mediaBlock("(max-width: 700px)");
+const HOME = ".hres:not(.idle__recap)";
 
 describe("portada-resultados.css", () => {
-  it("the figure is hidden by default and shown only inside the ≥ 901 px block", () => {
+  it("the figure is hidden by default and shown only inside the ≥ 901 px block and the home's ≤ 700 px one", () => {
     const desktop = desktopBlock();
+    const phone = phoneBlock();
     expect(desktop).not.toBe("");
-    const outside = css.replace(desktop, "");
+    expect(phone).not.toBe("");
+    const outside = css.replace(desktop, "").replace(phone, "");
     expect(outside).toMatch(/\.hres \.rh__win \{\s*display: none;\s*\}/);
     expect(outside).not.toMatch(/\.rh__win \{[^}]*display: (grid|block|flex)/);
     expect(desktop).toMatch(/\.hres \.rh__win \{[^}]*display: grid;/);
     expect(desktop).toContain("grid-template-columns: minmax(0, 1fr) 250px 340px");
+    // movil-3: on a phone, only the home's section (/en-vivo's recap draws its own row)
+    expect(phone).toMatch(/\.hres:not\(\.idle__recap\) \.rh__win \{[^}]*display: grid;/);
+    const phoneSelectors = [...phone.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}@]+)\{/g)]
+      .map((m) => m[1].trim())
+      .filter((sel) => !sel.startsWith("media"));
+    expect(phoneSelectors.length).toBeGreaterThan(4);
+    for (const sel of phoneSelectors) for (const part of sel.split(",")) expect(part.trim(), sel).toMatch(/^\.hres:not\(\.idle__recap\) /);
+  });
+
+  // movil-3 review (4-dic): with `height: 100%` the row followed the image, and a standing
+  // photo (FighterFullBody's h-full w-auto) made the figure 764 px tall on a phone.
+  it("movil-3: on a phone the photo has a FIXED height, never the image's own", () => {
+    const phone = phoneBlock();
+    const ph = phone.match(new RegExp(`${HOME.replace(/[.()]/g, "\\$&")} \\.rh__win \\.rh__ph \\{([^}]*)\\}`))?.[1] ?? "";
+    expect(ph).toMatch(/height: clamp\(150px, 47vw, 200px\);/);
+    expect(ph).not.toMatch(/height: 100%/);
+    const fig = phone.match(/\.hres:not\(\.idle__recap\) \.rh__win \{([^}]*)\}/)?.[1] ?? "";
+    expect(fig).not.toMatch(/min-height/);
+    expect(fig).not.toMatch(/grid-template-rows: minmax\(0, 1fr\)/);
+    // the headline keeps its size on a phone (h-11): no font-size in this block
+    expect(phone).not.toMatch(/\.titular \{[^}]*font-size/);
   });
 
   // h-11 (owner, 2-dic-2026, option 2): the headline stopped at 22ch and left a
@@ -48,7 +76,7 @@ describe("portada-resultados.css", () => {
       .map((m) => m[1].trim())
       .filter((s) => s && !/^(from|to|@|\d)/.test(s) && !s.startsWith("media") && !s.startsWith("layer") && !s.startsWith("keyframes"));
     expect(selectors.length).toBeGreaterThan(10);
-    for (const sel of selectors) for (const part of sel.split(",")) expect(part.trim(), sel).toMatch(/^\.hres /);
+    for (const sel of selectors) for (const part of sel.split(",")) expect(part.trim(), sel).toMatch(/^\.hres(:not\(\.idle__recap\))? /);
   });
 
   it("the home imports it (page.tsx), not retransmision.css", () => {

@@ -5,9 +5,13 @@
      · the box's whole-card pieces the home did not have: the split by section and the note;
      · from 901 px, the main event winner full-body between the headline and the box (the event
        page's .rh__win, evento.css 1a, scoped here to .hres: route CSS stays loaded after a client
-       navigation, so nothing here may leak to /eventos/[id]).
-   Up to 900 px the figure is display:none and the layout is the one-column one of retransmision.css:
-   the phone keeps its page (only the box grows), and the photo, lazy, is never downloaded.
+       navigation, so nothing here may leak to /eventos/[id]);
+     · movil-3 (owner, 4-dic-2026, option B; it changes decision 9's «photo only from 901 px»):
+       on a phone (≤ 700 px) the winner beside the headline, a narrow column with a FIXED height
+       (a standing photo would set the row's height otherwise), the box under both. Scoped with
+       .hres:not(.idle__recap): /en-vivo's recap draws its own row (directo-sin.css).
+   On the tablet (701-900 px) the figure is display:none and the layout is the one-column one of
+   retransmision.css, and the photo, lazy, is never downloaded.
    Selectors carry .res-top.res-top--win (3 classes) so they win over retransmision.css's
    .hres .res-top media rules whatever the order the two files load in.
    Motion: only transform, and with reduced motion, none. */
@@ -131,6 +135,57 @@
     }
     .hres .res-top.res-top--win.res-top--solo {
       grid-template-columns: minmax(0, 1fr) 200px;
+    }
+  }
+  /* ---------- movil-3: the main event winner beside the headline, on a phone ---------- */
+  @media (max-width: 700px) {
+    .hres:not(.idle__recap) .res-top.res-top--win {
+      grid-template-columns: minmax(0, 1fr) clamp(100px, 31vw, 150px);
+      column-gap: var(--s3);
+    }
+    .hres:not(.idle__recap) .res-top.res-top--win .titular {
+      grid-column: 1;
+      grid-row: 1;
+      align-self: center;
+    }
+    .hres:not(.idle__recap) .res-top.res-top--win .acierto {
+      grid-column: 1 / -1;
+    }
+    .hres:not(.idle__recap) .rh__win {
+      grid-column: 2;
+      grid-row: 1;
+      align-self: stretch;
+      display: grid;
+      align-content: start;
+      gap: 6px;
+      margin: 0;
+    }
+    /* a fixed height, never the photo's: FighterFullBody's standing figure is h-full w-auto,
+       so a row that follows the image grew to 764 px with a standing photo (review, 4-dic) */
+    .hres:not(.idle__recap) .rh__win .rh__ph {
+      height: clamp(150px, 47vw, 200px);
+      -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent);
+      mask-image: linear-gradient(to bottom, #000 78%, transparent);
+    }
+    /* no body photo: the headshot fallback (size-* utilities) kept inside the column */
+    .hres:not(.idle__recap) .rh__win .rh__ph[data-photo-kind="headshot"] [data-testid="face-off-photo"] > div {
+      max-width: 100%;
+      max-height: 140px;
+    }
+    .hres:not(.idle__recap) .rh__win figcaption {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      text-align: center;
+      font: 500 0.75rem/1.15 var(--f-text);
+      color: var(--ink-2);
+    }
+    .hres:not(.idle__recap) .rh__win figcaption b {
+      font: 800 0.95rem/1 var(--f-display);
+      font-stretch: 85%;
+      text-transform: uppercase;
+      color: var(--ink);
     }
   }
   @keyframes hres-rise {
