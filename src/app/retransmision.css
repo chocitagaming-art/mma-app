@@ -462,7 +462,8 @@
 /* ---------- 13. RESULTS BOARD ------------------------------------------ */
 .board{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
 .fr{position:relative;display:grid;grid-template-columns:110px minmax(0,1fr) 30px minmax(0,1fr) 150px 84px 150px;gap:var(--s4);align-items:center;padding:14px var(--s3);border-bottom:1px solid var(--rule);transition:background-color var(--d-fast)}
-.fr:hover{background:var(--plate-2)}
+/* hover only with a pointer that hovers: a tap on a phone left the row grey (sticky :hover) */
+@media (hover:hover){.fr:hover{background:var(--plate-2)}}
 .fr__div{font:600 var(--t-xs)/1.1 var(--f-display);font-stretch:112%;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
 .fr__f{display:flex;align-items:center;gap:10px;min-width:0}
 .fr__f--b{flex-direction:row-reverse;text-align:right}
@@ -1544,7 +1545,7 @@ textarea.inp{min-height:216px;resize:vertical}
 .hres .fr__n{display:block}
 .hres .fr__n small i{font-style:normal}
 .hres .fr__n .fr__flag{margin-inline-end:6px;vertical-align:-2px}
-.hres .board .fr:hover .fr__f.win .fr__nm{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.14em}
+@media (hover:hover){.hres .board .fr:hover .fr__f.win .fr__nm{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.14em}}
 .hres .fr__av{position:relative;flex:none;width:56px;height:56px;overflow:hidden;background:var(--plate-2);box-shadow:inset 0 0 0 1px var(--rule)}
 .hres .fr__av>div{width:100%;height:100%;border:0;border-radius:0;background:transparent}
 .hres .fr__f.lose .fr__av img{filter:grayscale(.85) brightness(.82);opacity:.75}
@@ -1609,7 +1610,7 @@ textarea.inp{min-height:216px;resize:vertical}
 .p4r{position:relative;display:grid;grid-template-columns:48px 128px minmax(0,1fr) auto;gap:0 var(--s4);align-items:center;
   min-height:104px;padding:var(--s3) 0;border-bottom:1px solid var(--air-rule)}
 .p4r__n{text-align:right;color:var(--ink-3);transition:color .2s}
-.p4r:hover .p4r__n{color:var(--ink)}
+@media (hover:hover){.p4r:hover .p4r__n{color:var(--ink)}}
 .p4r--champ .p4r__n{color:var(--gold-ink)}
 /* the face stands on the row's bottom line: the row's own padding is given back below it */
 .p4r__ph{align-self:end;position:relative;width:128px;height:80px;margin-bottom:calc(-1 * var(--s3))}
@@ -1617,7 +1618,7 @@ textarea.inp{min-height:216px;resize:vertical}
 .p4r__who{min-width:0}
 .p4r__name{display:block;font:800 1.75rem/1 var(--f-display);font-stretch:72%;text-transform:uppercase;letter-spacing:.005em;color:var(--ink);text-decoration:none;overflow-wrap:break-word}
 .p4r__name::after{content:"";position:absolute;inset:0;z-index:1}
-.p4r:hover .p4r__name{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.14em}
+@media (hover:hover){.p4r:hover .p4r__name{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.14em}}
 .p4r__name:focus-visible{outline:none}
 .p4r:has(.p4r__name:focus-visible){outline:2px solid var(--air-ink);outline-offset:-2px}
 .p4r__nick{margin:4px 0 0;font-size:.88rem;color:var(--ink-3)}
