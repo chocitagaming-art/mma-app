@@ -153,6 +153,11 @@ export type FilmSceneOptions = {
 
 export type FilmPlot = { left: number; top: number; width: number; height: number; right: number; bottom: number };
 export type FilmTick = { value: number; y: number };
+/**
+ * Fight page only: the extra gap above a stacked glyph whose «×n» sits beyond
+ * it, so the next glyph of the stack clears the 12 px text.
+ */
+export const FILM_COUNT_ROOM = 12;
 /** The width of a round plate (its rect; the «Rn» text sits at its centre). */
 export const FILM_PLATE_WIDTH = 26;
 
@@ -274,13 +279,27 @@ export function filmScene(t: FightTimeline, marks: readonly FilmMark[], o: FilmS
   // side) move TOGETHER when the top one would leave the plot, so they keep
   // their 14 px apart. Clamped one by one (LiveFilm, verbatim) a takedown and
   // a padlock near the top both land on pt−2 and hide each other (Codex, 3-dic).
+  //
+  // And a glyph with «×n» pushes the ones beyond it FILM_COUNT_ROOM px further:
+  // its count sits beyond it, right where the next glyph of the stack went
+  // (Codex, 3-dic: the «×2» of a takedown inside the padlock above it).
   const stackTop = new Map<string, number>();
+  const stackCounted = new Map<string, Set<number>>();
   const stackKey = (m: FilmMark) => `${m.corner}|${m.seconds}|${m.side}`;
   if (official) {
     for (const m of marks) {
-      if (m.kind !== "kd") stackTop.set(stackKey(m), Math.max(stackTop.get(stackKey(m)) ?? 0, m.level));
+      if (m.kind === "kd") continue;
+      const key = stackKey(m);
+      stackTop.set(key, Math.max(stackTop.get(key) ?? 0, m.level));
+      if (m.count > 1) stackCounted.set(key, (stackCounted.get(key) ?? new Set<number>()).add(m.level));
     }
   }
+  /** How far from its point a glyph of the stack sits: LiveFilm's level·14 + 1, plus the room of the counts below it. */
+  const stackOffset = (key: string, level: number) => {
+    let room = 0;
+    for (const counted of stackCounted.get(key) ?? []) if (counted < level) room += FILM_COUNT_ROOM;
+    return level * 14 + 1 + room;
+  };
 
   const heads = { red: head(t.red.points), blue: head(t.blue.points) };
   const lastSecond = (points: readonly TimelinePoint[]) => points[points.length - 1]?.seconds ?? null;
@@ -292,7 +311,6 @@ export function filmScene(t: FightTimeline, marks: readonly FilmMark[], o: FilmS
     let gy = my;
     if (m.kind !== "kd") {
       const dir = m.side === "up" ? -1 : 1;
-      const dy = dir * (m.level * 14 + 1);
       if (official) {
         // Fight page only: when ESPN redid the count at the close, the head of
         // the corner sits at the corrected figure, on the same second as the
@@ -302,11 +320,12 @@ export function filmScene(t: FightTimeline, marks: readonly FilmMark[], o: FilmS
         const h = heads[m.corner];
         const base = h && lastSeconds[m.corner] === m.seconds ? (dir < 0 ? Math.min(my, h.y) : Math.max(my, h.y)) : my;
         // where the farthest glyph of the stack would sit, and the shift that keeps it in
-        const far = base + dir * ((stackTop.get(stackKey(m)) ?? m.level) * 14 + 1);
+        const key = stackKey(m);
+        const far = base + dir * stackOffset(key, stackTop.get(key) ?? m.level);
         const shift = dir < 0 ? Math.max(0, pad.top - 2 - far) : Math.min(0, bottom + 6 - far);
-        gy = base + dy + shift;
+        gy = base + dir * stackOffset(key, m.level) + shift;
       } else {
-        gy = Math.max(pad.top - 2, Math.min(bottom + 6, my + dy));
+        gy = Math.max(pad.top - 2, Math.min(bottom + 6, my + dir * (m.level * 14 + 1)));
       }
     }
     // the count sits beyond the mark, never beside it (the next sample is ~17 px away)

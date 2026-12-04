@@ -520,6 +520,37 @@ describe("film-geometry · marcas", () => {
     expect(td - sub).toBe(14);
   });
 
+  // Codex (3-dic): the «×2» of a level-1 takedown fell inside the level-2 padlock.
+  it("ficha: derribo ×2 con candado encima en la misma muestra → la cifra no cae dentro del candado", () => {
+    // the 12 px «×n»: from its baseline up to ~9 px (cap height), and the padlock's halo rect
+    const textBox = (countY: number) => [countY - 9, countY + 1] as const;
+    const subBox = (gy: number) => [gy - 6.4, gy + 6.2] as const;
+    const cross = (a: readonly [number, number], b: readonly [number, number]) => a[0] < b[1] && a[1] > b[0];
+    for (const side of ["up", "down"] as const) {
+      for (const value of [0, 20, 40]) {
+        const pila = [
+          mark({ value, side, count: 2, level: 1 }),
+          mark({ id: "red-sub-1", kind: "sub", value, side, level: 2 }),
+        ];
+        const ficha = filmScene(timeline({ maxValue: 40 }), pila, { box: LIVE_BOX, domainSeconds: 900, hatchFuture: false });
+        const [td, sub] = ficha.marks;
+        expect(td.countY).not.toBeNull();
+        expect(cross(textBox(td.countY as number), subBox(sub.gy)), `${side} @${value}: ×2 en ${td.countY}, candado en ${sub.gy}`).toBe(false);
+        // the stack keeps its order and stays inside the canvas
+        expect(Math.sign(sub.gy - td.gy)).toBe(side === "up" ? -1 : 1);
+        expect(sub.gy).toBeGreaterThanOrEqual(FILM_PAD.top - 2);
+        expect(sub.gy).toBeLessThanOrEqual(ficha.plot.bottom + 6);
+      }
+    }
+    // LiveFilm (no domainSeconds) keeps its 14 px, verbatim
+    const live = filmScene(
+      timeline({ maxValue: 40 }),
+      [mark({ count: 2, level: 1 }), mark({ id: "red-sub-1", kind: "sub", level: 2 })],
+      { box: LIVE_BOX },
+    );
+    expect(live.marks.map((m) => m.gy)).toEqual([live.y(20) - 15, live.y(20) - 29]);
+  });
+
   it("ficha: por detrás junto al suelo la pila sube junta; con sitio, igual que LiveFilm", () => {
     const abajo = [
       mark({ value: 0, side: "down", level: 1 }),
