@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   FightFilmChart,
   FightFilmSvg,
+  fightFilmStopEvents,
   fightFilmTip,
   type FightFilmChartProps,
 } from "@/components/fight/fight-film-chart";
@@ -284,6 +285,36 @@ describe("fight-film-chart · la etiqueta d-5", () => {
     expect(stops[0].label).toMatch(/^R1 · \d:\d\d$/);
   });
 
+  // Codex (3-dic): the hour of each mark lived only in a <title> inside role="img": never read.
+  it("con los apellidos, cada parada lleva sus marcas en palabras; sin ellos, como d-5", () => {
+    const scene = filmScene(T14232, MARKS_14232, { box: filmBox(440), domainSeconds: 900, hatchFuture: false });
+    const names = { red: "Sousa", blue: "Miranda" };
+    const plain = fightFilmTip(T14232, scene);
+    expect(plain.stops.some((s) => "events" in s)).toBe(false);
+    const { stops } = fightFilmTip(T14232, scene, names);
+    expect(stops).toHaveLength(plain.stops.length);
+    const con = stops.filter((s) => s.events);
+    expect(con.length, "14232 tiene marcas: alguna parada debe llevarlas").toBeGreaterThan(0);
+    // every mark of the scene is said at its own stop, once
+    const dichas = con.flatMap((s) => s.events!);
+    expect(dichas).toHaveLength(scene.marks.length);
+    for (const m of scene.marks) {
+      const stop = stops.find((s) => s.seconds === m.seconds)!;
+      expect(stop.events!.join("|")).toContain(`de ${names[m.corner]}`);
+    }
+    expect(dichas.join(" ")).not.toMatch(/control/i);
+  });
+
+  it("fightFilmStopEvents: nombre de la marca, ×n si son varias y de quién", () => {
+    const short = buildFightTimeline(SAMPLES_ICONS, 201, 202) as FightTimeline;
+    const scene = filmScene(short, filmMarks(short), { box: filmBox(440), domainSeconds: 900, hatchFuture: false });
+    const m = scene.marks[0];
+    const said = fightFilmStopEvents(scene, { red: "Rojo", blue: "Azul" }, m.seconds);
+    const kind = { td: "Derribo", sub: "Intento de sumisión", kd: "Caída (KD)" }[m.kind];
+    expect(said[0]).toBe(`${kind}${m.count > 1 ? ` ×${m.count}` : ""} de ${m.corner === "red" ? "Rojo" : "Azul"}`);
+    expect(fightFilmStopEvents(scene, { red: "Rojo", blue: "Azul" }, -1)).toEqual([]);
+  });
+
   it("KO a 200 s: el eje acaba en 200 y el borde derecho cae en la parada de 200 s", () => {
     const short = buildFightTimeline(SAMPLES_ICONS.slice(0, 5), 201, 202) as FightTimeline;
     expect(short.totalSeconds).toBe(130);
@@ -332,6 +363,21 @@ describe("fight-film-chart · la isla d-5", () => {
     // and it picks the canvas that is laid out (CSS hides the other preset)
     expect(island).toMatch(/function drawTarget[\s\S]*querySelectorAll[\s\S]*getClientRects\(\)/);
     expect(island).toContain("data-drawing");
+  });
+
+  // Codex (3-dic): switched on after mounting, reduced motion still let the 1,1 s draw run.
+  it("movimiento reducido activado tarde: se mira justo antes de animar, se escucha el cambio y se para; al desmontar, todo fuera", () => {
+    const io = island.slice(island.indexOf("new IntersectionObserver("));
+    const callback = io.slice(0, io.indexOf(".animate("));
+    expect(callback, "la preferencia no se vuelve a leer antes de animar").toContain("if (reducedMotion()) return;");
+    expect(island).toMatch(/addEventListener\?\.\("change", onMotionChange\)/);
+    const onChange = island.slice(island.indexOf("const onMotionChange"));
+    expect(onChange.slice(0, onChange.indexOf("};"))).toMatch(/io\.disconnect\(\);[\s\S]*draw\?\.cancel\(\);/);
+    const cleanup = island.slice(island.indexOf("return () => {", island.indexOf("onMotionChange")));
+    const body = cleanup.slice(0, cleanup.indexOf("}, [drawSelector]);"));
+    for (const step of ["io.disconnect()", 'removeEventListener?.("change", onMotionChange)', "draw?.cancel()", "stopDrawing()"]) {
+      expect(body, `al desmontar falta ${step}`).toContain(step);
+    }
   });
 
   it("el pulso de las cabezas late UNA vez, al acabar el dibujo: cuelga de [data-drawn], que pone la isla al terminar", () => {

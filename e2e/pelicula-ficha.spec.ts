@@ -393,6 +393,45 @@ test("e2e d-5: Tab abre la etiqueta y la lee el lector; Inicio y flecha derecha 
   await expect(etiqueta).not.toHaveClass(/\bon\b/);
 });
 
+// Codex (3-dic): the hour of each mark lived only in a <title> inside role="img", which nobody reads.
+// Now each stop says its marks: the label shows them (.pfilm__ev) and the live region reads them. The
+// voice must CHANGE on every key (checking it is «not empty» passed with the first announcement kept).
+test("e2e d-5: con el teclado se oyen las marcas de cada muestra y la voz cambia en cada tecla", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await abrirFicha(page, CON_PELICULA);
+  await esperarLienzoMedido(page);
+
+  const isla = page.locator("#pelicula .pfilm__chart .film__plot");
+  const voz = isla.locator('[aria-live="polite"]');
+  const eventos = isla.locator(".film__tip .pfilm__ev");
+  await isla.focus();
+  // the last stop's announcement: the walk below ends there
+  await page.keyboard.press("End");
+  await expect(voz).not.toHaveText("");
+  const final = (await voz.textContent()) ?? "";
+  await page.keyboard.press("Home");
+  await expect(voz, "Inicio no cambió la voz").not.toHaveText(final);
+  let antes = (await voz.textContent()) ?? "";
+  let conMarcas = /Derribo de|Intento de sumisión|Caída \(KD\)/.test(antes) ? 1 : 0;
+  for (let i = 0; i < 300 && antes !== final; i += 1) {
+    await page.keyboard.press("ArrowRight");
+    await expect(voz, `la voz no cambió en la tecla ${i + 1}`).not.toHaveText(antes);
+    const ahora = (await voz.textContent()) ?? "";
+    if (/Derribo de|Intento de sumisión|Caída \(KD\)/.test(ahora)) {
+      conMarcas += 1;
+      // the label says the same marks on its third line
+      await expect(eventos).toHaveCount(1);
+      const linea = ((await eventos.textContent()) ?? "").split(" · ")[0];
+      expect(ahora, "la etiqueta y la voz no dicen la misma marca").toContain(linea);
+    }
+    expect(ahora.toLowerCase()).not.toContain("control");
+    antes = ahora;
+  }
+  expect(antes, "con la flecha derecha no se llegó a la última parada").toBe(final);
+  expect(conMarcas, `${CON_PELICULA} tiene marcas: alguna tecla debía anunciarlas`).toBeGreaterThan(0);
+});
+
 test("e2e d-5: la película se dibuja al entrar en pantalla; con movimiento reducido, ninguna animación", async ({
   page,
 }) => {
@@ -437,6 +476,20 @@ test("e2e d-5: la película se dibuja al entrar en pantalla; con movimiento redu
   await page.waitForTimeout(600);
   expect(await animacionesDeLaPelicula(), "con movimiento reducido algo de la película se mueve").toBe(0);
   await expect(page.locator("#pelicula [data-drawing]")).toHaveCount(0);
+
+  // Codex (3-dic): the preference switched on AFTER mounting, while the film is still below the fold.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(`/fights/${CON_PELICULA}`);
+  await expect(lienzo(page)).toHaveCount(1);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const abajo = await chart.evaluate((el) => el.getBoundingClientRect().top > window.innerHeight);
+  expect(abajo, "a 1280×800 la película ya está a la vista al cargar: esta fase no mediría nada").toBe(true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await chart.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(600);
+  expect(await animacionesDeLaPelicula(), "con movimiento reducido activado tarde, la película se dibujó igual").toBe(0);
+  await expect(page.locator("#pelicula [data-drawing]")).toHaveCount(0);
+  await expect(page.locator("#pelicula [data-drawn]")).toHaveCount(0);
 });
 
 test(`e2e sin película: ${SIN_PELICULA} no pinta figure.pfilm y sí el agarre`, async ({ page }) => {

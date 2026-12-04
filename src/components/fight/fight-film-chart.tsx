@@ -68,19 +68,39 @@ export type FightFilmChartProps = {
 /** A server canvas (FILM_PRESETS[].name, e.g. "w563") or the measured one ("m"). */
 export type FightFilmVariant = string;
 
+/**
+ * What happened at a stop, in words: the marks the scene drew at that second
+ * («Derribo de Sousa», «Intento de sumisión ×2 de Miranda»), in the scene's
+ * order. A screen reader and the keyboard reach them through the label: the
+ * <title> of a glyph inside a role="img" svg is never read (Codex, 3-dic).
+ */
+export function fightFilmStopEvents(scene: FilmScene, names: { red: string; blue: string }, seconds: number): string[] {
+  return scene.marks
+    .filter((m) => m.seconds === seconds)
+    .map((m) => `${FILM_KIND_NAME[m.kind]}${m.count > 1 ? ` ×${m.count}` : ""} de ${names[m.corner]}`);
+}
+
 /** The label's stops and where each sits on a canvas, plus the geometry the island needs. */
 export function fightFilmTip(
   timeline: FightTimeline,
   scene: FilmScene,
+  /** With the surnames, each stop carries its marks in words (fightFilmStopEvents). */
+  names?: { red: string; blue: string },
 ): {
   stops: FilmTipStop[];
   marks: FilmStopMark[];
   geometry: FilmTipGeometry & { height: number; padTop: number; plotHeight: number };
 } {
   const { box, plot } = scene;
-  const stops = buildFilmTipStops(timeline.red.points, timeline.blue.points, (s) =>
+  const plain = buildFilmTipStops(timeline.red.points, timeline.blue.points, (s) =>
     timelinePointLabel(s, periodForSeconds(s)),
   );
+  const stops = names
+    ? plain.map((stop) => {
+        const events = fightFilmStopEvents(scene, names, stop.seconds);
+        return events.length > 0 ? { ...stop, events } : stop;
+      })
+    : plain;
   const round4 = (n: number) => Math.round(n * 10_000) / 10_000;
   const marks = stops.map((stop) => ({
     x: round4(scene.x(stop.seconds) / box.width),
@@ -280,7 +300,7 @@ export function FightFilmChart({ timeline, marks, names, domainSeconds, roundsFo
   const presets = measured ? [] : FILM_PRESETS.map((p) => ({ name: p.name, scene: scene(p.box) }));
   // The island needs ONE geometry; until measuring (no pointer can reach it
   // before hydration anyway) it is the widest preset's.
-  const tip = fightFilmTip(timeline, measured ?? presets[presets.length - 1].scene);
+  const tip = fightFilmTip(timeline, measured ?? presets[presets.length - 1].scene, names);
 
   return (
     <div ref={boxRef} className="pfilm__chart">
