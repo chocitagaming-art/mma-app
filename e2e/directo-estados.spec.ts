@@ -950,20 +950,25 @@ test("«entre»: el reproductor y el duelo no cambian respecto a «combate» y �
 // name, record, figure, seal, method line, «Provisional») and not the glove
 // (nor «Golpes sig.» under it) touches a photo's box (the clipping box of the
 // cut-out), the glove sits between the two boxes, and each box keeps some room.
+// movil-1 (owner, 4-dic): the previa too, on the phone (≤ 600 px: its countdown went to the
+// duel's foot and the bodies to combate's box), and, on the phone in every phase, no body
+// is cut at its sides («no me gusta que se le corta el brazo»): the cut-out fits inside its box.
 test("h-7: ni los rótulos de las esquinas ni el guante pisan a los luchadores, en cada ancho", async ({
   context,
   baseURL,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
-  test.setTimeout(240_000);
+  test.setTimeout(300_000);
   const page = await context.newPage();
   await fakeYouTubeEmbeds(page);
   await setRounds(context, baseURL, 3);
   await setOnlyFocusOdds(context, baseURL, false);
-  for (const state of ["combate", "sellando", "resultado", "entre"] as const) {
+  const PHONE = [320, 360, 390, 430, 600];
+  for (const state of ["previa", "combate", "sellando", "resultado", "entre"] as const) {
     await openState(page, context, baseURL, state);
     await page.evaluate(() => document.fonts.ready);
-    for (const width of [320, 360, 390, 768, 900, 1000, 1024, 1100, 1180, 1280, 1440, 1920]) {
+    const widths = state === "previa" ? PHONE : [...PHONE, 768, 900, 1000, 1024, 1100, 1180, 1280, 1440, 1920];
+    for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
       const m = await settled(() =>
         page.evaluate(() => {
@@ -992,11 +997,21 @@ test("h-7: ni los rótulos de las esquinas ni el guante pisan a los luchadores, 
             .filter((el) => photos.some((p) => overlap(box(el), p)))
             .map((el) => `${el.className || el.tagName}: «${(el.textContent ?? "").trim().slice(0, 24)}»`);
           const g = box(glove);
+          // the cut-out inside its box, side to side (the headshot fallback has no such <img>)
+          const cut = [...duel.querySelectorAll(".duel__ph--r .duel__img, .duel__ph--b .duel__img")]
+            .map((el) => [box(el), el.querySelector('img[data-testid="face-off-photo"]')] as const)
+            .filter(([, img]) => img !== null)
+            .filter(([b, img]) => {
+              const r = box(img!);
+              return r.left < b.left - 0.5 || r.right > b.right + 0.5;
+            })
+            .map(([b, img]) => `${Math.round(img!.getBoundingClientRect().width)} px en ${Math.round(b.right - b.left)}`);
           return {
             photos: photos.length,
             over,
             between: photos.length === 2 && g.left >= photos[0].right - 0.5 && g.right <= photos[1].left + 0.5,
             widths: photos.map((p) => Math.round(p.right - p.left)),
+            cut,
           };
         }),
       );
@@ -1005,6 +1020,7 @@ test("h-7: ni los rótulos de las esquinas ni el guante pisan a los luchadores, 
       expect(m.over, `${label}: esto pisa a un luchador`).toEqual([]);
       expect(m.between, `${label}: el guante no está entre los dos cuerpos`).toBe(true);
       for (const w of m.widths) expect(w, `${label}: la foto se queda sin sitio (${m.widths.join(" / ")} px)`).toBeGreaterThanOrEqual(30);
+      if (width <= 600) expect(m.cut, `${label}: a un luchador se le corta un lado`).toEqual([]);
     }
   }
   await page.close();

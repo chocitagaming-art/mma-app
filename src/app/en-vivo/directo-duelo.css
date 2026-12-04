@@ -480,4 +480,45 @@
     from { opacity: .35; }
     to { opacity: 1; }
   }
+
+  /* ---------- movil-1 (owner, 4-dic): the phone's previa, the countdown at the duel's foot ----------
+     The countdown leaves the top for the foot, a strip where combate has the strike bar (P0-4's
+     4.25rem slot): the label on one line, then the digits (still --n-l, DESIGN's L) with their unit
+     beside them. The corners climb to row 1 and the bodies run from the top to above the strip:
+     the duel is --dir-duel-h, so the photo box is combate's (nothing jumps at the first bell) and
+     the skeleton's stage (directo-fila.css) is the previa's height too. With no start time there
+     is no countdown: the bodies keep the foot. Here, after the keyframes, so the tests that slice
+     the ≤ 900 block up to prefers-reduced-motion do not read it (src/app/en-vivo/directo-previa-movil.test.ts). */
+  @media (max-width:600px) {
+    .dir .duel[data-fase="previa"] { min-height: var(--dir-duel-h); }
+    .dir .duel[data-fase="previa"] > .fx,
+    .dir .duel[data-fase="previa"] > .mid { grid-row: 1 / 3; }
+    .dir .duel[data-fase="previa"] > .clockrow {
+      grid-row: 3; justify-self: stretch; align-self: end; min-height: 4.25rem;
+      display: flex; flex-direction: column; justify-content: center; padding: var(--s2) var(--s3);
+    }
+    .dir .duel[data-fase="previa"] .clockrow__h { margin: 0 0 2px; }
+    .dir .duel[data-fase="previa"] .clock__row { gap: 2px; align-items: baseline; }
+    .dir .duel[data-fase="previa"] .clock__u { min-width: 0; display: flex; align-items: baseline; gap: 5px; }
+    .dir .duel[data-fase="previa"] .clock__u .num { font-size: var(--n-l); }
+    .dir .duel[data-fase="previa"] .clock__u small { margin: 0; }
+    .dir .duel[data-fase="previa"] .clock__sep { font-size: 1.4rem; padding: 0 6px; }
+    .dir .duel[data-fase="previa"] .clockrow .clock__now { font-size: 1.6rem; }
+    /* the box of combate (the ≤ 900 block's .duel__ph): from the top to above the foot */
+    .dir .duel[data-fase="previa"] .duel__ph { top: var(--s2); bottom: calc(4.25rem + var(--s4) + 4px); }
+    .dir .duel[data-fase="previa"]:not(:has(> .clockrow)) .duel__ph { bottom: 0; }
+
+    /* «no me gusta que se le corta el brazo» (owner, 4-dic): the box is h-7's half of the middle
+       column (61 px at 390), narrower than a standing cut-out the box's height (Bryczek, 77 px),
+       and FighterFullBody fills the height and lets the box clip the outer arm. On the phone, in
+       every phase (the box is the same, so nothing jumps at the first bell), the cut-out fits
+       INSIDE its box, whole: as tall as the box, never wider (contain), on the floor; the bio cut
+       (head to thigh) from the top. Not a wider box: the corners never touch a body's box (h-7,
+       e2e/directo-estados). !important: h-full, w-auto/w-full, max-w-none and items-end are
+       FighterFullBody's Tailwind utilities, a later layer. The headshot fallback is untouched. */
+    .dir .duel .duel__img img[data-testid="face-off-photo"] {
+      width: auto !important; height: auto !important; max-width: 100% !important; max-height: 100%;
+    }
+    .dir .duel .duel__img [data-photo-kind="bio"] { align-items: flex-start !important; }
+  }
 }
