@@ -187,23 +187,28 @@ export function fichaFilmClockLead(official: boolean): string {
 
 /**
  * Where ESPN redid the count, if it did (a cumulative line that goes down):
- *   · "cierre": some line's LAST stretch goes down (14232: blue 65 → 46 at the
+ *   · "cierre": one line's LAST stretch goes down (14232: blue 65 → 46 at the
  *     close);
+ *   · "cierre-dos": BOTH lines' last stretch goes down (18726: red 35 → 29 and
+ *     blue 42 → 13; «una línea baja» would be false, Codex 3-dic);
  *   · "durante": a line goes down earlier but its last stretch does not
  *     (10 → 7 → 9: saying «it drops in the last stretch» would be false, Codex
  *     3-dic);
  *   · null: no line ever goes down.
  * Painted as is (decision 6), with the matching sentence in the note.
  */
-export type FichaFilmCorrection = "cierre" | "durante" | null;
+export type FichaFilmCorrection = "cierre" | "cierre-dos" | "durante" | null;
 
 export function fichaFilmCorrected(timeline: FightTimeline): FichaFilmCorrection {
   let during = false;
+  let closing = 0;
   for (const corner of ["red", "blue"] as const) {
     const points = timeline[corner].points;
-    if (points.length >= 2 && points[points.length - 1].value < points[points.length - 2].value) return "cierre";
+    if (points.length >= 2 && points[points.length - 1].value < points[points.length - 2].value) closing++;
     if (points.some((p, i) => i > 0 && p.value < points[i - 1].value)) during = true;
   }
+  if (closing === 2) return "cierre-dos";
+  if (closing === 1) return "cierre";
   return during ? "durante" : null;
 }
 
@@ -224,6 +229,7 @@ export function fichaFilmNote(correction: FichaFilmCorrection, gripBeside: boole
     "muestras en que uno sujetaba al otro.";
   if (gripBeside) note += " El reparto oficial del agarre sale del acta.";
   if (correction === "cierre") note += " Al cerrar, ESPN rehízo la cuenta: por eso una línea baja en el último tramo.";
+  if (correction === "cierre-dos") note += " Al cerrar, ESPN rehízo la cuenta: por eso las dos líneas bajan en el último tramo.";
   if (correction === "durante") note += " ESPN corrigió la cuenta durante el combate: por eso una línea baja en un tramo.";
   return note;
 }

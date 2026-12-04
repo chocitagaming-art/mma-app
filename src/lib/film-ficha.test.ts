@@ -308,6 +308,18 @@ describe("fichaFilmCorrected", () => {
     expect(timeline.red.points.map((p) => p.value)).toEqual([10, 7, 9]);
     expect(fichaFilmCorrected(timeline)).toBe("durante");
   });
+  // Codex (3-dic): in 18726 both lines drop at the close; the note said «una línea».
+  it("18726: las dos bajan al cerrar (roja 35 → 29, azul 42 → 13) → «cierre-dos»", () => {
+    const samples = [
+      sample(1, "4:00", { ssl: 10 }, { ssl: 12 }),
+      sample(3, "0:25", { ssl: 35 }, { ssl: 42 }),
+      sample(3, "4:34", { ssl: 29 }, { ssl: 13 }, "post"),
+    ];
+    const timeline = buildFightTimeline(samples, RED, BLUE)!;
+    expect(timeline.red.points.slice(-2).map((p) => p.value)).toEqual([35, 29]);
+    expect(timeline.blue.points.slice(-2).map((p) => p.value)).toEqual([42, 13]);
+    expect(fichaFilmCorrected(timeline)).toBe("cierre-dos");
+  });
   it("si una línea baja al final y la otra antes, manda «cierre»", () => {
     const samples = [
       sample(1, "4:00", { ssl: 10 }, { ssl: 5 }),
@@ -324,6 +336,7 @@ describe("textos de la ficha", () => {
     fichaFilmNote(null, false),
     fichaFilmNote(null, true),
     fichaFilmNote("cierre", true),
+    fichaFilmNote("cierre-dos", true),
     fichaFilmNote("durante", true),
     fichaFilmLabel({ red: "A", blue: "B" }, totals({ ctrl: 90 }, { ctrl: 30 }), { round: 1, clock: "3:00" }),
   ];
@@ -349,7 +362,7 @@ describe("textos de la ficha", () => {
   it("la frase del agarre oficial solo sale si el bloque de agarre está al lado", () => {
     expect(fichaFilmNote(null, true)).toContain("El reparto oficial del agarre sale del acta.");
     expect(fichaFilmNote("cierre", true)).toContain("El reparto oficial del agarre sale del acta.");
-    for (const correction of [null, "cierre", "durante"] as const) {
+    for (const correction of [null, "cierre", "cierre-dos", "durante"] as const) {
       const note = fichaFilmNote(correction, false);
       expect(note).not.toMatch(/agarre oficial|al lado|acta/);
       expect(note).toContain("golpes significativos");
@@ -361,6 +374,13 @@ describe("textos de la ficha", () => {
     expect(fichaFilmNote("cierre", true)).toMatch(/rehízo la cuenta: por eso una línea baja en el último tramo/);
     expect(fichaFilmNote(null, true)).not.toMatch(/rehízo|corrigió/);
     expect(fichaFilmNote("cierre", false)).toMatch(/rehízo la cuenta/);
+  });
+
+  it("si bajan las dos al cerrar, la nota dice «las dos líneas bajan», no «una línea»", () => {
+    const note = fichaFilmNote("cierre-dos", true);
+    expect(note).toMatch(/rehízo la cuenta: por eso las dos líneas bajan en el último tramo/);
+    expect(note).not.toMatch(/una línea/);
+    expect(fichaFilmNote("cierre-dos", false)).toMatch(/las dos líneas bajan/);
   });
 
   it("si la bajada no es la del final, la nota no dice «último tramo» (10 → 7 → 9)", () => {
