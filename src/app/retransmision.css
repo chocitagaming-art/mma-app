@@ -807,7 +807,7 @@ button.nav-a{border:0;background:none;cursor:pointer}
 /* r-3: up to 479 px (iPhone Pro Max 430/440 too) the chip drops «Próxima»; its
    aria-label still says «Próxima velada en N días…». */
 @media (max-width:479px){.c1 .c1__mini .lbl{display:none}.c1 .c1__mini{padding:0 8px}}
-@media (max-width:640px){.c1__venue,.c1__got{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+@media (max-width:640px){.c1__venue,.c1__got{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 .p3{color:var(--air-ink-2);background:var(--air-bg);border-top:3px solid var(--tally-fill)}
 .p3__show{padding:var(--s9) 0 var(--s8)}
 /* The headline and the text sit on the photo's brightest parts (the top rail and
