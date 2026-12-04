@@ -11,8 +11,27 @@ import { describe, expect, it } from "vitest";
 // nothing and may stay bare. retransmision.css writes `(hover:hover)`, the others
 // `(hover: hover)`: both count.
 
+/**
+ * Where the braces of a sheet stop balancing (comments and strings out), or null if they do.
+ * A lost «}» after `@media (hover:hover){…` would pull everything after it into the hover-only
+ * query (gone from the phone) and the rules() reading would still be green (review of [hover]).
+ */
+function unbalanced(css: string): string | null {
+  const text = css
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, '""');
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "{") depth++;
+    if (text[i] === "}" && --depth < 0) return `a «}» with nothing to close, at ${i}`;
+  }
+  return depth === 0 ? null : `${depth} block(s) never closed`;
+}
+
 /** Every plain rule of a sheet with the at-rule preludes around it (comments out). */
 function rules(css: string): { selector: string; body: string; at: string[] }[] {
+  const broken = unbalanced(css);
+  if (broken) throw new Error(`unbalanced braces: ${broken}`);
   const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
   const out: { selector: string; body: string; at: string[] }[] = [];
   const stack: string[] = [];
@@ -77,6 +96,14 @@ describe("the analyser (synthetic sheets first, so the guard cannot be green by 
     expect(bareHovers("@media (hover:hover){.a{color:red}}\n.fr:hover{color:red}", /\.fr:hover/)).toEqual([".fr:hover"]);
   });
 
+  it("refuses a sheet whose braces do not balance (a lost «}» would hide the rest from a phone)", () => {
+    const missing = "@media (hover:hover){.fr:hover{background:red}\n.p4r{color:red}";
+    expect(unbalanced(missing)).toBe("1 block(s) never closed");
+    expect(() => bareHovers(missing, /\.fr:hover/)).toThrow(/unbalanced/);
+    expect(unbalanced(".a{color:red}}")).toMatch(/nothing to close/);
+    expect(unbalanced('.a::before{content:"{"} /* { */')).toBeNull();
+  });
+
   it("lets the resets stay bare (they paint nothing)", () => {
     expect(bareHovers(".sk .fr:hover { background: none }", /\.fr:hover/)).toEqual([]);
     expect(bareHovers("@media (prefers-reduced-motion: reduce) { .a:hover img { transform: none; } }", /\.a:hover/)).toEqual([]);
@@ -88,6 +115,7 @@ describe("no sticky hover on a phone: the rows, the P4P list and the home's news
   for (const [sheet, targets] of SHEETS) {
     it(`${sheet}: every hover that paints is inside (hover: hover)`, () => {
       const css = read(sheet);
+      expect(unbalanced(css), sheet).toBeNull();
       // the sheet does have such rules: the guard reads something
       expect(rules(css).filter(({ selector }) => targets.test(selector)).length, sheet).toBeGreaterThan(0);
       expect(bareHovers(css, targets)).toEqual([]);
