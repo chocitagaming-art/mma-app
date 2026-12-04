@@ -1899,15 +1899,31 @@ textarea.inp{min-height:216px;resize:vertical}
 .pfilm__clk b{font:800 1.05rem/1 var(--f-display);font-stretch:112%;letter-spacing:.02em;color:var(--ink);font-variant-numeric:tabular-nums}
 @media (max-width:600px){
   .pfilm__av:not(.pfilm__av--s){width:32px;height:32px}
-  .pfilm__sd{font-size:.72rem}
+  /* the surname keeps its .8rem (12,8 px, as d-15's live strip): .72rem was 11,5 px, under DESIGN's 12 px floor */
   .pfilm__num{font-size:1.7rem}
 }
-/* d-5 on the phone: the surname ABOVE its figure and allowed to wrap, so «Prochazka» reads whole. From 640 px the
-   surname sits centred on its figure (v2 .film__sd align-items:center). Range syntax: no 639-640 px hole. */
+/* On the phone, the layout d-15 gave the live film's strip (en-vivo/directo-pelicula.css): each corner is a small
+   grid, the surname ON TOP across its whole half and, under it, face + mark + figure; the clock sits between the
+   two figures. Face beside a name-over-figure stack (d-5) left ~88 px for the surname at 320 and split «HOLLOWAY»
+   mid-word. .pfilm__tx steps aside (display:contents) so the surname and the figure are cells of the corner's grid.
+   From 640 px the surname sits centred on its figure (v2 .film__sd align-items:center). Range syntax: no hole. */
 @media (width < 640px){
-  .pfilm__tx{flex-direction:column;align-items:flex-start;gap:4px}
-  .pfilm__sd--b .pfilm__tx{flex-direction:column;align-items:flex-end}
-  .pfilm__nm{max-width:100%;overflow:visible;white-space:normal;text-overflow:clip;overflow-wrap:anywhere;line-height:1.1}
+  .pfilm__now{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:8px;align-items:end}
+  .pfilm__sd{grid-row:1;display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:"nm nm nm" "av mk num";gap:6px .4em;align-items:center}
+  .pfilm__sd--r{grid-column:1}
+  .pfilm__sd--b{grid-column:2;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"nm nm nm" "num mk av"}
+  .pfilm__tx{display:contents}
+  .pfilm__sd > .pfilm__av{grid-area:av}
+  .pfilm__sd > .pfilm__mk{grid-area:mk}
+  .pfilm__tx > .pfilm__num{grid-area:num}
+  .pfilm__sd--b .pfilm__num{justify-self:end}
+  .pfilm__nm{grid-area:nm;max-width:100%;overflow:visible;white-space:normal;text-overflow:clip;overflow-wrap:anywhere;line-height:1.1}
+  .pfilm__sd--b .pfilm__nm{justify-self:end;text-align:right}
+  .pfilm__clk{grid-row:1;grid-column:1 / -1;justify-self:center;align-self:end}
+}
+/* the narrowest phones: a little less width per letter, so 13-15 letter surnames still fit on one line at 320 */
+@media (width < 360px){
+  .pfilm__nm{font-stretch:100%;letter-spacing:.02em}
 }
 
 /* the chart */

@@ -310,32 +310,28 @@ test("d-15 · por encima de 600 px el marcador sigue en una fila", async ({ page
   }
 });
 
-// The old film of /fights (FightTimeline, .pelea-film) keeps its own rules: at ≤ 399 px
-// it hides the faces (d-5's /fights), from 400 they show. 14232 (Sousa vs Miranda) is the
-// fight of the mock-up and one of the few with a film (accesibilidad.spec.ts: «los tres
-// bloques»). It is read from the database: if it ever loses its film the test goes red
-// saying so, it does not skip.
-test("d-15 · la película vieja de /fights no cambia", async ({ page }) => {
+// d-14 replaced the old film of /fights (FightTimeline, .film__now) with fight-film.tsx
+// (.pfilm__now), which takes d-15's phone layout: both faces show at every width, also
+// under 400 px. The old 399 px rule (scoped to :where(.pelea-film)) has nothing left to
+// hide. 14232 (Sousa vs Miranda) is the fight of the mock-up and one of the few with a
+// film; it is read from the database: if it ever loses its film the test goes red saying
+// so, it does not skip.
+test("d-15 · /fights: la película de la ficha (d-14) enseña las dos caras a 390 y 430", async ({ page }) => {
   test.setTimeout(90_000);
   await page.route("**/api/live/now", (route) => route.fulfill({ status: 200, json: { phase: "none" } }));
   await page.route("**/api/fighters/search*", (route) => route.abort());
   await page.goto("/fights/14232");
   await expect(page.locator("main h1")).toBeVisible();
   await expect(
-    page.locator(".pelea-film .film__now .film__av"),
-    "/fights/14232 ya no tiene la película (FightTimeline): esta prueba no mediría nada",
+    page.locator(".pfilm__now .pfilm__av"),
+    "/fights/14232 ya no tiene la película (FightFilm): esta prueba no mediría nada",
   ).toHaveCount(2);
-  for (const [width, expected] of [
-    [390, "none"],
-    [430, "block"],
-  ] as const) {
+  await expect(page.locator(".pelea-film .film__now"), "vuelve a salir la película vieja en /fights").toHaveCount(0);
+  for (const width of [390, 430] as const) {
     await page.setViewportSize({ width, height: 900 });
     const displays = await settled(() =>
-      page.locator(".pelea-film .film__now .film__av").evaluateAll((els) => els.map((el) => getComputedStyle(el).display)),
+      page.locator(".pfilm__now .pfilm__av").evaluateAll((els) => els.map((el) => getComputedStyle(el).display)),
     );
-    expect(displays, `${width} px: las caras de la película de /fights no tienen display:${expected}`).toEqual([
-      expected,
-      expected,
-    ]);
+    expect(displays, `${width} px: falta una cara en el marcador de la película de /fights`).toEqual(["block", "block"]);
   }
 });

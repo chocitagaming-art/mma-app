@@ -133,11 +133,12 @@ describe("d-14 · la película de la ficha conserva d-5", () => {
     expect(moving.indexOf("animation:pfilm-pulse")).toBeGreaterThan(-1);
   });
 
-  it(".pfilm__tx en el móvil: por debajo de 640 px el apellido va encima de su cifra y se parte sin «…»", () => {
+  it(".pfilm__tx en el móvil: por debajo de 640 px el apellido va encima de su cifra (disposición de d-15) y sin «…»", () => {
     expect(ficha.match(/<span className="pfilm__tx">/g)).toHaveLength(2);
     const phone = pfilm.slice(pfilm.indexOf("@media (width < 640px)"));
     expect(pfilm.indexOf("@media (width < 640px)"), "falta la regla móvil del marcador").toBeGreaterThan(-1);
-    expect(phone).toMatch(/\.pfilm__tx\{flex-direction:column/);
+    expect(phone).toMatch(/\.pfilm__tx\{display:contents\}/);
+    expect(phone).toMatch(/grid-template-areas:"nm nm nm" "av mk num"/);
     expect(phone).toMatch(/\.pfilm__nm\{[^}]*white-space:normal/);
     expect(phone).toMatch(/\.pfilm__nm\{[^}]*text-overflow:clip/);
     expect(phone).toMatch(/\.pfilm__nm\{[^}]*overflow-wrap:anywhere/);

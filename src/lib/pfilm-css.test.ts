@@ -265,16 +265,30 @@ describe("pfilm-css · marcador (v2 .film__sd, directo.html:892)", () => {
     for (const r of wide) expect(r.body, r.selectors.join(",")).not.toMatch(/align-items:\s*baseline/);
   });
 
-  it("< 640 px (también a 639,5): el apellido sigue encima de su cifra y se lee entero", () => {
-    for (const vw of [320, 639, 639.5, 639.99]) {
+  // d-15's layout (en-vivo/directo-pelicula.css): the surname across its whole half, face + mark + figure under
+  // it, the clock between the figures. HOLLOWAY at 320 px: a half is ~140 px, the old stack beside the face ~88.
+  it("< 640 px (también a 639,5): disposición de d-15, apellido arriba a todo el ancho y cara + marca + cifra debajo", () => {
+    for (const vw of [320, 359, 639, 639.5, 639.99]) {
       const phone = rules().filter((r) => at(r) && mediaMatches(r.at, vw));
-      const tx = phone.find((r) => r.selectors.includes(".pfilm__tx"));
-      expect(tx?.body, `${vw}`).toMatch(/flex-direction:\s*column/);
-      expect(tx?.body).toMatch(/align-items:\s*flex-start/);
-      expect(phone.find((r) => r.selectors.includes(".pfilm__sd--b .pfilm__tx"))?.body).toMatch(/align-items:\s*flex-end/);
-      expect(phone.find((r) => r.selectors.includes(".pfilm__nm"))?.body).toMatch(/white-space:\s*normal/);
+      const body = (sel: string) => phone.filter((r) => r.selectors.includes(sel)).map((r) => r.body).join(";");
+      expect(body(".pfilm__now"), `${vw}`).toMatch(/display:\s*grid/);
+      expect(body(".pfilm__now")).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(0,\s*1fr\)/);
+      expect(body(".pfilm__sd")).toMatch(/grid-template-areas:\s*"nm nm nm"\s*"av mk num"/);
+      expect(body(".pfilm__sd--b")).toMatch(/grid-template-areas:\s*"nm nm nm"\s*"num mk av"/);
+      expect(body(".pfilm__tx"), "el apellido y la cifra pasan a ser celdas de la esquina").toMatch(/display:\s*contents/);
+      expect(body(".pfilm__nm")).toMatch(/grid-area:\s*nm/);
+      expect(body(".pfilm__nm")).toMatch(/white-space:\s*normal/);
+      expect(body(".pfilm__nm")).not.toMatch(/ellipsis/);
+      expect(body(".pfilm__clk")).toMatch(/grid-column:\s*1\s*\/\s*-1/);
     }
-    const at640 = rules().filter((r) => at(r) && mediaMatches(r.at, 640) && r.selectors.includes(".pfilm__tx"));
-    expect(at640).toEqual([]);
+    // the narrowest phones squeeze the letter a little; from 360 px they do not
+    const narrow = (vw: number) =>
+      rules().filter((r) => at(r) && mediaMatches(r.at, vw) && r.selectors.includes(".pfilm__nm") && /font-stretch/.test(r.body));
+    expect(narrow(320)).toHaveLength(1);
+    expect(narrow(360)).toEqual([]);
+    for (const sel of [".pfilm__tx", ".pfilm__now", ".pfilm__nm"]) {
+      const at640 = rules().filter((r) => at(r) && mediaMatches(r.at, 640) && r.selectors.includes(sel));
+      expect(at640, `${sel} a 640 px`).toEqual([]);
+    }
   });
 });

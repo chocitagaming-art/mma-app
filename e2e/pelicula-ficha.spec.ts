@@ -277,6 +277,83 @@ test("e2e 375: dos caras en el marcador, apellidos enteros y sin desbordar la p�
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 
+// d-15's layout on the fight page (4-dic): the surname across its whole half, face + mark + figure under it,
+// the clock between the figures. With d-5's face beside a name-over-figure stack «HOLLOWAY» split at 320 px.
+// The surnames are swapped in the DOM (only the text node), as directo-pelicula-movil.spec.ts does.
+const APELLIDOS_LARGOS = [
+  ["Holloway", "Magomedsharipov"],
+  ["Daniyalbekov", "Gnizditskiy"],
+  ["Hernández-Rodríguez", "Nurmagomedov"],
+] as const;
+const DOS_LINEAS_VALE = new Set(["Hernández-Rodríguez"]);
+
+test("e2e móvil 320-600: marcador de d-15, apellidos enteros en una línea y el reloj sin pisar nada", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await abrirFicha(page, CON_PELICULA);
+  await esperarLienzoMedido(page);
+  await page.locator("#pelicula .pfilm__now").scrollIntoViewIfNeeded();
+
+  for (const ancho of [320, 360, 390, 430, 600]) {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    for (const pareja of APELLIDOS_LARGOS) {
+      const m = await page.evaluate((pareja) => {
+        const now = document.querySelector<HTMLElement>("#pelicula .pfilm__now")!;
+        const nms = [...now.querySelectorAll<HTMLElement>(".pfilm__nm")];
+        const antes = nms.map((el) => (el.firstChild as Text).data);
+        nms.forEach((el, i) => ((el.firstChild as Text).data = pareja[i]));
+        const caja = (el: Element) => el.getBoundingClientRect();
+        const pisan = (a: DOMRect, b: DOMRect) =>
+          Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+        const texto = (el: Element) => {
+          const r = document.createRange();
+          r.selectNodeContents(el);
+          return r.getBoundingClientRect();
+        };
+        const reloj = caja(now.querySelector(".pfilm__clk b")!);
+        const resto = [...now.querySelectorAll(".pfilm__av, .pfilm__num, .pfilm__mk")].map(caja);
+        const nowBox = caja(now);
+        const out = {
+          nombres: nms.map((el) => {
+            const cs = getComputedStyle(el);
+            const letra = parseFloat(cs.fontSize);
+            const linea = parseFloat(cs.lineHeight) || letra * 1.2;
+            const t = texto(el);
+            return {
+              texto: el.textContent ?? "",
+              lineas: Math.round((caja(el).height / linea) * 100) / 100,
+              entero: el.scrollWidth <= el.clientWidth + 0.5,
+              dentro: t.left >= nowBox.left - 0.5 && t.right <= nowBox.right + 0.5,
+              letra,
+            };
+          }),
+          nombresAparte: !pisan(texto(nms[0]), texto(nms[1])),
+          relojLibre: [...nms.map(texto), ...resto].every((b) => !pisan(reloj, b)),
+          caras: [...now.querySelectorAll<HTMLElement>(".pfilm__av")].map((el) => getComputedStyle(el).display),
+          desborde: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+        nms.forEach((el, i) => ((el.firstChild as Text).data = antes[i]));
+        return out;
+      }, pareja);
+      const que = `${ancho} px, «${pareja[0]}» contra «${pareja[1]}»`;
+      expect(m.nombres, `${que}: el marcador no tiene los dos apellidos`).toHaveLength(2);
+      expect(m.caras, `${que}: falta una cara`).toEqual(["block", "block"]);
+      expect(m.desborde, `${que}: la página desborda de lado`).toBeLessThanOrEqual(1);
+      expect(m.nombresAparte, `${que}: los dos apellidos se pisan`).toBe(true);
+      expect(m.relojLibre, `${que}: el reloj pisa un apellido, una cifra o una cara`).toBe(true);
+      for (const n of m.nombres) {
+        const quien = `${que}, «${n.texto}»`;
+        expect(n.entero, `${quien}: sale cortado`).toBe(true);
+        expect(n.dentro, `${quien}: se sale del marcador`).toBe(true);
+        expect(n.letra, `${quien}: letra de ${n.letra} px`).toBeGreaterThanOrEqual(12);
+        const max = DOS_LINEAS_VALE.has(n.texto) ? 2.2 : 1.2;
+        expect(n.lineas, `${quien}: ocupa ${n.lineas} líneas`).toBeLessThanOrEqual(max);
+      }
+    }
+  }
+});
+
 test("e2e d-5: Tab abre la etiqueta y la lee el lector; Inicio y flecha derecha la mueven; Escape la cierra", async ({
   page,
 }) => {
