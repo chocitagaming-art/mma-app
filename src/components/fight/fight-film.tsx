@@ -118,7 +118,7 @@ export function FightFilm({ samples, red, blue, weightClass, endRound, endTime, 
   const totals = fichaFilmTotals(samples, red.id, blue.id, timeline);
   const marks = fichaFilmMarks(filmMarks(timeline), totals);
   const domainSeconds = fichaFilmDomain(timeline.totalSeconds, endRound, endTime);
-  const roundsFought = fichaFilmRounds(domainSeconds, endRound);
+  const roundsFought = fichaFilmRounds(domainSeconds, endRound, endTime);
   const clock = fichaFilmClock(timeline.totalSeconds, endRound, endTime);
   const label = fichaFilmLabel(names, totals, clock);
   const note = fichaFilmNote(fichaFilmCorrected(timeline), beside);

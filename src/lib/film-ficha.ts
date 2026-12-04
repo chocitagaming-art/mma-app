@@ -157,9 +157,19 @@ export function fichaFilmDomain(
  * when there is one: «R2 0:00» is two rounds although its 300 s are one, and a
  * stray «R1 6:28» is one although its 388 s spill into a second (Codex, 3-dic).
  * Without a record, the rounds of the domain: 900 → 3, never 4.
+ *
+ * The record counts only when it is COMPLETE (round and a valid time), as for
+ * the clock and the axis: endRound 3 with no endTime is no record, or the R3
+ * plate would sit on the right edge of an axis that ends in R2 while the clock
+ * says «R2 2:00» (Codex, 3-dic).
  */
-export function fichaFilmRounds(domainSeconds: number, endRound: number | null = null): number {
-  if (endRound != null && Number.isInteger(endRound) && endRound >= 1 && endRound <= MAX_PERIOD) return endRound;
+export function fichaFilmRounds(
+  domainSeconds: number,
+  endRound: number | null = null,
+  endTime: string | null = null,
+): number {
+  const complete = fichaFilmEndSeconds(endRound, endTime) != null;
+  if (complete && endRound != null && Number.isInteger(endRound) && endRound >= 1 && endRound <= MAX_PERIOD) return endRound;
   return periodForSeconds(domainSeconds);
 }
 

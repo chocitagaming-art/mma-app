@@ -569,7 +569,7 @@ describe("film-geometry · marcas", () => {
     const t = buildFightTimeline(samples, bout.red.id, bout.blue.id) as FightTimeline;
     const marks = fichaFilmMarks(filmMarks(t), fichaFilmTotals(samples, bout.red.id, bout.blue.id, t));
     const domainSeconds = fichaFilmDomain(t.totalSeconds, bout.endRound, bout.endTime);
-    const roundsFought = fichaFilmRounds(domainSeconds, bout.endRound);
+    const roundsFought = fichaFilmRounds(domainSeconds, bout.endRound, bout.endTime);
     return filmScene(t, marks, { box: filmBox(width), domainSeconds, roundsFought, hatchFuture: false });
   }
 

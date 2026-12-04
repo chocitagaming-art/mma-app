@@ -255,14 +255,26 @@ describe("fichaFilmRounds", () => {
 
   // Codex (3-dic): the duration alone miscounts at the edges.
   it("con acta manda el asalto oficial: R2 0:00 (300 s) → 2; R1 6:28 (388 s) → 1; R1 5:00 → 1", () => {
-    expect(fichaFilmRounds(fichaFilmDomain(300, 2, "0:00"), 2)).toBe(2);
-    expect(fichaFilmRounds(fichaFilmDomain(380, 1, "6:28"), 1)).toBe(1);
-    expect(fichaFilmRounds(fichaFilmDomain(300, 1, "5:00"), 1)).toBe(1);
-    expect(fichaFilmRounds(874, 3)).toBe(3);
+    expect(fichaFilmRounds(fichaFilmDomain(300, 2, "0:00"), 2, "0:00")).toBe(2);
+    expect(fichaFilmRounds(fichaFilmDomain(380, 1, "6:28"), 1, "6:28")).toBe(1);
+    expect(fichaFilmRounds(fichaFilmDomain(300, 1, "5:00"), 1, "5:00")).toBe(1);
+    expect(fichaFilmRounds(874, 3, "4:34")).toBe(3);
+  });
+
+  // Codex (3-dic): endRound 3 with no endTime gave an R3 plate on the edge of an
+  // axis ending in R2, while the clock (fichaFilmClock) already said «sin acta».
+  it("acta incompleta (asalto sin hora, o hora no válida) → las del dominio, como el reloj", () => {
+    const now = 300 + 120; // samples up to R2 2:00
+    const domain = fichaFilmDomain(now, 3, null);
+    expect(domain).toBe(now);
+    expect(fichaFilmClock(now, 3, null).official).toBe(false);
+    expect(fichaFilmRounds(domain, 3, null)).toBe(2);
+    expect(fichaFilmRounds(domain, 3)).toBe(2);
+    expect(fichaFilmRounds(domain, 3, "")).toBe(2);
   });
 
   it("un asalto de acta no válido (0, negativo, decimal, > 12) → el del dominio", () => {
-    for (const bad of [0, -1, 2.5, 13, Number.NaN]) expect(fichaFilmRounds(601, bad)).toBe(3);
+    for (const bad of [0, -1, 2.5, 13, Number.NaN]) expect(fichaFilmRounds(601, bad, "0:01")).toBe(3);
     expect(fichaFilmRounds(601, null)).toBe(3);
   });
 });
