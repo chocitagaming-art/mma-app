@@ -144,9 +144,16 @@ describe("[movil-2] the hero's glove between the two corners, not on a row of it
     // the hero's search list (z-index 20) stays above it
     expect(Number(g.get("z-index"))).toBeLessThan(Number(decls(css, ".hh__search").get("z-index")));
     // nowhere but the home's face-off, and nowhere but a phone
-    const all = [...css.matchAll(/([^{}]*\.cara__mid \.vs)\{/g)].map((m) => m[1].trim());
-    for (const sel of all.filter((s) => /position|top/.test(s) || s.startsWith(".cara--portada .cara__grid--io"))) {
-      expect(sel.startsWith(".cara--portada"), sel).toBe(true);
+    // every rule that PLACES the glove (position, top, inset: read in the declarations, not in
+    // the selector, review of movil-2) starts with the home's face-off, each selector of a list
+    const placing = [...css.matchAll(/([^{}]*\.cara__mid \.vs[^{}]*)\{([^{}]*)\}/g)].filter(([, , body]) =>
+      /(?:^|;)\s*(?:position|top|inset)\s*:/.test(body),
+    );
+    expect(placing.length, "the phone's two glove rules are found").toBeGreaterThanOrEqual(2);
+    for (const [, list] of placing) {
+      for (const sel of list.split(",").map((s) => s.trim()).filter((s) => s.includes(".cara__mid .vs"))) {
+        expect(sel.startsWith(".cara--portada"), sel).toBe(true);
+      }
     }
     const count = (text: string) => text.split(`${GLOVE}{`).length - 1;
     expect(count(css), "the glove's rules are the phone's two").toBe(2);
