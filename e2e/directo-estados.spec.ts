@@ -951,8 +951,11 @@ test("«entre»: el reproductor y el duelo no cambian respecto a «combate» y �
 // (nor «Golpes sig.» under it) touches a photo's box (the clipping box of the
 // cut-out), the glove sits between the two boxes, and each box keeps some room.
 // movil-1 (owner, 4-dic): the previa too, on the phone (≤ 600 px: its countdown went to the
-// duel's foot and the bodies to combate's box), and, on the phone in every phase, no body
-// is cut at its sides («no me gusta que se le corta el brazo»): the cut-out fits inside its box.
+// duel's foot, a strip that must not reach a body either, and the bodies to combate's box),
+// and, in the phone's previa, no body is cut at its sides («no me gusta que se le corta el
+// brazo»: the cut-out fits inside its box) and both start at the same height («las fotos de un
+// cara a cara, siempre a la misma altura», DECISIONS 11-oct: the review of movil-1 measured
+// Bryczek 48 px lower than Daniyalbekov at 390 with the fitted photos on the floor).
 test("h-7: ni los rótulos de las esquinas ni el guante pisan a los luchadores, en cada ancho", async ({
   context,
   baseURL,
@@ -971,7 +974,7 @@ test("h-7: ni los rótulos de las esquinas ni el guante pisan a los luchadores, 
     for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
       const m = await settled(() =>
-        page.evaluate(() => {
+        page.evaluate((previa) => {
           const duel = document.querySelector(".dir .duel") as HTMLElement;
           const visible = (el: Element) => {
             const cs = getComputedStyle(el);
@@ -990,6 +993,8 @@ test("h-7: ni los rótulos de las esquinas ni el guante pisan a los luchadores, 
             ...duel.querySelectorAll(
               ".fx .fx__id > .plate, .fx > .plate, .fx__name, .fx__sub, .fx__big .num, .fx__big small, .seal__w, .seal__m, .seal__p",
             ),
+            // the previa's countdown strip at the foot (the other phases have no countdown)
+            ...(previa ? duel.querySelectorAll(".clockrow") : []),
           ].filter(visible);
           const glove = duel.querySelector(".mid img") as HTMLElement;
           const midText = duel.querySelector(".mid span") as HTMLElement;
@@ -1006,21 +1011,34 @@ test("h-7: ni los rótulos de las esquinas ni el guante pisan a los luchadores, 
               return r.left < b.left - 0.5 || r.right > b.right + 0.5;
             })
             .map(([b, img]) => `${Math.round(img!.getBoundingClientRect().width)} px en ${Math.round(b.right - b.left)}`);
+          // where each visible photo starts (the <img>, or the headshot fallback's square), from its box's top
+          const tops = [...duel.querySelectorAll(".duel__ph--r .duel__img, .duel__ph--b .duel__img")].map((el) => {
+            const shot = el.querySelector('[data-testid="face-off-photo"]');
+            return shot ? Math.round((shot.getBoundingClientRect().top - el.getBoundingClientRect().top) * 10) / 10 : null;
+          });
           return {
             photos: photos.length,
             over,
             between: photos.length === 2 && g.left >= photos[0].right - 0.5 && g.right <= photos[1].left + 0.5,
             widths: photos.map((p) => Math.round(p.right - p.left)),
             cut,
+            tops,
           };
-        }),
+        }, state === "previa"),
       );
       const label = `«${state}» a ${width} px`;
       expect(m.photos, `${label}: no están las dos fotos`).toBe(2);
       expect(m.over, `${label}: esto pisa a un luchador`).toEqual([]);
       expect(m.between, `${label}: el guante no está entre los dos cuerpos`).toBe(true);
       for (const w of m.widths) expect(w, `${label}: la foto se queda sin sitio (${m.widths.join(" / ")} px)`).toBeGreaterThanOrEqual(30);
-      if (width <= 600) expect(m.cut, `${label}: a un luchador se le corta un lado`).toEqual([]);
+      if (state === "previa") {
+        expect(m.cut, `${label}: a un luchador se le corta un lado`).toEqual([]);
+        expect(m.tops.length, `${label}: faltan fotos`).toBe(2);
+        expect(
+          Math.abs((m.tops[0] ?? NaN) - (m.tops[1] ?? NaN)),
+          `${label}: las dos fotos no empiezan a la misma altura (${m.tops.join(" / ")} px)`,
+        ).toBeLessThanOrEqual(1);
+      }
     }
   }
   await page.close();

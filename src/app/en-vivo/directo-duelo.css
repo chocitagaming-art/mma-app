@@ -497,7 +497,16 @@
       grid-row: 3; justify-self: stretch; align-self: end; min-height: 4.25rem;
       display: flex; flex-direction: column; justify-content: center; padding: var(--s2) var(--s3);
     }
-    .dir .duel[data-fase="previa"] .clockrow__h { margin: 0 0 2px; }
+    /* the label on ONE line, or the strip grows past the 4.25rem the photo boxes leave it and
+       sits on the feet (review of movil-1: 80.4 px at 320 and 360, «CET» alone on line 2).
+       .lbl's 118 % stretch and .07em made «Faltan para las preliminares · 16:00 CET» 323 px and
+       «… el primer combate · 16:00 CEST» 343, wider than the strip's 334 at 390: at 100 % and
+       .03em they are 273 and 290 (304 at 360); below 360 the size goes down too (≈ 263 in 264
+       at 320). nowrap + ellipsis is only the last resort for a longer text. */
+    .dir .duel[data-fase="previa"] .clockrow__h {
+      margin: 0 0 2px; font-stretch: 100%; letter-spacing: .03em;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
     .dir .duel[data-fase="previa"] .clock__row { gap: 2px; align-items: baseline; }
     .dir .duel[data-fase="previa"] .clock__u { min-width: 0; display: flex; align-items: baseline; gap: 5px; }
     .dir .duel[data-fase="previa"] .clock__u .num { font-size: var(--n-l); }
@@ -510,15 +519,23 @@
 
     /* «no me gusta que se le corta el brazo» (owner, 4-dic): the box is h-7's half of the middle
        column (61 px at 390), narrower than a standing cut-out the box's height (Bryczek, 77 px),
-       and FighterFullBody fills the height and lets the box clip the outer arm. On the phone, in
-       every phase (the box is the same, so nothing jumps at the first bell), the cut-out fits
-       INSIDE its box, whole: as tall as the box, never wider (contain), on the floor; the bio cut
-       (head to thigh) from the top. Not a wider box: the corners never touch a body's box (h-7,
+       and FighterFullBody fills the height and lets the box clip the outer arm. In the phone's
+       previa the cut-out fits INSIDE its box, whole: as tall as the box, never wider (contain).
+       And FROM THE TOP, every kind: «las fotos de un cara a cara, siempre a la misma altura»
+       (DECISIONS, 11-oct): each photo shrinks on its own, so on the floor the one with a wider
+       cut-out (Bryczek, 185×540 beside Daniyalbekov's 185×724) started 48 px lower at 390; from
+       the top both heads start at the box's top and the gap goes under the smaller one's feet,
+       where the mask fades. Only the previa (review of movil-1): combate, sellando and resultado
+       keep FighterFullBody's fill-the-height, as live on the night; whether the fit goes there
+       too is the owner's call. Not a wider box: the corners never touch a body's box (h-7,
        e2e/directo-estados). !important: h-full, w-auto/w-full, max-w-none and items-end are
        FighterFullBody's Tailwind utilities, a later layer. The headshot fallback is untouched. */
-    .dir .duel .duel__img img[data-testid="face-off-photo"] {
+    .dir .duel[data-fase="previa"] .duel__img img[data-testid="face-off-photo"] {
       width: auto !important; height: auto !important; max-width: 100% !important; max-height: 100%;
     }
-    .dir .duel .duel__img [data-photo-kind="bio"] { align-items: flex-start !important; }
+    .dir .duel[data-fase="previa"] .duel__img [data-photo-kind] { align-items: flex-start !important; }
+  }
+  @media (max-width:359.98px) {
+    .dir .duel[data-fase="previa"] .clockrow__h { font-size: .68rem; }
   }
 }
