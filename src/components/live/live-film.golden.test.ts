@@ -25,6 +25,11 @@ import type { EventBoutFighter } from "@/lib/types";
 // once over) and, live, the clock, the aria-label and the marks' titles in the
 // time LEFT. Nothing else in the markup changed (word diff checked).
 //
+// And again ON PURPOSE the same day (review fix [reloj]): once over, «final»
+// goes only next to the record's official time (endRound/endTime props). These
+// goldens have no record, so the decided film loses its «<small>final</small>»
+// and nothing else (word diff checked: three files, one word each).
+//
 // The fixture is the one of live-film.test.ts:52-59 (copied: importing a test
 // file would run its tests twice). CountUp gives the final value on the first
 // render (count-up.tsx), so the markup is stable.
