@@ -21,20 +21,47 @@ import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState,
 const FooterShow = lazy(() => import("@/components/footer-show").then((m) => ({ default: m.FooterShow })));
 const Near = createContext(false);
 
+/**
+ * Where the footer is, for its band:
+ *   · "unknown": the server's HTML and hydration, before the observer answers.
+ *     The band keeps its height (the empty headline), as it always did: on a
+ *     short page the footer is on the first screen and nothing may jump there.
+ *   · "far": the observer's first reading said the footer is more than 800 px
+ *     away, so the band FOLDS (.is-folded, display:none). [fights] 5-dic-2026,
+ *     seen at 1253 px under /fights/22143: until then a far footer kept a
+ *     292 px black hole over it (padding + the empty headline) in anything
+ *     that never got near — a full-page capture, a page left at the top. It
+ *     folds out of sight and unfolds 800 px before it comes into view, so
+ *     nothing on screen moves.
+ *   · "near": within 800 px. The band is back, its words and photo load, and
+ *     it never folds again.
+ */
+export type FooterBand = "unknown" | "far" | "near";
+
+export function nextFooterBand(prev: FooterBand, intersecting: boolean): FooterBand {
+  return prev === "near" || intersecting ? "near" : "far";
+}
+
+export function footerBandClass(band: FooterBand): string | undefined {
+  if (band === "near") return undefined;
+  return band === "far" ? "is-far is-folded" : "is-far";
+}
+
 export function FooterShowLazy({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(false);
+  const [band, setBand] = useState<FooterBand>("unknown");
 
   // The footer lives in the root layout and never unmounts: one observation is
-  // all it takes.
+  // all it takes. A folded band leaves this wrapper 0 px tall: the observer
+  // still reports it (a zero-area target counts when it touches the margin).
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const io = new IntersectionObserver(
       (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        io.disconnect();
-        setNear(true);
+        const intersecting = entries.some((e) => e.isIntersecting);
+        setBand((prev) => nextFooterBand(prev, intersecting));
+        if (intersecting) io.disconnect();
       },
       { rootMargin: "800px 0px" },
     );
@@ -43,8 +70,8 @@ export function FooterShowLazy({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div ref={ref} className={near ? undefined : "is-far"}>
-      <Near.Provider value={near}>{children}</Near.Provider>
+    <div ref={ref} className={footerBandClass(band)}>
+      <Near.Provider value={band === "near"}>{children}</Near.Provider>
     </div>
   );
 }
