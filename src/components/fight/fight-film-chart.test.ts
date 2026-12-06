@@ -336,11 +336,9 @@ describe("fight-film-chart · la isla d-5", () => {
   const island = leer("src/components/fight/film-chart-interactive.tsx");
   const chart = leer("src/components/fight/fight-film-chart.tsx");
 
-  it("FightTimeline intacto: FilmChartInteractive sin drawSelector anima '.film__lines'", () => {
+  it("FilmChartInteractive acepta drawSelector (sin él anima '.film__lines')", () => {
     expect(island).toMatch(/drawSelector = "\.film__lines"/);
     expect(island).toMatch(/drawSelector\?: string/);
-    // fight-timeline.tsx does not pass it
-    expect(leer("src/components/fight/fight-timeline.tsx")).not.toContain("drawSelector");
   });
 
   it("la ficha le pasa '.pfilm__lines' y monta la isla UNA vez, alrededor de los lienzos", () => {

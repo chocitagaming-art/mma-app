@@ -216,7 +216,7 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
             <div className={hasFilm && hasGrip ? "pelea-film pelea-film--dos" : "pelea-film"}>
               {hasFilm ? (
                 // d-14: the film of v2/directo.html (fight-film.tsx). The old
-                // FightTimeline stays in the repo until it is retired.
+                // FightTimeline was retired on 6-dic-2026.
                 <FightFilm
                   samples={filmSamples}
                   red={fight.red}

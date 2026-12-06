@@ -144,8 +144,7 @@ describe("la página del combate, en el orden de la opción B", () => {
   });
 
   // d-14 (3-dic-2026): the band paints the film of v2/directo.html
-  // (fight-film.tsx). fight-timeline.tsx stays on disk, unused on /fights,
-  // until it is retired in its own task.
+  // (fight-film.tsx). The old film (fight-timeline.tsx) was retired on 6-dic.
   it("h8 banda: el bloque {hasFilm ? …} contiene '<FightFilm' y ya no '<FightTimeline'", () => {
     const banda = page.slice(pos('id="pelicula"'), pos("<RoundByRound"));
     const at = banda.indexOf("{hasFilm ? (");
@@ -178,19 +177,6 @@ describe("estilo nuevo: sin tarjetas ni letra mono", () => {
     expect(rbr).toContain("<MirrorTable");
   });
 
-  it("la película grande no es una tarjeta; la compacta de /en-vivo sigue igual", () => {
-    const film = leer("../components/fight/fight-timeline.tsx");
-    expect(film).not.toContain("PREMIUM_TILE");
-    // The compact one (live block) keeps its mono caption on purpose.
-    expect(film).toContain("Evolución · golpes sig.");
-  });
-
-  it("🪤 en el móvil la película se dibuja con su propio lienzo estrecho (el texto no baja de 12 px)", () => {
-    const film = leer("../components/fight/fight-timeline.tsx");
-    expect(film).toMatch(/const NARROW: Layout = \{\s*width: 360,/);
-    expect(film).toMatch(/fontSize: 12/);
-  });
-
   it("🪤 en columnas (≥1100 px) la etiqueta del asalto usa la letra estrecha: «KNOCKDOWNS» cabe en 6,6rem", () => {
     const css = leer("../app/retransmision.css");
     const bloque = css.slice(css.indexOf("/* ── Fight page h-8"));
@@ -203,17 +189,6 @@ describe("estilo nuevo: sin tarjetas ni letra mono", () => {
   it("🪤 las pestañas de asaltos no deciden nada por la ruta ni por el ancho en el primer pintado", () => {
     const tabs = leer("../components/fight/round-tabs.tsx");
     expect(tabs).not.toMatch(/usePathname|matchMedia|window\./);
-  });
-
-  // 🪤 Megatest del 3-dic: FighterHeadshot pinta un <div>, y un <div> dentro de
-  // un <p> es HTML no válido. El navegador cierra el <p> antes, el árbol ya no
-  // es el del servidor y React (error #418) vuelve a pintar la página entera:
-  // el <details> del agarre se cerraba solo y las fotos se «soltaban» del DOM.
-  it("🪤 la cabecera de la película no mete la cara (un <div>) dentro de un <p>", () => {
-    const film = leer("../components/fight/fight-timeline.tsx");
-    for (const m of film.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)) {
-      expect(m[1], `un <p> con FighterHeadshot dentro: ${m[0].slice(0, 60)}`).not.toMatch(/FighterHeadshot/);
-    }
   });
 
   // d-14: the same trap on the film that /fights paints now. In fight-film.tsx

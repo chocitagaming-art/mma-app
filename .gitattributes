@@ -1,0 +1,5 @@
+# scripts/*.mjs keep LF on every checkout. With core.autocrlf=true a Windows
+# checkout ended the "#!/usr/bin/env node" line with CRLF, and vitest failed to
+# load scripts/comparar-tests.mjs ("SyntaxError: Invalid or unexpected token",
+# 0 tests): the full vitest went red on this PC and green on Linux CI.
+scripts/*.mjs text eol=lf

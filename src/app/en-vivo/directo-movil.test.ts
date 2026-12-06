@@ -128,19 +128,15 @@ describe("d-15 · la película del directo en el móvil", () => {
     // unscoped: starts with the header's classes and is neither /fights' .film__tx nor .pfilm
     const loose = all.filter(({ selector }) => header.test(selector) && !/\.film__tx\b|\.pfilm\b/.test(selector));
     expect(loose.map((r) => r.selector)).toEqual([]);
-    // the seven old rules are still there, scoped with :where(.pelea-film) (specificity 0,1,0 kept)
-    const scoped = all.filter(({ selector }) => /^:where\(\.pelea-film\) \.film__(now|sd|av|nm)\b/.test(selector));
-    expect(scoped.map((r) => r.selector.replace(":where(.pelea-film) ", "")).sort()).toEqual(
-      [".film__av", ".film__av", ".film__av--b", ".film__av--r", ".film__nm", ".film__now", ".film__sd", ".film__sd--b"].sort(),
-    );
-    // no display:none on a face unless it is scoped to /fights
+    // 6-dic: the old film of /fights (fight-timeline.tsx) was retired, and its
+    // header rules with it: not even scoped to :where(.pelea-film) is any left
+    const scoped = all.filter(({ selector }) => /\.film__(now|sd|av|nm)\b/.test(selector));
+    expect(scoped.map((r) => r.selector)).toEqual([]);
+    // so no rule of this sheet can hide a face of the live film on the phone
     const hidden = all.filter(
-      ({ selector, body }) => /\.film__av\b[^ >+~]*$/.test(selector) && /(?:^|;|\s)display:\s*none/.test(body),
+      ({ selector, body }) => /\.film__av\b/.test(selector) && /(?:^|;|\s)display:\s*none/.test(body),
     );
-    expect(hidden.length).toBeGreaterThan(0);
-    for (const { selector } of hidden) expect(selector, selector).toMatch(/\.pelea-film\b|\.pfilm\b|\.film__tx\b/);
-    // the 399 px one, word for word
-    expect(noComments(RETRANSMISION)).toContain("@media (max-width:399px){:where(.pelea-film) .film__av{display:none}}");
+    expect(hidden.map((r) => r.selector)).toEqual([]);
   });
 
   it("d-15 · en el móvil el apellido va arriba y entero", () => {

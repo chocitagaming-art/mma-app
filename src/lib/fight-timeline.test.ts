@@ -5,11 +5,8 @@ import {
   MIN_CONTROL_SHARE,
   buildControlBands,
   buildFightTimeline,
-  decimateSamples,
   mapFightTimelineSample,
   sampleElapsedSeconds,
-  scaleSeconds,
-  scaleValue,
   timelinePointLabel,
   type FightTimelineSample,
 } from "@/lib/fight-timeline";
@@ -608,27 +605,10 @@ describe("buildFightTimeline · el contrato de `control`", () => {
   });
 });
 
-describe("escalas y etiquetas", () => {
-  it("scaleSeconds y scaleValue mapean al área de dibujo", () => {
-    expect(scaleSeconds(0, 600, 40, 700)).toBe(40);
-    expect(scaleSeconds(600, 600, 40, 700)).toBe(740);
-    expect(scaleSeconds(900, 600, 40, 700)).toBe(740); // clamp
-    expect(scaleValue(0, 50, 20, 200)).toBe(220); // 0 abajo
-    expect(scaleValue(50, 50, 20, 200)).toBe(20); // máximo arriba
-  });
-
+describe("etiquetas", () => {
   it("timelinePointLabel muestra tiempo transcurrido del asalto", () => {
     expect(timelinePointLabel(109, 1)).toBe("R1 · 1:49");
     expect(timelinePointLabel(455, 2)).toBe("R2 · 2:35");
     expect(timelinePointLabel(600, 2)).toBe("R2 · 5:00");
-  });
-
-  it("decimateSamples conserva extremos y respeta el tope", () => {
-    const arr = Array.from({ length: 75 }, (_, i) => i);
-    const out = decimateSamples(arr, 40);
-    expect(out.length).toBe(40);
-    expect(out[0]).toBe(0);
-    expect(out[out.length - 1]).toBe(74);
-    expect(decimateSamples([1, 2, 3], 40)).toEqual([1, 2, 3]);
   });
 });

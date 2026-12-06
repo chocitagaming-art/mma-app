@@ -58,9 +58,21 @@ describe("movil-1: the previa's duel on the phone", () => {
         expect(one.startsWith(PREVIA), one).toBe(true);
       }
     }
-    // nowhere else: the tablet and the desktop keep the countdown on top
+    // nowhere else: the tablet and the desktop keep the countdown on top. Codex, 4-dic: the
+    // literal «.clockrow {» let «.clockrow{» (no space) through, so every rule outside the phone
+    // block is parsed and its selectors read with the spacing taken out.
     const outside = css.replace(PHONE, "");
-    expect(outside).not.toContain(`${PREVIA} > .clockrow {`);
+    const tight = (sel: string) => sel.replace(/\s*([>+~,])\s*/g, "$1").replace(/\s+/g, " ").trim();
+    const head = `${tight(PREVIA)}>`;
+    // «PREVIA > .clockrow» itself, not «.clockrow__h» nor «.clockrow .clock__now»
+    const isTheStrip = (one: string) => {
+      const t = tight(one);
+      return t.startsWith(head) && /^\.clockrow(?![\w-])/.test(t.slice(head.length));
+    };
+    const moved = rulesIn(outside)
+      .filter(([sel]) => sel.split(",").some(isTheStrip))
+      .map(([sel]) => sel);
+    expect(moved).toEqual([]);
   });
 
   it("the duel is --dir-duel-h and the countdown is the foot strip, its digits still --n-l", () => {

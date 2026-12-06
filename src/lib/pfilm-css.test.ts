@@ -7,9 +7,9 @@ import { FILM_COLUMN, FILM_PRESETS, filmColumnWidth, filmPresetForColumn } from 
 // d-14 (d14-5): the guard of the `.pfilm` block of retransmision.css, the
 // sheet of «La película» on /fights/[id].
 //
-// The old film (.film__*, fight-timeline.tsx) and /en-vivo (.dir, LiveFilm)
-// keep their own CSS: this block only speaks `.pfilm*`, so it can neither
-// leak into /en-vivo nor be overridden by the old global rules. Its SVG text
+// /en-vivo (.dir, LiveFilm) keeps its own CSS, and the few global `.film*`
+// rules left (the d-5 label of the island) too: this block only speaks
+// `.pfilm*`, so it can neither leak into /en-vivo nor be overridden by them. Its SVG text
 // is 12 px and no media query lowers it; the server canvases (FILM_PRESETS)
 // are shown one at a time by media queries written from that table, and this
 // file reads the cascade back from the CSS and checks the text measures 12-15
