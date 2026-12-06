@@ -198,6 +198,22 @@ describe("liveRounds: the real rounds of the fight in focus", () => {
     expect(liveRounds(view("combate", plain, [plain, row(bout(1))]), 1)).toHaveLength(3);
   });
 
+  it("a round past the stored count means a 5-round fight (UFC schedules 3 or 5) [n-6]", () => {
+    // Garry vs. Amosov (fight 21246, 5-dic-2026): the co-main, no title, stored
+    // at 3 because ufc.com publishes no round count. It went to R4. Clamping
+    // ESPN's period to 3 painted R4 as «R3 live», and the result as 3 of 3.
+    const coMain = (extra: Partial<EventBout> = {}) => bout(2, { scheduledRounds: 3, ...extra });
+    const live = row(coMain(), { state: "live", confirmed: true });
+    expect(liveRounds(view("combate", live, [live]), 4)).toEqual(["done", "done", "done", "live", "pend"]);
+    expect(liveRounds(view("sellando", live, [live]), 4)).toEqual(["done", "done", "done", "done", "off"]);
+    const done = row(coMain({ winnerId: 7103, method: "Submission", endRound: 4, endTime: "3:44" }), {
+      state: "finished",
+    });
+    expect(liveRounds(view("resultado", done, [done]), null)).toEqual(["done", "done", "done", "done", "off"]);
+    // Nothing observed past 3: the stored 3 stands.
+    expect(liveRounds(view("combate", live, [live]), 3)).toEqual(["done", "done", "live"]);
+  });
+
   it("terminado → los no disputados tachados", () => {
     const main = row(won(1, "blue", { method: "KO/TKO", endRound: 2, endTime: "4:58" }), { state: "finished" });
     expect(liveRounds(view("terminado", main, [main]), null)).toEqual(["done", "done", "off", "off", "off"]);

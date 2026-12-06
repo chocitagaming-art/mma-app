@@ -149,7 +149,12 @@ export function liveRounds(view: LiveView, period: number | null): RoundMark[] |
   const focus = view.focus;
   if (!focus) return null;
   if (!["combate", "sellando", "resultado", "terminado"].includes(view.state)) return null;
-  const n = scheduledRounds(focus, view.rows);
+  // The round actually seen (ESPN's period, or the end round) can prove the
+  // stored count wrong: UFC schedules 3 or 5, so a 4th or 5th round means 5.
+  // Garry vs. Amosov (fight 21246) was stored at 3 and went to R4 [n-6].
+  const seen = view.state === "resultado" || view.state === "terminado" ? focus.bout.endRound : period;
+  const stored = scheduledRounds(focus, view.rows);
+  const n = seen != null && Number.isFinite(seen) && seen > stored && seen <= 5 ? 5 : stored;
   const clamp = (p: number | null) => (p == null || !Number.isFinite(p) ? null : Math.min(Math.max(Math.round(p), 1), n));
   const marks = (at: (i: number) => RoundMark) => Array.from({ length: n }, (_, i) => at(i + 1));
   if (view.state === "combate") {
