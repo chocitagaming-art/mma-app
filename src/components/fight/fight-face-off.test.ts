@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { cardShortName, FightPageFaceOff, NextBoutFaceOff } from "@/components/fight/fight-face-off";
 import { FightPredictionProvider } from "@/components/market-model-comparison";
+import type { LiveFightStats } from "@/lib/live-stats";
 import type { FightCompetitor, FightDetail } from "@/lib/types";
 
 // BackLink (r-2, 30-nov-2026) calls useRouter: outside the App Router it needs this stub.
@@ -252,6 +253,108 @@ describe("FightPageFaceOff (pelea)", () => {
     expect(texto(html)).not.toContain("Predecir esta pelea");
     // One odds bar only: the panel's, not the panel's and the one of «Previa».
     expect(html.match(/class="pred__bar"/g) ?? []).toHaveLength(1);
+  });
+
+  // [fights] 5-dic-2026, fight 22143: the header said «PREVIA · Aún no se ha
+  // disputado» while the fight was on (the film under it drew 3 rounds).
+  describe("on now (live_fight_stats 'in', a round under way)", () => {
+    const live: LiveFightStats = {
+      fightId: 21245,
+      state: "in",
+      statusName: "STATUS_IN_PROGRESS",
+      statusDetail: "R2 3:12",
+      period: 2,
+      displayClock: "3:12",
+      updatedAt: "2026-12-05T15:10:00Z",
+      byFighter: {},
+    };
+
+    it("the header says «En curso», with the live plate and its light, and the round and clock from ESPN", () => {
+      const html = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: fight(), live }));
+      expect(texto(html)).not.toContain("Aún no se ha disputado");
+      expect(texto(html)).not.toMatch(/\bPrevia\b/);
+      expect(html).toMatch(/<span class="plate plate--tally"><span class="dot is-live" aria-hidden="true"><\/span>En curso<\/span>/);
+      expect(texto(html)).toContain("Asalto 2 · 3:12");
+      // The rótulo over the h1 too.
+      expect(/<header class="rotulo[^"]*"[^>]*>([\s\S]*?)<\/header>/.exec(html)?.[1]).toMatch(/En curso/);
+      expect(html).toContain('href="/en-vivo"');
+    });
+
+    it("between rounds: «Descanso · fin del asalto 1»", () => {
+      const html = renderToStaticMarkup(
+        createElement(FightPageFaceOff, {
+          fight: fight(),
+          live: { ...live, statusName: "STATUS_END_OF_ROUND", period: 1, displayClock: "0:00" },
+        }),
+      );
+      expect(texto(html)).toContain("Descanso · fin del asalto 1");
+    });
+
+    // ESPN sends intros and walkouts with state 'in' and ROUND 1 (measured in
+    // live_fight_stat_samples, 6-dic): the fight has not started.
+    it("intros, walkouts or no live row: the preview stays as it was", () => {
+      for (const l of [
+        { ...live, statusName: "STATUS_FIGHTERS_INTRODUCTION", statusDetail: "Intros", period: 1 },
+        { ...live, statusName: "STATUS_FIGHTERS_WALKING", statusDetail: "Walkouts", period: 1 },
+        { ...live, statusName: "STATUS_FIGHTERS_WALKING", period: 0 },
+        null,
+      ]) {
+        const html = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: fight(), live: l }));
+        expect(texto(html)).toContain("Aún no se ha disputado");
+        expect(texto(html)).not.toContain("En curso");
+      }
+    });
+
+    // 21254, 5-dic: END_OF_ROUND with round 3 of 3 for 12 minutes. No rest.
+    it("the end of the last scheduled round: waiting for the decision, not «Descanso» nor «Se está disputando»", () => {
+      const html = renderToStaticMarkup(
+        createElement(FightPageFaceOff, {
+          fight: fight({ scheduledRounds: 3 }),
+          live: { ...live, statusName: "STATUS_END_OF_ROUND", period: 3, displayClock: "0:00" },
+        }),
+      );
+      expect(texto(html)).toContain("Fin del asalto 3 · esperando la decisión");
+      expect(texto(html)).not.toContain("Descanso");
+      expect(texto(html)).not.toContain("Se está disputando ahora");
+    });
+
+    // 22143, 5-dic: 'post' at 15:13:21Z, the result ~76 s later. In between
+    // the page went back to «PREVIA · Aún no se ha disputado».
+    it("ESPN closed it and the result is not in yet: «Terminado», never back to the preview", () => {
+      for (const l of [
+        { ...live, state: "post" as const, statusName: "STATUS_FINAL", period: 3 },
+        { ...live, statusName: "STATUS_END_OF_FIGHT", period: 3 },
+      ]) {
+        const html = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: fight({ scheduledRounds: 3 }), live: l }));
+        expect(texto(html)).not.toContain("Aún no se ha disputado");
+        expect(texto(html)).not.toMatch(/\bPrevia\b/);
+        expect(texto(html)).not.toContain("Se está disputando ahora");
+        expect(texto(html)).toContain("Resultado en camino");
+        expect(/<header class="rotulo[^"]*"[^>]*>([\s\S]*?)<\/header>/.exec(html)?.[1]).toMatch(/Terminado/);
+        // Not live any more and no result yet: no live light, a dim plate
+        // (the red one is for a corner, live or a result).
+        expect(html).not.toContain("dot is-live");
+        expect(html).toContain('<span class="plate plate--dim">Terminado</span>');
+        expect(html).not.toMatch(/<span class="plate plate--tally">(En curso|Final)/);
+        for (const p of html.match(/<p\b[\s\S]*?<\/p>/g) ?? []) expect(p).not.toMatch(/<div\b/);
+      }
+    });
+
+    it("a result in the base wins over a live row that is still 'in'", () => {
+      const html = renderToStaticMarkup(
+        createElement(FightPageFaceOff, {
+          fight: fight({ winnerId: 1, method: "KO/TKO", endRound: 2, endTime: "3:30" }),
+          live,
+        }),
+      );
+      expect(texto(html)).toContain("Final");
+      expect(texto(html)).not.toContain("En curso");
+    });
+
+    it("no <div> inside a <p> (React #418)", () => {
+      const html = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: fight(), live }));
+      for (const p of html.match(/<p\b[\s\S]*?<\/p>/g) ?? []) expect(p).not.toMatch(/<div\b/);
+    });
   });
 
   it("upcoming with a rival to be confirmed: says so (6.23) and offers no prediction", () => {

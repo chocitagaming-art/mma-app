@@ -107,6 +107,11 @@
    has the same specificity and comes later, so the plain «.is-far .jaula__luz»
    lost and the footer's photo was requested on every page load (Lighthouse, 30-nov). */
 .is-far .jaula .jaula__fondo::before,.is-far .jaula .jaula__luz{background-image:none}
+/* [fights] The band of a footer the observer saw FAR (footer-show-lazy.tsx) is
+   folded: an empty 292 px black band (at 1253 px) under every long page in a
+   full-page capture. Only .is-folded: the plain .is-far of the server's HTML
+   keeps the height, so a short page with the footer in sight never jumps. */
+.is-folded .p3__show{display:none}
 /* «Volver arriba» and «Saltar al contenido» land below the sticky bar, not under it. */
 #main-content{scroll-margin-top:var(--site-header-height,65px)}
 /* a surface that is always on air (dark), whatever the theme */
