@@ -1,10 +1,11 @@
 import {
-  construirPulso, decidir, etiquetaCombate, estadoCombate,
+  construirPulso, decidir, etiquetaCombate, estadoCombate, queSeEspera,
   type CombateNoche, type Directo, type EstadoCombate, type FilaPulso,
 } from "@/lib/directo/consulta";
 import type { Estado } from "@/lib/estado/consulta";
+import { textoSellado } from "@/lib/estado/registro";
 
-import { MUESTRAS_A, MUESTRAS_B, type MuestraCruda } from "./muestras-1105";
+import { MUESTRAS_A, MUESTRAS_B, MUESTRAS_D_PREVIAS, type MuestraCruda } from "./muestras-1105";
 
 // [n-7] Las tres escenas de despacho.md con los datos REALES de la 1105, para
 // probar y comparar con la maqueta el panel nuevo sin una velada en marcha.
@@ -14,6 +15,9 @@ import { MUESTRAS_A, MUESTRAS_B, type MuestraCruda } from "./muestras-1105";
 //   B · sáb 16:10Z, combate 3 esperando la decisión: 124 muestras, 1 en 5 min,
 //       la última a las 16:05:13Z, 3 peleas con película, 2/14 sellados.
 //   C · dom 19:56Z, la velada grabada: 421 muestras, 14/14.
+//   D · sáb 17:17:20Z [b-ko-rojo], combate 6 parado en «End R2» tras el KO
+//       (17:13:56Z → Final 17:17:29Z): 196 muestras, 5 en 5 min, la última
+//       hace 203 s, 6 peleas con película, 5/14 sellados.
 // El veredicto NO se escribe a mano: sale de `decidir()`, igual que en la web.
 
 /** Los 14 combates activos en el orden de la noche (bout_order de 14 a 1). */
@@ -71,7 +75,7 @@ export function escenaA(): Directo {
   const { nivel, parte } = decidir({
     ventanaAbierta: true, yaTermino: false, muestras: 213, ritmo: 9, silencioSegundos: silencio,
     faltanSegundos: -segundos(EVENTO.primerCombateUtc, ahora), asaltoRodando: true,
-    silencioVivasSegundos: silencio, combatesTotales: 14, combatesConGanador: 6, combatesConMetodo: 6,
+    silencioVivasSegundos: silencio, combatesTotales: 14, combatesResueltos: 6,
   });
   return {
     nivel, parte, generadoUtc: ahora, ventanaAbierta: true, asaltoRodando: true,
@@ -84,7 +88,7 @@ export function escenaA(): Directo {
       rojo: "Abdul Hussein", azul: "Hecher Sosa", detalle: "R2, 3:01", asalto: 2, reloj: "3:01",
       estado: "in", numero: 7,
     },
-    resultados: { total: 14, conGanador: 6, conMetodo: 6 },
+    resultados: { total: 14, conGanador: 6, conMetodo: 6, sellados: 6 },
     terminada: false, decision: null,
     noche: noche(estados, [44, 41, 42, 9, 40, 21, 16, 0, 0, 0, 0, 0, 0, 0]),
     pulso: construirPulso(filas(MUESTRAS_A), Date.parse(ahora), numeroDe, programados),
@@ -96,16 +100,16 @@ export function escenaB(ahora = "2026-12-05T16:10:00.000Z"): Directo {
   const silencio = segundos(finR3, ahora);
   const decision = {
     numero: 3, rojo: "Pavel Andrusca", azul: "Mehemmedeli Osmanli", asalto: 3, asaltosProgramados: 3,
-    desdeUtc: finR3, esperaSegundos: silencio,
+    desdeUtc: finR3, esperaSegundos: silencio, espera: "decision" as const,
   };
   const { nivel, parte } = decidir({
     ventanaAbierta: true, yaTermino: false, muestras: 124,
     ritmo: silencio <= 300 ? 1 : 0, silencioSegundos: silencio,
     faltanSegundos: -segundos(EVENTO.primerCombateUtc, ahora), asaltoRodando: true,
-    silencioVivasSegundos: silencio, combatesTotales: 14, combatesConGanador: 2, combatesConMetodo: 2,
+    silencioVivasSegundos: silencio, combatesTotales: 14, combatesResueltos: 2,
     decision: {
       esperaSegundos: silencio, etiqueta: etiquetaCombate(3, decision.rojo, decision.azul),
-      asalto: 3, asaltosProgramados: 3,
+      asalto: 3, asaltosProgramados: 3, espera: "decision",
     },
   });
   const estados: EstadoCombate[] = ["fin", "fin", "wait", ...Array<EstadoCombate>(11).fill("pend")];
@@ -120,7 +124,7 @@ export function escenaB(ahora = "2026-12-05T16:10:00.000Z"): Directo {
       rojo: decision.rojo, azul: decision.azul, detalle: "End R3", asalto: 3, reloj: "-",
       estado: "in", numero: 3,
     },
-    resultados: { total: 14, conGanador: 2, conMetodo: 2 },
+    resultados: { total: 14, conGanador: 2, conMetodo: 2, sellados: 2 },
     terminada: false, decision,
     noche: noche(estados, [43, 41, 40, ...Array<number>(11).fill(0)]),
     pulso: construirPulso(filas(MUESTRAS_B), Date.parse(ahora), numeroDe, programados),
@@ -133,7 +137,7 @@ export function escenaC(): Directo {
   const silencio = segundos(ultima, ahora);
   const { nivel, parte } = decidir({
     ventanaAbierta: false, yaTermino: true, muestras: 421, ritmo: 0, silencioSegundos: silencio,
-    combatesTotales: 14, combatesConGanador: 14, combatesConMetodo: 14,
+    combatesTotales: 14, combatesResueltos: 14,
   });
   return {
     nivel, parte, generadoUtc: ahora, ventanaAbierta: false, asaltoRodando: false,
@@ -146,10 +150,65 @@ export function escenaC(): Directo {
       rojo: "Ian Machado Garry", azul: "Yaroslav Amosov", detalle: "Final", asalto: 4, reloj: "3:48",
       estado: "post", numero: 13,
     },
-    resultados: { total: 14, conGanador: 14, conMetodo: 14 },
+    resultados: { total: 14, conGanador: 14, conMetodo: 14, sellados: 14 },
     terminada: true, decision: null,
     noche: noche(Array<EstadoCombate>(14).fill("fin"), CARTEL.map(([, , , m]) => m)),
     pulso: null,
+  };
+}
+
+/**
+ * [b-ko-rojo] Sáb 17:17:20Z: el combate 6 (Rebecki vs Brener) acabó por KO en
+ * el R2 y ESPN lleva 203 s en «End R2». Antes, a partir de los 180 s, el panel
+ * decía SE ESTÁ PERDIENDO (hasta el Final de las 17:17:29Z, ~33 s de rojo).
+ */
+export function escenaD(ahora = "2026-12-05T17:17:20.000Z"): Directo {
+  const finR2 = "2026-12-05T17:13:56.531Z";
+  const silencio = segundos(finR2, ahora);
+  const espera = queSeEspera(
+    { state: "in", status_name: "STATUS_END_OF_ROUND", status_detail: "End R2", period: 2, asaltosProgramados: 3 },
+    silencio,
+  );
+  const decision = espera
+    ? {
+        numero: 6, rojo: "Mateusz Rebecki", azul: "Elves Brener", asalto: 2, asaltosProgramados: 3,
+        desdeUtc: finR2, esperaSegundos: silencio, espera,
+      }
+    : null;
+  const ritmo = 5;
+  const { nivel, parte } = decidir({
+    ventanaAbierta: true, yaTermino: false, muestras: 196, ritmo, silencioSegundos: silencio,
+    faltanSegundos: -segundos(EVENTO.primerCombateUtc, ahora), asaltoRodando: true,
+    silencioVivasSegundos: 10, combatesTotales: 14, combatesResueltos: 5,
+    decision: decision
+      ? {
+          esperaSegundos: silencio, etiqueta: etiquetaCombate(6, decision.rojo, decision.azul),
+          asalto: 2, asaltosProgramados: 3, espera: decision.espera,
+        }
+      : null,
+  });
+  const estados: EstadoCombate[] = [
+    ...Array<EstadoCombate>(5).fill("fin"), decision ? "wait" : "live", ...Array<EstadoCombate>(8).fill("pend"),
+  ];
+  const hasta = Date.parse(ahora);
+  return {
+    nivel, parte, generadoUtc: ahora, ventanaAbierta: true, asaltoRodando: true,
+    evento: { ...EVENTO, faltanSegundos: -segundos(EVENTO.primerCombateUtc, ahora) },
+    grabacion: {
+      muestras: 196, peleasConPelicula: 6, filasVivas: 6,
+      ultimaEscrituraUtc: finR2, silencioSegundos: silencio, ritmo5min: ritmo,
+    },
+    enCurso: {
+      rojo: "Mateusz Rebecki", azul: "Elves Brener", detalle: "End R2", asalto: 2, reloj: "0:59",
+      estado: "in", numero: 6,
+    },
+    resultados: { total: 14, conGanador: 5, conMetodo: 5, sellados: 5 },
+    terminada: false, decision,
+    noche: noche(estados, [44, 41, 42, 9, 40, 20, 0, 0, 0, 0, 0, 0, 0, 0]),
+    pulso: construirPulso(
+      filas([...MUESTRAS_D_PREVIAS, ...MUESTRAS_A]).filter((f) => Date.parse(String(f.sampled_at)) <= hasta),
+      hasta, numeroDe, programados,
+    ),
   };
 }
 
@@ -214,12 +273,15 @@ export function estadoDomingo(): Estado {
       },
     ],
     registro: [
-      ...[
-        "Magomed Tuchalov gana por S-DEC en el R3", "Abdul Hussein gana por U-DEC en el R3",
-        "Jafel Filho gana por SUB - Triangle Choke en el R1", "Ian Machado Garry gana por KO/TKO - Punches en el R4",
-        "Levan Chokheli gana por S-DEC en el R3", "Uran Satybaldiev gana por KO/TKO - Punches en el R2",
-        "Mairon Santos gana por KO/TKO - Kick en el R2", "Elves Brener gana por KO/TKO - Punches en el R2",
-      ].map((que) => ({ hora: "15:27:42", ts: "2026-12-06T15:27:42.348Z", quien: "Resultados", que: `sellado · ${que}` })),
+      // [b-metodos] Con el método en español, como sale ahora de obtenerEstado.
+      ...([
+        ["Magomed Tuchalov", "S-DEC", 3], ["Abdul Hussein", "U-DEC", 3],
+        ["Jafel Filho", "SUB - Triangle Choke", 1], ["Ian Machado Garry", "KO/TKO - Punches", 4],
+        ["Levan Chokheli", "S-DEC", 3], ["Uran Satybaldiev", "KO/TKO - Punches", 2],
+        ["Mairon Santos", "KO/TKO - Kick", 2], ["Elves Brener", "KO/TKO - Punches", 2],
+      ] as const).map(([ganador, metodo, asalto]) => ({
+        hora: "15:27:42", ts: "2026-12-06T15:27:42.348Z", quien: "Resultados", que: textoSellado(ganador, metodo, asalto),
+      })),
       { hora: "01:34:53", ts: "2026-12-06T01:34:53.232Z", quien: "Bucle del directo", que: "capturando · Israel Adesanya vs Roman Kopylov · R5 5:00" },
       { hora: "23:35:07", ts: "2026-12-05T23:35:07.463Z", quien: "Bucle del directo", que: "capturando · Ian Machado Garry vs Yaroslav Amosov · R4 3:48" },
       { hora: "23:35:07", ts: "2026-12-05T23:35:07.150Z", quien: "Bucle del directo", que: "capturando · Luke Riley vs Gabriel Santos · R3 5:00" },

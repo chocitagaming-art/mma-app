@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 // El botón de refresco usa el router de Next; aquí no hay router.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 
-import { escenaA, escenaB, escenaC } from "@/app/directo/__fixtures__/escenas-1105";
+import { escenaA, escenaB, escenaC, escenaD } from "@/app/directo/__fixtures__/escenas-1105";
 import { PanelDirecto, rotuloCabe } from "@/app/directo/panel";
 
 // [n-7] /directo con el diseño nuevo («Marcador + Pulso»), pintado con las tres
@@ -179,5 +179,51 @@ describe("[n-7 rev] el pulso · los rótulos que no caben en su hueco van a la l
     expect([cabe("decision", 27), cabe("decision", 28)]).toEqual([false, true]);
     expect([cabe("entre", 19), cabe("entre", 20)]).toEqual([false, true]);
     expect([cabe("sin-muestras", 16), cabe("sin-muestras", 17)]).toEqual([false, true]);
+  });
+});
+
+describe("[b-ko-rojo] /directo · escena D, 17:17:20Z: el combate 6 tras el KO", () => {
+  const html = pintar(escenaD());
+  const t = texto(html);
+
+  it("NO dice SE ESTÁ PERDIENDO: dice Esperando el resultado (tras un KO no hay jueces)", () => {
+    expect(html).toContain('data-nivel="decision"');
+    expect(t).toContain("Esperando el resultado");
+    expect(t).not.toMatch(/se está perdiendo/i);
+    expect(t).not.toMatch(/esperando la decisión/i);
+    expect(html).not.toContain("dp-ver--mal");
+  });
+
+  it("dice a qué hora acabó el asalto (hora de España) y cuánto lleva", () => {
+    expect(t).toContain("El R2 acabó a las 18:13");
+    expect(t).toContain("Combate 6 · Rebecki vs Brener: fin del R2 de 3 hace 3 min 23 s.");
+  });
+
+  it("«Ahora mismo», «La noche» y la última escritura lo cuentan igual: el 6, esperando el resultado", () => {
+    expect(t).toContain("combate 6 de 14 · fin del R2 · esperando el resultado");
+    expect(t).toContain("5 de 14 terminados · el 6 esperando el resultado");
+    expect(t).toContain("esperando el resultado: el contador se para");
+    expect(html).toMatch(/class="dp-nd dp-nd--wait" title="6\. Mateusz Rebecki vs Elves Brener"/);
+  });
+
+  it("las cifras del contador parado van apagadas, no en rojo", () => {
+    expect(html).not.toMatch(/dp-fig mal|dp-led--mal/);
+  });
+
+  it("sin bloques dentro de un <p> (React #418)", () => {
+    expect(bloquesDentroDeP(html)).toEqual([]);
+  });
+
+  it("pasado el techo de 5 min ya no es espera: vuelve el rojo (el mismo que el pulso, «sin muestras»)", () => {
+    const tarde = pintar(escenaD("2026-12-05T17:19:30.000Z"));
+    expect(tarde).toContain('data-nivel="perdiendose"');
+  });
+});
+
+describe("[codex] /directo · «Combates sellados» cuenta combate a combate", () => {
+  it("uno con ganador sin método y otro NC con método sin ganador: 2 / 2, en verde", () => {
+    const d = { ...escenaC(), resultados: { total: 2, conGanador: 1, conMetodo: 1, sellados: 2 } };
+    const html = pintar(d);
+    expect(html).toMatch(/<span class="dp-led" aria-hidden="true"><\/span><span class="dp-row__e">Combates sellados<\/span><span class="dp-row__v">2 \/ 2</);
   });
 });

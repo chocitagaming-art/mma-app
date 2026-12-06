@@ -175,3 +175,19 @@ export const MUESTRAS_B: MuestraCruda[] = [
   [21254, "2026-12-05T16:04:49.583Z", "in", "STATUS_IN_PROGRESS_2", "R3, 0:15", 3],
   [21254, "2026-12-05T16:05:13.568Z", "in", "STATUS_END_OF_ROUND", "End R3", 3],
 ];
+
+// [b-ko-rojo] Escena D: lo que falta de la hora antes de las 17:17:20Z (de
+// 16:17:20Z a 16:39:27Z, donde empieza MUESTRAS_A). SELECT del 7-dic.
+export const MUESTRAS_D_PREVIAS: MuestraCruda[] = [
+  [21254, "2026-12-05T16:17:21.957Z", "in", "STATUS_END_OF_ROUND", "End R3", 3],
+  [21254, "2026-12-05T16:17:46.805Z", "post", "STATUS_FINAL", "Final", 3],
+  [21251, "2026-12-05T16:24:29.296Z", "in", "STATUS_IN_PROGRESS_2", "R1, 4:37", 1],
+  [21251, "2026-12-05T16:24:54.165Z", "in", "STATUS_IN_PROGRESS_2", "R1, 4:06", 1],
+  [21251, "2026-12-05T16:25:18.968Z", "in", "STATUS_IN_PROGRESS_2", "R1, 3:36", 1],
+  [21251, "2026-12-05T16:25:44.736Z", "in", "STATUS_IN_PROGRESS_2", "R1, 3:05", 1],
+  [21251, "2026-12-05T16:26:09.553Z", "in", "STATUS_IN_PROGRESS_2", "R1, 2:35", 1],
+  [21251, "2026-12-05T16:26:34.356Z", "in", "STATUS_IN_PROGRESS_2", "R1, 2:35", 1],
+  [21251, "2026-12-05T16:27:00.158Z", "in", "STATUS_IN_PROGRESS_2", "R1, 2:04", 1],
+  [21251, "2026-12-05T16:27:25.014Z", "in", "STATUS_END_OF_ROUND", "End R1", 1],
+  [21251, "2026-12-05T16:27:50.585Z", "post", "STATUS_FINAL", "Final", 1],
+];
