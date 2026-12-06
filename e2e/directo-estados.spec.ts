@@ -1016,6 +1016,32 @@ test("h-7: ni los rótulos de las esquinas ni el guante pisan a los luchadores, 
             const shot = el.querySelector('[data-testid="face-off-photo"]');
             return shot ? Math.round((shot.getBoundingClientRect().top - el.getBoundingClientRect().top) * 10) / 10 : null;
           });
+          // Codex, 4-dic: «tops» is relative to each box, so moving one whole box down 8 px went
+          // unseen. The same height is measured on the page too.
+          const pageTops = [...duel.querySelectorAll(".duel__ph--r .duel__img, .duel__ph--b .duel__img")].map((el) => {
+            const shot = el.querySelector('[data-testid="face-off-photo"]');
+            return shot ? Math.round(shot.getBoundingClientRect().top * 10) / 10 : null;
+          });
+          // Codex, 4-dic: a clip-path (inset(0 20%)) cuts a body at its sides and leaves every
+          // getBoundingClientRect() as it was, so «cut» stayed empty. Nothing from the duel down to
+          // the photo may clip it.
+          const clipped = [...duel.querySelectorAll('.duel__ph--r [data-testid="face-off-photo"], .duel__ph--b [data-testid="face-off-photo"]')]
+            .flatMap((shot) => {
+              const out: string[] = [];
+              for (let el: Element | null = shot; el && el !== duel; el = el.parentElement) {
+                const clip = getComputedStyle(el).clipPath;
+                if (clip && clip !== "none") out.push(`${el.className || el.tagName}: ${clip}`);
+              }
+              return out;
+            });
+          // Codex, 4-dic: a hidden countdown (visibility:hidden keeps its room) just fell out of
+          // «pieces». In the previa it must be there AND be seen.
+          const clock = previa
+            ? [...duel.querySelectorAll(".clockrow")].map((el) => ({
+                seen: visible(el) && Number(getComputedStyle(el).opacity) > 0,
+                height: Math.round(el.getBoundingClientRect().height),
+              }))
+            : [];
           return {
             photos: photos.length,
             over,
@@ -1023,6 +1049,9 @@ test("h-7: ni los rótulos de las esquinas ni el guante pisan a los luchadores, 
             widths: photos.map((p) => Math.round(p.right - p.left)),
             cut,
             tops,
+            pageTops,
+            clipped,
+            clock,
           };
         }, state === "previa"),
       );
@@ -1032,13 +1061,62 @@ test("h-7: ni los rótulos de las esquinas ni el guante pisan a los luchadores, 
       expect(m.between, `${label}: el guante no está entre los dos cuerpos`).toBe(true);
       for (const w of m.widths) expect(w, `${label}: la foto se queda sin sitio (${m.widths.join(" / ")} px)`).toBeGreaterThanOrEqual(30);
       if (state === "previa") {
+        expect(m.clock.map((c) => c.seen), `${label}: la cuenta atrás no está o no se ve`).toEqual([true]);
+        expect(m.clock[0]?.height ?? 0, `${label}: la cuenta atrás no tiene alto`).toBeGreaterThan(0);
         expect(m.cut, `${label}: a un luchador se le corta un lado`).toEqual([]);
+        expect(m.clipped, `${label}: algo recorta a un luchador (clip-path)`).toEqual([]);
         expect(m.tops.length, `${label}: faltan fotos`).toBe(2);
         expect(
           Math.abs((m.tops[0] ?? NaN) - (m.tops[1] ?? NaN)),
           `${label}: las dos fotos no empiezan a la misma altura (${m.tops.join(" / ")} px)`,
         ).toBeLessThanOrEqual(1);
+        expect(m.pageTops.length, `${label}: faltan fotos`).toBe(2);
+        expect(
+          Math.abs((m.pageTops[0] ?? NaN) - (m.pageTops[1] ?? NaN)),
+          `${label}: las dos fotos no empiezan a la misma altura en la página (${m.pageTops.join(" / ")} px)`,
+        ).toBeLessThanOrEqual(1);
       }
+    }
+  }
+  await page.close();
+});
+
+// Codex, 4-dic: the previa was only opened up to 600 px, so a copy of the phone's «grid-row: 3»
+// for 601-900 (the countdown to the duel's foot on the tablet too) went unseen. Above the phone
+// the countdown stays where it was: the duel's first row, above both corners.
+test("movil-1: por encima de 600 px la cuenta atrás de la previa sigue arriba", async ({
+  context,
+  baseURL,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  const page = await context.newPage();
+  await fakeYouTubeEmbeds(page);
+  await setRounds(context, baseURL, 3);
+  await openState(page, context, baseURL, "previa");
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [601, 768, 900, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const m = await settled(() =>
+      page.evaluate(() => {
+        const duel = document.querySelector(".dir .duel") as HTMLElement;
+        const clock = [...duel.querySelectorAll(":scope > .clockrow")];
+        const corners = [...duel.querySelectorAll(":scope > .fx")].map((el) => el.getBoundingClientRect().top);
+        const r = clock[0]?.getBoundingClientRect();
+        const cs = clock[0] ? getComputedStyle(clock[0]) : null;
+        return {
+          clocks: clock.length,
+          seen: !!cs && cs.visibility !== "hidden" && cs.display !== "none" && Number(cs.opacity) > 0 && (r?.height ?? 0) > 0,
+          bottom: r ? Math.round(r.bottom) : null,
+          corners: corners.map(Math.round),
+        };
+      }),
+    );
+    const label = `previa a ${width} px`;
+    expect(m.clocks, `${label}: no hay cuenta atrás`).toBe(1);
+    expect(m.seen, `${label}: la cuenta atrás no se ve`).toBe(true);
+    expect(m.corners.length, `${label}: faltan las esquinas`).toBe(2);
+    for (const top of m.corners) {
+      expect(m.bottom!, `${label}: la cuenta atrás ya no va encima de las esquinas`).toBeLessThanOrEqual(top + 1);
     }
   }
   await page.close();

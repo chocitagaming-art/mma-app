@@ -60,6 +60,16 @@ async function abrirPortada(page: Page): Promise<Locator> {
   return seccion;
 }
 
+/**
+ * Skip only when the main event really has no winner (a draw or no result). Codex, 4-dic: the
+ * skip read the figure itself, so a figure that stopped rendering was «skipped», not red. The
+ * headline row says it on its own: last-event-section.tsx adds «res-top--win» from the winner.
+ */
+async function saltarSinGanador(seccion: Locator): Promise<void> {
+  const conGanador = await seccion.locator(".res-top.res-top--win").count();
+  test.skip(conGanador === 0, "el estelar del último evento no tiene ganador (empate o sin resultado)");
+}
+
 async function asentar(page: Page, width: number): Promise<void> {
   await page.setViewportSize({ width, height: page.viewportSize()?.height ?? 900 });
   await page.evaluate(
@@ -171,7 +181,8 @@ test("portada-res: a 1280 la foto del ganador va entre el titular y la caja, den
   await page.setViewportSize({ width: 1280, height: 900 });
   const seccion = await abrirPortada(page);
   const figura = seccion.locator("figure.rh__win");
-  test.skip((await figura.count()) === 0, "el estelar del último evento no tiene ganador (empate o sin resultado)");
+  await saltarSinGanador(seccion);
+  await expect(figura, "hay ganador y no se pinta su figura").toHaveCount(1);
   await expect(figura).toBeVisible();
   await expect(figura.locator("figcaption")).toContainText("Gana");
   await asentar(page, 1280);
@@ -204,7 +215,8 @@ test("movil-3: a 390 la foto del ganador va al lado del titular, dentro de la se
   await page.setViewportSize({ width: 390, height: 844 });
   const seccion = await abrirPortada(page);
   const figura = seccion.locator("figure.rh__win");
-  test.skip((await figura.count()) === 0, "el estelar del último evento no tiene ganador (empate o sin resultado)");
+  await saltarSinGanador(seccion);
+  await expect(figura, "hay ganador y no se pinta su figura").toHaveCount(1);
   await figura.scrollIntoViewIfNeeded();
   await expect(figura).toBeVisible();
   await expect(figura.locator("figcaption")).toContainText("Gana");
