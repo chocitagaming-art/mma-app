@@ -24,6 +24,7 @@ import { UpcomingBouts } from "@/components/fighter/upcoming-bouts";
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { computeDivisionHistory, formatDivisionStint } from "@/lib/division-history";
 import { fighterExternalLinks } from "@/lib/external-links";
+import { birthPlaceEs, countryNameEs } from "@/lib/flags";
 import { mergeFightHistories } from "@/lib/fight-history";
 import {
   buildRacha,
@@ -317,7 +318,7 @@ export default async function FighterDetailPage({
       : []),
     { label: "Peso", content: formatWeight(fighter.weightGrams) },
     ...(age != null ? [{ label: "Edad", content: `${age} años` }] : []),
-    ...(fighter.birthPlace ? [{ label: "Lugar de nacimiento", content: fighter.birthPlace }] : []),
+    ...(fighter.birthPlace ? [{ label: "Lugar de nacimiento", content: birthPlaceEs(fighter.birthPlace) }] : []),
     ...(fighter.trainsAt ? [{ label: "Gimnasio", content: fighter.trainsAt }] : []),
     // From our own fights, not ufc.com's octagon_debut: see resolveUfcDebut.
     ...(ufcDebut ? [{ label: "Debut en UFC", content: formatUfcDebut(ufcDebut) }] : []),
@@ -503,7 +504,7 @@ export default async function FighterDetailPage({
               <span className="plate plate--dim">{division ?? "Categoría no disponible"}</span>
               <span className="plate plate--dim">
                 <CountryFlag nationality={fighter.nationality} className="h-3 w-4" />
-                {cleanNationality(fighter.nationality) ?? "Nacionalidad no disponible"}
+                {countryNameEs(fighter.nationality) ?? "Nacionalidad no disponible"}
               </span>
               <span className="plate plate--dim">
                 {fighter.stance && /[a-z]/i.test(fighter.stance) ? `Guardia ${formatStance(fighter.stance).toLowerCase()}` : "Guardia desconocida"}

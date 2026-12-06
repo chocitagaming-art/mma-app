@@ -55,6 +55,11 @@ const NAME_TO_ISO2: Record<string, string> = {
   "trinidad and tobago": "tt",
   suriname: "sr",
   guyana: "gy",
+  haiti: "ht",
+  haitian: "ht",
+  bahamas: "bs",
+  aruba: "aw",
+  anguilla: "ai",
 
   // Western Europe
   "united kingdom": "gb",
@@ -213,6 +218,7 @@ const NAME_TO_ISO2: Record<string, string> = {
   kenyan: "ke",
   "democratic republic of the congo": "cd",
   "dr congo": "cd",
+  "democratic republic of congo": "cd",
   congo: "cd",
   angola: "ao",
   angolan: "ao",
@@ -225,6 +231,9 @@ const NAME_TO_ISO2: Record<string, string> = {
   zimbabwe: "zw",
   mozambique: "mz",
   mauritius: "mu",
+  niger: "ne",
+  "cape verde": "cv",
+  "cabo verde": "cv",
 
   // Asia / Oceania
   china: "cn",
@@ -269,6 +278,7 @@ const NAME_TO_ISO2: Record<string, string> = {
   fiji: "fj",
   fijian: "fj",
   guam: "gu",
+  "solomon islands": "sb",
 };
 
 function normalize(value: string): string {
@@ -277,6 +287,7 @@ function normalize(value: string): string {
     .replace(/[̀-ͯ]/g, "") // strip accents
     .toLowerCase()
     .replace(/\./g, "")
+    .replace(/&/g, " and ") // «Bosnia & Herzegovina» (ufc.com birthplaces)
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -313,4 +324,42 @@ export function countryNameEs(nationality: string | null | undefined): string | 
   const trimmed = nationality.trim();
   if (!trimmed || normalize(trimmed) === "unknown") return null;
   return trimmed;
+}
+
+// The UK home nations fold into the British flag («gb», «Reino Unido»), but a
+// birthplace like «London, England» names the nation, so it keeps it in Spanish.
+const HOME_NATIONS_ES: Record<string, string> = {
+  england: "Inglaterra",
+  scotland: "Escocia",
+  wales: "Gales",
+  "northern ireland": "Irlanda del Norte",
+};
+
+// Regions the flag table folds into their country: a birthplace that ends in
+// one is NOT that country («Dagestan» is not «Rusia»), so it stays as it comes.
+const SUBNATIONAL_ALIASES = new Set(["dagestan"]);
+
+/**
+ * The birthplace in Spanish, for the fighter page: ufc.com writes it as
+ * «City, Region, Country» in English. Only the last part, when it is a country
+ * we can name, is translated with countryNameEs (the same name the fight page
+ * shows); the city and region stay as they come. Null when there is nothing.
+ */
+export function birthPlaceEs(birthPlace: string | null | undefined): string | null {
+  if (!birthPlace) return null;
+  const parts = birthPlace
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return null;
+
+  const last = parts[parts.length - 1];
+  const key = normalize(last);
+  const homeNation = HOME_NATIONS_ES[key];
+  if (homeNation) {
+    parts[parts.length - 1] = homeNation;
+  } else if (!SUBNATIONAL_ALIASES.has(key) && nationalityToCountryCode(last)) {
+    parts[parts.length - 1] = countryNameEs(last) ?? last;
+  }
+  return parts.join(", ");
 }
