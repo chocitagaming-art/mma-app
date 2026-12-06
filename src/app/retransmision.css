@@ -76,7 +76,9 @@
   --d-fast:180ms; --d-base:520ms; --d-slow:900ms; --d-foco:1600ms;
 
   /* the chrome above a page's hero: the strip (48) + the nav (65) + the ticker (45), measured
-     29-nov at 1440 and 1366. The home's first screen is the viewport minus this (§21). */
+     29-nov at 1440 and 1366. A page's first screen is the viewport minus this (§21). Under a
+     FUSED header (no strip: the home since [portada] 6-dic, the fighter page) it is 110:
+     .c1--fused~main below. */
   --cabecera-h:158px;
 
   /* real photographs of the arena */
@@ -738,6 +740,9 @@ button.nav-a{border:0;background:none;cursor:pointer}
    red line sits on top of the strip, and on top of the bar once the strip is gone. */
 .c1{position:sticky;top:-48px;z-index:40;background:var(--air-bg);color:var(--air-ink);border-bottom:1px solid var(--air-rule)}
 .c1--fused{top:0}
+/* the page under a fused header has no strip above its hero: nav 65 + ticker 45 (the home's
+   .cara--portada and loading.tsx's .pcarga__cx read it; revisión [portada], 6-dic) */
+.c1--fused~main{--cabecera-h:110px}
 .c1__bar{box-shadow:inset 0 3px 0 transparent}
 .c1--fused .c1__bar,.c1[data-compact="true"] .c1__bar{box-shadow:inset 0 3px 0 var(--tally-fill)}
 .c1__strip{height:48px;overflow:hidden;background:var(--air-bg-2);border-top:3px solid var(--tally-fill);border-bottom:1px solid var(--air-rule)}

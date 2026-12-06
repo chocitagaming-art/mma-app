@@ -149,8 +149,10 @@ test.describe("PWA sin conexion", () => {
       // would land after the seed: with the key empty, the strip shows a plate
       // («Sin velada anunciada», «Próxima»…) only once that answer is stored
       // (use-live-now.ts writes sessionStorage before React paints).
+      // /eventos and not the home: since [portada] (6-dic) the home fuses the
+      // header with its ticker and draws no strip to wait on.
       await page.evaluate(() => sessionStorage.removeItem("mma-live-now"));
-      await page.goto("/");
+      await page.goto("/eventos");
       await expect(page.locator("header[data-site-header] .c1__nx .plate").first()).toBeVisible();
       await page.evaluate(
         (stored) => sessionStorage.setItem("mma-live-now", JSON.stringify(stored)),
@@ -189,6 +191,38 @@ test.describe("PWA sin conexion", () => {
       await context.setOffline(false);
     });
   }
+
+  // Revisión [portada] (6-dic): «/» is the PWA's start_url, the page the installed
+  // app opens with no network. The worker answers it with /offline's HTML, drawn
+  // by the server WITH the header strip (/offline does not fuse), but on the
+  // client usePathname() says «/», which fuses since [portada]: React threw #418
+  // (hydration), threw the server HTML away and painted the strip, then hid it.
+  // The other tests go offline only to /luchadores, which never fuses.
+  test("sin red, la portada (start_url) sirve /offline sin error de hidratación", async ({ page, context }) => {
+    const errores: string[] = [];
+    page.on("pageerror", (error) => errores.push(error.message));
+    await page.goto("/eventos");
+    await esperarWorker(page);
+    // /offline's own chunks go through the worker, so the page hydrates offline.
+    await page.goto("/offline");
+
+    await context.setOffline(true);
+    await page.goto("/").catch(() => {});
+    await expect(page.getByRole("heading", { name: "Sin conexión" })).toBeVisible();
+
+    const header = page.locator("header[data-site-header]");
+    // Hydrated: Spain's clock (useNow, in the strip) has replaced the server's «--:--».
+    await expect(header.locator(".c1__clk .cd")).not.toHaveText("--:--");
+    // /offline's header, as the server drew it: with its strip, not fused.
+    await expect(header.locator(".c1__strip")).toBeVisible();
+    await expect(header).not.toHaveClass(/(^|\s)c1--fused(\s|$)/);
+    expect(
+      errores.filter((mensaje) => /#418|hydrat/i.test(mensaje)),
+      "errores de hidratación sin red en «/»",
+    ).toEqual([]);
+
+    await context.setOffline(false);
+  });
 
   // u-c7: the footer logo was the old /brand/wordmark.webp, an <img> the worker
   // never caches: with no network it was a broken image. Now it is the same

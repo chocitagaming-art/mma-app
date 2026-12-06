@@ -435,7 +435,6 @@ describe("distintivos de esquina y botón: el texto encima cumple 4,5:1", () => 
     // NEGROS con halo blanco: el agujero simétrico de este arreglo. Un brillo
     // no es texto y no puede colgar del token del texto.
     for (const ruta of [
-      "../components/live/live-banner.tsx",
       "../components/live/live-cta-button.tsx",
       "../app/eventos/[id]/page.tsx",
       "../app/ufc-hoy/page.tsx",

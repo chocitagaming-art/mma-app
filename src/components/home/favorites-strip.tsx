@@ -12,7 +12,7 @@ import { useFavorites } from "@/components/favorites/use-favorites";
 import { formatDate } from "@/lib/format";
 import type { FavoriteUpcomingBout } from "@/lib/types";
 
-// Franja "Tus favoritos" de la home (isla client, patrón LiveBanner): sin
+// Franja "Tus favoritos" de la home (isla client): sin
 // favoritos guardados devuelve null y la home queda exactamente igual. Con
 // favoritos pinta al instante desde localStorage (nombre + foto guardados) y
 // enriquece con el próximo combate de cada uno vía /api/fighters/upcoming.

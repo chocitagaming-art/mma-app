@@ -6,7 +6,6 @@ import { HomeLiveSlot } from "@/components/home/home-live-slot";
 import { HomeNewsSection } from "@/components/home/home-news-section";
 import { LastEventSection, lastEventWinner } from "@/components/home/last-event-section";
 import { P4PSection } from "@/components/home/p4p-section";
-import { LiveBanner } from "@/components/live/live-banner";
 import { JaulaBand } from "@/components/broadcast/jaula-band";
 import { markKeyword } from "@/components/broadcast/titular";
 import { HomeHero } from "@/components/home/home-hero";
@@ -102,9 +101,11 @@ export default async function HomePage() {
     // .no-watermark: the home goes without the avatar watermark of body::after
     // (globals.css); every other page keeps it.
     <div className="no-watermark pb-16">
-      {/* T3-A: franja EN DIRECTO (cliente; no rompe el ISR de la home). Solo
-          aparece con un evento en marcha — la fase previa ya la cubre Up Next. */}
-      <LiveBanner />
+      {/* [portada] 6-dic-2026: no live banner here any more (the old pink one,
+          deleted: owner's option 2 of directo-5-portada-movil.html). On
+          fight night the bar's «En directo», this ticker and the hero's «Ver en
+          directo» say it; the header draws no strip on the home
+          (lib/cabecera-fundida.ts). e2e/portada-directo.spec.ts pins it. */}
 
       {/* The results ticker (cinta, retransmision.css §8) with «▶ Shorts»
           (decision 1 of 27-nov): it replaces the short next to the headline,
