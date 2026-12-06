@@ -296,6 +296,12 @@
     .dir .fr-l { display: none; }
     .dir .fr-s { display: inline; }
   }
+  /* sellando (review of 6-dic): «Esperando al ganador» (the owner's text) is 223 px at .82rem and
+     the second plate has 218 at 320 px. A tighter tracking on the narrowest phones only: the
+     same words and the same height (the state line's height is measured in every state) */
+  @media (max-width: 359.98px) {
+    .dir .st__pl .plate { letter-spacing: .04em; }
+  }
 
   /* reduced motion: the bar and the live dots stay still */
   @media (prefers-reduced-motion: reduce) {

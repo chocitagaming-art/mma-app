@@ -156,7 +156,7 @@ export function planDrop(
   reduced: boolean,
 ): { cache: DropCache; marks: DropMark[] } {
   // The focus is part of the key: a new focus over the same states (resultado →
-  // entre after RESULT_MAX_MS) asks the memory again, which says finished →
+  // entre at resultUntil, D9b: ~5 min) asks the memory again, which says finished →
   // finished, so nothing replays. StrictMode's double run keeps the same key.
   const key = `${rowsKey(rows)}|${focusId ?? ""}`;
   const cache = prev?.key === key ? prev : { key, drops: rememberAndDrop(storage, rows) };

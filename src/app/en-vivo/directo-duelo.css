@@ -296,6 +296,16 @@
        desktop the player is beside the duel (directo-pagina.css), so it does not move; the
        reserved boxes (figure, seal, foot) keep their height (e2e/directo-estados). */
     .dir .duel[data-next] { grid-template-rows: minmax(min-content, 1fr) auto auto; }
+    /* ...and the photos start under it, as in the mock-up (review of 6-dic: with top: 3 % of the
+       duel the strip covered 54-76 px of both heads). An absolute child of a grid placed on a
+       grid line takes that line as its containing block's edge: from row 2 (the strip's bottom
+       and the row gap) to the padding edge (auto), so top/bottom keep their meaning below the
+       strip, whether it takes one line (1440) or two (901-1180). The row gap given back: the
+       heads start 6 px under the strip, as the mock-up's bodies (they touch it there). */
+    .dir .duel[data-next] > .duel__ph { grid-row: 2 / auto; top: calc(6px - var(--s5)); }
+    /* 901-999 keeps the winner's 3 % scale, which grew from the feet and lifted its head 15 px
+       into the strip: from the head down there (the feet go under the foot's bar, faded anyway) */
+    .dir .duel[data-next] > .duel__ph.is-win { transform-origin: 50% 0; }
   }
 
   /* ---------- h-7 on the desktop: the bodies in the middle, the corners at the sides ----------
@@ -586,5 +596,12 @@
   }
   @media (max-width:359.98px) {
     .dir .duel[data-fase="previa"] .clockrow__h { font-size: .68rem; }
+  }
+  /* sellando (review of 6-dic): «ESPN lo cerró hace menos de 1 min» is 218 px at .86rem and the
+     foot's line has 204 at 320 (218 at 360: just fits); a hair smaller on the narrowest phones,
+     the same words (the owner's text). The line box is p's, so the fixed 4.25rem foot does not
+     move (P0-4). Its own block: the 359.98 one above is the previa's (directo-previa-movil.test) */
+  @media (max-width:360px) {
+    .dir .sealing__s { font-size: .78rem; }
   }
 }

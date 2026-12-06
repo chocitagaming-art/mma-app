@@ -567,6 +567,46 @@ test("«previa»: la línea de estado no sale cortada en el móvil", async ({ co
   await page.close();
 });
 
+// [sellando] review of 6-dic: «Esperando al ganador» (2 letters more than «Sellando resultado»)
+// came out «ESPERANDO AL GANAD…» in the state line at 320 px, and the foot's one line read
+// «ESPN lo cerró hace menos de 1…» in the first minute (the canned «sellando» is 30 s after
+// «Final», the longest «hace»). Both whole on the phone, with 3 and 5 rounds in the state line.
+test("«sellando»: la placa «Esperando al ganador» y la línea del pie salen enteras en el móvil", async ({
+  context,
+  baseURL,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  test.setTimeout(120_000);
+  const page = await context.newPage();
+  await fakeYouTubeEmbeds(page);
+  for (const rounds of [3, 5] as const) {
+    await setRounds(context, baseURL, rounds);
+    await openState(page, context, baseURL, "sellando");
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 360, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const m = await settled(() =>
+        page.evaluate(() => {
+          const cut = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 1;
+          const plates = [...document.querySelectorAll<HTMLElement>(".dir .st__pl .plate")];
+          const plate = plates.find((el) => /esperando al ganador/i.test(el.textContent ?? ""));
+          const foot = document.querySelector<HTMLElement>(".dir .sealing p");
+          return {
+            plate: plate ? { text: plate.textContent, cut: cut(plate) } : null,
+            foot: foot ? { text: foot.innerText.replace(/\s+/g, " ").trim(), cut: cut(foot) } : null,
+          };
+        }),
+      );
+      const label = `${rounds} asaltos, ${width} px`;
+      expect(m.plate, `${label}: sin la placa «Esperando al ganador»`).not.toBeNull();
+      expect(m.plate!.cut, `${label}: «${m.plate!.text}» sale cortada`).toBe(false);
+      expect(m.foot?.text, `${label}: la línea del pie no dice cuánto lleva`).toMatch(/ESPN lo cerró hace (menos de 1|\d+) min/);
+      expect(m.foot!.cut, `${label}: «${m.foot!.text}» sale cortada`).toBe(false);
+    }
+  }
+  await page.close();
+});
+
 // P0-4 when the page ARRIVES (amendment 14; review of 2-dic): the skeleton's
 // monitor sat 26-105 px above where the player lands (no ticker band, a header
 // of its own height, a monitor that did not bleed on the tablet). The skeleton
@@ -923,6 +963,9 @@ test("«resultado»: la franja «A continuación» sale entera y no pisa nada, e
         const slot = r(duel.querySelector(":scope > .duel__slot") as HTMLElement);
         const pieces = [...duel.querySelectorAll(".fx .plate, .fx__name, .fx__sub, .fx__big .num, .mid img")].filter(shown);
         const under = pieces.every((el) => r(el).top >= n.bottom - 0.5);
+        // the photos' boxes too (review of 6-dic): a full-body cut-out fills its box from the
+        // top, so a box that starts above the strip's bottom puts both heads under it
+        const photosUnder = [...duel.querySelectorAll(":scope > .duel__ph")].every((el) => r(el).top >= n.bottom - 0.5);
         return {
           phone: window.innerWidth <= 900,
           text: nx.innerText.replace(/\s+/g, " ").trim(),
@@ -933,6 +976,7 @@ test("«resultado»: la franja «A continuación» sale entera y no pisa nada, e
           inFoot: Math.abs(n.top - slot.top) <= 0.5 && Math.abs(n.height - slot.height) <= 0.5,
           methodShown: shown(duel.querySelector(".seal__m")),
           under,
+          photosUnder,
         };
       }),
     );
@@ -951,6 +995,7 @@ test("«resultado»: la franja «A continuación» sale entera y no pisa nada, e
       });
     } else {
       expect(m.under, `${label}: las esquinas o el guante quedan bajo la franja`).toBe(true);
+      expect(m.photosUnder, `${label}: la franja tapa la cabeza de las fotos`).toBe(true);
     }
   }
   await page.close();
