@@ -466,7 +466,10 @@ const GUARDIA_SQL = `
       where service = 'live-loop') as minutos_desde_el_latido_del_bucle`;
 
 export type Apunte = {
+  /** HH:MM:SS en UTC. Se queda por el JSON de /api/estado, que no se cambia. */
   hora: string;
+  /** [n-7] El instante entero (ISO), para pintarlo por día y en hora de España. */
+  ts: string;
   quien: string;
   que: string;
 };
@@ -722,6 +725,7 @@ export async function obtenerEstado(): Promise<Estado> {
     bloques,
     registro: (registro ?? []).map((a) => ({
       hora: (aIso(a.ts) ?? "").slice(11, 19),
+      ts: aIso(a.ts) ?? "",
       quien: a.quien,
       que: a.que,
     })),

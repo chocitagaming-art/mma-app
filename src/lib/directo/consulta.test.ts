@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { cartelSellado, decidir, UMBRALES } from "@/lib/directo/consulta";
+import {
+  cartelSellado, construirPulso, decidir, duracion, estadoCombate, esFinDelUltimoAsalto, UMBRALES,
+} from "@/lib/directo/consulta";
 
 // POR QUÉ ESTE FICHERO EXISTE: las ramas de `decidir` sólo se ejercitan unas
 // horas a la semana, la noche de una velada. Son exactamente las que nadie
@@ -326,5 +328,208 @@ describe("cartelSellado · la regla, una sola vez", () => {
     // Sin el `total > 0` una velada sin cartel cargado saldría en verde
     // diciendo que está entera. No está completa: está vacía.
     expect(cartelSellado(0, 0, 0)).toBe(false);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [n-7] ESPERANDO LA DECISIÓN. El fallo de fondo de la velada 1105 (5-dic-2026),
+// medido en `live_fight_stat_samples`: combate 3 (fight 21254, Andrusca vs
+// Osmanli, a 3 asaltos). El R3 acabó a las 16:05:13Z y ESPN no dio el «Final»
+// hasta las 16:17:46Z. Toda la espera ESPN deja `state='in'` con «End R3», así
+// que `asaltoRodando` era verdadero y el panel exigía una muestra cada 20 s:
+// de 16:08:13Z (180 s) a 16:17:21Z (la siguiente muestra) decía SE ESTÁ
+// PERDIENDO. Las muestras reales, tal cual salen de la base:
+const MUESTRAS_1105_C3 = [
+  { fight_id: 21254, sampled_at: "2026-12-05T16:04:24.842Z", state: "in", status_name: "STATUS_IN_PROGRESS_2", status_detail: "R3, 0:47", period: 3 },
+  { fight_id: 21254, sampled_at: "2026-12-05T16:04:49.583Z", state: "in", status_name: "STATUS_IN_PROGRESS_2", status_detail: "R3, 0:15", period: 3 },
+  { fight_id: 21254, sampled_at: "2026-12-05T16:05:13.568Z", state: "in", status_name: "STATUS_END_OF_ROUND", status_detail: "End R3", period: 3 },
+  { fight_id: 21254, sampled_at: "2026-12-05T16:17:21.957Z", state: "in", status_name: "STATUS_END_OF_ROUND", status_detail: "End R3", period: 3 },
+  { fight_id: 21254, sampled_at: "2026-12-05T16:17:46.805Z", state: "post", status_name: "STATUS_FINAL", status_detail: "Final", period: 3 },
+];
+const FIN_R3 = Date.parse("2026-12-05T16:05:13.568Z");
+
+/** Lo que vería `decidir()` a la hora `t` (ms) durante la espera del combate 3. */
+function esperaDel1105(t: number, conLaReglaNueva = true) {
+  const silencio = Math.floor((t - FIN_R3) / 1000);
+  return decidir({
+    ventanaAbierta: true,
+    yaTermino: false,
+    muestras: 124,
+    // Muestras en los 5 min anteriores: solo la de las 16:05:13 mientras quepa.
+    ritmo: t - FIN_R3 <= 5 * 60_000 ? 1 : 0,
+    silencioSegundos: silencio,
+    faltanSegundos: Math.round((Date.parse("2026-12-05T15:00:00Z") - t) / 1000),
+    asaltoRodando: true,
+    silencioVivasSegundos: silencio,
+    combatesTotales: 14,
+    combatesConGanador: 2,
+    combatesConMetodo: 2,
+    decision: conLaReglaNueva
+      ? { esperaSegundos: silencio, etiqueta: "Combate 3 · Andrusca vs Osmanli", asalto: 3, asaltosProgramados: 3 }
+      : null,
+  });
+}
+
+describe("[n-7] decidir · esperando la decisión (1105, combate 3)", () => {
+  it("a las 16:10:00Z (17:10 en España) NO dice SE ESTÁ PERDIENDO: espera la decisión", () => {
+    const r = esperaDel1105(Date.parse("2026-12-05T16:10:00Z"));
+    expect(r.nivel).toBe("decision");
+    expect(r.parte[0]).toBe("Combate 3 · Andrusca vs Osmanli: fin del R3 de 3 hace 4 min 46 s.");
+    expect(r.parte.join(" ")).toContain("no hay nada que hacer");
+  });
+
+  it("sin la regla nueva, el mismo instante era el rojo falso que se vio en directo", () => {
+    // La reconstrucción del fallo: 286 s sin escribir con «asalto rodando».
+    expect(esperaDel1105(Date.parse("2026-12-05T16:10:00Z"), false).nivel).toBe("perdiendose");
+  });
+
+  it("ni un solo rojo en toda la espera real, de 16:05:13Z a 16:17:21Z, mirando cada 15 s", () => {
+    const niveles = new Set<string>();
+    for (let t = FIN_R3; t < Date.parse("2026-12-05T16:17:21.957Z"); t += 15_000) {
+      niveles.add(esperaDel1105(t).nivel);
+    }
+    expect([...niveles]).toEqual(["decision"]);
+  });
+
+  it("pasados 15 min sin resultado, se pone en ámbar y manda mirar ESPN", () => {
+    const r = esperaDel1105(FIN_R3 + (UMBRALES.ESPERA_DECISION_MAX_S + 1) * 1000);
+    expect(r.nivel).toBe("atencion");
+    expect(r.parte.join(" ")).toContain("ESPN");
+  });
+
+  it("y pasada la pausa máxima (25 min) sin que el bucle toque nada, sí grita", () => {
+    const r = esperaDel1105(FIN_R3 + (UMBRALES.PAUSA_ESPERADA_MAX_S + 1) * 1000);
+    expect(r.nivel).toBe("perdiendose");
+  });
+
+  it("sin una sola muestra en toda la velada no hay decisión que esperar: sigue gritando", () => {
+    const r = decidir({
+      ventanaAbierta: true, yaTermino: false, muestras: 0, ritmo: 0, silencioSegundos: null,
+      asaltoRodando: true,
+      decision: { esperaSegundos: 30, etiqueta: "Combate 1", asalto: 3, asaltosProgramados: 3 },
+    });
+    expect(r.nivel).toBe("perdiendose");
+  });
+
+  it("los umbrales son los de despacho.md: ámbar a los 15 min", () => {
+    expect(UMBRALES.ESPERA_DECISION_MAX_S).toBe(15 * 60);
+  });
+});
+
+describe("[n-7] esFinDelUltimoAsalto · cuándo se espera la decisión", () => {
+  const fila = (i: number) => ({ ...MUESTRAS_1105_C3[i], asaltosProgramados: 3 });
+
+  it("«End R3» de un combate a 3 asaltos: sí", () => {
+    expect(esFinDelUltimoAsalto(fila(2))).toBe(true);
+    expect(esFinDelUltimoAsalto(fila(3))).toBe(true);
+  });
+
+  it("con el R3 rodando o con el «Final» ya dado: no", () => {
+    expect(esFinDelUltimoAsalto(fila(1))).toBe(false);
+    expect(esFinDelUltimoAsalto(fila(4))).toBe(false);
+  });
+
+  it("el descanso entre asaltos («End R2» de 3) NO es esperar la decisión", () => {
+    expect(esFinDelUltimoAsalto({
+      state: "in", status_name: "STATUS_END_OF_ROUND", status_detail: "End R2", period: 2, asaltosProgramados: 3,
+    })).toBe(false);
+  });
+
+  it("un estelar a 5: el «End R3» es descanso, el «End R5» es la decisión", () => {
+    const fin = (n: number) => ({
+      state: "in", status_name: "STATUS_END_OF_ROUND", status_detail: `End R${n}`, period: n, asaltosProgramados: 5,
+    });
+    expect(esFinDelUltimoAsalto(fin(3))).toBe(false);
+    expect(esFinDelUltimoAsalto(fin(5))).toBe(true);
+  });
+
+  it("sin saber a cuántos asaltos es, no se inventa: no", () => {
+    expect(esFinDelUltimoAsalto({ ...fila(2), asaltosProgramados: null })).toBe(false);
+  });
+});
+
+describe("[n-7] estadoCombate · los cuadros de «La noche»", () => {
+  it("terminado si ya tiene resultado o ESPN dio el Final", () => {
+    expect(estadoCombate({ resuelto: true, state: null, status_name: null, status_detail: null, period: null, asaltosProgramados: 3 })).toBe("fin");
+    expect(estadoCombate({ resuelto: false, state: "post", status_name: "STATUS_FINAL", status_detail: "Final", period: 3, asaltosProgramados: 3 })).toBe("fin");
+  });
+
+  it("esperando la decisión con «End R3» de 3", () => {
+    expect(estadoCombate({ resuelto: false, state: "in", status_name: "STATUS_END_OF_ROUND", status_detail: "End R3", period: 3, asaltosProgramados: 3 })).toBe("wait");
+  });
+
+  it("asalto rodando con state 'in' y period ≥ 1 (el descanso entre asaltos también)", () => {
+    expect(estadoCombate({ resuelto: false, state: "in", status_name: "STATUS_IN_PROGRESS_2", status_detail: "R2, 3:01", period: 2, asaltosProgramados: 3 })).toBe("live");
+    expect(estadoCombate({ resuelto: false, state: "in", status_name: "STATUS_END_OF_ROUND", status_detail: "End R1", period: 1, asaltosProgramados: 3 })).toBe("live");
+  });
+
+  it("por pelear si no hay fila viva o está en los paseíllos", () => {
+    expect(estadoCombate({ resuelto: false, state: null, status_name: null, status_detail: null, period: null, asaltosProgramados: 3 })).toBe("pend");
+    expect(estadoCombate({ resuelto: false, state: "in", status_name: "STATUS_IN_PROGRESS", status_detail: "Walkouts", period: 0, asaltosProgramados: 3 })).toBe("pend");
+  });
+});
+
+describe("[n-7] construirPulso · una barra por minuto de la última hora", () => {
+  const numeroDe = new Map([[21254, 3], [21251, 4]]);
+  const programados = new Map([[21254, 3], [21251, 3]]);
+
+  it("a las 16:10:00Z el hueco final se rotula «esperando la decisión»", () => {
+    const p = construirPulso(MUESTRAS_1105_C3.slice(0, 3), Date.parse("2026-12-05T16:10:00Z"), numeroDe, programados);
+    expect(p.barras).toHaveLength(60);
+    // 16:04:24 y 16:04:49 caen en el minuto 54 (16:04-16:05) y 16:05:13 en el 55.
+    expect(p.barras[54]).toBe(2);
+    expect(p.barras[55]).toBe(1);
+    expect(p.barras.slice(56)).toEqual([0, 0, 0, 0]);
+    expect(p.zonas).toContainEqual({ desde: 56, hasta: 60, tipo: "decision" });
+    // Antes de las muestras no se sabe qué pasó: ese hueco no se rotula.
+    expect(p.zonas.every((z) => z.desde > 0)).toBe(true);
+    expect(p.desdeUtc).toBe("2026-12-05T15:10:00.000Z");
+  });
+
+  it("el hueco tras el «Final» es «entre combates», y cada combate lleva su marca", () => {
+    const tarde = [
+      ...MUESTRAS_1105_C3,
+      { fight_id: 21251, sampled_at: "2026-12-05T16:23:02.000Z", state: "in", status_name: "STATUS_IN_PROGRESS_2", status_detail: "R1, 4:40", period: 1 },
+    ];
+    const p = construirPulso(tarde, Date.parse("2026-12-05T16:24:00Z"), numeroDe, programados);
+    const tipos = p.zonas.map((z) => z.tipo);
+    expect(tipos).toEqual(["decision", "entre"]);
+    expect(p.marcas.map((m) => m.etiqueta)).toEqual(["C3", "C4"]);
+  });
+
+  it("un hueco a mitad de asalto no se disfraza de pausa: «sin muestras»", () => {
+    const p = construirPulso(MUESTRAS_1105_C3.slice(0, 2), Date.parse("2026-12-05T16:10:00Z"), numeroDe, programados);
+    expect(p.zonas.at(-1)?.tipo).toBe("sin-muestras");
+  });
+
+  it("tras un «End R» que no es el último (un KO al final del R2) es «esperando el resultado», no «sin muestras»", () => {
+    // Real, combate 6 de la 1105 (fight 21792, Rebecki vs Brener, KO en el R2):
+    // «End R2» a las 17:13:56Z y «Final» a las 17:17:29Z. Durante esa espera
+    // ESPN no tenía nada nuevo que dar: no es un bucle caído.
+    const s = [
+      { fight_id: 21792, sampled_at: "2026-12-05T17:13:29.437Z", state: "in", status_name: "STATUS_IN_PROGRESS_2", status_detail: "R2, 1:25", period: 2 },
+      { fight_id: 21792, sampled_at: "2026-12-05T17:13:56.531Z", state: "in", status_name: "STATUS_END_OF_ROUND", status_detail: "End R2", period: 2 },
+      { fight_id: 21792, sampled_at: "2026-12-05T17:17:29.616Z", state: "post", status_name: "STATUS_FINAL", status_detail: "Final", period: 2 },
+    ];
+    const p = construirPulso(s, Date.parse("2026-12-05T17:18:00Z"), new Map([[21792, 6]]), new Map([[21792, 3]]));
+    expect(p.zonas).toEqual([{ desde: 56, hasta: 59, tipo: "resultado" }]);
+  });
+
+  it("un minuto vacío suelto (el descanso entre asaltos) no es un hueco", () => {
+    const s = [
+      { ...MUESTRAS_1105_C3[0], sampled_at: "2026-12-05T16:07:10.000Z" },
+      { ...MUESTRAS_1105_C3[0], sampled_at: "2026-12-05T16:09:10.000Z" },
+    ];
+    const p = construirPulso(s, Date.parse("2026-12-05T16:10:00Z"), numeroDe, programados);
+    expect(p.zonas.filter((z) => z.desde > 57)).toEqual([]);
+  });
+});
+
+describe("[n-7] duracion · truncada, como decidir() y el despacho", () => {
+  it("286 s son 4 min 46 s, y 316 s son 5 min 16 s", () => {
+    expect(duracion(286)).toBe("4 min 46 s");
+    expect(duracion(316)).toBe("5 min 16 s");
+    expect(duracion(42)).toBe("42 s");
+    expect(duracion(2 * 3600 + 35 * 60 + 59)).toBe("2 h 35 min");
   });
 });

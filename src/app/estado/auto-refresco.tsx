@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 
 // El panel se mira sobre todo cuando algo está pasando: una velada en marcha, un
@@ -43,6 +43,10 @@ export function AutoRefresco({ enVelada = false }: { enVelada?: boolean }) {
     return () => clearInterval(t);
   }, [router, cada]);
 
+  // [n-7] El diseño nuevo: un botón de línea con su barrita, que se vacía con
+  // la cuenta atrás. Sigue haciendo visible que el panel está VIVO: sin ella,
+  // un panel congelado por un error de red es indistinguible de uno donde no
+  // pasa nada — y en este panel «no pasa nada» es justo lo que hay que creerse.
   return (
     <button
       type="button"
@@ -50,17 +54,12 @@ export function AutoRefresco({ enVelada = false }: { enVelada?: boolean }) {
         router.refresh();
         setRestan(cada);
       }}
-      className="inline-flex items-center gap-2 rounded-md border border-border/60 px-2.5 py-1 font-mono text-[0.65rem] uppercase tracking-[0.14em] text-muted-foreground transition hover:border-border hover:text-foreground"
+      className="dp-refresh"
       aria-label="Actualizar ahora"
+      title={`Actualiza cada ${cada} s`}
     >
-      {/* La cuenta atrás hace visible que el panel está VIVO. Sin ella, un panel
-          congelado por un error de red es indistinguible de uno donde no pasa
-          nada — y en este panel «no pasa nada» es justo lo que hay que creerse. */}
-      <span
-        className={`size-1.5 animate-pulse rounded-full ${enVelada ? "bg-corner-red" : "bg-win"}`}
-        aria-hidden
-      />
-      {restan}s
+      <i style={{ "--k": String(restan / cada) } as CSSProperties} aria-hidden />
+      {restan} s
     </button>
   );
 }
