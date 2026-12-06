@@ -149,8 +149,10 @@ test.describe("PWA sin conexion", () => {
       // would land after the seed: with the key empty, the strip shows a plate
       // («Sin velada anunciada», «Próxima»…) only once that answer is stored
       // (use-live-now.ts writes sessionStorage before React paints).
+      // /eventos and not the home: since [portada] (6-dic) the home fuses the
+      // header with its ticker and draws no strip to wait on.
       await page.evaluate(() => sessionStorage.removeItem("mma-live-now"));
-      await page.goto("/");
+      await page.goto("/eventos");
       await expect(page.locator("header[data-site-header] .c1__nx .plate").first()).toBeVisible();
       await page.evaluate(
         (stored) => sessionStorage.setItem("mma-live-now", JSON.stringify(stored)),

@@ -137,7 +137,13 @@ test("el desplegable «Luchadores» es un botón que despliega enlaces normales"
   // A click toggles it; a click outside closes it.
   await boton.click();
   await expect(panel).toBeVisible();
-  await page.mouse.click(5, 600);
+  // Outside = the hero's headline, plain text. It was page.mouse.click(5, 600),
+  // but since [portada] (6-dic) the home draws no header strip, the page sits
+  // 48 px higher and (5, 600) landed on a fighter's photo link of the hero.
+  const titular = page.locator("main h1").first();
+  const ancho = (await titular.boundingBox())!.width;
+  await titular.click({ position: { x: ancho - 10, y: 10 } });
+  await expect(page).toHaveURL(/\/$/);
   await expect(panel).toBeHidden();
   await expect(boton).toHaveAttribute("aria-expanded", "false");
 

@@ -1,0 +1,97 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { esperarHidratacion } from "./helpers";
+
+// [portada] (owner, 6-dic-2026: option 2 of
+// docs/experiments/2026-12-06-fallos-1105/directo-5-portada-movil.html). On the
+// owner's iPhone at 16:16 of fight night the home stacked five live signals on
+// the first screen: the header strip «● En directo», the bar's chip, the old
+// PINK banner (live-banner.tsx, shadcn's bg-primary, «… · en directo · Sigue los
+// resultados →»), the ticker's dot and the hero's «Ver en directo».
+//
+// Now: no pink banner and no header strip (the home carries the results ticker,
+// so the header fuses like the fighter page: «two strips, never three»). What is
+// left is the bar (chip on a phone, «En directo» with its dot on a desktop), the
+// ticker (it stays: «está bien así») and the hero's «Ver en directo» in line.
+// FAILS on the old code: the strip is drawn and the pink banner is there.
+
+test.use({ serviceWorkers: "block" });
+
+test.beforeEach(({}, testInfo) => {
+  test.skip(testInfo.project.name !== "escritorio-dark", "each test sets its own widths: one project is enough");
+});
+
+const LIVE = { phase: "live", live: true, eventId: 1097, eventName: "UFC 335: Prueba vs. Ensayo", daysUntil: 0 };
+
+async function abrirPortada(page: Page, payload: Record<string, unknown>, width: number) {
+  await page.route("**/api/live/now", (route) => route.fulfill({ status: 200, json: payload }));
+  await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+  await page.goto("/");
+  await esperarHidratacion(page);
+}
+
+for (const width of [390, 1440]) {
+  test(`en directo a ${width} px: sin aviso rosa, sin franja y la cabecera fundida con la cinta`, async ({ page }) => {
+    await abrirPortada(page, LIVE, width);
+    const header = page.locator("header[data-site-header]");
+    // The answer has arrived: the pilot is on air.
+    await expect(header).toHaveAttribute("data-on-air", "true");
+
+    // No strip above the bar, and the bar wears the fused red line.
+    await expect(header.locator(".c1__strip")).toHaveCount(0);
+    await expect(header).toHaveClass(/(^|\s)c1--fused(\s|$)/);
+
+    // No pink banner: nothing on the page says «Sigue los resultados».
+    await expect(page.getByText("Sigue los resultados")).toHaveCount(0);
+
+    // Right under the header comes the ticker, nothing in between.
+    const primero = await page.evaluate(() => {
+      const home = document.querySelector("main .no-watermark");
+      const el = home?.firstElementChild as HTMLElement | null;
+      return el ? `${el.tagName.toLowerCase()}.${el.className}` : null;
+    });
+    expect(primero, "lo primero de la portada").toMatch(/tkwrap/);
+    const bottomHeader = (await header.boundingBox())!;
+    const ticker = (await page.locator("main .tkwrap").first().boundingBox())!;
+    expect(Math.abs(ticker.y - (bottomHeader.y + bottomHeader.height)), "hueco entre cabecera y cinta").toBeLessThanOrEqual(1);
+
+    // The bar keeps its live signal: the chip on a phone, the nav link on a desktop.
+    if (width < 981) {
+      await expect(header.locator("a.c1__mini", { hasText: "En directo" })).toBeVisible();
+    } else {
+      await expect(header.locator('.hdr__nav a.is-live[href="/en-vivo"]')).toBeVisible();
+    }
+
+    // The hero's «Ver en directo» stays (in line, not a second red button).
+    const hero = page.locator("section:has(h1)").first();
+    await expect(hero.getByRole("link", { name: "Ver en directo", exact: true })).toBeVisible();
+  });
+}
+
+test("sin velada y en la víspera la portada también va sin franja (lleva la cinta siempre)", async ({ page }) => {
+  for (const payload of [
+    { phase: "none" },
+    {
+      phase: "pre",
+      live: false,
+      eventId: 1097,
+      eventName: "UFC 335",
+      daysUntil: 0,
+      prelimsAt: new Date(Date.now() + 5 * 3600_000).toISOString(),
+    },
+  ]) {
+    await page.unroute("**/api/live/now");
+    await abrirPortada(page, payload, 390);
+    const header = page.locator("header[data-site-header]");
+    await expect(header.locator(".c1__strip"), `fase ${payload.phase}`).toHaveCount(0);
+    await expect(header).toHaveClass(/(^|\s)c1--fused(\s|$)/);
+  }
+});
+
+test("las páginas sin cinta conservan la franja", async ({ page }) => {
+  await page.route("**/api/live/now", (route) => route.fulfill({ status: 200, json: LIVE }));
+  await page.goto("/eventos");
+  const header = page.locator("header[data-site-header]");
+  await expect(header.locator(".c1__strip .plate--tally")).toBeVisible();
+  await expect(header).not.toHaveClass(/(^|\s)c1--fused(\s|$)/);
+});

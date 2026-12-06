@@ -10,6 +10,7 @@ import { useTurnBlocker } from "@/components/playback/playback-turn-provider";
 import type { HeaderIcons } from "@/components/header-icons";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useNow } from "@/components/use-now";
+import { cabeceraFundida } from "@/lib/cabecera-fundida";
 import { etiquetaFranja } from "@/lib/franja-velada";
 import { trackVisit } from "@/lib/nav-history";
 import { cuentaAtras } from "@/lib/cuenta-atras";
@@ -26,8 +27,8 @@ import { pilotOnAir } from "@/lib/pilot-on-air";
 //     27-nov): Luchadores (with the Salón de la Fama under it, decided 28-nov) ·
 //     Clasificación · Eventos / Tendencias · En directo · Enfrentamiento. «Vídeos»
 //     is a tab of Tendencias now (owner decision 5, 27-nov).
-//   · On pages that carry the results ticker (TICKER_ROUTES) there is no strip:
-//     two strips, never three.
+//   · On pages that carry the results ticker (lib/cabecera-fundida.ts: the home
+//     and the fighter page) there is no strip: two strips, never three.
 //   · The mobile menu (#mobile-nav, below 981 px) keeps focus inside, makes the
 //     page behind it inert, closes with Escape and on every navigation.
 //
@@ -51,12 +52,6 @@ const fightersFlyoutLinks = [
   { href: "/fighters", label: "Todos los luchadores", note: "La plantilla de la UFC, por división" },
   { href: "/salon-de-la-fama", label: "Salón de la Fama", note: "Los miembros, con foto y bandera" },
 ];
-
-// Pages that already carry the results ticker under the header (owner decision 2,
-// 27-nov: home, fighter page and live page). Each one joins this list in the batch
-// that gives it the ticker; until then the strip shows everywhere.
-// The fighter page joined in batch 4 (s22).
-const TICKER_ROUTES: RegExp[] = [/^\/fighters\/\d+\/?$/];
 
 const POLL_EN_VELADA_MS = 2 * 60_000;
 
@@ -244,7 +239,7 @@ export function SiteHeader({
     setOpen(false);
   }
 
-  const fused = TICKER_ROUTES.some((route) => route.test(pathname));
+  const fused = cabeceraFundida(pathname);
   const live = payload?.phase === "live";
   const onAir = pilotOnAir(payload?.phase);
   const soon = payload?.phase === "pre";
