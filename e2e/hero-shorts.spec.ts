@@ -197,7 +197,7 @@ const VIEWPORTS: [number, number][] = [
 
 type Stop = {
   y: number;
-  frames: { turn: string | null; state: string | null; visible: number; w: number; h: number }[];
+  frames: { turn: string | null; state: string | null; visible: number; ratio: number; w: number; h: number }[];
 };
 
 for (const [width, height] of VIEWPORTS) {
@@ -255,6 +255,9 @@ for (const [width, height] of VIEWPORTS) {
               turn: slot?.dataset.turn ?? null,
               state: slot?.dataset.turnState ?? null,
               visible: Math.round(visible * 1000) / 1000,
+              // Unrounded, for the rule: 0.50008 is «more than half» (the page is right)
+              // but rounds to 0.5 (7-dic, 360x800, a stop landing on the edge).
+              ratio: visible,
               w: r.width,
               h: r.height,
             };
@@ -272,7 +275,7 @@ for (const [width, height] of VIEWPORTS) {
         }
         if (f.state === "playing-auto") {
           autoStops += 1;
-          if (f.visible <= 0.5) {
+          if (f.ratio <= 0.5) {
             violations.push(`y=${y}: ${f.turn} automático con solo ${f.visible} a la vista`);
           }
         }
