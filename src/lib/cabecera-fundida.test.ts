@@ -17,6 +17,17 @@ describe("cabeceraFundida", () => {
     expect(cabeceraFundida("/fighters/123/")).toBe(true);
   });
 
+  // Revisión [portada]: with no network the service worker answers «/» (the PWA's
+  // start_url) with /offline's HTML, drawn WITH the strip. On the client
+  // usePathname() still says «/», so the header fused there and React threw
+  // #418 (hydration). The root layout knows the real page (x-pathname) and
+  // hands it over as sinRed: /offline never fuses, whatever the URL says.
+  it("the offline page never fuses, even when the worker serves it at «/»", () => {
+    expect(cabeceraFundida("/", { sinRed: true })).toBe(false);
+    expect(cabeceraFundida("/fighters/123", { sinRed: true })).toBe(false);
+    expect(cabeceraFundida("/", { sinRed: false })).toBe(true);
+  });
+
   it("pages without the ticker keep the strip", () => {
     for (const ruta of ["/fighters", "/eventos", "/eventos/1097", "/en-vivo", "/fights/14232", "/salon-de-la-fama"]) {
       expect(cabeceraFundida(ruta), ruta).toBe(false);
@@ -34,6 +45,6 @@ describe("the home has no pink live banner", () => {
   });
 
   it("the header reads its fused routes from cabecera-fundida", () => {
-    expect(leer("../components/site-header.tsx")).toMatch(/cabeceraFundida\(pathname\)/);
+    expect(leer("../components/site-header.tsx")).toMatch(/cabeceraFundida\(pathname, \{ sinRed \}\)/);
   });
 });

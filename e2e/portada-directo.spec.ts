@@ -88,6 +88,24 @@ test("sin velada y en la víspera la portada también va sin franja (lleva la ci
   }
 });
 
+// Revisión [portada] (6-dic): the hero's stage is «the viewport minus the chrome
+// above it» (--cabecera-h). It still subtracted the strip (158 = 48 + 65 + 45), so
+// with the home fused the stage came out 48 px short: at 1366×768 the corners'
+// photos measured 610 px where 768 − 110 = 658 fit. A short screen is where it
+// shows: at 1440×900 the photo already tops out at its own 700 px.
+test("el escenario del héroe es la pantalla bajo la cabecera fundida (1366×768)", async ({ page }) => {
+  await page.route("**/api/live/now", (route) => route.fulfill({ status: 200, json: { phase: "none" } }));
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/");
+  await esperarHidratacion(page);
+  const ticker = (await page.locator("main .tkwrap").first().boundingBox())!;
+  expect(Math.round(ticker.y + ticker.height), "lo que hay encima del héroe: barra 65 + cinta 45").toBe(110);
+  const fotos = await page
+    .locator(".cara--portada .cara__c .cara__ph")
+    .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
+  expect(fotos, "alto de las fotos de las dos esquinas: 768 − 110").toEqual([658, 658]);
+});
+
 test("las páginas sin cinta conservan la franja", async ({ page }) => {
   await page.route("**/api/live/now", (route) => route.fulfill({ status: 200, json: LIVE }));
   await page.goto("/eventos");

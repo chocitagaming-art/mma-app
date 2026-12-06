@@ -11,7 +11,16 @@
 //     batch 5; only this list was missing.
 const TICKER_ROUTES: RegExp[] = [/^\/$/, /^\/fighters\/\d+\/?$/];
 
-/** True when the page at `pathname` fuses the header with its results ticker. */
-export function cabeceraFundida(pathname: string): boolean {
+/**
+ * True when the page at `pathname` fuses the header with its results ticker.
+ *
+ * `sinRed`: the page is /offline (the root layout reads it from x-pathname). With
+ * no network the service worker answers ANY page, «/» included (the PWA's
+ * start_url), with /offline's HTML, drawn by the server with the strip; on the
+ * client usePathname() still gives the URL. Fusing there made the client tree
+ * differ from the server HTML (React #418). /offline never fuses.
+ */
+export function cabeceraFundida(pathname: string, { sinRed = false }: { sinRed?: boolean } = {}): boolean {
+  if (sinRed) return false;
   return TICKER_ROUTES.some((route) => route.test(pathname));
 }

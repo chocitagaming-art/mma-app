@@ -239,7 +239,8 @@ export function SiteHeader({
     setOpen(false);
   }
 
-  const fused = cabeceraFundida(pathname);
+  // sinRed: with no network «/» may be serving /offline's HTML (lib/cabecera-fundida.ts).
+  const fused = cabeceraFundida(pathname, { sinRed });
   const live = payload?.phase === "live";
   const onAir = pilotOnAir(payload?.phase);
   const soon = payload?.phase === "pre";
