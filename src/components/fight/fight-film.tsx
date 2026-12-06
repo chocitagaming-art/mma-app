@@ -6,16 +6,19 @@ import { FILM_SUB_PATH, FILM_TD_PATH } from "@/lib/film-geometry";
 import {
   FICHA_FILM_TEXT,
   fichaFilmClock,
+  fichaFilmActaMismatch,
   fichaFilmClockLead,
   fichaFilmCorrected,
   fichaFilmDomain,
   fichaFilmLabel,
   fichaFilmMarks,
   fichaFilmNote,
+  fichaFilmRoundStrikes,
   fichaFilmRounds,
   fichaFilmTotals,
+  type FichaActaRound,
 } from "@/lib/film-ficha";
-import { filmClockLeft, filmMarks, filmRoundStrikes } from "@/lib/film-marks";
+import { filmClockLeft, filmMarks } from "@/lib/film-marks";
 import { filmHeadline } from "@/lib/fight-film-headline";
 import { displayLastName } from "@/lib/fight-headline";
 import { buildFightTimeline, type FightTimelineSample } from "@/lib/fight-timeline";
@@ -58,6 +61,12 @@ export type FightFilmProps = {
    * «el agarre oficial, al lado» when it is there.
    */
   beside?: boolean;
+  /**
+   * [b-acta] The official record per round (fight_stats_rounds, UFCStats): the
+   * rows the page already reads for «Asalto a asalto» (getFightRoundStats).
+   * Whole → the bars are the record's; missing or partial → ESPN's live count.
+   */
+  acta?: readonly FichaActaRound[];
 };
 
 type Corner = "r" | "b";
@@ -106,7 +115,16 @@ function LineKey({ corner }: { corner: Corner }) {
   );
 }
 
-export function FightFilm({ samples, red, blue, weightClass, endRound, endTime, beside = false }: FightFilmProps) {
+export function FightFilm({
+  samples,
+  red,
+  blue,
+  weightClass,
+  endRound,
+  endTime,
+  beside = false,
+  acta = [],
+}: FightFilmProps) {
   // Same condition as the page's hasFilm (fights/[id]/page.tsx): no timeline,
   // no film.
   const timeline = buildFightTimeline(samples, red.id, blue.id);
@@ -125,15 +143,21 @@ export function FightFilm({ samples, red, blue, weightClass, endRound, endTime, 
   const last = samples[samples.length - 1];
   const ongoing = last?.state === "in" ? last : false;
   const clock = fichaFilmClock(timeline.totalSeconds, endRound, endTime, ongoing);
-  // [pelicula] 6-dic: the bars per round under the chart (film-rounds.tsx, shared with /en-vivo)
-  const roundStrikes = filmRoundStrikes(samples, red.id, blue.id);
+  // [pelicula] 6-dic: the bars per round under the chart (film-rounds.tsx, shared with /en-vivo).
+  // [b-acta] 7-dic: from the official record when the page has it whole; ESPN's live count otherwise.
+  const { rounds: roundStrikes, source: roundSource } = fichaFilmRoundStrikes(samples, acta, red.id, blue.id, endRound);
   // the marks' titles speak the scoreboard's clock: the time left while it is on
   const marks = clock.left ? marksRaw.map((m) => ({ ...m, clock: filmClockLeft(m.seconds).label })) : marksRaw;
   const label = fichaFilmLabel(names, totals, clock, {
     red: timeline.red.final != null,
     blue: timeline.blue.final != null,
   });
-  const note = fichaFilmNote(fichaFilmCorrected(timeline), beside);
+  // [b-acta] the big figure and the chart's line end are ESPN's last word: if the record's bars add up to
+  // something else (46 of 506 corners on 7-dic-2026, all but one of jul-ago), the note says why
+  const actaMismatch =
+    roundSource === "acta" &&
+    fichaFilmActaMismatch(roundStrikes, { red: timeline.red.final, blue: timeline.blue.final });
+  const note = fichaFilmNote(fichaFilmCorrected(timeline), beside, actaMismatch);
   // One film per page: the ids of the fighters make its SVG ids unique.
   const uid = `pfilm-${red.id ?? "r"}-${blue.id ?? "b"}`;
 
@@ -176,7 +200,7 @@ export function FightFilm({ samples, red, blue, weightClass, endRound, endTime, 
         uid={uid}
       />
 
-      <FilmRounds rounds={roundStrikes} names={names} prefix="pfilm" />
+      <FilmRounds rounds={roundStrikes} names={names} prefix="pfilm" source={roundSource} />
 
       <ul className="pfilm__leg">
         <li className="pfilm__who">

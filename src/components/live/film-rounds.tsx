@@ -38,10 +38,18 @@ export function FilmRounds({
   rounds,
   names,
   prefix,
+  source = "espn",
 }: {
   rounds: readonly FilmRound[];
   names: Names;
   prefix: "film" | "pfilm";
+  /**
+   * [b-acta] 7-dic-2026: where the figures come from. "acta" (only the fight
+   * page, with the official record per round: film-ficha.ts
+   * fichaFilmRoundStrikes) adds «· acta oficial» to the heading, because the
+   * chart above is ESPN's live count. /en-vivo never passes it.
+   */
+  source?: "acta" | "espn";
 }) {
   if (rounds.length === 0) return null;
   const totals = filmRoundsHaveTotals(rounds);
@@ -67,7 +75,16 @@ export function FilmRounds({
 
   return (
     <div className={c("rb")}>
-      <p className={c("rbh")}>{totals ? "Golpes por asalto · sig. / totales" : "Golpes significativos por asalto"}</p>
+      <p className={c("rbh")}>
+        {totals ? "Golpes por asalto · sig. / totales" : "Golpes significativos por asalto"}
+        {/* on a phone it wraps whole («· acta oficial» on its own line), never «acta / oficial» */}
+        {source === "acta" ? (
+          <>
+            {" "}
+            <span className="whitespace-nowrap">· acta oficial</span>
+          </>
+        ) : null}
+      </p>
       <ol className={c("rbg")}>
         {rounds.map((r) => (
           <li key={r.round} className={c("rbc")}>

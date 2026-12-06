@@ -14,10 +14,13 @@ import {
   fichaFilmLabel,
   fichaFilmMarks,
   fichaFilmNote,
+  fichaFilmActaMismatch,
+  fichaFilmRoundStrikes,
   fichaFilmRounds,
   fichaFilmTotals,
 } from "@/lib/film-ficha";
-import { filmClock, filmClockLeft, filmMarks, filmTotals, type FilmCornerTotals, type FilmMark } from "@/lib/film-marks";
+import { FILM_21254 } from "@/lib/__fixtures__/film-21254";
+import { filmClock, filmClockLeft, filmMarks, filmRoundStrikes, filmTotals, type FilmCornerTotals, type FilmMark } from "@/lib/film-marks";
 
 // d-14 (d14-3): what «La película» of /fights/[id] corrects for a FINISHED
 // fight, without touching filmMarks/filmTotals (which /en-vivo uses as is).
@@ -439,5 +442,91 @@ describe("textos de la ficha", () => {
     const note = fichaFilmNote("durante", true);
     expect(note).toMatch(/corrigió la cuenta durante el combate/);
     expect(note).not.toMatch(/último tramo|Al cerrar/);
+  });
+});
+
+// [b-acta] 7-dic-2026: the bars per round of the fight page come from the
+// official record (fight_stats_rounds, UFCStats) when there is one; ESPN's live
+// count only without it. 21254 (Andrusca 9135 red, Osmanli 9130 blue), the
+// rows of fight_stats_rounds read with a SELECT on 7-dic-2026: the bars said
+// R1 14/24 · 17/72 (ESPN) over an «Asalto a asalto» that said 14 de 23 · 14 de 35.
+describe("fichaFilmRoundStrikes (b-acta): con acta, las barras son del acta", () => {
+  const A = 9135;
+  const O = 9130;
+  const ACTA_21254 = [
+    { fighterId: O, round: 1, sigStrikesLanded: 14 },
+    { fighterId: A, round: 1, sigStrikesLanded: 14 },
+    { fighterId: O, round: 2, sigStrikesLanded: 17 },
+    { fighterId: A, round: 2, sigStrikesLanded: 13 },
+    { fighterId: O, round: 3, sigStrikesLanded: 10 },
+    { fighterId: A, round: 3, sigStrikesLanded: 7 },
+  ];
+  const night = FILM_21254;
+
+  it("21254 con acta: R1 14 · 14, R2 13 · 17, R3 7 · 10, sin totales (el acta no los tiene)", () => {
+    const out = fichaFilmRoundStrikes(night, ACTA_21254, A, O, 3);
+    expect(out.source).toBe("acta");
+    expect(out.rounds).toEqual([
+      { round: 1, red: { ssl: 14, tsl: null }, blue: { ssl: 14, tsl: null } },
+      { round: 2, red: { ssl: 13, tsl: null }, blue: { ssl: 17, tsl: null } },
+      { round: 3, red: { ssl: 7, tsl: null }, blue: { ssl: 10, tsl: null } },
+    ]);
+  });
+
+  it("sin acta (filas vacías): las barras de ESPN, idénticas a filmRoundStrikes", () => {
+    const out = fichaFilmRoundStrikes(night, [], A, O, 3);
+    expect(out.source).toBe("espn");
+    expect(out.rounds).toEqual(filmRoundStrikes(night, A, O));
+  });
+
+  it("acta incompleta (falta una esquina en un asalto): ESPN, nunca una barra a medias", () => {
+    const out = fichaFilmRoundStrikes(night, ACTA_21254.slice(0, 5), A, O, 3);
+    expect(out.source).toBe("espn");
+  });
+
+  it("acta con un asalto saltado (R1 y R3, sin R2): ESPN", () => {
+    const sinR2 = ACTA_21254.filter((r) => r.round !== 2);
+    expect(fichaFilmRoundStrikes(night, sinR2, A, O, 3).source).toBe("espn");
+  });
+
+  it("acta que no llega al asalto final del combate (R1-R2 de un final en R3): ESPN", () => {
+    const corta = ACTA_21254.filter((r) => r.round <= 2);
+    expect(fichaFilmRoundStrikes(night, corta, A, O, 3).source).toBe("espn");
+    // sin final oficial, el acta completa que haya vale
+    expect(fichaFilmRoundStrikes(night, corta, A, O, null).source).toBe("acta");
+  });
+
+  it("filas de otro luchador (esquina sin id o ids que no son los del combate): ESPN", () => {
+    expect(fichaFilmRoundStrikes(night, ACTA_21254, null, O, 3).source).toBe("espn");
+    expect(fichaFilmRoundStrikes(night, ACTA_21254, 1, 2, 3).source).toBe("espn");
+  });
+
+  it("sin muestras y sin acta: ninguna barra", () => {
+    expect(fichaFilmRoundStrikes([], [], A, O, 3)).toEqual({ rounds: [], source: "espn" });
+  });
+});
+
+describe("fichaFilmActaMismatch (b-acta): ¿las barras del acta suman otra cosa que la cifra grande?", () => {
+  const rounds = [
+    { round: 1, red: { ssl: 14, tsl: null }, blue: { ssl: 14, tsl: null } },
+    { round: 2, red: { ssl: 13, tsl: null }, blue: { ssl: 17, tsl: null } },
+  ];
+  it("suman lo mismo que ESPN (27 | 31): no", () => {
+    expect(fichaFilmActaMismatch(rounds, { red: 27, blue: 31 })).toBe(false);
+  });
+  it("una esquina distinta (19881: 54 en el acta, 34 en ESPN): sí", () => {
+    expect(fichaFilmActaMismatch(rounds, { red: 27, blue: 30 })).toBe(true);
+  });
+  it("una esquina sin cifra de ESPN (null) no cuenta como diferencia: ya sale «—»", () => {
+    expect(fichaFilmActaMismatch(rounds, { red: null, blue: 31 })).toBe(false);
+  });
+});
+
+describe("fichaFilmNote (b-acta): la frase de las barras del acta", () => {
+  it("solo cuando las barras del acta no suman lo de ESPN, y corta", () => {
+    const con = fichaFilmNote(null, true, true);
+    expect(con).toContain("Las barras por asalto son del acta oficial; por eso no suman lo mismo que ESPN.");
+    expect(fichaFilmNote(null, true)).not.toMatch(/barras/);
+    expect(fichaFilmNote(null, true, false)).not.toMatch(/barras/);
   });
 });

@@ -226,6 +226,8 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
                   endRound={fight.endRound}
                   endTime={fight.endTime}
                   beside={hasGrip}
+                  // [b-acta] the bars per round use the official record when it is whole
+                  acta={roundStats}
                 />
               ) : null}
               {/* Sale del acta de ufcstats, no del directo, así que se pinta en

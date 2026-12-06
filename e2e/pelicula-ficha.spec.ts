@@ -504,3 +504,31 @@ test(`e2e sin película: ${SIN_PELICULA} no pinta figure.pfilm y sí el agarre`,
   await expect(page.locator("figure.pfilm")).toHaveCount(0);
   await expect(page.locator("#pelicula svg.pfilm__svg")).toHaveCount(0);
 });
+
+// [b-acta] 7-dic-2026: with the official record per round the bars are the
+// record's, the very figures of «Asalto a asalto» under the film (owner's
+// pick). 21254 Andrusca vs Osmanli (1105): ESPN said R1 14/24 · 17/72; the
+// record says 14 · 14, 13 · 17, 7 · 10, and its bars add up to the big figure
+// (34 | 41). At 390 «· acta oficial» wraps whole, never «acta / oficial».
+const CON_ACTA = 21254;
+
+for (const width of [1440, 390]) {
+  test(`e2e b-acta ${width}: ${CON_ACTA}, las barras por asalto son las del acta`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await abrirFicha(page, CON_ACTA);
+    const rb = page.locator("#pelicula .pfilm__rb");
+    await expect(rb, `${CON_ACTA} ya no tiene barras por asalto (¿cambió la BD?)`).toBeVisible();
+    await expect(rb.locator(".pfilm__rbh")).toContainText("acta oficial");
+    const cifras = await rb.locator(".pfilm__rbr b").allInnerTexts();
+    expect(cifras, "R1 rojo, R1 azul, R2 rojo…").toEqual(["14", "14", "13", "17", "7", "10"]);
+    await expect(rb.locator("small")).toHaveCount(0);
+    // the same figures as «Asalto a asalto», and the sum is the big figure
+    await expect(page.locator("#pelicula .pfilm__num")).toHaveText(["34", "41"]);
+    const sufijo = rb.locator(".pfilm__rbh span");
+    const caja = await sufijo.boundingBox();
+    expect(caja, "«· acta oficial» se ve").not.toBeNull();
+    // one line of text: its height is the line's, never two
+    const alto = await sufijo.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight) || el.getBoundingClientRect().height);
+    expect(caja!.height).toBeLessThanOrEqual(alto * 1.5);
+  });
+}
