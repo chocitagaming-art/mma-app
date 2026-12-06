@@ -117,6 +117,11 @@ function offScreen(html: string): { plate: string; title: string } | null {
   return m ? { plate: m[1], title: m[2] } : null;
 }
 
+/** The switched-off screen's second line (under its title). */
+function offWords(html: string): string | null {
+  return /<div class="screen__off"><b>[^<]*<\/b><span>([^<]*)<\/span>/.exec(html)?.[1] ?? null;
+}
+
 /** The owner's switch («off» in events.live_video_id): no broadcast at all. */
 const switchedOff = (s: LiveSnapshot): LiveSnapshot => (s.event ? { ...s, event: { ...s.event, liveVideoId: "off" } } : s);
 
@@ -228,7 +233,7 @@ describe("/en-vivo · estados-directo (the seven states, canned 1100)", () => {
     const html = await render("sellando");
     expect(texto(html)).toContain("Sellando resultado");
     expect(srMessages(html)).toEqual([
-      "Combate terminado. Sellando el resultado; el ganador llega en uno o dos minutos.",
+      "Combate terminado. Sellando el resultado; el ganador puede tardar varios minutos.",
     ]);
     expect(pace(html)).toBe(20);
     expect(liveRegions(html)).toHaveLength(2);
@@ -282,8 +287,11 @@ describe("/en-vivo · estados-directo (the seven states, canned 1100)", () => {
     expect(html).toMatch(/<div class="screen mon"[^>]*data-off="previa"/);
     expect(offScreen(html)).toEqual({
       plate: "Hoy a las 16:00",
-      title: "La señal se abre hoy a las 16:00",
+      title: "La velada empieza hoy a las 16:00",
     });
+    // 5-dic: «La UFC emite gratis las preliminares en su canal de YouTube» did not happen in the 1105
+    // (prelims only on Fight Pass). With no video, the screen promises no free signal.
+    expect(offWords(html)).toBe("Si la UFC abre una emisión gratis en YouTube, saldrá aquí.");
   });
 
   it("previa with no video, the day before (Friday 14:00 for a Saturday 16:00): «mañana», never a bare hour gone by", async () => {
@@ -294,8 +302,11 @@ describe("/en-vivo · estados-directo (the seven states, canned 1100)", () => {
     expect(html).toMatch(/<div class="screen mon"[^>]*data-off="previa"/);
     expect(offScreen(html)).toEqual({
       plate: "Mañana a las 16:00",
-      title: "La señal se abre mañana a las 16:00",
+      title: "La velada empieza mañana a las 16:00",
     });
+    // 5-dic: «La UFC emite gratis las preliminares en su canal de YouTube» did not happen in the 1105
+    // (prelims only on Fight Pass). With no video, the screen promises no free signal.
+    expect(offWords(html)).toBe("Si la UFC abre una emisión gratis en YouTube, saldrá aquí.");
     // The screen and the page's live region say the same day.
     expect(srMessages(html)).toEqual(["La velada empieza mañana a las 16:00."]);
   });
@@ -318,6 +329,9 @@ describe("/en-vivo · estados-directo (the seven states, canned 1100)", () => {
     expect(html).toMatch(/<div class="screen mon"[^>]*data-off="estelar"/);
     const t = texto(html);
     expect(t).toContain("El estelar no se emite gratis");
+    // 5-dic: no «solo da en abierto las preliminares»: the 1105 gave not even those.
+    expect(offWords(html)).toBe("Aquí solo sale lo que la UFC emite gratis en su canal de YouTube.");
+    expect(t).not.toMatch(/emite gratis las preliminares|solo da en abierto las preliminares/);
     // D4: no pay platform named.
     expect(t).not.toMatch(/ESPN\+|Fight Pass|DAZN/);
   });

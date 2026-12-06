@@ -159,17 +159,31 @@ describe("el esqueleto de /en-vivo", () => {
     }
   });
 
-  it("🔴 cada esquina, con la marca, la caja de la cara (40/36 px, la regla de la fila) y el nombre", () => {
+  it("🔴 cada esquina, con la columna de la marca, la caja de la cara (40/36 px, la regla de la fila) y el nombre", () => {
+    // The mark lives in its fixed slot (LIVE_ROW_LAYOUT.mark, 5-dic): a loose mark in the skeleton
+    // would put its face and name ~16 px off the real row's, so the slot is named apart here.
+    const pieza = (h: El) =>
+      tiene(h, LIVE_ROW_LAYOUT.mark)
+        ? "columna"
+        : tiene(h, LIVE_ROW_LAYOUT.face)
+          ? "cara"
+          : tiene(h, LIVE_ROW_LAYOUT.name)
+            ? "nombre"
+            : "marca suelta";
     const real = filaReal();
     const esquinaReal = hijos(real)[1];
-    const ordenReal = hijos(esquinaReal).map((h) => (tiene(h, LIVE_ROW_LAYOUT.face) ? "cara" : tiene(h, LIVE_ROW_LAYOUT.name) ? "nombre" : "marca"));
-    expect(ordenReal).toEqual(["marca", "cara", "nombre"]);
+    const ordenReal = hijos(esquinaReal).map(pieza);
+    expect(ordenReal).toEqual(["columna", "cara", "nombre"]);
+    // The real row's slot holds one mark (the corner dot of a pending fight).
+    expect(hijos(hijos(esquinaReal)[0])).toHaveLength(1);
     let caras = 0;
     for (const fila of filas) {
       const [, roja, , azul] = hijos(fila.el);
       for (const esquina of [roja, azul]) {
-        const orden = hijos(esquina).map((h) => (tiene(h, LIVE_ROW_LAYOUT.face) ? "cara" : tiene(h, LIVE_ROW_LAYOUT.name) ? "nombre" : "marca"));
+        const orden = hijos(esquina).map(pieza);
         expect(orden).toEqual(ordenReal);
+        // The skeleton's slot holds one grey .res box (the V/D box's size), nothing else.
+        expect(hijos(hijos(esquina)[0]).map((h) => clases(h))).toEqual([expect.arrayContaining(["sk", "res"])]);
         const cara = hijos(esquina)[1];
         // The face box holds one grey block that fills it.
         expect(hijos(cara).map((h) => clases(h))).toEqual([expect.arrayContaining(["sk"])]);

@@ -40,7 +40,9 @@ const L = LIVE_ROW_LAYOUT;
 function Corner({ side }: { side: "r" | "b" }) {
   return (
     <span className={L.corner[side]}>
-      <span className="sk sk--o res" />
+      <span className={L.mark}>
+        <span className="sk sk--o res" />
+      </span>
       <span className={L.face}>
         <span className="sk dks__face" />
       </span>

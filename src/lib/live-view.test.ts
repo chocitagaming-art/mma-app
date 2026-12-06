@@ -308,7 +308,7 @@ describe("buildLiveView · the seven states", () => {
     );
     expect(view.state).toBe("sellando");
     expect(view.srMessage).toBe(
-      "Combate terminado. Sellando el resultado; el ganador llega en uno o dos minutos.",
+      "Combate terminado. Sellando el resultado; el ganador puede tardar varios minutos.",
     );
     expect(view.refreshSeconds).toBe(20);
     expect(view.focus?.bout.fightId).toBe(102);

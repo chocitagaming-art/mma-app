@@ -41,6 +41,16 @@
   .dir .fr__st .plate {
     font-size: 0.75rem;
   }
+  /* the mark's slot (5-dic, the owner's capture): the dot (.62em of .95rem, ~9 px) and the V/D box
+     (.res: 1.9em of .82rem, ~25 px, retransmision.css) shared no width, so a «Por empezar» row's face
+     and name sat ~15 px off a «Finalizada» one's. One slot, as wide as .res, centres either mark. */
+  .dir .fr__mk {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: calc(1.9 * 0.82rem);
+  }
   .dir .fr__f .mk {
     display: inline-block;
     flex: none;

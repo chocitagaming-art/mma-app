@@ -374,3 +374,61 @@ describe("directo-fila.css: the geometry of the row (D6, final/v2)", () => {
     expect(css).not.toMatch(/transition[^;]*filter/);
   });
 });
+
+// 5-dic, the owner's capture of «Resultados» (~17:30, ~1475 px): «Por empezar» rows carry the corner dot
+// (.mk, 0.62em of .95rem ≈ 9 px) and «Finalizada» rows the V/D box (.res, 1.9em of .82rem ≈ 25 px), so the
+// face and the name slid ~15 px between rows. Every corner now puts its mark in ONE fixed slot (.fr__mk),
+// as wide as the V/D box, whatever the mark is. e2e/directo-estados.spec.ts measures the names' TEXT.
+describe("LiveBoutRow: the mark's slot is the same in every row (5-dic)", () => {
+  const slotOpen = '<span class="fr__mk">';
+  const cases: Array<[string, string]> = [
+    ["Por empezar", html(row(bout()))],
+    ["A continuación", html(row(bout(), { state: "next" }))],
+    ["En curso", html(row(bout(), { state: "live", confirmed: true, clock: "3:12" }))],
+    ["Sellando", html(row(bout(), { state: "sealing" }))],
+    ["Finalizada (V/D)", html(row(decided, { state: "finished" }))],
+    ["Finalizada (empate)", html(row(bout({ method: "Decision - Majority", winnerId: null }), { state: "finished", outcome: "draw" }))],
+    ["Finalizada (sin ganador aún)", html(row(bout(), { state: "finished", endedAt: new Date() }))],
+  ];
+
+  for (const [name, m] of cases) {
+    it(`${name}: each corner opens with the slot, and the slot holds the mark and nothing else`, () => {
+      for (const side of ["r", "b"] as const) {
+        const c = corner(m, side);
+        const afterOpen = c.slice(c.indexOf(">") + 1);
+        expect(afterOpen.startsWith(slotOpen), `${side}: ${afterOpen.slice(0, 80)}`).toBe(true);
+        const inner = /^<span class="fr__mk">(<span class="(?:mk mk--[rb]|res res--[vdn])"[^>]*>[^<]*<\/span>)<\/span>/.exec(afterOpen);
+        expect(inner, `${side}: the slot does not hold exactly one mark`).not.toBeNull();
+      }
+    });
+  }
+
+  it("LIVE_ROW_LAYOUT names the slot", () => {
+    expect((LIVE_ROW_LAYOUT as Record<string, unknown>).mark).toBe("fr__mk");
+  });
+
+  const fila = readFileSync(fileURLToPath(new URL("../../app/en-vivo/directo-fila.css", import.meta.url)), "utf8").replace(
+    /\/\*[\s\S]*?\*\//g,
+    "",
+  );
+  const system = readFileSync(fileURLToPath(new URL("../../app/retransmision.css", import.meta.url)), "utf8").replace(
+    /\/\*[\s\S]*?\*\//g,
+    "",
+  );
+
+  it("the slot is as wide as the V/D box of retransmision.css, and never shrinks or grows", () => {
+    const res = /(?:^|\n)\.res\{([^}]*)\}/.exec(system);
+    expect(res, "no .res rule in retransmision.css").not.toBeNull();
+    const em = Number(/width:([\d.]+)em/.exec(res![1])?.[1]);
+    const rem = Number(/font:\d+ ([\d.]+)rem/.exec(res![1])?.[1]);
+    expect(em * rem).toBeCloseTo(1.558, 3);
+    const slot = /\.dir \.fr__mk\s*\{([^}]*)\}/.exec(fila);
+    expect(slot, "no .dir .fr__mk rule in directo-fila.css").not.toBeNull();
+    expect(slot![1]).toMatch(/flex:\s*none/);
+    expect(slot![1]).toMatch(/justify-content:\s*center/);
+    const width = /width:\s*calc\(([\d.]+) \* ([\d.]+)rem\)/.exec(slot![1]);
+    expect(width, "the slot's width is not calc(<em> * <rem>rem)").not.toBeNull();
+    expect(Number(width![1])).toBe(em);
+    expect(Number(width![2])).toBe(rem);
+  });
+});

@@ -13,6 +13,8 @@ export const LIVE_ROW_LAYOUT = {
   row: "fr",
   state: "fr__div fr__st",
   corner: { r: "fr__f fr__f--r", b: "fr__f fr__f--b" },
+  /** The corner mark's fixed slot (● / ◆ or V/D): one width in every row, so faces and names line up. */
+  mark: "fr__mk",
   face: "fr__av",
   name: "fr__n",
   vs: "fr__vs",

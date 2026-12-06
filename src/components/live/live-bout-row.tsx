@@ -15,7 +15,8 @@ import type { EventBoutFighter } from "@/lib/types";
 // - the state column (150 px): Finalizada / En curso / Sellando / A
 //   continuación / Por empezar, with its second line;
 // - the corner marks ● / ◆ while the fight is not over, V / D once it is
-//   (shape + letter + a word for screen readers, never colour alone);
+//   (shape + letter + a word for screen readers, never colour alone), both in
+//   the same fixed slot (.fr__mk), so every row's face and name line up;
 // - a face in EVERY row (40 px, 36 at ≤ 480: D6; no photo → silhouette), the
 //   loser's in grey (a static filter, directo-fila.css) and the winner's with
 //   the ink rule;
@@ -131,7 +132,9 @@ function Corner({
   }
   return (
     <span className={cls}>
-      {mark}
+      {/* The dot and the V/D box differ in width (~9 against ~25 px): one fixed slot for both, or the
+          face and the name of a «Por empezar» row slide ~15 px from a «Finalizada» one (5-dic). */}
+      <span className={LIVE_ROW_LAYOUT.mark}>{mark}</span>
       {/* Decoration, as the mock-up's face(): the name follows, so the link
           must not read «Foto de X» before each name. */}
       <span className={LIVE_ROW_LAYOUT.face} aria-hidden="true">

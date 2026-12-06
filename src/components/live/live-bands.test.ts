@@ -322,7 +322,11 @@ describe("LiveStatsBand: «Combate a combate»", () => {
     expect(html).not.toContain("Hace unos minutos");
     expect(last).toMatch(/<span class="res res--v"[^>]*aria-label="Gana"[^>]*>V<\/span>/);
     expect(text(block(last, "last__n"))).toBe("V Santiago Luna a Aleksandre Topuria");
-    expect(text(last)).toContain("Provisional");
+    // 5-dic (the owner, «Hace 20 min» and still «PROVISIONAL»): nothing on the night ever lifts that
+    // label (it means «until UFCStats, tomorrow»), so it read as a result still pending. Every result
+    // here is ESPN's Final: the card says «Finalizada», as the rows of «Resultados».
+    expect(last).toContain('<span class="plate">Finalizada</span>');
+    expect(text(last)).not.toContain("Provisional");
     expect(text(block(last, "last__m"))).toBe("Decisión unánime · R3 · 5:00 Sorpresa Topuria 70 %");
     expect(last).toContain('class="hit hit--ko"');
 
@@ -389,6 +393,9 @@ describe("LiveStatsBand: «Combate a combate»", () => {
     const last = block(html, "last");
     expect(text(html)).toContain("Resultado del estelar");
     expect(text(html)).toContain("Provisional hasta UFCStats");
+    // The block's note says it; the card no longer repeats it as if the result were pending (5-dic).
+    expect(last).toContain('<span class="plate">Finalizada</span>');
+    expect(text(last)).not.toContain("Provisional");
     expect(text(block(last, "last__n"))).toBe("V Jamahal Stirling a Jiri Prochazka");
     expect(text(block(last, "last__m"))).toBe("KO/TKO · R2 · 4:58 Favorito Stirling 60 %");
     expect(text(html)).toContain("Después de la velada");
@@ -410,6 +417,9 @@ describe("LiveStatsBand: «Combate a combate»", () => {
     expect(text(picks)).toMatch(/^Jared Cannonier vs\. Ikram Aliskerov Combate 8 de 12 · Peso Ligero Aliskerov 83 % Omar Rey vs\. Pau Rius Combate 11 de 12 · Peso Ligero Rey 76 %/);
     expect(text(html)).toContain("Cómo se sigue esta noche");
     expect(text(html)).toContain("Cada resultado es provisional hasta que UFCStats lo confirma al día siguiente.");
+    // 5-dic: the TV (Fight Pass) went 5-6 min BEHIND ESPN, not «uno o dos minutos» ahead of us.
+    expect(text(html)).not.toMatch(/uno o dos minutos|1-2 min/);
+    expect(text(html)).toContain("la tele puede ir varios minutos por detrás");
   });
 
   it("an even line names nobody and never prints 50/50 (the picks)", () => {
