@@ -345,28 +345,60 @@ export type LiveSignals = {
   // for computeBoutStates (liveFinishedIds) and what may close the main event
   // (isMainEventFinished). A main event still sealing keeps the page live.
   closedIds: Set<number>;
+  // D9b (the owner, 6-dic): for fights ESPN ended, the first END_OF_ROUND
+  // sample of the LAST SCHEDULED round, when it came before the end (a
+  // decision: the cards can take 12 min). Only with the fight's scheduled
+  // rounds; a round over them («si hubo R4, era a 5») makes it 5.
+  lastRoundEndAt: Map<number, Date>;
+  // D9b: for fights ESPN ended, the first 'post' sample (when ESPN gave the winner).
+  postAt: Map<number, Date>;
 };
+
+const END_OF_ROUND_STATUS = "STATUS_END_OF_ROUND";
+
+/** The first END_OF_ROUND of the last scheduled round (5 once a round over the stored count was seen), before `end`. */
+function lastScheduledRoundEnd(
+  series: readonly FightTimelineSample[],
+  scheduled: number | undefined,
+  end: Date,
+): Date | null {
+  if (scheduled == null || !Number.isFinite(scheduled) || scheduled < 1) return null;
+  const seen = series.reduce((max, sample) => Math.max(max, sample.period), 0);
+  const last = seen > scheduled ? Math.max(5, seen) : scheduled;
+  const sample = series.find((s) => s.statusName === END_OF_ROUND_STATUS && s.period >= last);
+  const at = parseEventTimestamp(sample?.sampledAt ?? null);
+  return at && at.getTime() < end.getTime() ? at : null;
+}
 
 // The live rows and sample series of /en-vivo turned into the signals
 // computeBoutStates and isMainEventFinished read. Cancelled rows are neither.
+// `scheduledRounds` (fight id → rounds) feeds lastRoundEndAt; without it there is none.
 export function liveSignals(
   liveStats: Iterable<LiveFightStats>,
   samples: ReadonlyMap<number, readonly FightTimelineSample[]>,
   now: Date,
+  scheduledRounds?: ReadonlyMap<number, number>,
 ): LiveSignals {
   const endedAt = new Map<number, Date>();
   const inProgressIds = new Set<number>();
   const closedIds = new Set<number>();
+  const lastRoundEndAt = new Map<number, Date>();
+  const postAt = new Map<number, Date>();
 
   for (const stats of liveStats) {
     if (isCancelledLiveStatus(stats.statusName)) {
       continue;
     }
     if (endsFight(stats.state, stats.statusName)) {
-      const firstEnd = (samples.get(stats.fightId) ?? []).find((sample) =>
-        endsFight(sample.state, sample.statusName),
-      );
+      const series = samples.get(stats.fightId) ?? [];
+      const endIndex = series.findIndex((sample) => endsFight(sample.state, sample.statusName));
+      const firstEnd = endIndex < 0 ? undefined : series[endIndex];
       const sampledEnd = parseEventTimestamp(firstEnd?.sampledAt ?? null);
+      // the first 'post' is the first end sample or one after it (END_OF_FIGHT comes 'in')
+      let postIndex = endIndex;
+      while (postIndex >= 0 && postIndex < series.length && series[postIndex].state !== "post") postIndex += 1;
+      const firstPost = parseEventTimestamp(series[postIndex]?.sampledAt ?? null);
+      if (firstPost) postAt.set(stats.fightId, firstPost);
       // No end sample means no stable end time: updated_at is NOT one, because
       // mma-ingesta rewrites it every pass (~2 min) while is_final is false,
       // so the fight would seal all night. A 'post' row is then closed at once
@@ -378,6 +410,8 @@ export function liveSignals(
       }
       const at = sampledEnd ?? now;
       endedAt.set(stats.fightId, at);
+      const roundEnd = lastScheduledRoundEnd(series, scheduledRounds?.get(stats.fightId), at);
+      if (roundEnd) lastRoundEndAt.set(stats.fightId, roundEnd);
       if (now.getTime() - at.getTime() >= SEALING_MAX_MS) {
         closedIds.add(stats.fightId);
       }
@@ -386,5 +420,5 @@ export function liveSignals(
     }
   }
 
-  return { endedAt, inProgressIds, closedIds };
+  return { endedAt, inProgressIds, closedIds, lastRoundEndAt, postAt };
 }

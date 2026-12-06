@@ -308,7 +308,7 @@ describe("buildLiveView · the seven states", () => {
     );
     expect(view.state).toBe("sellando");
     expect(view.srMessage).toBe(
-      "Combate terminado. Sellando el resultado; el ganador puede tardar varios minutos.",
+      "Combate terminado. Esperando al ganador: ESPN puede tardar varios minutos en darlo.",
     );
     expect(view.refreshSeconds).toBe(20);
     expect(view.focus?.bout.fightId).toBe(102);
@@ -476,29 +476,97 @@ describe("buildLiveView · priorities (amendment 2, D8, D9)", () => {
     expect(view.focus?.bout.fightId).toBe(102);
   });
 
-  it("D9: the winner 12 min after ESPN's end → «resultado»; at 16 min → «entre»", () => {
+  // D9b (the owner, 6-dic): ~5 min of result, from ESPN's end or, if earlier,
+  // from the end of the last scheduled round; never less than 3 min after
+  // the winner (the first 'post'); and the next fight confirmed ends it.
+  const at102 = (bouts: EventBout[], samples: FightTimelineSample[], nowMs: number) =>
+    buildLiveView(
+      snap({ now: nowMs, bouts, live: [liveRow(byId(bouts, 102), "post")], samples: [[102, samples]] }),
+    );
+  const smp = (state: "in" | "post", statusName: string, period: number, atMs: number): FightTimelineSample => ({
+    state,
+    statusName,
+    period,
+    displayClock: "-",
+    byFighter: {},
+    sampledAt: pg(atMs),
+  });
+  const SEC = 1_000;
+
+  it("D9b · KO: «resultado» at 4:59 from ESPN's end, «entre» at 5:00", () => {
     const end = MAIN - 40 * MIN;
-    const bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
-    const at = (minutes: number) =>
-      buildLiveView(
-        snap({
-          now: end + minutes * MIN,
-          bouts,
-          live: [liveRow(byId(bouts, 102), "post")],
-          samples: [postSample(102, end)],
-        }),
-      ).state;
-    expect(at(12)).toBe("resultado");
-    expect(at(16)).toBe("entre");
-    expect(RESULT_MAX_MS).toBe(15 * MIN);
+    const bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "KO/TKO", endRound: 2, endTime: "0:44" });
+    const ko = [smp("in", "STATUS_IN_PROGRESS", 2, end - 30 * SEC), smp("post", "STATUS_FINAL", 2, end)];
+    expect(at102(bouts, ko, end + 4 * MIN + 59 * SEC).state).toBe("resultado");
+    expect(at102(bouts, ko, end + 5 * MIN).state).toBe("entre");
+    expect(RESULT_MAX_MS).toBe(5 * MIN);
   });
 
-  it("D9: the next fight CONFIRMED by ESPN ends «resultado» before the 15 min", () => {
+  it("D9b · slow decision (Andrusca–Osmanli, 12,5 min to the Final): 3 min after the winner, not 0", () => {
+    // «End R3» at E; ESPN's Final 12:30 later; the first 'post' 3 s after it.
+    const e = MAIN - 60 * MIN;
+    const final = e + 12 * MIN + 30 * SEC;
+    const post = final + 3 * SEC;
+    const bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
+    const series = [
+      smp("in", "STATUS_IN_PROGRESS", 3, e - 30 * SEC),
+      smp("in", "STATUS_END_OF_ROUND", 3, e),
+      smp("in", "STATUS_END_OF_FIGHT", 3, final),
+      smp("post", "STATUS_FINAL", 3, post),
+    ];
+    // 5 min from the end of R3 ran out long before the winner: the floor shows it.
+    expect(at102(bouts, series, post + 10 * SEC).state).toBe("resultado");
+    expect(at102(bouts, series, post + 2 * MIN + 59 * SEC).state).toBe("resultado");
+    expect(at102(bouts, series, post + 3 * MIN).state).toBe("entre");
+  });
+
+  it("D9b · a decision with its Final 1 min after «End R3»: 5 min from «End R3», the Final does not stretch it", () => {
+    const e = MAIN - 60 * MIN;
+    const bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
+    const series = [smp("in", "STATUS_END_OF_ROUND", 3, e), smp("post", "STATUS_FINAL", 3, e + MIN)];
+    expect(at102(bouts, series, e + 4 * MIN + 59 * SEC).state).toBe("resultado");
+    // D9 counted 15 min from the Final; D9b's 5 from the Final would still be on at e + 5:30.
+    expect(at102(bouts, series, e + 5 * MIN).state).toBe("entre");
+  });
+
+  it("D9b · the end of an EARLIER round is not the last scheduled one (102 is at 3: «End R2» does not count)", () => {
+    const e = MAIN - 60 * MIN;
+    const bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "KO/TKO", endRound: 3, endTime: "0:30" });
+    const series = [smp("in", "STATUS_END_OF_ROUND", 2, e), smp("post", "STATUS_FINAL", 3, e + 6 * MIN)];
+    expect(at102(bouts, series, e + 10 * MIN).state).toBe("resultado");
+    expect(at102(bouts, series, e + 11 * MIN).state).toBe("entre");
+  });
+
+  it("D9b · no scheduled rounds stored: a prelim counts as 3 (live-head's rule), so «End R3» counts", () => {
+    const e = MAIN - 60 * MIN;
+    const bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" }).map((b) =>
+      b.fightId === 102 ? { ...b, scheduledRounds: null } : b,
+    );
+    const series = [smp("in", "STATUS_END_OF_ROUND", 3, e), smp("post", "STATUS_FINAL", 3, e + MIN)];
+    expect(at102(bouts, series, e + 5 * MIN).state).toBe("entre");
+  });
+
+  it("D9b · «A continuación»: in «resultado» upNext is the next fight (with its favourite); null otherwise", () => {
+    const end = MAIN - 40 * MIN;
+    const bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "KO/TKO", endRound: 2, endTime: "0:44" });
+    const ko = [smp("post", "STATUS_FINAL", 2, end)];
+    const result = at102(bouts, ko, end + MIN);
+    expect(result.state).toBe("resultado");
+    expect(result.upNext?.bout.fightId).toBe(103);
+    expect(result.upNext?.position).toBe(3);
+    expect(result.upNext?.pick).toMatchObject({ kind: "fav", corner: "blue", pct: 84 });
+    expect(at102(bouts, ko, end + 6 * MIN).upNext ?? null).toBeNull();
+    const sealing = at102(afterOpener(), ko, end + MIN);
+    expect(sealing.state).toBe("sellando");
+    expect(sealing.upNext ?? null).toBeNull();
+  });
+
+  it("D9: the next fight CONFIRMED by ESPN ends «resultado» before its 5 min", () => {
     const end = MAIN - 4 * MIN;
     const bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
     const view = buildLiveView(
       snap({
-        now: end + 5 * MIN,
+        now: end + 4 * MIN,
         bouts,
         live: [liveRow(byId(bouts, 102), "post"), liveRow(byId(bouts, 103), "in", { period: 1, clock: "4:40" })],
         samples: [postSample(102, end)],

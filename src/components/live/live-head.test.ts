@@ -299,11 +299,13 @@ describe("LiveHead · the state line (.st), state by state", () => {
     expect(rounds(m).map((r) => r.cls)).toEqual(["done", "done", "live"]);
   });
 
-  it("sellando: «Final» + «Sellando resultado», «ESPN da el combate por terminado»", () => {
+  it("sellando: «Final» + «Esperando al ganador», «ESPN da el combate por terminado»", () => {
     const rows = nightRows({ onAir: { state: "sealing", confirmed: false, clock: null } });
     const st = text(block(html(view("sellando", rows[6], rows), { period: 3 }), "st"));
     expect(st).toContain("Final");
-    expect(st).toContain("Sellando resultado");
+    // 6-dic, option 3 of directo-1-sellando: the owner's words
+    expect(st).toContain("Esperando al ganador");
+    expect(st).not.toContain("Sellando");
     expect(st).toContain("ESPN da el combate por terminado");
   });
 

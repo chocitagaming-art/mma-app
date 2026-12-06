@@ -403,7 +403,7 @@ describe("loadLiveSnapshot · canned mode", () => {
     expect([...states.entries()].filter(([, s]) => s === "live").map(([id]) => id)).toEqual([NEXT]);
   });
 
-  it("resultado: the focus with its winner, ended 3 min ago, and the next not on yet", async () => {
+  it("resultado: the focus with its winner, ended 2.5 min ago (D9b: inside max(End R3 + 5, post + 3)), and the next not on yet", async () => {
     state.cookie = "resultado";
     const snapshot = await loadLiveSnapshot(NOW);
     const { signals, states } = statesOf(snapshot);
@@ -412,7 +412,7 @@ describe("loadLiveSnapshot · canned mode", () => {
     expect(focus.winnerId).toBe(focus.blue.id);
     expect(focus.method).toBe("S-DEC");
     expect(states.get(FOCUS)).toBe("finished");
-    expect(NOW.getTime() - signals.endedAt.get(FOCUS)!.getTime()).toBe(3 * 60_000);
+    expect(NOW.getTime() - signals.endedAt.get(FOCUS)!.getTime()).toBe(2.5 * 60_000);
     expect(signals.inProgressIds.size).toBe(0);
     expect(snapshot.sampleSeries.has(NEXT)).toBe(false);
   });

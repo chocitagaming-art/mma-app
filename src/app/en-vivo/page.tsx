@@ -340,6 +340,7 @@ export default async function LivePage() {
               sig={sigOf(focus, focusStats)}
               startsAt={firstSlot}
               now={now}
+              upNext={view.upNext ?? null}
             />
           ) : null}
           <div className="tvw">

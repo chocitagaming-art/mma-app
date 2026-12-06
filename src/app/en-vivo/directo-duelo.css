@@ -76,8 +76,8 @@
   .dir .duel__ph--b .duel__luz { background: radial-gradient(50% 50% at 38% 40%, rgba(10,95,194,.6), rgba(10,95,194,.14) 60%, transparent 75%); }
   .dir .duel[data-fase="previa"] .duel__ph { top: 30%; filter: saturate(.8) brightness(.86); }
   .dir .duel[data-fase="previa"] .duel__luz { opacity: .45; }
-  .dir .duel[data-fase="sellando"] .duel__ph { filter: saturate(.18) brightness(.62); }
-  .dir .duel[data-fase="sellando"] .duel__luz { opacity: 0; }
+  /* sellando: no filter of its own (6-dic, option 3 of directo-1-sellando): both in colour and
+     lit as in combate; the grey was read as «they both lost». Only the loser goes grey (.is-lose). */
   .dir .duel[data-fase="entre"] .duel__luz { opacity: .7; }
   .dir .duel .duel__ph.is-lose { filter: grayscale(1) brightness(.55) contrast(.95); }
   .dir .duel .duel__ph.is-lose .duel__luz { opacity: 0; }
@@ -200,6 +200,26 @@
   .dir .sealing p { margin: 0; min-width: 0; font-size: .95rem; line-height: 1.4; color: var(--air-ink-2); }
   .dir .sealing p b { display: block; font: 800 1.35rem/1.05 var(--f-display); font-stretch: 72%; text-transform: uppercase; color: var(--air-ink); }
   .dir .sealing__s { display: none; }
+  /* how long ESPN has been without a winner (the mock-up's .wait) */
+  .dir .sealing__w {
+    display: block; margin-top: 4px; font: 700 .8rem/1 var(--f-display); font-stretch: 112%;
+    letter-spacing: .05em; text-transform: uppercase; color: var(--air-ink);
+  }
+
+  /* D9b (6-dic, option 1 of directo-4-resultado): «A continuación» on top of the duel from
+     second 0 of resultado, in grid row 1 over the photos. No red: it is neither action nor
+     live nor a result. */
+  .dir .duel > .nx {
+    grid-row: 1; grid-column: 1 / -1; align-self: start; min-width: 0;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px 14px;
+    background: rgba(8,8,10,.86); box-shadow: inset 0 0 0 1px var(--air-rule), inset 0 -3px 0 var(--air-ink);
+  }
+  .dir .nx p { margin: 0; min-width: 0; }
+  .dir .nx__h { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+  .dir .nx .plate { font-size: .75rem; }
+  .dir .nx__w { font: 800 1.1rem/1 var(--f-display); font-stretch: 74%; text-transform: uppercase; color: var(--air-ink); }
+  .dir .nx__p { font-size: .85rem; line-height: 1.3; color: var(--air-ink-2); }
+  .dir .nx__p b { color: var(--air-ink); }
 
   /* previa: the countdown owns the top-left */
   .dir .duel .clockrow { grid-column: 1 / -1; align-self: start; justify-self: start; padding: var(--s3) var(--s4); }
@@ -271,6 +291,11 @@
     .dir .duel:is([data-fase="combate"], [data-fase="sellando"], [data-fase="resultado"], [data-fase="entre"]) .duel__slot {
       min-height: 6.25rem; display: grid; align-content: end;
     }
+    /* D9b: the corners already fill the 580 px, so row 1 (minmax(0, 1fr)) has no room for
+       «A continuación»: with it, row 1 takes at least the strip and the duel grows by it. On the
+       desktop the player is beside the duel (directo-pagina.css), so it does not move; the
+       reserved boxes (figure, seal, foot) keep their height (e2e/directo-estados). */
+    .dir .duel[data-next] { grid-template-rows: minmax(min-content, 1fr) auto auto; }
   }
 
   /* ---------- h-7 on the desktop: the bodies in the middle, the corners at the sides ----------
@@ -312,6 +337,9 @@
     /* the corner in the middle of its column, top to foot; in the previa the countdown owns row 1 */
     .dir .duel:not([data-fase="previa"]) > .fx { grid-row: 1 / 3; align-self: center; }
     .dir .duel:not([data-fase="previa"]) > .mid { grid-row: 1 / 3; padding-top: var(--s7); }
+    /* D9b: with «A continuación» in row 1 the corners and the glove keep to row 2, under it */
+    .dir .duel[data-next] > .fx,
+    .dir .duel[data-next] > .mid { grid-row: 2; }
     /* each body: half the middle column less 40 px, from the top to above the lead bar (which
        is 124 px tall with the duel's padding: the mask fades the legs into it). The middle column
        starts at the padding (s5), the side column (20 % of the content box, 160 px at least) and
@@ -456,8 +484,29 @@
     .dir .sealing { padding: var(--s2) var(--s4); gap: var(--s3); }
     .dir .sealing p { font-size: .86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dir .sealing p b { font-size: 1.15rem; }
-    .dir .sealing__l { display: none; }
+    .dir .sealing__l,
+    .dir .sealing__w { display: none; }
     .dir .sealing__s { display: inline; }
+    /* D9b, P0-4: the phone's duel has no free top (--dir-duel-h), so «A continuación» takes the
+       foot's fixed box instead of the bar and the winner's method line (the state line above
+       already says «R2 · 0:44» and the method). Same box, same height: the player does not move. */
+    .dir .duel > .nx {
+      grid-row: 3; grid-column: 1 / -1; align-self: stretch; height: 4.25rem; overflow: hidden;
+      flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: center; gap: 4px;
+      padding: var(--s2) var(--s3); container-type: inline-size;
+    }
+    .dir .duel[data-next] > .duel__slot { visibility: hidden; }
+    .dir .duel[data-next] .seal .seal__m { display: none; }
+    .dir .nx__h,
+    .dir .nx__p { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* one line each, sized from the strip's width and their length (--nx-n, --nx-m, written by
+       LiveDuel), as the corners' names: the plate is ≈ 129 px + its 6 px and a space (140 px kept),
+       the condensed surnames run ≈ 0.42 em a letter, the text ≈ 0.49 (measured at 320 and 390).
+       «Cannonier vs. Aliskerov» keeps 12 px at 320. A floor, and the ellipsis as a net. */
+    .dir .nx .plate { font-size: .68rem; margin-right: 6px; }
+    .dir .nx__w { font-size: max(11px, min(.98rem, calc((100cqi - 140px) / (var(--nx-n, 20) * 0.45)))); }
+    .dir .nx__p { font-size: max(10.5px, min(.78rem, calc(100cqi / (var(--nx-m, 40) * 0.52)))); }
+    .dir .nx__x { display: none; }
   }
 
   /* h-7: NO taller duel on the tablet (601-900 px), though the mock-up has one. The player is

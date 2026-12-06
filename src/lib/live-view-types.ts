@@ -63,6 +63,11 @@ export type LiveView = {
   srMessage: string;
   /** 20 s during the night, 90 s before it starts, none otherwise. */
   refreshSeconds: 20 | 90 | null;
+  /**
+   * D9b: in «resultado», the fight that comes next (the strip «A continuación»
+   * over the duel), else null. Optional: a view built by hand (tests) has none.
+   */
+  upNext?: LiveRow | null;
 };
 
 /** What the page shows besides the card. Not part of LiveSnapshot (it does not grow). */
@@ -75,9 +80,15 @@ export type LiveExtras = {
 };
 
 /**
- * D9 (the owner, 1-dic): «resultado» keeps the winner on screen until the next
- * fight is CONFIRMED `in` by ESPN, and for 15 minutes from `endedAt` at most.
- * With a winner and no `endedAt`, it lasts until the next confirmed fight.
- * Longer than SEALING_MAX_MS (D8, lib/live-event.ts).
+ * D9b (the owner, 6-dic; replaces D9 of 1-dic, which kept it 15 min and was
+ * too long twice on 5-dic): «resultado» keeps the winner on screen until the
+ * next fight is CONFIRMED `in` by ESPN, and at most until
+ *   max(end + RESULT_MAX_MS, winner + RESULT_MIN_AFTER_WINNER_MS),
+ * where «end» is ESPN's end or, if earlier, the end of the last scheduled
+ * round (a slow decision does not stretch it), and «winner» the first `post`
+ * sample. The floor is there because a decision's Final can come 12,5 min
+ * after the bell: 5 min from the bell alone would never show it. With a
+ * winner and no `endedAt`, it lasts until the next confirmed fight.
  */
-export const RESULT_MAX_MS = 15 * 60_000;
+export const RESULT_MAX_MS = 5 * 60_000;
+export const RESULT_MIN_AFTER_WINNER_MS = 3 * 60_000;

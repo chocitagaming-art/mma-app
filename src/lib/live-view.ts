@@ -13,6 +13,7 @@ import type { LiveSnapshot } from "@/lib/live-snapshot";
 import { formatControlTime, type LiveFightStats } from "@/lib/live-stats";
 import {
   RESULT_MAX_MS,
+  RESULT_MIN_AFTER_WINNER_MS,
   type LiveHeadline,
   type LivePageState,
   type LiveRow,
@@ -308,6 +309,36 @@ function entreMessage(next: LiveRow | null, times: LiveEventTimes, now: Date): s
 // ── The view ────────────────────────────────────────────────────────────────
 
 /**
+ * D9b (the owner, 6-dic): the instant «resultado» gives way, unless ESPN
+ * confirms the next fight first. ~5 min from the end (ESPN's, or the end of
+ * the last scheduled round when that came first: a slow decision does not
+ * stretch it), but never under 3 min after the winner (the first `post`;
+ * without one, ESPN's end): a decision's Final can come 12,5 min after the
+ * bell, and 5 min from the bell alone would never show it.
+ */
+export function resultUntil(endedAt: Date, lastRoundEndAt: Date | null, postAt: Date | null): number {
+  const end = Math.min(endedAt.getTime(), lastRoundEndAt?.getTime() ?? Infinity);
+  const winner = Math.max(endedAt.getTime(), postAt?.getTime() ?? -Infinity);
+  return Math.max(end + RESULT_MAX_MS, winner + RESULT_MIN_AFTER_WINNER_MS);
+}
+
+/** The rounds a fight is scheduled for: the base's, else 5 for the main event or a title fight, else 3 (as live-head). */
+function scheduledRoundsOf(bout: EventBout, main: EventBout | null): number {
+  const n = bout.scheduledRounds;
+  if (n != null && n > 0) return n;
+  return (main != null && main.fightId === bout.fightId) || bout.isTitleFight ? 5 : 3;
+}
+
+/** The fight after `lastEnded`: the next one, else the first pending one later in the running order. */
+function nextAfter(byPosition: LiveRow[], lastEnded: LiveRow): LiveRow | null {
+  return (
+    byPosition.find((r) => r.state === "next") ??
+    byPosition.find((r) => r.state === "pending" && r.position > lastEnded.position) ??
+    null
+  );
+}
+
+/**
  * The fight «sellando» / «resultado» / «entre» are about, NOT by the running
  * order (UFC reshuffles a card, the stored order can lag): any sealing fight
  * first (the latest to end); otherwise the finished one ESPN closed last;
@@ -347,7 +378,9 @@ export function buildLiveView(s: LiveSnapshot, now: Date = s.now): LiveView {
   const { candidate, event, phase } = s;
   if (!candidate || !event) return SIN;
 
-  const signals = liveSignals(s.liveStats.values(), s.sampleSeries, now);
+  const mainBout = mainBoutOf(event.bouts);
+  const rounds = new Map(event.bouts.map((b) => [b.fightId, scheduledRoundsOf(b, mainBout)]));
+  const signals = liveSignals(s.liveStats.values(), s.sampleSeries, now, rounds);
   // The same «over» as page.tsx: a main event still sealing keeps it live.
   const over = isMainEventFinished(event.bouts, signals.closedIds);
   if (phase === "none" && !over) return SIN;
@@ -453,29 +486,33 @@ export function buildLiveView(s: LiveSnapshot, now: Date = s.now): LiveView {
         : text;
     const headline = numbers
       ? { ...numbers, lead: lead(numbers.lead) }
-      : { lead: "Sellando el resultado:", strong: vs(lastEnded.bout), small: null };
+      : { lead: "Esperando al ganador:", strong: vs(lastEnded.bout), small: null };
     return view(
       "sellando",
       lastEnded,
       headline,
-      // 5-dic: a decision's Final came 12,5 min after the bell, not «uno o dos minutos».
-      "Combate terminado. Sellando el resultado; el ganador puede tardar varios minutos.",
+      // 5-dic: a decision's Final came 12,5 min after the bell, not «uno o dos minutos»;
+      // 6-dic: the owner's «Esperando al ganador» (option 3 of directo-1-sellando).
+      "Combate terminado. Esperando al ganador: ESPN puede tardar varios minutos en darlo.",
       20,
     );
   }
 
-  // D9: the result stays until the next fight is confirmed (handled above) or
-  // RESULT_MAX_MS after ESPN's end; with no known end, until the next one.
+  // D9b: the result stays until the next fight is confirmed (handled above) or
+  // resultUntil(); with no known end, until the next one.
+  const id = lastEnded.bout.fightId;
   const fresh =
-    lastEnded.endedAt == null || now.getTime() - lastEnded.endedAt.getTime() < RESULT_MAX_MS;
+    lastEnded.endedAt == null ||
+    now.getTime() <
+      resultUntil(lastEnded.endedAt, signals.lastRoundEndAt.get(id) ?? null, signals.postAt.get(id) ?? null);
+  const next = nextAfter(byPosition, lastEnded);
   if (lastEnded.outcome != null && fresh) {
-    return view("resultado", lastEnded, resultHeadline(lastEnded.bout), resultMessage(lastEnded), 20);
+    return {
+      ...view("resultado", lastEnded, resultHeadline(lastEnded.bout), resultMessage(lastEnded), 20),
+      upNext: next,
+    };
   }
 
-  const next =
-    byPosition.find((r) => r.state === "next") ??
-    byPosition.find((r) => r.state === "pending" && r.position > lastEnded.position) ??
-    null;
   const headline =
     lastEnded.outcome != null
       ? lastResultHeadline(lastEnded)
