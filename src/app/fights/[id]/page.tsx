@@ -18,7 +18,7 @@ import { buildFightTimeline } from "@/lib/fight-timeline";
 import { marketFavorite } from "@/lib/odds";
 import { getFightGripStats } from "@/lib/queries/fight-grip";
 import { getFightDetail, getFightRoundStats } from "@/lib/queries/fights";
-import { getFightSampleSeries } from "@/lib/queries/live";
+import { getFightSampleSeries, getLiveFightStats } from "@/lib/queries/live";
 import { getSkillRadarEntries } from "@/lib/queries/skill-radar";
 import { parseId } from "@/lib/route-params";
 import { buildFightRadar } from "@/lib/skill-radar";
@@ -93,6 +93,13 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   const isCancelled = fight.status === "cancelled";
   // Combate sin resultado registrado = pendiente -> ofrecer predicción IA (#36).
   const isUpcoming = !isCancelled && !fight.winnerId && !fight.method;
+  // [fights] Without a result it may be on NOW (fight 22143, 5-dic-2026: the
+  // header said «Aún no se ha disputado» while the film drew three rounds).
+  // Its live_fight_stats row turns the header into «En curso» (the rule of
+  // /en-vivo: lib/fight-live.ts). Only asked here, so the ~8.800 finished
+  // fights pay no extra query; it degrades to «no row» on any error and it is
+  // not cached (getFightDetail keeps its 60 s, on purpose).
+  const live = isUpcoming ? ((await getLiveFightStats([fightId])).get(fightId) ?? null) : null;
   // Vídeo curado de YouTube -> reproductor embebido; si no, botón (#43, Fase 10).
   const youTubeId = isUpcoming ? null : parseYouTubeId(fight.videoUrl);
 
@@ -149,7 +156,7 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
         // The face-off's centre panel (odds + «Predecir con el modelo») and the
         // band under it (the long reading) share ONE /api/predict call.
         <FightPredictionProvider fightId={fightId} redFighterId={fight.red.id} blueFighterId={fight.blue.id}>
-          <FightPageFaceOff fight={fight} />
+          <FightPageFaceOff fight={fight} live={live} />
           <MarketModelComparison
             redFighterId={fight.red.id}
             blueFighterId={fight.blue.id}
@@ -159,7 +166,7 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
           />
         </FightPredictionProvider>
       ) : (
-        <FightPageFaceOff fight={fight} />
+        <FightPageFaceOff fight={fight} live={live} />
       )}
 
       {/* Official video embedded (6.9). Without one, the face-off's button
