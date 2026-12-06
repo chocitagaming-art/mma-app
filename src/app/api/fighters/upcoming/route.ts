@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getUpcomingBoutsForFighters } from "@/lib/queries/fighters";
+import { getNationalitiesForFighters, getUpcomingBoutsForFighters } from "@/lib/queries/fighters";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { clientIpFromHeaders } from "@/lib/request-security";
 import type { FavoriteUpcomingBout } from "@/lib/types";
@@ -13,7 +13,8 @@ const PG_INT4_MAX = 2_147_483_647;
 const MAX_IDS = 50;
 
 // Próximo combate de una lista de luchadores (franja "Tus favoritos" de la
-// home). Los ids viajan como CSV (?ids=1,2,3); se validan, deduplican y ordenan
+// home), y su país [b-favoritos]: los favoritos guardados antes del 6-dic no lo
+// llevan en localStorage y la franja lo rellena con esta misma respuesta. Los ids viajan como CSV (?ids=1,2,3); se validan, deduplican y ordenan
 // para que la URL sea canónica y la CDN pueda cachearla.
 export async function GET(request: Request) {
   try {
@@ -49,9 +50,12 @@ export async function GET(request: Request) {
       );
     }
 
-    const bouts = await getUpcomingBoutsForFighters(ids);
+    const [bouts, nationalities] = await Promise.all([
+      getUpcomingBoutsForFighters(ids),
+      getNationalitiesForFighters(ids),
+    ]);
 
-    const response = NextResponse.json({ bouts });
+    const response = NextResponse.json({ bouts, nationalities });
     // Datos no personales (los ids van en la URL) que cambian poco: caché CDN
     // corta, solo en el 200.
     response.headers.set(

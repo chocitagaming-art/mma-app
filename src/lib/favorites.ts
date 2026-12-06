@@ -7,7 +7,8 @@ export type FavoriteFighter = {
   name: string;
   headshotUrl: string | null;
   // banderas (6-dic): para la bandera y el país de «Tus favoritos». Los
-  // guardados antes no la tienen (salen sin bandera hasta guardarlos otra vez).
+  // guardados antes no la tienen: la franja la pide a la web y la rellena
+  // (syncNationalities, [b-favoritos] 7-dic).
   nationality?: string;
   // epoch ms de cuándo se marcó: orden de inserción estable para la franja.
   addedAt: number;
@@ -119,4 +120,34 @@ export function toggleFavorite(
 
 export function serializeFavorites(list: FavoriteFighter[]): string {
   return JSON.stringify(list);
+}
+
+/** A fighter's country as the web answers it (/api/fighters/upcoming). */
+export type FighterNationality = { fighterId: number; nationality: string };
+
+/**
+ * [b-favoritos] (the owner, 7-dic): the favourites saved before the 6-dic have
+ * no nationality, so «Tus favoritos» painted them without a flag. The strip
+ * asks the web for the country of the ones it paints and writes it here. The
+ * web's value wins (the base can correct a country); with none, the saved one
+ * stays. Returns THE SAME list when nothing changes, so nobody rewrites
+ * localStorage (and wakes every listener) for nothing.
+ */
+export function syncNationalities(
+  list: FavoriteFighter[],
+  answer: readonly FighterNationality[],
+): FavoriteFighter[] {
+  const byId = new Map<number, string>();
+  for (const row of answer) {
+    const valid = validNationality(row.nationality).nationality;
+    if (valid) byId.set(row.fighterId, valid);
+  }
+  let changed = false;
+  const next = list.map((entry) => {
+    const nationality = byId.get(entry.id);
+    if (!nationality || nationality === entry.nationality) return entry;
+    changed = true;
+    return { ...entry, nationality };
+  });
+  return changed ? next : list;
 }

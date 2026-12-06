@@ -8,8 +8,10 @@ import {
   isFavorite as isFavoriteIn,
   parseFavorites,
   serializeFavorites,
+  syncNationalities,
   toggleFavorite,
   type FavoriteFighter,
+  type FighterNationality,
 } from "@/lib/favorites";
 
 // Snapshot con estabilidad referencial: useSyncExternalStore exige que
@@ -69,10 +71,24 @@ export function useFavorites() {
     [],
   );
 
+  // [b-favoritos]: writes the countries the web answered for the saved
+  // favourites. Nothing is written (nor announced) when nothing changes.
+  const fillNationalities = useCallback((answer: readonly FighterNationality[]) => {
+    try {
+      const current = readSnapshot();
+      const next = syncNationalities(current, answer);
+      if (next === current) return;
+      localStorage.setItem(FAVORITES_STORAGE_KEY, serializeFavorites(next));
+    } catch {
+      return;
+    }
+    window.dispatchEvent(new Event(FAVORITES_CHANGED_EVENT));
+  }, []);
+
   const isFavorite = useCallback(
     (id: number) => isFavoriteIn(favorites, id),
     [favorites],
   );
 
-  return { favorites, toggle, isFavorite };
+  return { favorites, toggle, isFavorite, fillNationalities };
 }

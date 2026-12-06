@@ -106,6 +106,18 @@ test("con un favorito guardado, la portada pinta la franja", async ({ page }) =>
   // dio por rota esta misma franja estando perfectamente pintada. Los locators
   // con rol reintentan; una lectura de innerText, no.
   await expect(page.locator("section").filter({ hasText: "Luchadores guardados" }).getByRole("link", { name: new RegExp(OLIVEIRA.nombre, "i") }).first()).toBeVisible();
+
+  // [b-favoritos] (7-dic): la SEMILLA es un favorito de antes del 6-dic, SIN
+  // nacionalidad. La misma petición del próximo combate trae su país: sale la
+  // bandera y se rellena en localStorage para la próxima visita.
+  const franja = page.locator("section").filter({ hasText: "Luchadores guardados" });
+  await expect(franja.locator(".pais__n").first()).toHaveText("Brasil");
+  await expect(franja.locator("img.pais__b").first()).toHaveAttribute("src", /flagcdn\.com\/br\.svg$/);
+  await expect
+    .poll(async () =>
+      page.evaluate((clave) => (JSON.parse(localStorage.getItem(clave) ?? "[]") as { nationality?: string }[])[0]?.nationality, CLAVE),
+    )
+    .toBe("Brazil");
 });
 
 test("quitar el último favorito hace desaparecer la franja entera", async ({ page }) => {

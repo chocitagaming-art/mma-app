@@ -10,18 +10,21 @@ import { PREMIUM_TILE } from "@/components/fighter/premium-tile";
 import { SectionHeading } from "@/components/section-heading";
 import { useFavorites } from "@/components/favorites/use-favorites";
 import { formatDate } from "@/lib/format";
+import type { FighterNationality } from "@/lib/favorites";
 import type { FavoriteUpcomingBout } from "@/lib/types";
 
 // Franja "Tus favoritos" de la home (isla client): sin
 // favoritos guardados devuelve null y la home queda exactamente igual. Con
 // favoritos pinta al instante desde localStorage (nombre + foto guardados) y
-// enriquece con el próximo combate de cada uno vía /api/fighters/upcoming.
+// enriquece con el próximo combate de cada uno vía /api/fighters/upcoming. Esa
+// misma respuesta trae el país [b-favoritos]: los guardados antes del 6-dic no
+// lo tenían, y se rellena en localStorage para la próxima visita.
 // Tope de tarjetas pintadas: con el máximo de 50 favoritos la sección
 // enterraría el resto de la home (en móvil serían ~50 tarjetas a 1 columna).
 const MAX_VISIBLE = 12;
 
 export function FavoritesStrip() {
-  const { favorites, toggle } = useFavorites();
+  const { favorites, toggle, fillNationalities } = useFavorites();
   const [bouts, setBouts] = useState<Map<number, FavoriteUpcomingBout> | null>(
     null,
   );
@@ -59,9 +62,13 @@ export function FavoritesStrip() {
         }
         const data = (await response.json()) as {
           bouts: FavoriteUpcomingBout[];
+          nationalities?: FighterNationality[];
         };
         setBouts(new Map(data.bouts.map((bout) => [bout.fighterId, bout])));
         setFailed(false);
+        if (Array.isArray(data.nationalities)) {
+          fillNationalities(data.nationalities);
+        }
       } catch (error) {
         // El abort del desmontaje no es un fallo; sin red o BD caída sí.
         if (!(error instanceof DOMException && error.name === "AbortError")) {
@@ -73,7 +80,7 @@ export function FavoritesStrip() {
     void load();
 
     return () => controller.abort();
-  }, [idsCsv]);
+  }, [idsCsv, fillNationalities]);
 
   if (favorites.length === 0) {
     return null;
