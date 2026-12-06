@@ -220,7 +220,7 @@ describe("planDrop: one pass of ResultDrop's effect", () => {
     const rows: SeenRow[] = [{ fightId: 7, state: "finished" }, { fightId: 8, state: "next" }];
     const fell = planDrop(live.cache, rows, 7, s, false);
     expect(fell.marks).toEqual([{ fightId: 7, inDuel: true }]);
-    // 15 min later the page turns to «entre» on 8: no state changed, only the focus
+    // ~5 min later (D9b: resultUntil) the page turns to «entre» on 8: no state changed, only the focus
     const entre = planDrop(fell.cache, rows, 8, s, false);
     expect(entre.marks).toEqual([]);
   });

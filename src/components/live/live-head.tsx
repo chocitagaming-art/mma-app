@@ -245,7 +245,7 @@ function stateParts(
         plates: (
           <>
             <Plate kind="line">Final</Plate>
-            <Plate kind="dim">Sellando resultado</Plate>
+            <Plate kind="dim">Esperando al ganador</Plate>
           </>
         ),
         line: fightLine(focus, rows, `Combate ${focus.position} de ${focus.total}`),

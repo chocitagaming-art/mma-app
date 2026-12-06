@@ -229,11 +229,13 @@ describe("/en-vivo · estados-directo (the seven states, canned 1100)", () => {
     expect(html).not.toContain("screen__off");
   });
 
-  it("sellando: «Sellando resultado», its exact message, 20 s and the same player", async () => {
+  it("sellando: «Esperando al ganador», its exact message, 20 s and the same player", async () => {
     const html = await render("sellando");
-    expect(texto(html)).toContain("Sellando resultado");
+    expect(texto(html)).toContain("Esperando al ganador");
+    // the head's plate and the duel's panel (the card's row keeps its short «Sellando»)
+    expect(texto(html)).not.toMatch(/Sellando (el )?resultado/);
     expect(srMessages(html)).toEqual([
-      "Combate terminado. Sellando el resultado; el ganador puede tardar varios minutos.",
+      "Combate terminado. Esperando al ganador: ESPN puede tardar varios minutos en darlo.",
     ]);
     expect(pace(html)).toBe(20);
     expect(liveRegions(html)).toHaveLength(2);
@@ -253,6 +255,15 @@ describe("/en-vivo · estados-directo (the seven states, canned 1100)", () => {
     expect(liveRegions(html)).toHaveLength(2);
     expect(html).toContain('<div class="duel" data-fase="resultado"');
     expect(html).toContain('data-turn="evento"');
+  });
+
+  it("resultado (D9b): from second 0, «A continuación» with the next fight and its favourite", async () => {
+    const html = await render("resultado");
+    expect(html).toMatch(/<div class="duel" data-fase="resultado"[^>]* data-next=""/);
+    const t = texto(html);
+    expect(t).toContain("A continuación Cannonier vs. Aliskerov");
+    // texto() turns each tag into a space: «casas :»
+    expect(t).toMatch(/Combate 8 de 12 · Favorito de las casas ?: Aliskerov \d+\s%/);
   });
 
   it("entre: «Entre combates» and the next fight named, 20 s, the free stream still on", async () => {

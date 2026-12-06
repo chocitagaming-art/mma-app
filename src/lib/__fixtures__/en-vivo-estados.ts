@@ -20,10 +20,9 @@ import type { EventDetail, LastEventResults, NextEventHero } from "@/lib/types";
 // in canned mode), which is what the turnero e2e needs (P0-3, P0-4).
 //
 // The focus is 18724, Aleksandre Topuria vs Santiago Luna: the last prelim,
-// three rounds, won by Luna (the blue underdog) by split decision. It is the
-// only prelim of the 1100 followed by a gap longer than RESULT_MAX_MS (16.5
-// min until ESPN's first `in` of 18721), so it is the only one that reaches
-// «entre». Its `post` lands at 18:02:11Z, after the main card's start
+// three rounds, won by Luna (the blue underdog) by split decision. It is
+// followed by a gap of 16.5 min until ESPN's first `in` of 18721 (longer than
+// D9's old 15 min, so «entre» is reached whatever RESULT_MAX_MS is). Its `post` lands at 18:02:11Z, after the main card's start
 // (18:00Z): from «sellando» on, computeBoutStates DEDUCES 18721 «live» from
 // the running order while ESPN has not confirmed it (critique P0-2); the page
 // (buildLiveView, amendment 2) must not take that for «combate».
@@ -56,8 +55,9 @@ const INSTANTS: Record<EnVivoFixtureState, number> = {
   combate: ms(SAMPLE_18724_R2_159) + 10 * SECOND,
   // ESPN closed it 30 s ago; the result lands in `fights` at +90 s.
   sellando: ms(POST_18724) + 30 * SECOND,
-  // Luna's win, 3 min after the end.
-  resultado: ms(POST_18724) + 3 * MINUTE,
+  // Luna's win, 2.5 min after the end. D9b (6-dic): its «End R3» is 18:00:00Z, so
+  // the result lasts until max(18:05:00, post + 3 min = 18:05:11.8): +3 min was the edge.
+  resultado: ms(POST_18724) + 2 * MINUTE + 30 * SECOND,
   // 15.5 min after the end (> RESULT_MAX_MS) and ~1 min before 18721's first `in`.
   entre: ms(POST_18724) + 15 * MINUTE + 30 * SECOND,
   // The main event decided 5 min ago (reveal at +90 s).

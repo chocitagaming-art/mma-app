@@ -274,8 +274,19 @@ function LeadBar({ row, sig, total }: { row: LiveRow; sig: { red: number; blue: 
   );
 }
 
-function Sealing() {
+/** «7 min», «menos de 1 min»: how long ESPN has been without a winner, in whole minutes (no seconds hand). */
+export function sealingAgo(endedAt: Date | null, now: Date): string | null {
+  if (!endedAt) return null;
+  const minutes = Math.floor((now.getTime() - endedAt.getTime()) / 60_000);
+  return minutes < 1 ? "menos de 1 min" : `${minutes} min`;
+}
+
+function Sealing({ endedAt, now }: { endedAt: Date | null; now: Date }) {
   // No role=status: the page's own p.sr says it (amendment 10).
+  // 6-dic, option 3 of directo-1-sellando: no promise of minutes (a decision's
+  // Final came 12,5 min after the bell on 5-dic); instead, how long it has been.
+  // It changes on each 20 s pass, from LiveRow.endedAt.
+  const ago = sealingAgo(endedAt, now);
   return (
     <div className="sealing">
       <span className="sealing__d" aria-hidden="true">
@@ -284,13 +295,40 @@ function Sealing() {
         <i></i>
       </span>
       <p>
-        <b>Sellando el resultado</b>
-        <span className="sealing__l">
-          {/* 5-dic: ESPN gave a decision's Final 12,5 min after the bell; «Llega en 1-2 minutos» promised less. */}
-          ESPN ya ha cerrado el combate, pero todavía no publica al ganador. Puede tardar varios minutos y aquí no se
-          adivina.
-        </span>
-        <span className="sealing__s">Puede tardar unos minutos</span>
+        <b>Esperando al ganador</b>
+        <span className="sealing__l">ESPN ya ha cerrado el combate y todavía no publica quién gana. Aquí no se adivina.</span>
+        {ago ? <span className="sealing__w">ESPN cerró el combate hace {ago}</span> : null}
+        {/* the phone's foot is one line (P0-4): the count REPLACES the short line */}
+        <span className="sealing__s">{ago ? `ESPN lo cerró hace ${ago}` : "Aquí no se adivina"}</span>
+      </p>
+    </div>
+  );
+}
+
+/**
+ * D9b (the owner, 6-dic, option 1 of directo-4-resultado): «A continuación»
+ * from second 0 of «resultado», with the next fight and its favourite. Not
+ * red (it is neither action nor live nor a result). On the desktop it sits on
+ * top of the duel; on the phone it takes the foot's fixed box (P0-4).
+ */
+function UpNext({ row }: { row: LiveRow }) {
+  const fav = row.pick.kind === "fav" ? `${displayLastName(row.pick.name)} ${row.pick.pct}${NBSP}%` : null;
+  const fight = `${displayLastName(row.bout.red.name)} vs. ${displayLastName(row.bout.blue.name)}`;
+  // the phone's line, without «de las casas»: its length sizes it there (--nx-m, directo-duelo.css)
+  const phoneLine = `Combate ${row.position} de ${row.total}${fav ? ` · Favorito: ${fav}` : ""}`;
+  return (
+    <div className="nx" style={{ "--nx-n": fight.length, "--nx-m": phoneLine.length } as CSSProperties}>
+      <p className="nx__h">
+        <span className="plate plate--dim">A continuación</span> <b className="nx__w">{fight}</b>
+      </p>
+      <p className="nx__p">
+        Combate {row.position} de {row.total}
+        {fav ? (
+          <>
+            {" · Favorito"}
+            <span className="nx__x"> de las casas</span>: <b>{fav}</b>
+          </>
+        ) : null}
       </p>
     </div>
   );
@@ -378,6 +416,7 @@ export function LiveDuel({
   sig,
   startsAt = null,
   now = new Date(),
+  upNext = null,
 }: {
   fase: DuelPhase;
   /** The fight in focus (LiveView.focus): on, sealing, just decided, next, the opener or the main event. */
@@ -389,6 +428,8 @@ export function LiveDuel({
   /** Previa: when the first fight starts. */
   startsAt?: Date | null;
   now?: Date;
+  /** LiveView.upNext: in «resultado», the fight that comes next (the strip «A continuación»). */
+  upNext?: LiveRow | null;
 }) {
   const live = fase === "combate" || fase === "sellando" || fase === "resultado";
   const strikes = sig ?? { red: 0, blue: 0 };
@@ -410,7 +451,9 @@ export function LiveDuel({
         ? "Siguiente"
         : fase === "terminado"
           ? "Estelar"
-          : fase === "resultado"
+          : fase === "sellando"
+            ? "Final" // option 3 of directo-1-sellando, as the head's «Final»
+            : fase === "resultado"
             ? row.outcome === "draw"
               ? "Empate"
               : row.outcome === "nc"
@@ -419,10 +462,12 @@ export function LiveDuel({
             : "Golpes sig.";
 
   let foot: ReactNode = null;
-  if (fase === "sellando") foot = <Sealing />;
+  if (fase === "sellando") foot = <Sealing endedAt={row.endedAt} now={now} />;
   else if (fase === "combate" || fase === "resultado") foot = <LeadBar row={row} sig={strikes} total={fase === "resultado"} />;
   else if (fase === "entre")
     foot = <p className="lb__note">Empieza cuando ESPN lo dé en curso: entonces aquí saldrán los golpes en directo.</p>;
+
+  const next = fase === "resultado" ? upNext : null;
 
   // --duel-n: the longer surname of the two. On the phone it keeps the side
   // columns wide enough for it (h-7, directo-duelo.css): the bodies in the
@@ -434,6 +479,7 @@ export function LiveDuel({
       className="duel"
       data-fase={fase}
       data-lose={loser === "red" ? "r" : loser === "blue" ? "b" : undefined}
+      data-next={next ? "" : undefined}
       style={{ "--duel-n": duelN } as CSSProperties}
     >
       <div className="cara__fondo" aria-hidden="true"></div>
@@ -441,6 +487,7 @@ export function LiveDuel({
       <Photo key={`r-${row.bout.fightId}-${fase}`} corner="red" fighter={row.bout.red} division={row.bout.weightClass} body={bodies?.red ?? null} tone={tone("red")} fase={fase} />
       <Photo key={`b-${row.bout.fightId}-${fase}`} corner="blue" fighter={row.bout.blue} division={row.bout.weightClass} body={bodies?.blue ?? null} tone={tone("blue")} fase={fase} />
       <div className="duel__velo" aria-hidden="true"></div>
+      {next ? <UpNext row={next} /> : null}
       {fase === "previa" && startsAt ? <Countdown startsAt={startsAt} now={now} target={countdownTarget(row)} /> : null}
       <FighterCorner corner="red" row={row} fase={fase} big={live ? strikes.red : null} extra={extra("red")} />
       <div className="mid">

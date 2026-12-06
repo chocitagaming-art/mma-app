@@ -246,7 +246,7 @@ function lastFinished(rows: LiveRow[]): LiveRow | null {
 
 /**
  * How long ago that fight ended, from its endedAt and the page's clock: by
- * D9 «entre» with a winner only comes ≥ 15 min after it, and can be an hour
+ * D9b «entre» with a winner only comes ≥ 3 min after it (≈ 5), and can be an hour
  * later before the main card, so nothing fixed. No clock, no end time or a
  * clock behind it → a neutral note.
  */

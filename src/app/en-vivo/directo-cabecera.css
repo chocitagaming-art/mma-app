@@ -115,7 +115,7 @@
   }
   .dir .st__pl { display: flex; flex-wrap: nowrap; gap: 6px; min-width: 0; overflow: hidden; }
   .dir .st__pl .plate { flex: none; white-space: nowrap; font-size: .82rem; }
-  /* the second plate («Sellando resultado», «Provisional») gives way with an ellipsis, never cut
+  /* the second plate («Esperando al ganador», «Provisional») gives way with an ellipsis, never cut
      mid-letter by .st__pl's overflow (sellando with five rounds at 901 px) */
   .dir .st__pl .plate + .plate { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .dir .st__t {
@@ -295,6 +295,12 @@
     .dir .st__r--solo .espn .num { align-self: center; }
     .dir .fr-l { display: none; }
     .dir .fr-s { display: inline; }
+  }
+  /* sellando (review of 6-dic): «Esperando al ganador» (the owner's text) is 223 px at .82rem and
+     the second plate has 218 at 320 px. A tighter tracking on the narrowest phones only: the
+     same words and the same height (the state line's height is measured in every state) */
+  @media (max-width: 359.98px) {
+    .dir .st__pl .plate { letter-spacing: .04em; }
   }
 
   /* reduced motion: the bar and the live dots stay still */

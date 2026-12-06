@@ -567,6 +567,46 @@ test("«previa»: la línea de estado no sale cortada en el móvil", async ({ co
   await page.close();
 });
 
+// [sellando] review of 6-dic: «Esperando al ganador» (2 letters more than «Sellando resultado»)
+// came out «ESPERANDO AL GANAD…» in the state line at 320 px, and the foot's one line read
+// «ESPN lo cerró hace menos de 1…» in the first minute (the canned «sellando» is 30 s after
+// «Final», the longest «hace»). Both whole on the phone, with 3 and 5 rounds in the state line.
+test("«sellando»: la placa «Esperando al ganador» y la línea del pie salen enteras en el móvil", async ({
+  context,
+  baseURL,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  test.setTimeout(120_000);
+  const page = await context.newPage();
+  await fakeYouTubeEmbeds(page);
+  for (const rounds of [3, 5] as const) {
+    await setRounds(context, baseURL, rounds);
+    await openState(page, context, baseURL, "sellando");
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 360, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const m = await settled(() =>
+        page.evaluate(() => {
+          const cut = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 1;
+          const plates = [...document.querySelectorAll<HTMLElement>(".dir .st__pl .plate")];
+          const plate = plates.find((el) => /esperando al ganador/i.test(el.textContent ?? ""));
+          const foot = document.querySelector<HTMLElement>(".dir .sealing p");
+          return {
+            plate: plate ? { text: plate.textContent, cut: cut(plate) } : null,
+            foot: foot ? { text: foot.innerText.replace(/\s+/g, " ").trim(), cut: cut(foot) } : null,
+          };
+        }),
+      );
+      const label = `${rounds} asaltos, ${width} px`;
+      expect(m.plate, `${label}: sin la placa «Esperando al ganador»`).not.toBeNull();
+      expect(m.plate!.cut, `${label}: «${m.plate!.text}» sale cortada`).toBe(false);
+      expect(m.foot?.text, `${label}: la línea del pie no dice cuánto lleva`).toMatch(/ESPN lo cerró hace (menos de 1|\d+) min/);
+      expect(m.foot!.cut, `${label}: «${m.foot!.text}» sale cortada`).toBe(false);
+    }
+  }
+  await page.close();
+});
+
 // P0-4 when the page ARRIVES (amendment 14; review of 2-dic): the skeleton's
 // monitor sat 26-105 px above where the player lands (no ticker band, a header
 // of its own height, a monitor that did not bleed on the tablet). The skeleton
@@ -703,6 +743,15 @@ test("«resultado»: el sello del ganador y los nombres salen enteros en cada an
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator(".dir .duel .seal__w"), "«resultado» sin sello del ganador").toHaveCount(1);
   await expect(page.locator(".dir .duel .seal__m"), "«resultado» sin la línea del método").toHaveCount(1);
+  // D9b (6-dic): the canned «resultado» has a next fight, so «A continuación» takes the phone's
+  // foot and the method line gives way there (the state line keeps the method). This test
+  // measures the line as it is drawn with no next fight: the strip taken away by its attribute
+  // and display (React does not touch either again). The strip has its own test below.
+  await page.evaluate(() => {
+    const duel = document.querySelector(".dir .duel") as HTMLElement;
+    duel.removeAttribute("data-next");
+    (duel.querySelector(":scope > .nx") as HTMLElement | null)?.style.setProperty("display", "none");
+  });
   const NAMES = [
     null,
     { full: "Jack Della Maddalena", last: "Della Maddalena" },
@@ -873,6 +922,80 @@ test("«resultado»: el sello del ganador y los nombres salen enteros en cada an
       for (const w of m.bodies) expect(w, `${label}: la foto se queda sin sitio (${m.bodies.join(" / ")} px)`).toBeGreaterThanOrEqual(30);
       expect(m.cornersGrew, `${label}: con el nombre o el método largos las esquinas cambian de alto`).toEqual([0, 0]);
       expect(m.duelGrew, `${label}: con el nombre o el método largos el duelo cambia de alto`).toBe(0);
+    }
+  }
+  await page.close();
+});
+
+// D9b (the owner, 6-dic, option 1 of directo-4-resultado): «A continuación» from second 0 of
+// «resultado». On the desktop it sits on top of the duel and the corners and the glove go under
+// it; on the phone, where the duel has no free top (--dir-duel-h), it takes the foot's fixed box
+// in place of the bar and the method line (P0-4: the player's place is measured by the «entre»
+// test below, which compares «resultado» too). At every width: shown, whole, readable, and on
+// nothing of the corners.
+test("«resultado»: la franja «A continuación» sale entera y no pisa nada, en cada ancho", async ({
+  context,
+  baseURL,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  test.setTimeout(180_000);
+  const page = await context.newPage();
+  await fakeYouTubeEmbeds(page);
+  await setRounds(context, baseURL, 3);
+  await setOnlyFocusOdds(context, baseURL, false);
+  await openState(page, context, baseURL, "resultado");
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator(".dir .duel > .nx"), "«resultado» sin la franja «A continuación»").toHaveCount(1);
+  for (const width of [320, ...WIDTHS]) {
+    await page.setViewportSize({ width, height: 900 });
+    const m = await settled(() =>
+      page.evaluate(() => {
+        const duel = document.querySelector(".dir .duel") as HTMLElement;
+        const nx = duel.querySelector(":scope > .nx") as HTMLElement;
+        const r = (el: Element) => el.getBoundingClientRect();
+        const shown = (el: Element | null) =>
+          el != null && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
+        const whole = (el: HTMLElement) => el.scrollWidth <= el.clientWidth + 1;
+        const px = (el: Element) => parseFloat(getComputedStyle(el).fontSize);
+        const [h, p, w] = [".nx__h", ".nx__p", ".nx__w"].map((s) => nx.querySelector(s) as HTMLElement);
+        const n = r(nx);
+        const d = r(duel);
+        const slot = r(duel.querySelector(":scope > .duel__slot") as HTMLElement);
+        const pieces = [...duel.querySelectorAll(".fx .plate, .fx__name, .fx__sub, .fx__big .num, .mid img")].filter(shown);
+        const under = pieces.every((el) => r(el).top >= n.bottom - 0.5);
+        // the photos' boxes too (review of 6-dic): a full-body cut-out fills its box from the
+        // top, so a box that starts above the strip's bottom puts both heads under it
+        const photosUnder = [...duel.querySelectorAll(":scope > .duel__ph")].every((el) => r(el).top >= n.bottom - 0.5);
+        return {
+          phone: window.innerWidth <= 900,
+          text: nx.innerText.replace(/\s+/g, " ").trim(),
+          shown: shown(nx),
+          inDuel: n.left >= d.left - 0.5 && n.right <= d.right + 0.5 && n.top >= d.top - 0.5 && n.bottom <= d.bottom + 0.5,
+          whole: whole(h) && whole(p),
+          readable: px(w) >= 11 && px(p) >= 10.5,
+          inFoot: Math.abs(n.top - slot.top) <= 0.5 && Math.abs(n.height - slot.height) <= 0.5,
+          methodShown: shown(duel.querySelector(".seal__m")),
+          under,
+          photosUnder,
+        };
+      }),
+    );
+    const label = `${width} px, «${m.text}»`;
+    expect(m.text, label).toMatch(/^A continuación Cannonier vs\. Aliskerov Combate 8 de 12 · Favorito( de las casas)?: Aliskerov \d+ %$/i);
+    expect({ shown: m.shown, inDuel: m.inDuel, whole: m.whole, readable: m.readable }, `${label}: no se ve, se sale, se corta o es ilegible`).toEqual({
+      shown: true,
+      inDuel: true,
+      whole: true,
+      readable: true,
+    });
+    if (m.phone) {
+      expect({ inFoot: m.inFoot, methodShown: m.methodShown }, `${label}: en el móvil no ocupa la caja del pie`).toEqual({
+        inFoot: true,
+        methodShown: false,
+      });
+    } else {
+      expect(m.under, `${label}: las esquinas o el guante quedan bajo la franja`).toBe(true);
+      expect(m.photosUnder, `${label}: la franja tapa la cabeza de las fotos`).toBe(true);
     }
   }
   await page.close();

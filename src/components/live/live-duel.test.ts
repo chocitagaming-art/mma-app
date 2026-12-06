@@ -79,6 +79,7 @@ const BODIES = {
 };
 
 const SIG = { red: 41, blue: 27 };
+const NBSP = " ";
 
 /** Azcona (blue, the underdog) wins by decision, R3 5:00. */
 const UPSET = bout({ winnerId: 2, method: "Decision - Unanimous", endRound: 3, endTime: "5:00" });
@@ -224,20 +225,93 @@ describe("LiveDuel: the duel per phase", () => {
     expect(html).toMatch(/class="mid"[\s\S]*?Empate/);
   });
 
-  it("sellando → «Sellando el resultado» WITHOUT role=status (the page's p.sr is the only notice)", () => {
-    const html = duel("sellando", row(bout(), { state: "sealing" }));
+  it("sellando → «Esperando al ganador» WITHOUT role=status (the page's p.sr is the only notice)", () => {
+    const endedAt = new Date(NOW.getTime() - 7 * 60_000 - 20_000);
+    const html = duel("sellando", row(bout(), { state: "sealing", endedAt }));
     expect(html).toContain('data-fase="sellando"');
-    expect(html).toContain("Sellando el resultado");
-    // 5-dic: ESPN gave the Final of a decision 12,5 min after the bell; «Llega en 1-2 minutos» promised
-    // what it is not. Both texts, the long one and the phone's, say it may take minutes.
+    // 6-dic, option 3 of directo-1-sellando: the owner's title, no promise of minutes.
+    expect(html).toContain("<b>Esperando al ganador</b>");
+    expect(html).not.toContain("Sellando");
     expect(html).not.toMatch(/1-2 minutos/);
-    expect(html).toContain("Puede tardar varios minutos y aquí no se adivina.");
-    expect(html).toContain('<span class="sealing__s">Puede tardar unos minutos</span>');
+    expect(html).toContain("ESPN ya ha cerrado el combate y todavía no publica quién gana. Aquí no se adivina.");
+    // how long ESPN has been without a winner, from endedAt, whole minutes (no seconds hand)
+    expect(html).toContain('<span class="sealing__w">ESPN cerró el combate hace 7 min</span>');
+    // the phone's foot is one line: the count REPLACES the short line, it is not added
+    expect(html).toContain('<span class="sealing__s">ESPN lo cerró hace 7 min</span>');
+    expect(count(html, /class="sealing__s"/)).toBe(1);
     expect(html).not.toContain("role=\"status\"");
     expect(html).not.toContain("aria-live");
     expect(html).not.toContain('class="lb"');
     expect(html).not.toContain('class="seal"');
     expect(count(html, /class="num num-xl"/)).toBe(2);
+    // the mock-up's option 3: «Final» under the glove, as the head's «Final» (the figures keep «golpes sig.»)
+    expect(html).toMatch(/class="mid"[\s\S]*?<span>Final<\/span>/);
+  });
+
+  it("sellando: under a minute says so; without endedAt there is no count and the phone keeps «Aquí no se adivina»", () => {
+    const fresh = duel("sellando", row(bout(), { state: "sealing", endedAt: new Date(NOW.getTime() - 40_000) }));
+    expect(fresh).toContain("ESPN cerró el combate hace menos de 1 min");
+    expect(fresh).toContain('<span class="sealing__s">ESPN lo cerró hace menos de 1 min</span>');
+    const unknown = duel("sellando", row(bout(), { state: "sealing", endedAt: null }));
+    expect(unknown).not.toContain("sealing__w");
+    expect(unknown).toContain('<span class="sealing__s">Aquí no se adivina</span>');
+  });
+
+  it("sellando: both corners in colour (the grey is only the loser's, once ESPN names a winner)", () => {
+    const css = DUEL_CSS().replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).not.toMatch(/\[data-fase="sellando"\][^{]*\.duel__ph\s*\{[^}]*filter/);
+    expect(css).not.toMatch(/\[data-fase="sellando"\][^{]*\.duel__luz\s*\{[^}]*opacity:\s*0/);
+    const html = duel("sellando", row(bout(), { state: "sealing" }));
+    expect(html).not.toContain("is-lose");
+  });
+
+  // D9b (the owner, 6-dic, option 1 of directo-4-resultado): from second 0 of
+  // «resultado», a strip «A continuación» with the next fight and its favourite.
+  const NEXT = row(
+    bout({
+      fightId: 102,
+      boutOrder: 6,
+      red: fighter(3, "Levan Chokheli", [15, 3, 0]),
+      blue: fighter(4, "Islam Dulatov", [12, 1, 0]),
+      oddsRed: 1 / 0.41,
+      oddsBlue: 1 / 0.59,
+    }),
+    { state: "next", confirmed: false, position: 8, clock: null },
+  );
+
+  it("resultado + upNext → «A continuación · Chokheli vs. Dulatov · Combate 8 de 12 · Favorito de las casas: Dulatov 59 %»", () => {
+    const html = duel("resultado", row(UPSET, { state: "finished" }), { upNext: NEXT });
+    expect(tagWith(html, "duel")).toContain("data-next");
+    const nx = html.slice(html.indexOf('<div class="nx"'), html.indexOf("</div>", html.indexOf('<div class="nx"')) + 6);
+    expect(text(nx)).toBe("A continuación Chokheli vs. Dulatov" + "Combate 8 de 12 · Favorito de las casas: Dulatov 59" + NBSP + "%");
+    // the phone drops «de las casas» (one line in the foot), the desktop keeps it
+    expect(nx).toContain('<span class="nx__x"> de las casas</span>');
+    // no red: it is neither action nor live nor a result (DESIGN.md)
+    expect(nx).not.toMatch(/tally|plate--red|live/);
+    // React #418: nothing block-level inside a <p>
+    expect(nx).not.toMatch(/<p[^>]*>(?:(?!<\/p>)[\s\S])*<div/);
+    // it is there from second 0 and does not replace the result: the seal stays
+    expect(html).toContain('class="seal"');
+  });
+
+  it("the strip: no odds → no favourite; never outside «resultado»; never without upNext", () => {
+    const noOdds = row(bout({ fightId: 103, oddsRed: null, oddsBlue: null }), { state: "pending", confirmed: false, position: 9 });
+    const plain = duel("resultado", row(UPSET, { state: "finished" }), { upNext: noOdds });
+    expect(text(plain)).toContain("Combate 9 de 12");
+    expect(text(plain)).not.toContain("Favorito");
+    expect(duel("combate", row(bout()), { upNext: NEXT })).not.toContain('class="nx"');
+    expect(duel("entre", row(bout(), { state: "next", confirmed: false }), { upNext: NEXT })).not.toContain('class="nx"');
+    const bare = duel("resultado", row(UPSET, { state: "finished" }));
+    expect(bare).not.toContain('class="nx"');
+    expect(tagWith(bare, "duel")).not.toContain("data-next");
+  });
+
+  it("the strip on the phone (P0-4): in the foot's box, instead of the bar and the method line, never under it", () => {
+    const phone = PHONE();
+    expect(phone).toMatch(/\.dir \.duel > \.nx \{[^}]*grid-row: 3;[^}]*height: 4\.25rem;/);
+    expect(phone).toMatch(/\.dir \.duel\[data-next\] > \.duel__slot \{[^}]*visibility: hidden;/);
+    expect(phone).toMatch(/\.dir \.duel\[data-next\] \.seal \.seal__m \{[^}]*display: none;/);
+    expect(phone).toMatch(/\.dir \.nx__x \{[^}]*display: none;/);
   });
 
   it("previa → the countdown to the first fight, and no lead bar and no XL figure", () => {
@@ -549,7 +623,10 @@ describe("LiveDuel: the duel per phase", () => {
   it("the phone shows the method line: under the winner, in the foot the lead bar leaves (the mock-up's .duel[data-lose] .lb)", () => {
     const phone = PHONE();
     for (const [sel, body] of rulesIn(phone)) {
-      if (sel.split(",").some((s) => /\.seal__m$/.test(s.trim()))) expect(body, sel).not.toMatch(/display:\s*none/);
+      // D9b (6-dic): the one exception, «A continuación» takes the foot (data-next); the state
+      // line above keeps the method and «R2 · 0:44» (the strip's own test, above)
+      if (sel.split(",").some((s) => /\.seal__m$/.test(s.trim()) && !s.includes("[data-next]")))
+        expect(body, sel).not.toMatch(/display:\s*none/);
     }
     expect(rule(phone, ".dir .seal .seal__p")).toMatch(/display:\s*none/);
     const m = rule(phone, ".dir .seal .seal__m");

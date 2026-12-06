@@ -733,4 +733,72 @@ describe("liveSignals", () => {
     const later = liveSignals(rows, series, new Date(NOW.getTime() + 10 * 60_000));
     expect(isMainEventFinished(card, later.closedIds)).toBe(true);
   });
+
+  // D9b (the owner, 6-dic): the result's clock starts at the end of the LAST
+  // SCHEDULED round when ESPN marks it before its Final, and the floor counts
+  // from the first 'post' (the winner). Andrusca vs. Osmanli (21254, 5-dic):
+  // «End R3» 16:05:13Z, Final 16:17:43Z, first 'post' 16:17:46Z.
+  function at(state: "in" | "post", statusName: string, period: number, sampledAt: string): FightTimelineSample {
+    return { state, statusName, period, displayClock: "-", byFighter: { "10": values }, sampledAt };
+  }
+  const DEC_NOW = new Date("2026-12-05T16:18:00Z");
+  const decision = [
+    at("in", "STATUS_IN_PROGRESS", 3, "2026-12-05 16:04:40+00"),
+    at("in", "STATUS_END_OF_ROUND", 3, "2026-12-05 16:05:13+00"),
+    at("in", "STATUS_END_OF_ROUND", 3, "2026-12-05 16:11:00+00"),
+    at("in", "STATUS_END_OF_FIGHT", 3, "2026-12-05 16:17:43+00"),
+    at("post", "STATUS_FINAL", 3, "2026-12-05 16:17:46+00"),
+  ];
+
+  it("D9b: decisión lenta → lastRoundEndAt = el primer «End R3» (a 3 asaltos) y postAt = la primera 'post'", () => {
+    const signals = liveSignals(
+      [stats(21254, "post", "STATUS_FINAL", 3)],
+      new Map([[21254, decision]]),
+      DEC_NOW,
+      new Map([[21254, 3]]),
+    );
+    expect(signals.endedAt.get(21254)?.toISOString()).toBe("2026-12-05T16:17:43.000Z");
+    expect(signals.lastRoundEndAt.get(21254)?.toISOString()).toBe("2026-12-05T16:05:13.000Z");
+    expect(signals.postAt.get(21254)?.toISOString()).toBe("2026-12-05T16:17:46.000Z");
+  });
+
+  it("D9b: el fin de un asalto que NO es el último programado no cuenta (KO en el R2 de 3)", () => {
+    const ko = [
+      at("in", "STATUS_END_OF_ROUND", 1, "2026-12-05 19:00:00+00"),
+      at("in", "STATUS_IN_PROGRESS", 2, "2026-12-05 19:06:38+00"),
+      at("post", "STATUS_FINAL", 2, "2026-12-05 19:10:07+00"),
+    ];
+    const signals = liveSignals([stats(9, "post", "STATUS_FINAL", 2)], new Map([[9, ko]]), DEC_NOW, new Map([[9, 3]]));
+    expect(signals.lastRoundEndAt.has(9)).toBe(false);
+    expect(signals.postAt.get(9)?.toISOString()).toBe("2026-12-05T19:10:07.000Z");
+  });
+
+  it("D9b: guardado a 3 pero hubo R4 → era a 5: el «End R3» no cuenta, el «End R5» sí", () => {
+    const five = [
+      at("in", "STATUS_END_OF_ROUND", 3, "2026-12-05 21:00:00+00"),
+      at("in", "STATUS_IN_PROGRESS", 4, "2026-12-05 21:02:00+00"),
+      at("in", "STATUS_END_OF_ROUND", 5, "2026-12-05 21:12:00+00"),
+      at("post", "STATUS_FINAL", 5, "2026-12-05 21:20:00+00"),
+    ];
+    const signals = liveSignals([stats(21246, "post", "STATUS_FINAL", 5)], new Map([[21246, five]]), DEC_NOW, new Map([[21246, 3]]));
+    expect(signals.lastRoundEndAt.get(21246)?.toISOString()).toBe("2026-12-05T21:12:00.000Z");
+  });
+
+  it("D9b: sin asaltos programados conocidos no se adivina el último: solo el fin de ESPN", () => {
+    const signals = liveSignals([stats(21254, "post", "STATUS_FINAL", 3)], new Map([[21254, decision]]), DEC_NOW);
+    expect(signals.lastRoundEndAt.size).toBe(0);
+    expect(signals.postAt.get(21254)?.toISOString()).toBe("2026-12-05T16:17:46.000Z");
+  });
+
+  it("D9b: un combate aún en curso (sin fin de ESPN) no tiene ni lastRoundEndAt ni postAt", () => {
+    const signals = liveSignals(
+      [stats(21254, "in", "STATUS_END_OF_ROUND", 3)],
+      new Map([[21254, decision.slice(0, 3)]]),
+      DEC_NOW,
+      new Map([[21254, 3]]),
+    );
+    expect(signals.inProgressIds.has(21254)).toBe(true);
+    expect(signals.lastRoundEndAt.size).toBe(0);
+    expect(signals.postAt.size).toBe(0);
+  });
 });
