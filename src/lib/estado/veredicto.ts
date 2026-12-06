@@ -97,6 +97,10 @@ export function comprobarVelada(d: DatosVelada): Comprobacion[] {
   // rojo global toda la velada hiciera lo que hiciera la cámara, que es
   // justamente lo que enseña a no leer los correos — y de paso enmascara los
   // rojos de la cámara, que son los que sí hay que mirar esa noche.
+  //
+  // [n-1] Desde que ULTIMA_VELADA_SQL exige cartelera, `combatesActivos` ya no
+  // llega a 0 desde la consulta: una velada vacía la caza ANTES, en los tres
+  // días previos, `comprobarVeladaSinCartelera`. La rama del 0 queda de red.
   const faltan = d.combatesActivos - d.combatesResueltos;
   const veladaAunRodando = d.horasDesdeElFinal < HORAS_DE_VELADA;
   out.push({
@@ -221,7 +225,7 @@ export type DatosProxima = {
 
 // A partir de aquí una cartelera incompleta deja de ser normal y pasa a ser un
 // problema: ya no da tiempo a que los automatismos semanales la completen.
-const DIAS_PARA_EXIGIR = 3;
+export const DIAS_PARA_EXIGIR = 3;
 
 // El pesaje y el careo NO existen hasta la víspera, así que tienen su propio
 // umbral y es mucho más corto que el de la cartelera. Medido sobre UFC 330: el
@@ -244,10 +248,50 @@ const DIAS_PARA_EXIGIR = 3;
 // dato antes de que alguien tenga el encargo de traerlo no informa: acusa.
 const HORAS_PARA_EXIGIR_VISPERA = 12;
 
+export type DatosVeladaSinCartelera = {
+  nombre: string;
+  /** Días que faltan para su `start_time`. La consulta ya la acota a ≤ 3. */
+  diasQueFaltan: number;
+};
+
+/**
+ * [n-1] La velada PRINCIPAL que empieza en los próximos `DIAS_PARA_EXIGIR`
+ * días y no tiene ni un combate activo.
+ *
+ * POR QUÉ VA APARTE Y NO DENTRO DE `comprobarProxima`. Desde [n-1], «la próxima
+ * velada» de este panel (como la de la portada) exige al menos un combate
+ * activo, así que el bloque de la próxima NUNCA recibe una cartelera vacía: se
+ * la salta y enseña la siguiente con combates, en verde. Sin esto, si el
+ * scraper no carga la cartelera del sábado el guardián se queda callado. La
+ * rama «0 combates» de `comprobarProxima` sigue ahí por si alguien la llama a
+ * mano, pero quien vigila ese caso de verdad es esta.
+ *
+ * Siempre es «mal»: la consulta solo devuelve fila dentro de la ventana, y a
+ * tres días ya no da tiempo a que los automatismos semanales la completen. Más
+ * lejos no se avisa: los eventos «TBD vs. TBD» anunciados con semanas sin
+ * combates son lo normal, y una alarma que salta siempre se deja de leer.
+ */
+export function comprobarVeladaSinCartelera(d: DatosVeladaSinCartelera): Comprobacion {
+  // Redondeo como el subtítulo del bloque de la próxima («faltan N días»), y por
+  // debajo de un día no se dice «0 días», que suena a «ya ha empezado».
+  const dias = Math.round(d.diasQueFaltan);
+  const cuando =
+    d.diasQueFaltan < 1 ? "menos de 1 día" : dias === 1 ? "1 día" : `${dias} días`;
+  return {
+    titulo: "Velada sin combates",
+    nivel: "mal",
+    valor: "0 combates",
+    detalle: `${d.nombre} empieza en ${cuando} y no tiene ni un combate activo. O la cartelera no se ha cargado (lanzar «Refresh upcoming events» a mano) o el evento sobra. Mientras, la portada y este panel enseñan la siguiente velada con combates.`,
+  };
+}
+
 export function comprobarProxima(d: DatosProxima): Comprobacion[] {
   const inminente = d.diasQueFaltan <= DIAS_PARA_EXIGIR;
   const out: Comprobacion[] = [];
 
+  // [n-1] Con la consulta actual, `combatesActivos` vale siempre 1 o más (la
+  // próxima velada exige cartelera). El caso «vacía» lo vigila
+  // `comprobarVeladaSinCartelera`, con su propia consulta.
   out.push({
     titulo: "Cartelera",
     valor: `${d.combatesActivos} combates`,

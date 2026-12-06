@@ -8,8 +8,10 @@ import {
   comprobarPrediccion,
   comprobarProxima,
   comprobarVelada,
+  comprobarVeladaSinCartelera,
   contarSinFotoVisible,
   descontarFotosLocales,
+  DIAS_PARA_EXIGIR,
   peorNivel,
   type Bloque,
   type DatosProxima,
@@ -133,6 +135,36 @@ const PROXIMA_VELADA_SQL = `
     (select count(*) from weigh_ins w join fights f on f.id = w.fight_id
       where f.event_id = p.id and f.status is distinct from 'cancelled') as pesajes
   from proxima p`;
+
+type FilaVeladaVacia = {
+  id: number;
+  name: string | null;
+  start_time: string | Date | null;
+  dias_hasta_la_vacia: string | null;
+};
+
+// [n-1] LA ALARMA QUE EL FILTRO «CON CARTELERA» SE LLEVABA POR DELANTE.
+// PROXIMA_VELADA_SQL exige al menos un combate activo, asi que una velada
+// inminente a la que el scraper no le ha cargado combates YA NO SALE en el
+// bloque de la proxima: se salta y se ensena la siguiente con cartelera, en
+// verde. Medido el 6-dic-2026: si al 1097 se le caen los combates, el bloque
+// pasa al 1104 (a 41 dias, 13 combates) y el guardian no manda nada. Esta
+// consulta pregunta justo eso, SIN el filtro y NEGADO: la velada principal que
+// empieza en los proximos DIAS_PARA_EXIGIR dias y no tiene ni un combate
+// activo. Mas lejos no se mira: los TBD vs. TBD anunciados con semanas sin
+// combates son lo normal.
+// OJO: los backticks estan PROHIBIDOS en estos comentarios; la consulta va
+// dentro de un template literal y uno solo la parte por la mitad.
+const VELADA_VACIA_SQL = `
+  select e.id, e.name, e.start_time,
+    extract(epoch from (e.start_time - now())) / 86400 as dias_hasta_la_vacia
+  from events e
+  where e.start_time is not null and e.start_time >= now()
+    and e.start_time <= now() + interval '${DIAS_PARA_EXIGIR} days'
+    and ${eventoPrincipalSql("e")}
+    and not ${conCarteleraSql("e")}
+  order by e.start_time asc
+  limit 1`;
 
 type FilaCartelera = {
   name: string | null;
@@ -496,13 +528,14 @@ const numOrNull = (v: string | null | undefined): number | null => {
 };
 
 export async function obtenerEstado(): Promise<Estado> {
-  // En paralelo, pero son 9 y el pool tiene 3 conexiones: las demás esperan unos
+  // En paralelo, pero son 10 y el pool tiene 3 conexiones: las demás esperan unos
   // milisegundos. Compensa frente a encadenarlas, y esta ruta la visita una
   // persona cada mucho rato, no un buscador. Ojo: el guardián sí la llama cada
   // hora, así que no conviene engordarla sin motivo.
   // 🪤 Este comentario decía «son 4» cuando ya eran 7, y «son 8» cuando ya eran
-  // 9 (entró CARTELERA_SQL y nadie tocó la cuenta). Van 9. Si añades una
-  // consulta aquí, actualiza el número o vuelve a mentir.
+  // 9 (entró CARTELERA_SQL y nadie tocó la cuenta). Van 10 (la décima,
+  // VELADA_VACIA_SQL, [n-1]). Si añades una consulta aquí, actualiza el número
+  // o vuelve a mentir.
   const [
     [ultima],
     [proxima],
@@ -513,6 +546,7 @@ export async function obtenerEstado(): Promise<Estado> {
     registro,
     sinFoto,
     cartelera,
+    [vacia],
   ] = await Promise.all([
     sql<FilaVelada>(ULTIMA_VELADA_SQL),
     sql<FilaProxima>(PROXIMA_VELADA_SQL),
@@ -523,6 +557,7 @@ export async function obtenerEstado(): Promise<Estado> {
     sql<FilaApunte>(REGISTRO_SQL),
     sql<FilaSinFoto>(SIN_FOTO_SQL),
     sql<FilaCartelera>(CARTELERA_SQL),
+    sql<FilaVeladaVacia>(VELADA_VACIA_SQL),
   ]);
 
   const bloques: Bloque[] = [];
@@ -571,6 +606,28 @@ export async function obtenerEstado(): Promise<Estado> {
       subtitulo: `${proxima.name ?? `Evento ${proxima.id}`} · faltan ${Math.max(0, Math.round(dias))} días`,
       comprobaciones: comprobarProxima(datos),
     });
+  }
+
+  // [n-1] La velada inminente SIN combates. Va al principio del bloque de la
+  // próxima, que es donde el dueño la buscaría; y si no hay ninguna próxima con
+  // cartelera, se abre el bloque solo para ella: precisamente ese es el caso en
+  // que más falta hace.
+  if (vacia) {
+    const nombreVacia = vacia.name ?? `Evento ${vacia.id}`;
+    const alarma = comprobarVeladaSinCartelera({
+      nombre: nombreVacia,
+      diasQueFaltan: num(vacia.dias_hasta_la_vacia),
+    });
+    const bloqueProxima = bloques.find((b) => b.titulo === "La próxima velada");
+    if (bloqueProxima) {
+      bloqueProxima.comprobaciones.unshift(alarma);
+    } else {
+      bloques.push({
+        titulo: "La próxima velada",
+        subtitulo: `${nombreVacia} · sin combates`,
+        comprobaciones: [alarma],
+      });
+    }
   }
 
   if (guardia) {
