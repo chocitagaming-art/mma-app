@@ -24,6 +24,7 @@ import {
 } from "@/lib/fight-timeline";
 import {
   filmClock,
+  filmClockLeft,
   filmMmss,
   filmTotals,
   type FilmCorner,
@@ -125,14 +126,14 @@ function cornerWords(name: string, t: FilmCornerTotals): string {
 export function fichaFilmLabel(
   names: { red: string; blue: string },
   totals: FichaFilmTotals,
-  clock: { round: number; clock: string; official?: boolean },
+  clock: { round: number; clock: string; official?: boolean; left?: boolean },
   measured: { red: boolean; blue: boolean } = { red: true, blue: true },
 ): string {
   const until = clock.official === false ? "hasta la última muestra, en el asalto" : "hasta el final del combate en el asalto";
   const words = (corner: FilmCorner) =>
     measured[corner] ? cornerWords(names[corner], totals[corner]) : `${names[corner]}: sin datos de ESPN`;
   return (
-    `Golpes significativos según las muestras de ESPN, ${until} ${clock.round}, ${clock.clock}. ` +
+    `Golpes significativos según las muestras de ESPN, ${until} ${clock.round}, ${clock.left ? "quedan " : ""}${clock.clock}. ` +
     `${words("red")}; ${words("blue")}.`
   );
 }
@@ -185,16 +186,25 @@ export function fichaFilmRounds(
  * one; otherwise, the clock of the last sample (filmClock). `official` says
  * which: without a record the fight may still be going on, so nothing may call
  * that clock «the end of the fight».
+ *
+ * [reloj] 6-dic (directo-3-reloj.html option 1): without a record and with the
+ * fight still on (`ongoing`: ESPN's last sample is 'in'), the clock is the time
+ * LEFT (`left: true`, the page writes «quedan»), as /en-vivo's scoreboard and
+ * film, the TV and ESPN. A record, or ESPN's closing 'post', keeps the time
+ * played: the official format of a result.
  */
 export function fichaFilmClock(
   now: number,
   endRound: number | null,
   endTime: string | null,
-): { round: number; clock: string; label: string; official: boolean } {
+  ongoing = false,
+): { round: number; clock: string; label: string; official: boolean; left: boolean } {
   const end = fichaFilmEndSeconds(endRound, endTime);
-  if (end == null || endRound == null) return { ...filmClock(now), official: false };
+  if (end == null || endRound == null) {
+    return ongoing ? { ...filmClockLeft(now), official: false, left: true } : { ...filmClock(now), official: false, left: false };
+  }
   const clock = filmMmss(end - (endRound - 1) * 300);
-  return { round: endRound, clock, label: `R${endRound} ${clock}`, official: true };
+  return { round: endRound, clock, label: `R${endRound} ${clock}`, official: true, left: false };
 }
 
 /** What a screen reader hears before the scoreboard clock (the clock itself is «R3 4:34»). */

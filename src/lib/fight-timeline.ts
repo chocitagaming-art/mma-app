@@ -264,6 +264,27 @@ function buildCornerSeries(
   };
 }
 
+// El eje X de una serie: el segundo de combate de cada muestra, en su orden.
+// No decreciente: el reloj del scoreboard puede llegar ligeramente
+// desincronizado de las stats; un retroceso puntual se aplana en vez de
+// dibujar una línea que vuelve atrás. Una muestra sin información temporal
+// propia (post con reloj "-") arrastra el tiempo previo, con suelo en el
+// inicio de su asalto. Exportado para las barritas por asalto de la película
+// (film-marks.ts filmRoundStrikes), que cortan los asaltos por este mismo eje.
+export function timelineElapsed(samples: readonly FightTimelineSample[]): number[] {
+  const elapsed: number[] = [];
+  let prev = 0;
+  let hasPrev = false;
+  for (const sample of samples) {
+    const raw = sampleElapsedSeconds(sample, hasPrev ? prev : null);
+    const floor = (sample.period - 1) * ROUND_SECONDS;
+    prev = raw != null ? Math.max(prev, raw) : Math.max(prev, floor);
+    hasPrev = true;
+    elapsed.push(prev);
+  }
+  return elapsed;
+}
+
 // Serie dibujable de una pelea. Devuelve null si no hay historia suficiente
 // (hace falta al menos una esquina con 2+ puntos para que exista "película").
 export function buildFightTimeline(
@@ -275,21 +296,7 @@ export function buildFightTimeline(
   if (samples.length === 0) {
     return null;
   }
-  // Eje X no decreciente: el reloj del scoreboard puede llegar ligeramente
-  // desincronizado de las stats; un retroceso puntual se aplana en vez de
-  // dibujar una línea que vuelve atrás. Una muestra sin información temporal
-  // propia (post con reloj "-") arrastra el tiempo previo, con suelo en el
-  // inicio de su asalto.
-  const elapsed: number[] = [];
-  let prev = 0;
-  let hasPrev = false;
-  for (const sample of samples) {
-    const raw = sampleElapsedSeconds(sample, hasPrev ? prev : null);
-    const floor = (sample.period - 1) * ROUND_SECONDS;
-    prev = raw != null ? Math.max(prev, raw) : Math.max(prev, floor);
-    hasPrev = true;
-    elapsed.push(prev);
-  }
+  const elapsed = timelineElapsed(samples);
   const red = buildCornerSeries(samples, elapsed, redId, metric);
   const blue = buildCornerSeries(samples, elapsed, blueId, metric);
   if (red.points.length < 2 && blue.points.length < 2) {

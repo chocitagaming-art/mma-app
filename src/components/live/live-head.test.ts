@@ -293,10 +293,21 @@ describe("LiveHead · the state line (.st), state by state", () => {
     expect(block(m, "st__pl")).toMatch(/plate plate--tally/);
     expect(st).toContain("En curso");
     expect(st).toContain("Combate 7 de 12 · última preliminar · Peso Gallo");
-    expect(st).toContain("Asalto 3 · reloj de ESPN");
+    // [reloj] 6-dic (directo-3-reloj.html option 1): ESPN's clock is the time LEFT, and it says so,
+    // with the same word as the film's clock under it («quedan»)
+    expect(st).toContain("Asalto 3 · quedan");
+    expect(st).not.toContain("reloj de ESPN");
     expect(st).toContain("2:41");
     expect(st).toContain("en la última pasada");
     expect(rounds(m).map((r) => r.cls)).toEqual(["done", "done", "live"]);
+  });
+
+  it("combate sin reloj (el descanso: ESPN manda «-»): «Asalto 3» y «—», sin un «quedan» que no queda", () => {
+    const rows = nightRows({ onAir: { clock: null } });
+    const st = text(block(html(view("combate", rows[6], rows), { period: 3 }), "st"));
+    expect(st).toContain("Asalto 3");
+    expect(st).not.toContain("quedan");
+    expect(st).toContain("—");
   });
 
   it("sellando: «Final» + «Sellando resultado», «ESPN da el combate por terminado»", () => {

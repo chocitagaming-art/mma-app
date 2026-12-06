@@ -17,7 +17,7 @@ import {
   fichaFilmRounds,
   fichaFilmTotals,
 } from "@/lib/film-ficha";
-import { filmClock, filmMarks, filmTotals, type FilmCornerTotals, type FilmMark } from "@/lib/film-marks";
+import { filmClock, filmClockLeft, filmMarks, filmTotals, type FilmCornerTotals, type FilmMark } from "@/lib/film-marks";
 
 // d-14 (d14-3): what «La película» of /fights/[id] corrects for a FINISHED
 // fight, without touching filmMarks/filmTotals (which /en-vivo uses as is).
@@ -305,11 +305,20 @@ describe("fichaFilmClock", () => {
     expect(fichaFilmClock(now, 3, "4:34")).toMatchObject({ round: 3, clock: "4:34", official: true });
   });
   it("reloj sin acta: endRound null → filmClock(now)", () => {
-    expect(fichaFilmClock(850, null, "4:34")).toEqual({ ...filmClock(850), official: false });
-    expect(fichaFilmClock(850, 3, null)).toEqual({ ...filmClock(850), official: false });
+    expect(fichaFilmClock(850, null, "4:34")).toEqual({ ...filmClock(850), official: false, left: false });
+    expect(fichaFilmClock(850, 3, null)).toEqual({ ...filmClock(850), official: false, left: false });
+  });
+  it("[reloj] sin acta y en curso: lo que QUEDA (filmClockLeft), como /en-vivo y la tele", () => {
+    expect(fichaFilmClock(792, null, null, true)).toEqual({ ...filmClockLeft(792), official: false, left: true });
+    expect(fichaFilmClock(792, null, null, true)).toMatchObject({ round: 3, clock: "1:48" });
+    // a record always wins: the official end, time played
+    expect(fichaFilmClock(792, 3, "4:34", true)).toMatchObject({ round: 3, clock: "4:34", official: true, left: false });
+    expect(fichaFilmLabel({ red: "A", blue: "B" }, { red: { ssl: 0, td: 0, sub: 0, kd: 0, ctrl: 0 }, blue: { ssl: 0, td: 0, sub: 0, kd: 0, ctrl: 0 } }, fichaFilmClock(792, null, null, true))).toMatch(
+      /hasta la última muestra, en el asalto 3, quedan 1:48\./,
+    );
   });
   it("el acta se normaliza a m:ss y trae su etiqueta", () => {
-    expect(fichaFilmClock(30, 1, " 0:45 ")).toEqual({ round: 1, clock: "0:45", label: "R1 0:45", official: true });
+    expect(fichaFilmClock(30, 1, " 0:45 ")).toEqual({ round: 1, clock: "0:45", label: "R1 0:45", official: true, left: false });
   });
 });
 

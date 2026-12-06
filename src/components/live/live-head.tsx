@@ -233,7 +233,15 @@ function stateParts(
         ),
         line: fightLine(focus, rows, `Combate ${focus.position} de ${focus.total}`),
         espn: {
-          label: period != null ? `Asalto ${period} · reloj de ESPN` : "Reloj de ESPN",
+          // [reloj] 6-dic (directo-3-reloj.html option 1): ESPN's clock is the time LEFT, as the TV;
+          // it says so with the word of the film's clock under it. In the rest (clock «-») there is
+          // nothing left to count: «Asalto N» and «—».
+          label:
+            period != null
+              ? `Asalto ${period}${focus.clock ? " · quedan" : ""}`
+              : focus.clock
+                ? "Quedan"
+                : "Reloj de ESPN",
           value: focus.clock ?? "—",
           small: "en la última pasada",
         },

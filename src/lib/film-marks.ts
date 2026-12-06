@@ -16,6 +16,7 @@
 import {
   ROUND_SECONDS,
   periodForSeconds,
+  timelineElapsed,
   type FightTimeline,
   type FightTimelineSample,
   type TimelinePoint,
@@ -63,6 +64,20 @@ export function filmClock(seconds: number): { round: number; clock: string; labe
   const round = periodForSeconds(seconds);
   const clock = filmMmss(Math.max(0, seconds - (round - 1) * ROUND_SECONDS));
   return { round, clock, label: `R${round} ${clock}` };
+}
+
+/**
+ * [reloj] The clock as the TV and ESPN say it: the round and the time LEFT in
+ * it (the owner's pick, directo-3-reloj.html option 1, 6-dic-2026). The
+ * scoreboard of /en-vivo copies ESPN's display_clock, which counts down; the
+ * film said the time played, so at 16:03:12Z of the 1105 one said 1:48 and the
+ * other 3:12. Same cut as filmClock: 300 s is «R1 0:00», never «R2 5:00».
+ * `label` is for words (marks, aria): «R3, quedan 1:48».
+ */
+export function filmClockLeft(seconds: number): { round: number; clock: string; label: string } {
+  const round = periodForSeconds(seconds);
+  const clock = filmMmss(Math.max(0, round * ROUND_SECONDS - seconds));
+  return { round, clock, label: `R${round}, quedan ${clock}` };
 }
 
 /** The top of the Y axis: the next multiple of 20 (the mock-up's 0 · half · max), at least 20. */
@@ -149,4 +164,66 @@ export function filmTotals(
     };
   };
   return { red: corner("red", redId), blue: corner("blue", blueId) };
+}
+
+export type FilmRoundCorner = {
+  /** Significant strikes landed in the round. */
+  ssl: number;
+  /** All strikes landed in the round; null when ESPN never sent them for this corner. */
+  tsl: number | null;
+};
+export type FilmRound = { round: number; red: FilmRoundCorner; blue: FilmRoundCorner };
+
+/**
+ * [pelicula] The bars per round under the chart (directo-2-pelicula.html,
+ * option 2 WITHOUT the faint line of total strikes: the owner, 6-dic-2026,
+ * «son demasiadas líneas y puede confundir»). Per round and corner, what ESPN's
+ * cumulative count grew in it: the count at the LAST sample of the round minus
+ * the one at the last sample of the round before. Rounds are cut on the film's
+ * own X axis (timelineElapsed), so the break sample (clock «-», on period·300)
+ * closes its round: ESPN drops a round's strikes in a burst when it ends (1105,
+ * end of R1: Osmanli 1 → 17) and they belong to that round.
+ *
+ * Only the rounds already started (live, the row of the round on grows). A
+ * correction that lowers the count gives 0 in that round, never a negative bar.
+ */
+export function filmRoundStrikes(
+  samples: readonly FightTimelineSample[],
+  redId: number | null,
+  blueId: number | null,
+): FilmRound[] {
+  if (samples.length === 0) return [];
+  const elapsed = timelineElapsed(samples);
+  const rounds = Math.max(...elapsed.map((s) => periodForSeconds(s)));
+  const corner = (id: number | null): FilmRoundCorner[] => {
+    const key = id == null ? null : String(id);
+    const ssl: (number | null)[] = Array(rounds + 1).fill(null);
+    const tsl: (number | null)[] = Array(rounds + 1).fill(null);
+    let anyTsl = false;
+    samples.forEach((sample, i) => {
+      const side = key == null ? undefined : sample.byFighter[key];
+      if (!side) return;
+      const p = periodForSeconds(elapsed[i]);
+      if (side.ssl != null) ssl[p] = side.ssl;
+      if (side.tsl != null) {
+        tsl[p] = side.tsl;
+        anyTsl = true;
+      }
+    });
+    const out: FilmRoundCorner[] = [];
+    let prevSsl = 0;
+    let prevTsl = 0;
+    for (let p = 1; p <= rounds; p++) {
+      // a round with no sample of its own carries the count of the one before
+      const curSsl = ssl[p] ?? prevSsl;
+      const curTsl = tsl[p] ?? prevTsl;
+      out.push({ ssl: Math.max(0, curSsl - prevSsl), tsl: anyTsl ? Math.max(0, curTsl - prevTsl) : null });
+      prevSsl = curSsl;
+      prevTsl = curTsl;
+    }
+    return out;
+  };
+  const red = corner(redId);
+  const blue = corner(blueId);
+  return red.map((r, i) => ({ round: i + 1, red: r, blue: blue[i] }));
 }

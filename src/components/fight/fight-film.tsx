@@ -1,6 +1,7 @@
 import { FightFilmChart } from "@/components/fight/fight-film-chart";
 import { Titular } from "@/components/broadcast/titular";
 import { FighterHeadshot } from "@/components/fighter-headshot";
+import { FilmRounds, FilmRoundsKey, filmRoundsHaveTotals } from "@/components/live/film-rounds";
 import { FILM_SUB_PATH, FILM_TD_PATH } from "@/lib/film-geometry";
 import {
   FICHA_FILM_TEXT,
@@ -14,7 +15,7 @@ import {
   fichaFilmRounds,
   fichaFilmTotals,
 } from "@/lib/film-ficha";
-import { filmMarks } from "@/lib/film-marks";
+import { filmClockLeft, filmMarks, filmRoundStrikes } from "@/lib/film-marks";
 import { filmHeadline } from "@/lib/fight-film-headline";
 import { displayLastName } from "@/lib/fight-headline";
 import { buildFightTimeline, type FightTimelineSample } from "@/lib/fight-timeline";
@@ -116,10 +117,16 @@ export function FightFilm({ samples, red, blue, weightClass, endRound, endTime, 
   const titular = filmHeadline(names.red, names.blue, timeline.red.final, timeline.blue.final);
 
   const totals = fichaFilmTotals(samples, red.id, blue.id, timeline);
-  const marks = fichaFilmMarks(filmMarks(timeline), totals);
+  const marksRaw = fichaFilmMarks(filmMarks(timeline), totals);
   const domainSeconds = fichaFilmDomain(timeline.totalSeconds, endRound, endTime);
   const roundsFought = fichaFilmRounds(domainSeconds, endRound, endTime);
-  const clock = fichaFilmClock(timeline.totalSeconds, endRound, endTime);
+  // [reloj] 6-dic: still on (no record, ESPN's last sample 'in') → the time left, «quedan», as /en-vivo
+  const ongoing = samples[samples.length - 1]?.state === "in";
+  const clock = fichaFilmClock(timeline.totalSeconds, endRound, endTime, ongoing);
+  // [pelicula] 6-dic: the bars per round under the chart (film-rounds.tsx, shared with /en-vivo)
+  const roundStrikes = filmRoundStrikes(samples, red.id, blue.id);
+  // the marks' titles speak the scoreboard's clock: the time left while it is on
+  const marks = clock.left ? marksRaw.map((m) => ({ ...m, clock: filmClockLeft(m.seconds).label })) : marksRaw;
   const label = fichaFilmLabel(names, totals, clock, {
     red: timeline.red.final != null,
     blue: timeline.blue.final != null,
@@ -146,6 +153,7 @@ export function FightFilm({ samples, red, blue, weightClass, endRound, endTime, 
         </div>
         <p className="pfilm__clk">
           <span className="sr-only">{fichaFilmClockLead(clock.official)}</span>R{clock.round} <b>{clock.clock}</b>
+          {clock.left ? <small>quedan</small> : null}
         </p>
         <div className="pfilm__sd pfilm__sd--b">
           <Face corner="b" fighter={blue} division={weightClass} />
@@ -165,6 +173,8 @@ export function FightFilm({ samples, red, blue, weightClass, endRound, endTime, 
         label={label}
         uid={uid}
       />
+
+      <FilmRounds rounds={roundStrikes} names={names} prefix="pfilm" />
 
       <ul className="pfilm__leg">
         <li className="pfilm__who">
@@ -211,6 +221,12 @@ export function FightFilm({ samples, red, blue, weightClass, endRound, endTime, 
           </span>
           {FICHA_FILM_TEXT.legendGrip}
         </li>
+        {filmRoundsHaveTotals(roundStrikes) ? (
+          <li>
+            <FilmRoundsKey prefix="pfilm" />
+            barra llena = sig. · clara = totales
+          </li>
+        ) : null}
       </ul>
 
       <p className="pfilm__nota">{note}</p>
