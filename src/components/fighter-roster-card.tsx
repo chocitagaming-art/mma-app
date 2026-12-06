@@ -5,6 +5,7 @@ import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { Pais } from "@/components/country-flag";
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { fighterDisplayName } from "@/lib/fighter-display-name";
+import { countryNameEs } from "@/lib/flags";
 import { inferFighterGender } from "@/lib/fighter-silhouette";
 import { formatRecord, formatStance, formatWeightClass } from "@/lib/format";
 import type { FighterCardData } from "@/lib/types";
@@ -47,10 +48,12 @@ export function FighterRosterCard({ fighter, ranking = null, priority = false, i
   const nicknameId = `roster-card-${fighter.id}-nickname`;
   const detailsId = `roster-card-${fighter.id}-details`;
   const tagId = `roster-card-${fighter.id}-tag`;
+  const countryId = `roster-card-${fighter.id}-country`;
+  const country = countryNameEs(fighter.nationality);
   const weightClass = fighter.latestWeightClass ? formatWeightClass(fighter.latestWeightClass) : "Sin límite";
   const champion = fighter.isChampion;
   const female = inferFighterGender(fighter.name, fighter.latestWeightClass) === "female";
-  const describedBy = [champion ? tagId : null, fighter.nickname ? nicknameId : null, detailsId]
+  const describedBy = [champion ? tagId : null, fighter.nickname ? nicknameId : null, country ? countryId : null, detailsId]
     .filter(Boolean)
     .join(" ");
   const style = { "--i": Math.min(index, 12) } as CSSProperties;
@@ -105,10 +108,19 @@ export function FighterRosterCard({ fighter, ranking = null, priority = false, i
             {/* u-i6e: «Bruno Silva · Peso Mosca» for a real homonym. */}
             {fighterDisplayName(fighter.name, fighter.homonymWeightClass)}
           </span>
+          {/* banderas (the owner, 6-dic): the flag and the country in Spanish, on screen, under the
+              name. NOT in .fc__meta (banderas review): there «Rusia Peso Wélter» took one line and
+              «Brasil» / «Peso Paja (F)» two, so the records of a row stood 25 px apart at 360. Here its
+              height goes into the space above the bottom-aligned meta, like a two-line name. The
+              reader is told what the text is («Nacionalidad:», luchadores.spec). */}
+          {country ? (
+            <span className="fc__pais" id={countryId}>
+              <span className="sr">Nacionalidad: </span>
+              <Pais nationality={fighter.nationality} size="s" />
+            </span>
+          ) : null}
           <span className="fc__meta" id={detailsId}>
             <span className="num num-m">{formatRecord(fighter.wins, fighter.losses, fighter.draws)}</span>
-            {/* banderas (the owner, 6-dic): the flag and the country in Spanish, on screen */}
-            <Pais nationality={fighter.nationality} size="s" className="fc__pais" />
             <span className="fc__div">{weightClass}</span>
             {/* Not on screen, but read out and searchable. */}
             <span className="sr">

@@ -398,6 +398,16 @@ export function countryOptions(nationalities: readonly string[]): { value: strin
     .sort((a, b) => a.label.localeCompare(b.label, "es"));
 }
 
+/**
+ * The option value the «Nacionalidad» select marks for `chosen`: the option of the same
+ * country («United States» → «USA», its only option), or `chosen` as it comes.
+ */
+export function countryOptionValue(chosen: string, options: readonly { value: string }[]): string {
+  if (!chosen) return chosen;
+  const key = countryKey(chosen);
+  return options.find((option) => countryKey(option.value) === key)?.value ?? chosen;
+}
+
 /** Every value of the base that is the same country as `chosen` (at least `chosen` itself). */
 export function sameCountryValues(chosen: string, nationalities: readonly string[]): string[] {
   const key = countryKey(chosen);

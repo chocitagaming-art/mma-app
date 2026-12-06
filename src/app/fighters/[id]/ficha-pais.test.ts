@@ -23,9 +23,23 @@ describe("/fighters/[id]: el país en español", () => {
     expect(page).not.toMatch(/nationality: cleanNationality\(fighter\.nationality\)/);
   });
 
+  // banderas review (6-dic): the JSON-LD said «Atlanaul, Dagestan, Russia» while the page says «(Rusia)»
+  it("lo que lee Google (JSON-LD) lleva también el lugar de nacimiento en español", () => {
+    expect(page).toMatch(/birthPlace: birthPlaceEs\(fighter\.birthPlace\),/);
+    expect(page).not.toMatch(/birthPlace: fighter\.birthPlace,/);
+  });
+
   it("la última pelea y el historial llevan la bandera y el país del rival", () => {
     expect(page).toMatch(/<Pais nationality=\{lastFight\.opponentNationality\} size="s" \/>/);
     expect(page).toMatch(/<Pais nationality=\{fight\.opponentNationality\} size="s" className="hr__pais" \/>/);
+  });
+
+  // banderas review (6-dic): «Polonia ·» on one line and «Victoria · Decisión unánime · R3 5:00» on
+  // the next. The «·» is the result's own ::before now, clipped when the result starts a line.
+  it("en la última pelea el «·» entre país y resultado no queda colgando al final de la línea", () => {
+    expect(page).not.toMatch(/<Pais nationality=\{lastFight\.opponentNationality\} size="s" \/>\s*<span aria-hidden="true">·<\/span>/);
+    expect(page).toMatch(/<Pais nationality=\{lastFight\.opponentNationality\} size="s" \/>\s*\) : null\}\s*<span className="lastf__res">/);
+    expect(css).toMatch(/\.ficha \.lastf__who \.pais \+ \.lastf__res::before\s*\{[^}]*content:\s*"·"/);
   });
 
   // apellidos largos (option 3 of banderas.html §4): data-long and --n from fighter.name, never from the h1's text
@@ -42,11 +56,19 @@ describe("/fighters/[id]: el país en español", () => {
 const css = readFileSync(join(process.cwd(), "src/app/fighters/[id]/ficha.css"), "utf8");
 
 describe("/fighters/[id]: apellidos largos (opción 3, apretar la letra)", () => {
-  it("la caja del nombre es un contenedor y la regla [data-long] solo vale desde 901 px", () => {
+  it("la caja del nombre es un contenedor y la regla [data-long] vale desde 901 px", () => {
     expect(css).toMatch(/\.ficha \.fh__nmbox\s*\{[^}]*container-type:\s*inline-size/);
     const desk = css.slice(css.indexOf("@media (min-width: 901px)"));
     expect(desk).toMatch(
       /\.ficha \.fh__name\[data-long\]\s*\{[^}]*font-stretch:\s*50%;[^}]*font-size:\s*min\(clamp\(3\.4rem, 5\.6vw, 5\.6rem\), calc\(100cqi \/ \(var\(--n\) \* 0\.355\)\)\)/,
+    );
+  });
+
+  // banderas review (6-dic): «MAGOMEDSHARIPO» + «V» from 320 to 375 px. The phone too.
+  it("y en el móvil también: la letra del móvil con la misma red", () => {
+    const phone = css.slice(css.indexOf("@media (max-width: 900px)"));
+    expect(phone).toMatch(
+      /\.ficha \.fh__name\[data-long\]\s*\{[^}]*font-stretch:\s*50%;[^}]*font-size:\s*min\(clamp\(3rem, 15vw, 4\.6rem\), calc\(100cqi \/ \(var\(--n\) \* 0\.355\)\)\)/,
     );
   });
 });

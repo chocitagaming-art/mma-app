@@ -171,3 +171,34 @@ for (const url of [OLIVEIRA, DEBUTANT, HOMONYM]) {
     }
   });
 }
+
+// banderas review (6-dic): option 3 («apretar la letra») was only from 901 px, and at 320-375 the
+// longest surname of the base, Zabit Magomedsharipov (1256, 15 letters), was split «MAGOMEDSHARIPO»
+// + «V». Measured letter by letter: no word of the h1 may break across two lines, at any width.
+test("el apellido más largo de la base no se parte a media palabra, de 320 a 1440", async ({ page }) => {
+  await open(page, "/fighters/1256");
+  await page.evaluate(() => document.fonts.ready);
+  for (const ancho of [320, 340, 360, 375, 390, 600, 900, 901, 1024, 1440]) {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    const partidas = await page.locator("h1.fh__name").evaluate((h1) => {
+      const range = document.createRange();
+      const rotas: string[] = [];
+      const walker = document.createTreeWalker(h1, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent ?? "";
+        for (const match of text.matchAll(/\S+/g)) {
+          const tops = new Set<number>();
+          for (let i = match.index; i < match.index + match[0].length; i++) {
+            range.setStart(node, i);
+            range.setEnd(node, i + 1);
+            const box = range.getBoundingClientRect();
+            if (box.height) tops.add(Math.round(box.top / 4));
+          }
+          if (tops.size > 1) rotas.push(match[0]);
+        }
+      }
+      return rotas;
+    });
+    expect(partidas, `a ${ancho} px se parte a media palabra`).toEqual([]);
+  }
+});

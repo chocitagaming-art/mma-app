@@ -367,7 +367,8 @@ export default async function FighterDetailPage({
       // banderas: what Google reads says the country in Spanish too
       nationality: countryNameEs(fighter.nationality),
       birthDate: fighter.birthDate,
-      birthPlace: fighter.birthPlace,
+      // the same «Atlanaul, Dagestan (Rusia)» the page shows (banderas review, 6-dic)
+      birthPlace: birthPlaceEs(fighter.birthPlace),
       heightCm: fighter.heightCm,
       trainsAt: fighter.trainsAt,
       instagramUrl: detail.socialProfiles.instagramUrl,
@@ -642,15 +643,16 @@ export default async function FighterDetailPage({
                     </b>
                     <span>
                       {/* banderas (banderas.html §3.4): the rival's flag and country first */}
+                      {/* The «·» between them is .lastf__res::before: clipped when the result
+                          starts its own line (ficha.css), never left hanging after the country. */}
                       {countryNameEs(lastFight.opponentNationality) ? (
-                        <>
-                          <Pais nationality={lastFight.opponentNationality} size="s" />
-                          <span aria-hidden="true">·</span>
-                        </>
+                        <Pais nationality={lastFight.opponentNationality} size="s" />
                       ) : null}
-                      {resultWord(lastFight.result)} · {formatMethod(lastFight.method)}
-                      {lastFight.endRound != null ? ` · R${lastFight.endRound}` : ""}
-                      {lastFight.endTime ? ` ${lastFight.endTime}` : ""}
+                      <span className="lastf__res">
+                        {resultWord(lastFight.result)} · {formatMethod(lastFight.method)}
+                        {lastFight.endRound != null ? ` · R${lastFight.endRound}` : ""}
+                        {lastFight.endTime ? ` ${lastFight.endTime}` : ""}
+                      </span>
                     </span>
                   </div>
                 </div>

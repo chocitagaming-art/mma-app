@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Pais } from "@/components/country-flag";
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { fighterDisplayName } from "@/lib/fighter-display-name";
-import { countryOptions } from "@/lib/flags";
+import { countryOptionValue, countryOptions } from "@/lib/flags";
 import { formatStance, formatWeightClass } from "@/lib/format";
 import type { FighterSearchResult } from "@/lib/types";
 
@@ -175,6 +175,9 @@ export function FightersFilterBar({ weightClasses, stances, nationalities, curre
   }
 
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // banderas: each country once («USA» and «United States» are one), in Spanish; an old
+  // link with the other spelling still marks its country (banderas review, 6-dic)
+  const nationalityOptions = countryOptions(nationalities);
   const activeFilters =
     [current.weightClass, current.nationality, current.stance].filter(Boolean).length +
     (current.sort && current.sort !== "relevance" ? 1 : 0);
@@ -330,9 +333,8 @@ export function FightersFilterBar({ weightClasses, stances, nationalities, curre
           "filter-nationality",
           "nationality",
           "Nacionalidad",
-          // banderas: each country once («USA» and «United States» are one), in Spanish
-          countryOptions(nationalities).map(({ value, label }) => [value, label]),
-          current.nationality,
+          nationalityOptions.map(({ value, label }) => [value, label]),
+          countryOptionValue(current.nationality, nationalityOptions),
           "Todas",
         )}
         {select(

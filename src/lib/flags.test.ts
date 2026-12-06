@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   birthPlaceEs,
   countryNameEs,
+  countryOptionValue,
   countryOptions,
   nationalityToCountryCode,
   sameCountryValues,
@@ -186,6 +187,19 @@ describe("banderas: the /fighters filter lists each country once, in Spanish", (
     expect(options.map((o) => o.label)).toEqual(["Atlantis", "Austria", "Brasil", "Estados Unidos", "Inglaterra"]);
     // one value per country, a real value of the base (old links keep working)
     expect(options.find((o) => o.label === "Estados Unidos")?.value).toBe("USA");
+  });
+
+  // banderas review (6-dic): /fighters?nationality=United%20States filtered, but the select said «Todas»:
+  // the only option for the country is «USA». The select marks the option of the same country.
+  it("marks the option of the chosen country, whatever its spelling", () => {
+    const options = countryOptions(["United States", "USA", "South Korea", "Korea", "Brazil"]);
+    expect(countryOptionValue("United States", options)).toBe("USA");
+    expect(countryOptionValue("USA", options)).toBe("USA");
+    expect(countryOptionValue("South Korea", options)).toBe("Korea");
+    expect(countryOptionValue("Brazil", options)).toBe("Brazil");
+    // nothing chosen, or a country that is not in the list: as it comes
+    expect(countryOptionValue("", options)).toBe("");
+    expect(countryOptionValue("Atlantis", options)).toBe("Atlantis");
   });
 
   it("expands a chosen value to every spelling of that country in the base", () => {

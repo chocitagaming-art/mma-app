@@ -116,7 +116,8 @@ describe("/fighters", () => {
     // Gold plate for the champion (and first in his description), grey for the
     // ranked one, an empty spacer for the rest.
     expect(html).toContain('data-champion="true"');
-    expect(html).toMatch(/aria-describedby="roster-card-1-tag roster-card-1-nickname roster-card-1-details"/);
+    // banderas review (6-dic): the country (under the name) is part of the description too
+    expect(html).toMatch(/aria-describedby="roster-card-1-tag roster-card-1-nickname roster-card-1-country roster-card-1-details"/);
     expect(t).toContain("Campeón");
     expect(t).toContain("«The Fearless»");
     expect(t).toContain("#2 · Mosca");
@@ -222,10 +223,27 @@ describe("/fighters: el esqueleto de carga", () => {
 describe("/fighters: bandera + país en español", () => {
   it("cada tarjeta lleva la bandera y el país, y el lector oye el país en español", async () => {
     const html = await render({}, { fighters: [fighter(9, "Ilia Topuria", { nationality: "Spain" })], total: 1 });
-    expect(html).toMatch(/<span class="pais pais--s fc__pais"><img class="pais__b" src="https:\/\/flagcdn\.com\/es\.svg"[^>]*\/><span class="pais__n">España<\/span><\/span>/);
+    // banderas review (6-dic): under the name, out of .fc__meta (the records of a row align)
+    expect(html).toMatch(/<span class="fc__pais" id="roster-card-9-country"><span class="sr">Nacionalidad: <\/span><span class="pais pais--s"><img class="pais__b" src="https:\/\/flagcdn\.com\/es\.svg"[^>]*\/><span class="pais__n">España<\/span><\/span><\/span><span class="fc__meta"/);
     // on screen now, so the screen reader's extra line no longer repeats it
     expect(html).not.toContain("Nacionalidad: España");
     expect(html).not.toContain("Nacionalidad: Spain");
+    // banderas review (6-dic): but the reader is told what that text is («Nacionalidad:», luchadores.spec:165)
+    expect(html).toMatch(/aria-describedby="roster-card-9-country roster-card-9-details"/);
+  });
+
+  // banderas review (6-dic): an old link with the other spelling filtered, but the select said «Todas»
+  it("con ?nationality=United States el desplegable marca «Estados Unidos»", async () => {
+    const html = await render(
+      { nationality: "United States" },
+      {
+        fighters: [],
+        total: 0,
+        filterOptions: { weightClasses: [], stances: [], nationalities: ["Brazil", "USA", "United States"] },
+      },
+    );
+    const select = html.match(/<select id="filter-nationality"[\s\S]*?<\/select>/)?.[0] ?? "";
+    expect(select).toMatch(/<option value="USA" selected="">Estados Unidos<\/option>/);
   });
 
   it("el filtro lista cada país una vez, en español y por orden alfabético", async () => {

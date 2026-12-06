@@ -495,6 +495,8 @@ type Lado = {
   // true: con su badge de ranking; false: sin él; sin poner: el de la semana.
   rango?: boolean;
   bandera?: boolean;
+  // banderas (6-dic): the country's name in the data plate (.l3__sub .pais__n), «México», «Estados Unidos»…
+  pais?: string;
 };
 type Escenario = {
   titulo: string;
@@ -631,6 +633,11 @@ async function escribirEscenario(pagina: Page, escenario: Escenario): Promise<vo
         linea.querySelectorAll("img").forEach((bandera) => bandera.remove());
         if (lado.bandera) linea.prepend(banderaModelo.cloneNode(true));
       }
+      if (lado.pais !== undefined) {
+        const pais = rincon.querySelector(".l3__sub .pais__n");
+        if (!pais) throw new Error(`la esquina ${esquina} no tiene país que escribir`);
+        pais.textContent = lado.pais;
+      }
     }
   }, escenario);
   await pagina.evaluate(() => document.fonts.ready);
@@ -705,6 +712,12 @@ async function medirRotulos(pagina: Page, careo: string, donde: string): Promise
     expect(r.alto - r.pad - r.nota, `${donde}: el rótulo ${r.esquina} ocupa demasiadas líneas`).toBeLessThan(
       r.linea * (1.6 + Math.max(1, r.paisLineas)),
     );
+  }
+  // banderas review (6-dic): /fights/19574 at 390 had «México 24-10-2» in one line and
+  // «Estados Unidos» / «20-9-0» in two (26 and 41 px). The country has its own line and the
+  // record its own, in both corners: same height unless a country itself wraps.
+  if (rotulos[0].nota === rotulos[1].nota && rotulos[0].paisLineas === rotulos[1].paisLineas) {
+    expect(Math.abs(rotulos[0].alto - rotulos[1].alto), `${donde}: rótulos de distinta altura`).toBeLessThanOrEqual(1);
   }
 }
 
@@ -801,6 +814,12 @@ for (const motor of ["chromium", "webkit"] as const) {
           titulo: "apodos desiguales",
           red: { nombre: "Israel Adesanya", apodo: "The Last Stylebender" },
           blue: { nombre: "Shara Magomedov", apodo: "Bullet" },
+        },
+        {
+          // banderas review: a short country and a long one (UFC 335, Moreno contra Johnson)
+          titulo: "países desiguales",
+          red: { nombre: "Brandon Moreno", pais: "México" },
+          blue: { nombre: "Kyoji Horiguchi", pais: "Estados Unidos" },
         },
       ].flatMap((e) => [e, cambiarEsquinas(e)])) {
         await escribirEscenario(pagina, escenario);
