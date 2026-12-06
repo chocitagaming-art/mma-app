@@ -2,7 +2,20 @@
 // agrupado por día. Antes pintaba la hora UTC sin fecha, y una línea de las
 // 01:34 encima de otra de las 15:27 no decía de qué día era ninguna.
 
+import { methodWords } from "@/components/live/live-stats-band";
+
 const ZONA = "Europe/Madrid";
+
+/**
+ * [b-metodos] «sellado · Ian Machado Garry gana por KO/TKO en el R4». El
+ * método va en español con la traducción en frase que ya usa /en-vivo
+ * (`methodWords`, sobre `formatMethod` de las fichas). Antes REGISTRO_SQL lo
+ * pegaba crudo: «por U-DEC», «por KO/TKO - Punches».
+ */
+export function textoSellado(ganador: string | null, metodo: string | null, asalto: number | null): string {
+  const como = methodWords(metodo);
+  return `sellado · ${ganador ?? "?"} gana${como ? ` por ${como}` : ""}${asalto != null ? ` en el R${asalto}` : ""}`;
+}
 
 type ApunteConHora = { ts: string; quien: string; que: string };
 

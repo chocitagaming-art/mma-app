@@ -545,3 +545,56 @@ describe("[n-7] obtenerEstado · el registro trae el instante entero", () => {
     }
   });
 });
+
+describe("[b-metodos · b-sellado-viejo] obtenerEstado · las líneas «sellado» del registro", () => {
+  beforeEach(() => {
+    filaGuardia = guardiaEnMarcha();
+    sqlMock.mockReset();
+    sqlMock.mockImplementation((query: string) =>
+      Promise.resolve(responder(query) as never),
+    );
+  });
+
+  const registroSql = async () => {
+    await obtenerEstado();
+    return sqlMock.mock.calls.map(([q]) => q).find((q) => q.includes("Bucle del directo")) as string;
+  };
+
+  it("[b-sellado-viejo] solo los combates de una velada de hace 2 días como mucho", async () => {
+    // Medido el 7-dic: de los sellados con `updated_at`, 268 caen entre 0 y 2
+    // días después de su velada (el directo y el acta de ufcstats del día
+    // siguiente) y TODOS los demás a 8 días o más: la consolidación del 6-dic
+    // tocó 751 combates de 637 veladas (Strickland, Moicano…) en un solo
+    // instante, y salían como si se sellaran esa noche.
+    const consulta = await registroSql();
+    expect(consulta).toMatch(/join events e on e\.id = f\.event_id/);
+    expect(consulta).toMatch(/\(f\.updated_at at time zone 'UTC'\)::date - e\.event_date between 0 and 2/);
+  });
+
+  it("[b-metodos] el método sale en español, con la traducción de la web: «por KO/TKO», «por decisión dividida»", async () => {
+    filasRegistro = [
+      { ts: new Date("2026-12-06T15:27:42.348Z"), quien: "Resultados", que: null,
+        ganador: "Ian Machado Garry", metodo: "KO/TKO - Punches", asalto: 4 },
+      { ts: new Date("2026-12-06T15:27:41.000Z"), quien: "Resultados", que: null,
+        ganador: "Magomed Tuchalov", metodo: "S-DEC", asalto: 3 },
+      { ts: new Date("2026-12-06T01:34:53.120Z"), quien: "Bucle del directo",
+        que: "capturando · Israel Adesanya vs Roman Kopylov · R5 5:00", ganador: null, metodo: null, asalto: null },
+    ];
+    try {
+      const { registro } = await obtenerEstado();
+      expect(registro.map((a) => a.que)).toEqual([
+        "sellado · Ian Machado Garry gana por KO/TKO en el R4",
+        "sellado · Magomed Tuchalov gana por decisión dividida en el R3",
+        "capturando · Israel Adesanya vs Roman Kopylov · R5 5:00",
+      ]);
+    } finally {
+      filasRegistro = [];
+    }
+  });
+
+  it("el SQL ya no pega el método crudo: lo trae aparte para traducirlo", async () => {
+    const consulta = await registroSql();
+    expect(consulta).not.toMatch(/' por ' \|\| f\.method/);
+    expect(consulta).toMatch(/f\.method as metodo/);
+  });
+});
