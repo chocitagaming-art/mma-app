@@ -137,14 +137,16 @@ export function AutoRefresh({ intervalSeconds = 45 }: { intervalSeconds?: number
       ) : (
         // The pass's words and the warning in boxes of their own: a very narrow line
         // (/en-vivo at 901 px with five rounds) drops the pass's words whole and keeps
-        // «la tele puede ir varios minutos por detrás», the warning against spoilers (5-dic: Fight
+        // «la tele puede ir por detrás», the warning against spoilers (5-dic: Fight
         // Pass went 5-6 min behind ESPN; the old «la tele va 1-2 min por delante» said the opposite).
+        // No «varios minutos» here: at 901 px, five rounds and «Sellando» the line has 176 px and
+        // «la tele puede ir varios min por detrás» needs 226 (measured). The band's note says it whole.
         <span>
           <span className="fr-p">
             <span className="fr-l">Próxima pasada en menos de {intervalSeconds}&nbsp;s</span>
             <span className="fr-s">Pasada cada {intervalSeconds}&nbsp;s</span> ·{" "}
           </span>
-          <span className="fr-w">la tele puede ir varios minutos por detrás</span>
+          <span className="fr-w">la tele puede ir por detrás</span>
         </span>
       )}
       {/* The ONE live region of this component (amendment 10; the page's p.sr is

@@ -57,11 +57,11 @@ describe("auto-refresh.tsx · the freshness line", () => {
     expect(live).toMatch(/<span class="fr-s">Pasada cada 20(?:&nbsp;| )s<\/span>/);
     // 5-dic: Fight Pass went 5-6 min BEHIND ESPN; «1-2 min por delante» promised the opposite.
     expect(live).not.toMatch(/1-2 min|por delante/);
-    expect(live).toContain("la tele puede ir varios minutos por detrás");
+    expect(live).toContain("la tele puede ir por detrás");
     // P0-4's third pass (2-dic): the pass's words and the warning in boxes of their own, so a
     // very narrow line (901 px, five rounds) drops the pass's words WHOLE and keeps the warning.
     expect(live).toMatch(/<span class="fr-p"><span class="fr-l">[^<]*<\/span><span class="fr-s">[^<]*<\/span> · <\/span>/);
-    expect(live).toContain('<span class="fr-w">la tele puede ir varios minutos por detrás</span>');
+    expect(live).toContain('<span class="fr-w">la tele puede ir por detrás</span>');
     const pre = renderToStaticMarkup(createElement(AutoRefresh, { intervalSeconds: 90 }));
     expect(pre).toMatch(/Comprueba de nuevo cada 90(?:&nbsp;| )s hasta que empiece/);
     expect(pre).not.toContain("la tele va");

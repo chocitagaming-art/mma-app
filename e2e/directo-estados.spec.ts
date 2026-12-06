@@ -351,8 +351,8 @@ for (const { name, rounds, firstResult } of TURNEROS) {
           st: await documentRect(page, ".dir .st"),
         }));
         // The texts that matter are whole: «Combate N de M» (the <b> of the
-        // line) ends inside it, and the freshness line («… la tele puede ir varios
-        // minutos por detrás», the warning against spoilers) is not cut.
+        // line) ends inside it, and the freshness line («… la tele puede ir por
+        // detrás», the warning against spoilers) is not cut.
         const text = await page.evaluate(() => {
           const line = document.querySelector(".dir .st__t") as HTMLElement;
           const bold = line.querySelector("b") as HTMLElement;
