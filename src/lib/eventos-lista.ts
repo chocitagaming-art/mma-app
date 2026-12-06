@@ -43,10 +43,14 @@ export function eventBadge(name: string): { code: string; label: string; numbere
 /**
  * The card that leads /eventos: the first upcoming one that may be «the» card
  * of the week (TIER_DESTACABLE: never a Road To UFC or a Contender Series,
- * which still get their row below). The rest keeps its order.
+ * which still get their row below) and that has at least one active fight
+ * ([n-1]: a card announced with no bouts yet keeps its row, it does not lead;
+ * `fightCount` already leaves the cancelled ones out). The rest keeps its order.
  */
-export function pickFeatured<T extends { tier: EventTier }>(events: T[]): { featured: T | null; rest: T[] } {
-  const index = events.findIndex((event) => TIER_DESTACABLE[event.tier]);
+export function pickFeatured<T extends { tier: EventTier; fightCount: number }>(
+  events: T[],
+): { featured: T | null; rest: T[] } {
+  const index = events.findIndex((event) => TIER_DESTACABLE[event.tier] && event.fightCount > 0);
   if (index < 0) return { featured: null, rest: events };
   return { featured: events[index], rest: events.filter((_, i) => i !== index) };
 }

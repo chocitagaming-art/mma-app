@@ -5,22 +5,31 @@
 // made the strip count «0d 00h» and the footer say «Volvemos hoy».
 
 import { parseEventTimestamp } from "@/lib/event-time";
-import type { LivePhase } from "@/lib/live-event";
+import { firstSegmentStart, type LivePhase } from "@/lib/live-event";
 import { ciudadDeLaSede } from "@/lib/sede";
 
 type Candidato = {
   startTime: string | null;
   prelimsTime: string | null;
+  earlyPrelimsTime: string | null;
   location: string | null;
   mainEventFinished: boolean;
 };
 
+/**
+ * `prelimsAt` keeps its name (the payload is public and cached by the CDN), but
+ * since [n-1b] it is the FIRST block of the card: early prelims if there are
+ * any, else prelims, else the main card. It is the same instant the hero's
+ * «Próxima velada» countdown uses (firstSegmentStart): until 6-dic the strip
+ * counted to the prelims (UFC 335: Sun 13, 01:00 in Spain) while the hero
+ * counted to the early prelims (Sat 12, 23:00), two countdowns on one page.
+ */
 export type DatosDeFranja = { prelimsAt: string | null; mainAt: string | null; city: string | null };
 
 export function datosDeFranja(candidato: Candidato | null, phase: LivePhase, now: Date): DatosDeFranja {
   if (!candidato) return { prelimsAt: null, mainAt: null, city: null };
   const city = ciudadDeLaSede(candidato.location);
-  const prelims = parseEventTimestamp(candidato.prelimsTime ?? candidato.startTime);
+  const prelims = firstSegmentStart({ eventDate: null, ...candidato });
   const main = parseEventTimestamp(candidato.startTime);
   const over =
     candidato.mainEventFinished || (phase === "none" && prelims !== null && prelims.getTime() <= now.getTime());

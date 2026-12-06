@@ -1,5 +1,5 @@
 import { sql } from "@/lib/db";
-import { eventoPrincipalSql } from "@/lib/event-tier";
+import { conCarteleraSql, eventoPrincipalSql } from "@/lib/event-tier";
 import { resueltoSqlPredicate } from "@/lib/fight-result";
 import {
   comprobarCatalogo,
@@ -71,6 +71,7 @@ const ULTIMA_VELADA_SQL = `
   from events e
   where e.start_time is not null and e.start_time < now()
     and ${eventoPrincipalSql("e")}
+    and ${conCarteleraSql("e")}
   order by e.start_time desc
   limit 1`;
 
@@ -102,6 +103,7 @@ const PROXIMA_VELADA_SQL = `
     from events e
     where e.start_time is not null and e.start_time >= now()
       and ${eventoPrincipalSql("e")}
+      and ${conCarteleraSql("e")}
     order by e.start_time asc
     limit 1
   ), esquinas as (
@@ -152,6 +154,7 @@ const CARTELERA_SQL = `
     select id from events
      where start_time is not null and start_time >= now()
        and ${eventoPrincipalSql("")}
+       and ${conCarteleraSql("")}
      order by start_time asc limit 1
   ), esquinas as (
     select unnest(array[f.fighter_red_id, f.fighter_blue_id]) as fighter_id
@@ -340,6 +343,7 @@ const GUARDIA_SQL = `
     from events e
     where e.start_time is not null and e.start_time >= now()
       and ${eventoPrincipalSql("e")}
+      and ${conCarteleraSql("e")}
     order by e.start_time asc limit 1
   ), en_marcha as (
     -- MISMO criterio que scripts/live_watchdog.py: se entra por la HORA y se

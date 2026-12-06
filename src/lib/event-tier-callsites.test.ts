@@ -185,6 +185,44 @@ describe("el filtro del evento destacado · dentro de events.ts", () => {
   });
 });
 
+// [n-1] «LA PRÓXIMA VELADA» TIENE QUE TENER CARTELERA: al menos un combate
+// activo (`conCarteleraSql`). Va en los sitios que eligen la velada que viene o
+// la que se vigila — siete — y NO en «Último evento» (getLastEventResults), ni
+// en las listas, el buscador, el sitemap o la ficha, que preguntan otra cosa.
+// Un evento sin combates sigue existiendo y se sigue pudiendo abrir.
+function llamadasCartelera(fuente: string): number {
+  return (fuente.match(/conCarteleraSql\(/g) ?? []).length;
+}
+
+describe("[n-1] el filtro «con cartelera» · dónde se usa", () => {
+  it("🔴 está en los siete sitios que eligen «la próxima velada», y en ninguno más", () => {
+    const reparto: Record<string, number> = {};
+    for (const ruta of FUENTES) {
+      if (ruta === DEFINICION) continue;
+      const cuantas = llamadasCartelera(leerFuente(ruta));
+      if (cuantas > 0) reparto[ruta] = cuantas;
+    }
+    expect(reparto).toEqual({
+      // El hero de la portada. NO «Último evento».
+      "lib/queries/events.ts": 1,
+      // `getLiveEventCandidate`: /en-vivo, /ufc-hoy, el chip y /api/live/now.
+      "lib/queries/live.ts": 1,
+      // La última velada, la próxima, sus fotos y el CTE `proxima` de la guardia
+      // (el CTE `en_marcha` ya exige combates sin resolver).
+      "lib/estado/consulta.ts": 4,
+      // `EVENTO_SQL`: qué velada se vigila.
+      "lib/directo/consulta.ts": 1,
+    });
+  });
+
+  it("🔴 dentro de events.ts, solo el hero: «Último evento», las listas, el buscador y la ficha no", () => {
+    const conFiltro = [...FUNCIONES]
+      .filter(([, cuerpo]) => llamadasCartelera(cuerpo) > 0)
+      .map(([nombre]) => nombre);
+    expect(conFiltro).toEqual(["getNextEventHeroUncached"]);
+  });
+});
+
 // LA LISTA DE /eventos SIN ROAD TO UFC (el dueño, 30-oct-2026: «solo los Road to
 // UFC»: dos combates, sin póster ni sede, «no queda bien»). Es otra pregunta que
 // la del destacado y lleva su propio predicado, `enListaDeEventosSql`, en las DOS

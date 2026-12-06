@@ -3,7 +3,7 @@ import { unstable_cache } from "next/cache";
 
 import { sql } from "@/lib/db";
 import { groupBoutsBySegment } from "@/lib/event-sections";
-import { enListaDeEventosSql, eventoPrincipalSql, type EventTier } from "@/lib/event-tier";
+import { conCarteleraSql, enListaDeEventosSql, eventoPrincipalSql, type EventTier } from "@/lib/event-tier";
 import { containsPattern, startsWithPattern } from "@/lib/sql-like";
 import type {
   EventBout,
@@ -838,6 +838,9 @@ async function getNextEventHeroUncached(): Promise<NextEventHero | null> {
        -- (2 combates, sin sede ni póster) desplazó de la portada al UFC Fight
        -- Night del sábado. Ver src/lib/event-tier.ts y la migración 028.
        AND ${eventoPrincipalSql("e")}
+       -- [n-1] Y una velada anunciada sin un solo combate activo tampoco: la
+       -- portada contaba hacia un evento vacío si caía antes por fecha.
+       AND ${conCarteleraSql("e")}
      ORDER BY e.event_date ASC, e.id ASC
      LIMIT 1`,
   );

@@ -16,7 +16,7 @@ vi.mock("@/lib/db", () => ({ sql: vi.fn() }));
 
 import { sql } from "@/lib/db";
 import { obtenerEstado } from "@/lib/estado/consulta";
-import { eventoPrincipalSql } from "@/lib/event-tier";
+import { conCarteleraSql, eventoPrincipalSql } from "@/lib/event-tier";
 
 const sqlMock = vi.mocked(sql);
 
@@ -149,6 +149,13 @@ const NUCLEO_TIER = eventoPrincipalSql("e").replace(/^e\./, "");
 function vecesElPredicado(query: string): number {
   const escapado = NUCLEO_TIER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return (query.match(new RegExp(escapado, "gi")) ?? []).length;
+}
+
+/** [n-1] Cuántas veces pide una consulta «con al menos un combate activo». Se
+ *  cuenta la parte del EXISTS anterior al alias, para valer con cualquiera. */
+const NUCLEO_CARTELERA = conCarteleraSql("e").split("= e.id")[0];
+function vecesConCartelera(query: string): number {
+  return query.split(NUCLEO_CARTELERA).length - 1;
 }
 
 describe("obtenerEstado · qué le pregunta el turno de guardia a la base", () => {
@@ -319,11 +326,11 @@ describe("obtenerEstado · qué evento mira el panel", () => {
     const reparto: [string, string, number][] = [
       ["la última velada", "horas_desde_el_final", 1],
       ["la próxima velada", "sin_foto_cuerpo_en_la_base", 1],
-      // Se localiza por su CTE `esquinas`, no por el alias `tiene_cuerpo`: desde
-      // que la consulta de fotos del catálogo también devuelve `tiene_cuerpo`
-      // (28-ago-2026), ese trozo ya no es único y localizaba la consulta
-      // equivocada. El CTE sí lo es.
-      ["las fotos de la cartelera", "esquinas as (", 1],
+      // Se localiza por su CTE `proxima` sin alias, no por `tiene_cuerpo` (desde
+      // el 28-ago-2026 también lo devuelve la de fotos del catálogo) ni por el
+      // CTE `esquinas` (la próxima velada también lo tiene, y `find` se quedaba
+      // con ella: [n-1], 6-dic-2026). «select id from events» solo está aquí.
+      ["las fotos de la cartelera", "select id from events", 1],
       // DOS, y no es un descuido: el CTE `proxima` (de dónde sale la hora del
       // arranque que enseña el panel) y el CTE `en_marcha` (qué velada se está
       // grabando AHORA) son dos preguntas distintas sobre la misma tabla. Con
@@ -341,6 +348,50 @@ describe("obtenerEstado · qué evento mira el panel", () => {
       expect(consulta, `no se encontró la consulta de ${nombre}`).toBeDefined();
       expect(vecesElPredicado(consulta as string), nombre).toBe(esperadas);
     }
+  });
+
+  // [n-1] Y la próxima velada tiene que tener cartelera: al menos un combate
+  // activo. Una anunciada sin combates hacía que el panel contara las horas
+  // hasta un evento vacío y vigilara su arranque. Va en las cuatro que ELIGEN
+  // la velada (la última, la próxima, sus fotos y el CTE `proxima` de la
+  // guardia) y NO en `en_marcha`, que ya exige combates sin resolver, ni en el
+  // catálogo.
+  it("🔴 [n-1] el filtro «con cartelera» va en las cuatro que eligen la velada, una vez en cada una", async () => {
+    const reparto: [string, string, number][] = [
+      ["la última velada", "horas_desde_el_final", 1],
+      ["la próxima velada", "sin_foto_cuerpo_en_la_base", 1],
+      ["las fotos de la cartelera", "select id from events", 1],
+      ["el turno de guardia", "velada_en_marcha", 1],
+      ["el catálogo", "eventos_pasados_incompletos", 0],
+    ];
+
+    await obtenerEstado();
+    const consultas = sqlMock.mock.calls.map(([query]) => query);
+    for (const [nombre, marca, esperadas] of reparto) {
+      const consulta = consultas.find((q) => q.includes(marca));
+      expect(consulta, `no se encontró la consulta de ${nombre}`).toBeDefined();
+      expect(vecesConCartelera(consulta as string), nombre).toBe(esperadas);
+    }
+    const total = consultas.reduce((n, q) => n + vecesConCartelera(q), 0);
+    expect(total).toBe(4);
+  });
+
+  it("🪤 [n-1] en la guardia va en el CTE `proxima`, no en `en_marcha`", async () => {
+    await obtenerEstado();
+    const guardia = sqlMock.mock.calls
+      .map(([query]) => query)
+      .find((q) => q.includes("velada_en_marcha")) as string;
+    const proxima = guardia.slice(guardia.indexOf("proxima as ("), guardia.indexOf("en_marcha as ("));
+    expect(vecesConCartelera(proxima)).toBe(1);
+  });
+
+  it("🪤 [n-1] las fotos de la cartelera (FROM events sin alias) correlacionan con events.id", async () => {
+    await obtenerEstado();
+    const fotos = sqlMock.mock.calls
+      .map(([query]) => query)
+      .find((q) => q.includes("select id from events")) as string;
+    expect(fotos).toContain(conCarteleraSql(""));
+    expect(fotos).toContain("f_cartelera.event_id = events.id");
   });
 
   it("🪤 pero NO en el catálogo, y ahí ponerlo sería el fallo", async () => {
