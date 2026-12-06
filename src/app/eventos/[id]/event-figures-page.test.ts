@@ -219,7 +219,17 @@ describe("/eventos/[id], past event: the figures under the headline", () => {
     expect(html).not.toContain('class="ecf"');
     expect(texto(html)).not.toContain("El estelar, en cifras");
     expect(html).toContain('class="ncf"');
-    expect(html).toMatch(/class="res-top res-top--cifras"/);
+    // The class that puts the night back under the headline (evento.css; the
+    // e2e measures it): without it the first column is the headline alone.
+    expect(html).toMatch(/class="res-top res-top--cifras res-top--sin-estelar"/);
+  });
+
+  it("con las del estelar, la cabecera no lleva res-top--sin-estelar", async () => {
+    setEvent();
+    data.raw = { official: [], sample: SAMPLE_22315, scorecards: [] };
+    const html = await renderAt("2026-12-06T20:00:00Z");
+    expect(html).toContain('class="ecf"');
+    expect(html).not.toContain("res-top--sin-estelar");
   });
 
   it("a los 8 días, sin tarjetas: la línea de las tarjetas no sale", async () => {

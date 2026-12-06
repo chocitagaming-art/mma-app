@@ -46,3 +46,35 @@ describe("evento.css: the «Dónde verlo» chevron (r-8)", () => {
     expect(css).toMatch(/\.evd \.ev-watch\[aria-expanded="true"\]:hover \.chev/);
   });
 });
+
+// n-2 (6-dic-2026), review of the A3: a past event with no main-event figures
+// (1042, 1043, 1094) left the first column holding the headline alone, ~720 px
+// of nothing. page.tsx sets `res-top--sin-estelar` and the night goes back
+// under the headline (e2e/evento-cifras.spec.ts measures it; this runs without
+// a database).
+describe("evento.css: no main-event figures (res-top--sin-estelar)", () => {
+  /** The body of the (only) rule for `selector`. */
+  const rule = (selector: string) => {
+    const at = css.indexOf(`${selector} {`);
+    expect(at, selector).toBeGreaterThan(-1);
+    return css.slice(at, css.indexOf("}", at));
+  };
+
+  it("the night takes the main event's place, under the headline", () => {
+    expect(rule(".evd .res-top--cifras.res-top--sin-estelar")).toMatch(/"head win side"\s*"noche win side"/);
+    expect(rule(".evd .res-top--cifras.res-top--nowin.res-top--sin-estelar")).toMatch(/"head side"\s*"noche side"/);
+  });
+
+  it("with no rule above it and 2 × 2, as before the A3", () => {
+    expect(rule(".evd .res-top--cifras.res-top--sin-estelar > .ncf")).toMatch(/border-top:\s*0/);
+    expect(rule(".evd .res-top--cifras.res-top--sin-estelar > .ncf .ncf__grid")).toMatch(
+      /grid-template-columns:\s*repeat\(2,/,
+    );
+  });
+
+  it("after the A3 places, so it wins (same media, later in the file)", () => {
+    expect(css.indexOf(".evd .res-top--cifras.res-top--sin-estelar {")).toBeGreaterThan(
+      css.lastIndexOf('"estelar noche noche"'),
+    );
+  });
+});

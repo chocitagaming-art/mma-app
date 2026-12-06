@@ -419,7 +419,15 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           {liveCard ? actions : null}
           {!isUpcoming && (headline || tally || event.imageUrl || figures) ? (
             <div
-              className={["res-top", winner ? null : "res-top--nowin", figures ? "res-top--cifras" : null]
+              className={[
+                "res-top",
+                winner ? null : "res-top--nowin",
+                figures ? "res-top--cifras" : null,
+                // No main-event figures (no fight_stats, no live sample): the
+                // night goes back under the headline, or the first column
+                // would be empty (evento.css, 1a').
+                figures && !mainFigures ? "res-top--sin-estelar" : null,
+              ]
                 .filter(Boolean)
                 .join(" ")}
             >

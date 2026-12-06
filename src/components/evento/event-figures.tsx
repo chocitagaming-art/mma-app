@@ -94,7 +94,8 @@ export function MainFightFiguresPanel({ figures }: { figures: MainFigures }) {
 export function NightFiguresPanel({ figures }: { figures: NightFigures }) {
   return (
     // --ncf-n: as many columns as boxes when the night runs across the page
-    // (A3, from 1181 px); narrower, evento.css keeps it 2 × 2.
+    // (A3, from 1248 px); narrower, or under the headline when there are no
+    // main-event figures, evento.css keeps it 2 × 2.
     <section
       className="ncf"
       aria-labelledby="ncf-t"

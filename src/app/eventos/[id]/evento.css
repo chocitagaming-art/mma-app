@@ -1117,6 +1117,14 @@
     .evd .res-top--cifras > .ncf .ncf__grid {
       grid-template-columns: repeat(var(--ncf-n, 4), minmax(0, 1fr));
     }
+    /* The bookmakers' box grows down (as the mock-up's, which it fills) and
+       the poster ends where the main event ends: 165-174 px of nothing under
+       the poster otherwise (review of 6-dic, 1248-1440; the build's main
+       event is ~180 px taller than the mock-up's). */
+    .evd .res-top--cifras > .res-side {
+      align-self: stretch;
+      grid-template-rows: 1fr auto;
+    }
   }
   @media (min-width: 901px) and (max-width: 1247px) {
     /* The first column is narrow here (270-510 px) and the main event, in
@@ -1136,11 +1144,19 @@
         "estelar noche noche";
       grid-template-rows: auto auto 1fr;
     }
+    /* No winner (a draw, a no contest): no photo, and the night squeezed in
+       the 300 px column left ~220 px under the main event (review of 6-dic,
+       1024). The A3 places instead: the night across, the box stretched. */
     .evd .res-top--cifras.res-top--nowin {
       grid-template-areas:
         "head side"
         "estelar side"
-        "estelar noche";
+        "noche noche";
+      grid-template-rows: auto 1fr auto;
+    }
+    .evd .res-top--cifras.res-top--nowin > .res-side {
+      align-self: stretch;
+      grid-template-rows: 1fr auto;
     }
     .evd .res-top--cifras > .ncf {
       align-self: start;
@@ -1164,6 +1180,32 @@
       row-gap: 6px;
       white-space: normal;
       text-align: center;
+    }
+  }
+  @media (min-width: 901px) {
+    /* No main-event figures (3 of 798 past events, 6-dic: 1042, 1043, 1094):
+       with the A3 places the first column held the headline alone, ~720 px
+       of nothing under it (review of 6-dic, 1094 at 1024). The night goes
+       back under the headline, 2 × 2, with no rule above it. */
+    .evd .res-top--cifras.res-top--sin-estelar {
+      grid-template-areas:
+        "head win side"
+        "noche win side";
+      grid-template-rows: auto 1fr;
+    }
+    .evd .res-top--cifras.res-top--nowin.res-top--sin-estelar {
+      grid-template-areas:
+        "head side"
+        "noche side";
+    }
+    .evd .res-top--cifras.res-top--sin-estelar > .ncf {
+      align-self: start;
+      margin-top: 0;
+      padding-top: 0;
+      border-top: 0;
+    }
+    .evd .res-top--cifras.res-top--sin-estelar > .ncf .ncf__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   @media (max-width: 900px) {

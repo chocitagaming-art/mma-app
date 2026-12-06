@@ -14,8 +14,13 @@ import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
 //     380-510 px vacíos bajo el póster;
 //   · a 390: estelar bajo la foto del ganador y antes de «Favorito de las
 //     casas»; la noche, la última, después del póster, en 2 columnas.
-// Y en todos los anchos: las columnas acaban más o menos igual (< 200 px de
-// diferencia) y nada se sale de la pantalla ni de su panel.
+// Y en todos los anchos: las columnas acaban más o menos igual y nada se sale
+// de la pantalla ni de su panel. Desde 1248 la caja de las casas se alarga y
+// el póster acaba con el estelar (≤ 8 px de diferencia); de 901 a 1247 el
+// salto de anchos deja hasta ~180 px bajo el estelar (< 200).
+// Sin cifras del estelar (1042, 1043, 1094 a 6-dic) la cabecera lleva
+// `res-top--sin-estelar` y la noche vuelve bajo el titular, 2 × 2: con la
+// colocación A3 quedaban ~720 px vacíos bajo el titular.
 // /eventos/1105 (Adesanya vs. Kopylov, 5-dic-2026) tiene la muestra del
 // directo del estelar y 14 combates con resultado (base, 6-dic). Si en la base
 // que haya delante le falta alguno de los dos bloques, el test SE SALTA (un
@@ -23,8 +28,12 @@ import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
 // código pinta los bloques lo vigila event-figures-page.test.ts, sin base.
 
 const EVENTO = "/eventos/1105";
-/** Mayor diferencia admitida entre el final de las columnas (A3: «que no queden huecos»). */
+/** Mayor diferencia admitida entre el final de las columnas (A3: «que no queden huecos»), de 901 a 1247. */
 const HUECO_MAX = 200;
+/** Desde 1248, con la caja de las casas estirada: las tres columnas acaban igual. */
+const HUECO_FILA_ANCHA = 8;
+/** Un evento pasado sin cifras del estelar (sin fight_stats ni muestra del directo; base, 6-dic). */
+const SIN_ESTELAR = "/eventos/1094";
 
 const PNG_RELLENO = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADUlEQVQImWNgYGBgAAAABQABh6FO1AAAAABJRU5ErkJggg==",
@@ -125,8 +134,10 @@ type Medidas = Awaited<ReturnType<typeof cajas>>;
 
 /** Cuánto acaba antes la columna más corta que la más larga, en px. */
 function hueco(c: Medidas, filaAncha: boolean): number {
+  // El póster, no .res-side: desde 1248 la columna se estira (acabaría igual
+  // aunque su contenido no llegara).
   const finales = filaAncha
-    ? [c.estelar.bottom, c.ganador.bottom, c.lado.bottom] // las tres columnas, sobre la noche
+    ? [c.estelar.bottom, c.ganador.bottom, c.poster.bottom] // las tres columnas, sobre la noche
     : [c.estelar.bottom, c.noche.bottom]; // el estelar a la izquierda; ganador, casas y noche a la derecha
   return Math.max(...finales) - Math.min(...finales);
 }
@@ -147,7 +158,9 @@ test(`${EVENTO} a 1440: el estelar bajo el titular y la noche, una fila a todo l
   expect(Math.abs(c.noche.left - c.titular.left), "desde el borde izquierdo").toBeLessThanOrEqual(1);
   expect(Math.abs(c.noche.right - c.lado.right), "hasta el borde derecho").toBeLessThanOrEqual(1);
   expect(c.cajasPorFila, "las cajas de la noche, en una fila").toEqual([4]);
-  expect(hueco(c, true), "las tres columnas acaban más o menos igual").toBeLessThan(HUECO_MAX);
+  // La caja de las casas se alarga (como la de la maqueta) y el póster acaba con el estelar.
+  expect(c.casas.bottom - c.casas.top, "la caja de las casas, alargada").toBeGreaterThan(400);
+  expect(hueco(c, true), "las tres columnas acaban igual").toBeLessThanOrEqual(HUECO_FILA_ANCHA);
   expect(c.fuera).toEqual([]);
   expect(c.barraMax, "las barras, como la maqueta (110 px), no recortadas").toBeGreaterThanOrEqual(100);
   expect(c.carril, "sin carril gris: una barra a 0 no se ve").toBe("rgba(0, 0, 0, 0)");
@@ -195,7 +208,176 @@ test(`${EVENTO} entre 901 y 1366: sin huecos grandes y nada se sale de su panel`
       expect.soft(c.noche.left, `a ${width}: a la derecha del estelar`).toBeGreaterThanOrEqual(c.estelar.right);
       expect.soft(c.cajasPorFila, `a ${width}: en 2 × 2`).toEqual([2, 2]);
     }
-    expect.soft(hueco(c, filaAncha), `a ${width}: las columnas acaban más o menos igual`).toBeLessThan(HUECO_MAX);
+    if (filaAncha) {
+      expect.soft(hueco(c, true), `a ${width}: las tres columnas acaban igual`).toBeLessThanOrEqual(HUECO_FILA_ANCHA);
+    } else {
+      expect.soft(hueco(c, false), `a ${width}: las columnas acaban más o menos igual`).toBeLessThan(HUECO_MAX);
+    }
     await expectNoHorizontalOverflow(page, `${EVENTO} a ${width}`);
+  }
+});
+
+// ── Sin cifras del estelar, y sin ganador ──
+// Lo que miden: dónde acaba cada columna y que la noche no se salga.
+
+type Columnas = {
+  titular: Caja;
+  ganador: Caja | null;
+  noche: Caja;
+  /** Lo último de la columna de la derecha (el póster, o la caja de las casas si no hay póster). */
+  finLado: Caja | null;
+  lado: Caja;
+  estelar: Caja | null;
+  cajasPorFila: number[];
+  fuera: string[];
+};
+
+async function columnas(page: Page): Promise<Columnas> {
+  return page.evaluate(() => {
+    const caja = (sel: string) => {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0) throw new Error(`${sel} sin caja`);
+      return { top: r.top + scrollY, bottom: r.bottom + scrollY, left: r.left, right: r.right };
+    };
+    const seguro = (sel: string) => {
+      const c = caja(sel);
+      if (!c) throw new Error(`no encuentro ${sel}`);
+      return c;
+    };
+    const fuera: string[] = [];
+    const s = document.querySelector(".ncf")!.getBoundingClientRect();
+    for (const el of document.querySelectorAll(".ncf *")) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || getComputedStyle(el).display === "none") continue;
+      if (r.left < s.left - 1 || r.right > s.right + 1) fuera.push(`${el.className || el.tagName}`);
+    }
+    const filas = new Map<number, number>();
+    for (const el of document.querySelectorAll(".ncf__box")) {
+      const top = Math.round(el.getBoundingClientRect().top);
+      filas.set(top, (filas.get(top) ?? 0) + 1);
+    }
+    return {
+      titular: seguro(".res-top > .titular"),
+      ganador: caja(".rh__win"),
+      noche: seguro(".ncf"),
+      finLado: caja(".res-side > :last-child"),
+      lado: seguro(".res-side"),
+      estelar: caja(".ecf"),
+      cajasPorFila: [...filas.values()],
+      fuera,
+    };
+  });
+}
+
+const relayout = (page: Page) =>
+  page.evaluate(() => new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok()))));
+
+/**
+ * Simula otro evento sobre el 1105: quita `quitar` y pone `clase` a la
+ * cabecera, y lo MANTIENE. React vuelve a montar la cabecera cuando quiere
+ * (medido: tras un cambio de ancho, a veces a 901 y a veces a 1024, el bloque
+ * había vuelto), así que un observador lo reaplica a cada cambio del DOM, y
+ * se espera a verlo aplicado antes de medir.
+ */
+async function simular(page: Page, quitar: string, clase: string): Promise<void> {
+  await page.evaluate(
+    ([sel, cls]) => {
+      const aplicar = () => {
+        document.querySelector(sel)?.remove();
+        const top = document.querySelector(".res-top");
+        if (top && !top.classList.contains(cls)) top.classList.add(cls);
+      };
+      aplicar();
+      new MutationObserver(aplicar).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    },
+    [quitar, clase] as const,
+  );
+}
+
+async function esperarSimulado(page: Page, quitar: string, clase: string): Promise<void> {
+  await relayout(page);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        ([sel, cls]) => document.querySelector(sel) == null && document.querySelector(".res-top")!.classList.contains(cls),
+        [quitar, clase] as const,
+      ),
+    )
+    .toBe(true);
+  await relayout(page);
+}
+
+/** La noche bajo el titular y las columnas acabando más o menos igual. */
+function comprobarSinEstelar(c: Columnas, donde: string, huecoMax: number) {
+  expect.soft(c.estelar, `${donde}: sin bloque del estelar`).toBeNull();
+  expect.soft(c.noche.top - c.titular.bottom, `${donde}: la noche, pegada bajo el titular`).toBeLessThan(80);
+  expect.soft(Math.abs(c.noche.left - c.titular.left), `${donde}: en la columna del titular`).toBeLessThanOrEqual(1);
+  if (c.ganador) {
+    expect.soft(c.noche.right, `${donde}: a la izquierda del ganador`).toBeLessThanOrEqual(c.ganador.left + 1);
+  }
+  expect.soft(Math.max(...c.cajasPorFila), `${donde}: 2 por fila (2 × 2)`).toBe(2);
+  expect.soft(c.fuera, `${donde}: nada se sale de la noche`).toEqual([]);
+  // Sin casas ni póster (1094) la columna de la derecha está vacía: no cuenta.
+  const finales = [c.noche, c.finLado, c.ganador].filter((x): x is Caja => x != null).map((x) => x.bottom);
+  expect
+    .soft(Math.max(...finales) - Math.min(...finales), `${donde}: las columnas acaban más o menos igual`)
+    .toBeLessThan(huecoMax);
+}
+
+test(`${EVENTO} sin el bloque del estelar (simulado): la noche vuelve bajo el titular`, async ({ page }) => {
+  // El HTML de un evento sin cifras del estelar es el del 1105 sin .ecf y con
+  // la clase que pone page.tsx (event-figures-page.test.ts lo vigila): así se
+  // mide siempre, con la base que haya.
+  await abrir(page, 1024, 900);
+  await simular(page, ".ecf", "res-top--sin-estelar");
+  for (const width of [901, 1024, 1180, 1248, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await esperarSimulado(page, ".ecf", "res-top--sin-estelar");
+    comprobarSinEstelar(await columnas(page), `a ${width}`, 200);
+    await expectNoHorizontalOverflow(page, `${EVENTO} sin estelar a ${width}`);
+  }
+});
+
+test(`${SIN_ESTELAR}, de verdad sin cifras del estelar: la noche bajo el titular`, async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.goto(SIN_ESTELAR);
+  await page.locator("main").first().waitFor();
+  test.skip(
+    (await page.locator("section.ecf").count()) > 0 || (await page.locator("section.ncf").count()) === 0,
+    `${SIN_ESTELAR} ya tiene cifras del estelar, o no tiene resultados, en esta base`,
+  );
+  await expect(page.locator(".res-top")).toHaveClass(/res-top--sin-estelar/);
+  await esperarHidratacion(page);
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await relayout(page);
+    comprobarSinEstelar(await columnas(page), `${SIN_ESTELAR} a ${width}`, 200);
+    await expectNoHorizontalOverflow(page, `${SIN_ESTELAR} a ${width}`);
+  }
+});
+
+test(`${EVENTO} sin ganador (simulado): la noche a todo lo ancho, también de 901 a 1247`, async ({ page }) => {
+  // Un empate o un sin resultado en el estelar: no hay foto (res-top--nowin).
+  // De 901 a 1247 la noche se apretaba en la columna de 300 px.
+  await abrir(page, 1024, 900);
+  await simular(page, ".rh__win", "res-top--nowin");
+  for (const width of [901, 1024, 1180, 1247, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await esperarSimulado(page, ".rh__win", "res-top--nowin");
+    const c = await columnas(page);
+    const estelar = c.estelar!;
+    expect.soft(c.noche.top, `a ${width}: la noche, debajo del estelar y del póster`).toBeGreaterThan(
+      Math.max(estelar.bottom, c.finLado!.bottom),
+    );
+    expect.soft(Math.abs(c.noche.left - c.titular.left), `a ${width}: desde el borde izquierdo`).toBeLessThanOrEqual(1);
+    expect.soft(Math.abs(c.noche.right - c.lado.right), `a ${width}: hasta el borde derecho`).toBeLessThanOrEqual(1);
+    expect.soft(c.fuera, `a ${width}: nada se sale de la noche`).toEqual([]);
+    expect
+      .soft(Math.abs(estelar.bottom - c.finLado!.bottom), `a ${width}: el póster acaba con el estelar`)
+      .toBeLessThanOrEqual(HUECO_FILA_ANCHA);
+    await expectNoHorizontalOverflow(page, `${EVENTO} sin ganador a ${width}`);
   }
 });
