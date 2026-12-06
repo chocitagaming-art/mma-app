@@ -144,8 +144,10 @@ export function controlWords(seconds: number): string {
   const whole = Math.floor(seconds / 60);
   const rest = seconds % 60;
   const min = (n: number) => (n === 1 ? "un minuto" : `${n} minutos`);
+  // Bands centred on the half minute: 1:15 is not «minuto y medio» (review of
+  // 6-dic), 1:25-1:44 is.
   if (rest >= 45) return `casi ${min(whole + 1)}`;
-  if (rest >= 15) return whole === 1 ? "minuto y medio" : `${whole} minutos y medio`;
+  if (rest >= 25) return whole === 1 ? "minuto y medio" : `${whole} minutos y medio`;
   return rest === 0 ? min(whole) : `algo más de ${min(whole)}`;
 }
 
@@ -202,6 +204,8 @@ export type MainFigures = {
 
 /** Below this gap the strikes are «igualados»: no red figure. */
 export const MIN_STRIKE_GAP = 5;
+/** …and «igualados» only if the lesser figure is at least this share of the greater. */
+export const EVEN_STRIKE_RATIO = 0.7;
 /** Days after the event during which missing cards are «on their way». */
 export const CARDS_PENDING_DAYS = 7;
 
@@ -249,7 +253,10 @@ export function buildMainFigures(input: {
   const gap = Math.abs(rs - bs);
   let headline: FiguresHeadline;
   if (gap < MIN_STRIKE_GAP) {
-    headline = { pre: `Igualados en el golpeo: ${rs} a ${bs}`, figure: "", post: "" };
+    // «Igualados» only when the split is even too: a 3-0 flash KO (or 0-0)
+    // is not «igualados», it is that there was hardly any striking.
+    const even = Math.min(rs, bs) >= EVEN_STRIKE_RATIO * Math.max(rs, bs) && Math.max(rs, bs) > 0;
+    headline = { pre: `${even ? "Igualados en el golpeo" : "Apenas hubo golpeo"}: ${rs} a ${bs}`, figure: "", post: "" };
   } else {
     const more: "red" | "blue" = rs > bs ? "red" : "blue";
     const who = more === "red" ? redName : blueName;
@@ -340,8 +347,13 @@ export type NightBox = {
 
 export type NightFigures = { boxes: NightBox[] };
 
+/**
+ * A full stop at the end, always: «del 2.º.» as «del 1.er.» (RAE: the period of
+ * an abbreviation ending in a superscript letter does not close the sentence).
+ * Only a text that already ends in «.» is left alone.
+ */
 function withPeriod(text: string): string {
-  return /[.º]$/.test(text) ? text : `${text}.`;
+  return text.endsWith(".") ? text : `${text}.`;
 }
 
 export function buildNightFigures(bouts: EventBout[]): NightFigures | null {

@@ -284,8 +284,13 @@
     margin: 0;
   }
   .evd .res-top .ecf .titular {
-    max-width: 30ch;
+    /* the panel's whole width, as the mock-up (one line where it fits); the
+       lede keeps its own reading measure (.titular small, 60ch) */
+    max-width: none;
     margin: var(--s2) 0 0;
+    /* the mock-up's 30 px at 1440 (.titular--b would be 35): «Adesanya
+       conectó 38 golpes más, y perdió» in one line in a 522 px panel */
+    font-size: clamp(1.5rem, 2.1vw, 1.875rem);
   }
   .evd .ecf .titular small {
     margin-top: var(--s2);
@@ -293,6 +298,32 @@
   }
   .evd .ecf .mir {
     margin-top: var(--s5);
+  }
+  /* The rows as the mock-up: the bars on the INSIDE, between each figure and
+     the label (up to 110 px), and no grey lane: a 0 is no bar at all. The DOM
+     order stays the system's (bar, figure, label, figure, bar); the grid
+     places them. */
+  .evd .ecf .mir__bar {
+    background: none;
+  }
+  .evd .ecf .mir__r {
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, 110px) 8.5rem minmax(0, 110px) minmax(max-content, 1fr);
+    gap: var(--s3);
+  }
+  .evd .ecf .mir__v.l {
+    grid-area: 1 / 1;
+  }
+  .evd .ecf .mir__bar.l {
+    grid-area: 1 / 2;
+  }
+  .evd .ecf .mir__k {
+    grid-area: 1 / 3;
+  }
+  .evd .ecf .mir__bar.r {
+    grid-area: 1 / 4;
+  }
+  .evd .ecf .mir__v.r {
+    grid-area: 1 / 5;
   }
   .evd .ecf__gana {
     flex: none;
@@ -337,12 +368,35 @@
     white-space: nowrap;
   }
   @container ecf (max-width: 460px) {
+    /* the phone's mock-up: the label on its own line, centred, and under it
+       «figure · bar · bar · figure», the two bars meeting in the middle
+       (~100 px each at 390, not 26) */
     .evd .ecf .mir__r {
-      grid-template-columns: minmax(0, 1fr) 7ch 6.8rem 7ch minmax(0, 1fr);
-      gap: 6px;
+      /* the mock-up's 52 px figures, wider only if one does not fit («10 de 25») */
+      grid-template-columns: minmax(52px, max-content) minmax(0, 1fr) minmax(0, 1fr) minmax(52px, max-content);
+      gap: 4px 6px;
       font: 700 1.1rem/1 var(--f-display);
       font-stretch: 85%;
       font-variant-numeric: tabular-nums;
+    }
+    .evd .ecf .mir__k {
+      grid-area: 1 / 1 / 2 / -1;
+    }
+    .evd .ecf .mir__v.l {
+      grid-area: 2 / 1;
+      align-items: flex-start;
+      text-align: left;
+    }
+    .evd .ecf .mir__bar.l {
+      grid-area: 2 / 2;
+    }
+    .evd .ecf .mir__bar.r {
+      grid-area: 2 / 3;
+    }
+    .evd .ecf .mir__v.r {
+      grid-area: 2 / 4;
+      align-items: flex-end;
+      text-align: right;
     }
     .evd .ecf .mir__v {
       font-size: 1.1rem;
@@ -1010,10 +1064,13 @@
     }
   }
   /* the figures under the headline (1a'): where they sit, by width */
-  @media (min-width: 1181px) {
+  @media (min-width: 901px) {
     /* mock-up A: the first column holds the headline and the figures; the
        winner (at the top, as tall as the mock-up's 560 px) and the
-       bookmakers' box span both rows */
+       bookmakers' box span both rows. From 901 px, not 1181: at 901-1180
+       the figures under the winner's photo left a ~350 px gap under the
+       headline (review of 6-dic, 1024 and 1100 px); the compact rows of the
+       container queries fit the narrower column. */
     .evd .res-top--cifras {
       grid-template-areas:
         "head win side"
@@ -1034,20 +1091,23 @@
     }
   }
   @media (min-width: 901px) and (max-width: 1180px) {
-    /* the first column is ~370 px here: the figures take the winner's
-       column too, under his photo */
-    .evd .res-top--cifras {
-      grid-template-areas:
-        "head win side"
-        "cifras cifras side";
-    }
-    .evd .res-top--cifras.res-top--nowin {
-      grid-template-areas:
-        "head side"
-        "cifras side";
+    /* the winner's column is 200 px here: his photo (460 px tall) sits in a
+       box of its own height, at the top */
+    .evd .res-top--cifras .rh__win {
+      height: 460px;
     }
     .evd .res-top--cifras .rh__win .rh__ph {
       bottom: 0;
+    }
+    /* «Gana · Roman Kopylov · Decisión» is ~250 px on one line: in a 200 px
+       column it ran 24 px under the figures' panel. Here it wraps, centred. */
+    .evd .res-top--cifras .rh__win figcaption {
+      left: 0;
+      flex-wrap: wrap;
+      justify-content: center;
+      row-gap: 6px;
+      white-space: normal;
+      text-align: center;
     }
   }
   @media (max-width: 900px) {

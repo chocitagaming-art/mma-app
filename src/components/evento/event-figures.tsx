@@ -1,3 +1,5 @@
+import { Fragment, type ReactNode } from "react";
+
 import { MirrorTable } from "@/components/broadcast/mirror-table";
 import { Titular } from "@/components/broadcast/titular";
 import { nightTitle, type MainFigures, type NightFigures } from "@/lib/event-figures";
@@ -11,6 +13,27 @@ import { displayLastName } from "@/lib/fight-headline";
 
 const GANA = <span className="plate plate--tally ecf__gana">Gana</span>;
 
+/**
+ * «1.er» with its letters raised (1.<sup>er</sup>), as the mock-up and the RAE
+ * write it. lib/event-figures.ts keeps plain strings (its tests and the aria
+ * read them whole); only the drawing raises the letters. «2.º» already carries
+ * its raised «º».
+ */
+export function raiseOrdinals(text: string): ReactNode {
+  const parts = text.split(/(\d\.)er\b/u);
+  if (parts.length === 1) return text;
+  return parts.map((part, i) =>
+    i % 2 === 1 ? (
+      <Fragment key={i}>
+        {part}
+        <sup>er</sup>
+      </Fragment>
+    ) : (
+      part
+    ),
+  );
+}
+
 export function MainFightFiguresPanel({ figures }: { figures: MainFigures }) {
   const { headline, redName, blueName, winnerCorner, scorecards } = figures;
   return (
@@ -18,7 +41,7 @@ export function MainFightFiguresPanel({ figures }: { figures: MainFigures }) {
       <h2 className="lbl ecf__k" id="ecf-t">
         El estelar, en cifras
       </h2>
-      <Titular secondary lede={figures.lede ?? undefined} className="ecf__t">
+      <Titular secondary lede={figures.lede ? raiseOrdinals(figures.lede) : undefined} className="ecf__t">
         {headline.pre}
         {headline.figure ? <b>{headline.figure}</b> : null}
         {headline.post}
@@ -89,9 +112,9 @@ export function NightFiguresPanel({ figures }: { figures: NightFigures }) {
               <span className="ncf__long">
                 {box.lead ? <b>{box.lead}</b> : null}
                 {box.lead ? " " : null}
-                {box.text}
+                {raiseOrdinals(box.text)}
               </span>
-              <span className="ncf__short">{box.short}</span>
+              <span className="ncf__short">{raiseOrdinals(box.short)}</span>
             </p>
           </li>
         ))}

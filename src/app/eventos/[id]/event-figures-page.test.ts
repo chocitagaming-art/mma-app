@@ -182,10 +182,13 @@ describe("/eventos/[id], past event: the figures under the headline", () => {
     expect(ncf.match(/data-cifra=/g)).toHaveLength(4);
     expect(texto(ncf)).toContain("1 · 1 · 2");
     expect(texto(ncf)).toContain("3:24");
-    expect(texto(ncf)).toContain("Jafel Filho somete a Bruno Silva en el 1.er asalto.");
+    // «1.er» with its letters raised, as the mock-up (1.<sup>er</sup>); the text stays one string.
+    expect(ncf).toContain("Jafel Filho somete a Bruno Silva en el 1.<sup>er</sup> asalto.");
+    expect(ncf).toContain("La más rápida: Jafel Filho, 1.<sup>er</sup> asalto");
+    expect(ncf).not.toMatch(/1\.er/);
     // texto() folds the no-break space of «27 %» into a plain one.
     expect(texto(ncf)).toContain("27 %");
-    expect(texto(ncf)).toContain("Las casas le daban eso a Mairon Santos, y tumbó a Abdullaev a los 0:44 del 2.º");
+    expect(texto(ncf)).toContain("Las casas le daban eso a Mairon Santos, y tumbó a Abdullaev a los 0:44 del 2.º.");
     // 25:00 + 5:44 + 3:24 + 15:00 = 49:08.
     expect(texto(ncf)).toContain("49 min");
 
@@ -249,11 +252,30 @@ describe("/eventos/[id], past event: the figures under the headline", () => {
     expect(html).not.toContain("res-top--cifras");
   });
 
-  it("on the air (the live card): no figures yet", async () => {
+  it("el día del evento, antes de medianoche UTC: aún es próximo", async () => {
     setEvent();
     data.detail!.bouts = data.detail!.bouts.map((b) => ({ ...b, winnerId: null, method: null, endRound: null, endTime: null }));
     const html = await renderAt("2026-12-05T22:00:00Z");
     expect(data.calls).toEqual([]);
     expect(html).not.toContain('class="ncf"');
+  });
+
+  it("en directo pasada la medianoche UTC: ni la noche ni el estelar, aunque haya resultados", async () => {
+    // An American card: the civil date is already yesterday's (so the event is
+    // no longer «upcoming»), but the main card is on the air. The prelims have
+    // results; the main event and co-main have none yet. Only the live gate
+    // (!liveCard) keeps half a night out of «La noche, en N cifras».
+    setEvent();
+    data.raw = { official: [], sample: SAMPLE_22315, scorecards: [] };
+    data.detail!.startTime = "2026-12-06 03:00:00+00";
+    data.detail!.prelimsTime = "2026-12-06 01:00:00+00";
+    data.detail!.bouts = data.detail!.bouts.map((b, i) =>
+      i < 2 ? { ...b, winnerId: null, method: null, endRound: null, endTime: null } : b,
+    );
+    const html = await renderAt("2026-12-06T03:30:00Z");
+    expect(data.calls).toEqual([]);
+    expect(html).not.toContain('class="ncf"');
+    expect(html).not.toContain('class="ecf"');
+    expect(html).not.toContain("res-top--cifras");
   });
 });

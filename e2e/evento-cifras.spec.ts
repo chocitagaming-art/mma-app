@@ -10,9 +10,10 @@ import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
 //   · a 390: debajo de la foto del ganador y ANTES de «Favorito de las casas».
 // Y en los dos anchos, nada se sale de la pantalla ni de su panel.
 // /eventos/1105 (Adesanya vs. Kopylov, 5-dic-2026) tiene la muestra del
-// directo del estelar y 14 combates con resultado (base, 6-dic). Si pierde
-// alguno de los dos bloques, el test se pone ROJO, no se salta: elige otro
-// evento reciente con estadísticas del estelar.
+// directo del estelar y 14 combates con resultado (base, 6-dic). Si en la base
+// que haya delante le falta alguno de los dos bloques, el test SE SALTA (un
+// cambio de datos no pone rojo el megatest, como e2e/botones.spec.ts): que el
+// código pinta los bloques lo vigila event-figures-page.test.ts, sin base.
 
 const EVENTO = "/eventos/1105";
 
@@ -44,10 +45,12 @@ type Caja = { top: number; bottom: number; left: number; right: number };
 async function abrir(page: Page, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height });
   await page.goto(EVENTO);
-  await expect(
-    page.getByRole("heading", { level: 2, name: "El estelar, en cifras" }),
-    `${EVENTO} ya no pinta «El estelar, en cifras»: elige otro evento con estadísticas del estelar`,
-  ).toBeVisible();
+  await page.locator("main").first().waitFor();
+  test.skip(
+    (await page.locator("section.ecf").count()) === 0 || (await page.locator("section.ncf").count()) === 0,
+    `${EVENTO} sin estadísticas del estelar o sin resultados en esta base`,
+  );
+  await expect(page.getByRole("heading", { level: 2, name: "El estelar, en cifras" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: /^La noche, en \d cifras$/ })).toBeVisible();
   await esperarHidratacion(page);
   await page.evaluate(() => document.fonts.ready);
@@ -75,16 +78,29 @@ async function cajas(page: Page) {
         }
       }
     }
+    // Las barras del estelar: la más larga (la de quien se lleva la cifra) y
+    // el carril, que no se ve (una barra a 0 es «sin barra»).
+    const rellenos = [...document.querySelectorAll(".ecf .mir__bar i")].map((el) => el.getBoundingClientRect().width);
+    const carril = getComputedStyle(document.querySelector(".ecf .mir__bar")!).backgroundColor;
     return {
+      barraMax: Math.max(...rellenos),
+      carril,
       titular: caja(".res-top > .titular"),
       ganador: caja(".rh__win"),
+      pie: caja(".rh__win figcaption"),
       cifras: caja(".res-cifras"),
       estelar: caja(".ecf"),
       noche: caja(".ncf"),
       casas: caja(".acierto"),
       fuera,
     };
-  }) as Promise<Record<"titular" | "ganador" | "cifras" | "estelar" | "noche" | "casas", Caja> & { fuera: string[] }>;
+  }) as Promise<
+    Record<"titular" | "ganador" | "pie" | "cifras" | "estelar" | "noche" | "casas", Caja> & {
+      fuera: string[];
+      barraMax: number;
+      carril: string;
+    }
+  >;
 }
 
 test(`${EVENTO} a 1440: las cifras, en la primera columna bajo el titular`, async ({ page }) => {
@@ -97,6 +113,8 @@ test(`${EVENTO} a 1440: las cifras, en la primera columna bajo el titular`, asyn
   expect(c.ganador.top, "la foto, arriba (como la maqueta), no al pie de las cifras").toBeLessThan(c.cifras.top);
   expect(c.noche.top, "la noche, debajo del estelar").toBeGreaterThan(c.estelar.bottom);
   expect(c.fuera).toEqual([]);
+  expect(c.barraMax, "las barras, como la maqueta (110 px), no recortadas").toBeGreaterThanOrEqual(100);
+  expect(c.carril, "sin carril gris: una barra a 0 no se ve").toBe("rgba(0, 0, 0, 0)");
   await expectNoHorizontalOverflow(page, `${EVENTO} a 1440`);
 });
 
@@ -107,6 +125,9 @@ test(`${EVENTO} a 390: las cifras, entre la foto del ganador y «Favorito de las
   expect(c.cifras.bottom, "y antes de «Favorito de las casas»").toBeLessThanOrEqual(c.casas.top);
   expect(c.noche.top, "la noche, debajo del estelar").toBeGreaterThan(c.estelar.bottom);
   expect(c.fuera).toEqual([]);
+  // Maqueta del móvil: la etiqueta encima y las barras en el centro (~100 px), no de 26 px.
+  expect(c.barraMax, "las barras se leen en el móvil").toBeGreaterThanOrEqual(80);
+  expect(c.carril, "sin carril gris").toBe("rgba(0, 0, 0, 0)");
   // La versión corta de cada caja (maqueta del móvil), no la larga.
   await expect(page.locator(".ncf__short").first()).toBeVisible();
   await expect(page.locator(".ncf__long").first()).toBeHidden();
@@ -121,6 +142,10 @@ test(`${EVENTO} entre 1024 y 1366: nada se sale de su panel`, async ({ page }) =
     const c = await cajas(page);
     expect.soft(c.fuera, `a ${width}`).toEqual([]);
     expect.soft(c.cifras.top, `a ${width}: debajo del titular`).toBeGreaterThanOrEqual(c.titular.bottom);
+    // El pie del ganador («Gana · Roman Kopylov · Decisión») no se mete bajo el panel de las cifras.
+    expect.soft(c.pie.left, `a ${width}: el pie del ganador, fuera de las cifras`).toBeGreaterThanOrEqual(c.cifras.right - 1);
+    // Y pegadas a él: a 1024-1180 empezaban bajo la foto del ganador, ~350 px más abajo.
+    expect.soft(c.cifras.top - c.titular.bottom, `a ${width}: sin hueco bajo el titular`).toBeLessThan(80);
     await expectNoHorizontalOverflow(page, `${EVENTO} a ${width}`);
   }
 });

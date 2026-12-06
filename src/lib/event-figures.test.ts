@@ -189,6 +189,42 @@ describe("El estelar, en cifras", () => {
     expect(f.headline).toEqual({ pre: "Igualados en el golpeo: 40 a 38", figure: "", post: "" });
   });
 
+  it("KO relámpago 3 a 0: no dice «igualados»", () => {
+    const b = main1105();
+    Object.assign(b, { winnerId: 7090, method: "KO/TKO - Punch", endRound: 1, endTime: "0:20" });
+    const f = buildMainFigures({
+      bout: b,
+      raw: raw({ official: [official(7090, { sig_strikes_landed: 3 }), official(6271, { sig_strikes_landed: 0 })] }),
+      eventDate: "2026-12-05",
+      now: NOW,
+    })!;
+    expect(f.headline).toEqual({ pre: "Apenas hubo golpeo: 3 a 0", figure: "", post: "" });
+    expect(f.lede).toBe("Lo acabó en el 1.er asalto.");
+    // A sample of 0 against 0 (all over at the first strike): not «igualados» either.
+    const zero = buildMainFigures({
+      bout: b,
+      raw: raw({ sample: { "7090": { ssl: 0, ssa: 1 }, "6271": { ssl: 0, ssa: 0 } } }),
+      eventDate: "2026-12-05",
+      now: NOW,
+    })!;
+    expect(zero.headline.pre).toBe("Apenas hubo golpeo: 0 a 0");
+    // The real close ones of the 22 official main events: still «igualados».
+    for (const [r, bl] of [
+      [39, 40],
+      [14, 12],
+      [13, 11],
+      [25, 22],
+    ]) {
+      const close = buildMainFigures({
+        bout: main1105(),
+        raw: raw({ official: [official(7090, { sig_strikes_landed: r }), official(6271, { sig_strikes_landed: bl })] }),
+        eventDate: "2026-12-05",
+        now: NOW,
+      })!;
+      expect(close.headline.pre).toBe(`Igualados en el golpeo: ${r} a ${bl}`);
+    }
+  });
+
   it("empate: sin titular de ganador", () => {
     const b = main1105();
     Object.assign(b, { winnerId: null, method: "M-DEC" });
@@ -266,7 +302,7 @@ describe("La noche, en 4 cifras", () => {
     expect(fastest.text).toBe("Jafel Filho somete a Bruno Silva en el 1.er asalto.");
     expect(fastest.short).toBe("La más rápida: Jafel Filho, 1.er asalto");
     expect(upset.figure).toBe(pct(27));
-    expect(upset.text).toBe("Las casas le daban eso a Mairon Santos, y tumbó a Abdullaev a los 0:44 del 2.º");
+    expect(upset.text).toBe("Las casas le daban eso a Mairon Santos, y tumbó a Abdullaev a los 0:44 del 2.º.");
     expect(upset.short).toBe("La sorpresa: Mairon Santos, KO en el 2.º");
     expect(nightTitle(night.boxes.length)).toBe("La noche, en 4 cifras");
   });
@@ -344,5 +380,31 @@ describe("La noche, en 4 cifras", () => {
     expect(controlWords(70)).toBe("algo más de un minuto");
     expect(controlWords(95)).toBe("minuto y medio");
     expect(controlWords(45)).toBe("45 segundos");
+  });
+
+  it("el control, en palabras: el «y medio» va centrado en el medio minuto", () => {
+    expect(controlWords(74)).toBe("algo más de un minuto");
+    expect(controlWords(75)).toBe("algo más de un minuto");
+    expect(controlWords(84)).toBe("algo más de un minuto");
+    expect(controlWords(85)).toBe("minuto y medio");
+    expect(controlWords(104)).toBe("minuto y medio");
+    expect(controlWords(105)).toBe("casi 2 minutos");
+    expect(controlWords(504)).toBe("algo más de 8 minutos");
+    // 8:39 (Allen, 1098): nine seconds past the half, still «y medio».
+    expect(controlWords(519)).toBe("8 minutos y medio");
+  });
+
+  it("la sorpresa acaba siempre en punto, sea el 1.er asalto o el 2.º", () => {
+    const card = card1105();
+    // Mairon Santos's KO moved to the 1st round: «del 1.er.»
+    card[4] = { ...card[4], endRound: 1 };
+    const first = buildNightFigures(card)!.boxes.find((b) => b.key === "upset")!;
+    expect(first.text).toBe("Las casas le daban eso a Mairon Santos, y tumbó a Abdullaev a los 0:44 del 1.er.");
+    const second = buildNightFigures(card1105())!.boxes.find((b) => b.key === "upset")!;
+    expect(second.text).toBe("Las casas le daban eso a Mairon Santos, y tumbó a Abdullaev a los 0:44 del 2.º.");
+    // The sentences all end in a period (the methods box is a caption under its figure, as in the mock-up).
+    for (const box of buildNightFigures(card1105())!.boxes.filter((b) => b.key !== "methods")) {
+      expect(box.text).toMatch(/\.$/);
+    }
   });
 });
