@@ -217,7 +217,7 @@ function band(
 function nightHtml(
   view: LiveView,
   slots?: { prelims?: Date | null; main?: Date | null },
-  model?: ModelForecast[],
+  model?: ModelForecast[] | null,
 ) {
   return renderToStaticMarkup(createElement(LiveNight, { view, slots, model }));
 }
@@ -647,13 +647,48 @@ describe("LiveNight with the model's frozen forecast (the real 1105)", () => {
     expect(html).not.toContain(NOTE);
   });
 
-  it("no forecast frozen (the query failed or there is none) → the note, and no model counter", () => {
+  it("no forecast frozen (read fine, nothing there) → the note, and no model counter", () => {
     for (const model of [undefined, [] as ModelForecast[]]) {
       const html = nightHtml(view1105("entre", 8), undefined, model);
       expect(html).toContain(NOTE);
       expect(html).not.toContain("acertó nuestro modelo");
       expect(text(block(html, "tot"))).not.toContain("ganó el favorito de las casas");
     }
+  });
+
+  it("the read FAILED (null) → neither the counter nor the note: the forecasts may well be stored", () => {
+    const html = nightHtml(view1105("entre", 8), undefined, null);
+    expect(html).not.toContain(NOTE);
+    expect(html).not.toContain("tot__nota");
+    expect(html).not.toContain("acertó nuestro modelo");
+    expect(text(block(html, "tot"))).toContain("8/14 combates resueltos");
+  });
+
+  it("fight ids shuffled since the freeze (i5) → the forecasts move to their pair: still «3/8», no note", () => {
+    // Every forecast frozen under its neighbour's fight id, as the ingesta's
+    // reconcile() finds them («pareja barajada»).
+    const ids = MODEL_1105.map((f) => f.fightId);
+    const shuffled = MODEL_1105.map((f, i) => ({ ...f, fightId: ids[i ^ 1] }));
+    const html = nightHtml(view1105("entre", 8), undefined, shuffled);
+    expect(text(block(html, "tot"))).toContain("3/8 acertó nuestro modelo");
+    expect(html).not.toContain(NOTE);
+  });
+
+  it("forecasts frozen only for the fights still to come → no counter yet, and no note (they ARE stored)", () => {
+    const html = nightHtml(view1105("entre", 8), undefined, MODEL_1105.slice(8));
+    expect(text(block(html, "tot"))).toContain("8/14 combates resueltos");
+    expect(html).not.toContain("acertó nuestro modelo");
+    expect(html).not.toContain(NOTE);
+  });
+
+  it("a forecast «a la par» (p = 0.5) counts in N, never as a hit, and its node says so", () => {
+    const even = MODEL_1105.map((f, i) => (i === 0 ? { ...f, pRed: 0.5 } : f));
+    const html = nightHtml(view1105("entre", 8), undefined, even);
+    // Fight 1 was a hit at 0.603: now 2 of the same 8.
+    expect(text(block(html, "tot"))).toContain("2/8 acertó nuestro modelo");
+    expect(block(html, "track")).toContain(
+      'aria-label="Combate 1: Rojo 1 contra Azul 1, gana Rojo 1 por decisión unánime, ganó el favorito; el modelo los veía a la par"',
+    );
   });
 
   it("vocabulary: with the model, only «acertó nuestro modelo»; never «aciertos del modelo» nor «Predicción del modelo»", () => {

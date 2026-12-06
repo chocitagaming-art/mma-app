@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // [la-noche] The model's forecasts frozen before the night (fight_forecasts,
 // source = 'model'), for «La noche» on /en-vivo. It never throws: a failure
-// (or the table missing) is [] and the band keeps drawing without the model.
+// (or the table missing) is null, NOT [] — [] means «read fine, nothing frozen»,
+// the one case where the band may say the model's pick is not stored yet.
 // And a failure is never cached (event-form.cache.test.ts): next/cache is a
 // cache that keeps what the function returns and nothing when it throws.
 vi.mock("@/lib/db", () => ({ sql: vi.fn() }));
@@ -54,10 +55,15 @@ describe("getModelForecasts", () => {
     expect(await getModelForecasts(7)).toEqual([{ fightId: 2, redId: 20, blueId: 21, pRed: 0.55 }]);
   });
 
-  it("the query fails (table missing, timeout) → [], and the failure is not cached", async () => {
+  it("read fine but nothing frozen for the event → [] (not null)", async () => {
+    sqlMock.mockResolvedValueOnce([] as never);
+    expect(await getModelForecasts(1107)).toEqual([]);
+  });
+
+  it("the query fails (table missing, timeout) → null (never [], it is not «nothing frozen»), and the failure is not cached", async () => {
     sqlMock.mockRejectedValueOnce(new Error('relation "fight_forecasts" does not exist'));
     sqlMock.mockResolvedValueOnce([{ fight_id: 3, red_fighter_id: 30, blue_fighter_id: 31, p_red: "0.7" }] as never);
-    expect(await getModelForecasts(1106)).toEqual([]);
+    expect(await getModelForecasts(1106)).toBeNull();
     expect(await getModelForecasts(1106)).toEqual([{ fightId: 3, redId: 30, blueId: 31, pRed: 0.7 }]);
     expect(sqlMock).toHaveBeenCalledTimes(2);
   });

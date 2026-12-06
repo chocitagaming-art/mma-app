@@ -240,7 +240,8 @@ export default async function LivePage() {
 
   // [la-noche] The model's forecasts frozen before the night, for «La noche»
   // (lib/model-tally.ts). Started now, awaited below beside YouTube's. Never
-  // throws ([] on a failure); canned mode never touches the base.
+  // throws (null on a failure: no counter and no note); canned mode never
+  // touches the base ([]: as before, the note).
   const modelForecastsP = fixture ? Promise.resolve([]) : getModelForecasts(event.id);
 
   // The broadcast: the id written by hand in events.live_video_id if there is

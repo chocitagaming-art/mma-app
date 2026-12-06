@@ -29,9 +29,10 @@ import { modelTally, type ModelForecast, type ModelTally } from "@/lib/model-tal
 // nuestro modelo», from the model's forecast frozen before the night
 // (fight_forecasts, p-1; lib/model-tally.ts), N being the decided fights with
 // a forecast. The note «Cuando guardemos la predicción del modelo…» (C10) only
-// stays when NO forecast was frozen for this night (or the read failed), which
-// is when it is true. The model's hit is said in each node's aria-label; no new
-// mark is drawn on the track (the marks are the bookmakers', the rótulo says so).
+// stays when the read went fine and NO forecast was frozen for this night,
+// which is when it is true; a failed read (null) says nothing either way. The
+// model's hit is said in each node's aria-label; no new mark is drawn on the
+// track (the marks are the bookmakers', the rótulo says so).
 //
 // Drawn lit (JaulaBand): the spotlight is decoration and content never waits
 // for it. Nothing here moves: «lo que cae» (B11) is the one that animates.
@@ -96,7 +97,7 @@ function winnerOf(row: LiveRow) {
   return row.outcome === "red" ? row.bout.red : row.outcome === "blue" ? row.bout.blue : null;
 }
 
-function nodeLabel(row: LiveRow, kind: NodeKind, modelHit: boolean | undefined): string {
+function nodeLabel(row: LiveRow, kind: NodeKind, modelHit: boolean | null | undefined): string {
   const head = `Combate ${row.position}: ${row.bout.red.name} contra ${row.bout.blue.name}, `;
   switch (kind) {
     case "live":
@@ -118,7 +119,14 @@ function nodeLabel(row: LiveRow, kind: NodeKind, modelHit: boolean | undefined):
   const pick = row.pick;
   const market =
     pick.kind === "fav" && pick.hit != null ? (pick.hit ? ", ganó el favorito" : ", perdió el favorito") : "";
-  const model = modelHit == null ? "" : modelHit ? "; el modelo acertó" : "; el modelo falló";
+  const model =
+    modelHit === undefined
+      ? ""
+      : modelHit === null
+        ? "; el modelo los veía a la par"
+        : modelHit
+          ? "; el modelo acertó"
+          : "; el modelo falló";
   return head + tail + market + model;
 }
 
@@ -250,12 +258,15 @@ export function LiveNight({
 }: {
   view: LiveView;
   slots?: SlotTimes;
-  /** The model's forecasts frozen before the night (getModelForecasts); [] with none or when the read failed. */
-  model?: readonly ModelForecast[];
+  /** The model's forecasts frozen before the night (getModelForecasts): [] with none, null when the read failed. */
+  model?: readonly ModelForecast[] | null;
 }) {
   if (view.state === "sin" || view.rows.length === 0) return null;
   const { rows, resolved, total, tally } = view;
-  const mt = modelTally(rows, model);
+  const mt = modelTally(rows, model ?? []);
+  // True only when the read went fine and nothing was frozen: not on a failed
+  // read, nor when the forecasts are there but none fits a decided fight yet.
+  const noneFrozen = model != null && model.length === 0;
   const ordered = inRunningOrder(rows);
   const groups = SLOTS.map((slot) => ({ slot, rows: ordered.filter((r) => slotOf(r) === slot) })).filter(
     (g) => g.rows.length > 0,
@@ -290,7 +301,7 @@ export function LiveNight({
               <span>acertó nuestro modelo</span>
             </p>
           ) : null}
-          {mt.kept === 0 && tally ? (
+          {noneFrozen && tally ? (
             <p className="tot__nota">
               Cuando guardemos la predicción del modelo antes de cada velada, aquí saldrán sus aciertos.
             </p>

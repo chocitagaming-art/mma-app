@@ -11,7 +11,9 @@ import type { ModelForecast } from "@/lib/model-tally";
 // with ON CONFLICT DO NOTHING), so 5 minutes of cache cost nothing and spare
 // the base one query per visitor and per 20 s refresh during the night. The
 // cached function THROWS on a failure, so a failure is never kept (the lesson
-// of getFighterBody, event-form.cache.test.ts); the wrapper turns it into [].
+// of getFighterBody, event-form.cache.test.ts); the wrapper turns it into
+// null, never [] — [] is «read fine, nothing frozen», the only case where
+// «La noche» may say the model's pick is not stored yet.
 //
 // 🪤 Not getEventDetail / getFightDetail: their 60 s caches are not touched.
 
@@ -39,12 +41,15 @@ const getModelForecastsCached = unstable_cache(
   { revalidate: 300, tags: ["model-forecasts"] },
 );
 
-/** The model's frozen forecasts of the event. Never throws: a failure is [] (the band draws without the model). */
-export async function getModelForecasts(eventId: number): Promise<ModelForecast[]> {
+/**
+ * The model's frozen forecasts of the event: [] when none was frozen. Never
+ * throws: a failure is null (the band draws without the model and says nothing about it).
+ */
+export async function getModelForecasts(eventId: number): Promise<ModelForecast[] | null> {
   try {
     return await getModelForecastsCached(eventId);
   } catch (error) {
-    console.error(`getModelForecasts(${eventId}) degraded to []:`, (error as { message?: string })?.message);
-    return [];
+    console.error(`getModelForecasts(${eventId}) degraded to null:`, (error as { message?: string })?.message);
+    return null;
   }
 }
