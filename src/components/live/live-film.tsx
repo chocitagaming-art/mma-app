@@ -212,7 +212,7 @@ export function LiveFilm({
   // 4:03); without one (sealing), the last sample's time played and no word that claims anything.
   const played = filmClock(now);
   const clock = live
-    ? { ...filmClockOn(now, samples[samples.length - 1]), official: false }
+    ? { ...filmClockOn(samples[samples.length - 1]), official: false }
     : fichaFilmClock(now, endRound ?? null, endTime ?? null);
   const clockWord = live ? (clock.left ? "quedan" : null) : clock.official ? "final" : null;
   const roundStrikes = filmRoundStrikes(samples, red.id, blue.id);

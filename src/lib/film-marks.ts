@@ -15,8 +15,8 @@
 
 import {
   ROUND_SECONDS,
-  isRunningClock,
   periodForSeconds,
+  runningClockSeconds,
   timelineElapsed,
   type FightTimeline,
   type FightTimelineSample,
@@ -90,12 +90,22 @@ export const FILM_NO_CLOCK = "—";
  * in the break, ESPN's clock is the text «-», and the scoreboard says «Asalto N»
  * and «—»: so does the film, «R{period} —», `left: false`, never «0:00 quedan»
  * (fix 6-dic: 240 of 1957 live passes of six nights had the two clocks apart).
+ *
+ * Fix 7-dic (Codex): the round and the clock are the last sample's own, not
+ * the X axis'. The first sample of a round often comes with ESPN's clock still
+ * at «5:00» (12895, 23-ago 02:48:45Z: period 5, «5:00»): on the axis that is
+ * the cut, which belongs to the round that ends, and the film said «R4, quedan
+ * 0:00» under a scoreboard that said «Asalto 5 · 5:00».
  */
-export function filmClockOn(
-  seconds: number,
-  last: { period: number; displayClock: string | null },
-): { round: number; clock: string; label: string; left: boolean } {
-  if (isRunningClock(last.displayClock)) return { ...filmClockLeft(seconds), left: true };
+export function filmClockOn(last: {
+  period: number;
+  displayClock: string | null;
+}): { round: number; clock: string; label: string; left: boolean } {
+  const left = runningClockSeconds(last.displayClock);
+  if (left != null) {
+    const clock = filmMmss(left);
+    return { round: last.period, clock, label: `R${last.period}, quedan ${clock}`, left: true };
+  }
   return { round: last.period, clock: FILM_NO_CLOCK, label: `R${last.period}`, left: false };
 }
 

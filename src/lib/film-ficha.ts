@@ -206,7 +206,7 @@ export function fichaFilmClock(
 ): { round: number; clock: string; label: string; official: boolean; left: boolean } {
   const end = fichaFilmEndSeconds(endRound, endTime);
   if (end == null || endRound == null) {
-    return ongoing ? { ...filmClockOn(now, ongoing), official: false } : { ...filmClock(now), official: false, left: false };
+    return ongoing ? { ...filmClockOn(ongoing), official: false } : { ...filmClock(now), official: false, left: false };
   }
   const clock = filmMmss(end - (endRound - 1) * 300);
   return { round: endRound, clock, label: `R${endRound} ${clock}`, official: true, left: false };

@@ -86,6 +86,11 @@ export function isRunningClock(clock: string | null | undefined): clock is strin
   return parseClock(clock ?? null) != null;
 }
 
+// The seconds LEFT that a running clock says («1:48» -> 108), or null.
+export function runningClockSeconds(clock: string | null | undefined): number | null {
+  return parseClock(clock ?? null);
+}
+
 // Segundo de combate de una muestra (eje X), o null si la muestra no aporta
 // información temporal propia (el llamador arrastra el tiempo previo). Ver la
 // cabecera: el reloj cambia de significado según el estado. Patrones

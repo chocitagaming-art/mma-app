@@ -10,6 +10,7 @@ import {
   filmAxisMax,
   filmClock,
   filmClockLeft,
+  filmClockOn,
   filmMarks,
   filmRoundStrikes,
   filmTotals,
@@ -207,6 +208,43 @@ describe("filmClockLeft: lo que queda del asalto, como la tele y ESPN", () => {
         clock: last.displayClock,
       });
     }
+  });
+});
+
+describe("filmClockOn: el reloj de la película en curso = el del marcador (la última muestra de ESPN)", () => {
+  // Codex 7-dic, real in fight 12895 (1361, 23-ago 02:48:45Z): the first sample
+  // of a round comes with ESPN's clock still at «5:00». On the X axis that is
+  // the cut (1200 s), which belongs to the round that ends: the film said
+  // «R4, quedan 0:00» while the scoreboard said «Asalto 5 · 5:00».
+  it("12895: R4 0:23 → End R4 «-» → R5 5:00 → «R5, quedan 5:00», no «R4, quedan 0:00»", () => {
+    const end = mapFightTimelineSample({
+      state: "in",
+      status_name: "STATUS_END_OF_ROUND",
+      period: 4,
+      display_clock: "-",
+      stats: { [RED]: { ssl: 40 }, [BLUE]: { ssl: 35 } },
+      sampled_at: "2026-08-23 02:48:05+00",
+    })!;
+    const samples = [
+      sample(4, "2:59", { ssl: 36 }, { ssl: 30 }),
+      sample(4, "0:23", { ssl: 40 }, { ssl: 35 }),
+      end,
+      sample(5, "5:00", { ssl: 40 }, { ssl: 35 }),
+    ];
+    // the trap: on the X axis the last sample sits on the cut, R4's end
+    const t = buildFightTimeline(samples, RED, BLUE)!;
+    expect(filmClockLeft(t.totalSeconds)).toMatchObject({ round: 4, clock: "0:00" });
+    const last = samples[samples.length - 1];
+    expect(filmClockOn(last)).toEqual({ round: 5, clock: "5:00", label: "R5, quedan 5:00", left: true });
+  });
+  it("lo de siempre no cambia: R3 1:48 → «R3, quedan 1:48»; descanso «-» → «R2 —»", () => {
+    expect(filmClockOn({ period: 3, displayClock: "1:48" })).toEqual({
+      round: 3,
+      clock: "1:48",
+      label: "R3, quedan 1:48",
+      left: true,
+    });
+    expect(filmClockOn({ period: 2, displayClock: "-" })).toEqual({ round: 2, clock: "—", label: "R2", left: false });
   });
 });
 
