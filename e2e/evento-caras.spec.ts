@@ -869,11 +869,22 @@ for (const fijo of ["combate", "previa"] as const) {
 const TOLERANCIA_PRIMERA_FILA: Record<number, number> = { 390: 60, 768: 40, 1280: 30 };
 // La altura de una fila: la real crece si un nombre parte de línea.
 const TOLERANCIA_ALTO_FILA = 40;
+// 🪤 EL TITULAR SOBRE LA CARTELERA SALE DE LAS CUOTAS (cardHeadline): una
+// velada lejana no tiene ninguna y la página no lo pinta. El esqueleto lo
+// reserva siempre (dibuja la de la semana, la que más se abre). Megatest de
+// t1/integra-1206, 6-dic: acabada la 1105, la 1097 pasó a «la semana» y la
+// primera fila de «Próximos» fue la 1104 (16-ene, 0 de 13 combates con cuotas):
+// su cartelera caía 155-165 px más arriba que la del esqueleto, igual en main
+// (loading.tsx y esa condición no cambian en la rama). Sin titular en la página
+// real, a la fila del esqueleto se le descuenta SU bloque del titular (del
+// .card-top al .grp), medido, no una cifra: lo demás tiene que cuadrar igual.
 
 type MedidaCarga = {
   poster: { left: number; top: number; width: number; height: number } | null;
   primeraFila: number | null;
   altoFila: number | null;
+  /** Del titular sobre la cartelera (.card-top) a su rótulo (.grp); null si no hay titular. */
+  bloqueTitular: number | null;
   cara: number | null;
   boton: number | null;
 };
@@ -888,10 +899,14 @@ async function medirCarga(page: Page, que: "esqueleto" | "real"): Promise<Medida
       ...document.querySelectorAll(que === "real" ? ".ev-poster img" : "[data-skeleton-poster] > :first-child"),
     ].find(visible);
     const r = posterEl?.getBoundingClientRect();
+    const titular = [...document.querySelectorAll(".card-top")].find(visible);
+    const rotulo = titular ? [...document.querySelectorAll(".grp")].find(visible) : undefined;
     return {
       poster: r ? { left: r.left, top: r.top + window.scrollY, width: r.width, height: r.height } : null,
       primeraFila: fila ? fila.getBoundingClientRect().top + window.scrollY : null,
       altoFila: fila ? fila.getBoundingClientRect().height : null,
+      bloqueTitular:
+        titular && rotulo ? rotulo.getBoundingClientRect().top - titular.getBoundingClientRect().top : null,
       cara: fila?.querySelector(".fr__av")?.getBoundingClientRect().width ?? null,
       boton: fila?.querySelector(".tog")?.getBoundingClientRect().width ?? null,
     };
@@ -969,10 +984,15 @@ test("el esqueleto de la ficha cae donde cae la página: póster, primera fila, 
     expect
       .soft(Math.abs((esqueleto.altoFila ?? 0) - (real.altoFila ?? 0)), `${donde}: alto de la primera fila`)
       .toBeLessThanOrEqual(TOLERANCIA_ALTO_FILA);
+    expect(esqueleto.bloqueTitular, `${donde}: el esqueleto sin titular sobre la cartelera`).not.toBeNull();
+    const sinTitular = real.bloqueTitular == null ? esqueleto.bloqueTitular! : 0;
+    const filaEsperada = (esqueleto.primeraFila ?? 0) - sinTitular;
     expect
       .soft(
-        Math.abs((esqueleto.primeraFila ?? 0) - (real.primeraFila ?? 0)),
-        `${donde}: la primera fila del esqueleto en y=${esqueleto.primeraFila} y la real en y=${real.primeraFila}`,
+        Math.abs(filaEsperada - (real.primeraFila ?? 0)),
+        `${donde}: la primera fila del esqueleto en y=${esqueleto.primeraFila}` +
+          (sinTitular ? ` (y=${filaEsperada} sin su titular de ${sinTitular} px: la velada no tiene cuotas)` : "") +
+          ` y la real en y=${real.primeraFila}`,
       )
       .toBeLessThanOrEqual(TOLERANCIA_PRIMERA_FILA[width]);
   }

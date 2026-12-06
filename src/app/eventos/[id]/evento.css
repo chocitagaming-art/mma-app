@@ -1110,6 +1110,20 @@
       flex: none;
       bottom: var(--s6);
     }
+    /* «Gana · Roman Kopylov · Decisión unánime» is ~280 px on one line, and
+       right-aligned it ran 27 px under the main event's panel in the 250 px
+       column (1181-1440; the 1105 once its official method came in, 6-dic).
+       It keeps to its column and wraps, still to the right; 901-1180 centres
+       it (below). A short one («Decisión») still fits on one line. */
+    .evd .res-top--cifras .rh__win figcaption {
+      left: 0;
+      right: 0;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      row-gap: 6px;
+      white-space: normal;
+      text-align: right;
+    }
   }
   @media (min-width: 1248px) {
     /* A3: the night's boxes in ONE row, as many columns as boxes (--ncf-n,
@@ -1172,13 +1186,10 @@
       bottom: 0;
     }
     /* «Gana · Roman Kopylov · Decisión» is ~250 px on one line: in a 200 px
-       column it ran 24 px under the figures' panel. Here it wraps, centred. */
+       column it ran 24 px under the figures' panel. It wraps (the 901 rule
+       above) and, here, centred. */
     .evd .res-top--cifras .rh__win figcaption {
-      left: 0;
-      flex-wrap: wrap;
       justify-content: center;
-      row-gap: 6px;
-      white-space: normal;
       text-align: center;
     }
   }

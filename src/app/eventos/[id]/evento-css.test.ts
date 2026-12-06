@@ -78,3 +78,29 @@ describe("evento.css: no main-event figures (res-top--sin-estelar)", () => {
     );
   });
 });
+
+// Megatest of t1/integra-1206 (6-dic-2026): the 1105's official data turned
+// «Decisión» into «Decisión unánime», and «Gana · Roman Kopylov · Decisión
+// unánime» (~280 px, on one line, right-aligned) ran 27 px under the main
+// event's panel from 1181 px, where the winner's column is 250 px. From 901 up
+// the caption keeps to its column and wraps, whatever the method's length.
+describe("evento.css: the winner's caption keeps to its column (A3)", () => {
+  const SEL = ".evd .res-top--cifras .rh__win figcaption {";
+  /** Every rule for the caption, with the header of the @media it sits in. */
+  const captionRules = () =>
+    [...css.matchAll(/\.evd \.res-top--cifras \.rh__win figcaption \{([^}]*)\}/g)].map((m) => {
+      const at = m.index ?? 0;
+      const media = css.lastIndexOf("@media", at);
+      return { media: css.slice(media, css.indexOf("{", media)).trim(), body: m[1] };
+    });
+
+  it("from 901 up, with no upper bound (not only at 901-1180)", () => {
+    expect(css.indexOf(SEL)).toBeGreaterThan(-1);
+    const open = captionRules().filter((r) => r.media === "@media (min-width: 901px)");
+    expect(open, "a rule in a bare (min-width: 901px) block").toHaveLength(1);
+    expect(open[0].body).toMatch(/left:\s*0/);
+    expect(open[0].body).toMatch(/right:\s*0/);
+    expect(open[0].body).toMatch(/flex-wrap:\s*wrap/);
+    expect(open[0].body).toMatch(/white-space:\s*normal/);
+  });
+});

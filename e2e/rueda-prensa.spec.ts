@@ -179,6 +179,12 @@ test(`${EVENTO}: la portada de los vídeos pide sddefault, y cae a hqdefault si 
   for (const rotulo of ["Careo oficial", "Rueda de prensa"]) {
     const portada = seccion(page, rotulo).seccion.locator("button img").first();
     await expect(portada, `${rotulo}: la portada no es la de sddefault`).toHaveAttribute("src", SDDEFAULT);
+    // The covers are loading="lazy": the browser fetches them only near the
+    // screen. Since the A3 (6-dic: «El estelar, en cifras» and «La noche» in
+    // the header) the press conference's sits 290 px lower (3813 at 1280) and
+    // was never fetched (naturalWidth 0 in the megatest of t1/integra-1206;
+    // 3/3 green on main, 3/3 red on the branch). Go to it, as a reader would.
+    await portada.scrollIntoViewIfNeeded();
     await expect
       .poll(() => portada.evaluate((img: HTMLImageElement) => img.naturalWidth), { message: `${rotulo}: no cargó` })
       .toBe(500);
@@ -193,6 +199,7 @@ test(`${EVENTO}: la portada de los vídeos pide sddefault, y cae a hqdefault si 
   await abrir(page);
   for (const rotulo of ["Careo oficial", "Rueda de prensa"]) {
     const portada = seccion(page, rotulo).seccion.locator("button img").first();
+    await portada.scrollIntoViewIfNeeded(); // lazy: it falls back only once fetched
     await expect(portada, `${rotulo}: sin sddefault no cayó a hqdefault`).toHaveAttribute(
       "src",
       /^https:\/\/i\.ytimg\.com\/vi\/[^/]+\/hqdefault\.jpg$/,

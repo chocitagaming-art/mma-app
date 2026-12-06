@@ -60,10 +60,22 @@ test.beforeEach(async ({ page, baseURL }, testInfo) => {
 
 type Caja = { top: number; bottom: number; left: number; right: number };
 
+/**
+ * Until React reveals the streamed page, loading.tsx (`.evd.carga`) is on
+ * screen and the page sits in a hidden <div>: its sections already COUNT (the
+ * skips below) and its classes already match, but nothing has a box. The
+ * megatest of t1/integra-1206 measured there once (1094, «.res-top > .titular
+ * sin caja», «Cargando el evento…» in the snapshot).
+ */
+async function sinEsqueleto(page: Page): Promise<void> {
+  await expect(page.locator(".evd.carga"), "loading.tsx sigue en pantalla").toHaveCount(0);
+}
+
 async function abrir(page: Page, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height });
   await page.goto(EVENTO);
   await page.locator("main").first().waitFor();
+  await sinEsqueleto(page);
   test.skip(
     (await page.locator("section.ecf").count()) === 0 || (await page.locator("section.ncf").count()) === 0,
     `${EVENTO} sin estadísticas del estelar o sin resultados en esta base`,
@@ -344,11 +356,18 @@ test(`${SIN_ESTELAR}, de verdad sin cifras del estelar: la noche bajo el titular
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto(SIN_ESTELAR);
   await page.locator("main").first().waitFor();
+  await sinEsqueleto(page);
   test.skip(
     (await page.locator("section.ecf").count()) > 0 || (await page.locator("section.ncf").count()) === 0,
     `${SIN_ESTELAR} ya tiene cifras del estelar, o no tiene resultados, en esta base`,
   );
   await expect(page.locator(".res-top")).toHaveClass(/res-top--sin-estelar/);
+  // The class is there while the streamed page still sits in React's hidden
+  // <div> and loading.tsx is on screen: the counts and the class above match
+  // it there (megatest of t1/integra-1206, «.res-top > .titular sin caja»,
+  // with «Cargando el evento…» in the snapshot). Measure once it is shown.
+  await expect(page.locator(".res-top > .titular")).toBeVisible();
+  await expect(page.locator(".ncf")).toBeVisible();
   await esperarHidratacion(page);
   await page.evaluate(() => document.fonts.ready);
   for (const width of [1024, 1440]) {
