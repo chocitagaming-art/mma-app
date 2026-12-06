@@ -110,15 +110,17 @@ function offText(reason: ScreenOffReason, opensAt: Date | null, days: number | n
       return {
         plate: "Fuera de emisión",
         title: "El estelar no se emite gratis",
-        text: "La UFC solo da en abierto las preliminares en su canal de YouTube.",
+        text: "Aquí solo sale lo que la UFC emite gratis en su canal de YouTube.",
       };
     case "previa": {
       const at = opensAt ? HOUR.format(opensAt) : null;
       const day = days === 0 ? "hoy" : days === 1 ? "mañana" : null;
       return {
         plate: at ? (day ? `${day === "hoy" ? "Hoy" : "Mañana"} a las ${at}` : `Empieza a las ${at}`) : "Por empezar",
-        title: at ? `La señal se abre${day ? ` ${day}` : ""} a las ${at}` : "La señal aún no se ha abierto",
-        text: "La UFC emite gratis las preliminares en su canal de YouTube.",
+        // 5-dic: the 1105's prelims were only on Fight Pass. With no video (that is why this screen
+        // shows) nothing confirms a free stream: the hour of the night, and no promise.
+        title: at ? `La velada empieza${day ? ` ${day}` : ""} a las ${at}` : "La velada aún no ha empezado",
+        text: "Si la UFC abre una emisión gratis en YouTube, saldrá aquí.",
       };
     }
     default:

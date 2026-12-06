@@ -286,9 +286,11 @@ function Sealing() {
       <p>
         <b>Sellando el resultado</b>
         <span className="sealing__l">
-          ESPN ya ha cerrado el combate, pero todavía no publica al ganador. Llega en 1-2 minutos y aquí no se adivina.
+          {/* 5-dic: ESPN gave a decision's Final 12,5 min after the bell; «Llega en 1-2 minutos» promised less. */}
+          ESPN ya ha cerrado el combate, pero todavía no publica al ganador. Puede tardar varios minutos y aquí no se
+          adivina.
         </span>
-        <span className="sealing__s">Llega en 1-2 minutos</span>
+        <span className="sealing__s">Puede tardar unos minutos</span>
       </p>
     </div>
   );

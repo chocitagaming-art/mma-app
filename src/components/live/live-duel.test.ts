@@ -228,6 +228,11 @@ describe("LiveDuel: the duel per phase", () => {
     const html = duel("sellando", row(bout(), { state: "sealing" }));
     expect(html).toContain('data-fase="sellando"');
     expect(html).toContain("Sellando el resultado");
+    // 5-dic: ESPN gave the Final of a decision 12,5 min after the bell; «Llega en 1-2 minutos» promised
+    // what it is not. Both texts, the long one and the phone's, say it may take minutes.
+    expect(html).not.toMatch(/1-2 minutos/);
+    expect(html).toContain("Puede tardar varios minutos y aquí no se adivina.");
+    expect(html).toContain('<span class="sealing__s">Puede tardar unos minutos</span>');
     expect(html).not.toContain("role=\"status\"");
     expect(html).not.toContain("aria-live");
     expect(html).not.toContain('class="lb"');

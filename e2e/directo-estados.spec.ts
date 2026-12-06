@@ -351,8 +351,8 @@ for (const { name, rounds, firstResult } of TURNEROS) {
           st: await documentRect(page, ".dir .st"),
         }));
         // The texts that matter are whole: «Combate N de M» (the <b> of the
-        // line) ends inside it, and the freshness line («… la tele va 1-2 min
-        // por delante», the warning against spoilers) is not cut.
+        // line) ends inside it, and the freshness line («… la tele puede ir varios
+        // minutos por detrás», the warning against spoilers) is not cut.
         const text = await page.evaluate(() => {
           const line = document.querySelector(".dir .st__t") as HTMLElement;
           const bold = line.querySelector("b") as HTMLElement;
@@ -1094,4 +1094,88 @@ test("teclado: el foco se ve en las filas de la cartelera", async ({ page, conte
   expect(ring.focusVisible).toBe(true);
   expect(ring.outlineStyle, "la fila con foco no lleva contorno").not.toBe("none");
   expect(ring.outlineWidth).toBeGreaterThanOrEqual(2);
+});
+
+// 5-dic, the owner's capture (~17:30, ~1475 px): in «Resultados» the «Por empezar» rows carry the corner
+// dot and the «Finalizada» ones the wider V/D box, so the red corner's face and name slid ~15 px right
+// and the blue's ~15 px left. The mark now sits in one fixed slot (.fr__mk). Measured on the TEXT of
+// each name (a Range over its first text node), not on its box: the text is what the eye lines up.
+test("«Resultados»: los nombres y las caras de las filas terminadas y por empezar van alineados, en cada ancho", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await fakeYouTubeEmbeds(page);
+  await openState(page, context, baseURL, "entre");
+  for (const width of [...WIDTHS, 1475]) {
+    await page.setViewportSize({ width, height: 900 });
+    const m = await settled(() =>
+      page.evaluate(() => {
+        const textOf = (el: Element) => {
+          const node = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim());
+          if (!node) throw new Error("un nombre sin texto");
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          return range.getBoundingClientRect();
+        };
+        return [...document.querySelectorAll('.dir a[data-testid="bout-row"]')].map((row) => {
+          const red = row.querySelector(".fr__f--r") as HTMLElement;
+          const blue = row.querySelector(".fr__f--b") as HTMLElement;
+          return {
+            fin: row.classList.contains("fr--fin"),
+            redText: Math.round(textOf(red.querySelector(".fr__n")!).left * 10) / 10,
+            blueText: Math.round(textOf(blue.querySelector(".fr__n")!).right * 10) / 10,
+            redFace: Math.round((red.querySelector(".fr__av") as HTMLElement).getBoundingClientRect().left * 10) / 10,
+            blueFace: Math.round((blue.querySelector(".fr__av") as HTMLElement).getBoundingClientRect().right * 10) / 10,
+          };
+        });
+      }),
+    );
+    expect(m.some((r) => r.fin), `${width} px: «entre» sin filas terminadas`).toBe(true);
+    expect(m.some((r) => !r.fin), `${width} px: «entre» sin filas por empezar`).toBe(true);
+    for (const key of ["redText", "blueText", "redFace", "blueFace"] as const) {
+      const values = m.map((r) => r[key]);
+      const spread = Math.max(...values) - Math.min(...values);
+      expect(spread, `${width} px: ${key} va de ${Math.min(...values)} a ${Math.max(...values)} px según la fila`).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+// (c) of the 5-dic list: back to the tab, a pass at once. AutoRefresh already did it (s3/T3-A, `due`):
+// with the tab hidden the timer only notes the pass is due, and visibilitychange → visible asks for it
+// straight away. Checked here, not assumed: no Server Action while hidden, then one within 5 s of
+// coming back with the clock standing still (the next natural pass is 20 s away).
+test("al volver a la pestaña, si tocaba una pasada, se pide en el acto", async ({ page, context, baseURL }, testInfo) => {
+  test.skip(testInfo.project.name !== "escritorio-light", "it is about timers, not the layout: one project");
+  await fakeYouTubeEmbeds(page);
+  await page.clock.install();
+  await openState(page, context, baseURL, "combate");
+  await esperarHidratacion(page);
+  await expect(page.locator('[data-fresh="run"]')).toHaveCount(1);
+
+  let actions = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && new URL(request.url()).pathname === "/en-vivo" && request.headers()["next-action"]) {
+      actions += 1;
+    }
+  });
+  const setTabHidden = (hidden: boolean) =>
+    page.evaluate((isHidden) => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (isHidden ? "hidden" : "visible") });
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => isHidden });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+
+  await setTabHidden(true);
+  await page.clock.fastForward(21_000);
+  await page.waitForTimeout(1_000);
+  expect(actions, "con la pestaña oculta no se pide ninguna pasada").toBe(0);
+
+  const back = page.waitForRequest(
+    (request) => request.method() === "POST" && new URL(request.url()).pathname === "/en-vivo" && Boolean(request.headers()["next-action"]),
+    { timeout: 5_000 },
+  );
+  await setTabHidden(false);
+  await back;
+  expect(actions).toBe(1);
 });

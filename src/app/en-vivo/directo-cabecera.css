@@ -223,7 +223,7 @@
       overflow: hidden; white-space: nowrap; clip-path: inset(50%);
     }
   }
-  /* a narrow freshness line takes the short form, as the phone: «la tele va 1-2 min por delante»
+  /* a narrow freshness line takes the short form, as the phone: «la tele puede ir varios minutos por detrás»
      (the warning against spoilers) is never what the ellipsis cuts */
   @container st-f (max-width: 31rem) {
     .dir .fr-l { display: none; }

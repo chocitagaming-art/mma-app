@@ -458,7 +458,8 @@ export function buildLiveView(s: LiveSnapshot, now: Date = s.now): LiveView {
       "sellando",
       lastEnded,
       headline,
-      "Combate terminado. Sellando el resultado; el ganador llega en uno o dos minutos.",
+      // 5-dic: a decision's Final came 12,5 min after the bell, not «uno o dos minutos».
+      "Combate terminado. Sellando el resultado; el ganador puede tardar varios minutos.",
       20,
     );
   }

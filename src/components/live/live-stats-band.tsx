@@ -164,7 +164,13 @@ function resultWords(row: LiveRow): string {
   return [how, bout.endRound != null ? `R${bout.endRound}` : null, bout.endTime].filter(Boolean).join(" · ");
 }
 
-/** One finished fight: V winner «a» loser, «Provisional», how and the bookmakers' mark. */
+/**
+ * One finished fight: V winner «a» loser, «Finalizada», how and the bookmakers' mark.
+ * 5-dic (the owner, «Hace 20 min» and still «PROVISIONAL»): that plate meant «until UFCStats,
+ * tomorrow» and nothing on the night ever lifts it, so it read as a result still pending. A row
+ * with an outcome is already ESPN's Final (the live loop writes the winner only then): «Finalizada»,
+ * as the rows of «Resultados». «Provisional hasta UFCStats» stays in the terminado block's note.
+ */
 function LastResult({ row }: { row: LiveRow }) {
   const { bout, outcome } = row;
   let names: ReactNode;
@@ -189,9 +195,7 @@ function LastResult({ row }: { row: LiveRow }) {
   return (
     <div className="last">
       <p className="last__n">{names}</p>
-      <span className={outcome != null ? "plate plate--line" : "plate plate--dim"}>
-        {outcome != null ? "Provisional" : "Finalizada"}
-      </span>
+      <span className={outcome != null ? "plate" : "plate plate--dim"}>Finalizada</span>
       <p className="last__m">
         <span>{how || "—"}</span>
         <HitMark pick={row.pick} />
@@ -422,8 +426,9 @@ export function LiveStatsBand({
       <>
         <BlockHead title="Cómo se sigue esta noche" />
         <p className="datos__nota">
-          Los datos llegan de ESPN en pasadas cada 20 segundos, uno o dos minutos por detrás de la tele. Cada
-          resultado es <b>provisional</b> hasta que UFCStats lo confirma al día siguiente.
+          Los datos llegan de ESPN en pasadas cada 20 segundos y no van a la par de la emisión: la tele puede ir
+          varios minutos por detrás. Cada resultado es <b>provisional</b> hasta que UFCStats lo confirma al día
+          siguiente.
         </p>
       </>
     );

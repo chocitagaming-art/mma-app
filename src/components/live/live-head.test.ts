@@ -614,7 +614,7 @@ describe("LiveHead · freshness (AutoRefresh inside the state line)", () => {
     expect(fresh).toMatch(/--per:20s/);
     expect(fresh).toContain('class="fresh__bar"');
     expect(text(fresh)).toContain("Próxima pasada en menos de 20 s");
-    expect(text(fresh)).toContain("la tele va 1-2 min por delante");
+    expect(text(fresh)).toContain("la tele puede ir varios minutos por detrás");
     expect(fresh).not.toMatch(/Actualizado hace/);
   });
 
