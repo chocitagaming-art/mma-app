@@ -145,6 +145,11 @@
     .dir .film__sd > .film__nm{grid-area:nm;overflow:visible;white-space:normal;text-overflow:clip;overflow-wrap:anywhere;line-height:1.1}
     .dir .film__sd--b > .film__nm{justify-self:end;text-align:right}
     .dir .film__clk{grid-row:1;grid-column:1 / -1;justify-self:center;align-self:end}
+    /* [reloj] 6-dic: with its word the clock would be three lines and reach the surnames' row at 320
+       (directo-pelicula-movil.spec «el reloj no pisa»): «R2 1:59» on one line, «quedan» / «final» under
+       it, the two lines it had before. «R2» is a bare text node: an anonymous cell of this grid. */
+    .dir .film__clk{display:grid;grid-template-columns:auto auto;column-gap:.35em;row-gap:3px;align-items:baseline;justify-items:center}
+    .dir .film__clk small{grid-column:1 / -1}
   }
   /* the narrowest phones: a little less width per letter, so 13-15 letter surnames
      («Magomedsharipov») still fit on one line at 320 without going under 12 px */

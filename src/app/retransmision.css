@@ -1901,6 +1901,10 @@ textarea.inp{min-height:216px;resize:vertical}
   .pfilm__nm{grid-area:nm;max-width:100%;overflow:visible;white-space:normal;text-overflow:clip;overflow-wrap:anywhere;line-height:1.1}
   .pfilm__sd--b .pfilm__nm{justify-self:end;text-align:right}
   .pfilm__clk{grid-row:1;grid-column:1 / -1;justify-self:center;align-self:end}
+  /* [reloj] 6-dic: «quedan» (a fight still on, no record) under «R2 1:59», not a third line that reaches the
+     surnames. The sr-only lead is absolutely positioned: no cell; «R2» is an anonymous one. */
+  .pfilm__clk:has(small){display:grid;grid-template-columns:auto auto;column-gap:.35em;row-gap:3px;align-items:baseline;justify-items:center}
+  .pfilm__clk small{grid-column:1 / -1}
 }
 /* the narrowest phones: a little less width per letter, so 13-15 letter surnames still fit on one line at 320 */
 @media (width < 360px){

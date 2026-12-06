@@ -429,6 +429,17 @@ describe("LiveFilm · barritas por asalto y reloj «quedan» (1105, 21254)", () 
     expect(cssDecl(css, ".dir .datos__b .film:not(.film--strip) > .film__rb", "display", 1440)).toBeNull();
   });
 
+  it("CSS: a ≤ 600 px el reloj sigue en dos líneas («R2 1:59» y debajo «quedan»): no llega a los apellidos", () => {
+    const css = readFileSync(join(process.cwd(), "src/app/en-vivo/directo-pelicula.css"), "utf8");
+    for (const w of [600, 390, 320]) {
+      expect(cssDecl(css, ".dir .film__clk", "display", w), `a ${w}`).toBe("grid");
+      expect(cssDecl(css, ".dir .film__clk", "grid-template-columns", w)).toBe("auto auto");
+      expect(cssDecl(css, ".dir .film__clk small", "grid-column", w)).toBe("1 / -1");
+    }
+    // wider, the column of the mock-up: R2 / 1:59 / quedan
+    expect(cssDecl(css, ".dir .film__clk", "display", 1440)).toBe("flex");
+  });
+
   it("CSS: el texto nuevo (reloj «quedan», barritas) no baja de 12 px", () => {
     const css = readFileSync(join(process.cwd(), "src/app/en-vivo/directo-pelicula.css"), "utf8");
     for (const sel of [".dir .film__clk", ".dir .film__clk small", ".dir .film__rbh", ".dir .film__rbn", ".dir .film__rbr", ".dir .film__rbr small"]) {
