@@ -59,6 +59,24 @@ describe("la película vieja de /fights, retirada", () => {
     expect(leer("src/components/live/live-film.tsx")).toContain('<figure className="film">');
   });
 
+  it("ningún comentario dice ya que la película vieja sigue en el repo", () => {
+    const desfasado = /FightTimeline\s+stays in the repo/;
+    const culpables = fuentes(join(root, "src")).filter((f) => desfasado.test(readFileSync(f, "utf8")));
+    expect(culpables).toEqual([]);
+  });
+
+  it("lib/fight-timeline ya no exporta las escalas ni la decimación que solo usaba ella", async () => {
+    // decimateSamples, scaleSeconds and scaleValue were only called from the
+    // retired fight-timeline.tsx. buildControlBands is NOT in this list: it is
+    // alive, buildFightTimeline calls it to fill `control`.
+    const mod: Record<string, unknown> = await import("@/lib/fight-timeline");
+    for (const nombre of ["decimateSamples", "scaleSeconds", "scaleValue"]) {
+      expect(nombre in mod, nombre).toBe(false);
+    }
+    expect(typeof mod.buildControlBands).toBe("function");
+    expect(typeof mod.buildFightTimeline).toBe("function");
+  });
+
   it("el token de opacidad de su banda de agarre (--timeline-band) se fue con ella", () => {
     expect(leer("src/app/globals.css")).not.toContain("--timeline-band");
     const usa = fuentes(join(root, "src")).filter((f) => readFileSync(f, "utf8").includes("var(--timeline-band)"));
