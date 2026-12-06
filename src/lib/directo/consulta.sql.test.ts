@@ -15,7 +15,7 @@ vi.mock("@/lib/db", () => ({ sql: vi.fn() }));
 
 import { sql } from "@/lib/db";
 import { obtenerDirecto } from "@/lib/directo/consulta";
-import { eventoPrincipalSql } from "@/lib/event-tier";
+import { conCarteleraSql, eventoPrincipalSql } from "@/lib/event-tier";
 
 const sqlMock = vi.mocked(sql);
 
@@ -112,6 +112,23 @@ describe("obtenerDirecto · qué le pregunta el panel a la base", () => {
     // esa cláusula se duplique en un `OR` mal cerrado, o que alguien la copie a
     // otro CTE, el número lo dice y la presencia no.
     expect(vecesElPredicado(consulta as string)).toBe(1);
+  });
+
+  // [n-1] Una velada anunciada sin un solo combate (ESPN las publica semanas
+  // antes) no es la que se vigila: si cae más cerca en el tiempo, el panel se
+  // pasaba la noche diciendo «sin muestras» de un evento vacío. Como la consulta
+  // mira `FROM events` sin alias, el EXISTS tiene que correlacionar con
+  // `events.id`: con un `id` a secas se resolvería contra `fights`.
+  it("🔴 [n-1] y solo entre las que tienen al menos un combate activo", async () => {
+    await obtenerDirecto();
+    const consultas = sqlMock.mock.calls.map(([query]) => query);
+    const evento = consultas.find((query) => query.includes("FROM events")) as string;
+
+    expect(evento).toContain(conCarteleraSql(""));
+    expect(evento).toContain("f_cartelera.event_id = events.id");
+    // Una vez, y solo en la que elige: las otras cuatro ya van por event_id = $1.
+    const total = consultas.reduce((n, q) => n + (q.split("FROM fights f_cartelera").length - 1), 0);
+    expect(total).toBe(1);
   });
 
   it("y NO se lo pone a las otras cuatro, que ya van atadas a ese evento", async () => {

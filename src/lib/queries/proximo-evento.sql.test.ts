@@ -32,6 +32,7 @@ vi.mock("next/cache", () => ({
 }));
 
 import { sql } from "@/lib/db";
+import { conCarteleraSql } from "@/lib/event-tier";
 import {
   getLastEventResults,
   getNextEventHero,
@@ -283,5 +284,55 @@ describe("getLastEventResults: modelForecastKept reads fight_forecasts, and surv
     const ultimo = await getLastEventResults();
     expect(ultimo?.id).toBe(1065);
     expect(ultimo?.modelForecastKept).toBe(false);
+  });
+});
+
+// [n-1] UN EVENTO SIN COMBATES NO ES «LA PRÓXIMA VELADA». ESPN anuncia veladas
+// semanas antes de tener cartelera; si una así cae antes por fecha que la de
+// verdad, se quedaba con la portada, la franja y el chip EN VIVO. El caso: una
+// velada del viernes 11 sin ningún combate (1102) y la UFC 335 del sábado 12
+// con diez (1097). Misma técnica que arriba: la base solo esconde la vacía si
+// se lo PIDEN, con el EXISTS de `conCarteleraSql`.
+describe("[n-1] ¿cuál es la próxima velada? · 1097 (diez combates) y no 1102 (ninguno)", () => {
+  const SIN_COMBATES = {
+    ...FIGHT_NIGHT,
+    id: 1102,
+    name: "UFC Fight Night: TBD vs. TBD",
+    event_date: "2026-12-11",
+    start_time: "2026-12-11T23:00:00.000Z",
+    prelims_time: "2026-12-11T21:00:00.000Z",
+    early_prelims_time: null,
+    fight_count: "0",
+  };
+  const UFC_335 = {
+    ...FIGHT_NIGHT,
+    id: 1097,
+    name: "UFC 335: Oliveira vs. Lopes",
+    event_date: "2026-12-12",
+    start_time: "2026-12-13T02:00:00.000Z",
+    prelims_time: "2026-12-13T00:00:00.000Z",
+    early_prelims_time: "2026-12-12T22:00:00.000Z",
+    fight_count: "10",
+    tier: "numbered",
+  };
+
+  beforeEach(() => {
+    sqlMock.mockReset();
+    sqlMock.mockImplementation((query: string) => {
+      if (query.includes("FROM fights fi") || query.includes("fight_forecasts")) {
+        return Promise.resolve([] as never);
+      }
+      return Promise.resolve(
+        (query.includes(conCarteleraSql("e")) ? [UFC_335] : [SIN_COMBATES, UFC_335]) as never,
+      );
+    });
+  });
+
+  it("🔴 el hero de la portada salta la velada vacía", async () => {
+    expect((await getNextEventHero())?.id).toBe(1097);
+  });
+
+  it("🔴 /en-vivo, /ufc-hoy, el chip y /api/live/now también", async () => {
+    expect((await getLiveEventCandidate())?.id).toBe(1097);
   });
 });

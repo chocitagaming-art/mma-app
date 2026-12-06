@@ -1,5 +1,5 @@
 import { sql } from "@/lib/db";
-import { eventoPrincipalSql } from "@/lib/event-tier";
+import { conCarteleraSql, eventoPrincipalSql } from "@/lib/event-tier";
 
 // EL CONTROL ROOM DEL DIRECTO. Todo SELECT.
 //
@@ -173,12 +173,15 @@ type FilaEnCurso = {
 // La velada que toca vigilar: la más cercana en el tiempo, mirando un día atrás
 // y dos adelante. El día atrás no es capricho — a las 02:00 de la madrugada la
 // velada "de ayer" sigue siendo la de ahora, que es justo cuando se abre esto.
+// [n-1] Y con al menos un combate activo: una velada anunciada sin cartelera no
+// se vigila (el alias vacío correlaciona con events.id, ver conCarteleraSql).
 const EVENTO_SQL = `
   SELECT id, name, early_prelims_time, prelims_time, start_time
   FROM events
   WHERE event_date BETWEEN (NOW() - INTERVAL '1 day')::date
                        AND (NOW() + INTERVAL '2 day')::date
     AND ${eventoPrincipalSql("")}
+    AND ${conCarteleraSql("")}
   ORDER BY ABS(EXTRACT(EPOCH FROM (COALESCE(start_time, event_date::timestamptz) - NOW())))
   LIMIT 1`;
 

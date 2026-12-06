@@ -47,9 +47,9 @@ describe("eventBadge", () => {
 describe("pickFeatured", () => {
   it("destaca la primera que puede ser la velada de la semana, nunca un Contender Series", () => {
     const events = [
-      { id: 1, tier: "dwcs" as const },
-      { id: 2, tier: "fight_night" as const },
-      { id: 3, tier: "numbered" as const },
+      { id: 1, tier: "dwcs" as const, fightCount: 10 },
+      { id: 2, tier: "fight_night" as const, fightCount: 13 },
+      { id: 3, tier: "numbered" as const, fightCount: 12 },
     ];
     const { featured, rest } = pickFeatured(events);
     expect(featured?.id).toBe(2);
@@ -57,10 +57,27 @@ describe("pickFeatured", () => {
   });
 
   it("sin ninguna destacable, no hay velada de la semana", () => {
-    expect(pickFeatured([{ id: 1, tier: "road_to_ufc" as const }])).toEqual({
+    expect(pickFeatured([{ id: 1, tier: "road_to_ufc" as const, fightCount: 2 }])).toEqual({
       featured: null,
-      rest: [{ id: 1, tier: "road_to_ufc" }],
+      rest: [{ id: 1, tier: "road_to_ufc", fightCount: 2 }],
     });
+  });
+
+  // [n-1] Una velada anunciada sin ningún combate (fightCount ya descuenta las
+  // canceladas) no puede encabezar /eventos: se queda en su fila, en su orden.
+  it("🔴 un evento sin combates no es la velada de la semana: 1102 (0) y 1097 (10) → 1097", () => {
+    const events = [
+      { id: 1102, tier: "fight_night" as const, fightCount: 0 },
+      { id: 1097, tier: "numbered" as const, fightCount: 10 },
+    ];
+    const { featured, rest } = pickFeatured(events);
+    expect(featured?.id).toBe(1097);
+    expect(rest.map((e) => e.id)).toEqual([1102]);
+  });
+
+  it("si ninguna tiene combates, no hay velada de la semana", () => {
+    const events = [{ id: 1102, tier: "fight_night" as const, fightCount: 0 }];
+    expect(pickFeatured(events)).toEqual({ featured: null, rest: events });
   });
 });
 

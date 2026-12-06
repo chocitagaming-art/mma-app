@@ -53,6 +53,8 @@ export type LiveNowPayload = {
   // its countdown) and the footer headline («Volvemos el sábado…»). OPTIONAL on
   // purpose: a cached response from before the deploy, or a test that mocks
   // `{ phase: "none" }`, simply has no countdown.
+  // [n-1b] Despite its name, `prelimsAt` is the FIRST block of the card (early
+  // prelims → prelims → main), the instant the hero's countdown uses too.
   prelimsAt?: string | null;
   mainAt?: string | null;
   city?: string | null;

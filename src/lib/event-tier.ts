@@ -82,6 +82,31 @@ export function eventoPrincipalSql(alias = "e"): string {
 }
 
 /**
+ * El predicado SQL de «este evento tiene cartelera»: al menos un combate que no
+ * esté cancelado. Los combates activos tienen `fights.status` NULL, así que se
+ * pregunta con `IS DISTINCT FROM 'cancelled'` y nunca con `= 'scheduled'`.
+ *
+ * EL PROBLEMA QUE ARREGLA [n-1]. ESPN/UFC anuncian veladas semanas antes de
+ * tener un solo combate. Una así, si caía antes por fecha que la de verdad, se
+ * quedaba con la portada, la franja, /en-vivo, /directo y /estado: cuenta atrás
+ * hacia un evento vacío y, peor, el chip EN VIVO encendido para él. Va en los
+ * MISMOS sitios que eligen «la próxima velada» (junto a `eventoPrincipalSql`),
+ * pero no en «Último evento» ni en las listas: ésas preguntan otra cosa.
+ *
+ * El alias vacío (CARTELERA_SQL de /estado, EVENTO_SQL de /directo: `from
+ * events` a secas) se resuelve como `events.id` y NO como `id` a secas: dentro
+ * de la subconsulta, `id` sería el de `fights`, y el EXISTS se cumpliría solo.
+ */
+export function conCarteleraSql(alias = "e"): string {
+  const id = alias ? `${alias}.id` : "events.id";
+  return (
+    "EXISTS (SELECT 1 FROM fights f_cartelera " +
+    `WHERE f_cartelera.event_id = ${id} ` +
+    "AND f_cartelera.status IS DISTINCT FROM 'cancelled')"
+  );
+}
+
+/**
  * Qué tipos salen en la LISTA de /eventos («Pasados» y «Próximos»). Es otra
  * pregunta que la del destacado, con otra respuesta: el dueño, el 30-oct-2026,
  * mirando «Pasados», sacó de ahí los Road To UFC (2 combates, sin póster ni

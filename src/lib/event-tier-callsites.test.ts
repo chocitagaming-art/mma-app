@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 // en /directo. Los dos son `promotion_id = 1`: la promotora NO los distingue.
 //
 // El arreglo hay que ESCRIBIRLO A MANO en cada consulta que pregunta "¿cuál es
-// EL evento?", y son nueve repartidas por cuatro ficheros. Los tests de al lado
+// EL evento?", y son diez repartidas por cuatro ficheros. Los tests de al lado
 // prueban que las consultas de HOY lo llevan; lo que no vigilaba nadie es el
 // cableado del MAÑANA, y ahí hay dos fallos distintos, los dos silenciosos:
 //
@@ -89,7 +89,7 @@ for (const ruta of FUENTES) {
 }
 
 /**
- * Los nueve sitios, uno a uno. Añadir una entrada aquí tiene que ser una
+ * Los diez sitios, uno a uno. Añadir una entrada aquí tiene que ser una
  * decisión consciente: la pregunta que la justifica es siempre "¿cuál es EL
  * evento que enseño / grabo / vigilo?", nunca "¿qué eventos hay?".
  */
@@ -99,9 +99,9 @@ const REPARTO_ESPERADO: Record<string, number> = {
   // `getLiveEventCandidate`: /en-vivo, /ufc-hoy, el chip EN VIVO del header y
   // /api/live/now, los cuatro de la misma fila.
   "lib/queries/live.ts": 1,
-  // La última velada, la próxima, las fotos de la cartelera y los DOS CTE del
-  // turno de guardia (`proxima` y `en_marcha`).
-  "lib/estado/consulta.ts": 5,
+  // La última velada, la próxima, las fotos de la cartelera, los DOS CTE del
+  // turno de guardia (`proxima` y `en_marcha`) y [n-1] la velada vacía.
+  "lib/estado/consulta.ts": 6,
   // `EVENTO_SQL`: qué velada se vigila el sábado por la noche.
   "lib/directo/consulta.ts": 1,
 };
@@ -116,13 +116,13 @@ describe("el filtro del evento destacado · dónde se usa", () => {
     expect(FUENTES).not.toContain("lib/event-tier-callsites.test.ts");
   });
 
-  it("🔴 está en los nueve sitios que eligen «el evento», y en ninguno más", () => {
+  it("🔴 está en los diez sitios que eligen «el evento», y en ninguno más", () => {
     expect(REPARTO_REAL).toEqual(REPARTO_ESPERADO);
   });
 
-  it("y son nueve, ni ocho ni diez", () => {
+  it("y son diez, ni nueve ni once", () => {
     const total = Object.values(REPARTO_REAL).reduce((n, cuantas) => n + cuantas, 0);
-    expect(total).toBe(9);
+    expect(total).toBe(10);
   });
 });
 
@@ -182,6 +182,46 @@ describe("el filtro del evento destacado · dentro de events.ts", () => {
     // Un rename dejaría este aserto sin nada que mirar y el test pasaría solo.
     expect(cuerpo, `${funcion} ya no existe en events.ts (${queEs})`).toBeDefined();
     expect(llamadas(cuerpo as string), queEs).toBe(0);
+  });
+});
+
+// [n-1] «LA PRÓXIMA VELADA» TIENE QUE TENER CARTELERA: al menos un combate
+// activo (`conCarteleraSql`). Va en los sitios que eligen la velada que viene o
+// la que se vigila — siete, más la alarma de la velada vacía, que lo lleva negado — y NO en «Último evento» (getLastEventResults), ni
+// en las listas, el buscador, el sitemap o la ficha, que preguntan otra cosa.
+// Un evento sin combates sigue existiendo y se sigue pudiendo abrir.
+function llamadasCartelera(fuente: string): number {
+  return (fuente.match(/conCarteleraSql\(/g) ?? []).length;
+}
+
+describe("[n-1] el filtro «con cartelera» · dónde se usa", () => {
+  it("🔴 está en los siete sitios que eligen «la próxima velada» (y negado en la alarma de la vacía), y en ninguno más", () => {
+    const reparto: Record<string, number> = {};
+    for (const ruta of FUENTES) {
+      if (ruta === DEFINICION) continue;
+      const cuantas = llamadasCartelera(leerFuente(ruta));
+      if (cuantas > 0) reparto[ruta] = cuantas;
+    }
+    expect(reparto).toEqual({
+      // El hero de la portada. NO «Último evento».
+      "lib/queries/events.ts": 1,
+      // `getLiveEventCandidate`: /en-vivo, /ufc-hoy, el chip y /api/live/now.
+      "lib/queries/live.ts": 1,
+      // La última velada, la próxima, sus fotos y el CTE `proxima` de la guardia
+      // (el CTE `en_marcha` ya exige combates sin resolver). Y la quinta,
+      // NEGADA: la alarma de la velada inminente sin combates, que es justo la
+      // que este filtro dejaba sin ver.
+      "lib/estado/consulta.ts": 5,
+      // `EVENTO_SQL`: qué velada se vigila.
+      "lib/directo/consulta.ts": 1,
+    });
+  });
+
+  it("🔴 dentro de events.ts, solo el hero: «Último evento», las listas, el buscador y la ficha no", () => {
+    const conFiltro = [...FUNCIONES]
+      .filter(([, cuerpo]) => llamadasCartelera(cuerpo) > 0)
+      .map(([nombre]) => nombre);
+    expect(conFiltro).toEqual(["getNextEventHeroUncached"]);
   });
 });
 

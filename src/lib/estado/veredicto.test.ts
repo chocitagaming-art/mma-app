@@ -7,6 +7,8 @@ import {
   comprobarPrediccion,
   comprobarProxima,
   comprobarVelada,
+  comprobarVeladaSinCartelera,
+  DIAS_PARA_EXIGIR,
   contarSinFotoVisible,
   descontarFotosLocales,
   muestrasExigidas,
@@ -1168,5 +1170,38 @@ describe("comprobarGuardia · ¿se está grabando?", () => {
     const c = guardia({ ...ESCENARIOS[8].datos, minutosDesdeElLatidoDelBucle: 0.4 });
     expect(camaraDe(c).nivel).toBe("mal");
     expect(camaraDe(c).valor).toBe("26 min sin escribir");
+  });
+});
+
+// [n-1] LA ALARMA DE LA CARTELERA VACÍA, EN SU SITIO NUEVO. Desde que «la
+// próxima velada» exige al menos un combate activo (`conCarteleraSql`), el
+// bloque de la próxima NUNCA ve una cartelera vacía: se la salta y enseña la
+// siguiente con combates. La rama «Cartelera: 0 combates» de `comprobarProxima`
+// se quedó sin datos que juzgar y el guardián, sin aviso, justo cuando el
+// scraper no carga la cartelera del sábado. Esto es esa alarma, con su propia
+// consulta (sin el filtro) y su propio veredicto.
+describe("comprobarVeladaSinCartelera · [n-1]", () => {
+  it("🔴 una velada principal a dos días sin un solo combate activo es un fallo", () => {
+    const c = comprobarVeladaSinCartelera({
+      nombre: "UFC 335: Oliveira vs. Lopes",
+      diasQueFaltan: 2.2,
+    });
+    expect(c.titulo).toBe("Velada sin combates");
+    expect(c.nivel).toBe("mal");
+    expect(c.valor).toBe("0 combates");
+    expect(c.detalle).toContain("UFC 335: Oliveira vs. Lopes");
+  });
+
+  it("y dice cuántos días faltan («menos de 1 día» la víspera)", () => {
+    expect(comprobarVeladaSinCartelera({ nombre: "X", diasQueFaltan: 0.4 }).detalle).toContain(
+      "menos de 1 día",
+    );
+    expect(comprobarVeladaSinCartelera({ nombre: "X", diasQueFaltan: 2.6 }).detalle).toContain(
+      "3 días",
+    );
+  });
+
+  it("la ventana es la misma que la de la cartelera de la próxima: tres días", () => {
+    expect(DIAS_PARA_EXIGIR).toBe(3);
   });
 });

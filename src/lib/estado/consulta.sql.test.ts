@@ -16,7 +16,7 @@ vi.mock("@/lib/db", () => ({ sql: vi.fn() }));
 
 import { sql } from "@/lib/db";
 import { obtenerEstado } from "@/lib/estado/consulta";
-import { eventoPrincipalSql } from "@/lib/event-tier";
+import { conCarteleraSql, eventoPrincipalSql } from "@/lib/event-tier";
 
 const sqlMock = vi.mocked(sql);
 
@@ -24,6 +24,9 @@ const sqlMock = vi.mocked(sql);
 type FilaGuardiaCruda = Record<string, unknown>;
 
 let filaGuardia: FilaGuardiaCruda;
+
+/** [n-1] Lo que contesta la consulta de la velada vacía. Por defecto, nada. */
+let filasVacia: Record<string, unknown>[] = [];
 
 /** El 1064 a mitad de velada, con los tipos que devuelve de verdad el driver. */
 function guardiaEnMarcha(cambios: FilaGuardiaCruda = {}): FilaGuardiaCruda {
@@ -50,6 +53,7 @@ function guardiaEnMarcha(cambios: FilaGuardiaCruda = {}): FilaGuardiaCruda {
  */
 function responder(query: string): Record<string, unknown>[] {
   if (query.includes("velada_en_marcha")) return [filaGuardia];
+  if (query.includes("dias_hasta_la_vacia")) return filasVacia;
   if (query.includes("horas_desde_el_final")) {
     return [
       {
@@ -149,6 +153,13 @@ const NUCLEO_TIER = eventoPrincipalSql("e").replace(/^e\./, "");
 function vecesElPredicado(query: string): number {
   const escapado = NUCLEO_TIER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return (query.match(new RegExp(escapado, "gi")) ?? []).length;
+}
+
+/** [n-1] Cuántas veces pide una consulta «con al menos un combate activo». Se
+ *  cuenta la parte del EXISTS anterior al alias, para valer con cualquiera. */
+const NUCLEO_CARTELERA = conCarteleraSql("e").split("= e.id")[0];
+function vecesConCartelera(query: string): number {
+  return query.split(NUCLEO_CARTELERA).length - 1;
 }
 
 describe("obtenerEstado · qué le pregunta el turno de guardia a la base", () => {
@@ -297,19 +308,22 @@ describe("obtenerEstado · qué evento mira el panel", () => {
     );
   });
 
-  it("🔴 el filtro del evento destacado va en las CINCO consultas que eligen «el evento»", async () => {
+  it("🔴 el filtro del evento destacado va en las SEIS consultas que eligen «el evento»", async () => {
     await obtenerEstado();
     const consultas = sqlMock.mock.calls.map(([query]) => query);
 
-    // Las nueve del `Promise.all`. Si un día son diez, el recuento de la línea
-    // siguiente deja de significar lo que dice y hay que mirar la nueva.
-    expect(consultas).toHaveLength(9);
+    // Las diez del `Promise.all` (la décima, [n-1]: la velada vacía). Si un día
+    // son once, el recuento de la línea siguiente deja de significar lo que
+    // dice y hay que mirar la nueva.
+    expect(consultas).toHaveLength(10);
 
-    // CINCO. Ni cuatro (una consulta se quedó sin filtro y el panel se
-    // contradice) ni seis (se le puso a una que pregunta «qué eventos existen»,
-    // y entonces hay datos de la UFC que dejan de verse).
+    // SEIS (cinco hasta [n-1]; la sexta es la de la velada vacía, que pregunta
+    // por la velada PRINCIPAL sin combates). Ni cinco (una consulta se quedó
+    // sin filtro y el panel se contradice) ni siete (se le puso a una que
+    // pregunta «qué eventos existen», y entonces hay datos de la UFC que dejan
+    // de verse).
     const total = consultas.reduce((n, q) => n + vecesElPredicado(q), 0);
-    expect(total).toBe(5);
+    expect(total).toBe(6);
   });
 
   it("y cae exactamente donde toca: dos veces en la guardia y una en las otras tres", async () => {
@@ -319,11 +333,11 @@ describe("obtenerEstado · qué evento mira el panel", () => {
     const reparto: [string, string, number][] = [
       ["la última velada", "horas_desde_el_final", 1],
       ["la próxima velada", "sin_foto_cuerpo_en_la_base", 1],
-      // Se localiza por su CTE `esquinas`, no por el alias `tiene_cuerpo`: desde
-      // que la consulta de fotos del catálogo también devuelve `tiene_cuerpo`
-      // (28-ago-2026), ese trozo ya no es único y localizaba la consulta
-      // equivocada. El CTE sí lo es.
-      ["las fotos de la cartelera", "esquinas as (", 1],
+      // Se localiza por su CTE `proxima` sin alias, no por `tiene_cuerpo` (desde
+      // el 28-ago-2026 también lo devuelve la de fotos del catálogo) ni por el
+      // CTE `esquinas` (la próxima velada también lo tiene, y `find` se quedaba
+      // con ella: [n-1], 6-dic-2026). «select id from events» solo está aquí.
+      ["las fotos de la cartelera", "select id from events", 1],
       // DOS, y no es un descuido: el CTE `proxima` (de dónde sale la hora del
       // arranque que enseña el panel) y el CTE `en_marcha` (qué velada se está
       // grabando AHORA) son dos preguntas distintas sobre la misma tabla. Con
@@ -331,6 +345,7 @@ describe("obtenerEstado · qué evento mira el panel", () => {
       // evento bueno mientras vigila el malo — o al revés, que es peor: la
       // cámara en verde grabando dos combates que no mira nadie.
       ["el turno de guardia", "velada_en_marcha", 2],
+      ["la velada vacía", "dias_hasta_la_vacia", 1],
     ];
 
     await obtenerEstado();
@@ -341,6 +356,52 @@ describe("obtenerEstado · qué evento mira el panel", () => {
       expect(consulta, `no se encontró la consulta de ${nombre}`).toBeDefined();
       expect(vecesElPredicado(consulta as string), nombre).toBe(esperadas);
     }
+  });
+
+  // [n-1] Y la próxima velada tiene que tener cartelera: al menos un combate
+  // activo. Una anunciada sin combates hacía que el panel contara las horas
+  // hasta un evento vacío y vigilara su arranque. Va en las cuatro que ELIGEN
+  // la velada (la última, la próxima, sus fotos y el CTE `proxima` de la
+  // guardia) y NO en `en_marcha`, que ya exige combates sin resolver, ni en el
+  // catálogo.
+  it("🔴 [n-1] el filtro «con cartelera» va en las cuatro que eligen la velada (y negado en la vacía)", async () => {
+    const reparto: [string, string, number][] = [
+      ["la última velada", "horas_desde_el_final", 1],
+      ["la próxima velada", "sin_foto_cuerpo_en_la_base", 1],
+      ["las fotos de la cartelera", "select id from events", 1],
+      ["el turno de guardia", "velada_en_marcha", 1],
+      // La quinta, y NEGADA: la velada vacía busca justo las que NO lo cumplen.
+      ["la velada vacía", "dias_hasta_la_vacia", 1],
+      ["el catálogo", "eventos_pasados_incompletos", 0],
+    ];
+
+    await obtenerEstado();
+    const consultas = sqlMock.mock.calls.map(([query]) => query);
+    for (const [nombre, marca, esperadas] of reparto) {
+      const consulta = consultas.find((q) => q.includes(marca));
+      expect(consulta, `no se encontró la consulta de ${nombre}`).toBeDefined();
+      expect(vecesConCartelera(consulta as string), nombre).toBe(esperadas);
+    }
+    const total = consultas.reduce((n, q) => n + vecesConCartelera(q), 0);
+    expect(total).toBe(5);
+  });
+
+  it("🪤 [n-1] en la guardia va en el CTE `proxima`, no en `en_marcha`", async () => {
+    await obtenerEstado();
+    const guardia = sqlMock.mock.calls
+      .map(([query]) => query)
+      .find((q) => q.includes("velada_en_marcha")) as string;
+    const proxima = guardia.slice(guardia.indexOf("proxima as ("), guardia.indexOf("en_marcha as ("));
+    expect(vecesConCartelera(proxima)).toBe(1);
+  });
+
+  it("🪤 [n-1] las fotos de la cartelera (FROM events sin alias) correlacionan con events.id", async () => {
+    await obtenerEstado();
+    const fotos = sqlMock.mock.calls
+      .map(([query]) => query)
+      .find((q) => q.includes("select id from events")) as string;
+    expect(fotos).toContain(conCarteleraSql(""));
+    expect(fotos).toContain("f_cartelera.event_id = events.id");
   });
 
   it("🪤 pero NO en el catálogo, y ahí ponerlo sería el fallo", async () => {
@@ -369,5 +430,84 @@ describe("obtenerEstado · qué evento mira el panel", () => {
     // 🪤 Y `not in`, jamás `in`. Invertido, el panel enseñaría SOLO los eventos
     // que hay que esconder y los cinco recuentos de arriba seguirían dando 5.
     expect(NUCLEO_TIER).toMatch(/^tier not in \(/i);
+  });
+});
+
+// [n-1] LA ALARMA QUE EL FILTRO SE LLEVABA POR DELANTE. Con `conCarteleraSql`
+// en la consulta de la próxima velada, una velada inminente a la que el
+// scraper no le ha cargado combates ya no sale en el panel: se salta y se
+// enseña la siguiente con cartelera, en verde. Medido en la revisión del
+// 6-dic-2026 contra la base: si al 1097 se le caen los combates, el bloque
+// pasa al 1104 (a 41 días, 13 combates, «ok») y el guardián no manda nada.
+// Esta consulta aparte, SIN el filtro, es la que devuelve el rojo.
+describe("obtenerEstado · [n-1] la velada inminente sin combates", () => {
+  beforeEach(() => {
+    filaGuardia = guardiaEnMarcha({
+      velada_en_marcha: false,
+      minutos_desde_el_ancla: null,
+      minutos_sin_pulso: null,
+      peleas_activas: "0",
+      peleas_con_fila_viva: "0",
+      peleas_sin_cerrar: "0",
+      horas_hasta_el_arranque: "30",
+    });
+    filasVacia = [];
+    sqlMock.mockReset();
+    sqlMock.mockImplementation((query: string) =>
+      Promise.resolve(responder(query) as never),
+    );
+  });
+
+  it("🔴 la velada principal a dos días sin combates pone el panel en rojo", async () => {
+    filasVacia = [
+      {
+        id: 1097,
+        name: "UFC 335: Oliveira vs. Lopes",
+        start_time: "2026-12-13T02:00:00.000Z",
+        dias_hasta_la_vacia: "2.2",
+      },
+    ];
+    const estado = await obtenerEstado();
+    const alarma = estado.bloques
+      .flatMap((b) => b.comprobaciones)
+      .find((c) => c.titulo === "Velada sin combates");
+    expect(alarma?.nivel).toBe("mal");
+    expect(alarma?.detalle).toContain("UFC 335: Oliveira vs. Lopes");
+    expect(estado.nivel).toBe("mal");
+  });
+
+  it("🔴 y sale aunque NO haya ninguna próxima velada con cartelera", async () => {
+    filasVacia = [
+      { id: 1108, name: "UFC 337: TBD vs. TBD", start_time: "2027-02-20T22:00:00.000Z", dias_hasta_la_vacia: "2.4" },
+    ];
+    sqlMock.mockImplementation((query: string) =>
+      Promise.resolve(
+        (query.includes("sin_foto_cuerpo_en_la_base") ? [] : responder(query)) as never,
+      ),
+    );
+    const estado = await obtenerEstado();
+    const bloque = estado.bloques.find((b) => b.titulo === "La próxima velada");
+    expect(bloque?.comprobaciones.map((c) => c.titulo)).toEqual(["Velada sin combates"]);
+    expect(bloque?.subtitulo).toContain("UFC 337: TBD vs. TBD");
+  });
+
+  it("sin velada vacía en la ventana, el panel no se inventa la alarma", async () => {
+    const estado = await obtenerEstado();
+    const titulos = estado.bloques.flatMap((b) => b.comprobaciones.map((c) => c.titulo));
+    expect(titulos).not.toContain("Velada sin combates");
+  });
+
+  it("🪤 la consulta busca la principal SIN cartelera, dentro de los tres días", async () => {
+    await obtenerEstado();
+    const vacia = sqlMock.mock.calls
+      .map(([query]) => query)
+      .find((q) => q.includes("dias_hasta_la_vacia")) as string;
+    expect(vacia).toBeDefined();
+    // Negada: si se pierde el NOT, la consulta devuelve la velada BUENA y el
+    // panel se pone en rojo todas las semanas.
+    expect(vacia).toContain(`not ${conCarteleraSql("e")}`);
+    expect(vacia).toContain(eventoPrincipalSql("e"));
+    expect(vacia).toContain("interval '3 days'");
+    expect(vacia).toContain("e.start_time >= now()");
   });
 });

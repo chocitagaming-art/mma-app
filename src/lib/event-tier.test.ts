@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import {
+  conCarteleraSql,
   enListaDeEventosSql,
   ETIQUETA_TIER,
   EVENT_TIERS,
@@ -76,6 +77,36 @@ describe("eventoPrincipalSql", () => {
     for (const tier of EVENT_TIERS.filter((t) => TIER_DESTACABLE[t])) {
       expect(eventoPrincipalSql()).not.toContain(`'${tier}'`);
     }
+  });
+});
+
+// [n-1] «La próxima velada» tiene que tener al menos un combate activo. Los
+// activos llevan `fights.status` NULL: el predicado pregunta por lo que NO es
+// cancelado, nunca por un `status = 'scheduled'` que no existe en la base.
+describe("conCarteleraSql", () => {
+  it("con el alias 'e' por defecto: un EXISTS sobre fights no cancelados", () => {
+    expect(conCarteleraSql()).toBe(
+      "EXISTS (SELECT 1 FROM fights f_cartelera WHERE f_cartelera.event_id = e.id " +
+        "AND f_cartelera.status IS DISTINCT FROM 'cancelled')",
+    );
+  });
+
+  it("honra el alias que se le pasa", () => {
+    expect(conCarteleraSql("ev")).toContain("f_cartelera.event_id = ev.id ");
+  });
+
+  // 🪤 Con alias vacío, un `event_id = id` a secas se resolvería contra la
+  // propia subconsulta (fights también tiene `id`) y el EXISTS sería verdad
+  // para cualquier evento con algún combate en la base: no filtraría nada.
+  it("🪤 con alias vacío correlaciona con events.id, nunca con un id a secas", () => {
+    expect(conCarteleraSql("")).toContain("f_cartelera.event_id = events.id ");
+    expect(conCarteleraSql("")).not.toMatch(/event_id = id\b/);
+    expect(conCarteleraSql("")).not.toContain("= .id");
+  });
+
+  it("no exige status = 'scheduled': los combates activos tienen status NULL", () => {
+    expect(conCarteleraSql()).toContain("status IS DISTINCT FROM 'cancelled'");
+    expect(conCarteleraSql()).not.toMatch(/status\s*=\s*'/);
   });
 });
 
