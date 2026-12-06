@@ -9,6 +9,7 @@ import { boutOutcome } from "@/lib/fight-result";
 import type { BoutLiveState } from "@/lib/live-event";
 import type { LiveFightStats } from "@/lib/live-stats";
 import type { LivePageState, LiveRow, LiveView } from "@/lib/live-view-types";
+import type { ModelForecast } from "@/lib/model-tally";
 import type { EventBout, EventBoutFighter } from "@/lib/types";
 
 // THE TWO BANDS UNDER THE «AHORA» BLOCK (tanda 6b, piece B9;
@@ -213,8 +214,12 @@ function band(
   return renderToStaticMarkup(createElement(LiveStatsBand, { view, film, stats: stats ?? null, now, slots }));
 }
 
-function nightHtml(view: LiveView, slots?: { prelims?: Date | null; main?: Date | null }) {
-  return renderToStaticMarkup(createElement(LiveNight, { view, slots }));
+function nightHtml(
+  view: LiveView,
+  slots?: { prelims?: Date | null; main?: Date | null },
+  model?: ModelForecast[],
+) {
+  return renderToStaticMarkup(createElement(LiveNight, { view, slots, model }));
 }
 
 /** The text a reader gets: inline <b>/<em> out, a space for any other tag, nbsp as a space. */
@@ -441,7 +446,9 @@ describe("LiveNight: «La noche»", () => {
     );
     const tot = block(html, "tot");
     expect(text(tot)).toContain("6/12 combates resueltos");
-    expect(text(tot)).toContain("2/4 ganó el favorito de las casas");
+    // [la-noche] The headline already says «2 de 4»: the counters do not repeat it.
+    expect(text(tot)).not.toContain("ganó el favorito de las casas");
+    // No model forecast frozen for this night: the note stays (it is true here).
     expect(text(tot)).toContain(
       "Cuando guardemos la predicción del modelo antes de cada velada, aquí saldrán sus aciertos.",
     );
@@ -538,6 +545,122 @@ describe("LiveNight: «La noche»", () => {
   it("sin → nothing", () => {
     const sin: LiveView = { ...viewOf("previa", 0, null), state: "sin", focus: null, rows: [], total: 0, tally: null };
     expect(nightHtml(sin)).toBe("");
+  });
+});
+
+// ── «La noche» with the model's frozen forecast (UFC 1105, 5-dic-2026) ──────
+
+// [la-noche] The real 1105 from the base (fights + fight_forecasts, source
+// 'model', read on 6-dic): fight id, corners, winner, the odds and the model's
+// p_red, in running order (bout_order 14 opened the night). The headline keeps
+// the bookmakers' favourite; the counter on the right is now the model's.
+const N1105: [number, number, number, number, number, number, number][] = [
+  // fightId, red, blue, winner, oddsRed, oddsBlue, model p_red
+  [22143, 9161, 7265, 9161, 1.345, 3.332, 0.603],
+  [21253, 6295, 6347, 6347, 1.552, 2.512, 0.646],
+  [21254, 9135, 9130, 9135, 1.777, 2.083, 0.677],
+  [21251, 1807, 6543, 6543, 2.153, 1.727, 0.365],
+  [21255, 9154, 3706, 3706, 2.065, 1.795, 0.634],
+  [21792, 6349, 6896, 6896, 1.727, 2.158, 0.52],
+  [21256, 9099, 7237, 9099, 1.515, 2.618, 0.431],
+  [21252, 6855, 9153, 6855, 1.69, 2.225, 0.496],
+  [21250, 9020, 7006, 9020, 1.548, 2.518, 0.695],
+  [21249, 6229, 9151, 6229, 3.542, 1.317, 0.567],
+  [21248, 9019, 6939, 9019, 2.337, 1.632, 0.58],
+  [21785, 6242, 7085, 6242, 1.776, 2.096, 0.596],
+  [21246, 6232, 6191, 6232, 1.696, 2.209, 0.604],
+  [22315, 7090, 6271, 6271, 1.63, 2.339, 0.429],
+];
+
+const MODEL_1105: ModelForecast[] = N1105.map(([fightId, redId, blueId, , , , pRed]) => ({ fightId, redId, blueId, pRed }));
+
+/** The 1105 with its first `done` fights decided, as the page would see it. */
+function view1105(state: LivePageState, done: number): LiveView {
+  const rows = N1105.map(([fightId, redId, blueId, winnerId, oddsRed, oddsBlue], i) => {
+    const decided = i < done;
+    const bout: EventBout = {
+      fightId,
+      weightClass: "Lightweight",
+      method: decided ? "U-DEC" : null,
+      endRound: decided ? 3 : null,
+      endTime: decided ? "5:00" : null,
+      scheduledRounds: i === N1105.length - 1 ? 5 : 3,
+      winnerId: decided ? winnerId : null,
+      boutOrder: N1105.length - i,
+      cardSegment: i < 8 ? "prelims" : "main",
+      status: null,
+      isTitleFight: false,
+      oddsRed,
+      oddsBlue,
+      red: fighter(redId, `Rojo ${i + 1}`),
+      blue: fighter(blueId, `Azul ${i + 1}`),
+    };
+    return { ...rowOf(bout, i, decided ? "finished" : i === done ? "next" : "pending"), total: N1105.length };
+  });
+  return {
+    state,
+    focus: rows[Math.min(done, rows.length - 1)],
+    rows,
+    resolved: rows.filter((r) => r.outcome != null).length,
+    total: rows.length,
+    tally: favoriteTally(rows.map((r) => r.bout)),
+    headline: { lead: "", strong: null, small: null },
+    srMessage: "",
+    refreshSeconds: state === "terminado" ? null : 20,
+  };
+}
+
+const NOTE = "Cuando guardemos la predicción del modelo antes de cada velada";
+
+describe("LiveNight with the model's frozen forecast (the real 1105)", () => {
+  it("mid-night, 8 decided → headline «6 de 8» (bookmakers), counter «3/8 acertó nuestro modelo», no false note", () => {
+    const html = nightHtml(view1105("entre", 8), undefined, MODEL_1105);
+    const tit = block(html, "titular");
+    expect(tit).toContain("<b>6 de 8</b>");
+    expect(text(tit)).toMatch(/^El favorito de las casas gana 6 de 8/);
+    const tot = text(block(html, "tot"));
+    expect(tot).toContain("8/14 combates resueltos");
+    expect(tot).toContain("3/8 acertó nuestro modelo");
+    expect(tot).not.toContain("ganó el favorito de las casas");
+    expect(html).not.toContain(NOTE);
+    expect(html).not.toContain("tot__nota");
+  });
+
+  it("over → «9 de 14» for the bookmakers and «9/14 acertó nuestro modelo»", () => {
+    const html = nightHtml(view1105("terminado", 14), undefined, MODEL_1105);
+    expect(block(html, "titular")).toContain("<b>9 de 14</b>");
+    expect(text(block(html, "tot"))).toContain("9/14 acertó nuestro modelo");
+    expect(html).not.toContain(NOTE);
+  });
+
+  it("the nodes' aria-label say whether the model got it right (no new mark drawn)", () => {
+    const track = block(nightHtml(view1105("entre", 8), undefined, MODEL_1105), "track");
+    expect(track).toContain('aria-label="Combate 1: Rojo 1 contra Azul 1, gana Rojo 1 por decisión unánime, ganó el favorito; el modelo acertó"');
+    expect(track).toContain('aria-label="Combate 2: Rojo 2 contra Azul 2, gana Azul 2 por decisión unánime, perdió el favorito; el modelo falló"');
+    // Not decided yet: nothing about the model.
+    expect(track).toContain('aria-label="Combate 9: Rojo 9 contra Azul 9, a continuación"');
+  });
+
+  it("forecasts kept but nothing decided (previa) → neither the model's counter nor the note", () => {
+    const html = nightHtml(view1105("previa", 0), undefined, MODEL_1105);
+    expect(html).not.toContain("acertó nuestro modelo");
+    expect(html).not.toContain(NOTE);
+  });
+
+  it("no forecast frozen (the query failed or there is none) → the note, and no model counter", () => {
+    for (const model of [undefined, [] as ModelForecast[]]) {
+      const html = nightHtml(view1105("entre", 8), undefined, model);
+      expect(html).toContain(NOTE);
+      expect(html).not.toContain("acertó nuestro modelo");
+      expect(text(block(html, "tot"))).not.toContain("ganó el favorito de las casas");
+    }
+  });
+
+  it("vocabulary: with the model, only «acertó nuestro modelo»; never «aciertos del modelo» nor «Predicción del modelo»", () => {
+    const html = nightHtml(view1105("terminado", 14), undefined, MODEL_1105);
+    for (const banned of [/Predicción del modelo/, /\bacierta\b/i, /Nuestra predicción/i, /El modelo da/i, /aciertos del modelo/i]) {
+      expect(html).not.toMatch(banned);
+    }
   });
 });
 

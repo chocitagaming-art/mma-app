@@ -16,13 +16,22 @@ import {
 import { favoriteTally, type FavoriteTally } from "@/lib/event-card";
 import { bucketWinMethod } from "@/lib/fighter-highlights";
 import type { LiveRow, LiveView } from "@/lib/live-view-types";
+import { modelTally, type ModelForecast, type ModelTally } from "@/lib/model-tally";
 
 // «LA NOCHE» (tanda 6b, piece B9; final/v2/directo.html, the cage band under
 // «Combate a combate»): how many fights are decided and how many the
 // bookmakers' favourite won (favoriteTally as is: it matches the home page),
 // the night's track node by node, and — only once it is over — how the fights
-// ended. Plus the model's note (C10: it stays until p-1 stores the model's
-// pick before each night). Every figure and name comes from the view.
+// ended. Every figure and name comes from the view.
+//
+// [la-noche] The headline already gives the bookmakers' «6 de 8», so the
+// counters do not repeat it: beside «combates resueltos» goes «X/N acertó
+// nuestro modelo», from the model's forecast frozen before the night
+// (fight_forecasts, p-1; lib/model-tally.ts), N being the decided fights with
+// a forecast. The note «Cuando guardemos la predicción del modelo…» (C10) only
+// stays when NO forecast was frozen for this night (or the read failed), which
+// is when it is true. The model's hit is said in each node's aria-label; no new
+// mark is drawn on the track (the marks are the bookmakers', the rótulo says so).
 //
 // Drawn lit (JaulaBand): the spotlight is decoration and content never waits
 // for it. Nothing here moves: «lo que cae» (B11) is the one that animates.
@@ -87,7 +96,7 @@ function winnerOf(row: LiveRow) {
   return row.outcome === "red" ? row.bout.red : row.outcome === "blue" ? row.bout.blue : null;
 }
 
-function nodeLabel(row: LiveRow, kind: NodeKind): string {
+function nodeLabel(row: LiveRow, kind: NodeKind, modelHit: boolean | undefined): string {
   const head = `Combate ${row.position}: ${row.bout.red.name} contra ${row.bout.blue.name}, `;
   switch (kind) {
     case "live":
@@ -109,7 +118,8 @@ function nodeLabel(row: LiveRow, kind: NodeKind): string {
   const pick = row.pick;
   const market =
     pick.kind === "fav" && pick.hit != null ? (pick.hit ? ", ganó el favorito" : ", perdió el favorito") : "";
-  return head + tail + market;
+  const model = modelHit == null ? "" : modelHit ? "; el modelo acertó" : "; el modelo falló";
+  return head + tail + market + model;
 }
 
 function nodeName(row: LiveRow, kind: NodeKind): string {
@@ -120,7 +130,7 @@ function nodeName(row: LiveRow, kind: NodeKind): string {
   return kind === "live" ? "Ahora" : kind === "seal" ? "Sellando" : kind === "next" ? "Siguiente" : " ";
 }
 
-function Group({ slot, rows, at }: { slot: Slot; rows: LiveRow[]; at: string | null }) {
+function Group({ slot, rows, at, model }: { slot: Slot; rows: LiveRow[]; at: string | null; model: ModelTally }) {
   const kinds = rows.map(nodeKind);
   // The line is filled up to the farthest fight that has started (on, sealing or over).
   const far = kinds.reduce((at, kind, i) => (kind !== "pend" && kind !== "next" ? i : at), -1);
@@ -129,7 +139,7 @@ function Group({ slot, rows, at }: { slot: Slot; rows: LiveRow[]; at: string | n
     const pick = row.pick;
     const hit = kind === "fin" && pick.kind === "fav" ? pick.hit : null;
     return (
-      <li key={row.bout.fightId} className={`nd nd--${kind}`} data-pos={row.position} aria-label={nodeLabel(row, kind)}>
+      <li key={row.bout.fightId} className={`nd nd--${kind}`} data-pos={row.position} aria-label={nodeLabel(row, kind, kind === "fin" ? model.hits.get(row.bout.fightId) : undefined)}>
         <span className={hit === true ? "nd__h ok" : "nd__h"}>{hit != null ? <Tick ok={hit} /> : null}</span>
         <span className="nd__b" aria-hidden="true">
           {nodeCode(row, kind)}
@@ -233,9 +243,19 @@ function Methods({ rows }: { rows: LiveRow[] }) {
   );
 }
 
-export function LiveNight({ view, slots }: { view: LiveView; slots?: SlotTimes }) {
+export function LiveNight({
+  view,
+  slots,
+  model = [],
+}: {
+  view: LiveView;
+  slots?: SlotTimes;
+  /** The model's forecasts frozen before the night (getModelForecasts); [] with none or when the read failed. */
+  model?: readonly ModelForecast[];
+}) {
   if (view.state === "sin" || view.rows.length === 0) return null;
   const { rows, resolved, total, tally } = view;
+  const mt = modelTally(rows, model);
   const ordered = inRunningOrder(rows);
   const groups = SLOTS.map((slot) => ({ slot, rows: ordered.filter((r) => slotOf(r) === slot) })).filter(
     (g) => g.rows.length > 0,
@@ -261,25 +281,25 @@ export function LiveNight({ view, slots }: { view: LiveView; slots?: SlotTimes }
             </span>
             <span>combates resueltos</span>
           </p>
-          {tally ? (
-            <>
-              <p className="tot__c">
-                <span className="num num-l">
-                  {tally.ok}
-                  <em>/{tally.n}</em>
-                </span>
-                <span>ganó el favorito de las casas</span>
-              </p>
-              <p className="tot__nota">
-                Cuando guardemos la predicción del modelo antes de cada velada, aquí saldrán sus aciertos.
-              </p>
-            </>
+          {mt.n > 0 ? (
+            <p className="tot__c">
+              <span className="num num-l">
+                {mt.ok}
+                <em>/{mt.n}</em>
+              </span>
+              <span>acertó nuestro modelo</span>
+            </p>
+          ) : null}
+          {mt.kept === 0 && tally ? (
+            <p className="tot__nota">
+              Cuando guardemos la predicción del modelo antes de cada velada, aquí saldrán sus aciertos.
+            </p>
           ) : null}
         </div>
       </div>
       <div className="track">
         {groups.map((g) => (
-          <Group key={g.slot} slot={g.slot} rows={g.rows} at={hourOf(slots?.[g.slot])} />
+          <Group key={g.slot} slot={g.slot} rows={g.rows} at={hourOf(slots?.[g.slot])} model={mt} />
         ))}
       </div>
       {view.state === "terminado" ? <Methods rows={rows} /> : null}
