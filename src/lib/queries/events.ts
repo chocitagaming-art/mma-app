@@ -3,7 +3,13 @@ import { unstable_cache } from "next/cache";
 
 import { sql } from "@/lib/db";
 import { groupBoutsBySegment } from "@/lib/event-sections";
-import { conCarteleraSql, enListaDeEventosSql, eventoPrincipalSql, type EventTier } from "@/lib/event-tier";
+import {
+  conCarteleraSql,
+  enListaDeEventosSql,
+  eventoPrincipalSql,
+  sinRellenoRetiradoSql,
+  type EventTier,
+} from "@/lib/event-tier";
 import { containsPattern, startsWithPattern } from "@/lib/sql-like";
 import type {
   EventBout,
@@ -83,7 +89,12 @@ async function getPastEventsUncached(
   // que comparten el conteo y las filas, para que la paginación no cuente lo
   // que no se pinta; y sin año, con el OR entre paréntesis: un AND suelto
   // detrás solo filtraría su última rama.
-  const enLista = enListaDeEventosSql("e");
+  //
+  // [d-relleno] Y sin las veladas de relleno que ufc.com retira («TBD vs. TBD»,
+  // la 1102): pasadas y sin un combate activo (el dueño, 6-dic-2026: ocultarlas
+  // sin borrarlas). Mismo WHERE compartido, por la misma razón.
+  const enLista = `${enListaDeEventosSql("e")}
+           AND ${sinRellenoRetiradoSql("e")}`;
   const whereClause =
     year != null
       ? `WHERE (e.event_date < CURRENT_DATE OR ${MAIN_EVENT_FINISHED_SQL})
@@ -152,11 +163,14 @@ export async function getPastEvents(
 
 // FE7: años con eventos ya celebrados (DESC) para el <select> de la vista
 // "Pasados". Los eventos sin fecha no aportan año, así que no entran.
+// [d-relleno] Un año con solo veladas de relleno retiradas tampoco: su lista
+// saldría vacía.
 export async function getEventYears(): Promise<number[]> {
   const rows = await sql<{ year: number | string }>(
     `SELECT DISTINCT extract(year FROM event_date)::int AS year
-     FROM events
-     WHERE event_date < CURRENT_DATE
+     FROM events e
+     WHERE e.event_date < CURRENT_DATE
+       AND ${sinRellenoRetiradoSql("e")}
      ORDER BY year DESC`,
   );
 
@@ -186,7 +200,10 @@ export async function searchEvents(
   const rows = await sql<EventSearchRow>(
     `SELECT e.id, e.name, e.event_date::text AS event_date, e.location, e.image_url
      FROM events e
-     WHERE f_unaccent(e.name) ILIKE f_unaccent($1) OR f_unaccent(e.location) ILIKE f_unaccent($1)
+     -- [d-relleno] Paréntesis obligatorios: el filtro del relleno abarca las
+     -- dos ramas del OR. Un futuro sin combates sí sale (está anunciado).
+     WHERE (f_unaccent(e.name) ILIKE f_unaccent($1) OR f_unaccent(e.location) ILIKE f_unaccent($1))
+       AND ${sinRellenoRetiradoSql("e")}
      ORDER BY
        CASE WHEN lower(f_unaccent(e.name)) = lower(f_unaccent($2)) THEN 0 ELSE 1 END,
        CASE WHEN lower(f_unaccent(e.name)) LIKE lower(f_unaccent($3)) THEN 0 ELSE 1 END,
@@ -977,6 +994,9 @@ async function getLastEventResultsUncached(): Promise<LastEventResults | null> {
      WHERE ((e.event_date < CURRENT_DATE AND e.status = 'completed')
         OR ${MAIN_EVENT_FINISHED_SQL})
        AND ${eventoPrincipalSql("e")}
+       -- [d-relleno] Una velada de relleno retirada (pasada, sin combates)
+       -- dejaría «Último evento» vacío en la portada.
+       AND ${sinRellenoRetiradoSql("e")}
      -- NULLS LAST: la rama OR readmite eventos sin fecha (event_date NULL); sin
      -- esto, el DESC los pondría los PRIMEROS (NULLS FIRST por defecto en PG) y
      -- un evento histórico sin fecha se colaría como "Último evento".

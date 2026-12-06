@@ -9,6 +9,7 @@ import {
   ETIQUETA_TIER,
   EVENT_TIERS,
   eventoPrincipalSql,
+  sinRellenoRetiradoSql,
   TIER_DESTACABLE,
   TIER_EN_LISTA,
   TIERS_SECUNDARIOS,
@@ -107,6 +108,45 @@ describe("conCarteleraSql", () => {
   it("no exige status = 'scheduled': los combates activos tienen status NULL", () => {
     expect(conCarteleraSql()).toContain("status IS DISTINCT FROM 'cancelled'");
     expect(conCarteleraSql()).not.toMatch(/status\s*=\s*'/);
+  });
+});
+
+// [d-relleno] La velada de relleno que ufc.com retira («TBD vs. TBD», la 1102):
+// pasada y sin un combate activo. Fuera de las listas de pasados, el buscador,
+// «Último evento» y el sitemap (eventos-relleno.sql.test.ts). La forma importa
+// tanto como en conCarteleraSql: NULL es activo y el alias vacío no puede
+// correlacionar con un `id` a secas.
+describe("sinRellenoRetiradoSql", () => {
+  it("con el alias 'e': fuera lo pasado (o sin fecha) sin combates activos", () => {
+    expect(sinRellenoRetiradoSql()).toBe(
+      "NOT ((e.event_date IS NULL OR e.event_date < CURRENT_DATE) " +
+        "AND NOT EXISTS (SELECT 1 FROM fights f_relleno WHERE f_relleno.event_id = e.id " +
+        "AND f_relleno.status IS DISTINCT FROM 'cancelled'))",
+    );
+  });
+
+  it("🪤 un evento sin fecha no se cuela por el NULL: la fecha NULL cuenta como pasada", () => {
+    // Sin el `IS NULL`, `NULL < CURRENT_DATE` da NULL, el NOT (...) da NULL y
+    // el WHERE tiraría también los eventos sin fecha que SÍ tienen combates.
+    expect(sinRellenoRetiradoSql()).toContain("e.event_date IS NULL OR");
+  });
+
+  it("🪤 con alias vacío correlaciona con events.id y no deja el punto delante", () => {
+    const sinAlias = sinRellenoRetiradoSql("");
+    expect(sinAlias).toContain("f_relleno.event_id = events.id ");
+    expect(sinAlias).toContain("(event_date IS NULL OR event_date < CURRENT_DATE)");
+    expect(sinAlias).not.toMatch(/event_id = id/);
+    expect(sinAlias).not.toContain("= .id");
+  });
+
+  it("NULL es activo: no pregunta por status = 'scheduled'", () => {
+    expect(sinRellenoRetiradoSql()).toContain("status IS DISTINCT FROM 'cancelled'");
+    expect(sinRellenoRetiradoSql()).not.toMatch(/status\s*=\s*'/);
+  });
+
+  it("solo esconde lo PASADO: un futuro sin combates (anunciado) sigue", () => {
+    expect(sinRellenoRetiradoSql()).toContain("e.event_date < CURRENT_DATE");
+    expect(sinRellenoRetiradoSql()).not.toContain(">=");
   });
 });
 
