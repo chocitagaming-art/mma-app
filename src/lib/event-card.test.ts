@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   bonusSummary,
   cardHeadline,
+  cardHeadlineNoOdds,
   cardPick,
   eventHeaderTitle,
   favoriteTally,
@@ -330,6 +331,46 @@ describe("cardHeadline (the titular over an upcoming card, from the odds)", () =
   });
   it("fewer than two favourites → null (there is no «más claro» to name)", () => {
     expect(cardHeadline([bout({ oddsRed: 1.5, oddsBlue: 2.7 }), bout()])).toBeNull();
+  });
+});
+
+// [b-esqueleto] (owner, 7-dic-2026): an upcoming card with no odds yet (a card
+// weeks away, /eventos/1104) drew no headline, and the card rose ~160 px under
+// the skeleton of loading.tsx, which always reserves one. Now it gets a headline
+// too, from the date and the bout count, the same shape as the odds one.
+describe("cardHeadlineNoOdds (the titular over an upcoming card while cardHeadline has nothing)", () => {
+  const card = (n: number, extra: Partial<EventBout> = {}) =>
+    Array.from({ length: n }, (_, i) =>
+      bout({ fightId: i + 1, boutOrder: i + 1, ...(i === 0 ? { red: fighter(1, "Yair Rodriguez"), blue: fighter(2, "Steve Garcia") } : {}), ...extra }),
+    );
+  it("no odds at all: the day, the bouts and the main event; the lede says what is missing", () => {
+    expect(cardHeadlineNoOdds(card(13), "2027-01-16")).toEqual({
+      pre: "Sábado 16 de enero: ",
+      figure: "13",
+      post: " combates, con Rodriguez contra Garcia como estelar",
+      lede: "Las casas aún no tienen cuota para ningún combate. Cuando la pongan, aquí saldrá el favorito más claro de la noche.",
+      winnerCorner: null,
+    });
+  });
+  it("one bout priced (no «más claro» yet): the lede counts them", () => {
+    const bouts = card(11);
+    bouts[3] = { ...bouts[3], oddsRed: 1.5, oddsBlue: 2.7 };
+    expect(cardHeadlineNoOdds(bouts, "2027-01-23")?.lede).toBe(
+      "Las casas solo tienen cuota en 1 de los 11 combates. Cuando haya más, aquí saldrá el favorito más claro de la noche.",
+    );
+  });
+  it("every bout priced but fewer than two favourites: it does not say «sin cuota»", () => {
+    expect(cardHeadlineNoOdds([bout({ oddsRed: 1.5, oddsBlue: 2.7 })], "2027-01-16")?.lede).toBe(
+      "Las casas ya tienen cuota, pero aún no hay dos favoritos para elegir el más claro de la noche.",
+    );
+  });
+  it("a main event still to be named and a single bout: no clause, «1 combate»", () => {
+    const h = cardHeadlineNoOdds([bout({ blue: fighter(0, "TBD", { id: null }) })], "2027-02-20");
+    expect(h).toMatchObject({ pre: "Sábado 20 de febrero: ", figure: "1", post: " combate en la cartelera" });
+  });
+  it("no date: it starts at the count; no bouts: null (the page says «Cartelera por confirmar»)", () => {
+    expect(cardHeadlineNoOdds(card(5), null)).toMatchObject({ pre: "", figure: "5" });
+    expect(cardHeadlineNoOdds([], "2027-01-16")).toBeNull();
   });
 });
 

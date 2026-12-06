@@ -899,8 +899,10 @@ const TOLERANCIA_ALTO_FILA = 40;
 // primera fila de «Próximos» fue la 1104 (16-ene, 0 de 13 combates con cuotas):
 // su cartelera caía 155-165 px más arriba que la del esqueleto, igual en main
 // (loading.tsx y esa condición no cambian en la rama). Sin titular en la página
-// real, a la fila del esqueleto se le descuenta SU bloque del titular (del
-// .card-top al .grp), medido, no una cifra: lo demás tiene que cuadrar igual.
+// real, a la fila del esqueleto se le descontaba SU bloque del titular.
+// [b-esqueleto] (el dueño, 7-dic): ya no. Sin cuotas la página pinta también un
+// titular (la fecha y los combates, cardHeadlineNoOdds), así que la página real
+// LLEVA SIEMPRE titular y la primera fila se compara sin descuento.
 
 type MedidaCarga = {
   poster: { left: number; top: number; width: number; height: number } | null;
@@ -1008,15 +1010,42 @@ test("el esqueleto de la ficha cae donde cae la página: póster, primera fila, 
       .soft(Math.abs((esqueleto.altoFila ?? 0) - (real.altoFila ?? 0)), `${donde}: alto de la primera fila`)
       .toBeLessThanOrEqual(TOLERANCIA_ALTO_FILA);
     expect(esqueleto.bloqueTitular, `${donde}: el esqueleto sin titular sobre la cartelera`).not.toBeNull();
-    const sinTitular = real.bloqueTitular == null ? esqueleto.bloqueTitular! : 0;
-    const filaEsperada = (esqueleto.primeraFila ?? 0) - sinTitular;
+    // [b-esqueleto]: con o sin cuotas, la página pinta su titular sobre la cartelera.
+    expect(real.bloqueTitular, `${donde}: la página sin titular sobre la cartelera`).not.toBeNull();
     expect
       .soft(
-        Math.abs(filaEsperada - (real.primeraFila ?? 0)),
-        `${donde}: la primera fila del esqueleto en y=${esqueleto.primeraFila}` +
-          (sinTitular ? ` (y=${filaEsperada} sin su titular de ${sinTitular} px: la velada no tiene cuotas)` : "") +
-          ` y la real en y=${real.primeraFila}`,
+        Math.abs((esqueleto.primeraFila ?? 0) - (real.primeraFila ?? 0)),
+        `${donde}: la primera fila del esqueleto en y=${esqueleto.primeraFila} y la real en y=${real.primeraFila}`,
       )
       .toBeLessThanOrEqual(TOLERANCIA_PRIMERA_FILA[width]);
+  }
+});
+
+// [b-esqueleto] (el dueño, 7-dic-2026): una velada próxima lleva SIEMPRE titular
+// sobre la cartelera. Con cuotas, el favorito más claro (cardHeadline); sin ellas
+// (una velada lejana: la 1104 a 7-dic, 0 de 13 combates con cuota), la fecha y los
+// combates (cardHeadlineNoOdds). FALLA con el código viejo en la que no tiene cuotas.
+test("toda velada próxima con cartelera lleva titular sobre ella, tenga cuotas o no", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/eventos");
+  const hrefs = await page.evaluate(() => {
+    const out = new Set<string>();
+    for (const el of document.querySelectorAll<HTMLElement>("[data-event-row], [data-week]")) {
+      if (/Cartelera por confirmar/.test(el.textContent ?? "")) continue;
+      const a = el.querySelector<HTMLAnchorElement>('a[href^="/eventos/"]');
+      const href = a?.getAttribute("href");
+      if (href && /^\/eventos\/\d+$/.test(href)) out.add(href);
+    }
+    return [...out].slice(0, 4);
+  });
+  test.skip(hrefs.length === 0, "no hay veladas en «Próximos» con cartelera");
+  for (const href of hrefs) {
+    await page.goto(href);
+    const filas = page.locator('[data-testid="card-row"]');
+    if ((await filas.count()) === 0) continue; // en directo o sin filas: no aplica
+    // El <p> de la página: el esqueleto de loading.tsx dibuja un <div class="titular">.
+    const titular = page.locator(".card-top p.titular:visible");
+    await expect(titular, `${href}: sin titular sobre la cartelera`).toBeVisible();
+    await expect(titular.locator("b"), `${href}: el titular sin su cifra`).toHaveText(/^\d+$/);
   }
 });
