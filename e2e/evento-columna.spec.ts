@@ -287,7 +287,12 @@ async function medirLineas(page: Page, width: number): Promise<Lineas> {
       const linea = esquina.querySelector(".fr__n small");
       if (!columna || !linea) continue;
       if (esquina.classList.contains("win")) ganas += 1;
-      for (const nodo of linea.childNodes) {
+      for (const pieza of linea.childNodes) {
+        // banderas (6-dic): the country piece is flag <img> + name. The flag is
+        // nudged down to centre on the text, so its box never shares the text's
+        // top: measure the NAME only (the flag cannot wrap on its own).
+        const nodo =
+          pieza instanceof Element && pieza.classList.contains("pais") ? (pieza.querySelector(".pais__n") ?? pieza) : pieza;
         const texto = nodo.textContent?.trim() ?? "";
         const rects = fragmentos(nodo);
         if (!texto || rects.length === 0) continue; // sin caja no cuenta como revisada

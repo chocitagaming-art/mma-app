@@ -25,7 +25,13 @@ test.beforeEach(({}, testInfo) => {
 function erroresDeConsola(page: Page): string[] {
   const errores: string[] = [];
   page.on("pageerror", (e) => errores.push(String(e)));
-  page.on("console", (m) => { if (m.type() === "error") errores.push(m.text()); });
+  // Vercel's analytics script (/_vercel/insights/script.js) only exists on Vercel:
+  // on the local build it 404s and the browser refuses its HTML. Not ours to fix.
+  page.on("console", (m) => {
+    if (m.type() !== "error") return;
+    if (/\/_vercel\//.test(m.location().url) || /\/_vercel\//.test(m.text())) return;
+    errores.push(m.text());
+  });
   return errores;
 }
 
@@ -98,7 +104,7 @@ test("/estado pinta primero lo que falla, los bloques plegados y el registro por
     await plegado.locator("summary").click();
     await expect(plegado).toHaveAttribute("open", "");
   }
-  await expect(page.getByText("hora de España")).toBeVisible();
+  await expect(page.getByText("hora de España", { exact: true })).toBeVisible();
   await expectNoHorizontalOverflow(page, "/estado");
 
   await page.locator(`a[href="/directo?k=${encodeURIComponent(CLAVE!)}"]`).click();
