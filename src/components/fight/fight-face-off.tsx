@@ -16,7 +16,7 @@ import {
   formatWeightClass,
   isDecisionMethod,
 } from "@/lib/format";
-import { isFightOnNow } from "@/lib/fight-live";
+import { fightLivePhase, type FightLivePhase } from "@/lib/fight-live";
 import { firstSegmentStart } from "@/lib/live-event";
 import { liveStatusLabel, type LiveFightStats } from "@/lib/live-stats";
 import { marketFavorite } from "@/lib/odds";
@@ -46,14 +46,17 @@ export function fightCompetitorToFaceOff(c: FightCompetitor, division: string | 
   };
 }
 
-export type FightState = "finished" | "upcoming" | "live" | "cancelled";
+export type FightState = "finished" | "upcoming" | "live" | "sealing" | "cancelled";
 
 /**
  * Same rule as the page: no winner and no method = still to be fought. With
  * its live_fight_stats row saying a round is under way (/en-vivo's «en curso»,
  * isFightOnNow) it is «live» instead ([fights], fight 22143 on 5-dic-2026: the
- * header said «Aún no se ha disputado» during the fight). A result in the base
- * always wins over the live row.
+ * header said «Aún no se ha disputado» during the fight). With ESPN already
+ * closing it ('post' / END_OF_FIGHT) and the result not in the base yet it is
+ * «sealing» (22143: ~76 s back to «Previa» before the result). Intros and
+ * walkouts (ESPN sends them with round 1) stay «upcoming». A result in the
+ * base always wins over the live row.
  */
 export function fightState(
   fight: Pick<FightDetail, "status" | "winnerId" | "method">,
@@ -61,7 +64,9 @@ export function fightState(
 ): FightState {
   if (fight.status === "cancelled") return "cancelled";
   if (fight.winnerId != null || fight.method != null) return "finished";
-  return isFightOnNow(live) ? "live" : "upcoming";
+  const phase = fightLivePhase(live, null);
+  if (phase === "sealing") return "sealing";
+  return phase ? "live" : "upcoming";
 }
 
 /** «9:58 en total» from the round it ended in and the clock (rounds of 5 min). */
@@ -131,26 +136,45 @@ function PreviewPanel({ fight }: { fight: FightDetail }) {
  * [fights] The fight is on: the live plate with its light (DESIGN «Luz de
  * directo en placa», the same as the header's «En directo») and where it is,
  * in ESPN's words translated as /en-vivo does («Asalto 2 · 3:12», «Descanso ·
- * fin del asalto 1»).
+ * fin del asalto 1»). After the LAST scheduled round there is no rest: it
+ * waits for the decision. Closed by ESPN and no result yet: a dim plate
+ * («Terminado»: neither live nor a result, DESIGN rule for the red plate).
  */
-function LivePanel({ fight, live }: { fight: FightDetail; live: LiveFightStats }) {
+function LivePanel({ fight, phase, live }: { fight: FightDetail; phase: FightLivePhase; live: LiveFightStats }) {
+  const sealing = phase === "sealing";
+  const headline =
+    phase === "sealing"
+      ? "Resultado en camino"
+      : phase === "awaiting-decision"
+        ? `Fin del asalto ${live.period} · esperando la decisión`
+        : (liveStatusLabel(live) ?? "En curso");
+  const note =
+    phase === "sealing"
+      ? "Ha terminado; falta el resultado oficial."
+      : phase === "awaiting-decision"
+        ? "Ha terminado el último asalto; falta la decisión de los jueces."
+        : "Se está disputando ahora.";
   return (
-    <div className="fin" data-fight-live>
+    <div className="fin" data-fight-live={phase}>
       <div className="fin__m">
-        <span className="plate plate--tally">
-          <span className="dot is-live" aria-hidden="true" />
-          En curso
-        </span>
+        {sealing ? (
+          <span className="plate plate--dim">Terminado</span>
+        ) : (
+          <span className="plate plate--tally">
+            <span className="dot is-live" aria-hidden="true" />
+            En curso
+          </span>
+        )}
         {weightPlate(fight)}
       </div>
-      <p className="fin__r fin__t">{liveStatusLabel(live) ?? "En curso"}</p>
+      <p className="fin__r fin__t">{headline}</p>
       <p className="fin__p">
         {fight.scheduledRounds ? (
           <>
             Combate a <b>{fight.scheduledRounds} asaltos</b>.{" "}
           </>
         ) : null}
-        Se está disputando ahora.
+        {note}
       </p>
     </div>
   );
@@ -242,6 +266,7 @@ export function FightPageFaceOff({
   live?: LiveFightStats | null;
 }) {
   const state = fightState(fight, live);
+  const phase = state === "live" || state === "sealing" ? fightLivePhase(live, fight.scheduledRounds) : null;
   const red = fightCompetitorToFaceOff(fight.red, fight.weightClass);
   const blue = fightCompetitorToFaceOff(fight.blue, fight.weightClass);
   const canCompare = fight.red.id != null && fight.blue.id != null;
@@ -253,6 +278,8 @@ export function FightPageFaceOff({
       ? "Este combate fue cancelado y no llegó a disputarse."
       : state === "live"
         ? "En directo: el resultado oficial sale aquí en cuanto se anuncie."
+        : state === "sealing"
+          ? "El combate ha terminado: el resultado oficial sale aquí en cuanto se anuncie."
         : state === "upcoming"
         ? "Cara a cara y comparativa de ambos luchadores antes del combate."
         : "Resultado oficial y comparación lado a lado de las estadísticas registradas.";
@@ -278,6 +305,8 @@ export function FightPageFaceOff({
             ? "Resultado"
             : state === "live"
               ? "En curso"
+              : state === "sealing"
+                ? "Terminado"
               : state === "upcoming"
                 ? "Previa"
                 : "Cancelado"
@@ -337,7 +366,7 @@ export function FightPageFaceOff({
           ) : null}
         </div>
       </>
-    ) : state === "live" ? (
+    ) : state === "live" || state === "sealing" ? (
       // [fights] While it is fought, the way to the live page. An outline
       // button: the header already carries the red way in (one --go per
       // screen, DESIGN rule 3), and with odds «Predecir con el modelo» is red.
@@ -392,9 +421,9 @@ export function FightPageFaceOff({
       panel={
         state === "finished" ? (
           <ResultPanel fight={fight} />
-        ) : state === "upcoming" || state === "live" ? (
+        ) : state === "upcoming" || state === "live" || state === "sealing" ? (
           <>
-            {state === "live" && live ? <LivePanel fight={fight} live={live} /> : <PreviewPanel fight={fight} />}
+            {phase && live ? <LivePanel fight={fight} phase={phase} live={live} /> : <PreviewPanel fight={fight} />}
             {/* final/pelea.html «futura»: the odds and «Predecir con el modelo»
                 in the centre of the face-off (it shares its state with the
                 band #prediccion, FightPredictionProvider in the page). A bout
