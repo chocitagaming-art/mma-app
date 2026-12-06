@@ -865,11 +865,19 @@ function segundosDelR1(detalle: string | null): number {
 // (1 min) puede dejar un minuto vacío suelto y eso no es ningún hueco.
 const HUECO_MIN_MINUTOS = 3;
 
+// [Codex 7-dic] Lo más que se rotula «esperando el resultado» tras un «End R»
+// que no es el último. Medido en toda la base el 7-dic (716 «End R»
+// intermedios de 253 combates): hasta la muestra siguiente, nunca más de
+// 250 s (13328, KO en el R1). Si el grabador se cae en un descanso, el hueco
+// entero no puede pasar por la espera de un KO: pasado el techo, «sin muestras».
+const RESULTADO_MAX_MINUTOS = 5;
+
 /**
  * [n-7] EL PULSO: una barra por minuto de la última hora, con los huecos
  * rotulados por lo que había justo antes. Tras un «Final» es «entre combates»;
  * tras el «End R» del último asalto, «esperando la decisión»; tras otro «End
- * R», «esperando el resultado» (un KO se queda ahí hasta el Final); tras cualquier
+ * R», «esperando el resultado» (un KO se queda ahí hasta el Final; como mucho
+ * RESULTADO_MAX_MINUTOS, y el resto es «sin muestras»); tras cualquier
  * otra cosa (un asalto rodando) es un hueco de verdad, «sin muestras», y no se
  * disfraza de pausa. El hueco del principio de la hora no se rotula: no se
  * sabe qué había antes.
@@ -923,7 +931,14 @@ export function construirPulso(
           ? "decision"
           : esFinDeAsalto(antes) ? "resultado"
           : "sin-muestras";
-      zonas.push({ desde: i, hasta: j, tipo });
+      // Tras un «End R» intermedio (no END_OF_FIGHT) la espera del resultado
+      // tiene techo: lo que pase de ahí es un hueco de verdad.
+      const tope = i + RESULTADO_MAX_MINUTOS;
+      if (tipo === "resultado" && !esFinDelCombate(antes) && j > tope) {
+        zonas.push({ desde: i, hasta: tope, tipo }, { desde: tope, hasta: j, tipo: "sin-muestras" });
+      } else {
+        zonas.push({ desde: i, hasta: j, tipo });
+      }
     }
     i = j;
   }

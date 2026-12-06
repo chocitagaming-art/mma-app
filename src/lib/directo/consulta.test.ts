@@ -518,6 +518,23 @@ describe("[n-7] construirPulso · una barra por minuto de la última hora", () =
     expect(p.zonas).toEqual([{ desde: 56, hasta: 59, tipo: "resultado" }]);
   });
 
+  it("tras un «End R» intermedio, lo que pasa de la espera más larga medida (5 min) es «sin muestras»", () => {
+    // Codex 7-dic: «End R1» de un combate a 3 y el grabador se cae en el
+    // descanso. Antes, los 18 min del hueco eran «esperando el resultado». En
+    // toda la base (7-dic, 253 combates), de un «End R» intermedio al siguiente
+    // estado nunca pasaron más de 250 s: un KO no espera 18 min su «Final».
+    const s = [
+      { fight_id: 21792, sampled_at: "2026-12-05T17:00:30.000Z", state: "in", status_name: "STATUS_IN_PROGRESS_2", status_detail: "R1, 0:27", period: 1 },
+      { fight_id: 21792, sampled_at: "2026-12-05T17:01:03.000Z", state: "in", status_name: "STATUS_END_OF_ROUND", status_detail: "End R1", period: 1 },
+    ];
+    const p = construirPulso(s, Date.parse("2026-12-05T17:20:00Z"), new Map([[21792, 6]]), new Map([[21792, 3]]));
+    // 17:01:03 cae en el minuto 41; el hueco va del 42 al 60
+    expect(p.zonas).toEqual([
+      { desde: 42, hasta: 47, tipo: "resultado" },
+      { desde: 47, hasta: 60, tipo: "sin-muestras" },
+    ]);
+  });
+
   it("un minuto vacío suelto (el descanso entre asaltos) no es un hueco", () => {
     const s = [
       { ...MUESTRAS_1105_C3[0], sampled_at: "2026-12-05T16:07:10.000Z" },
