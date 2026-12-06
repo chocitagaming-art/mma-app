@@ -6,6 +6,7 @@ import { AutoRefresh } from "@/components/live/auto-refresh";
 import { mainBoutOf, splitEventName } from "@/lib/event-card";
 import { parseEventTimestamp } from "@/lib/event-time";
 import { displayLastName } from "@/lib/fight-headline";
+import { isRunningClock } from "@/lib/fight-timeline";
 import { formatMethod, formatWeightClass, isDecisionMethod } from "@/lib/format";
 import type { LiveEventTimes } from "@/lib/live-event";
 import type { LiveRow, LiveView } from "@/lib/live-view-types";
@@ -225,6 +226,8 @@ function stateParts(
     }
     case "combate": {
       if (!focus) return null;
+      // ESPN's break is the TEXT «-», not null (fix 6-dic): only a running «m:ss» is a clock
+      const clock = isRunningClock(focus.clock) ? focus.clock.trim() : null;
       return {
         plates: (
           <Plate kind="tally">
@@ -235,14 +238,14 @@ function stateParts(
         espn: {
           // [reloj] 6-dic (directo-3-reloj.html option 1): ESPN's clock is the time LEFT, as the TV;
           // it says so with the word of the film's clock under it. In the rest (clock «-») there is
-          // nothing left to count: «Asalto N» and «—».
+          // nothing left to count: «Asalto N» and «—», as the film's «R1 —».
           label:
             period != null
-              ? `Asalto ${period}${focus.clock ? " · quedan" : ""}`
-              : focus.clock
+              ? `Asalto ${period}${clock ? " · quedan" : ""}`
+              : clock
                 ? "Quedan"
                 : "Reloj de ESPN",
-          value: focus.clock ?? "—",
+          value: clock ?? "—",
           small: "en la última pasada",
         },
       };

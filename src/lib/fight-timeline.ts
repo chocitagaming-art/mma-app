@@ -79,6 +79,13 @@ function parseClock(clock: string | null): number | null {
   return seconds >= 0 && seconds <= ROUND_SECONDS ? seconds : null;
 }
 
+// [reloj] ¿Es un reloj que corre («1:48»)? ESPN manda el TEXTO «-» en el
+// descanso (y en alguna pasada suelta), no null: «-» no es un reloj y no se
+// puede decir «quedan -». Mismo criterio que el eje X (parseClock).
+export function isRunningClock(clock: string | null | undefined): clock is string {
+  return parseClock(clock ?? null) != null;
+}
+
 // Segundo de combate de una muestra (eje X), o null si la muestra no aporta
 // información temporal propia (el llamador arrastra el tiempo previo). Ver la
 // cabecera: el reloj cambia de significado según el estado. Patrones

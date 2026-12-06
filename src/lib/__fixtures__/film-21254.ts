@@ -7,9 +7,10 @@ import { mapFightTimelineSample, type FightTimelineSample } from "@/lib/fight-ti
 // R1 14/24 · 17/72, R2 17/26 · 11/51, R3 6/16 · 14/39) and directo-3-reloj.html
 // (row 34, 16:03:12Z: period 3, display_clock 1:48, 35 | 39).
 //
-// 🪤 Row 42 is ESPN's correction two hours later (18:18:39Z, 34 | 41): the
-// mock-up leaves it out, the page does not (it is ESPN's last word). Use
-// FILM_21254.slice(0, 42) for the night as the mock-up drew it.
+// 🪤 Row 42 is ESPN's correction two hours later (18:18:39Z, 34 | 41). The
+// mock-up leaves it out, and so do the bars per round (filmRoundStrikes stops
+// at the first 'post', row 41); the chart and its big figure keep it (ESPN's
+// last word). FILM_21254.slice(0, 42) is the night as the mock-up drew it.
 
 export const ANDRUSCA = 9135;
 export const OSMANLI = 9130;

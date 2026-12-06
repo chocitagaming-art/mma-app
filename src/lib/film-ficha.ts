@@ -23,8 +23,9 @@ import {
   type FightTimelineSample,
 } from "@/lib/fight-timeline";
 import {
+  FILM_NO_CLOCK,
   filmClock,
-  filmClockLeft,
+  filmClockOn,
   filmMmss,
   filmTotals,
   type FilmCorner,
@@ -133,7 +134,9 @@ export function fichaFilmLabel(
   const words = (corner: FilmCorner) =>
     measured[corner] ? cornerWords(names[corner], totals[corner]) : `${names[corner]}: sin datos de ESPN`;
   return (
-    `Golpes significativos según las muestras de ESPN, ${until} ${clock.round}, ${clock.left ? "quedan " : ""}${clock.clock}. ` +
+    // in the break there is no clock («R2 —»): the sentence ends at the round
+    `Golpes significativos según las muestras de ESPN, ${until} ${clock.round}` +
+    `${clock.clock === FILM_NO_CLOCK ? "" : `, ${clock.left ? "quedan " : ""}${clock.clock}`}. ` +
     `${words("red")}; ${words("blue")}.`
   );
 }
@@ -191,17 +194,19 @@ export function fichaFilmRounds(
  * fight still on (`ongoing`: ESPN's last sample is 'in'), the clock is the time
  * LEFT (`left: true`, the page writes «quedan»), as /en-vivo's scoreboard and
  * film, the TV and ESPN. A record, or ESPN's closing 'post', keeps the time
- * played: the official format of a result.
+ * played: the official format of a result. `ongoing` is ESPN's last sample
+ * (its period and display_clock): in the break («-») the clock is «R2 —»,
+ * as /en-vivo's scoreboard, never «0:00 quedan» (filmClockOn).
  */
 export function fichaFilmClock(
   now: number,
   endRound: number | null,
   endTime: string | null,
-  ongoing = false,
+  ongoing: false | { period: number; displayClock: string | null } = false,
 ): { round: number; clock: string; label: string; official: boolean; left: boolean } {
   const end = fichaFilmEndSeconds(endRound, endTime);
   if (end == null || endRound == null) {
-    return ongoing ? { ...filmClockLeft(now), official: false, left: true } : { ...filmClock(now), official: false, left: false };
+    return ongoing ? { ...filmClockOn(now, ongoing), official: false } : { ...filmClock(now), official: false, left: false };
   }
   const clock = filmMmss(end - (endRound - 1) * 300);
   return { round: endRound, clock, label: `R${endRound} ${clock}`, official: true, left: false };

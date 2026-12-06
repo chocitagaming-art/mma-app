@@ -371,8 +371,30 @@ describe("LiveFilm · barritas por asalto y reloj «quedan» (1105, 21254)", () 
     expect(titles).not.toContain("Derribo de Makhachev · R1 1:10");
   });
 
-  it("combate terminado (sellando / resultado): el tiempo jugado con «final», como el «R3 · 5:00» del marcador", () => {
-    expect(clk(film(42, { live: false }))).toBe("R3 5:00 final");
+  // [reloj] fix 6-dic (revisión): in the break ESPN's clock is «-» and the scoreboard says
+  // «Asalto 1» and «—»; the film said «R1 0:00 quedan» (240 of 1957 passes of 6 nights disagreed).
+  it("en directo, en el descanso (ESPN «-»): «R1 —» sin «quedan», como el marcador", () => {
+    const html = film(12, { live: true }); // row 11: STATUS_END_OF_ROUND, period 1, «-»
+    expect(clk(html)).toBe("R1 —");
+    const aria = /<svg[^>]*role="img"[^>]*aria-label="([^"]*)"/.exec(html)?.[1] ?? "";
+    expect(aria).toMatch(/^Muestras reales de ESPN hasta el asalto 1\. /);
+    expect(aria).not.toContain("quedan");
+    // and back on: R2 4:59 quedan
+    expect(clk(film(13, { live: true }))).toBe("R2 4:59 quedan");
+  });
+
+  // [reloj] fix 6-dic (revisión): once over, the film's clock is the OFFICIAL one when there is a
+  // record (the scoreboard's «R2 · 4:03»), never ESPN's last sample (21252 of the 1105: KO at
+  // R2 4:03, last sample 3:46), and «final» only next to that official time.
+  it("combate terminado con acta (resultado): el tiempo oficial con «final», como el «R3 · 5:00» del marcador", () => {
+    expect(clk(film(42, { live: false, endRound: 3, endTime: "5:00" }))).toBe("R3 5:00 final");
+    // a KO between two samples: the record, not the last sample (row 34 is R3 with 3:12 played)
+    expect(clk(film(35, { live: false, endRound: 3, endTime: "3:30" }))).toBe("R3 3:30 final");
+  });
+
+  it("combate terminado SIN acta (sellando): el tiempo de la última muestra, sin una palabra que afirme «final»", () => {
+    expect(clk(film(42, { live: false }))).toBe("R3 5:00");
+    expect(clk(film(35, { live: false, endRound: 3, endTime: null }))).toBe("R3 3:12");
   });
 
   it("debajo de la gráfica, una fila por asalto con sus dos barras (llena = sig., clara = totales) y «14/24»", () => {

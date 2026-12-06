@@ -4,6 +4,7 @@ import { FighterHeadshot } from "@/components/fighter-headshot";
 import { CountUp } from "@/components/live/count-up";
 import { FilmRounds, FilmRoundsKey, filmRoundsHaveTotals } from "@/components/live/film-rounds";
 import { displayLastName } from "@/lib/fight-headline";
+import { fichaFilmClock } from "@/lib/film-ficha";
 import {
   ROUND_SECONDS,
   buildFightTimeline,
@@ -14,6 +15,7 @@ import {
   filmAxisMax,
   filmClock,
   filmClockLeft,
+  filmClockOn,
   filmMarks,
   filmMmss,
   filmRoundStrikes,
@@ -96,6 +98,13 @@ export type LiveFilmProps = {
    * its own; its SVG ids carry a suffix so the two never collide.
    */
   part?: "full" | "strip";
+  /**
+   * [reloj] The record of the fight (bout.endRound / bout.endTime), when there is
+   * one: once over, the film's clock is the official end with «final», as the
+   * scoreboard's «R2 · 4:03». Ignored while it is on.
+   */
+  endRound?: number | null;
+  endTime?: string | null;
 };
 
 /** The anchor of the strip's «Leyenda y detalle, más abajo ↓»: the heading of the full film's block (live-stats-band.tsx). */
@@ -179,7 +188,17 @@ function LegendGlyph({ kind }: { kind: FilmMarkKind }) {
   );
 }
 
-export function LiveFilm({ samples, red, blue, scheduledRounds, live = false, weightClass, part = "full" }: LiveFilmProps) {
+export function LiveFilm({
+  samples,
+  red,
+  blue,
+  scheduledRounds,
+  live = false,
+  weightClass,
+  part = "full",
+  endRound,
+  endTime,
+}: LiveFilmProps) {
   const timeline = buildFightTimeline(samples, red.id, blue.id);
   if (!timeline) return null;
 
@@ -187,9 +206,15 @@ export function LiveFilm({ samples, red, blue, scheduledRounds, live = false, we
   const totals = filmTotals(samples, red.id, blue.id, timeline);
   const marks = filmMarks(timeline);
   const now = timeline.totalSeconds;
-  // one clock with the scoreboard: the time left while it is on, the time played once over
-  const clock = live ? filmClockLeft(now) : filmClock(now);
-  const clockWord = live ? "quedan" : "final";
+  // One clock with the scoreboard. On: the time left, «quedan» (in the break, ESPN's «-»: «R1 —»,
+  // as the scoreboard's «Asalto 1 · —»). Over: with a record, the OFFICIAL end and «final», as the
+  // scoreboard's «R2 · 4:03» (fix 6-dic: ESPN's last sample of a KO is not the end: 21252, 3:46 vs
+  // 4:03); without one (sealing), the last sample's time played and no word that claims anything.
+  const played = filmClock(now);
+  const clock = live
+    ? { ...filmClockOn(now, samples[samples.length - 1]), official: false }
+    : fichaFilmClock(now, endRound ?? null, endTime ?? null);
+  const clockWord = live ? (clock.left ? "quedan" : null) : clock.official ? "final" : null;
   const roundStrikes = filmRoundStrikes(samples, red.id, blue.id);
   const rounds = Math.max(scheduledRounds ?? 3, timeline.rounds, 1);
   const domain = Math.max(rounds * ROUND_SECONDS, now);
@@ -215,7 +240,9 @@ export function LiveFilm({ samples, red, blue, scheduledRounds, live = false, we
   const beat = samples.length;
 
   const label =
-    `Muestras reales de ESPN hasta el asalto ${clock.round}, ${live ? "quedan " : ""}${clock.clock}. ` +
+    // what the samples reach: live, the scoreboard's clock (none in the break); over, their own time played
+    `Muestras reales de ESPN hasta el asalto ${live ? clock.round : played.round}` +
+    `${live ? (clock.left ? `, quedan ${clock.clock}` : "") : `, ${played.clock}`}. ` +
     `${cornerWords(names.red, totals.red)}; ${cornerWords(names.blue, totals.blue)}.`;
 
   const roundStarts = Array.from({ length: rounds }, (_, i) => i * ROUND_SECONDS).filter((s) => s <= now);
@@ -256,7 +283,7 @@ export function LiveFilm({ samples, red, blue, scheduledRounds, live = false, we
       <p className="film__clk" aria-hidden="true">
         R{clock.round}
         <b>{clock.clock}</b>
-        <small>{clockWord}</small>
+        {clockWord ? <small>{clockWord}</small> : null}
       </p>
       <div className="film__sd film__sd--b">
         <Face fighter={blue} corner="b" weightClass={weightClass} />

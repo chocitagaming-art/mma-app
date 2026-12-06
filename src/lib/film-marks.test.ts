@@ -22,7 +22,7 @@ import {
 const RED = 201;
 const BLUE = 202;
 
-type Side = { ssl?: number; kd?: number; tdl?: number; sub?: number; ctrl?: number };
+type Side = { ssl?: number; tsl?: number; kd?: number; tdl?: number; sub?: number; ctrl?: number };
 
 function sample(
   period: number,
@@ -237,9 +237,27 @@ describe("filmRoundStrikes: las barritas por asalto (sig. y totales de cada esqu
     expect(at[2]).toEqual({ round: 3, red: { ssl: 4, tsl: 7 }, blue: { ssl: 11, tsl: 25 } });
   });
 
-  it("la corrección de ESPN horas después cae en el último asalto y nunca da negativo", () => {
-    const rounds = filmRoundStrikes(FILM_21254, ANDRUSCA, OSMANLI);
-    expect(rounds[2]).toEqual({ round: 3, red: { ssl: 3, tsl: 10 }, blue: { ssl: 13, tsl: 37 } });
+  // [pelicula] fix 6-dic (revisión): the bars stop at ESPN's FIRST 'post' sample. A later
+  // re-count (21254: 18:18Z, two hours after, 37|42 → 34|41) is not news of any round, and
+  // dumped on the last one it gave R3 3/10 · 13/37 (and 18724, R3 «0/17» for Luna, who
+  // landed 60 live). The mock-up and directo.md leave it out: «llegó dos horas después y no se usa».
+  it("la corrección de ESPN horas después NO entra: se corta en la primera muestra 'post' (como la maqueta)", () => {
+    expect(filmRoundStrikes(FILM_21254, ANDRUSCA, OSMANLI)).toEqual(filmRoundStrikes(night, ANDRUSCA, OSMANLI));
+    expect(filmRoundStrikes(FILM_21254, ANDRUSCA, OSMANLI)[2]).toEqual({
+      round: 3,
+      red: { ssl: 6, tsl: 16 },
+      blue: { ssl: 14, tsl: 39 },
+    });
+    // the first 'post' counts (it may bring the last burst of the round); what follows does not
+    const tail = [
+      sample(1, "1:00", { ssl: 10 }, { ssl: 4 }),
+      sample(1, "5:00", { ssl: 12 }, { ssl: 5 }, "post"),
+      sample(1, "5:00", { ssl: 3 }, { ssl: 1 }, "post"),
+    ];
+    expect(filmRoundStrikes(tail, RED, BLUE)).toEqual([{ round: 1, red: { ssl: 12, tsl: null }, blue: { ssl: 5, tsl: null } }]);
+  });
+
+  it("una corrección a la baja dentro del combate nunca da negativo", () => {
     // a correction that goes below the previous round's cut: 0, not −n
     const down = [
       sample(1, "4:00", { ssl: 10 }, { ssl: 2 }),
@@ -256,6 +274,24 @@ describe("filmRoundStrikes: las barritas por asalto (sig. y totales de cada esqu
       BLUE,
     );
     expect(rounds).toEqual([{ round: 1, red: { ssl: 5, tsl: null }, blue: { ssl: 3, tsl: null } }]);
+  });
+
+  // [pelicula] fix 6-dic (revisión): ESPN sometimes sends totals equal to the significant ones
+  // (18724 of the 1100: 22/22, 74/74…). That is no total count: the bars would say «22/22» and
+  // the legend a light bar that never shows. Equal in every round of both corners → no totals.
+  it("totales iguales a los significativos en todo el combate: se tratan como «sin totales» (tsl null)", () => {
+    const same = [
+      sample(1, "4:00", { ssl: 2, tsl: 2 }, { ssl: 1, tsl: 1 }),
+      sample(1, "-", { ssl: 22, tsl: 22 }, { ssl: 13, tsl: 13 }),
+      sample(2, "3:00", { ssl: 30, tsl: 30 }, { ssl: 20, tsl: 20 }),
+    ];
+    expect(filmRoundStrikes(same, RED, BLUE)).toEqual([
+      { round: 1, red: { ssl: 22, tsl: null }, blue: { ssl: 13, tsl: null } },
+      { round: 2, red: { ssl: 8, tsl: null }, blue: { ssl: 7, tsl: null } },
+    ]);
+    // one real total anywhere keeps them all
+    const one = [...same.slice(0, 2), sample(2, "3:00", { ssl: 30, tsl: 31 }, { ssl: 20, tsl: 20 })];
+    expect(filmRoundStrikes(one, RED, BLUE)[1]).toEqual({ round: 2, red: { ssl: 8, tsl: 9 }, blue: { ssl: 7, tsl: 7 } });
   });
 
   it("una esquina sin id: ceros y sin totales, la otra entera", () => {

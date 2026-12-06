@@ -302,12 +302,18 @@ describe("LiveHead · the state line (.st), state by state", () => {
     expect(rounds(m).map((r) => r.cls)).toEqual(["done", "done", "live"]);
   });
 
+  // [reloj] fix 6-dic (revisión): ESPN's real break is the TEXT «-» (678 'in' samples with it),
+  // not null; «-» is truthy and the scoreboard said «Asalto 1 · quedan -». Whatever is not a
+  // running «m:ss» clock is no clock: «Asalto N» and «—», as the film (R1 —).
   it("combate sin reloj (el descanso: ESPN manda «-»): «Asalto 3» y «—», sin un «quedan» que no queda", () => {
-    const rows = nightRows({ onAir: { clock: null } });
-    const st = text(block(html(view("combate", rows[6], rows), { period: 3 }), "st"));
-    expect(st).toContain("Asalto 3");
-    expect(st).not.toContain("quedan");
-    expect(st).toContain("—");
+    for (const clock of ["-", null, "", "End R3"]) {
+      const rows = nightRows({ onAir: { clock } });
+      const st = text(block(html(view("combate", rows[6], rows), { period: 3 }), "st"));
+      expect(st, `reloj ${JSON.stringify(clock)}`).toContain("Asalto 3");
+      expect(st, `reloj ${JSON.stringify(clock)}`).not.toContain("quedan");
+      expect(st, `reloj ${JSON.stringify(clock)}`).toContain("—");
+      expect(st, `reloj ${JSON.stringify(clock)}`).not.toMatch(/ - |End R3/);
+    }
   });
 
   it("sellando: «Final» + «Sellando resultado», «ESPN da el combate por terminado»", () => {

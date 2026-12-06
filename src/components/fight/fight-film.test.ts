@@ -175,6 +175,16 @@ describe("FightFilm · la película de la ficha", () => {
     expect(textOf(scoreboard(html({ endRound: null, endTime: null })))).not.toContain("quedan");
   });
 
+  // [reloj] fix 6-dic (revisión): in the break (ESPN «-») /en-vivo's scoreboard says «Asalto 2» and
+  // «—»; the fight page said «R2 0:00 quedan». Same rule as /en-vivo: no running clock, no «quedan».
+  it("marcador sin acta y en el descanso (ESPN «-»): «R2 —», sin «quedan»", () => {
+    const rest = html({ samples: SAMPLES_14232.slice(0, 26), endRound: null, endTime: null }); // 25: END_OF_ROUND 2, «-»
+    expect(textOf(scoreboard(rest))).toMatch(/R2 —/);
+    expect(textOf(scoreboard(rest))).not.toContain("quedan");
+    expect(rest).toMatch(/aria-label="[^"]*en el asalto 2\. /);
+    expect(rest).not.toMatch(/aria-label="[^"]*quedan/);
+  });
+
   it("barritas por asalto bajo la gráfica (directo-2-pelicula.html opción 2, sin la línea tenue)", () => {
     const out = html();
     const at = out.indexOf('class="pfilm__rb"');

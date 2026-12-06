@@ -121,7 +121,9 @@ export function FightFilm({ samples, red, blue, weightClass, endRound, endTime, 
   const domainSeconds = fichaFilmDomain(timeline.totalSeconds, endRound, endTime);
   const roundsFought = fichaFilmRounds(domainSeconds, endRound, endTime);
   // [reloj] 6-dic: still on (no record, ESPN's last sample 'in') → the time left, «quedan», as /en-vivo
-  const ongoing = samples[samples.length - 1]?.state === "in";
+  // (in the break, ESPN's «-»: «R2 —», as /en-vivo's scoreboard)
+  const last = samples[samples.length - 1];
+  const ongoing = last?.state === "in" ? last : false;
   const clock = fichaFilmClock(timeline.totalSeconds, endRound, endTime, ongoing);
   // [pelicula] 6-dic: the bars per round under the chart (film-rounds.tsx, shared with /en-vivo)
   const roundStrikes = filmRoundStrikes(samples, red.id, blue.id);
