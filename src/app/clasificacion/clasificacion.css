@@ -171,10 +171,13 @@
     font-size: 0.84rem;
     color: var(--ink-3);
   }
+  /* banderas review (6-dic): at 768 «Myanmar» was squeezed and cut beside the record. The country
+     and the record wrap as whole pieces now. */
   .clasif .ch__rec {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--s2);
+    gap: 4px var(--s2);
   }
   /* The warm glow at the top of the champion's frame. A page token, as in
      final/clasificacion.html (sistema.css has no such token, and no other
@@ -278,8 +281,9 @@
   }
   .clasif .rk__sub {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 7px;
+    gap: 4px 7px;
     min-width: 0;
     font-size: 0.78rem;
     color: var(--ink-3);

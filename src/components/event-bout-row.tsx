@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { CountryFlag } from "@/components/country-flag";
+import { Pais } from "@/components/country-flag";
 import { EventBoutDisclosure } from "@/components/event-bout-disclosure";
 import { ROW_LAYOUTS } from "@/components/event-bout-row-layout";
 import { FighterHeadshot } from "@/components/fighter-headshot";
@@ -243,12 +243,6 @@ export function EventBoutRow({
               redWon ? "text-foreground" : "text-muted-foreground",
             )}
           >
-            {/* F4: bandera oculta en móvil (pedido del dueño): libera ancho para
-                que el nombre sea legible; vuelve en sm+. */}
-            <CountryFlag
-              nationality={bout.red.nationality}
-              className="hidden sm:inline-block"
-            />
             <span className={layout.name}>{bout.red.name}</span>
             {showRanks && bout.red.rank != null ? (
               // Ranking actual de su división (FE2); 0 = campeón, estilo ufc.com.
@@ -264,6 +258,9 @@ export function EventBoutRow({
               nowrap y sin espacio la línea entera no salta nunca y pisa el «VS»
               o la foto azul (lo cazó la revisión del 15-oct). */}
           <p className="font-mono text-xs tabular text-muted-foreground">
+            {/* banderas (the owner, 6-dic, lifts F4): flag + country in Spanish, also
+                on the phone, in the record's line (it does not take the name's width) */}
+            <Pais nationality={bout.red.nationality} size="s" className="font-sans" />{" "}
             <span className="whitespace-nowrap">
               {formatRecord(bout.red.wins, bout.red.losses, bout.red.draws)}
             </span>
@@ -372,11 +369,6 @@ export function EventBoutRow({
               blueWon ? "text-foreground" : "text-muted-foreground",
             )}
           >
-            {/* F4: bandera oculta en móvil (pedido del dueño). */}
-            <CountryFlag
-              nationality={bout.blue.nationality}
-              className="hidden sm:inline-block"
-            />
             <span className={layout.name}>{bout.blue.name}</span>
             {showRanks && bout.blue.rank != null ? (
               // flex-row-reverse: el badge queda a la IZQUIERDA del nombre (espejo de la roja).
@@ -407,7 +399,8 @@ export function EventBoutRow({
             ) : null}
             <span className="whitespace-nowrap">
               {formatRecord(bout.blue.wins, bout.blue.losses, bout.blue.draws)}
-            </span>
+            </span>{" "}
+            <Pais nationality={bout.blue.nationality} size="s" className="font-sans" />
           </p>
         </div>
       </div>

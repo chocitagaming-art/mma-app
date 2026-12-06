@@ -4,6 +4,7 @@ import { CalendarDays, Star } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
+import { Pais } from "@/components/country-flag";
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { PREMIUM_TILE } from "@/components/fighter/premium-tile";
 import { SectionHeading } from "@/components/section-heading";
@@ -102,8 +103,12 @@ export function FavoritesStrip() {
                       size="sm"
                       className="size-12 shrink-0"
                     />
-                    <span className="min-w-0 font-display text-lg font-bold uppercase leading-tight tracking-tight text-foreground transition-colors hover:text-primary">
-                      {favorite.name}
+                    <span className="min-w-0">
+                      <span className="block font-display text-lg font-bold uppercase leading-tight tracking-tight text-foreground transition-colors hover:text-primary">
+                        {favorite.name}
+                      </span>
+                      {/* banderas (6-dic): flag + country, when the favourite was saved with it */}
+                      <Pais nationality={favorite.nationality} size="s" className="mt-1 flex text-xs text-muted-foreground" />
                     </span>
                   </Link>
                   <button

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { birthPlaceEs, countryNameEs, nationalityToCountryCode } from "@/lib/flags";
+import {
+  birthPlaceEs,
+  countryNameEs,
+  countryOptionValue,
+  countryOptions,
+  nationalityToCountryCode,
+  sameCountryValues,
+} from "@/lib/flags";
 
 describe("nationalityToCountryCode", () => {
   it("resolves aliases and demonyms to ISO2 codes", () => {
@@ -42,10 +49,11 @@ describe("countryNameEs", () => {
 // country (the last part) is translated; the city and region stay as they come.
 describe("birthPlaceEs", () => {
   it("translates the country at the end and keeps city and region as they come", () => {
-    expect(birthPlaceEs("Atlanaul, Dagestan, Russia")).toBe("Atlanaul, Dagestan, Rusia");
-    expect(birthPlaceEs("Atlanta, United States")).toBe("Atlanta, Estados Unidos");
-    expect(birthPlaceEs("Nova Bila, Bosnia & Herzegovina")).toBe("Nova Bila, Bosnia y Herzegovina");
-    expect(birthPlaceEs("Tbilisi, Georgia")).toBe("Tbilisi, Georgia");
+    // banderas (6-dic): the country in brackets, as banderas.html draws it
+    expect(birthPlaceEs("Atlanaul, Dagestan, Russia")).toBe("Atlanaul, Dagestan (Rusia)");
+    expect(birthPlaceEs("Atlanta, United States")).toBe("Atlanta (Estados Unidos)");
+    expect(birthPlaceEs("Nova Bila, Bosnia & Herzegovina")).toBe("Nova Bila (Bosnia y Herzegovina)");
+    expect(birthPlaceEs("Tbilisi, Georgia")).toBe("Tbilisi (Georgia)");
   });
 
   it("translates a birthplace that is only a country", () => {
@@ -55,10 +63,10 @@ describe("birthPlaceEs", () => {
   });
 
   it("names the UK home nations, not the whole United Kingdom", () => {
-    expect(birthPlaceEs("London, England")).toBe("London, Inglaterra");
-    expect(birthPlaceEs("Paisley, Scotland")).toBe("Paisley, Escocia");
-    expect(birthPlaceEs("Abergavenny, Wales")).toBe("Abergavenny, Gales");
-    expect(birthPlaceEs("Belfast, Northern Ireland")).toBe("Belfast, Irlanda del Norte");
+    expect(birthPlaceEs("London, England")).toBe("London (Inglaterra)");
+    expect(birthPlaceEs("Paisley, Scotland")).toBe("Paisley (Escocia)");
+    expect(birthPlaceEs("Abergavenny, Wales")).toBe("Abergavenny (Gales)");
+    expect(birthPlaceEs("Belfast, Northern Ireland")).toBe("Belfast (Irlanda del Norte)");
   });
 
   it("leaves a region that the flag table folds into a country as it comes", () => {
@@ -69,7 +77,7 @@ describe("birthPlaceEs", () => {
 
   it("keeps an unknown last part untouched and returns null when there is nothing", () => {
     expect(birthPlaceEs("Springfield, Atlantis")).toBe("Springfield, Atlantis");
-    expect(birthPlaceEs("  Atlanaul ,  Dagestan , Russia ")).toBe("Atlanaul, Dagestan, Rusia");
+    expect(birthPlaceEs("  Atlanaul ,  Dagestan , Russia ")).toBe("Atlanaul, Dagestan (Rusia)");
     expect(birthPlaceEs(null)).toBeNull();
     expect(birthPlaceEs("   ")).toBeNull();
   });
@@ -93,5 +101,114 @@ describe("countryNameEs: countries of the base that were left in English", () =>
     expect(countryNameEs("Cabo Verde")).toBe("Cabo Verde");
     expect(nationalityToCountryCode("Cabo Verde")).toBe("cv");
     expect(nationalityToCountryCode("Aruba")).toBe("aw");
+  });
+});
+
+// banderas (the owner's choice in banderas.html, 6-dic): the flag and the
+// country in Spanish on EVERY fighter, and England, Scotland, Wales and
+// Northern Ireland each with its own flag and name, as the broadcast does.
+describe("banderas: the 1105 countries in Spanish", () => {
+  it("names every country of the 1105 card in Spanish", () => {
+    const expected: Record<string, string> = {
+      Azerbaijan: "Azerbaiyán",
+      Brazil: "Brasil",
+      England: "Inglaterra",
+      Finland: "Finlandia",
+      France: "Francia",
+      Georgia: "Georgia",
+      Germany: "Alemania",
+      Ireland: "Irlanda",
+      Kyrgyzstan: "Kirguistán",
+      Moldova: "Moldavia",
+      Nigeria: "Nigeria",
+      Poland: "Polonia",
+      Portugal: "Portugal",
+      Russia: "Rusia",
+      "South Korea": "Corea del Sur",
+      Spain: "España",
+      Ukraine: "Ucrania",
+    };
+    for (const [raw, es] of Object.entries(expected)) expect(countryNameEs(raw), raw).toBe(es);
+  });
+});
+
+describe("banderas: the UK home nations, each with its flag and name", () => {
+  it("gives each nation its own flagcdn code", () => {
+    expect(nationalityToCountryCode("England")).toBe("gb-eng");
+    expect(nationalityToCountryCode("English")).toBe("gb-eng");
+    expect(nationalityToCountryCode("Scotland")).toBe("gb-sct");
+    expect(nationalityToCountryCode("Wales")).toBe("gb-wls");
+    expect(nationalityToCountryCode("Northern Ireland")).toBe("gb-nir");
+    // the whole kingdom keeps the Union flag
+    expect(nationalityToCountryCode("United Kingdom")).toBe("gb");
+  });
+
+  it("names each nation in Spanish (Intl.DisplayNames does not know these codes)", () => {
+    expect(countryNameEs("England")).toBe("Inglaterra");
+    expect(countryNameEs("Scotland")).toBe("Escocia");
+    expect(countryNameEs("Wales")).toBe("Gales");
+    expect(countryNameEs("Northern Ireland")).toBe("Irlanda del Norte");
+    expect(countryNameEs("United Kingdom")).toBe("Reino Unido");
+  });
+});
+
+describe("banderas: the countries flags.ts did not resolve or named badly", () => {
+  it("resolves Hong Kong and gives short names where Intl's are long", () => {
+    expect(nationalityToCountryCode("Hong Kong")).toBe("hk");
+    expect(countryNameEs("Hong Kong")).toBe("Hong Kong");
+    expect(countryNameEs("Palestine")).toBe("Palestina");
+    expect(countryNameEs("Myanmar")).toBe("Myanmar");
+    expect(countryNameEs("Ivory Coast")).toBe("Costa de Marfil");
+  });
+
+  it("every nationality in the base (6-dic) resolves to a flag", () => {
+    const base = [
+      "United States", "Brazil", "USA", "Canada", "Russia", "Japan", "Australia", "Mexico", "United Kingdom",
+      "Poland", "France", "England", "China", "South Korea", "Sweden", "Ireland", "Peru", "Argentina", "Germany",
+      "Ukraine", "Serbia", "Kazakhstan", "Georgia", "Netherlands", "New Zealand", "Italy", "Denmark", "Spain",
+      "South Africa", "Armenia", "Croatia", "Kyrgyzstan", "Azerbaijan", "Venezuela", "Uzbekistan", "Cuba", "Belgium",
+      "Colombia", "Wales", "Lithuania", "Romania", "Morocco", "Chile", "Türkiye", "Ecuador", "Nigeria", "Tajikistan",
+      "Portugal", "Finland", "Czechia", "Afghanistan", "India", "Israel", "Jamaica", "Democratic Republic of Congo",
+      "Scotland", "Moldova", "Slovakia", "Iran", "Norway", "Lebanon", "Albania", "Cameroon", "Switzerland",
+      "Bulgaria", "Philippines", "Dominican Republic", "Vietnam", "Guam", "Mongolia", "Syria", "Iraq", "Zimbabwe",
+      "Hungary", "Belarus", "Paraguay", "Austria", "Bolivia", "Bahrain", "Jordan", "United Arab Emirates", "Korea",
+      "Indonesia", "Palestine", "Bosnia & Herzegovina", "Niger", "Panama", "Democratic Republic of the Congo",
+      "Macedonia", "Suriname", "Cabo Verde", "Costa Rica", "Tunisia", "Aruba", "Hong Kong", "Uganda", "Montenegro",
+      "Cyprus", "Solomon Islands", "Myanmar", "Luxembourg", "Nicaragua", "Haiti", "Guyana", "Thailand", "Egypt",
+      "Greece", "Iceland", "Bahamas", "El Salvador", "Anguilla", "Singapore", "Ghana",
+    ];
+    expect(base.filter((n) => nationalityToCountryCode(n) == null)).toEqual([]);
+  });
+});
+
+describe("banderas: the /fighters filter lists each country once, in Spanish", () => {
+  it("joins «USA» and «United States», sorts by the Spanish name and keeps unknown text", () => {
+    const options = countryOptions(["United States", "USA", "Brazil", "England", "Atlantis", "Austria"]);
+    expect(options.map((o) => o.label)).toEqual(["Atlantis", "Austria", "Brasil", "Estados Unidos", "Inglaterra"]);
+    // one value per country, a real value of the base (old links keep working)
+    expect(options.find((o) => o.label === "Estados Unidos")?.value).toBe("USA");
+  });
+
+  // banderas review (6-dic): /fighters?nationality=United%20States filtered, but the select said «Todas»:
+  // the only option for the country is «USA». The select marks the option of the same country.
+  it("marks the option of the chosen country, whatever its spelling", () => {
+    const options = countryOptions(["United States", "USA", "South Korea", "Korea", "Brazil"]);
+    expect(countryOptionValue("United States", options)).toBe("USA");
+    expect(countryOptionValue("USA", options)).toBe("USA");
+    expect(countryOptionValue("South Korea", options)).toBe("Korea");
+    expect(countryOptionValue("Brazil", options)).toBe("Brazil");
+    // nothing chosen, or a country that is not in the list: as it comes
+    expect(countryOptionValue("", options)).toBe("");
+    expect(countryOptionValue("Atlantis", options)).toBe("Atlantis");
+  });
+
+  it("expands a chosen value to every spelling of that country in the base", () => {
+    const raw = ["United States", "USA", "Brazil", "England", "United Kingdom"];
+    expect(sameCountryValues("USA", raw).sort()).toEqual(["USA", "United States"]);
+    expect(sameCountryValues("United States", raw).sort()).toEqual(["USA", "United States"]);
+    // England is not the United Kingdom any more
+    expect(sameCountryValues("England", raw)).toEqual(["England"]);
+    // a value not in the base still filters by itself
+    expect(sameCountryValues("Atlantis", raw)).toEqual(["Atlantis"]);
   });
 });

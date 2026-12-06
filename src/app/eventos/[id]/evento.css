@@ -711,11 +711,6 @@
   .evd .fr__n small i {
     font-style: normal;
   }
-  /* 5.11: the corner's flag before the rank and the record. */
-  .evd .fr__n .fr__flag {
-    margin-inline-end: 6px;
-    vertical-align: -2px;
-  }
   /* hover only with a pointer that hovers: a tap on a phone left the winner underlined */
   @media (hover: hover) {
     .evd .board .fr:hover .fr__f.win .fr__nm {

@@ -67,13 +67,16 @@ const NAME_TO_ISO2: Record<string, string> = {
   "great britain": "gb",
   britain: "gb",
   british: "gb",
-  england: "gb",
-  english: "gb",
-  scotland: "gb",
-  scottish: "gb",
-  wales: "gb",
-  welsh: "gb",
-  "northern ireland": "gb",
+  // banderas (the owner, 6-dic): each home nation with its own flag, as the
+  // broadcast does. flagcdn serves these subdivision codes; the names are in
+  // NAMES_ES below (Intl.DisplayNames does not know them).
+  england: "gb-eng",
+  english: "gb-eng",
+  scotland: "gb-sct",
+  scottish: "gb-sct",
+  wales: "gb-wls",
+  welsh: "gb-wls",
+  "northern ireland": "gb-nir",
   ireland: "ie",
   irish: "ie",
   france: "fr",
@@ -279,6 +282,21 @@ const NAME_TO_ISO2: Record<string, string> = {
   fijian: "fj",
   guam: "gu",
   "solomon islands": "sb",
+  "hong kong": "hk",
+};
+
+// Spanish names Intl.DisplayNames does not give, or gives too long for a
+// fighter's line («RAE de Hong Kong (China)», «Myanmar (Birmania)»...). Also
+// keeps these the same on the server and in the browser, whatever ICU each has.
+const NAMES_ES: Record<string, string> = {
+  "gb-eng": "Inglaterra",
+  "gb-sct": "Escocia",
+  "gb-wls": "Gales",
+  "gb-nir": "Irlanda del Norte",
+  hk: "Hong Kong",
+  ps: "Palestina",
+  mm: "Myanmar",
+  ci: "Costa de Marfil",
 };
 
 function normalize(value: string): string {
@@ -311,6 +329,7 @@ const REGION_NAMES_ES = new Intl.DisplayNames(["es"], {
 
 export function countryNameEs(nationality: string | null | undefined): string | null {
   const code = nationalityToCountryCode(nationality);
+  if (code && NAMES_ES[code]) return NAMES_ES[code];
   if (code) {
     try {
       const name = REGION_NAMES_ES.of(code.toUpperCase());
@@ -326,15 +345,6 @@ export function countryNameEs(nationality: string | null | undefined): string | 
   return trimmed;
 }
 
-// The UK home nations fold into the British flag («gb», «Reino Unido»), but a
-// birthplace like «London, England» names the nation, so it keeps it in Spanish.
-const HOME_NATIONS_ES: Record<string, string> = {
-  england: "Inglaterra",
-  scotland: "Escocia",
-  wales: "Gales",
-  "northern ireland": "Irlanda del Norte",
-};
-
 // Regions the flag table folds into their country: a birthplace that ends in
 // one is NOT that country («Dagestan» is not «Rusia»), so it stays as it comes.
 const SUBNATIONAL_ALIASES = new Set(["dagestan"]);
@@ -343,7 +353,8 @@ const SUBNATIONAL_ALIASES = new Set(["dagestan"]);
  * The birthplace in Spanish, for the fighter page: ufc.com writes it as
  * «City, Region, Country» in English. Only the last part, when it is a country
  * we can name, is translated with countryNameEs (the same name the fight page
- * shows); the city and region stay as they come. Null when there is nothing.
+ * shows) and goes in brackets, as banderas.html draws it: «Atlanaul, Dagestan
+ * (Rusia)». The city and region stay as they come. Null when there is nothing.
  */
 export function birthPlaceEs(birthPlace: string | null | undefined): string | null {
   if (!birthPlace) return null;
@@ -354,12 +365,52 @@ export function birthPlaceEs(birthPlace: string | null | undefined): string | nu
   if (parts.length === 0) return null;
 
   const last = parts[parts.length - 1];
-  const key = normalize(last);
-  const homeNation = HOME_NATIONS_ES[key];
-  if (homeNation) {
-    parts[parts.length - 1] = homeNation;
-  } else if (!SUBNATIONAL_ALIASES.has(key) && nationalityToCountryCode(last)) {
-    parts[parts.length - 1] = countryNameEs(last) ?? last;
+  if (SUBNATIONAL_ALIASES.has(normalize(last)) || !nationalityToCountryCode(last)) return parts.join(", ");
+  const country = countryNameEs(last) ?? last;
+  const place = parts.slice(0, -1).join(", ");
+  return place ? `${place} (${country})` : country;
+}
+
+// ---------------------------------------------------------------- /fighters filter
+
+/** One country, whatever its spelling in the base: the flag code, or the cleaned text. */
+function countryKey(nationality: string): string {
+  return nationalityToCountryCode(nationality) ?? normalize(nationality);
+}
+
+/**
+ * The /fighters «Nacionalidad» options: one per country (the base has «USA»
+ * and «United States»), labelled in Spanish and sorted by that label. The
+ * value is a real value of the base, so a link with it keeps working.
+ */
+export function countryOptions(nationalities: readonly string[]): { value: string; label: string }[] {
+  const groups = new Map<string, string[]>();
+  for (const raw of nationalities) {
+    if (!countryNameEs(raw)) continue;
+    const key = countryKey(raw);
+    groups.set(key, [...(groups.get(key) ?? []), raw]);
   }
-  return parts.join(", ");
+  return [...groups.values()]
+    .map((values) => {
+      const value = [...values].sort()[0];
+      return { value, label: countryNameEs(value) ?? value };
+    })
+    .sort((a, b) => a.label.localeCompare(b.label, "es"));
+}
+
+/**
+ * The option value the «Nacionalidad» select marks for `chosen`: the option of the same
+ * country («United States» → «USA», its only option), or `chosen` as it comes.
+ */
+export function countryOptionValue(chosen: string, options: readonly { value: string }[]): string {
+  if (!chosen) return chosen;
+  const key = countryKey(chosen);
+  return options.find((option) => countryKey(option.value) === key)?.value ?? chosen;
+}
+
+/** Every value of the base that is the same country as `chosen` (at least `chosen` itself). */
+export function sameCountryValues(chosen: string, nationalities: readonly string[]): string[] {
+  const key = countryKey(chosen);
+  const same = nationalities.filter((raw) => countryKey(raw) === key);
+  return same.includes(chosen) ? same : [chosen, ...same];
 }

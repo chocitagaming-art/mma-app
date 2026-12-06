@@ -34,10 +34,9 @@ test.beforeEach(({}, testInfo) => {
 // <a href="/fighters/N"> por resultado. Verificado en producción: 8 para
 // ?nationality=Spain.
 //
-// La tarjeta solo PINTA bandera y categoría, pero lleva la nacionalidad (cruda,
-// "Spain") y la guardia (traducida, "Zurda") en un texto sr-only que también
-// lee el lector de pantalla: está en el textContent, y por eso los asertos de
-// contenido de abajo siguen valiendo tal cual.
+// La tarjeta PINTA bandera, país en español («España», banderas, 6-dic) y
+// categoría, y lleva la guardia (traducida, "Zurda") en un texto sr-only que
+// también lee el lector de pantalla: todo está en el textContent.
 //
 // 🪤 Solo las de la LISTA (roster-grid), como luchadores.spec.ts: desde h-9 el
 // pie trae el rótulo del estelar con sus dos enlaces a /fighters/ (Adesanya y
@@ -75,11 +74,11 @@ test("/fighters filtra por nacionalidad y ordena por victorias", async ({ page }
   expect(total, "el filtro de nacionalidad no está recortando nada").toBeLessThan(200);
 
   // Segundo detector, independiente del primero: TODAS las filas son españolas.
-  // Se asserta "Spain" (valor crudo de la BD) y no "España": el texto sr-only
-  // de la tarjeta lleva `fighter.nationality` sin traducir.
+  // Se asserta "España": desde banderas (6-dic) la tarjeta pinta el país en
+  // español y ya no lleva el valor crudo de la BD ("Spain") en ningún sitio.
   const textos = await filas.allTextContents();
   for (const [i, texto] of textos.entries()) {
-    expect(texto, `la fila ${i} no es española`).toContain("Spain");
+    expect(texto, `la fila ${i} no es española`).toContain("España");
   }
 
   // Y el orden: las victorias del récord "V-D-E" no pueden crecer al bajar.
@@ -152,6 +151,16 @@ test("elegir una nacionalidad en el desplegable filtra de verdad", async ({ page
   expect(despues.total, "pulsar el filtro no cambió el total").toBeLessThan(antes.total);
   // Y el desplegable se queda con el valor elegido al llegar la página nueva.
   await expect(page.locator("#filter-nationality")).toHaveValue("Spain");
+});
+
+// banderas review (6-dic): the filter lists each country ONCE («USA» and «United
+// States», 338 and 1.040 fighters, are one option, «USA»). An old link with the
+// other spelling filtered fine, but the select said «Todas».
+test("/fighters con ?nationality=United States marca «Estados Unidos» en el desplegable", async ({ page }) => {
+  await page.goto("/fighters?nationality=United%20States");
+  const filtro = page.locator("#filter-nationality");
+  await expect(filtro).toHaveValue("USA");
+  await expect(filtro.locator("option:checked")).toHaveText("Estados Unidos");
 });
 
 // 🚫 NO se prueba el filtro de categoría de peso comparando con la columna que se

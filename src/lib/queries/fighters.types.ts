@@ -77,6 +77,8 @@ export type HistoryRow = {
   opponent_id: number | null;
   opponent_name: string | null;
   opponent_headshot: string | null;
+  /** banderas (6-dic): the rival's flag and country on the fighter page. */
+  opponent_nationality?: string | null;
   corner: "red" | "blue";
   result: "win" | "loss" | "draw" | "nc";
   method: string | null;
@@ -99,6 +101,8 @@ export type EspnHistoryRow = {
   event_date: string | null;
   opponent_name: string | null;
   opponent_fighter_id: number | null;
+  /** banderas (6-dic): the linked rival's nationality, when opponent_fighter_id points at one. */
+  opponent_nationality?: string | null;
   result: "win" | "loss" | "draw" | "nc";
   method: string | null;
   end_round: number | null;

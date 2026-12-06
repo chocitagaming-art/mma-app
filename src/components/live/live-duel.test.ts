@@ -125,7 +125,7 @@ const rulesIn = (css: string): [string, string][] =>
   [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => [m[1].replace(/^[\s\S]*@media[^{]*$/, "").trim(), m[2]]);
 /** The body of the rule whose selector is exactly `sel`. */
 const rule = (css: string, sel: string) => rulesIn(css).find(([s]) => s === sel)?.[1] ?? "";
-const TOKENS: Record<string, number> = { "--s1": 4, "--s2": 8, "--s3": 12, "--s4": 16, "--s5": 24, "--s6": 32 };
+const TOKENS: Record<string, number> = { "--s1": 4, "--s2": 8, "--s3": 12, "--s4": 16, "--s5": 24, "--s6": 32, "--dir-pais-h": 0 };
 /** A calc() of px, rem and the spacing tokens, with --n-xl at `nxl` px. */
 function evalCalc(expr: string, nxl: number): number {
   const js = expr
@@ -376,7 +376,11 @@ describe("LiveDuel: the duel per phase", () => {
     expect(html).toContain("KO/TKO\u00a0· R2\u00a0· 4:58");
   });
 
-  it("r-6: on the phone the corners carry only the record — every extra sits in .fx__x, which the CSS hides ≤ 900 px", () => {
+  // banderas (the owner, 6-dic, option 1 of banderas.html): r-6 is lifted on
+  // purpose. BEFORE, the phone's corners carried only the record. NOW every
+  // corner carries the flag and the country in Spanish before the record, at
+  // every width (the piece sits OUTSIDE .fx__x, which the phone still hides).
+  it("banderas: every corner carries flag · country · record; the extras stay in .fx__x, hidden ≤ 900 px", () => {
     const fases: [DuelPhase, LiveRow][] = [
       ["previa", row(bout(), { state: "next", confirmed: false, position: 1 })],
       ["combate", row(bout())],
@@ -390,12 +394,17 @@ describe("LiveDuel: the duel per phase", () => {
       const subs = html.match(/<p class="fx__sub">[\s\S]*?<\/p>/g) ?? [];
       expect(subs, fase).toHaveLength(2);
       for (const sub of subs) {
-        // the record first, alone in its <b>; anything else inside .fx__x
-        expect(sub, fase).toMatch(/^<p class="fx__sub"><b>\d+-\d+-\d+<\/b>(?:<span class="fx__x">[^<]*<\/span>)?<\/p>$/);
+        // the flag and «España», then the record alone in its <b> (no «·»: in the
+        // 160-176 px corner the record goes under the country); anything else inside .fx__x
+        expect(sub, fase).toMatch(
+          /^<p class="fx__sub"><span class="pais"><img class="pais__b" src="https:\/\/flagcdn\.com\/es\.svg"[^>]*\/><span class="pais__n">España<\/span><\/span><b>\d+-\d+-\d+<\/b>(?:<span class="fx__x">[^<]*<\/span>)?<\/p>$/,
+        );
       }
       expect(html, fase).not.toContain("El Apodo");
-      expect(html, fase).not.toContain("España");
     }
+    // a corner without a country: only the record, as before
+    const none = duel("combate", row(bout({ red: { ...bout().red, nationality: null } })), {});
+    expect(none).toMatch(/<p class="fx__sub"><b>12-2-0<\/b><\/p>/);
     const css = readFileSync(fileURLToPath(new URL("../../app/en-vivo/directo-duelo.css", import.meta.url)), "utf8");
     const phone = css.slice(css.indexOf("@media (max-width:900px)"));
     expect(phone).toMatch(/\.fx__x\s*\{\s*display:\s*none/);
@@ -544,6 +553,11 @@ describe("LiveDuel: the duel per phase", () => {
     // 322.4 px with the figure at its 64 px floor (320-799 px), 330.4 at 900 px (8vw = 72 px): measured on 2-dic
     expect(evalCalc(def![1], 64)).toBeCloseTo(322.4, 1);
     expect(evalCalc(def![1], 72)).toBeCloseTo(330.4, 1);
+    // banderas (6-dic): ≤ 600 px the country takes a line over the record, and the duel reserves it
+    expect(def![1]).toContain("var(--dir-pais-h)");
+    const css = DUEL_CSS().replace(/\/\*[\s\S]*?\*\//g, "");
+    const small = css.slice(css.indexOf("@media (width <= 600px)"));
+    expect(rule(small, ".dir")).toMatch(/--dir-pais-h:\s*17px/);
     const held = rulesIn(phone).find(([sel]) => /\.dir \.duel:is\(/.test(sel));
     expect(held, "the duel does not hold --dir-duel-h").toBeDefined();
     for (const fase of ["combate", "sellando", "resultado", "entre"]) expect(held![0], fase).toContain(`[data-fase="${fase}"]`);

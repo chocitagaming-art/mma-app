@@ -133,6 +133,20 @@
     text-shadow: 0 2px 30px rgba(0, 0, 0, 0.6);
     color: var(--ink);
   }
+  /* apellidos largos (the owner, 6-dic: option 3 of banderas.html §4). At 1440 the name column is
+     337 px and «DANIYALBEKOV» (359 px) was split «DANIYALBEKO» + «V» by overflow-wrap; at 1024 too.
+     From 11 letters in one word (data-long, --n: page.tsx, lib/long-name.ts) the Saira goes to 50 %
+     width, and as a net shrinks to what the box allows: 100cqi / (--n × .355). The phone has its own
+     rule (≤ 900, below: «Magomedsharipov» split from 320 to 375). overflow-wrap stays as the last resort. */
+  .ficha .fh__nmbox {
+    container-type: inline-size;
+  }
+  @media (min-width: 901px) {
+    .ficha .fh__name[data-long] {
+      font-stretch: 50%;
+      font-size: min(clamp(3.4rem, 5.6vw, 5.6rem), calc(100cqi / (var(--n) * 0.355)));
+    }
+  }
   /* u-i6e: «· Peso Medio» after a real homonym's name. Inside the h1 (its
      accessible name says which Bruno Silva), but read as a label, not a name. */
   .ficha .fh__homonym {
@@ -300,11 +314,28 @@
   .ficha .lastf__ev a:hover {
     text-decoration: underline;
   }
-  .ficha .lastf__who span {
-    display: block;
+  /* banderas: the rival's flag and country before the result (banderas.html §3.4) */
+  .ficha .lastf__who > span {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 0.9em;
     margin-top: 4px;
+    /* the «·» below sits in the gap; when the result wraps, it falls left of this box and is clipped
+       (1 px of padding keeps the flag's 1 px ring) */
+    overflow: hidden;
+    padding-inline-start: 1px;
+    margin-inline-start: -1px;
     font-size: 0.84rem;
     color: var(--ink-2);
+  }
+  /* banderas review (6-dic): «Polonia ·» hung at the end of the country's line */
+  .ficha .lastf__who .pais + .lastf__res::before {
+    content: "·";
+    display: inline-block;
+    width: 0.9em;
+    margin-inline-start: -0.9em;
+    text-align: center;
   }
   .ficha .lastf__ev {
     display: flex;
@@ -784,6 +815,12 @@
   .ficha .hr__ev a:hover {
     text-decoration: underline;
   }
+  /* banderas: the rival's flag and country beside his name, in the text face */
+  .ficha .hr__who .hr__pais {
+    font: 500 0.84rem / 1.2 var(--f-text);
+    text-transform: none;
+    color: var(--ink-2);
+  }
   .ficha .hr--loss .hr__who b {
     color: var(--ink-2);
   }
@@ -1171,6 +1208,12 @@
     .ficha .fh__name {
       font-size: clamp(3rem, 15vw, 4.6rem);
       font-stretch: 58%;
+    }
+    /* banderas review (6-dic): «MAGOMEDSHARIPO» + «V» from 320 to 375 px. The same net as from
+       901 px, over the phone's size. */
+    .ficha .fh__name[data-long] {
+      font-stretch: 50%;
+      font-size: min(clamp(3rem, 15vw, 4.6rem), calc(100cqi / (var(--n) * 0.355)));
     }
     .ficha .fh__nick {
       font-size: 1rem;

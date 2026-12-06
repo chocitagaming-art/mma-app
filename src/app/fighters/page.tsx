@@ -7,6 +7,7 @@ import { Fig, Titular } from "@/components/broadcast/titular";
 import { FighterRosterCard } from "@/components/fighter-roster-card";
 import { FightersFilterBar } from "@/components/fighters-filter-bar";
 import { RosterPagination } from "@/components/roster-pagination";
+import { countryNameEs } from "@/lib/flags";
 import { formatCount, formatStance, formatWeightClass } from "@/lib/format";
 import { getFighters } from "@/lib/queries/fighters";
 import { getRankings } from "@/lib/queries/rankings";
@@ -89,7 +90,7 @@ export default async function FightersPage({ searchParams }: FightersPageProps) 
   const chips: { label: string; without: Partial<Filters> }[] = [
     ...(query ? [{ label: `«${query}»`, without: { q: "" } }] : []),
     ...(weightClass ? [{ label: formatWeightClass(weightClass), without: { weightClass: "" } }] : []),
-    ...(nationality ? [{ label: nationality, without: { nationality: "" } }] : []),
+    ...(nationality ? [{ label: countryNameEs(nationality) ?? nationality, without: { nationality: "" } }] : []),
     ...(stance ? [{ label: formatStance(stance), without: { stance: "" } }] : []),
   ];
 

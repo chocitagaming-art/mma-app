@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { CountryFlag } from "@/components/country-flag";
+import { Pais } from "@/components/country-flag";
 import { FighterFullBody } from "@/components/fighter/fighter-full-body";
 import { VsGlove } from "@/components/vs-glove";
 import type { BodyPhotoPreference } from "@/lib/fighter-photo";
@@ -62,7 +62,6 @@ function Corner({
   preference,
   loading,
   fetchPriority,
-  flag = false,
 }: {
   corner: "red" | "blue";
   fighter: FaceOffFighter;
@@ -70,8 +69,6 @@ function Corner({
   preference: BodyPhotoPreference;
   loading?: "lazy" | "eager";
   fetchPriority?: "high" | "auto";
-  /** h-12: the country's flag before its name (only the home hero, for now). */
-  flag?: boolean;
 }) {
   const isRed = corner === "red";
   // Only a real record links (an upcoming bout can have a TBD rival).
@@ -143,22 +140,21 @@ function Corner({
           )}
         </p>
         <p className="l3__sub">
+          {/* The nickname only on the desktop (.l3__nk hides under 901 px). */}
           <span className="l3__nk">
             {/* data-testid: e2e/careo-fotos.spec.ts writes long real nicknames here. */}
             <span data-testid="face-off-nickname">{nick}</span>
-            {/* A corner still to be named has no country to say. */}
-            {href && flag ? (
-              <CountryFlag nationality={fighter.nationality} className="cara__flag me-1.5 align-[-2px]" />
-            ) : null}
-            {href ? `${country ?? "País desconocido"} · ` : null}
           </span>
-          {/* h-12: under 901 px the nickname and country hide (.l3__nk), so the
-              flag goes before the record there instead. */}
-          {href && flag ? (
-            <CountryFlag
-              nationality={fighter.nationality}
-              className="cara__flag cara__flag--m me-1.5 align-[-2px] min-[901px]:hidden"
-            />
+          {/* banderas (the owner, 6-dic, lifts r-6): the flag and the country in
+              Spanish in EVERY variant and at every width, before the record
+              (banderas.html §3.3). A corner still to be named has no country. */}
+          {href && country ? (
+            <span className="l3__pais">
+              <Pais nationality={fighter.nationality} />
+              <span className="l3__dot" aria-hidden="true">
+                {" · "}
+              </span>
+            </span>
           ) : null}
           <b>{fighter.record}</b>
           {fighter.recordNote ? <small>{fighter.recordNote}</small> : null}
@@ -259,7 +255,6 @@ export function FaceOff({
           preference={preference}
           loading={loading}
           fetchPriority={fetchPriority}
-          flag={variant === "portada"}
         />
         <div className="cara__mid">
           <VsGlove size={58} className="vs" />
@@ -272,7 +267,6 @@ export function FaceOff({
           preference={preference}
           loading={loading}
           fetchPriority={fetchPriority}
-          flag={variant === "portada"}
         />
       </div>
       <div className="cara__base">

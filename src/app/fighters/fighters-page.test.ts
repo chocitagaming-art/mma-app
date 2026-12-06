@@ -116,7 +116,8 @@ describe("/fighters", () => {
     // Gold plate for the champion (and first in his description), grey for the
     // ranked one, an empty spacer for the rest.
     expect(html).toContain('data-champion="true"');
-    expect(html).toMatch(/aria-describedby="roster-card-1-tag roster-card-1-nickname roster-card-1-details"/);
+    // banderas review (6-dic): the country (under the name) is part of the description too
+    expect(html).toMatch(/aria-describedby="roster-card-1-tag roster-card-1-nickname roster-card-1-country roster-card-1-details"/);
     expect(t).toContain("Campeón");
     expect(t).toContain("«The Fearless»");
     expect(t).toContain("#2 · Mosca");
@@ -143,7 +144,8 @@ describe("/fighters", () => {
     const t = texto(html);
     expect(t).toContain("8 luchadores con estos filtros");
     expect(t).not.toContain("llevan cinturón");
-    expect(html).toContain('aria-label="Quitar el filtro Spain"');
+    // banderas (6-dic): the chip says the country in Spanish
+    expect(html).toContain('aria-label="Quitar el filtro España"');
     expect(html).toContain('href="/fighters?stance=Southpaw&amp;sort=wins"');
     expect(html).toContain('aria-label="Quitar el filtro Zurda"');
     expect(html).toMatch(/<a class="linkbtn" href="\/fighters">Restablecer filtros<\/a>/);
@@ -211,5 +213,54 @@ describe("/fighters: el esqueleto de carga", () => {
     }
     expect(html).not.toMatch(/<ol[\s>]/);
     expect(html).toMatch(/^<div class="lucha"/);
+  });
+});
+
+// banderas (the owner, 6-dic, option 1 of banderas.html): on /fighters each card
+// shows the flag AND the country in Spanish (before, the flag and the country in
+// English only for the screen reader), and the «Nacionalidad» filter lists each
+// country once, in Spanish (before: «USA» and «United States», in English).
+describe("/fighters: bandera + país en español", () => {
+  it("cada tarjeta lleva la bandera y el país, y el lector oye el país en español", async () => {
+    const html = await render({}, { fighters: [fighter(9, "Ilia Topuria", { nationality: "Spain" })], total: 1 });
+    // banderas review (6-dic): under the name, out of .fc__meta (the records of a row align)
+    expect(html).toMatch(/<span class="fc__pais" id="roster-card-9-country"><span class="sr">Nacionalidad: <\/span><span class="pais pais--s"><img class="pais__b" src="https:\/\/flagcdn\.com\/es\.svg"[^>]*\/><span class="pais__n">España<\/span><\/span><\/span><span class="fc__meta"/);
+    // on screen now, so the screen reader's extra line no longer repeats it
+    expect(html).not.toContain("Nacionalidad: España");
+    expect(html).not.toContain("Nacionalidad: Spain");
+    // banderas review (6-dic): but the reader is told what that text is («Nacionalidad:», luchadores.spec:165)
+    expect(html).toMatch(/aria-describedby="roster-card-9-country roster-card-9-details"/);
+  });
+
+  // banderas review (6-dic): an old link with the other spelling filtered, but the select said «Todas»
+  it("con ?nationality=United States el desplegable marca «Estados Unidos»", async () => {
+    const html = await render(
+      { nationality: "United States" },
+      {
+        fighters: [],
+        total: 0,
+        filterOptions: { weightClasses: [], stances: [], nationalities: ["Brazil", "USA", "United States"] },
+      },
+    );
+    const select = html.match(/<select id="filter-nationality"[\s\S]*?<\/select>/)?.[0] ?? "";
+    expect(select).toMatch(/<option value="USA" selected="">Estados Unidos<\/option>/);
+  });
+
+  it("el filtro lista cada país una vez, en español y por orden alfabético", async () => {
+    const html = await render(
+      {},
+      {
+        fighters: [],
+        total: 0,
+        filterOptions: { weightClasses: [], stances: [], nationalities: ["Brazil", "England", "USA", "United States"] },
+      },
+    );
+    const select = html.match(/<select id="filter-nationality"[\s\S]*?<\/select>/)?.[0] ?? "";
+    expect([...select.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map((m) => [m[1], m[2]])).toEqual([
+      ["", "Todas"],
+      ["Brazil", "Brasil"],
+      ["USA", "Estados Unidos"],
+      ["England", "Inglaterra"],
+    ]);
   });
 });

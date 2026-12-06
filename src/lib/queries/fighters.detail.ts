@@ -131,6 +131,10 @@ async function getFighterDetailUncached(
           else red.headshot_url
         end as opponent_headshot,
         case
+          when fi.fighter_red_id = $1 then blue.nationality
+          else red.nationality
+        end as opponent_nationality,
+        case
           when fi.fighter_red_id = $1 then 'red'
           else 'blue'
         end as corner,
@@ -347,6 +351,8 @@ async function getFighterDetailUncached(
         h.event_date,
         h.opponent_name,
         h.opponent_fighter_id,
+        -- banderas: the linked rival's country (a subquery, so the FROM keeps its shape)
+        (select o.nationality from fighters o where o.id = h.opponent_fighter_id) as opponent_nationality,
         h.result,
         h.method,
         h.end_round,
@@ -380,6 +386,7 @@ async function getFighterDetailUncached(
     opponentId: row.opponent_id,
     opponentName: row.opponent_name,
     opponentHeadshotUrl: row.opponent_headshot,
+    opponentNationality: row.opponent_nationality ?? null,
     corner: row.corner,
     result: row.result,
     method: row.method,
@@ -406,6 +413,7 @@ async function getFighterDetailUncached(
     opponentId: row.opponent_fighter_id,
     opponentName: row.opponent_name,
     opponentHeadshotUrl: null,
+    opponentNationality: row.opponent_nationality ?? null,
     result: row.result,
     method: row.method,
     endRound: row.end_round,

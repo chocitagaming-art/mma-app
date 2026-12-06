@@ -57,7 +57,7 @@ export function useFavorites() {
   const favorites = useSyncExternalStore(subscribe, readSnapshot, getServerSnapshot);
 
   const toggle = useCallback(
-    (fighter: { id: number; name: string; headshotUrl: string | null }) => {
+    (fighter: { id: number; name: string; headshotUrl: string | null; nationality?: string | null }) => {
       try {
         const next = toggleFavorite(readSnapshot(), fighter);
         localStorage.setItem(FAVORITES_STORAGE_KEY, serializeFavorites(next));

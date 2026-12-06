@@ -3,8 +3,10 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
+import { Pais } from "@/components/country-flag";
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { fighterDisplayName } from "@/lib/fighter-display-name";
+import { countryOptionValue, countryOptions } from "@/lib/flags";
 import { formatStance, formatWeightClass } from "@/lib/format";
 import type { FighterSearchResult } from "@/lib/types";
 
@@ -173,6 +175,9 @@ export function FightersFilterBar({ weightClasses, stances, nationalities, curre
   }
 
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // banderas: each country once («USA» and «United States» are one), in Spanish; an old
+  // link with the other spelling still marks its country (banderas review, 6-dic)
+  const nationalityOptions = countryOptions(nationalities);
   const activeFilters =
     [current.weightClass, current.nationality, current.stance].filter(Boolean).length +
     (current.sort && current.sort !== "relevance" ? 1 : 0);
@@ -287,7 +292,8 @@ export function FightersFilterBar({ weightClasses, stances, nationalities, curre
                   />
                   <b>{fighterDisplayName(fighter.name, fighter.homonymWeightClass)}</b>
                 </span>
-                <span>{fighter.nationality ?? "Nacionalidad no disponible"}</span>
+                {/* banderas (6-dic): flag + country in Spanish */}
+                <Pais nationality={fighter.nationality} size="s" fallback="Nacionalidad no disponible" />
               </a>
             </li>
           ))}
@@ -327,8 +333,8 @@ export function FightersFilterBar({ weightClasses, stances, nationalities, curre
           "filter-nationality",
           "nationality",
           "Nacionalidad",
-          nationalities.map((n) => [n, n]),
-          current.nationality,
+          nationalityOptions.map(({ value, label }) => [value, label]),
+          countryOptionValue(current.nationality, nationalityOptions),
           "Todas",
         )}
         {select(

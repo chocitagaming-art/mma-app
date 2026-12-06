@@ -495,6 +495,8 @@ type Lado = {
   // true: con su badge de ranking; false: sin él; sin poner: el de la semana.
   rango?: boolean;
   bandera?: boolean;
+  // banderas (6-dic): the country's name in the data plate (.l3__sub .pais__n), «México», «Estados Unidos»…
+  pais?: string;
 };
 type Escenario = {
   titulo: string;
@@ -631,6 +633,11 @@ async function escribirEscenario(pagina: Page, escenario: Escenario): Promise<vo
         linea.querySelectorAll("img").forEach((bandera) => bandera.remove());
         if (lado.bandera) linea.prepend(banderaModelo.cloneNode(true));
       }
+      if (lado.pais !== undefined) {
+        const pais = rincon.querySelector(".l3__sub .pais__n");
+        if (!pais) throw new Error(`la esquina ${esquina} no tiene país que escribir`);
+        pais.textContent = lado.pais;
+      }
     }
   }, escenario);
   await pagina.evaluate(() => document.fonts.ready);
@@ -654,26 +661,41 @@ async function abrirPortada(pagina: Page): Promise<void> {
 // r-6 (30-nov-2026): on the phone each corner's data plate (.l3__sub) showed
 // nickname, country AND record (an unscoped `.cara__c .l3__nk{display:inline}`,
 // tanda 4): «The Last Stylebender» · Nigeria took 2-3 lines in one corner and
-// «Bullet» · Rusia one in the other, so the plates had different heights. v2
-// (final/v2/portada.html, ≤ 900) shows ONLY the record: one line each, the same
-// height, in every FaceOff (portada, ficha, pelea…). FAILS on the old CSS:
-// .l3__nk computes «inline» and the red plate is 2-3 lines tall.
+// «Bullet» · Rusia one in the other. v2 (final/v2/portada.html, ≤ 900) showed
+// ONLY the record. banderas (the owner, 6-dic, option 1 of banderas.html) lifts
+// r-6 for the country on purpose: the nickname stays hidden, and the flag and
+// the country in Spanish go before the record, in every FaceOff. So NOW each
+// plate is the country's line and the record (two lines at most with a usual
+// country; a long one, «Emiratos Árabes Unidos», wraps inside its piece).
 async function medirRotulos(pagina: Page, careo: string, donde: string): Promise<void> {
+  // The fighter page's face-off is far down and skipped while off screen (content-visibility):
+  // every box measures 0 there, so it is brought on screen first (banderas, 6-dic).
+  await pagina.locator(`[data-face-off="${careo}"]`).scrollIntoViewIfNeeded();
+  await pagina.waitForFunction(
+    (careo) => (document.querySelector(`[data-face-off="${careo}"] .l3__sub`)?.getBoundingClientRect().height ?? 0) > 0,
+    careo,
+  );
   const rotulos = await pagina.evaluate((careo) => {
     const raiz = document.querySelector(`[data-face-off="${careo}"]`);
     if (!raiz) throw new Error(`no está [data-face-off="${careo}"]`);
     return [...raiz.querySelectorAll("[data-face-off-corner]")].map((rincon) => {
       const sub = rincon.querySelector(".l3__sub") as HTMLElement;
       const nk = rincon.querySelector(".l3__nk");
+      const pais = rincon.querySelector(".l3__sub .pais") as HTMLElement | null;
       const record = sub.querySelector("b") as HTMLElement;
       const estilo = getComputedStyle(record);
       const linea = parseFloat(estilo.lineHeight) || parseFloat(estilo.fontSize) * 1.2;
       const pad = parseFloat(getComputedStyle(sub).paddingTop) + parseFloat(getComputedStyle(sub).paddingBottom);
       const nota = sub.querySelector("small");
+      const caja = sub.getBoundingClientRect();
+      const nombrePais = pais?.querySelector(".pais__n") as HTMLElement | null;
       return {
         esquina: rincon.getAttribute("data-face-off-corner"),
         nk: nk ? getComputedStyle(nk).display : "none",
-        alto: sub.getBoundingClientRect().height,
+        pais: pais ? pais.getBoundingClientRect().width > 0 && getComputedStyle(pais).display !== "none" : null,
+        paisLineas: nombrePais ? Math.round(nombrePais.getBoundingClientRect().height / (parseFloat(getComputedStyle(nombrePais).lineHeight) || 14)) : 0,
+        dentro: !pais || (pais.getBoundingClientRect().right <= caja.right + 1 && pais.getBoundingClientRect().left >= caja.left - 1),
+        alto: caja.height,
         // the note «récord antes de la velada» is its own block line: not the bug
         nota: nota ? nota.getBoundingClientRect().height + parseFloat(getComputedStyle(nota).marginTop) : 0,
         linea,
@@ -683,12 +705,18 @@ async function medirRotulos(pagina: Page, careo: string, donde: string): Promise
   }, careo);
   expect(rotulos, `${donde}: dos esquinas`).toHaveLength(2);
   for (const r of rotulos) {
-    expect(r.nk, `${donde}: apodo y país en la esquina ${r.esquina} del móvil`).toBe("none");
-    expect(r.alto - r.pad - r.nota, `${donde}: el rótulo ${r.esquina} ocupa más de una línea`).toBeLessThan(
-      r.linea * 1.6,
+    expect(r.nk, `${donde}: el apodo en la esquina ${r.esquina} del móvil`).toBe("none");
+    if (r.pais !== null) expect(r.pais, `${donde}: sin bandera y país en la esquina ${r.esquina}`).toBe(true);
+    expect(r.dentro, `${donde}: el país se sale del rótulo ${r.esquina}`).toBe(true);
+    // the country's line(s) and the record's: never more
+    expect(r.alto - r.pad - r.nota, `${donde}: el rótulo ${r.esquina} ocupa demasiadas líneas`).toBeLessThan(
+      r.linea * (1.6 + Math.max(1, r.paisLineas)),
     );
   }
-  if (rotulos[0].nota === rotulos[1].nota) {
+  // banderas review (6-dic): /fights/19574 at 390 had «México 24-10-2» in one line and
+  // «Estados Unidos» / «20-9-0» in two (26 and 41 px). The country has its own line and the
+  // record its own, in both corners: same height unless a country itself wraps.
+  if (rotulos[0].nota === rotulos[1].nota && rotulos[0].paisLineas === rotulos[1].paisLineas) {
     expect(Math.abs(rotulos[0].alto - rotulos[1].alto), `${donde}: rótulos de distinta altura`).toBeLessThanOrEqual(1);
   }
 }
@@ -786,6 +814,12 @@ for (const motor of ["chromium", "webkit"] as const) {
           titulo: "apodos desiguales",
           red: { nombre: "Israel Adesanya", apodo: "The Last Stylebender" },
           blue: { nombre: "Shara Magomedov", apodo: "Bullet" },
+        },
+        {
+          // banderas review: a short country and a long one (UFC 335, Moreno contra Johnson)
+          titulo: "países desiguales",
+          red: { nombre: "Brandon Moreno", pais: "México" },
+          blue: { nombre: "Kyoji Horiguchi", pais: "Estados Unidos" },
         },
       ].flatMap((e) => [e, cambiarEsquinas(e)])) {
         await escribirEscenario(pagina, escenario);

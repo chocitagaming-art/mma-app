@@ -5,7 +5,7 @@ import { Star } from "lucide-react";
 import { useFavorites } from "./use-favorites";
 
 type FavoriteToggleProps = {
-  fighter: { id: number; name: string; headshotUrl: string | null };
+  fighter: { id: number; name: string; headshotUrl: string | null; nationality?: string | null };
 };
 
 // Estrella de la ficha: guarda/quita al luchador de los favoritos del navegador.

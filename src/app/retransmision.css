@@ -177,6 +177,20 @@
 .plate--line{background:none;color:var(--ink-2);clip-path:none;box-shadow:inset 0 0 0 1px var(--rule);padding:.38em .7em .34em}
 .plate .ico{width:1.1em;height:1.1em}
 
+/* PAÍS (banderas, 6-dic, option 1 of docs/experiments/2026-12-06-fallos-1105/banderas.html): the flag
+   and the country in Spanish, the same piece on every fighter (<Pais>, country-flag.tsx). 20×14, 16×11
+   inside a plate («s»). Radius 0. A long country («Emiratos Árabes Unidos») drops to a second line in a
+   narrow box instead of being cut; the flag stays by its first line. */
+.pais{display:inline-flex;align-items:flex-start;gap:.42em;max-width:100%;min-width:0;vertical-align:-2px;text-align:start}
+.pais__b{display:block;flex:none;width:20px;height:14px;max-width:none;margin-top:calc((1lh - 14px) / 2);object-fit:cover;
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 22%,transparent)}
+.pais--s .pais__b{width:16px;height:11px;margin-top:calc((1lh - 11px) / 2)}
+.pais__n{min-width:0}
+/* the small line of a card row with a country (card-row.tsx): flag + country, then rank + record,
+   wrapping as whole pieces; the blue corner's to its right edge */
+.fr__n small:has(> .pais){display:flex;flex-wrap:wrap;align-items:center;gap:3px .45em}
+.fr__f--b .fr__n small:has(> .pais){justify-content:flex-end}
+
 /* result marks: shape + letter, never colour alone. V = filled, D = hollow */
 .res{display:inline-grid;place-items:center;width:1.9em;height:1.9em;font:800 .82rem/1 var(--f-display);font-stretch:110%;flex:none}
 .res--v{background:var(--ink);color:var(--bg)}
@@ -1272,6 +1286,18 @@ textarea.inp{min-height:216px;resize:vertical}
      «The Last Stylebender» · Nigeria took 2-3 lines in one corner and «Bullet»
      · Rusia one in the other. One line each, same height, in every FaceOff. */
   .cara__c .l3__nk{display:none}
+  /* banderas (the owner, 6-dic, lifts r-6 for the country): flag + country before the record, out of
+     .l3__nk; no «·» here. The country has its OWN line and the record its own, in both corners: with
+     the record beside the country when it fitted, «México 24-10-2» took one line and «Estados Unidos»
+     / «20-9-0» two (26 and 41 px, banderas review). Now both corners are the same two lines; only a
+     country that wraps by itself («Emiratos Árabes Unidos») makes its corner taller. */
+  .cara__c .l3__sub{display:flex;flex-wrap:wrap;align-items:center;gap:2px .45em}
+  .cara__c--b .l3__sub{justify-content:flex-end}
+  .cara__c .l3__dot{display:none}
+  .cara__c .l3__pais{display:contents}
+  .cara__c .l3__sub .pais{flex-basis:100%}
+  .cara__c--b .l3__sub .pais{justify-content:flex-end;text-align:end}
+  .cara__c .l3__sub small{flex-basis:100%}
   .cara__grid--io .cara__mid{order:3;grid-column:1/-1;padding:var(--s5) 0 0}
   .cara__acts div{width:100%}.cara__acts .btn{flex:1 1 240px}
 }
@@ -1549,7 +1575,6 @@ textarea.inp{min-height:216px;resize:vertical}
 .hres .fr__f{position:relative}
 .hres .fr__n{display:block}
 .hres .fr__n small i{font-style:normal}
-.hres .fr__n .fr__flag{margin-inline-end:6px;vertical-align:-2px}
 @media (hover:hover){.hres .board .fr:hover .fr__f.win .fr__nm{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.14em}}
 .hres .fr__av{position:relative;flex:none;width:56px;height:56px;overflow:hidden;background:var(--plate-2);box-shadow:inset 0 0 0 1px var(--rule)}
 .hres .fr__av>div{width:100%;height:100%;border:0;border-radius:0;background:transparent}

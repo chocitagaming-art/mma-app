@@ -1,9 +1,11 @@
 import type { CSSProperties, ReactNode } from "react";
 
 import { SplitBar } from "@/components/broadcast/split-bar";
+import { Pais } from "@/components/country-flag";
 import { FighterFullBody } from "@/components/fighter/fighter-full-body";
 import { VsGlove } from "@/components/vs-glove";
 import { displayLastName } from "@/lib/fight-headline";
+import { countryNameEs } from "@/lib/flags";
 import { formatMethod, formatRecord, isDecisionMethod } from "@/lib/format";
 import type { LivePageState, LiveRow } from "@/lib/live-view-types";
 import { marketFavorite } from "@/lib/odds";
@@ -24,7 +26,8 @@ import type { EventBoutFighter } from "@/lib/types";
 //   does not move when the phase changes.
 // - «Sellando» has NO role=status: the page's p.sr is its only notice
 //   (amendment 10: two live regions on the page, neither of them here).
-// - r-6 (DESIGN §19): on the phone the corners carry only the record; every
+// - banderas (the owner, 6-dic, lifts r-6): every corner carries the flag and
+//   the country in Spanish before the record, at every width; every other
 //   extra goes in .fx__x, which the CSS hides at ≤ 900 px.
 // - Every text comes from the data: method, round and time, the favourite.
 
@@ -159,6 +162,8 @@ function Photo({
   );
 }
 
+const countryOf = (fighter: EventBoutFighter) => countryNameEs(fighter.nationality);
+
 function FighterCorner({
   corner,
   row,
@@ -197,6 +202,9 @@ function FighterCorner({
         </p>
       </div>
       <p className="fx__sub">
+        {/* banderas: flag, country and record (banderas.html §3.1). No «·»: the corner's
+            column is 160-176 px, so the record goes under the country most of the time */}
+        {countryOf(fighter) ? <Pais nationality={fighter.nationality} /> : null}
         <b>{formatRecord(fighter.wins, fighter.losses, fighter.draws)}</b>
         {extra ? <span className="fx__x">{` · ${extra}`}</span> : null}
       </p>

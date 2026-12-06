@@ -269,6 +269,18 @@ async function medir(page: Page, zona: "cartelera" | "canceladas"): Promise<Medi
             const pieza = nodo.textContent?.trim() ?? "";
             const rects = fragmentos(nodo);
             if (!pieza || rects.length === 0) continue;
+            // banderas (6-dic, a propósito): el país es una pieza con bandera y nombre,
+            // centrados entre sí (tops distintos en una sola línea). En la columna de
+            // 79 px de una cancelada a 390, «Estados Unidos» parte ENTRE palabras: vale,
+            // mientras ninguna palabra se corte ni el país se salga de su esquina.
+            if (nodo instanceof HTMLElement && nodo.classList.contains("pais")) {
+              const nombre = nodo.querySelector<HTMLElement>(".pais__n");
+              if (nombre && nombre.scrollWidth - nombre.clientWidth > 0.5) {
+                fallos.push(`${donde}: el país «${pieza}» no cabe (palabra cortada)`);
+              }
+              if (rects.some((r) => !dentro(r, rTexto))) fallos.push(`${donde}: el país «${pieza}» se sale de su esquina`);
+              continue;
+            }
             if (new Set(rects.map((r) => Math.round(r.top))).size > 1) {
               fallos.push(`${donde}: «${pieza}» partido en dos líneas`);
             }
@@ -455,16 +467,27 @@ test(`${EVENTO_FIJO} (UFC 333, con resultados): la cara de cada luchador, el per
   // La 1093 tiene bout_order: el estelar se sabe, y con él el titular y la foto del ganador.
   await expect(page.locator(".rh .ev-titular")).toHaveCount(1);
   await expect(page.locator(".rh__win")).toHaveCount(1);
-  // 5.11: la bandera de cada esquina (desde 640: en el móvil se oculta, F4 del dueño).
-  await asentar(page, 1280);
-  const banderas = await page.locator('[data-testid="card-row"] .fr__f').evaluateAll((esquinas) =>
-    esquinas.map((e) => {
-      const img = e.querySelector<HTMLImageElement>(".fr__n img.fr__flag");
-      return { nombre: e.querySelector(".fr__nm")?.textContent ?? "", ok: !!img && img.checkVisibility() };
-    }),
-  );
-  expect(banderas.length, "sin esquinas que medir").toBeGreaterThan(10);
-  expect(banderas.filter((b) => !b.ok).map((b) => b.nombre), "esquinas sin bandera a 1280").toEqual([]);
+  // 5.11: la bandera de cada esquina. banderas (el dueño, 6-dic, levanta F4): bandera Y país en
+  // español en cada esquina, también en el móvil (antes, solo la bandera y desde 640).
+  for (const ancho of [1280, 390]) {
+    await asentar(page, ancho);
+    const banderas = await page.locator('[data-testid="card-row"] .fr__f').evaluateAll((esquinas) =>
+      esquinas.map((e) => {
+        const img = e.querySelector<HTMLImageElement>(".fr__n .pais img.pais__b");
+        const pais = e.querySelector<HTMLElement>(".fr__n .pais .pais__n");
+        const fila = e.getBoundingClientRect();
+        const caja = pais?.getBoundingClientRect();
+        return {
+          nombre: e.querySelector(".fr__nm")?.textContent ?? "",
+          ok: !!img && img.checkVisibility() && !!pais && pais.checkVisibility() && (pais.textContent ?? "").length > 1,
+          dentro: !caja || (caja.left >= fila.left - 1 && caja.right <= fila.right + 1),
+        };
+      }),
+    );
+    expect(banderas.length, "sin esquinas que medir").toBeGreaterThan(10);
+    expect(banderas.filter((b) => !b.ok).map((b) => b.nombre), `esquinas sin bandera y país a ${ancho}`).toEqual([]);
+    expect(banderas.filter((b) => !b.dentro).map((b) => b.nombre), `el país se sale de su esquina a ${ancho}`).toEqual([]);
+  }
   for (const width of ANCHOS_TARJETA) {
     await asentar(page, width);
     const m = await medirTarjeta(page);

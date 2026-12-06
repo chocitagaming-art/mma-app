@@ -1,11 +1,10 @@
 import Link from "next/link";
 
-import { CountryFlag } from "@/components/country-flag";
+import { Pais } from "@/components/country-flag";
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { RankingBodyPhoto } from "@/components/ranking-body-photo";
 import { RankingListToggle } from "@/components/ranking-list-toggle";
 import { inferFighterGender } from "@/lib/fighter-silhouette";
-import { countryNameEs } from "@/lib/flags";
 import { NEW_ENTRY, recordOf } from "@/lib/ranking-headlines";
 import { divisionJump } from "@/lib/ranking-jumps";
 import { cn } from "@/lib/utils";
@@ -146,7 +145,8 @@ function ChampionBlock({ champion, division }: { champion: RankingEntry; divisio
         {champion.nickname ? <span className="ch__nick">«{champion.nickname}»</span> : null}
         {championRecord || champion.nationality ? (
           <span className="ch__rec">
-            <CountryFlag nationality={champion.nationality} className="flag" />
+            {/* banderas (6-dic): the flag and the country in Spanish */}
+            <Pais nationality={champion.nationality} />
             {championRecord ? <span className="num num-m">{championRecord}</span> : null}
           </span>
         ) : null}
@@ -201,7 +201,6 @@ export function RankingDivisionCard({
           const entryRecord = recordOf(entry);
           const belt = entry.fighterId != null ? champions?.get(entry.fighterId) : undefined;
           const home = !belt && entry.fighterId != null ? rankedDivisions?.get(entry.fighterId) : undefined;
-          const country = countryNameEs(entry.nationality);
           return (
             <li
               key={`${index}-${entry.fighterId ?? entry.fighterName}`}
@@ -252,7 +251,8 @@ export function RankingDivisionCard({
                 <FighterName entry={entry} className="rk__name" />
                 {p4p && entry.nickname ? <span className="rk__nick">«{entry.nickname}»</span> : null}
                 <span className="rk__sub">
-                  {p4p ? null : <CountryFlag nationality={entry.nationality} className="flag" />}
+                  {/* banderas (6-dic): flag + country on screen in the divisions too */}
+                  {p4p ? null : <Pais nationality={entry.nationality} size="s" className="rk__pais" />}
                   {belt ? (
                     <span className="plate plate--gold">
                       <BeltIcon />
@@ -264,15 +264,9 @@ export function RankingDivisionCard({
                   ) : null}
                   {p4p ? (
                     // The flag and the country, beside the plate too (mockup).
-                    <span className="rk__pais">
-                      <CountryFlag nationality={entry.nationality} className="flag" />
-                      {country}
-                    </span>
+                    <Pais nationality={entry.nationality} className="rk__pais" />
                   ) : belt ? null : (
-                    <>
-                      {entryRecord ? <span className="rk__r">{entryRecord}</span> : null}
-                      {country ? <span className="sr">. {country}</span> : null}
-                    </>
+                    entryRecord ? <span className="rk__r">{entryRecord}</span> : null
                   )}
                 </span>
               </span>

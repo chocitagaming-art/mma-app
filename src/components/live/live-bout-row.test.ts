@@ -328,6 +328,21 @@ describe("LiveBoutRow: faces, the link and the hook for the e2e", () => {
     expect(corner(m, "b")).toContain('<span class="fr__n">Santiago Luna<small>10-2-0</small></span>');
   });
 
+  // banderas (the owner, 6-dic, option 1 of banderas.html §3.2): flag · country · record in each
+  // corner of Resultados, at every width; without a country, only the record (above).
+  it("banderas: flag, country in Spanish and record in each corner", () => {
+    const b = bout({
+      red: fighter(1, "Israel Adesanya", { nationality: "Nigeria" }),
+      blue: fighter(2, "Luke Riley", { nationality: "England" }),
+    });
+    const m = html(row(b, { state: "pending" }));
+    expect(corner(m, "r")).toMatch(
+      /<small><span class="pais"><img class="pais__b" src="https:\/\/flagcdn\.com\/ng\.svg"[^>]*\/><span class="pais__n">Nigeria<\/span><\/span><span class="fr__dot" aria-hidden="true">·<\/span><span>10-2-0<\/span><\/small>/,
+    );
+    expect(corner(m, "b")).toContain("flagcdn.com/gb-eng.svg");
+    expect(corner(m, "b")).toContain(">Inglaterra<");
+  });
+
   it("LIVE_ROW_LAYOUT names the boxes the row draws (the skeleton copies them)", () => {
     const m = html(row(decided, { state: "finished" }));
     expect(LIVE_ROW_LAYOUT.board).toBe("board board--dir");

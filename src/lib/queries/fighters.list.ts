@@ -2,6 +2,7 @@ import { unstable_cache } from "next/cache";
 
 import { sql } from "@/lib/db";
 import { resueltoSqlPredicate } from "@/lib/fight-result";
+import { sameCountryValues } from "@/lib/flags";
 import type { P4PSource } from "@/lib/p4p-description";
 import { containsPattern, startsWithPattern } from "@/lib/sql-like";
 import type {
@@ -197,8 +198,11 @@ export async function getFighters(
   }
 
   if (filters.nationality) {
-    values.push(filters.nationality);
-    conditions.push(`f.nationality = $${values.length}`);
+    // banderas: one country whatever its spelling in the base («USA» and «United
+    // States»): the filter offers one value per country (countryOptions).
+    const { nationalities } = await getFighterFilterOptions();
+    values.push(sameCountryValues(filters.nationality, nationalities));
+    conditions.push(`f.nationality = any($${values.length}::text[])`);
   }
 
   if (filters.weightClass) {

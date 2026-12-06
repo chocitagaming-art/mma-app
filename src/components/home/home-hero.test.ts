@@ -109,11 +109,12 @@ describe("HomeHero", () => {
     expect(html).not.toContain("PRÓXIMO EVENTO");
   });
 
-  // h-12 (owner's review, 2-dic-2026): the card rows draw the flag before the
-  // country and the home's face-off did not (an oversight). Two per corner: one
-  // before the country (desktop) and one before the record (under 901 px,
-  // where the country hides); none for a country we cannot resolve.
-  it("h-12: la bandera va delante del país en cada esquina, y delante del récord en el móvil", () => {
+  // h-12 (owner's review, 2-dic-2026): the home's face-off drew no flag. Then
+  // two per corner: one before the country (desktop) and one before the record
+  // (under 901 px, where the country hid). banderas (the owner, 6-dic, lifts
+  // r-6): ONE piece per corner, flag + country in Spanish, out of .l3__nk, at
+  // every width and in every FaceOff; none for a fighter without a country.
+  it("banderas: one flag + country per corner, before the record, at every width", () => {
     const html = render({
       event: event(),
       fight: fight({
@@ -122,11 +123,13 @@ describe("HomeHero", () => {
       }),
       coMain: null,
     });
-    expect(count(html, /src="https:\/\/flagcdn\.com\/ng\.svg"/g)).toBe(2);
-    expect(count(html, /src="https:\/\/flagcdn\.com\/ru\.svg"/g)).toBe(2);
-    expect(count(html, /class="[^"]*cara__flag--m[^"]*min-\[901px\]:hidden/g)).toBe(2);
-    // the flag comes BEFORE the country's name, inside the nickname/country span
-    expect(html).toMatch(/flagcdn\.com\/ng\.svg"[^>]*>Nigeria · /);
+    expect(count(html, /src="https:\/\/flagcdn\.com\/ng\.svg"/g)).toBe(1);
+    expect(count(html, /src="https:\/\/flagcdn\.com\/ru\.svg"/g)).toBe(1);
+    expect(html).not.toContain("cara__flag--m");
+    // the piece sits after the nickname's span (.l3__nk), and before the record
+    expect(html).toMatch(
+      /<\/span><span class="l3__pais"><span class="pais"><img class="pais__b" src="https:\/\/flagcdn\.com\/ng\.svg"[^>]*\/><span class="pais__n">Nigeria<\/span><\/span><span class="l3__dot" aria-hidden="true"> · <\/span><\/span><b>/,
+    );
 
     const unknown = render({ event: event(), fight: fight(), coMain: null });
     expect(unknown).not.toContain("flagcdn.com");
@@ -235,8 +238,9 @@ describe("HomeHero", () => {
     expect(html).toMatch(/href="\/fighters\/1"[^>]*>Israel Adesanya</);
     expect(html).toMatch(/data-testid="face-off-name">Por confirmar</);
     expect(html).not.toContain(">TBD<");
-    // the known corner keeps its line; the empty one says no country, and no market against «TBD»
-    expect(count(html, /País desconocido/g)).toBe(1);
+    // no country on either side (banderas: a fighter without one shows only his record), and no market against «TBD»
+    expect(html).not.toContain("País desconocido");
+    expect(html).not.toContain('class="pais"');
     expect(html).not.toContain("Favorito de las casas");
     expect(html).not.toContain("ctape");
     expect(html).toContain("Predecir una pelea");

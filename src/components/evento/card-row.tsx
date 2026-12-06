@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { ResultMark, type FightResult } from "@/components/broadcast/result-mark";
 import { MirrorTable } from "@/components/broadcast/mirror-table";
-import { CountryFlag } from "@/components/country-flag";
+import { Pais } from "@/components/country-flag";
 import { CardRowShell } from "@/components/evento/card-row-shell";
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import {
@@ -119,11 +119,16 @@ function Corner({
       <span className="fr__n">
         <span className="fr__nm">{fighter.name}</span>
         <small>
-          {/* 5.11: the flag of each corner, as EventBoutRow drew it (hidden
-              on a phone, the owner's F4: the name needs the width). */}
-          <CountryFlag nationality={fighter.nationality} className="fr__flag hidden sm:inline-block" />
-          {rank ? <i>{rank} · </i> : null}
-          <span className="whitespace-nowrap">{formatRecord(fighter.wins, fighter.losses, fighter.draws)}</span>
+          {/* banderas (the owner, 6-dic, lifts F4): the flag and the country in
+              Spanish in each corner, also on the phone, in the small line under
+              the name (it does not take the name's width). The line wraps (flex,
+              retransmision.css), so no «·» after the country: a line would start
+              with it. The rank stays glued to the record. */}
+          <Pais nationality={fighter.nationality} />
+          <span className="whitespace-nowrap">
+            {rank ? <i>{rank} · </i> : null}
+            {formatRecord(fighter.wins, fighter.losses, fighter.draws)}
+          </span>
           {american ? <i className="whitespace-nowrap"> · {american.replace("-", "−")}</i> : null}
         </small>
         {fighter.isPotn ? (

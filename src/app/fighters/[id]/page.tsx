@@ -12,7 +12,7 @@ import { ResultsTicker } from "@/components/broadcast/results-ticker";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { TickerShorts } from "@/components/broadcast/ticker-shorts";
 import { Fig } from "@/components/broadcast/titular";
-import { CountryFlag } from "@/components/country-flag";
+import { Pais } from "@/components/country-flag";
 import { FavoriteToggle } from "@/components/favorites/favorite-toggle";
 import { FighterFullBody } from "@/components/fighter/fighter-full-body";
 import { FighterSocialLinks } from "@/components/fighter/fighter-social-links";
@@ -25,6 +25,7 @@ import { FighterHeadshot } from "@/components/fighter-headshot";
 import { computeDivisionHistory, formatDivisionStint } from "@/lib/division-history";
 import { fighterExternalLinks } from "@/lib/external-links";
 import { birthPlaceEs, countryNameEs } from "@/lib/flags";
+import { LONG_WORD, longestWordLength } from "@/lib/long-name";
 import { mergeFightHistories } from "@/lib/fight-history";
 import {
   buildRacha,
@@ -44,7 +45,6 @@ import {
   resolveUfcDebut,
 } from "@/lib/fighter-highlights";
 import {
-  cleanNationality,
   formatControlTime,
   formatDate,
   formatDivision,
@@ -265,6 +265,8 @@ export default async function FighterDetailPage({
   const division = detail.latestWeightClass ? formatWeightClass(detail.latestWeightClass) : null;
   // u-i6e: «· Peso Medio» after the name in the h1, only for a real homonym.
   const homonymLabel = homonymSuffix(detail.homonymWeightClass);
+  // apellidos largos: counted on the name, not on the h1 (a homonym's carries «· Peso Medio»)
+  const nameLetters = longestWordLength(fighter.name);
   // «Campeona» / «la campeona» on a woman's page (owner, 30-oct-2026).
   const isFemale = inferFighterGender(fighter.name, detail.latestWeightClass) === "female";
 
@@ -362,9 +364,11 @@ export default async function FighterDetailPage({
       name: fighter.name,
       nickname: fighter.nickname,
       headshotUrl: fighter.headshotUrl,
-      nationality: cleanNationality(fighter.nationality),
+      // banderas: what Google reads says the country in Spanish too
+      nationality: countryNameEs(fighter.nationality),
       birthDate: fighter.birthDate,
-      birthPlace: fighter.birthPlace,
+      // the same «Atlanaul, Dagestan (Rusia)» the page shows (banderas review, 6-dic)
+      birthPlace: birthPlaceEs(fighter.birthPlace),
       heightCm: fighter.heightCm,
       trainsAt: fighter.trainsAt,
       instagramUrl: detail.socialProfiles.instagramUrl,
@@ -405,6 +409,8 @@ export default async function FighterDetailPage({
             ) : (
               (fight.opponentName ?? "Oponente desconocido")
             )}
+            {/* banderas: the rival's flag and country */}
+            <Pais nationality={fight.opponentNationality} size="s" className="hr__pais" />
             {fight.isTitleFight ? (
               <span className="plate plate--gold" aria-label="Pelea por el título">
                 Título
@@ -503,17 +509,25 @@ export default async function FighterDetailPage({
               ) : null}
               <span className="plate plate--dim">{division ?? "Categoría no disponible"}</span>
               <span className="plate plate--dim">
-                <CountryFlag nationality={fighter.nationality} className="h-3 w-4" />
-                {countryNameEs(fighter.nationality) ?? "Nacionalidad no disponible"}
+                <Pais nationality={fighter.nationality} size="s" fallback="Nacionalidad no disponible" />
               </span>
               <span className="plate plate--dim">
                 {fighter.stance && /[a-z]/i.test(fighter.stance) ? `Guardia ${formatStance(fighter.stance).toLowerCase()}` : "Guardia desconocida"}
               </span>
             </div>
-            <h1 className="fh__name" id="h1">
-              {fighter.name}
-              {homonymLabel ? <span className="fh__homonym">{`${HOMONYM_SEPARATOR}${homonymLabel}`}</span> : null}
-            </h1>
+            {/* apellidos largos (banderas.html §4, option 3): from 11 letters in one word the
+                letters narrow (ficha.css [data-long]); the box is the container --n is measured on */}
+            <div className="fh__nmbox">
+              <h1
+                className="fh__name"
+                id="h1"
+                data-long={nameLetters >= LONG_WORD ? "" : undefined}
+                style={{ "--n": nameLetters } as CSSProperties}
+              >
+                {fighter.name}
+                {homonymLabel ? <span className="fh__homonym">{`${HOMONYM_SEPARATOR}${homonymLabel}`}</span> : null}
+              </h1>
+            </div>
             {fighter.nickname ? <p className="fh__nick">«{fighter.nickname}»</p> : null}
           </div>
 
@@ -539,7 +553,12 @@ export default async function FighterDetailPage({
                 Comparar luchador
               </BroadcastLink>
               <FavoriteToggle
-                fighter={{ id: fighter.id, name: fighter.name, headshotUrl: fighter.headshotUrl ?? null }}
+                fighter={{
+                  id: fighter.id,
+                  name: fighter.name,
+                  headshotUrl: fighter.headshotUrl ?? null,
+                  nationality: fighter.nationality ?? null,
+                }}
               />
             </div>
             <div>
@@ -623,9 +642,17 @@ export default async function FighterDetailPage({
                       )}
                     </b>
                     <span>
-                      {resultWord(lastFight.result)} · {formatMethod(lastFight.method)}
-                      {lastFight.endRound != null ? ` · R${lastFight.endRound}` : ""}
-                      {lastFight.endTime ? ` ${lastFight.endTime}` : ""}
+                      {/* banderas (banderas.html §3.4): the rival's flag and country first */}
+                      {/* The «·» between them is .lastf__res::before: clipped when the result
+                          starts its own line (ficha.css), never left hanging after the country. */}
+                      {countryNameEs(lastFight.opponentNationality) ? (
+                        <Pais nationality={lastFight.opponentNationality} size="s" />
+                      ) : null}
+                      <span className="lastf__res">
+                        {resultWord(lastFight.result)} · {formatMethod(lastFight.method)}
+                        {lastFight.endRound != null ? ` · R${lastFight.endRound}` : ""}
+                        {lastFight.endTime ? ` ${lastFight.endTime}` : ""}
+                      </span>
                     </span>
                   </div>
                 </div>

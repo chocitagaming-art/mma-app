@@ -6,6 +6,9 @@ export type FavoriteFighter = {
   id: number;
   name: string;
   headshotUrl: string | null;
+  // banderas (6-dic): para la bandera y el país de «Tus favoritos». Los
+  // guardados antes no la tienen (salen sin bandera hasta guardarlos otra vez).
+  nationality?: string;
   // epoch ms de cuándo se marcó: orden de inserción estable para la franja.
   addedAt: number;
 };
@@ -69,6 +72,7 @@ export function parseFavorites(raw: string | null): FavoriteFighter[] {
           id: entry.id,
           name: entry.name,
           headshotUrl: entry.headshotUrl,
+          ...validNationality(entry.nationality),
           addedAt: entry.addedAt,
         });
       }
@@ -79,6 +83,11 @@ export function parseFavorites(raw: string | null): FavoriteFighter[] {
   }
 }
 
+// Texto corto o nada: localStorage lo puede escribir cualquiera.
+function validNationality(value: unknown): { nationality?: string } {
+  return typeof value === "string" && value.length > 0 && value.length <= 80 ? { nationality: value } : {};
+}
+
 export function isFavorite(list: FavoriteFighter[], id: number): boolean {
   return list.some((entry) => entry.id === id);
 }
@@ -87,7 +96,7 @@ export function isFavorite(list: FavoriteFighter[], id: number): boolean {
 // favorito más antiguo (mejor que ignorar el clic en silencio).
 export function toggleFavorite(
   list: FavoriteFighter[],
-  fighter: { id: number; name: string; headshotUrl: string | null },
+  fighter: { id: number; name: string; headshotUrl: string | null; nationality?: string | null },
   now: number = Date.now(),
 ): FavoriteFighter[] {
   if (isFavorite(list, fighter.id)) {
@@ -100,6 +109,7 @@ export function toggleFavorite(
       id: fighter.id,
       name: fighter.name,
       headshotUrl: fighter.headshotUrl,
+      ...validNationality(fighter.nationality),
       addedAt: now,
     },
   ];
