@@ -1,6 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { cache } from "react";
 
+import { cinturonUfcSql } from "@/lib/cinturon-ufc";
 import { sql } from "@/lib/db";
 import {
   fightResultCaseSql,
@@ -140,7 +141,9 @@ async function getFighterDetailUncached(
         fi.end_time,
         fi.weight_class,
         fi.video_url,
-        fi.is_title_fight,
+        -- [d-titulo] Solo el cinturón UFC, no las finales del TUF ni del
+        -- Road to UFC (cinturon-ufc.ts).
+        ${cinturonUfcSql("fi", "e")} as is_title_fight,
         -- «Debut en UFC» (resolveUfcDebut): a Road to UFC bout or a cancelled
         -- one is not the UFC debut. Two columns of rows already loaded here
         -- instead of a query of its own.

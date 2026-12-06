@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 
+import { cinturonUfcSql } from "@/lib/cinturon-ufc";
 import { sql } from "@/lib/db";
 import { groupBoutsBySegment } from "@/lib/event-sections";
 import {
@@ -430,7 +431,9 @@ async function fetchEventBouts(
     `WITH latest_ranking AS (SELECT MAX(snapshot_date) AS d FROM rankings)
      SELECT fi.id AS fight_id, fi.weight_class, fi.method, fi.end_round, fi.end_time,
             fi.scheduled_rounds, fi.winner_id, fi.bout_order, fi.card_segment,
-            fi.status, fi.is_title_fight,
+            -- [d-titulo] Solo el cinturón UFC: fuera las finales del TUF y
+            -- del Road to UFC que ufcstats marca igual (cinturon-ufc.ts).
+            fi.status, ${cinturonUfcSql("fi", "ev")} AS is_title_fight,
             fi.odds_red, fi.odds_blue,
             fi.fighter_red_name AS red_fighter_name,
             fi.fighter_blue_name AS blue_fighter_name,
@@ -467,6 +470,8 @@ async function fetchEventBouts(
        ORDER BY r.rank_position ASC
        LIMIT 1
      ) blue_rank ON true
+     -- [d-titulo] La fecha del evento, para la regla del cinturón.
+     LEFT JOIN events ev ON ev.id = fi.event_id
      WHERE fi.event_id = $1${cancelledFilter}
      ORDER BY fi.bout_order ASC NULLS LAST, fi.id ASC`,
     [eventId],

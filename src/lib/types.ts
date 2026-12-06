@@ -460,7 +460,8 @@ export type EventBout = {
   // cancelada). Las queries excluyen canceladas por defecto; solo
   // getEventDetail las trae aparte (EventDetail.cancelledBouts).
   status: string | null;
-  // BE9b: pelea por el título (fights.is_title_fight).
+  // BE9b + [d-titulo]: pelea por el cinturón UFC (cinturon-ufc.ts), no las
+  // finales del TUF ni del Road to UFC que ufcstats marca igual.
   isTitleFight: boolean;
   // BE3: bono "Pelea de la Noche" (FOTN). Opcional: solo getEventDetail.
   isFotn?: boolean;
