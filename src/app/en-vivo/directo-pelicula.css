@@ -26,8 +26,11 @@
   .dir .film__sd .num{font:800 2rem/.9 var(--f-display);font-stretch:118%;letter-spacing:0;color:var(--ink);font-variant-numeric:tabular-nums;min-width:2ch}
   .dir .film__sd--b .num{text-align:right}
   .dir .film__nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .dir .film__clk{display:flex;flex-direction:column;align-items:center;gap:3px;margin:0;font:700 .72rem/1 var(--f-display);font-stretch:114%;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+  .dir .film__clk{display:flex;flex-direction:column;align-items:center;gap:3px;margin:0;font:700 .75rem/1 var(--f-display);font-stretch:114%;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
   .dir .film__clk b{font:800 1.05rem/1 var(--f-display);font-stretch:112%;letter-spacing:.02em;color:var(--ink);font-variant-numeric:tabular-nums}
+  /* [reloj] 6-dic (directo-3-reloj.html option 1): the word under the clock, «quedan» while the fight is on
+     (the time left, as the scoreboard and the TV), «final» once it is over (the time played) */
+  .dir .film__clk small{display:block;font:600 .75rem/1 var(--f-display);font-stretch:112%;letter-spacing:.05em;text-transform:none;color:var(--ink-3)}
 
   /* corner marks: ● red, ◆ blue (shape, not only colour) */
   .dir .film .mk{display:inline-block;width:.62em;height:.62em;flex:none;background:currentColor}
@@ -67,12 +70,31 @@
   .dir .film .fm__halo-fill{fill:var(--bg)}
   .dir .film__svg .fm__n{font:800 10px var(--f-display);font-stretch:112%;letter-spacing:0;fill:currentColor;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
 
+  /* [pelicula] 6-dic (directo-2-pelicula.html option 2, .rb*, without its faint line): the bars per round
+     under the chart (film-rounds.tsx). One column per round started, one row per corner (red on top):
+     the full bar is the significant strikes, the light one behind it the totals, then «14/24». The
+     tracks share one scale (width set inline by the server); colour by currentColor, tokens only. */
+  .dir .film__rb{margin:6px 0 0;padding-top:8px;border-top:1px solid var(--rule)}
+  .dir .film__rbh{margin:0 0 6px;font:600 .75rem/1.2 var(--f-display);font-stretch:118%;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2)}
+  .dir .film__rbg{display:grid;grid-template-columns:repeat(auto-fit,minmax(6rem,1fr));gap:10px 12px;margin:0;padding:0;list-style:none}
+  .dir .film__rbc{display:flex;flex-direction:column;gap:5px;min-width:0;padding-left:8px;box-shadow:inset 1px 0 0 var(--rule)}
+  .dir .film__rbn{font:600 .75rem/1.2 var(--f-display);font-stretch:118%;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3)}
+  .dir .film__rbr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:2px;font:700 .8rem/1 var(--f-display);font-stretch:112%;color:var(--ink);font-variant-numeric:tabular-nums}
+  .dir .film__rbr small{font:600 .75rem/1 var(--f-display);font-stretch:112%;color:var(--ink-3)}
+  .dir .film__rbw{display:block;min-width:0;margin-right:4px}
+  .dir .film__rbt{position:relative;display:block;height:12px}
+  .dir .film__rbt::before{content:"";position:absolute;inset:0;background:currentColor;opacity:.3}
+  .dir .film__rbt i{position:absolute;inset:0 auto 0 0;background:currentColor}
+  .dir .film__rbt--r{color:var(--acc)}
+  .dir .film__rbt--b{color:var(--blue)}
+
   /* legend and note */
   .dir .film__leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 0;padding:0;list-style:none;font-size:.84rem;color:var(--ink-2)}
   .dir .film__leg li{display:inline-flex;align-items:center;gap:.45em}
   .dir .film__leg .film__who{font-weight:600;color:var(--ink)}
   .dir .film__leg svg{width:14px;height:14px;flex:none;overflow:visible}
   .dir .film__leg .film__ln{width:22px;height:6px}
+  .dir .film__leg .film__rbk{width:26px;height:8px}
   .dir .film__ln--r line{stroke:var(--acc)}
   .dir .film__ln--b line{stroke:var(--blue)}
   .dir .film__sw{display:inline-flex;gap:2px}
@@ -91,7 +113,8 @@
   @media (max-width:600px){
     .dir .fstrip{display:block;grid-area:film;min-width:0}
     .dir .datos__b .film:not(.film--strip) > .film__now,
-    .dir .datos__b .film:not(.film--strip) > .film__svg{display:none}
+    .dir .datos__b .film:not(.film--strip) > .film__svg,
+    .dir .datos__b .film:not(.film--strip) > .film__rb{display:none}
     .dir .datos__b .film:not(.film--strip) > .film__leg{margin-top:0}
     /* «La película» once (reviewer, 3-dic): the strip above already says it. Only when the film
        follows (no samples → no strip, and the heading stays). Without :has() (Safari < 15.4) it
@@ -122,6 +145,11 @@
     .dir .film__sd > .film__nm{grid-area:nm;overflow:visible;white-space:normal;text-overflow:clip;overflow-wrap:anywhere;line-height:1.1}
     .dir .film__sd--b > .film__nm{justify-self:end;text-align:right}
     .dir .film__clk{grid-row:1;grid-column:1 / -1;justify-self:center;align-self:end}
+    /* [reloj] 6-dic: with its word the clock would be three lines and reach the surnames' row at 320
+       (directo-pelicula-movil.spec «el reloj no pisa»): «R2 1:59» on one line, «quedan» / «final» under
+       it, the two lines it had before. «R2» is a bare text node: an anonymous cell of this grid. */
+    .dir .film__clk{display:grid;grid-template-columns:auto auto;column-gap:.35em;row-gap:3px;align-items:baseline;justify-items:center}
+    .dir .film__clk small{grid-column:1 / -1}
   }
   /* the narrowest phones: a little less width per letter, so 13-15 letter surnames
      («Magomedsharipov») still fit on one line at 320 without going under 12 px */

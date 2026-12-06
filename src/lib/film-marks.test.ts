@@ -5,10 +5,13 @@ import {
   mapFightTimelineSample,
   type FightTimelineSample,
 } from "@/lib/fight-timeline";
+import { ANDRUSCA, FILM_21254, OSMANLI } from "@/lib/__fixtures__/film-21254";
 import {
   filmAxisMax,
   filmClock,
+  filmClockLeft,
   filmMarks,
+  filmRoundStrikes,
   filmTotals,
 } from "@/lib/film-marks";
 
@@ -19,7 +22,7 @@ import {
 const RED = 201;
 const BLUE = 202;
 
-type Side = { ssl?: number; kd?: number; tdl?: number; sub?: number; ctrl?: number };
+type Side = { ssl?: number; tsl?: number; kd?: number; tdl?: number; sub?: number; ctrl?: number };
 
 function sample(
   period: number,
@@ -178,5 +181,125 @@ describe("filmTotals", () => {
       red: { ssl: 18, td: 3, sub: 2, kd: 0, ctrl: 95 },
       blue: { ssl: 16, td: 1, sub: 0, kd: 1, ctrl: 0 },
     });
+  });
+});
+
+// [pelicula] [reloj] 6-dic-2026 · the owner's picks of directo-2-pelicula.html
+// (option 2 without the faint line: the bars per round) and directo-3-reloj.html
+// (option 1: the film says what the scoreboard says, the time LEFT, «quedan»).
+describe("filmClockLeft: lo que queda del asalto, como la tele y ESPN", () => {
+  it("16:03:12Z de la 1105 (period 3 · display_clock 1:48 = 3:12 jugados) → R3 1:48", () => {
+    expect(filmClockLeft(600 + 192)).toEqual({ round: 3, clock: "1:48", label: "R3, quedan 1:48" });
+  });
+  it("el principio y el corte: 0 s → R1 5:00; 300 s → R1 0:00 (el corte es del asalto que acaba)", () => {
+    expect(filmClockLeft(0)).toMatchObject({ round: 1, clock: "5:00" });
+    expect(filmClockLeft(23)).toMatchObject({ round: 1, clock: "4:37" });
+    expect(filmClockLeft(300)).toMatchObject({ round: 1, clock: "0:00" });
+    expect(filmClockLeft(301)).toMatchObject({ round: 2, clock: "4:59" });
+  });
+  it("con la serie real: el reloj de la película = el display_clock de la última muestra", () => {
+    for (const end of [3, 13, 20, 35, 39]) {
+      const samples = FILM_21254.slice(0, end);
+      const t = buildFightTimeline(samples, ANDRUSCA, OSMANLI);
+      const last = samples[samples.length - 1];
+      expect(filmClockLeft(t!.totalSeconds), `muestra ${end - 1}`).toMatchObject({
+        round: last.period,
+        clock: last.displayClock,
+      });
+    }
+  });
+});
+
+describe("filmRoundStrikes: las barritas por asalto (sig. y totales de cada esquina)", () => {
+  const night = FILM_21254.slice(0, 42);
+
+  it("la 1105 como la maqueta: R1 14/24 · 17/72, R2 17/26 · 11/51, R3 6/16 · 14/39", () => {
+    expect(filmRoundStrikes(night, ANDRUSCA, OSMANLI)).toEqual([
+      { round: 1, red: { ssl: 14, tsl: 24 }, blue: { ssl: 17, tsl: 72 } },
+      { round: 2, red: { ssl: 17, tsl: 26 }, blue: { ssl: 11, tsl: 51 } },
+      { round: 3, red: { ssl: 6, tsl: 16 }, blue: { ssl: 14, tsl: 39 } },
+    ]);
+  });
+
+  it("suman lo mismo que la cifra grande de la película (37 | 42)", () => {
+    const rounds = filmRoundStrikes(night, ANDRUSCA, OSMANLI);
+    const t = buildFightTimeline(night, ANDRUSCA, OSMANLI)!;
+    expect(rounds.reduce((s, r) => s + r.red.ssl, 0)).toBe(t.red.final);
+    expect(rounds.reduce((s, r) => s + r.blue.ssl, 0)).toBe(t.blue.final);
+  });
+
+  it("en directo solo salen los asaltos empezados: en el descanso del R1, una fila; a 1:48 del R3, tres", () => {
+    expect(filmRoundStrikes(FILM_21254.slice(0, 12), ANDRUSCA, OSMANLI)).toEqual([
+      { round: 1, red: { ssl: 14, tsl: 24 }, blue: { ssl: 17, tsl: 72 } },
+    ]);
+    const at = filmRoundStrikes(FILM_21254.slice(0, 35), ANDRUSCA, OSMANLI);
+    expect(at.map((r) => r.round)).toEqual([1, 2, 3]);
+    expect(at[2]).toEqual({ round: 3, red: { ssl: 4, tsl: 7 }, blue: { ssl: 11, tsl: 25 } });
+  });
+
+  // [pelicula] fix 6-dic (revisión): the bars stop at ESPN's FIRST 'post' sample. A later
+  // re-count (21254: 18:18Z, two hours after, 37|42 → 34|41) is not news of any round, and
+  // dumped on the last one it gave R3 3/10 · 13/37 (and 18724, R3 «0/17» for Luna, who
+  // landed 60 live). The mock-up and directo.md leave it out: «llegó dos horas después y no se usa».
+  it("la corrección de ESPN horas después NO entra: se corta en la primera muestra 'post' (como la maqueta)", () => {
+    expect(filmRoundStrikes(FILM_21254, ANDRUSCA, OSMANLI)).toEqual(filmRoundStrikes(night, ANDRUSCA, OSMANLI));
+    expect(filmRoundStrikes(FILM_21254, ANDRUSCA, OSMANLI)[2]).toEqual({
+      round: 3,
+      red: { ssl: 6, tsl: 16 },
+      blue: { ssl: 14, tsl: 39 },
+    });
+    // the first 'post' counts (it may bring the last burst of the round); what follows does not
+    const tail = [
+      sample(1, "1:00", { ssl: 10 }, { ssl: 4 }),
+      sample(1, "5:00", { ssl: 12 }, { ssl: 5 }, "post"),
+      sample(1, "5:00", { ssl: 3 }, { ssl: 1 }, "post"),
+    ];
+    expect(filmRoundStrikes(tail, RED, BLUE)).toEqual([{ round: 1, red: { ssl: 12, tsl: null }, blue: { ssl: 5, tsl: null } }]);
+  });
+
+  it("una corrección a la baja dentro del combate nunca da negativo", () => {
+    // a correction that goes below the previous round's cut: 0, not −n
+    const down = [
+      sample(1, "4:00", { ssl: 10 }, { ssl: 2 }),
+      sample(1, "-", { ssl: 12 }, { ssl: 3 }),
+      sample(2, "4:00", { ssl: 11 }, { ssl: 4 }),
+    ];
+    expect(filmRoundStrikes(down, RED, BLUE)[1].red.ssl).toBe(0);
+  });
+
+  it("sin golpes totales de ESPN: tsl null (la barra es solo la de significativos)", () => {
+    const rounds = filmRoundStrikes(
+      [sample(1, "4:00", { ssl: 2 }, { ssl: 1 }), sample(1, "3:00", { ssl: 5 }, { ssl: 3 })],
+      RED,
+      BLUE,
+    );
+    expect(rounds).toEqual([{ round: 1, red: { ssl: 5, tsl: null }, blue: { ssl: 3, tsl: null } }]);
+  });
+
+  // [pelicula] fix 6-dic (revisión): ESPN sometimes sends totals equal to the significant ones
+  // (18724 of the 1100: 22/22, 74/74…). That is no total count: the bars would say «22/22» and
+  // the legend a light bar that never shows. Equal in every round of both corners → no totals.
+  it("totales iguales a los significativos en todo el combate: se tratan como «sin totales» (tsl null)", () => {
+    const same = [
+      sample(1, "4:00", { ssl: 2, tsl: 2 }, { ssl: 1, tsl: 1 }),
+      sample(1, "-", { ssl: 22, tsl: 22 }, { ssl: 13, tsl: 13 }),
+      sample(2, "3:00", { ssl: 30, tsl: 30 }, { ssl: 20, tsl: 20 }),
+    ];
+    expect(filmRoundStrikes(same, RED, BLUE)).toEqual([
+      { round: 1, red: { ssl: 22, tsl: null }, blue: { ssl: 13, tsl: null } },
+      { round: 2, red: { ssl: 8, tsl: null }, blue: { ssl: 7, tsl: null } },
+    ]);
+    // one real total anywhere keeps them all
+    const one = [...same.slice(0, 2), sample(2, "3:00", { ssl: 30, tsl: 31 }, { ssl: 20, tsl: 20 })];
+    expect(filmRoundStrikes(one, RED, BLUE)[1]).toEqual({ round: 2, red: { ssl: 8, tsl: 9 }, blue: { ssl: 7, tsl: 7 } });
+  });
+
+  it("una esquina sin id: ceros y sin totales, la otra entera", () => {
+    const rounds = filmRoundStrikes(night, null, OSMANLI);
+    expect(rounds[0]).toEqual({ round: 1, red: { ssl: 0, tsl: null }, blue: { ssl: 17, tsl: 72 } });
+  });
+
+  it("sin muestras: ninguna fila", () => {
+    expect(filmRoundStrikes([], RED, BLUE)).toEqual([]);
   });
 });

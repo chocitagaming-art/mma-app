@@ -1901,6 +1901,10 @@ textarea.inp{min-height:216px;resize:vertical}
   .pfilm__nm{grid-area:nm;max-width:100%;overflow:visible;white-space:normal;text-overflow:clip;overflow-wrap:anywhere;line-height:1.1}
   .pfilm__sd--b .pfilm__nm{justify-self:end;text-align:right}
   .pfilm__clk{grid-row:1;grid-column:1 / -1;justify-self:center;align-self:end}
+  /* [reloj] 6-dic: «quedan» (a fight still on, no record) under «R2 1:59», not a third line that reaches the
+     surnames. The sr-only lead is absolutely positioned: no cell; «R2» is an anonymous one. */
+  .pfilm__clk:has(small){display:grid;grid-template-columns:auto auto;column-gap:.35em;row-gap:3px;align-items:baseline;justify-items:center}
+  .pfilm__clk small{grid-column:1 / -1}
 }
 /* the narrowest phones: a little less width per letter, so 13-15 letter surnames still fit on one line at 320 */
 @media (width < 360px){
@@ -1956,6 +1960,25 @@ textarea.inp{min-height:216px;resize:vertical}
 .pfilm__sw--r{fill:var(--acc)}
 .pfilm__sw--b{fill:var(--blue)}
 .pfilm__nota{margin:6px 0 0;max-width:62ch;font-size:.8rem;line-height:1.45;color:var(--ink-3)}
+/* [reloj] 6-dic (directo-3-reloj.html option 1): «quedan» under the clock while the fight is on, no record yet */
+.pfilm__clk small{display:block;font:600 .75rem/1 var(--f-display);font-stretch:112%;letter-spacing:.05em;text-transform:none;color:var(--ink-3)}
+/* [pelicula] 6-dic (directo-2-pelicula.html option 2, without its faint line): the bars per round under the
+   chart (components/live/film-rounds.tsx, the same markup as /en-vivo's .film__rb*). Full bar = significant
+   strikes, light one = totals; one scale per fight, width set inline by the server. */
+.pfilm__rb{margin:6px 0 0;padding-top:8px;border-top:1px solid var(--rule)}
+.pfilm__rbh{margin:0 0 6px;font:600 .75rem/1.2 var(--f-display);font-stretch:118%;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2)}
+.pfilm__rbg{display:grid;grid-template-columns:repeat(auto-fit,minmax(6rem,1fr));gap:10px 12px;margin:0;padding:0;list-style:none}
+.pfilm__rbc{display:flex;flex-direction:column;gap:5px;min-width:0;padding-left:8px;box-shadow:inset 1px 0 0 var(--rule)}
+.pfilm__rbn{font:600 .75rem/1.2 var(--f-display);font-stretch:118%;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3)}
+.pfilm__rbr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:2px;font:700 .8rem/1 var(--f-display);font-stretch:112%;color:var(--ink);font-variant-numeric:tabular-nums}
+.pfilm__rbr small{font:600 .75rem/1 var(--f-display);font-stretch:112%;color:var(--ink-3)}
+.pfilm__rbw{display:block;min-width:0;margin-right:4px}
+.pfilm__rbt{position:relative;display:block;height:12px}
+.pfilm__rbt::before{content:"";position:absolute;inset:0;background:currentColor;opacity:.3}
+.pfilm__rbt i{position:absolute;inset:0 auto 0 0;background:currentColor}
+.pfilm__rbt--r{color:var(--acc)}
+.pfilm__rbt--b{color:var(--blue)}
+.pfilm__leg .pfilm__rbk{width:26px;height:8px}
 /* the d-5 label's third line on the fight page: the marks of that sample («Derribo de Sousa»). The label is
    white-space:nowrap; this line wraps within 16em so a long pair never makes it wider than a 288 px column */
 .pfilm__ev{display:block;max-width:16em;margin-top:2px;white-space:normal;font-size:.78rem;color:var(--ink-2)}

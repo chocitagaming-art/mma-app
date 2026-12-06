@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { LiveFilm } from "@/components/live/live-film";
+import { ANDRUSCA, FILM_21254, OSMANLI } from "@/lib/__fixtures__/film-21254";
 import { mapFightTimelineSample, type FightTimelineSample } from "@/lib/fight-timeline";
 import type { EventBoutFighter } from "@/lib/types";
 
@@ -266,7 +267,8 @@ describe("LiveFilm · la tira del móvil (opción D)", () => {
     const html = strip({ live: true });
     const label = (h: string) => /<svg[^>]*role="img"[^>]*aria-label="([^"]*)"/.exec(h)?.[1];
     expect(label(html)).toBe(label(full));
-    expect(text(/class="film__now">([\s\S]*?)<svg/.exec(html)?.[1] ?? "")).toMatch(/Makhachev 18 .*R2 1:20.* Ejemplar 16/);
+    // [reloj] 6-dic: live, the clock says the time LEFT (3:40 of R2), as the scoreboard; it was «R2 1:20» (played)
+    expect(text(/class="film__now">([\s\S]*?)<svg/.exec(html)?.[1] ?? "")).toMatch(/Makhachev 18 .*R2 3:40 quedan.* Ejemplar 16/);
     expect(html.match(/class="fm fm--/g)).toHaveLength(4);
     expect(html).toContain('class="film__nowline ease"');
   });
@@ -339,5 +341,133 @@ describe("LiveFilm · la tira del móvil (opción D)", () => {
     // one set of props for both: the strip can never show another fight or another clock
     expect(src).toContain("const film = filmProps ? <LiveFilm {...filmProps} /> : null;");
     expect(src.match(/<LiveFilm\b/g)).toHaveLength(2);
+  });
+});
+
+// [pelicula] [reloj] 6-dic-2026 · the owner's picks for the film (mock-ups
+// docs/experiments/2026-12-06-fallos-1105/directo-2-pelicula.html option 2
+// without the faint line, directo-3-reloj.html option 1). Real data: fight
+// 21254 of the 1105 (src/lib/__fixtures__/film-21254.ts).
+describe("LiveFilm · barritas por asalto y reloj «quedan» (1105, 21254)", () => {
+  const A = fighter(ANDRUSCA, "Pavel Andrusca");
+  const O = fighter(OSMANLI, "Mahammadali Osmanli");
+  const film = (n: number, props: Partial<Parameters<typeof LiveFilm>[0]> = {}) =>
+    renderToStaticMarkup(createElement(LiveFilm, { samples: FILM_21254.slice(0, n), red: A, blue: O, ...props }));
+  const clk = (html: string) => text(/<p class="film__clk"[^>]*>([\s\S]*?)<\/p>/.exec(html)?.[1] ?? "").trim();
+
+  it("en directo, el reloj de la película dice lo que QUEDA, como el marcador: 16:03:12Z → «R3 1:48 quedan»", () => {
+    const html = film(35, { live: true });
+    expect(clk(html)).toBe("R3 1:48 quedan");
+    expect(/<svg[^>]*role="img"[^>]*aria-label="([^"]*)"/.exec(html)?.[1]).toMatch(
+      /^Muestras reales de ESPN hasta el asalto 3, quedan 1:48\. /,
+    );
+  });
+
+  it("en directo, las marcas también dicen lo que queda; terminado, el tiempo jugado (formato oficial)", () => {
+    const live = renderToStaticMarkup(createElement(LiveFilm, { samples: SAMPLES, red: RED, blue: BLUE, live: true }));
+    const titles = [...live.matchAll(/<title>([^<]*)<\/title>/g)].map((m) => m[1]);
+    // takedown at 3:50 of R1: 3:50 left (1:10 played)
+    expect(titles).toContain("Derribo de Makhachev · R1, quedan 3:50");
+    expect(titles).not.toContain("Derribo de Makhachev · R1 1:10");
+  });
+
+  // [reloj] fix 6-dic (revisión): in the break ESPN's clock is «-» and the scoreboard says
+  // «Asalto 1» and «—»; the film said «R1 0:00 quedan» (240 of 1957 passes of 6 nights disagreed).
+  it("en directo, en el descanso (ESPN «-»): «R1 —» sin «quedan», como el marcador", () => {
+    const html = film(12, { live: true }); // row 11: STATUS_END_OF_ROUND, period 1, «-»
+    expect(clk(html)).toBe("R1 —");
+    const aria = /<svg[^>]*role="img"[^>]*aria-label="([^"]*)"/.exec(html)?.[1] ?? "";
+    expect(aria).toMatch(/^Muestras reales de ESPN hasta el asalto 1\. /);
+    expect(aria).not.toContain("quedan");
+    // and back on: R2 4:59 quedan
+    expect(clk(film(13, { live: true }))).toBe("R2 4:59 quedan");
+  });
+
+  // [reloj] fix 6-dic (revisión): once over, the film's clock is the OFFICIAL one when there is a
+  // record (the scoreboard's «R2 · 4:03»), never ESPN's last sample (21252 of the 1105: KO at
+  // R2 4:03, last sample 3:46), and «final» only next to that official time.
+  it("combate terminado con acta (resultado): el tiempo oficial con «final», como el «R3 · 5:00» del marcador", () => {
+    expect(clk(film(42, { live: false, endRound: 3, endTime: "5:00" }))).toBe("R3 5:00 final");
+    // a KO between two samples: the record, not the last sample (row 34 is R3 with 3:12 played)
+    expect(clk(film(35, { live: false, endRound: 3, endTime: "3:30" }))).toBe("R3 3:30 final");
+  });
+
+  it("combate terminado SIN acta (sellando): el tiempo de la última muestra, sin una palabra que afirme «final»", () => {
+    expect(clk(film(42, { live: false }))).toBe("R3 5:00");
+    expect(clk(film(35, { live: false, endRound: 3, endTime: null }))).toBe("R3 3:12");
+  });
+
+  it("debajo de la gráfica, una fila por asalto con sus dos barras (llena = sig., clara = totales) y «14/24»", () => {
+    const html = film(42);
+    const rb = /<div class="film__rb">([\s\S]*?)<\/ol><\/div>/.exec(html)?.[0] ?? "";
+    expect(rb).not.toBe("");
+    // after the chart, before the legend
+    expect(html.indexOf('class="film__rb"')).toBeGreaterThan(html.indexOf("</svg>", html.indexOf('class="film__svg"')));
+    expect(html.indexOf('class="film__rb"')).toBeLessThan(html.indexOf('class="film__leg"'));
+    expect(text(rb)).toContain("Golpes por asalto · sig. / totales");
+    expect(rb.match(/class="film__rbc"/g)).toHaveLength(3);
+    expect(rb.match(/class="film__rbt film__rbt--r"/g)).toHaveLength(3);
+    expect(rb.match(/class="film__rbt film__rbt--b"/g)).toHaveLength(3);
+    const figures = [...rb.matchAll(/<b>(\d+)<\/b><small>\/(\d+)<\/small>/g)].map((m) => `${m[1]}/${m[2]}`);
+    expect(figures).toEqual(["14/24", "17/72", "17/26", "11/51", "6/16", "14/39"]);
+    // one scale: Osmanli's 72 of R1 is the full cell; Andrusca's R1 track 24/72, filled 14/24
+    expect(rb).toContain('style="width:100%"><i style="width:23.6%"');
+    expect(rb).toContain('style="width:33.3%"><i style="width:58.3%"');
+    // a screen reader hears a sentence per round, not loose figures
+    expect(text(rb)).toContain("Asalto 1: Andrusca 14 golpes significativos de 24; Osmanli 17 de 72.");
+  });
+
+  it("SIN la línea tenue de los totales: la gráfica sigue con dos líneas y su eje de significativos", () => {
+    const html = film(42);
+    expect(html.match(/<polyline /g)).toHaveLength(2);
+    expect(html).not.toMatch(/tot\.|no sig\./);
+    // the Y axis tops at 60 (sig. 42), not at 180 (totals 162)
+    expect(html).toMatch(/<text[^>]*>60<\/text>/);
+    expect(html).not.toMatch(/<text[^>]*>180<\/text>/);
+    // the score line keeps its two figures, no «de N totales» (only the bars were added)
+    expect(text(/class="film__now">([\s\S]*?)<svg/.exec(html)?.[1] ?? "")).not.toMatch(/totales/);
+  });
+
+  it("en directo, solo los asaltos empezados; la leyenda explica la barra", () => {
+    expect(film(12, { live: true }).match(/class="film__rbc"/g)).toHaveLength(1);
+    expect(text(film(42))).toContain("barra llena = sig. · clara = totales");
+  });
+
+  it("sin golpes totales de ESPN: barra solo de significativos, sin «/n» ni la clave de la clara", () => {
+    const html = render();
+    expect(text(html)).toContain("Golpes significativos por asalto");
+    expect(html).not.toMatch(/<small>\/\d+<\/small>/);
+    expect(text(html)).not.toContain("clara = totales");
+  });
+
+  it("la tira del móvil lleva las barritas bajo su gráfica (la película de abajo las oculta a ≤ 600 px)", () => {
+    const strip = film(42, { part: "strip" });
+    expect(strip).toContain('class="film__rb"');
+    expect(strip.indexOf('class="film__rb"')).toBeLessThan(strip.indexOf("fstrip__more"));
+    const css = readFileSync(join(process.cwd(), "src/app/en-vivo/directo-pelicula.css"), "utf8");
+    for (const w of [600, 390, 320]) {
+      expect(cssDecl(css, ".dir .datos__b .film:not(.film--strip) > .film__rb", "display", w), `a ${w}`).toBe("none");
+    }
+    expect(cssDecl(css, ".dir .datos__b .film:not(.film--strip) > .film__rb", "display", 1440)).toBeNull();
+  });
+
+  it("CSS: a ≤ 600 px el reloj sigue en dos líneas («R2 1:59» y debajo «quedan»): no llega a los apellidos", () => {
+    const css = readFileSync(join(process.cwd(), "src/app/en-vivo/directo-pelicula.css"), "utf8");
+    for (const w of [600, 390, 320]) {
+      expect(cssDecl(css, ".dir .film__clk", "display", w), `a ${w}`).toBe("grid");
+      expect(cssDecl(css, ".dir .film__clk", "grid-template-columns", w)).toBe("auto auto");
+      expect(cssDecl(css, ".dir .film__clk small", "grid-column", w)).toBe("1 / -1");
+    }
+    // wider, the column of the mock-up: R2 / 1:59 / quedan
+    expect(cssDecl(css, ".dir .film__clk", "display", 1440)).toBe("flex");
+  });
+
+  it("CSS: el texto nuevo (reloj «quedan», barritas) no baja de 12 px", () => {
+    const css = readFileSync(join(process.cwd(), "src/app/en-vivo/directo-pelicula.css"), "utf8");
+    for (const sel of [".dir .film__clk", ".dir .film__clk small", ".dir .film__rbh", ".dir .film__rbn", ".dir .film__rbr", ".dir .film__rbr small"]) {
+      for (const w of [1440, 390, 320]) {
+        expect(cssFontSizePx(css, sel, w), `${sel} a ${w}`).toBeGreaterThanOrEqual(12);
+      }
+    }
   });
 });

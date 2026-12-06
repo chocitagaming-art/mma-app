@@ -312,6 +312,9 @@ export default async function LivePage() {
           scheduledRounds: focus.bout.scheduledRounds,
           live: view.state === "combate",
           weightClass: focus.bout.weightClass,
+          // [reloj] once over, the film's clock is the record's, as the scoreboard
+          endRound: focus.bout.endRound,
+          endTime: focus.bout.endTime,
         }
       : null;
   const film = filmProps ? <LiveFilm {...filmProps} /> : null;

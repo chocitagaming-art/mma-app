@@ -15,7 +15,9 @@
 
 import {
   ROUND_SECONDS,
+  isRunningClock,
   periodForSeconds,
+  timelineElapsed,
   type FightTimeline,
   type FightTimelineSample,
   type TimelinePoint,
@@ -63,6 +65,38 @@ export function filmClock(seconds: number): { round: number; clock: string; labe
   const round = periodForSeconds(seconds);
   const clock = filmMmss(Math.max(0, seconds - (round - 1) * ROUND_SECONDS));
   return { round, clock, label: `R${round} ${clock}` };
+}
+
+/**
+ * [reloj] The clock as the TV and ESPN say it: the round and the time LEFT in
+ * it (the owner's pick, directo-3-reloj.html option 1, 6-dic-2026). The
+ * scoreboard of /en-vivo copies ESPN's display_clock, which counts down; the
+ * film said the time played, so at 16:03:12Z of the 1105 one said 1:48 and the
+ * other 3:12. Same cut as filmClock: 300 s is «R1 0:00», never «R2 5:00».
+ * `label` is for words (marks, aria): «R3, quedan 1:48».
+ */
+export function filmClockLeft(seconds: number): { round: number; clock: string; label: string } {
+  const round = periodForSeconds(seconds);
+  const clock = filmMmss(Math.max(0, round * ROUND_SECONDS - seconds));
+  return { round, clock, label: `R${round}, quedan ${clock}` };
+}
+
+/** What the film's clock shows when there is no running clock to show. */
+export const FILM_NO_CLOCK = "—";
+
+/**
+ * [reloj] The film's clock while the fight is ON, from ESPN's last sample:
+ * with a running clock, the time left (filmClockLeft, `left: true`, «quedan»);
+ * in the break, ESPN's clock is the text «-», and the scoreboard says «Asalto N»
+ * and «—»: so does the film, «R{period} —», `left: false`, never «0:00 quedan»
+ * (fix 6-dic: 240 of 1957 live passes of six nights had the two clocks apart).
+ */
+export function filmClockOn(
+  seconds: number,
+  last: { period: number; displayClock: string | null },
+): { round: number; clock: string; label: string; left: boolean } {
+  if (isRunningClock(last.displayClock)) return { ...filmClockLeft(seconds), left: true };
+  return { round: last.period, clock: FILM_NO_CLOCK, label: `R${last.period}`, left: false };
 }
 
 /** The top of the Y axis: the next multiple of 20 (the mock-up's 0 · half · max), at least 20. */
@@ -149,4 +183,81 @@ export function filmTotals(
     };
   };
   return { red: corner("red", redId), blue: corner("blue", blueId) };
+}
+
+export type FilmRoundCorner = {
+  /** Significant strikes landed in the round. */
+  ssl: number;
+  /** All strikes landed in the round; null when ESPN never sent them for this corner. */
+  tsl: number | null;
+};
+export type FilmRound = { round: number; red: FilmRoundCorner; blue: FilmRoundCorner };
+
+/**
+ * [pelicula] The bars per round under the chart (directo-2-pelicula.html,
+ * option 2 WITHOUT the faint line of total strikes: the owner, 6-dic-2026,
+ * «son demasiadas líneas y puede confundir»). Per round and corner, what ESPN's
+ * cumulative count grew in it: the count at the LAST sample of the round minus
+ * the one at the last sample of the round before. Rounds are cut on the film's
+ * own X axis (timelineElapsed), so the break sample (clock «-», on period·300)
+ * closes its round: ESPN drops a round's strikes in a burst when it ends (1105,
+ * end of R1: Osmanli 1 → 17) and they belong to that round.
+ *
+ * Only the rounds already started (live, the row of the round on grows). A
+ * correction that lowers the count gives 0 in that round, never a negative bar.
+ *
+ * Fix 6-dic (review): the series stops at ESPN's FIRST 'post' sample (kept: it
+ * may bring the round's last burst). ESPN re-counts hours later (21254: 18:18Z,
+ * 37|42 → 34|41; 18724: 202 → 142 sig.), and dumped on the last round that gave
+ * R3 3/10 · 13/37, or «0» for a fighter who landed 60 live. The mock-up and
+ * directo.md leave the re-count out. 🪤 So on /fights the bars may add up to
+ * the live count, not to the big figure (which keeps ESPN's last word).
+ *
+ * Totals equal to the significant ones in every round of both corners are no
+ * totals (ESPN sometimes sends tsl = ssl live: 18724, 22/22): tsl null, so the
+ * bars and the legend do not promise a light bar that never shows.
+ */
+export function filmRoundStrikes(
+  samples: readonly FightTimelineSample[],
+  redId: number | null,
+  blueId: number | null,
+): FilmRound[] {
+  const firstPost = samples.findIndex((s) => s.state === "post");
+  const night = firstPost < 0 ? samples : samples.slice(0, firstPost + 1);
+  if (night.length === 0) return [];
+  const elapsed = timelineElapsed(night);
+  const rounds = Math.max(...elapsed.map((s) => periodForSeconds(s)));
+  const corner = (id: number | null): FilmRoundCorner[] => {
+    const key = id == null ? null : String(id);
+    const ssl: (number | null)[] = Array(rounds + 1).fill(null);
+    const tsl: (number | null)[] = Array(rounds + 1).fill(null);
+    let anyTsl = false;
+    night.forEach((sample, i) => {
+      const side = key == null ? undefined : sample.byFighter[key];
+      if (!side) return;
+      const p = periodForSeconds(elapsed[i]);
+      if (side.ssl != null) ssl[p] = side.ssl;
+      if (side.tsl != null) {
+        tsl[p] = side.tsl;
+        anyTsl = true;
+      }
+    });
+    const out: FilmRoundCorner[] = [];
+    let prevSsl = 0;
+    let prevTsl = 0;
+    for (let p = 1; p <= rounds; p++) {
+      // a round with no sample of its own carries the count of the one before
+      const curSsl = ssl[p] ?? prevSsl;
+      const curTsl = tsl[p] ?? prevTsl;
+      out.push({ ssl: Math.max(0, curSsl - prevSsl), tsl: anyTsl ? Math.max(0, curTsl - prevTsl) : null });
+      prevSsl = curSsl;
+      prevTsl = curTsl;
+    }
+    return out;
+  };
+  const red = corner(redId);
+  const blue = corner(blueId);
+  const fake = [...red, ...blue].every((c) => c.tsl == null || c.tsl === c.ssl);
+  const plain = (c: FilmRoundCorner): FilmRoundCorner => (fake ? { ssl: c.ssl, tsl: null } : c);
+  return red.map((r, i) => ({ round: i + 1, red: plain(r), blue: plain(blue[i]) }));
 }

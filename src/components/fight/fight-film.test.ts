@@ -159,6 +159,45 @@ describe("FightFilm · la película de la ficha", () => {
     expect(board).toMatch(/R3 5:00/);
   });
 
+  // [reloj] 6-dic (directo-3-reloj.html option 1): while it is on, the fight page says the time LEFT
+  // as /en-vivo, the TV and ESPN; with a record (or ESPN's closing 'post') it keeps the time played.
+  it("marcador sin acta y en curso (última muestra 'in'): lo que QUEDA, con «quedan», como /en-vivo", () => {
+    // sample 20 of 14232: R2, display_clock 1:02
+    const on = html({ samples: SAMPLES_14232.slice(0, 21), endRound: null, endTime: null });
+    expect(textOf(scoreboard(on))).toMatch(/R2 1:02 quedan/);
+    expect(on).toMatch(/aria-label="[^"]*en el asalto 2, quedan 1:02\./);
+    // and the marks: «Derribo de Sousa · R1, quedan …», never the time played while it is on
+    const titles = [...on.matchAll(/<title>([^<]*)<\/title>/g)].map((m) => m[1]).filter((t) => /^(Derribo|Intento|Caída)/.test(t));
+    expect(titles.length).toBeGreaterThan(0);
+    for (const t of titles) expect(t).toMatch(/· R\d, quedan \d:\d\d$/);
+    // the official record never says «quedan»
+    expect(textOf(scoreboard(html({ endRound: 3, endTime: "4:34" })))).not.toContain("quedan");
+    expect(textOf(scoreboard(html({ endRound: null, endTime: null })))).not.toContain("quedan");
+  });
+
+  // [reloj] fix 6-dic (revisión): in the break (ESPN «-») /en-vivo's scoreboard says «Asalto 2» and
+  // «—»; the fight page said «R2 0:00 quedan». Same rule as /en-vivo: no running clock, no «quedan».
+  it("marcador sin acta y en el descanso (ESPN «-»): «R2 —», sin «quedan»", () => {
+    const rest = html({ samples: SAMPLES_14232.slice(0, 26), endRound: null, endTime: null }); // 25: END_OF_ROUND 2, «-»
+    expect(textOf(scoreboard(rest))).toMatch(/R2 —/);
+    expect(textOf(scoreboard(rest))).not.toContain("quedan");
+    expect(rest).toMatch(/aria-label="[^"]*en el asalto 2\. /);
+    expect(rest).not.toMatch(/aria-label="[^"]*quedan/);
+  });
+
+  it("barritas por asalto bajo la gráfica (directo-2-pelicula.html opción 2, sin la línea tenue)", () => {
+    const out = html();
+    const at = out.indexOf('class="pfilm__rb"');
+    expect(at).toBeGreaterThan(out.indexOf('class="pfilm__chart"'));
+    expect(at).toBeLessThan(out.indexOf('class="pfilm__leg"'));
+    expect(out.match(/class="pfilm__rbc"/g)).toHaveLength(3);
+    expect(textOf(out.slice(at))).toContain("Golpes por asalto · sig. / totales");
+    expect(out).toMatch(/<b>\d+<\/b><small>\/\d+<\/small>/);
+    // never the faint line of totals: the chart draws two lines
+    expect(out).not.toMatch(/tot\.|no sig\./);
+    expect(textOf(legend(out))).toContain("barra llena = sig. · clara = totales");
+  });
+
   it("lector de pantalla: con acta «Final del combate:»; sin acta (en curso) «Última muestra:», nunca «final»", () => {
     expect(scoreboard(html({ endRound: 3, endTime: "4:34" }))).toContain('<span class="sr-only">Final del combate: </span>');
     const live = html({ endRound: null, endTime: null });
@@ -208,7 +247,8 @@ describe("FightFilm · la película de la ficha", () => {
     const out = html({ samples: plain, red: competitor(1, "A Uno", null), blue: competitor(2, "B Dos", null) });
     expect(out).not.toContain('data-mark="');
     const leg = legend(out);
-    expect([...leg.matchAll(/<li[ >]/g)]).toHaveLength(6);
+    // [pelicula] 6-dic: + the key of the bars per round (these samples carry ESPN's totals)
+    expect([...leg.matchAll(/<li[ >]/g)]).toHaveLength(7);
     const text = textOf(leg);
     const order = ["continua", "discontinua", "Derribo", "Intento de sumisión", "Caída (KD)", "Agarre, del color de quien sujeta"];
     const at = order.map((w) => text.indexOf(w));
@@ -216,7 +256,7 @@ describe("FightFilm · la película de la ficha", () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     // and with every kind of mark, still six (no duplicates)
     const all = html({ samples: ALL_KINDS, red: competitor(1, "Ana Roja", null), blue: competitor(2, "Bea Azul", null) });
-    expect([...legend(all).matchAll(/<li[ >]/g)]).toHaveLength(6);
+    expect([...legend(all).matchAll(/<li[ >]/g)]).toHaveLength(7);
   });
 
   it("vocabulario de la casa: nunca «control» visible ni en el aria de la ficha", () => {

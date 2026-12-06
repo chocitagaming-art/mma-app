@@ -2,7 +2,9 @@ import type { ReactNode } from "react";
 
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { CountUp } from "@/components/live/count-up";
+import { FilmRounds, FilmRoundsKey, filmRoundsHaveTotals } from "@/components/live/film-rounds";
 import { displayLastName } from "@/lib/fight-headline";
+import { fichaFilmClock } from "@/lib/film-ficha";
 import {
   ROUND_SECONDS,
   buildFightTimeline,
@@ -12,8 +14,11 @@ import {
 import {
   filmAxisMax,
   filmClock,
+  filmClockLeft,
+  filmClockOn,
   filmMarks,
   filmMmss,
+  filmRoundStrikes,
   filmTotals,
   type FilmCornerTotals,
   type FilmMark,
@@ -42,6 +47,17 @@ import type { EventBoutFighter } from "@/lib/types";
 // scales from its 440-unit viewBox to the column: on phones the text of the
 // chart grows in viewBox units (directo-pelicula.css, ≤ 600 / ≤ 383 px) so it
 // never shows under DESIGN's 12 px floor (guarded in live-film.test.ts).
+//
+// [pelicula] [reloj] 6-dic-2026, the owner's picks after the 1105
+// (docs/experiments/2026-12-06-fallos-1105/directo.md, themes 2 and 3):
+//   · under the chart, the bars per round (FilmRounds; option 2 of
+//     directo-2-pelicula.html WITHOUT its faint line of total strikes: the chart
+//     keeps its two lines and its axis of significant strikes);
+//   · one clock, not two (directo-3-reloj.html option 1): while the fight is on,
+//     the film says the time LEFT with «quedan», as the scoreboard (ESPN's
+//     display_clock), the TV and ESPN; the marks too. Once it is over (sealing,
+//     result) it says the time played with «final», the official format of the
+//     result («R2 · 0:44»).
 
 const W = 440;
 const H = 230;
@@ -82,6 +98,13 @@ export type LiveFilmProps = {
    * its own; its SVG ids carry a suffix so the two never collide.
    */
   part?: "full" | "strip";
+  /**
+   * [reloj] The record of the fight (bout.endRound / bout.endTime), when there is
+   * one: once over, the film's clock is the official end with «final», as the
+   * scoreboard's «R2 · 4:03». Ignored while it is on.
+   */
+  endRound?: number | null;
+  endTime?: string | null;
 };
 
 /** The anchor of the strip's «Leyenda y detalle, más abajo ↓»: the heading of the full film's block (live-stats-band.tsx). */
@@ -165,7 +188,17 @@ function LegendGlyph({ kind }: { kind: FilmMarkKind }) {
   );
 }
 
-export function LiveFilm({ samples, red, blue, scheduledRounds, live = false, weightClass, part = "full" }: LiveFilmProps) {
+export function LiveFilm({
+  samples,
+  red,
+  blue,
+  scheduledRounds,
+  live = false,
+  weightClass,
+  part = "full",
+  endRound,
+  endTime,
+}: LiveFilmProps) {
   const timeline = buildFightTimeline(samples, red.id, blue.id);
   if (!timeline) return null;
 
@@ -173,7 +206,16 @@ export function LiveFilm({ samples, red, blue, scheduledRounds, live = false, we
   const totals = filmTotals(samples, red.id, blue.id, timeline);
   const marks = filmMarks(timeline);
   const now = timeline.totalSeconds;
-  const clock = filmClock(now);
+  // One clock with the scoreboard. On: the time left, «quedan» (in the break, ESPN's «-»: «R1 —»,
+  // as the scoreboard's «Asalto 1 · —»). Over: with a record, the OFFICIAL end and «final», as the
+  // scoreboard's «R2 · 4:03» (fix 6-dic: ESPN's last sample of a KO is not the end: 21252, 3:46 vs
+  // 4:03); without one (sealing), the last sample's time played and no word that claims anything.
+  const played = filmClock(now);
+  const clock = live
+    ? { ...filmClockOn(now, samples[samples.length - 1]), official: false }
+    : fichaFilmClock(now, endRound ?? null, endTime ?? null);
+  const clockWord = live ? (clock.left ? "quedan" : null) : clock.official ? "final" : null;
+  const roundStrikes = filmRoundStrikes(samples, red.id, blue.id);
   const rounds = Math.max(scheduledRounds ?? 3, timeline.rounds, 1);
   const domain = Math.max(rounds * ROUND_SECONDS, now);
   const ymax = filmAxisMax(timeline.maxValue);
@@ -198,7 +240,9 @@ export function LiveFilm({ samples, red, blue, scheduledRounds, live = false, we
   const beat = samples.length;
 
   const label =
-    `Muestras reales de ESPN hasta el asalto ${clock.round}, ${clock.clock}. ` +
+    // what the samples reach: live, the scoreboard's clock (none in the break); over, their own time played
+    `Muestras reales de ESPN hasta el asalto ${live ? clock.round : played.round}` +
+    `${live ? (clock.left ? `, quedan ${clock.clock}` : "") : `, ${played.clock}`}. ` +
     `${cornerWords(names.red, totals.red)}; ${cornerWords(names.blue, totals.blue)}.`;
 
   const roundStarts = Array.from({ length: rounds }, (_, i) => i * ROUND_SECONDS).filter((s) => s <= now);
@@ -206,7 +250,8 @@ export function LiveFilm({ samples, red, blue, scheduledRounds, live = false, we
 
   const markNode = (m: FilmMark) => {
     const corner = m.corner === "red" ? "r" : "b";
-    const title = `${KIND_NAME[m.kind]}${m.count > 1 ? ` ×${m.count}` : ""} de ${names[m.corner]} · ${m.clock}`;
+    const when = live ? filmClockLeft(m.seconds).label : m.clock;
+    const title = `${KIND_NAME[m.kind]}${m.count > 1 ? ` ×${m.count}` : ""} de ${names[m.corner]} · ${when}`;
     const mx = x(m.seconds);
     const my = y(m.value);
     let gy = my;
@@ -238,6 +283,7 @@ export function LiveFilm({ samples, red, blue, scheduledRounds, live = false, we
       <p className="film__clk" aria-hidden="true">
         R{clock.round}
         <b>{clock.clock}</b>
+        {clockWord ? <small>{clockWord}</small> : null}
       </p>
       <div className="film__sd film__sd--b">
         <Face fighter={blue} corner="b" weightClass={weightClass} />
@@ -359,6 +405,8 @@ export function LiveFilm({ samples, red, blue, scheduledRounds, live = false, we
     </svg>
   );
 
+  const roundBars = <FilmRounds rounds={roundStrikes} names={names} prefix="film" />;
+
   if (part === "strip") {
     return (
       <div className="fstrip">
@@ -368,6 +416,7 @@ export function LiveFilm({ samples, red, blue, scheduledRounds, live = false, we
         <figure className="film film--strip">
           {scoreLine}
           {chart}
+          {roundBars}
         </figure>
         <a className="fstrip__more" href={`#${FILM_DETAIL_ID}`}>
           Leyenda y detalle, más abajo ↓
@@ -380,6 +429,7 @@ export function LiveFilm({ samples, red, blue, scheduledRounds, live = false, we
     <figure className="film">
       {scoreLine}
       {chart}
+      {roundBars}
       <ul className="film__leg">
         <li className="film__who">
           <Face fighter={red} corner="r" small weightClass={weightClass} />
@@ -422,6 +472,12 @@ export function LiveFilm({ samples, red, blue, scheduledRounds, live = false, we
           </span>
           Control, del color de quien controla
         </li>
+        {filmRoundsHaveTotals(roundStrikes) ? (
+          <li>
+            <FilmRoundsKey prefix="film" />
+            barra llena = sig. · clara = totales
+          </li>
+        ) : null}
       </ul>
       <p className="film__nota">
         Las líneas son golpes significativos. Cada marca cae en la muestra de ESPN en que llega (una cada
