@@ -7,9 +7,11 @@ import type { EventBout, EventBoutFighter, EventDetail } from "@/lib/types";
 // /eventos/[id] of a PAST event: the gap under «Kopylov gana a Adesanya a los
 // puntos» (t1/estelar-cifras, mock-up A of 6-dic-2026) holds «El estelar, en
 // cifras» and «La noche, en 4 cifras». Same harness as event-page.test.ts.
-// The DOM order is the phone's order (headline, winner's photo, the figures,
-// «Favorito de las casas»); on a desktop the grid puts the figures under the
-// headline, in the first column (e2e/evento-cifras.spec.ts measures it).
+// The DOM order is the phone's order (headline, winner's photo, the main event,
+// «Favorito de las casas» and the poster, the night last); on a desktop the
+// grid puts the main event under the headline, in the first column, and the
+// night in a row across the three (mock-up A3; e2e/evento-cifras.spec.ts
+// measures it).
 
 vi.mock("next/cache", () => ({
   unstable_cache: <T extends (...args: never[]) => unknown>(fn: T) => fn,
@@ -192,13 +194,21 @@ describe("/eventos/[id], past event: the figures under the headline", () => {
     // 25:00 + 5:44 + 3:24 + 15:00 = 49:08.
     expect(texto(ncf)).toContain("49 min");
 
-    // DOM order = the phone's order: headline, photo, figures, the bookmakers' box.
+    // DOM order = the phone's order (A3): headline, photo, the main event, the
+    // bookmakers' box and the poster, and the night LAST.
     const at = (needle: string) => html.indexOf(needle);
     expect(at('class="titular ev-titular"')).toBeGreaterThan(-1);
     expect(at('class="titular ev-titular"')).toBeLessThan(at('class="rh__win"'));
-    expect(at('class="rh__win"')).toBeLessThan(at('class="res-cifras"'));
-    expect(at('class="res-cifras"')).toBeLessThan(at('class="acierto"'));
-    expect(at('class="ecf"')).toBeLessThan(at('class="ncf"'));
+    expect(at('class="rh__win"')).toBeLessThan(at('class="ecf"'));
+    expect(at('class="ecf"')).toBeLessThan(at('class="acierto"'));
+    expect(at('class="acierto"')).toBeLessThan(at('class="ev-poster"'));
+    expect(at('class="ev-poster"')).toBeLessThan(at('class="ncf"'));
+    // Both are the grid's own children (its areas place them), no wrapper.
+    expect(html).not.toContain("res-cifras");
+    const top = html.slice(at('class="res-top'));
+    expect(top).toMatch(/<\/div><section class="ncf"/);
+    // As many columns as boxes when the night runs across the page.
+    expect(ncf).toMatch(/^class="ncf" aria-labelledby="ncf-t" data-noche-cifras="4" style="--ncf-n:4"/);
 
     expect(divInsideP(html)).toEqual([]);
   });

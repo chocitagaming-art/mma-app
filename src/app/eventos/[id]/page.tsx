@@ -260,13 +260,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
       ? buildMainFigures({ bout: mainBout, raw: mainRaw, eventDate: event.eventDate, now: new Date() })
       : null;
   const nightFigures = withFigures ? buildNightFigures(event.bouts) : null;
-  const figures =
-    mainFigures || nightFigures ? (
-      <div className="res-cifras">
-        {mainFigures ? <MainFightFiguresPanel figures={mainFigures} /> : null}
-        {nightFigures ? <NightFiguresPanel figures={nightFigures} /> : null}
-      </div>
-    ) : null;
+  const figures = mainFigures != null || nightFigures != null;
   const withFaceOff = faceOffBout != null && mainFight != null;
   const nextHeadline = withFaceOff ? upcomingMainHeadline(faceOffBout, form) : null;
   const cardTitular = isUpcoming && !liveCard ? cardHeadline(event.bouts) : null;
@@ -459,10 +453,11 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
                   </figcaption>
                 </figure>
               ) : null}
-              {/* Under the headline on a desktop; on a phone under the
-                  winner's photo and before the bookmakers' box (the grid's
-                  areas in evento.css: the DOM order is the phone's). */}
-              {figures}
+              {/* Mock-up A3 (6-dic): the main event's figures under the
+                  headline on a desktop; on a phone under the winner's photo
+                  and before the bookmakers' box (the grid's areas in
+                  evento.css: the DOM order is the phone's). */}
+              {mainFigures ? <MainFightFiguresPanel figures={mainFigures} /> : null}
               <div className="res-side">
                 {tally ? <FavoriteTallyBox tally={tally} sections={sections} /> : null}
                 {/* 5.2: the official poster stays inside a past event too, under
@@ -482,6 +477,9 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
                   </figure>
                 ) : null}
               </div>
+              {/* «La noche, en N cifras»: a row across the three columns,
+                  under them (A3); on a phone, last, after the poster. */}
+              {nightFigures ? <NightFiguresPanel figures={nightFigures} /> : null}
             </div>
           ) : null}
 

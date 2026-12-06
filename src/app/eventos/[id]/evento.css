@@ -244,11 +244,12 @@
   }
 
   /* ---------- 1a' · past: the figures under the headline (t1/estelar-cifras) ----------
-     Mock-up A (6-dic-2026): «El estelar, en cifras» and «La noche, en 4
-     cifras» fill the gap under the headline. The DOM order is the phone's
-     (headline, winner, figures, bookmakers' box); the grid's areas put the
-     figures in the first column on a desktop (media blocks at the end). The
-     main event's rows are the system's mirror (.mir); no red but the
+     Mock-up A3 (6-dic-2026, the owner's pick): «El estelar, en cifras» fills
+     the gap under the headline, and «La noche, en N cifras» is a row across
+     the three columns, under them, behind a rule. The DOM order is the
+     phone's (headline, winner, the main event, bookmakers' box + poster, the
+     night); the grid's areas place them by width (media blocks at the end).
+     The main event's rows are the system's mirror (.mir); no red but the
      headline's figure, the corner squares and the «Gana» plate. */
   .evd .res-top--cifras > .titular,
   .evd .res-top--cifras > .res-head {
@@ -257,19 +258,24 @@
   .evd .res-top--cifras > .rh__win {
     grid-area: win;
   }
-  .evd .res-top--cifras > .res-cifras {
-    grid-area: cifras;
+  .evd .res-top--cifras > .ecf {
+    grid-area: estelar;
+    position: relative;
+    z-index: 2;
+    min-width: 0;
   }
   .evd .res-top--cifras > .res-side {
     grid-area: side;
   }
-  .evd .res-cifras {
+  .evd .res-top--cifras > .ncf {
+    grid-area: noche;
     position: relative;
     z-index: 2;
-    display: grid;
-    gap: var(--s6);
-    align-content: start;
     min-width: 0;
+    /* the mock-up's 40 px above the rule: the grid's 24 px gap + 16 */
+    margin-top: var(--s4);
+    padding-top: var(--s5);
+    border-top: 1px solid var(--rule);
   }
   .evd .ecf {
     /* the mirror goes compact by the panel's width, not the screen's: at
@@ -420,6 +426,9 @@
     margin: var(--s3) 0 0;
     padding: 0;
     list-style: none;
+  }
+  .evd .ncf__box:only-child {
+    grid-column: 1 / -1;
   }
   .evd .ncf__box {
     min-width: 0;
@@ -1065,34 +1074,81 @@
   }
   /* the figures under the headline (1a'): where they sit, by width */
   @media (min-width: 901px) {
-    /* mock-up A: the first column holds the headline and the figures; the
-       winner (at the top, as tall as the mock-up's 560 px) and the
-       bookmakers' box span both rows. From 901 px, not 1181: at 901-1180
-       the figures under the winner's photo left a ~350 px gap under the
-       headline (review of 6-dic, 1024 and 1100 px); the compact rows of the
-       container queries fit the narrower column. */
+    /* mock-up A3: the first column holds the headline and the main event;
+       the winner (the mock-up's 560 px) and the bookmakers' box span both
+       rows; the night, a row of its own across the three, under them. The
+       photo goes DOWN (align-self: end) to end where the main event ends, so
+       the three columns end about level and no gap is left. From 901 px,
+       not 1181: at 901-1180 the figures under the winner's photo left a
+       ~350 px gap under the headline (review of 6-dic, 1024 and 1100 px);
+       the compact rows of the container queries fit the narrower column. */
     .evd .res-top--cifras {
       grid-template-areas:
         "head win side"
-        "cifras win side";
-      grid-template-rows: auto 1fr;
+        "estelar win side"
+        "noche noche noche";
+      grid-template-rows: auto 1fr auto;
     }
     .evd .res-top--cifras.res-top--nowin {
       grid-template-areas:
         "head side"
-        "cifras side";
+        "estelar side"
+        "noche noche";
     }
     .evd .res-top--cifras .rh__win {
-      align-self: start;
+      align-self: end;
       height: 560px;
+      /* the photo at the FOOT of its box, by the caption (the box's top
+         is the headline's; the photo is position: relative from its
+         Tailwind class, so `bottom` alone only nudges it) */
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: flex-start;
     }
     .evd .res-top--cifras .rh__win .rh__ph {
+      flex: none;
       bottom: var(--s6);
+    }
+  }
+  @media (min-width: 1248px) {
+    /* A3: the night's boxes in ONE row, as many columns as boxes (--ncf-n,
+       set by the component); narrower, 2 × 2 (.ncf__grid) */
+    .evd .res-top--cifras > .ncf .ncf__grid {
+      grid-template-columns: repeat(var(--ncf-n, 4), minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 901px) and (max-width: 1247px) {
+    /* The first column is narrow here (270-510 px) and the main event, in
+       its compact rows or with its lede on more lines, much taller than the
+       bookmakers' box and the poster: a night across the page left
+       380-510 px of nothing under the poster at 901-1024 and 330 at
+       1181-1200 (6-dic; from 1248 the 1105's panel is ~110 px shorter and
+       the row across wins). So the night goes AFTER the box and the poster,
+       2 × 2 under them and the winner, and the main event runs down beside
+       it. Row 3 is 1fr: only what spans it (the main event, the night)
+       sizes it, and the winner's photo, end-aligned in rows 1-2, ends with
+       the poster. */
+    .evd .res-top--cifras {
+      grid-template-areas:
+        "head win side"
+        "estelar win side"
+        "estelar noche noche";
+      grid-template-rows: auto auto 1fr;
+    }
+    .evd .res-top--cifras.res-top--nowin {
+      grid-template-areas:
+        "head side"
+        "estelar side"
+        "estelar noche";
+    }
+    .evd .res-top--cifras > .ncf {
+      align-self: start;
     }
   }
   @media (min-width: 901px) and (max-width: 1180px) {
     /* the winner's column is 200 px here: his photo (460 px tall) sits in a
-       box of its own height, at the top */
+       box of its own height */
     .evd .res-top--cifras .rh__win {
       height: 460px;
     }
@@ -1111,12 +1167,13 @@
     }
   }
   @media (max-width: 900px) {
-    /* mock-up A at 390: under the winner's photo, before «Favorito de las casas» */
+    /* one column: the main event under the winner's photo, before «Favorito
+       de las casas»; the night last, after the poster (A3) */
     .evd .res-top--cifras {
-      grid-template-areas: "head" "win" "cifras" "side";
+      grid-template-areas: "head" "win" "estelar" "side" "noche";
     }
     .evd .res-top--cifras.res-top--nowin {
-      grid-template-areas: "head" "cifras" "side";
+      grid-template-areas: "head" "estelar" "side" "noche";
     }
   }
   @media (max-width: 640px) {

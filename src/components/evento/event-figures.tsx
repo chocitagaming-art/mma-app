@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 
 import { MirrorTable } from "@/components/broadcast/mirror-table";
 import { Titular } from "@/components/broadcast/titular";
@@ -93,7 +93,14 @@ export function MainFightFiguresPanel({ figures }: { figures: MainFigures }) {
 
 export function NightFiguresPanel({ figures }: { figures: NightFigures }) {
   return (
-    <section className="ncf" aria-labelledby="ncf-t" data-noche-cifras={figures.boxes.length}>
+    // --ncf-n: as many columns as boxes when the night runs across the page
+    // (A3, from 1181 px); narrower, evento.css keeps it 2 × 2.
+    <section
+      className="ncf"
+      aria-labelledby="ncf-t"
+      data-noche-cifras={figures.boxes.length}
+      style={{ "--ncf-n": figures.boxes.length } as CSSProperties}
+    >
       <h2 className="lbl ncf__k" id="ncf-t">
         {nightTitle(figures.boxes.length)}
       </h2>

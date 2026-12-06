@@ -3,12 +3,19 @@ import { expect, test, type Page } from "@playwright/test";
 import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
 
 // ── /eventos/[id] pasado: «El estelar, en cifras» y «La noche, en 4 cifras» ──
-// t1/estelar-cifras, maqueta A del 6-dic-2026. Bajo el titular («Kopylov gana a
-// Adesanya a los puntos») había un hueco de ~600 px. Ahora:
-//   · a 1440: los dos bloques van en la PRIMERA columna, debajo del titular y a
-//     la izquierda de la foto del ganador;
-//   · a 390: debajo de la foto del ganador y ANTES de «Favorito de las casas».
-// Y en los dos anchos, nada se sale de la pantalla ni de su panel.
+// t1/estelar-cifras, maqueta A3 del 6-dic-2026 (la que eligió el dueño). Bajo
+// el titular («Kopylov gana a Adesanya a los puntos») había un hueco de
+// ~600 px. Ahora:
+//   · desde 1248: el estelar en la PRIMERA columna, bajo el titular; la foto
+//     del ganador acaba donde acaba el estelar, y la noche es una FILA a todo
+//     lo ancho debajo de las tres columnas, con sus 4 cajas en una fila;
+//   · de 901 a 1247: la noche, en 2 × 2, debajo de las casas y el póster (y
+//     del ganador), y el estelar baja a su lado: a todo lo ancho dejaba
+//     380-510 px vacíos bajo el póster;
+//   · a 390: estelar bajo la foto del ganador y antes de «Favorito de las
+//     casas»; la noche, la última, después del póster, en 2 columnas.
+// Y en todos los anchos: las columnas acaban más o menos igual (< 200 px de
+// diferencia) y nada se sale de la pantalla ni de su panel.
 // /eventos/1105 (Adesanya vs. Kopylov, 5-dic-2026) tiene la muestra del
 // directo del estelar y 14 combates con resultado (base, 6-dic). Si en la base
 // que haya delante le falta alguno de los dos bloques, el test SE SALTA (un
@@ -16,6 +23,8 @@ import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
 // código pinta los bloques lo vigila event-figures-page.test.ts, sin base.
 
 const EVENTO = "/eventos/1105";
+/** Mayor diferencia admitida entre el final de las columnas (A3: «que no queden huecos»). */
+const HUECO_MAX = 200;
 
 const PNG_RELLENO = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADUlEQVQImWNgYGBgAAAABQABh6FO1AAAAABJRU5ErkJggg==",
@@ -82,48 +91,76 @@ async function cajas(page: Page) {
     // el carril, que no se ve (una barra a 0 es «sin barra»).
     const rellenos = [...document.querySelectorAll(".ecf .mir__bar i")].map((el) => el.getBoundingClientRect().width);
     const carril = getComputedStyle(document.querySelector(".ecf .mir__bar")!).backgroundColor;
+    // Las cajas de la noche: cuántas filas y cuántas por fila.
+    const filas = new Map<number, number>();
+    for (const el of document.querySelectorAll(".ncf__box")) {
+      const top = Math.round(el.getBoundingClientRect().top);
+      filas.set(top, (filas.get(top) ?? 0) + 1);
+    }
     return {
       barraMax: Math.max(...rellenos),
       carril,
+      cajasPorFila: [...filas.values()],
       titular: caja(".res-top > .titular"),
       ganador: caja(".rh__win"),
       pie: caja(".rh__win figcaption"),
-      cifras: caja(".res-cifras"),
       estelar: caja(".ecf"),
       noche: caja(".ncf"),
       casas: caja(".acierto"),
+      lado: caja(".res-side"),
+      poster: caja(".ev-poster"),
       fuera,
     };
   }) as Promise<
-    Record<"titular" | "ganador" | "pie" | "cifras" | "estelar" | "noche" | "casas", Caja> & {
+    Record<"titular" | "ganador" | "pie" | "estelar" | "noche" | "casas" | "lado" | "poster", Caja> & {
       fuera: string[];
       barraMax: number;
       carril: string;
+      cajasPorFila: number[];
     }
   >;
 }
 
-test(`${EVENTO} a 1440: las cifras, en la primera columna bajo el titular`, async ({ page }) => {
+type Medidas = Awaited<ReturnType<typeof cajas>>;
+
+/** Cuánto acaba antes la columna más corta que la más larga, en px. */
+function hueco(c: Medidas, filaAncha: boolean): number {
+  const finales = filaAncha
+    ? [c.estelar.bottom, c.ganador.bottom, c.lado.bottom] // las tres columnas, sobre la noche
+    : [c.estelar.bottom, c.noche.bottom]; // el estelar a la izquierda; ganador, casas y noche a la derecha
+  return Math.max(...finales) - Math.min(...finales);
+}
+
+test(`${EVENTO} a 1440: el estelar bajo el titular y la noche, una fila a todo lo ancho`, async ({ page }) => {
   await abrir(page, 1440, 1000);
   const c = await cajas(page);
-  expect(c.cifras.top, "las cifras empiezan debajo del titular").toBeGreaterThanOrEqual(c.titular.bottom);
-  expect(c.cifras.top - c.titular.bottom, "y pegadas a él, sin el hueco de antes").toBeLessThan(80);
-  expect(Math.abs(c.cifras.left - c.titular.left), "en la columna del titular").toBeLessThanOrEqual(1);
-  expect(c.cifras.right, "a la izquierda de la foto del ganador").toBeLessThanOrEqual(c.ganador.left + 1);
-  expect(c.ganador.top, "la foto, arriba (como la maqueta), no al pie de las cifras").toBeLessThan(c.cifras.top);
-  expect(c.noche.top, "la noche, debajo del estelar").toBeGreaterThan(c.estelar.bottom);
+  expect(c.estelar.top, "el estelar empieza debajo del titular").toBeGreaterThanOrEqual(c.titular.bottom);
+  expect(c.estelar.top - c.titular.bottom, "y pegado a él, sin el hueco de antes").toBeLessThan(80);
+  expect(Math.abs(c.estelar.left - c.titular.left), "en la columna del titular").toBeLessThanOrEqual(1);
+  expect(c.estelar.right, "a la izquierda de la foto del ganador").toBeLessThanOrEqual(c.ganador.left + 1);
+  // A3: la foto baja hasta acabar con el estelar.
+  expect(Math.abs(c.ganador.bottom - c.estelar.bottom), "la foto acaba donde acaba el estelar").toBeLessThanOrEqual(2);
+  // La noche: debajo de las TRES columnas, de borde a borde, y sus 4 cajas en una fila.
+  expect(c.noche.top, "la noche, debajo de las tres columnas").toBeGreaterThan(
+    Math.max(c.estelar.bottom, c.ganador.bottom, c.lado.bottom, c.pie.bottom),
+  );
+  expect(Math.abs(c.noche.left - c.titular.left), "desde el borde izquierdo").toBeLessThanOrEqual(1);
+  expect(Math.abs(c.noche.right - c.lado.right), "hasta el borde derecho").toBeLessThanOrEqual(1);
+  expect(c.cajasPorFila, "las cajas de la noche, en una fila").toEqual([4]);
+  expect(hueco(c, true), "las tres columnas acaban más o menos igual").toBeLessThan(HUECO_MAX);
   expect(c.fuera).toEqual([]);
   expect(c.barraMax, "las barras, como la maqueta (110 px), no recortadas").toBeGreaterThanOrEqual(100);
   expect(c.carril, "sin carril gris: una barra a 0 no se ve").toBe("rgba(0, 0, 0, 0)");
   await expectNoHorizontalOverflow(page, `${EVENTO} a 1440`);
 });
 
-test(`${EVENTO} a 390: las cifras, entre la foto del ganador y «Favorito de las casas»`, async ({ page }) => {
+test(`${EVENTO} a 390: el estelar entre la foto y «Favorito de las casas»; la noche, la última`, async ({ page }) => {
   await abrir(page, 390, 844);
   const c = await cajas(page);
-  expect(c.cifras.top, "debajo de la foto del ganador").toBeGreaterThan(c.ganador.top);
-  expect(c.cifras.bottom, "y antes de «Favorito de las casas»").toBeLessThanOrEqual(c.casas.top);
-  expect(c.noche.top, "la noche, debajo del estelar").toBeGreaterThan(c.estelar.bottom);
+  expect(c.estelar.top, "debajo de la foto del ganador").toBeGreaterThan(c.ganador.top);
+  expect(c.estelar.bottom, "y antes de «Favorito de las casas»").toBeLessThanOrEqual(c.casas.top);
+  expect(c.noche.top, "la noche, después del póster").toBeGreaterThanOrEqual(c.poster.bottom);
+  expect(c.cajasPorFila, "en 2 columnas").toEqual([2, 2]);
   expect(c.fuera).toEqual([]);
   // Maqueta del móvil: la etiqueta encima y las barras en el centro (~100 px), no de 26 px.
   expect(c.barraMax, "las barras se leen en el móvil").toBeGreaterThanOrEqual(80);
@@ -134,18 +171,31 @@ test(`${EVENTO} a 390: las cifras, entre la foto del ganador y «Favorito de las
   await expectNoHorizontalOverflow(page, `${EVENTO} a 390`);
 });
 
-test(`${EVENTO} entre 1024 y 1366: nada se sale de su panel`, async ({ page }) => {
+test(`${EVENTO} entre 901 y 1366: sin huecos grandes y nada se sale de su panel`, async ({ page }) => {
   await abrir(page, 1024, 900);
-  for (const width of [1024, 1180, 1181, 1280, 1366]) {
+  for (const width of [901, 1024, 1180, 1181, 1247, 1248, 1280, 1366]) {
     await page.setViewportSize({ width, height: 900 });
     await page.evaluate(() => new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok()))));
     const c = await cajas(page);
+    const filaAncha = width >= 1248;
     expect.soft(c.fuera, `a ${width}`).toEqual([]);
-    expect.soft(c.cifras.top, `a ${width}: debajo del titular`).toBeGreaterThanOrEqual(c.titular.bottom);
-    // El pie del ganador («Gana · Roman Kopylov · Decisión») no se mete bajo el panel de las cifras.
-    expect.soft(c.pie.left, `a ${width}: el pie del ganador, fuera de las cifras`).toBeGreaterThanOrEqual(c.cifras.right - 1);
-    // Y pegadas a él: a 1024-1180 empezaban bajo la foto del ganador, ~350 px más abajo.
-    expect.soft(c.cifras.top - c.titular.bottom, `a ${width}: sin hueco bajo el titular`).toBeLessThan(80);
+    expect.soft(c.estelar.top, `a ${width}: debajo del titular`).toBeGreaterThanOrEqual(c.titular.bottom);
+    // Y pegado a él: a 1024-1180 empezaba bajo la foto del ganador, ~350 px más abajo.
+    expect.soft(c.estelar.top - c.titular.bottom, `a ${width}: sin hueco bajo el titular`).toBeLessThan(80);
+    // El pie del ganador («Gana · Roman Kopylov · Decisión») no se mete bajo el panel del estelar.
+    expect.soft(c.pie.left, `a ${width}: el pie del ganador, fuera del estelar`).toBeGreaterThanOrEqual(c.estelar.right - 1);
+    if (filaAncha) {
+      expect.soft(c.noche.top, `a ${width}: la noche, debajo de las tres columnas`).toBeGreaterThan(
+        Math.max(c.estelar.bottom, c.ganador.bottom, c.lado.bottom),
+      );
+      expect.soft(c.cajasPorFila, `a ${width}: las cajas, en una fila`).toEqual([4]);
+    } else {
+      expect.soft(c.noche.top, `a ${width}: la noche, después del póster`).toBeGreaterThanOrEqual(c.poster.bottom);
+      expect.soft(c.noche.top, `a ${width}: y del ganador`).toBeGreaterThanOrEqual(c.pie.bottom);
+      expect.soft(c.noche.left, `a ${width}: a la derecha del estelar`).toBeGreaterThanOrEqual(c.estelar.right);
+      expect.soft(c.cajasPorFila, `a ${width}: en 2 × 2`).toEqual([2, 2]);
+    }
+    expect.soft(hueco(c, filaAncha), `a ${width}: las columnas acaban más o menos igual`).toBeLessThan(HUECO_MAX);
     await expectNoHorizontalOverflow(page, `${EVENTO} a ${width}`);
   }
 });
