@@ -23,6 +23,18 @@ export function horaMadrid(iso: string): string {
   });
 }
 
+/**
+ * «sáb 5-dic»: el día de una velada en hora de Madrid, como «Consultado …» del
+ * panel. Antes, «La última velada» pintaba el ISO cortado en UTC («2026-12-05»).
+ */
+export function fechaCortaMadrid(iso: string): string {
+  const d = new Date(iso);
+  const semana = d.toLocaleDateString("es-ES", { timeZone: ZONA, weekday: "short" }).replace(".", "");
+  const dia = d.toLocaleDateString("es-ES", { timeZone: ZONA, day: "numeric" });
+  const mes = d.toLocaleDateString("es-ES", { timeZone: ZONA, month: "short" }).replace(".", "");
+  return `${semana} ${dia}-${mes}`;
+}
+
 function diaMadrid(iso: string): string {
   const d = new Date(iso);
   const semana = d.toLocaleDateString("es-ES", { timeZone: ZONA, weekday: "long" });

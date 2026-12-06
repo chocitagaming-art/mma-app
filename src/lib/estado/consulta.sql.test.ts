@@ -494,6 +494,13 @@ describe("obtenerEstado · [n-1] la velada inminente sin combates", () => {
     expect(bloque?.subtitulo).toContain("UFC 337: TBD vs. TBD");
   });
 
+  it("[n-7 rev] «La última velada» lleva la fecha en hora de España, como la maqueta («dom 16-ago»), no el ISO", async () => {
+    const estado = await obtenerEstado();
+    const bloque = estado.bloques.find((b) => b.titulo === "La última velada");
+    // start_time 2026-08-16T01:30Z: en España, domingo 16 a las 03:30.
+    expect(bloque?.subtitulo).toBe("UFC 330: Makhachev vs. Machado Garry · dom 16-ago");
+  });
+
   it("sin velada vacía en la ventana, el panel no se inventa la alarma", async () => {
     const estado = await obtenerEstado();
     const titulos = estado.bloques.flatMap((b) => b.comprobaciones.map((c) => c.titulo));

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   cartelSellado, construirPulso, decidir, duracion, estadoCombate, esFinDelUltimoAsalto, UMBRALES,
 } from "@/lib/directo/consulta";
+import { escenaA, escenaB } from "@/app/directo/__fixtures__/escenas-1105";
 
 // POR QUÉ ESTE FICHERO EXISTE: las ramas de `decidir` sólo se ejercitan unas
 // horas a la semana, la noche de una velada. Son exactamente las que nadie
@@ -486,7 +487,7 @@ describe("[n-7] construirPulso · una barra por minuto de la última hora", () =
     expect(p.desdeUtc).toBe("2026-12-05T15:10:00.000Z");
   });
 
-  it("el hueco tras el «Final» es «entre combates», y cada combate lleva su marca", () => {
+  it("el hueco tras el «Final» es «entre combates», y el combate que empieza dentro de la hora lleva su marca", () => {
     const tarde = [
       ...MUESTRAS_1105_C3,
       { fight_id: 21251, sampled_at: "2026-12-05T16:23:02.000Z", state: "in", status_name: "STATUS_IN_PROGRESS_2", status_detail: "R1, 4:40", period: 1 },
@@ -494,7 +495,9 @@ describe("[n-7] construirPulso · una barra por minuto de la última hora", () =
     const p = construirPulso(tarde, Date.parse("2026-12-05T16:24:00Z"), numeroDe, programados);
     const tipos = p.zonas.map((z) => z.tipo);
     expect(tipos).toEqual(["decision", "entre"]);
-    expect(p.marcas.map((m) => m.etiqueta)).toEqual(["C3", "C4"]);
+    // Solo C4: aquí el combate 3 entra ya en «R3, 0:47», no empieza dentro de
+    // la hora (antes salía «C3» en su primera muestra: la marca mentía).
+    expect(p.marcas).toEqual([{ min: 59, etiqueta: "C4" }]);
   });
 
   it("un hueco a mitad de asalto no se disfraza de pausa: «sin muestras»", () => {
@@ -531,5 +534,69 @@ describe("[n-7] duracion · truncada, como decidir() y el despacho", () => {
     expect(duracion(316)).toBe("5 min 16 s");
     expect(duracion(42)).toBe("42 s");
     expect(duracion(2 * 3600 + 35 * 60 + 59)).toBe("2 h 35 min");
+  });
+});
+
+// ── Arreglos de la revisión de n-7 ────────────────────────────────────────
+
+describe("[n-7 rev] STATUS_END_OF_FIGHT con state 'in' también es esperar el resultado", () => {
+  // Reales, 1105: combate 10 (21249, Santos vs Abdullaev, acabó en el R2) y
+  // combate 9 (21250, Tuchalov vs Cutelaba, a los puntos en el R3). Entre el
+  // «End R» y el STATUS_FINAL, ESPN pasa por STATUS_END_OF_FIGHT con detalle
+  // «Final» y state 'in' (43 s en los dos; en toda la base, 19 casos y nunca
+  // más de 68 s). Nadie pelea: no es un asalto rodando.
+  const C10 = [
+    { fight_id: 21249, sampled_at: "2026-12-05T19:06:38.027Z", state: "in", status_name: "STATUS_END_OF_ROUND", status_detail: "End R2", period: 2 },
+    { fight_id: 21249, sampled_at: "2026-12-05T19:10:07.454Z", state: "in", status_name: "STATUS_END_OF_FIGHT", status_detail: "Final", period: 2 },
+    { fight_id: 21249, sampled_at: "2026-12-05T19:10:51.396Z", state: "post", status_name: "STATUS_FINAL", status_detail: "Final", period: 2 },
+  ];
+  const C9 = [
+    { fight_id: 21250, sampled_at: "2026-12-05T18:42:54.342Z", state: "in", status_name: "STATUS_IN_PROGRESS", status_detail: "R3, 0:26", period: 3 },
+    { fight_id: 21250, sampled_at: "2026-12-05T18:43:33.231Z", state: "in", status_name: "STATUS_END_OF_ROUND", status_detail: "End R3", period: 3 },
+    { fight_id: 21250, sampled_at: "2026-12-05T18:44:53.756Z", state: "in", status_name: "STATUS_END_OF_FIGHT", status_detail: "Final", period: 3 },
+    { fight_id: 21250, sampled_at: "2026-12-05T18:45:36.992Z", state: "post", status_name: "STATUS_FINAL", status_detail: "Final", period: 3 },
+  ];
+
+  it("combate 9, END_OF_FIGHT en el R3 de 3: se espera la decisión (antes, asalto rodando)", () => {
+    const fila = { ...C9[2], asaltosProgramados: 3 };
+    expect(esFinDelUltimoAsalto(fila)).toBe(true);
+    expect(estadoCombate({ ...fila, resuelto: false })).toBe("wait");
+  });
+
+  it("combate 10, END_OF_FIGHT en el R2 de 3: el cuadro es «esperando», no «asalto rodando»", () => {
+    expect(estadoCombate({ ...C10[1], asaltosProgramados: 3, resuelto: false })).toBe("wait");
+  });
+
+  it("si ESPN se quedara en END_OF_FIGHT, el hueco del pulso es «esperando el resultado», no «sin muestras»", () => {
+    // Las muestras reales hasta el END_OF_FIGHT, y la hora a las 19:14Z.
+    const p = construirPulso(C10.slice(0, 2), Date.parse("2026-12-05T19:14:00Z"), new Map([[21249, 10]]), new Map([[21249, 3]]));
+    expect(p.zonas.at(-1)).toEqual({ desde: 57, hasta: 60, tipo: "resultado" });
+  });
+});
+
+describe("[n-7 rev] construirPulso · la marca «C{n}» solo donde el combate empieza de verdad", () => {
+  it("escena B (sáb 16:10Z): el combate 1 ya iba por el R3 al abrir la hora, así que no lleva marca en el minuto 0", () => {
+    // Real: la primera muestra del combate 1 (22143) es de las 14:53:58Z
+    // («R1, 4:58»); a las 15:10Z, el minuto 0 de esa hora, ya iba por «R3, 1:02».
+    const p = escenaB().pulso!;
+    expect(p.marcas).toEqual([
+      { min: 11, etiqueta: "C2" },
+      { min: 38, etiqueta: "C3" },
+    ]);
+  });
+
+  it("escena A (sáb 17:35Z): C5, C6 y C7 sí empiezan dentro de la hora", () => {
+    expect(escenaA().pulso!.marcas.map((m) => m.etiqueta)).toEqual(["C5", "C6", "C7"]);
+  });
+
+  it("un R1 que ya llevaba 2 min al abrir la hora no se marca; uno que empieza en el minuto 0, sí", () => {
+    const ahora = Date.parse("2026-12-05T16:10:00Z");
+    const r1 = (fight_id: number, sampled_at: string, reloj: string) =>
+      ({ fight_id, sampled_at, state: "in", status_name: "STATUS_IN_PROGRESS_2", status_detail: `R1, ${reloj}`, period: 1 });
+    const p = construirPulso(
+      [r1(1, "2026-12-05T15:10:05.000Z", "2:55"), r1(2, "2026-12-05T15:10:20.000Z", "4:50")],
+      ahora, new Map([[1, 1], [2, 2]]), new Map([[1, 3], [2, 3]]),
+    );
+    expect(p.marcas).toEqual([{ min: 0, etiqueta: "C2" }]);
   });
 });

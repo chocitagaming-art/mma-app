@@ -5,7 +5,7 @@ import { AutoRefresco } from "@/app/estado/auto-refresco";
 import { EnlacePanel } from "@/app/estado/enlace-panel";
 import {
   cartelSellado, duracion, UMBRALES,
-  type CombateNoche, type Directo, type NivelDirecto, type Pulso,
+  type CombateNoche, type Directo, type NivelDirecto, type Pulso, type ZonaPulso,
 } from "@/lib/directo/consulta";
 import { cn } from "@/lib/utils";
 
@@ -289,15 +289,38 @@ const ZONA = {
   "sin-muestras": { clase: "dp-zona--mal", texto: "sin muestras", clave: "mal" },
 } as const;
 
+// [n-7 rev] Lo que mide cada rótulo en la pantalla (Saira 600 a .75rem en
+// mayúsculas, medido en el navegador con su margen) y el pulso más estrecho
+// del ordenador: a partir de 900 px de despacho el pulso va en la columna
+// izquierda y mide ~392 px. Un rótulo va DENTRO de su hueco solo si cabe ahí;
+// si no, se montaba sobre el del hueco de al lado («E ESPERANDO EL RESULTADO
+// COMBATES», escena A a 1440) y se salía del recuadro.
+const PULSO_MIN_PX = 390;
+const ROTULO_PX: Record<ZonaPulso["tipo"], number> = {
+  entre: 126,
+  decision: 176,
+  resultado: 189,
+  "sin-muestras": 108,
+};
+
+/** ¿Cabe el rótulo dentro del hueco, aun en el pulso más estrecho del ordenador? */
+export function rotuloCabe(z: ZonaPulso): boolean {
+  return ((z.hasta - z.desde) / 60) * PULSO_MIN_PX >= ROTULO_PX[z.tipo];
+}
+
 /**
  * EL PULSO de la última hora: una barra por minuto. Los huecos llevan rótulo,
  * así que un contador parado se entiende sin leer el parte. En el móvil el
- * rótulo no cabe dentro de un hueco de 7 min (42 px) y va en una leyenda.
+ * rótulo no cabe dentro de un hueco de 7 min (42 px) y va siempre en una
+ * leyenda; en el ordenador, dentro del hueco si cabe (`rotuloCabe`) y, si no,
+ * en la leyenda, que entonces también se ve.
  */
 function ElPulso({ p, grabando }: { p: Pulso; grabando: boolean }) {
   const max = Math.max(4, ...p.barras);
   const pct = (m: number) => `${((m / 60) * 100).toFixed(2)}%`;
   const tipos = [...new Set(p.zonas.map((z) => z.tipo))];
+  // Un tipo sale en la leyenda del ordenador si algún hueco suyo no lleva rótulo.
+  const soloMovil = new Set(tipos.filter((t) => p.zonas.every((z) => z.tipo !== t || rotuloCabe(z))));
   return (
     <section className="dp-pulso" aria-label="El pulso de la última hora">
       <div className="dp-pulso__h">
@@ -311,7 +334,7 @@ function ElPulso({ p, grabando }: { p: Pulso; grabando: boolean }) {
             className={cn("dp-zona", ZONA[z.tipo].clase)}
             style={{ left: pct(z.desde), width: pct(z.hasta - z.desde) }}
           >
-            <span>{ZONA[z.tipo].texto}</span>
+            {rotuloCabe(z) ? <span>{ZONA[z.tipo].texto}</span> : null}
           </div>
         ))}
         {p.marcas.map((m) => (
@@ -335,9 +358,9 @@ function ElPulso({ p, grabando }: { p: Pulso; grabando: boolean }) {
         <span>ahora · {utc(p.hastaUtc)}</span>
       </div>
       {tipos.length > 0 ? (
-        <div className="dp-pulso__k">
+        <div className={cn("dp-pulso__k", soloMovil.size === tipos.length && "dp-pulso__k--movil")}>
           {tipos.map((t) => (
-            <span key={t} className={ZONA[t].clave || undefined}>
+            <span key={t} className={cn(ZONA[t].clave, soloMovil.has(t) && "dp-k-movil") || undefined}>
               <i />
               {t === "entre" ? `hueco: ${ZONA[t].texto}` : ZONA[t].texto}
             </span>

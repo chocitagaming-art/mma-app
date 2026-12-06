@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agruparPorDia, horaMadrid } from "@/lib/estado/registro";
+import { agruparPorDia, fechaCortaMadrid, horaMadrid } from "@/lib/estado/registro";
 
 // [n-7] El registro de /estado pintaba la hora UTC sin fecha: «15:27:42»
 // encima de «01:34:53», y el dueño no sabía de qué día era cada línea. Ahora va
@@ -32,5 +32,16 @@ describe("[n-7] agruparPorDia · el registro en hora de España", () => {
 
   it("sin filas, sin días", () => {
     expect(agruparPorDia([])).toEqual([]);
+  });
+});
+
+describe("[n-7 rev] fechaCortaMadrid · la fecha de una velada como en la maqueta", () => {
+  it("la 1105 (18:00Z del sábado) es «sáb 5-dic»", () => {
+    expect(fechaCortaMadrid("2026-12-05T18:00:00.000Z")).toBe("sáb 5-dic");
+  });
+
+  it("en hora de España: las 01:30Z del domingo son «dom 16-ago», no el día UTC", () => {
+    expect(fechaCortaMadrid("2026-08-16T01:30:00.000Z")).toBe("dom 16-ago");
+    expect(fechaCortaMadrid("2026-12-05T23:30:00.000Z")).toBe("dom 6-dic");
   });
 });

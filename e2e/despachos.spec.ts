@@ -6,6 +6,8 @@ import { expectNoHorizontalOverflow } from "./helpers";
 // la base de verdad. Solo corre si se le da la clave (E2E_ESTADO_KEY, la misma
 // que el servidor tiene en ESTADO_KEY): sin ella las dos rutas dan 404 a
 // propósito y esto no mediría nada. El 404 sin clave ya lo mide routes.spec.ts.
+// El megatest se la da: arranca su servidor con una clave al azar en ESTADO_KEY
+// y pasa la misma en E2E_ESTADO_KEY (despachosKeyEnv, scripts/megatest-lib.mjs).
 //
 // Lo que fija: que las dos páginas pintan el panel nuevo (placa del veredicto,
 // un solo h1), van con noindex, no desbordan en el móvil, no sueltan errores de
@@ -43,6 +45,29 @@ test("/directo pinta el control del directo nuevo y lleva a /estado con la clave
   await expect(page.getByText("Cartelera principal")).toBeVisible();
   await expect(page.getByRole("button", { name: "Actualizar ahora" })).toBeVisible();
   await expectNoHorizontalOverflow(page, "/directo");
+  // [n-7 rev] Nada pisa a nada: el valor de una fila no se monta sobre su nota
+  // («hace 4 min 46 s» sobre «esperando la decisión…») y el rótulo de un hueco
+  // del pulso no se sale de su hueco (se montaba sobre el de al lado).
+  const pisados = await page.evaluate(() => {
+    const cruza = (a: DOMRect, b: DOMRect) =>
+      a.right > b.left + 0.5 && a.left < b.right - 0.5 && a.bottom > b.top + 0.5 && a.top < b.bottom - 0.5;
+    const fuera = (a: DOMRect, b: DOMRect) =>
+      a.left < b.left - 0.5 || a.right > b.right + 0.5;
+    const malos: string[] = [];
+    document.querySelectorAll(".dp-row").forEach((r) => {
+      const v = r.querySelector(".dp-row__v");
+      const n = r.querySelector(".dp-row__n");
+      if (v && n && cruza(v.getBoundingClientRect(), n.getBoundingClientRect())) malos.push(`fila: ${r.textContent}`);
+    });
+    document.querySelectorAll(".dp-zona").forEach((z) => {
+      const s = z.querySelector("span");
+      if (s && getComputedStyle(s).display !== "none" && fuera(s.getBoundingClientRect(), z.getBoundingClientRect())) {
+        malos.push(`hueco: ${s.textContent}`);
+      }
+    });
+    return malos;
+  });
+  expect(pisados).toEqual([]);
 
   await page.locator(`a[href="/estado?k=${encodeURIComponent(CLAVE!)}"]`).click();
   await expect(page).toHaveURL(/\/estado\?k=/);

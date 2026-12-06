@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import {
   checkServerIdentity,
+  despachosKeyEnv,
   e2eVerdict,
   netstatListeners,
   parsePort,
@@ -264,5 +265,26 @@ describe("checkServerIdentity", () => {
     expect(
       await checkServerIdentity({ baseURL: "http://localhost:3110", distDir: distDir(), version: "daa84b8", get: caido }),
     ).toMatch(/no contesta \(connect ECONNREFUSED/);
+  });
+});
+
+// [n-7 rev] e2e/despachos.spec.ts skips itself without E2E_ESTADO_KEY, and the
+// megatest's server answered 404 on /directo and /estado without ESTADO_KEY:
+// the e2e of the two panels never ran in a megatest (12 skipped, green anyway).
+describe("despachosKeyEnv · the megatest opens the door of /directo and /estado", () => {
+  it("its own server gets a fresh key, and Playwright the same one", () => {
+    const env = despachosKeyEnv({ ownServer: true, randomHex: () => "ab12" });
+    expect(env).toEqual({ ESTADO_KEY: "megatest-ab12", E2E_ESTADO_KEY: "megatest-ab12" });
+  });
+
+  it("a new key on every run, never a fixed one", () => {
+    const a = despachosKeyEnv({ ownServer: true });
+    const b = despachosKeyEnv({ ownServer: true });
+    expect(a.ESTADO_KEY).toMatch(/^megatest-[0-9a-f]{32}$/);
+    expect(a.ESTADO_KEY).not.toBe(b.ESTADO_KEY);
+  });
+
+  it("against PLAYWRIGHT_BASE_URL it invents nothing: that server has its own key", () => {
+    expect(despachosKeyEnv({ ownServer: false, randomHex: () => "ab12" })).toEqual({});
   });
 });

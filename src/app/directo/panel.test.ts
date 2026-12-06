@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 
 import { escenaA, escenaB, escenaC } from "@/app/directo/__fixtures__/escenas-1105";
-import { PanelDirecto } from "@/app/directo/panel";
+import { PanelDirecto, rotuloCabe } from "@/app/directo/panel";
 
 // [n-7] /directo con el diseño nuevo («Marcador + Pulso»), pintado con las tres
 // escenas REALES de la 1105 (despacho.md). Lo que se fija: el estado nuevo
@@ -47,7 +47,10 @@ describe("[n-7] /directo · escena B, 16:10Z: el combate 3 esperando la decisió
   });
 
   it("el pulso rotula el hueco final como «esperando la decisión»", () => {
-    expect(html).toMatch(/class="dp-zona dp-zona--ojo"[^>]*><span>esperando la decisión<\/span>/);
+    // [n-7 rev] Son 4 min: el rótulo no cabe dentro del hueco y va en la
+    // leyenda, que también sale en el ordenador (ver el bloque «n-7 rev»).
+    expect(html).toMatch(/class="dp-zona dp-zona--ojo"[^>]*><\/div>/);
+    expect(html).toMatch(/<div class="dp-pulso__k">(<span[^>]*><i><\/i>[^<]*<\/span>)*<span class="ojo"><i><\/i>esperando la decisión<\/span>/);
   });
 
   it("las cifras del contador parado van apagadas, no en rojo", () => {
@@ -132,4 +135,49 @@ describe("[n-7] /directo · no se pierde nada de lo de antes", () => {
       expect(html.match(/<h1\b/g)).toHaveLength(1);
     });
   }
+});
+
+// [n-7 rev] En el ordenador los rótulos de los huecos se montaban unos sobre
+// otros: «ESPERANDO EL RESULTADO» (~187 px, sin partir) dentro del hueco de
+// 3 min del KO del combate 6 (~32 px a 1440) tapaba el «ENTRE COMBATES» de al
+// lado, y la leyenda iba oculta. Ahora el rótulo va dentro del hueco solo si
+// cabe en el pulso más estrecho del ordenador (~390 px); si no, a la leyenda,
+// que en el ordenador sale con los que no caben.
+const zonasConRotulo = (html: string) =>
+  [...html.matchAll(/<div class="dp-zona[^"]*"[^>]*>(<span>[^<]*<\/span>)?<\/div>/g)].map((m) => m[1] ?? null);
+const leyenda = (html: string) => html.match(/<div class="dp-pulso__k[^"]*">[\s\S]*?<\/div>/)?.[0] ?? "";
+
+describe("[n-7 rev] el pulso · los rótulos que no caben en su hueco van a la leyenda", () => {
+  it("escena A (1440): ni el KO de 3 min ni los huecos de 5 y 9 min llevan rótulo dentro", () => {
+    const html = pintar(escenaA());
+    expect(zonasConRotulo(html)).toEqual([null, null, null]);
+    const k = leyenda(html);
+    expect(k).toMatch(/^<div class="dp-pulso__k">/); // también en el ordenador
+    expect(k).toContain("esperando el resultado");
+    expect(k).toContain("hueco: entre combates");
+    expect(k).not.toContain("dp-k-movil");
+  });
+
+  it("escena B (16:10Z): los 4 min de espera van en la leyenda, en ámbar", () => {
+    const html = pintar(escenaB());
+    expect(html).toMatch(/class="dp-zona dp-zona--ojo"[^>]*><\/div>/);
+    expect(leyenda(html)).toMatch(/<span class="ojo"><i><\/i>esperando la decisión<\/span>/);
+  });
+
+  it("un hueco ancho (30 min entre combates) sí lleva su rótulo dentro, y la leyenda queda solo para el móvil", () => {
+    const d = escenaB();
+    d.pulso = { ...d.pulso!, zonas: [{ desde: 20, hasta: 50, tipo: "entre" }] };
+    const html = pintar(d);
+    expect(zonasConRotulo(html)).toEqual(["<span>entre combates</span>"]);
+    expect(leyenda(html)).toMatch(/^<div class="dp-pulso__k dp-pulso__k--movil">/);
+  });
+
+  it("el umbral, por rótulo: lo que mide el texto contra el pulso más estrecho del ordenador", () => {
+    const cabe = (tipo: "entre" | "decision" | "resultado" | "sin-muestras", min: number) =>
+      rotuloCabe({ desde: 0, hasta: min, tipo });
+    expect([cabe("resultado", 29), cabe("resultado", 30)]).toEqual([false, true]);
+    expect([cabe("decision", 27), cabe("decision", 28)]).toEqual([false, true]);
+    expect([cabe("entre", 19), cabe("entre", 20)]).toEqual([false, true]);
+    expect([cabe("sin-muestras", 16), cabe("sin-muestras", 17)]).toEqual([false, true]);
+  });
 });

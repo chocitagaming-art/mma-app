@@ -113,7 +113,10 @@ export type Pulso = {
   /** 60 cuentas, una por minuto, de la más vieja a la más reciente. */
   barras: number[];
   zonas: ZonaPulso[];
-  /** Dónde empieza cada combate dentro de la hora: «C3». */
+  /**
+   * Dónde empieza cada combate dentro de la hora: «C3». Solo los que empiezan
+   * DENTRO de la hora (su R1 arrancó después de `desdeUtc`).
+   */
   marcas: { min: number; etiqueta: string }[];
 };
 
@@ -824,18 +827,38 @@ export function esFinDelUltimoAsalto(f: FilaEspn): boolean {
  * descanso; pero un KO también se queda en «End R2» hasta el «Final» (1105,
  * combate 6: 17:13:56Z → 17:17:29Z). En el pulso, un hueco tras esto es
  * «esperando el resultado», no un bucle caído.
+ *
+ * Y STATUS_END_OF_FIGHT con `state='in'` (detalle «Final») cuenta igual: es el
+ * paso de ESPN entre el «End R» y el STATUS_FINAL (1105, combates 9 y 10: 43 s
+ * los dos; 19 casos en toda la base a 6-dic, ninguno de más de 68 s).
  */
 function esFinDeAsalto(f: Pick<FilaEspn, "state" | "status_name" | "status_detail">): boolean {
   if (f.state !== "in") return false;
-  return f.status_name === "STATUS_END_OF_ROUND" || /^End (of )?R(ound)?\s*\d/i.test(f.status_detail ?? "");
+  return f.status_name === "STATUS_END_OF_ROUND" || esFinDelCombate(f)
+    || /^End (of )?R(ound)?\s*\d/i.test(f.status_detail ?? "");
+}
+
+/** ESPN ya da el combate por acabado (STATUS_END_OF_FIGHT) pero aún no el STATUS_FINAL. */
+function esFinDelCombate(f: Pick<FilaEspn, "state" | "status_name">): boolean {
+  return f.state === "in" && f.status_name === "STATUS_END_OF_FIGHT";
 }
 
 /** [n-7] El cuadro de «La noche» de un combate. */
 export function estadoCombate(f: FilaEspn & { resuelto: boolean }): EstadoCombate {
   if (f.resuelto || f.state === "post") return "fin";
-  if (esFinDelUltimoAsalto(f)) return "wait";
+  if (esFinDelUltimoAsalto(f) || esFinDelCombate(f)) return "wait";
   if (f.state === "in" && (f.period ?? 0) >= 1) return "live";
   return "pend";
+}
+
+/**
+ * Cuánto llevaba rodando el R1 según el reloj de ESPN («R1, 4:44» = 16 s; los
+ * asaltos son de 5 min). Sin reloj legible («R1, -»), 0: no se inventa.
+ */
+function segundosDelR1(detalle: string | null): number {
+  const m = /^R1,\s*(\d+):(\d{2})/.exec(detalle ?? "");
+  if (!m) return 0;
+  return Math.max(0, 300 - (Number(m[1]) * 60 + Number(m[2])));
 }
 
 // Un hueco son tres minutos seguidos sin muestras: el descanso entre asaltos
@@ -872,10 +895,17 @@ export function construirPulso(
     if (i < 0 || i > 59) continue;
     barras[i] += 1;
     ultimaDelMinuto[i] = f;
+    // La marca va en la primera muestra del combate dentro de la hora, pero
+    // SOLO si ahí empieza de verdad: un R1 cuyo reloj dice que arrancó dentro
+    // de la hora. Un combate que ya iba rodando al abrirse la hora (escena B:
+    // el combate 1 estaba en «R3, 1:02» a las 15:10Z) no lleva marca en el
+    // minuto 0, que diría que empezó ahí.
     if (f.state === "in" && !marcados.has(f.fight_id)) {
       marcados.add(f.fight_id);
       const n = numeroDe.get(f.fight_id);
-      if (n != null) marcas.push({ min: i, etiqueta: `C${n}` });
+      if (n != null && f.period === 1 && t - segundosDelR1(f.status_detail) * 1000 >= desdeMs) {
+        marcas.push({ min: i, etiqueta: `C${n}` });
+      }
     }
   }
 

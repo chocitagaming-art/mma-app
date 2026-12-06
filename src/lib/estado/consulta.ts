@@ -20,6 +20,7 @@ import {
 } from "@/lib/estado/veredicto";
 import { localBody } from "@/lib/local-bodies";
 import { localHeadshot } from "@/lib/local-headshots";
+import { fechaCortaMadrid } from "@/lib/estado/registro";
 
 // Las consultas del panel de estado. Todo SELECT.
 //
@@ -517,6 +518,12 @@ function aIso(v: string | Date | null): string | null {
   return v instanceof Date ? v.toISOString() : v;
 }
 
+/** «sáb 5-dic» en hora de España, o «sin fecha». */
+function fechaVelada(v: string | Date | null): string {
+  const iso = aIso(v);
+  return iso ? fechaCortaMadrid(iso) : "sin fecha";
+}
+
 const num = (v: string | null | undefined): number => Number(v ?? 0) || 0;
 
 // 🪤 EL HERMANO HONESTO DE `num`, y la diferencia son cuatro caracteres.
@@ -577,7 +584,7 @@ export async function obtenerEstado(): Promise<Estado> {
     };
     bloques.push({
       titulo: "La última velada",
-      subtitulo: `${ultima.name ?? `Evento ${ultima.id}`} · ${aIso(ultima.start_time)?.slice(0, 10) ?? "sin fecha"}`,
+      subtitulo: `${ultima.name ?? `Evento ${ultima.id}`} · ${fechaVelada(ultima.start_time)}`,
       comprobaciones: comprobarVelada(datos),
     });
   }
