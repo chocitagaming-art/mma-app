@@ -170,6 +170,11 @@ function resultWords(row: LiveRow): string {
  * tomorrow» and nothing on the night ever lifts it, so it read as a result still pending. A row
  * with an outcome is already ESPN's Final (the live loop writes the winner only then): «Finalizada»,
  * as the rows of «Resultados». «Provisional hasta UFCStats» stays in the terminado block's note.
+ * The base CAN tell a UFCStats-confirmed fight apart with no new column: only the UFCStats loaders
+ * (backfill_results & co.) write fight_stats rows and fights.referee, and the live ESPN loop writes
+ * neither (6-dic: every card since 15-oct has them on all its fights, the 1105's ESPN-only result
+ * on none). A plate keyed on `exists (select 1 from fight_stats s where s.fight_id = f.id)` is the
+ * owner's call, not taken here.
  */
 function LastResult({ row }: { row: LiveRow }) {
   const { bout, outcome } = row;
