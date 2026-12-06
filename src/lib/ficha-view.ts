@@ -153,11 +153,15 @@ export function performanceHeadline(
   };
 }
 
-/** «Historial»: title fights among the last ten, or the wins among them. */
+/**
+ * «Historial»: title fights among the last ten, or the wins among them. Only
+ * the UFC belt is «el título» [b-regionales]: the regional belts of the ESPN
+ * rows («Título LFA» on their plate) are not counted.
+ */
 export function historyHeadline(fullHistory: FighterHistoryItem[]): Headline | null {
   const last = fullHistory.filter(isFought).slice(0, 10);
   if (last.length === 0) return null;
-  const titles = last.filter((fight) => fight.isTitleFight).length;
+  const titles = last.filter((fight) => fight.isTitleFight && fight.origin !== "espn").length;
   if (titles > 0) {
     // Title fights are about belts: gold.
     return { figure: titles, text: `de sus últimas ${last.length} peleas fueron por el título`, tone: "belt" };

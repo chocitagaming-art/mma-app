@@ -43,3 +43,20 @@ export function promotionBadge(
 
   return { label, className };
 }
+
+export type TitlePlate = {
+  /** What the gold plate says: «Título» or «Título LFA». */
+  text: string;
+  /** Its accessible name (and tooltip, for a promotion cut short). */
+  label: string;
+};
+
+/**
+ * [b-regionales] (the owner, 7-dic): «Título» alone is the UFC belt. A belt of
+ * another promotion in the ESPN history carries its name: «Título LFA».
+ */
+export function titlePlate(fight: Pick<FighterHistoryItem, "origin" | "promotion">): TitlePlate {
+  const promotion = fight.origin === "espn" ? fight.promotion?.trim() : "";
+  if (!promotion) return { text: "Título", label: "Pelea por el título" };
+  return { text: `Título ${promotion}`, label: `Pelea por el título de ${promotion}` };
+}

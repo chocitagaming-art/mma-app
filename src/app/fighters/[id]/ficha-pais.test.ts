@@ -72,3 +72,20 @@ describe("/fighters/[id]: apellidos largos (opción 3, apretar la letra)", () =>
     );
   });
 });
+
+// [b-regionales] (7-dic): the gold plate of the history says whose belt it is
+// («Título LFA»); the text comes from titlePlate (lib/promotion-badge.test.ts).
+describe("/fighters/[id]: la placa de título del historial", () => {
+  it("🔴 usa titlePlate y no un «Título» a pelo", () => {
+    expect(page).toMatch(/const plate = titlePlate\(fight\);/);
+    expect(page).toMatch(
+      /<span className="plate plate--gold hr__tit" aria-label=\{plate\.label\} title=\{plate\.label\}>\s*<span>\{plate\.text\}<\/span>\s*<\/span>/,
+    );
+    expect(page).not.toMatch(/aria-label="Pelea por el título">\s*Título\s*<\/span>/);
+  });
+
+  it("un nombre de promotora largo se recorta con puntos suspensivos, no rompe la fila", () => {
+    expect(css).toMatch(/\.ficha \.hr__tit\s*\{[^}]*max-width:[^}]*\}/);
+    expect(css).toMatch(/\.ficha \.hr__tit > span\s*\{[^}]*text-overflow:\s*ellipsis/);
+  });
+});

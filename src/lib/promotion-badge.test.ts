@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { promotionBadge } from "@/lib/promotion-badge";
+import { promotionBadge, titlePlate } from "@/lib/promotion-badge";
 
 describe("promotionBadge", () => {
   it("maps rows without origin (UFC, tabla `fights`) to the red UFC badge", () => {
@@ -59,5 +59,27 @@ describe("promotionBadge", () => {
       label: "Otra",
       className: "bg-muted text-muted-foreground",
     });
+  });
+});
+
+// [b-regionales] (the owner, 7-dic): the belts of other promotions in the ESPN
+// history (LFA, Bellator, Pancrase…) are not «Título» alone, which reads as the
+// UFC belt: «Título LFA». The UFC rows keep «Título».
+describe("[b-regionales] titlePlate", () => {
+  it("UFC row → «Título», the UFC belt", () => {
+    expect(titlePlate({})).toEqual({ text: "Título", label: "Pelea por el título" });
+  });
+
+  it("🔴 a regional belt carries its promotion", () => {
+    expect(titlePlate({ origin: "espn", promotion: "LFA" })).toEqual({
+      text: "Título LFA",
+      label: "Pelea por el título de LFA",
+    });
+    expect(titlePlate({ origin: "espn", promotion: "Bellator" }).text).toBe("Título Bellator");
+  });
+
+  it("an ESPN row with no promotion says «Título» and nothing invented", () => {
+    expect(titlePlate({ origin: "espn", promotion: null })).toEqual({ text: "Título", label: "Pelea por el título" });
+    expect(titlePlate({ origin: "espn", promotion: "  " }).text).toBe("Título");
   });
 });
