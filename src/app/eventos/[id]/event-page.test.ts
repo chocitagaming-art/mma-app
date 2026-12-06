@@ -49,6 +49,11 @@ vi.mock("@/lib/queries/fights", () => ({
 vi.mock("@/lib/queries/live", () => ({
   getLiveFightStats: async () => data.live,
 }));
+// t1/estelar-cifras: the main event's figures (event-figures-page.test.ts).
+// No base in a unit test: empty, as the query degrades.
+vi.mock("@/lib/queries/main-fight-figures", () => ({
+  getMainFightFigures: async () => ({ official: [], sample: null, scorecards: [] }),
+}));
 
 const { default: EventDetailPage } = await import("@/app/eventos/[id]/page");
 

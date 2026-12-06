@@ -243,6 +243,192 @@
     color: var(--ink);
   }
 
+  /* ---------- 1a' · past: the figures under the headline (t1/estelar-cifras) ----------
+     Mock-up A (6-dic-2026): «El estelar, en cifras» and «La noche, en 4
+     cifras» fill the gap under the headline. The DOM order is the phone's
+     (headline, winner, figures, bookmakers' box); the grid's areas put the
+     figures in the first column on a desktop (media blocks at the end). The
+     main event's rows are the system's mirror (.mir); no red but the
+     headline's figure, the corner squares and the «Gana» plate. */
+  .evd .res-top--cifras > .titular,
+  .evd .res-top--cifras > .res-head {
+    grid-area: head;
+  }
+  .evd .res-top--cifras > .rh__win {
+    grid-area: win;
+  }
+  .evd .res-top--cifras > .res-cifras {
+    grid-area: cifras;
+  }
+  .evd .res-top--cifras > .res-side {
+    grid-area: side;
+  }
+  .evd .res-cifras {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    gap: var(--s6);
+    align-content: start;
+    min-width: 0;
+  }
+  .evd .ecf {
+    /* the mirror goes compact by the panel's width, not the screen's: at
+       1181-1300 px the first column is ~450 px */
+    container: ecf / inline-size;
+    padding: var(--s5);
+    background: var(--air-panel);
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  .evd .ecf__k,
+  .evd .ncf__k {
+    margin: 0;
+  }
+  .evd .res-top .ecf .titular {
+    max-width: 30ch;
+    margin: var(--s2) 0 0;
+  }
+  .evd .ecf .titular small {
+    margin-top: var(--s2);
+    font-size: 0.94rem;
+  }
+  .evd .ecf .mir {
+    margin-top: var(--s5);
+  }
+  .evd .ecf__gana {
+    flex: none;
+    font-size: 0.72rem;
+  }
+  .evd .ecf__cards {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2) var(--s3);
+    margin: var(--s5) 0 0;
+    padding-top: var(--s4);
+    border-top: 1px solid var(--rule);
+    font-size: 0.84rem;
+    color: var(--ink-3);
+  }
+  .evd .ecf__card {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 5px 10px;
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  .evd .ecf__card b {
+    font: 700 var(--n-m) / 1 var(--f-display);
+    font-stretch: 118%;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .evd .ecf__card small {
+    font: 500 0.75rem/1 var(--f-text);
+    color: var(--ink-3);
+  }
+  .evd .ecf__card--empty {
+    box-shadow: none;
+    outline: 1px dashed var(--rule);
+    outline-offset: -1px;
+    font: 700 var(--n-m) / 1 var(--f-display);
+    font-stretch: 118%;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+  @container ecf (max-width: 460px) {
+    .evd .ecf .mir__r {
+      grid-template-columns: minmax(0, 1fr) 7ch 6.8rem 7ch minmax(0, 1fr);
+      gap: 6px;
+      font: 700 1.1rem/1 var(--f-display);
+      font-stretch: 85%;
+      font-variant-numeric: tabular-nums;
+    }
+    .evd .ecf .mir__v {
+      font-size: 1.1rem;
+      font-stretch: 85%;
+    }
+    .evd .ecf .mir__k {
+      font-stretch: 100%;
+      letter-spacing: 0.02em;
+      overflow-wrap: anywhere;
+      hyphens: auto;
+    }
+  }
+
+  .evd .ncf {
+    container: ncf / inline-size;
+  }
+  .evd .ncf__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s3);
+    margin: var(--s3) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .evd .ncf__box {
+    min-width: 0;
+    padding: var(--s4) 18px;
+    background: var(--air-panel);
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  .evd .ncf__n {
+    display: block;
+    font: 800 var(--n-l) / 1 var(--f-display);
+    font-stretch: 118%;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .evd .ncf__bar {
+    display: flex;
+    gap: 2px;
+    height: 6px;
+    margin: 10px 0 8px;
+  }
+  .evd .ncf__bar i {
+    flex-basis: 0;
+    min-width: 2px;
+  }
+  .evd .ncf__bar .ko {
+    background: var(--ink);
+  }
+  .evd .ncf__bar .sub {
+    background: var(--ink-2);
+  }
+  .evd .ncf__bar .dec {
+    background: color-mix(in srgb, var(--ink-3) 45%, transparent);
+  }
+  .evd .ncf__t {
+    margin: var(--s2) 0 0;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .evd .ncf__bar + .ncf__t {
+    margin-top: 0;
+  }
+  .evd .ncf__t b {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .evd .ncf__short {
+    display: none;
+  }
+  /* a narrow column (1181-1300 px, and the phone): the figures one size down */
+  @container ncf (max-width: 520px) {
+    .evd .ncf__n {
+      font-size: var(--n-m);
+    }
+    .evd .ncf__grid {
+      gap: var(--s2);
+    }
+    .evd .ncf__box {
+      padding: var(--s3);
+    }
+  }
+
   /* ---------- 1b · upcoming: the official poster beside the actions ---------- */
   .evd .ev-act {
     display: grid;
@@ -821,6 +1007,74 @@
     }
     .evd .frx .mir__v {
       font-size: 1rem;
+    }
+  }
+  /* the figures under the headline (1a'): where they sit, by width */
+  @media (min-width: 1181px) {
+    /* mock-up A: the first column holds the headline and the figures; the
+       winner (at the top, as tall as the mock-up's 560 px) and the
+       bookmakers' box span both rows */
+    .evd .res-top--cifras {
+      grid-template-areas:
+        "head win side"
+        "cifras win side";
+      grid-template-rows: auto 1fr;
+    }
+    .evd .res-top--cifras.res-top--nowin {
+      grid-template-areas:
+        "head side"
+        "cifras side";
+    }
+    .evd .res-top--cifras .rh__win {
+      align-self: start;
+      height: 560px;
+    }
+    .evd .res-top--cifras .rh__win .rh__ph {
+      bottom: var(--s6);
+    }
+  }
+  @media (min-width: 901px) and (max-width: 1180px) {
+    /* the first column is ~370 px here: the figures take the winner's
+       column too, under his photo */
+    .evd .res-top--cifras {
+      grid-template-areas:
+        "head win side"
+        "cifras cifras side";
+    }
+    .evd .res-top--cifras.res-top--nowin {
+      grid-template-areas:
+        "head side"
+        "cifras side";
+    }
+    .evd .res-top--cifras .rh__win .rh__ph {
+      bottom: 0;
+    }
+  }
+  @media (max-width: 900px) {
+    /* mock-up A at 390: under the winner's photo, before «Favorito de las casas» */
+    .evd .res-top--cifras {
+      grid-template-areas: "head" "win" "cifras" "side";
+    }
+    .evd .res-top--cifras.res-top--nowin {
+      grid-template-areas: "head" "cifras" "side";
+    }
+  }
+  @media (max-width: 640px) {
+    .evd .ecf {
+      padding: 18px;
+    }
+    /* the phone's mock-up: the cards' line is the label and the note */
+    .evd .ecf__cards .lbl {
+      flex-basis: 100%;
+    }
+    .evd .ecf__card--empty {
+      display: none;
+    }
+    .evd .ncf__long {
+      display: none;
+    }
+    .evd .ncf__short {
+      display: inline;
     }
   }
   @media (pointer: coarse), (hover: none) {

@@ -15,6 +15,7 @@ import { EventStartTime } from "@/components/event-start-time";
 import { EventWatchOptions } from "@/components/event-watch-options";
 import { EventWeighInsSection } from "@/components/event-weigh-ins";
 import { BonusPlate, EventCardRow } from "@/components/evento/card-row";
+import { MainFightFiguresPanel, NightFiguresPanel } from "@/components/evento/event-figures";
 import { FavoriteTallyBox } from "@/components/evento/favorite-tally";
 import { EventMainFaceOff } from "@/components/fight/fight-face-off";
 import { FightVideoPlayer } from "@/components/fight-video-player";
@@ -30,6 +31,7 @@ import {
   splitEventName,
   upcomingMainHeadline,
 } from "@/lib/event-card";
+import { buildMainFigures, buildNightFigures } from "@/lib/event-figures";
 import { groupBoutsBySegment } from "@/lib/event-sections";
 import { listEs } from "@/lib/ficha-view";
 import { formatDate, formatMethod } from "@/lib/format";
@@ -41,6 +43,7 @@ import { getEventForm, getFighterBody } from "@/lib/queries/event-form";
 import { getEventDetail, getEventWeighIns } from "@/lib/queries/events";
 import { getFightDetail } from "@/lib/queries/fights";
 import { getLiveFightStats } from "@/lib/queries/live";
+import { getMainFightFigures } from "@/lib/queries/main-fight-figures";
 import { parseId } from "@/lib/route-params";
 import { buildEventJsonLd, serializeJsonLd } from "@/lib/structured-data";
 import { getLivePick, needsLiveDetection, resolveEventVideo } from "@/lib/ufc-tv";
@@ -242,11 +245,28 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
   // bout is the face-off on top (final/v2/evento-proximo.html §1).
   const faceOffBout =
     isUpcoming && mainBout && mainBout.red.id != null && mainBout.blue.id != null ? mainBout : null;
-  const [form, winnerBody, mainFight] = await Promise.all([
+  // t1/estelar-cifras (mock-up A, 6-dic): a past event's figures under the
+  // headline. Not on the air: the live sample is not the final word yet.
+  const withFigures = !isUpcoming && !liveCard;
+  const [form, winnerBody, mainFight, mainRaw] = await Promise.all([
     liveCard && !faceOffBout ? Promise.resolve(null) : getEventForm(event.id, fighterIds),
     winner?.id != null ? getFighterBody(winner.id) : Promise.resolve(null),
     faceOffBout ? getFightDetail(faceOffBout.fightId) : Promise.resolve(null),
+    // Never throws: it degrades to empty (one rejection here takes the page down).
+    withFigures && mainBout ? getMainFightFigures(mainBout.fightId) : Promise.resolve(null),
   ]);
+  const mainFigures =
+    mainBout && mainRaw
+      ? buildMainFigures({ bout: mainBout, raw: mainRaw, eventDate: event.eventDate, now: new Date() })
+      : null;
+  const nightFigures = withFigures ? buildNightFigures(event.bouts) : null;
+  const figures =
+    mainFigures || nightFigures ? (
+      <div className="res-cifras">
+        {mainFigures ? <MainFightFiguresPanel figures={mainFigures} /> : null}
+        {nightFigures ? <NightFiguresPanel figures={nightFigures} /> : null}
+      </div>
+    ) : null;
   const withFaceOff = faceOffBout != null && mainFight != null;
   const nextHeadline = withFaceOff ? upcomingMainHeadline(faceOffBout, form) : null;
   const cardTitular = isUpcoming && !liveCard ? cardHeadline(event.bouts) : null;
@@ -403,8 +423,12 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           {/* On the air the buttons («Ver en directo») go right under the
               header, as before: not 800 px down under the poster. */}
           {liveCard ? actions : null}
-          {!isUpcoming && (headline || tally || event.imageUrl) ? (
-            <div className={winner ? "res-top" : "res-top res-top--nowin"}>
+          {!isUpcoming && (headline || tally || event.imageUrl || figures) ? (
+            <div
+              className={["res-top", winner ? null : "res-top--nowin", figures ? "res-top--cifras" : null]
+                .filter(Boolean)
+                .join(" ")}
+            >
               {headline ? (
                 <Titular lede={headline.lede || undefined} className="ev-titular">
                   {headline.pre}
@@ -412,7 +436,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
                   {headline.post}
                 </Titular>
               ) : (
-                <span />
+                <span className="res-head" />
               )}
               {winner ? (
                 <figure className="rh__win" aria-labelledby="rh-win-c">
@@ -435,6 +459,10 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
                   </figcaption>
                 </figure>
               ) : null}
+              {/* Under the headline on a desktop; on a phone under the
+                  winner's photo and before the bookmakers' box (the grid's
+                  areas in evento.css: the DOM order is the phone's). */}
+              {figures}
               <div className="res-side">
                 {tally ? <FavoriteTallyBox tally={tally} sections={sections} /> : null}
                 {/* 5.2: the official poster stays inside a past event too, under

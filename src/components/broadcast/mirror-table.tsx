@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { mirrorBars, type MirrorRow } from "@/lib/tale-tape";
 
@@ -15,10 +15,11 @@ export function MirrorTable({
   label,
 }: {
   rows: MirrorRow[];
-  redName: string;
-  blueName: string;
+  /** The corners' names; a node so a «Gana» plate can ride along (event figures). */
+  redName: ReactNode;
+  blueName: ReactNode;
   /** Header of the middle column («Dato», «Por pelea», «Percentil»). */
-  column: string;
+  column: ReactNode;
   label: string;
 }) {
   return (
