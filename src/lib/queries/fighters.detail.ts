@@ -1,6 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { cache } from "react";
 
+import { cinturonUfcEspnSql, cinturonUfcSql } from "@/lib/cinturon-ufc";
 import { sql } from "@/lib/db";
 import {
   fightResultCaseSql,
@@ -117,7 +118,9 @@ async function getFighterDetailUncached(
         fi.id as fight_id,
         fi.event_id,
         e.name as event_name,
-        e.event_date,
+        -- Como texto: pg convierte un date en Date y el tipo dice string
+        -- (ranking-story hace eventDate.slice y la ficha saltaba al error).
+        e.event_date::text as event_date,
         case
           when fi.fighter_red_id = $1 then blue.id
           else red.id
@@ -144,7 +147,9 @@ async function getFighterDetailUncached(
         fi.end_time,
         fi.weight_class,
         fi.video_url,
-        fi.is_title_fight,
+        -- [d-titulo] Solo el cinturón UFC, no las finales del TUF ni del
+        -- Road to UFC (cinturon-ufc.ts).
+        ${cinturonUfcSql("fi", "e")} as is_title_fight,
         -- «Debut en UFC» (resolveUfcDebut): a Road to UFC bout or a cancelled
         -- one is not the UFC debut. Two columns of rows already loaded here
         -- instead of a query of its own.
@@ -348,7 +353,7 @@ async function getFighterDetailUncached(
         h.id,
         h.promotion,
         h.event_name,
-        h.event_date,
+        h.event_date::text as event_date,
         h.opponent_name,
         h.opponent_fighter_id,
         -- banderas: the linked rival's country (a subquery, so the FROM keeps its shape)
@@ -357,7 +362,9 @@ async function getFighterDetailUncached(
         h.method,
         h.end_round,
         h.end_time,
-        h.is_title_fight
+        -- [d-titulo] Fuera las finales del Road to UFC y del TUF que ESPN
+        -- marca como título (cinturon-ufc.ts).
+        ${cinturonUfcEspnSql("h")} as is_title_fight
       from fight_history_espn h
       where h.fighter_id = $1
         -- Fuera las que ya están en fights: ESPN publica algunos eventos de la

@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 
+import { cinturonUfcSql } from "@/lib/cinturon-ufc";
 import { sql } from "@/lib/db";
 import { currentWeightClassSql } from "@/lib/queries/current-weight-class";
 import type { SkillRadarEntry } from "@/lib/skill-radar";
@@ -46,7 +47,8 @@ async function getSkillRadarEntriesUncached(): Promise<SkillRadarEntry[]> {
         opp.sig_strikes_attempted as opp_sig_attempted,
         opp.takedowns_landed as opp_td_landed,
         opp.takedowns_attempted as opp_td_attempted,
-        fi.is_title_fight
+        -- [d-titulo] Solo el cinturón UFC (cinturon-ufc.ts).
+        ${cinturonUfcSql("fi", "e")} as is_title_fight
       from fight_stats fs
       join fights fi on fi.id = fs.fight_id
       join events e on e.id = fi.event_id and e.event_date >= '2001-01-01'

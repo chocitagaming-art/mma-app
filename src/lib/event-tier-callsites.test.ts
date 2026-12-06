@@ -261,3 +261,44 @@ describe("la lista de /eventos sin Road To UFC · dónde se usa", () => {
     expect(llamadasLista(cuerpo as string), queEs).toBe(0);
   });
 });
+
+// [d-relleno] LA VELADA DE RELLENO RETIRADA («TBD vs. TBD», la 1102: pasada y
+// sin combates activos) no sale en lo que lista lo PASADO: «Pasados» (conteo y
+// filas en un WHERE), sus años, el buscador, «Último evento» y el sitemap. NO
+// va en «Próximos» (un futuro sin combates está anunciado de verdad) ni en la
+// ficha, que sigue abriendo por su URL: no se borra nada.
+function llamadasRelleno(fuente: string): number {
+  return (fuente.match(/sinRellenoRetiradoSql\(/g) ?? []).length;
+}
+
+describe("[d-relleno] el filtro de la velada de relleno · dónde se usa", () => {
+  it("🔴 en events.ts (cuatro funciones) y en el sitemap, y en ningún otro sitio de src/", () => {
+    const reparto: Record<string, number> = {};
+    for (const ruta of FUENTES) {
+      if (ruta === DEFINICION) continue;
+      const cuantas = llamadasRelleno(leerFuente(ruta));
+      if (cuantas > 0) reparto[ruta] = cuantas;
+    }
+    expect(reparto).toEqual({ "lib/queries/events.ts": 4, "app/sitemap.ts": 1 });
+    const conFiltro = [...FUNCIONES]
+      .filter(([, cuerpo]) => llamadasRelleno(cuerpo) > 0)
+      .map(([nombre]) => nombre)
+      .sort();
+    expect(conFiltro).toEqual([
+      "getEventYears",
+      "getLastEventResultsUncached",
+      "getPastEventsUncached",
+      "searchEvents",
+    ]);
+  });
+
+  it.each([
+    ["getUpcomingEventsUncached", "«Próximos»: el «TBD vs. TBD» de febrero está anunciado"],
+    ["getEventDetailUncached", "la ficha: sigue abriendo, no se borra nada"],
+    ["getNextEventHeroUncached", "el hero: ya lleva conCarteleraSql"],
+  ])("🪤 %s no lo lleva (%s)", (funcion, queEs) => {
+    const cuerpo = FUNCIONES.get(funcion);
+    expect(cuerpo, `${funcion} ya no existe en events.ts (${queEs})`).toBeDefined();
+    expect(llamadasRelleno(cuerpo as string), queEs).toBe(0);
+  });
+});

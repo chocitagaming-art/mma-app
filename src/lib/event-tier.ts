@@ -107,6 +107,38 @@ export function conCarteleraSql(alias = "e"): string {
 }
 
 /**
+ * [d-relleno] El predicado SQL de «este evento NO es una velada de relleno ya
+ * pasada»: fuera los eventos con fecha pasada (o sin fecha) y ningún combate
+ * activo. Combates activos = `status IS DISTINCT FROM 'cancelled'` (NULL es
+ * activo).
+ *
+ * EL PROBLEMA QUE ARREGLA. ufc.com anuncia veladas «TBD vs. TBD» sin combates y
+ * a veces las retira (la 1102). Al pasar su fecha caían en «Pasados» vacías. El
+ * dueño, el 6-dic-2026: ocultarlas, SIN borrarlas. Va en las listas de eventos
+ * pasados («Pasados» y sus años), el buscador, «Último evento» y el sitemap. NO
+ * va en «Próximos» ni en la ficha: un evento futuro sin combates está anunciado
+ * de verdad, y la ficha de uno pasado sigue abriendo por su URL.
+ *
+ * Es otra pregunta que `conCarteleraSql` («¿tiene cartelera la próxima?») y por
+ * eso es otro predicado: aquel no puede ir en las listas (un evento futuro sin
+ * combates desaparecería de «Próximos» y del buscador).
+ *
+ * HOY (6-dic-2026) no esconde nada: 0 de los 798 eventos pasados están vacíos.
+ *
+ * El alias vacío se resuelve como `events.id`, como en `conCarteleraSql`.
+ */
+export function sinRellenoRetiradoSql(alias = "e"): string {
+  const prefijo = alias ? `${alias}.` : "";
+  const id = alias ? `${alias}.id` : "events.id";
+  return (
+    `NOT ((${prefijo}event_date IS NULL OR ${prefijo}event_date < CURRENT_DATE) ` +
+    "AND NOT EXISTS (SELECT 1 FROM fights f_relleno " +
+    `WHERE f_relleno.event_id = ${id} ` +
+    "AND f_relleno.status IS DISTINCT FROM 'cancelled'))"
+  );
+}
+
+/**
  * Qué tipos salen en la LISTA de /eventos («Pasados» y «Próximos»). Es otra
  * pregunta que la del destacado, con otra respuesta: el dueño, el 30-oct-2026,
  * mirando «Pasados», sacó de ahí los Road To UFC (2 combates, sin póster ni

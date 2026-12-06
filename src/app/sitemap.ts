@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 
 import { sql } from "@/lib/db";
+import { sinRellenoRetiradoSql } from "@/lib/event-tier";
 import { SITE_URL as SITE } from "@/lib/site-url";
 
 // Páginas estáticas + un nodo por cada perfil de luchador y cada evento (leídos en vivo
@@ -49,7 +50,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const [fighters, events] = await Promise.all([
       sql<{ id: number }>("SELECT id FROM fighters ORDER BY id"),
-      sql<{ id: number }>("SELECT id FROM events ORDER BY id"),
+      // [d-relleno] Sin las veladas de relleno que ufc.com retira (pasadas y
+      // sin un combate activo): su ficha sigue abriendo, pero no se anuncia.
+      sql<{ id: number }>(
+        `SELECT e.id FROM events e WHERE ${sinRellenoRetiradoSql("e")} ORDER BY e.id`,
+      ),
     ]);
 
     const fighterRoutes: MetadataRoute.Sitemap = fighters.map((row) => ({
