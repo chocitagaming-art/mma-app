@@ -41,7 +41,7 @@ import { conCarteleraSql, eventoPrincipalSql } from "@/lib/event-tier";
  */
 export type NivelDirecto =
   | "sin-velada" | "esperando" | "grabando" | "pausa" | "grabada"
-  | "atencion" | "perdiendose";
+  | "decision" | "atencion" | "perdiendose";
 
 export type Directo = {
   nivel: NivelDirecto;
@@ -60,6 +60,64 @@ export type Directo = {
   enCurso: BoutEnCurso | null;
   resultados: Resultados | null;
   parte: string[];
+  /**
+   * [n-7] La velada está cerrada (por reloj o porque el cartel está sellado).
+   * Con ella cerrada, «Ahora mismo» dice «Nada en curso» y no la última fila
+   * viva que se tocó (que el domingo seguía siendo el penúltimo combate).
+   */
+  terminada: boolean;
+  /** [n-7] Hay un combate esperando la decisión de ESPN (escena B de despacho.md). */
+  decision: Decision | null;
+  /** [n-7] Los combates del evento en el orden de la noche (1 = el primero). */
+  noche: CombateNoche[];
+  /** [n-7] Muestras por minuto de la última hora. Solo con la ventana abierta. */
+  pulso: Pulso | null;
+};
+
+/** El cuadro de un combate en «La noche». */
+export type EstadoCombate = "fin" | "live" | "wait" | "pend";
+
+export type CombateNoche = {
+  /** Orden de la noche: 1 es el primero que se pelea (bout_order más alto). */
+  numero: number;
+  fightId: number;
+  rojo: string | null;
+  azul: string | null;
+  estado: EstadoCombate;
+  /** Muestras grabadas de este combate: su película. */
+  muestras: number;
+};
+
+export type Decision = {
+  /** Número del combate en el orden de la noche, si se sabe. */
+  numero: number | null;
+  rojo: string | null;
+  azul: string | null;
+  asalto: number;
+  asaltosProgramados: number;
+  /** Cuándo acabó el último asalto: la primera muestra con ese «End R». */
+  desdeUtc: string | null;
+  esperaSegundos: number | null;
+};
+
+export type ZonaPulso = {
+  /** Minuto donde empieza el hueco (0 = hace 60 min) y donde acaba (exclusivo). */
+  desde: number;
+  hasta: number;
+  tipo: "entre" | "decision" | "resultado" | "sin-muestras";
+};
+
+export type Pulso = {
+  desdeUtc: string;
+  hastaUtc: string;
+  /** 60 cuentas, una por minuto, de la más vieja a la más reciente. */
+  barras: number[];
+  zonas: ZonaPulso[];
+  /**
+   * Dónde empieza cada combate dentro de la hora: «C3». Solo los que empiezan
+   * DENTRO de la hora (su R1 arrancó después de `desdeUtc`).
+   */
+  marcas: { min: number; etiqueta: string }[];
 };
 
 export type EventoDirecto = {
@@ -88,6 +146,9 @@ export type BoutEnCurso = {
   detalle: string | null;
   asalto: number | null;
   reloj: string | null;
+  /** [n-7] 'in' o 'post', y su número en el orden de la noche. */
+  estado: string | null;
+  numero: number | null;
 };
 
 export type Resultados = { total: number; conGanador: number; conMetodo: number };
@@ -120,6 +181,14 @@ const SILENCIO_MALO_S = 180;
 // de `Pre-fight` a `R1` en el primer combate. 25 min cubre los dos con margen.
 // Por encima ya no es una pausa: es que el bucle se ha muerto.
 const PAUSA_ESPERADA_MAX_S = 25 * 60;
+
+// [n-7] Cuánto puede tardar ESPN en publicar una decisión antes de extrañarse.
+// Medido en la 1105 (5-dic-2026), combate 3: «End R3» a las 16:05:13Z y
+// «Final» a las 16:17:46Z, 12 min 33 s. Toda esa espera ESPN deja
+// `state='in'`, así que el panel la leía como un asalto rodando sin muestras y
+// decía SE ESTÁ PERDIENDO. 15 min: pasado eso, ámbar y mirar ESPN. El rojo
+// sigue llegando con PAUSA_ESPERADA_MAX_S si el bucle deja de tocar nada.
+const ESPERA_DECISION_MAX_S = 15 * 60;
 
 // Margen de gracia del arranque. La ventana se abre 20 min antes del primer
 // combate y ESPN tarda otro cuarto de hora en pasar de `Pre-fight` a `R1`
@@ -159,6 +228,11 @@ type FilaGrabacion = {
 type FilaResultados = { total: string; ganador: string; metodo: string };
 
 type FilaEnCurso = {
+  fight_id: number | null;
+  status_name: string | null;
+  scheduled_rounds: number | null;
+  /** Primera muestra con este mismo `status_detail` y asalto: desde cuándo dura. */
+  desde_detalle: string | Date | null;
   status_detail: string | null;
   period: number | null;
   display_clock: string | null;
@@ -237,8 +311,17 @@ const RESULTADOS_SQL = `
 // veredicto. Ordena por `updated_at`, así que esta fila trae además el pulso más
 // reciente de todo el evento. 🪤 Ya se ordenaba por esa columna sin traerla: el
 // panel tenía el dato a un carácter de distancia y gritaba igual.
+//
+// [n-7] Y trae lo que hace falta para saber si se espera una decisión: a
+// cuántos asaltos es (`scheduled_rounds`), el `status_name` de ESPN y desde
+// cuándo dura el «End R» de ahora (la primera muestra con ese mismo detalle).
 const EN_CURSO_SQL = `
-  SELECT l.status_detail, l.period, l.display_clock, l.state, l.updated_at,
+  SELECT l.fight_id, l.status_name, l.status_detail, l.period, l.display_clock,
+         l.state, l.updated_at, f.scheduled_rounds,
+         (SELECT MIN(s.sampled_at) FROM live_fight_stat_samples s
+           WHERE s.fight_id = l.fight_id
+             AND s.period IS NOT DISTINCT FROM l.period
+             AND s.status_detail IS NOT DISTINCT FROM l.status_detail) AS desde_detalle,
          rf.name AS rojo, bf.name AS azul
   FROM live_fight_stats l
   JOIN fights f ON f.id = l.fight_id
@@ -247,6 +330,59 @@ const EN_CURSO_SQL = `
   WHERE f.event_id = $1
   ORDER BY l.updated_at DESC NULLS LAST
   LIMIT 1`;
+
+// [n-7] «LA NOCHE»: los combates del evento en el orden en que se pelean, con
+// el estado de su fila viva y su película. Mismo filtro de canceladas que
+// RESULTADOS_SQL (`IS DISTINCT FROM`, nunca `!=`: los vivos tienen NULL).
+// `bout_order` va al revés que la noche: el 1 es el estelar.
+const NOCHE_SQL = `
+  SELECT f.id, f.bout_order, f.scheduled_rounds,
+         (f.winner_id IS NOT NULL OR f.method IS NOT NULL) AS resuelto,
+         lv.state, lv.status_name, lv.status_detail, lv.period,
+         rf.name AS rojo, bf.name AS azul,
+         (SELECT COUNT(*) FROM live_fight_stat_samples s
+           WHERE s.fight_id = f.id)::text AS muestras
+  FROM fights f
+  LEFT JOIN live_fight_stats lv ON lv.fight_id = f.id
+  LEFT JOIN fighters rf ON rf.id = f.fighter_red_id
+  LEFT JOIN fighters bf ON bf.id = f.fighter_blue_id
+  WHERE f.event_id = $1
+    AND f.status IS DISTINCT FROM 'cancelled'
+  ORDER BY f.bout_order DESC NULLS LAST, f.id`;
+
+// [n-7] EL PULSO: las muestras de la última hora, una a una (unas 150 con un
+// asalto rodando cada 24 s). Se agrupan por minuto en `construirPulso`, que es
+// pura y se prueba sin base. Solo se pide con la ventana abierta.
+const PULSO_SQL = `
+  SELECT s.fight_id, s.sampled_at, s.state, s.status_name, s.status_detail, s.period
+  FROM live_fight_stat_samples s
+  JOIN fights f ON f.id = s.fight_id
+  WHERE f.event_id = $1
+    AND s.sampled_at > NOW() - INTERVAL '60 minutes'
+  ORDER BY s.sampled_at`;
+
+type FilaNoche = {
+  id: number;
+  bout_order: number | null;
+  scheduled_rounds: number | null;
+  resuelto: boolean | null;
+  state: string | null;
+  status_name: string | null;
+  status_detail: string | null;
+  period: number | null;
+  rojo: string | null;
+  azul: string | null;
+  muestras: string;
+};
+
+export type FilaPulso = {
+  fight_id: number;
+  sampled_at: string | Date;
+  state: string | null;
+  status_name: string | null;
+  status_detail: string | null;
+  period: number | null;
+};
 
 function aIso(v: string | Date | null): string | null {
   if (v == null) return null;
@@ -274,6 +410,7 @@ export async function obtenerDirecto(): Promise<Directo> {
       nivel: "sin-velada", generadoUtc, ventanaAbierta: false, asaltoRodando: false,
       evento: null, grabacion: null, enCurso: null, resultados: null,
       parte: ["No hay ninguna velada cerca. Nada que vigilar."],
+      terminada: false, decision: null, noche: [], pulso: null,
     };
   }
 
@@ -287,13 +424,17 @@ export async function obtenerDirecto(): Promise<Directo> {
     abre != null && cierra != null && ahora.getTime() >= abre && ahora.getTime() <= cierra;
   const yaTermino = cierra != null && ahora.getTime() > cierra;
 
-  // Las cuatro a la vez: son independientes y el panel se refresca cada 15 s
-  // durante una velada. En serie, cuatro idas y vueltas a Neon por refresco.
-  const [[gr], [vivas], [res], [curso]] = await Promise.all([
+  // Todas a la vez: son independientes y el panel se refresca cada 15 s
+  // durante una velada. En serie, una ida y vuelta a Neon por consulta.
+  // [n-7] Cinco con la ventana cerrada y seis con ella abierta: el pulso de la
+  // última hora solo se pide cuando puede haber algo que enseñar.
+  const [[gr], [vivas], [res], [curso], filasNoche, filasPulso] = await Promise.all([
     sql<FilaGrabacion>(GRABACION_SQL, [ev.id]),
     sql<{ n: string }>(VIVAS_SQL, [ev.id]),
     sql<FilaResultados>(RESULTADOS_SQL, [ev.id]),
     sql<FilaEnCurso>(EN_CURSO_SQL, [ev.id]),
+    sql<FilaNoche>(NOCHE_SQL, [ev.id]),
+    ventanaAbierta ? sql<FilaPulso>(PULSO_SQL, [ev.id]) : Promise.resolve(null),
   ]);
 
   const muestras = Number(gr?.muestras ?? 0);
@@ -324,14 +465,54 @@ export async function obtenerDirecto(): Promise<Directo> {
   const combatesConMetodo = Number(res?.metodo ?? 0);
   const combatesConGanador = Number(res?.ganador ?? 0);
 
+  const noche: CombateNoche[] = (filasNoche ?? []).map((f, i) => ({
+    numero: i + 1,
+    fightId: f.id,
+    rojo: f.rojo,
+    azul: f.azul,
+    estado: estadoCombate({ ...f, resuelto: f.resuelto === true, asaltosProgramados: f.scheduled_rounds }),
+    muestras: Number(f.muestras ?? 0),
+  }));
+  const numeroDe = new Map(noche.map((c) => [c.fightId, c.numero]));
+  const numeroEnCurso = curso?.fight_id != null ? numeroDe.get(curso.fight_id) ?? null : null;
+
+  // [n-7] ¿Se está esperando la decisión? «End R» del último asalto programado.
+  let decision: Decision | null = null;
+  if (curso && esFinDelUltimoAsalto({ ...curso, asaltosProgramados: curso.scheduled_rounds })) {
+    const desdeIso = aIso(curso.desde_detalle) ?? ultimaIso;
+    decision = {
+      numero: numeroEnCurso,
+      rojo: curso.rojo,
+      azul: curso.azul,
+      asalto: curso.period ?? 0,
+      asaltosProgramados: curso.scheduled_rounds ?? 0,
+      desdeUtc: desdeIso,
+      esperaSegundos:
+        desdeIso == null ? null : Math.floor((ahora.getTime() - new Date(desdeIso).getTime()) / 1000),
+    };
+  }
+
   const { nivel, parte } = decidir({
     ventanaAbierta, yaTermino, muestras, ritmo, silencioSegundos,
     faltanSegundos, asaltoRodando, silencioVivasSegundos,
     combatesTotales, combatesConMetodo, combatesConGanador,
+    decision: decision
+      ? {
+          esperaSegundos: decision.esperaSegundos,
+          etiqueta: etiquetaCombate(decision.numero, decision.rojo, decision.azul),
+          asalto: decision.asalto,
+          asaltosProgramados: decision.asaltosProgramados,
+        }
+      : null,
   });
+
+  const programados = new Map((filasNoche ?? []).map((f) => [f.id, f.scheduled_rounds ?? null]));
+  const pulso = filasPulso ? construirPulso(filasPulso, ahora.getTime(), numeroDe, programados) : null;
 
   return {
     nivel, generadoUtc, ventanaAbierta, asaltoRodando,
+    terminada: yaTermino || cartelSellado(combatesTotales, combatesConGanador, combatesConMetodo),
+    decision, noche, pulso,
     evento: {
       id: ev.id,
       nombre: ev.name ?? `Evento ${ev.id}`,
@@ -344,6 +525,7 @@ export async function obtenerDirecto(): Promise<Directo> {
       ? {
           rojo: curso.rojo, azul: curso.azul, detalle: curso.status_detail,
           asalto: curso.period, reloj: curso.display_clock,
+          estado: curso.state, numero: numeroEnCurso,
         }
       : null,
     resultados: {
@@ -388,6 +570,18 @@ export function decidir(d: {
   combatesTotales?: number;
   combatesConMetodo?: number;
   combatesConGanador?: number;
+  /**
+   * [n-7] ESPN dio «End R» del último asalto programado y aún no el «Final».
+   * Con esto el panel deja de exigir muestras: nadie pelea, se espera a los
+   * jueces. `esperaSegundos` cuenta desde que acabó el asalto.
+   */
+  decision?: {
+    esperaSegundos: number | null;
+    /** «Combate 3 · Andrusca vs Osmanli». */
+    etiqueta: string;
+    asalto: number;
+    asaltosProgramados: number;
+  } | null;
 }): { nivel: NivelDirecto; parte: string[] } {
   const {
     ventanaAbierta, muestras, ritmo, silencioSegundos,
@@ -397,6 +591,7 @@ export function decidir(d: {
     combatesTotales = 0,
     combatesConMetodo = 0,
     combatesConGanador = 0,
+    decision = null,
   } = d;
 
   // El cartel está entero aunque el reloj de la ventana siga abierto. Es el
@@ -497,6 +692,45 @@ export function decidir(d: {
       ],
     };
   }
+
+  // ── [n-7] El último asalto acabó y se espera a los jueces ───────────────
+  // ESPN deja `state='in'` con «End R3» hasta que publica el «Final», y eso
+  // tardó 12 min 33 s en la 1105. Nadie pelea: no se exigen muestras. Lo que
+  // sí se vigila es que el bucle siga vivo (la misma pausa máxima que entre
+  // combates) y que la espera no se alargue más de lo medido.
+  if (decision) {
+    const pulso = silencioVivasSegundos ?? silencioSegundos;
+    const fin = `${decision.etiqueta}: fin del R${decision.asalto} de ${decision.asaltosProgramados}`;
+    if (pulso != null && pulso > PAUSA_ESPERADA_MAX_S) {
+      return {
+        nivel: "perdiendose",
+        parte: [
+          `${fin} y el bucle lleva ${Math.floor(pulso / 60)} min sin tocar nada.`,
+          `Esperar la decisión es normal, pero no más de ${Math.floor(PAUSA_ESPERADA_MAX_S / 60)} min.`,
+          "Mira si el bucle tiene runs vivos. Si el vigilante está en rojo, él ya está relanzando.",
+        ],
+      };
+    }
+    const espera = decision.esperaSegundos ?? silencioSegundos;
+    if (espera != null && espera > ESPERA_DECISION_MAX_S) {
+      return {
+        nivel: "atencion",
+        parte: [
+          `${fin} hace ${duracion(espera)} y ESPN sigue sin dar el resultado.`,
+          `Pasados ${Math.floor(ESPERA_DECISION_MAX_S / 60)} min ya no es la espera normal: mira ESPN por si la decisión ya salió y no ha llegado.`,
+        ],
+      };
+    }
+    return {
+      nivel: "decision",
+      parte: [
+        `${fin}${espera != null ? ` hace ${duracion(espera)}` : ""}.`,
+        "ESPN puede tardar más de 10 min en publicar una decisión (medido el 5-dic: 12 min 33 s), y mientras tanto no hay nada que hacer.",
+        `Si pasan ${Math.floor(ESPERA_DECISION_MAX_S / 60)} min sin resultado, se pone en ámbar y conviene mirar ESPN.`,
+      ],
+    };
+  }
+
   if (ritmo === 0) {
     return {
       nivel: "perdiendose",
@@ -541,5 +775,162 @@ export function cartelSellado(
 
 export const UMBRALES = {
   SILENCIO_RARO_S, SILENCIO_MALO_S, MUESTRAS_EXITO, MUESTRAS_PERDIDA,
-  PAUSA_ESPERADA_MAX_S, GRACIA_ARRANQUE_S,
+  PAUSA_ESPERADA_MAX_S, GRACIA_ARRANQUE_S, ESPERA_DECISION_MAX_S,
 };
+
+/**
+ * [n-7] Una duración en cristiano y TRUNCADA (`Math.floor`), como el resto de
+ * `decidir()` y el `hace()` del despacho: 286 s son «4 min 46 s».
+ */
+export function duracion(segundos: number): string {
+  const s = Math.max(0, Math.floor(segundos));
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ${s % 60} s`;
+  return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
+}
+
+/** El apellido de un luchador para una línea corta: todo menos el nombre de pila. */
+export function apellido(nombre: string | null): string {
+  if (!nombre) return "?";
+  const partes = nombre.trim().split(/\s+/);
+  return partes.length > 1 ? partes.slice(1).join(" ") : partes[0];
+}
+
+/** «Combate 3 · Andrusca vs Osmanli». */
+export function etiquetaCombate(numero: number | null, rojo: string | null, azul: string | null): string {
+  const quien = `${apellido(rojo)} vs ${apellido(azul)}`;
+  return numero != null ? `Combate ${numero} · ${quien}` : quien;
+}
+
+type FilaEspn = {
+  state: string | null;
+  status_name: string | null;
+  status_detail: string | null;
+  period: number | null;
+  asaltosProgramados: number | null;
+};
+
+/**
+ * [n-7] ¿ESPN está en el «End R» del ÚLTIMO asalto programado? Es la espera de
+ * la decisión: el combate ha terminado pero el «Final» aún no ha llegado.
+ * Un «End R2» de un combate a tres asaltos es el descanso, no la espera. Sin
+ * saber a cuántos asaltos es, no se inventa: no.
+ */
+export function esFinDelUltimoAsalto(f: FilaEspn): boolean {
+  if (f.state !== "in" || f.period == null || f.period < 1) return false;
+  if (f.asaltosProgramados == null || f.asaltosProgramados < 1) return false;
+  return esFinDeAsalto(f) && f.period >= f.asaltosProgramados;
+}
+
+/**
+ * ESPN da «End R{n}». Si no es el último asalto, suele ser el minuto de
+ * descanso; pero un KO también se queda en «End R2» hasta el «Final» (1105,
+ * combate 6: 17:13:56Z → 17:17:29Z). En el pulso, un hueco tras esto es
+ * «esperando el resultado», no un bucle caído.
+ *
+ * Y STATUS_END_OF_FIGHT con `state='in'` (detalle «Final») cuenta igual: es el
+ * paso de ESPN entre el «End R» y el STATUS_FINAL (1105, combates 9 y 10: 43 s
+ * los dos; 19 casos en toda la base a 6-dic, ninguno de más de 68 s).
+ */
+function esFinDeAsalto(f: Pick<FilaEspn, "state" | "status_name" | "status_detail">): boolean {
+  if (f.state !== "in") return false;
+  return f.status_name === "STATUS_END_OF_ROUND" || esFinDelCombate(f)
+    || /^End (of )?R(ound)?\s*\d/i.test(f.status_detail ?? "");
+}
+
+/** ESPN ya da el combate por acabado (STATUS_END_OF_FIGHT) pero aún no el STATUS_FINAL. */
+function esFinDelCombate(f: Pick<FilaEspn, "state" | "status_name">): boolean {
+  return f.state === "in" && f.status_name === "STATUS_END_OF_FIGHT";
+}
+
+/** [n-7] El cuadro de «La noche» de un combate. */
+export function estadoCombate(f: FilaEspn & { resuelto: boolean }): EstadoCombate {
+  if (f.resuelto || f.state === "post") return "fin";
+  if (esFinDelUltimoAsalto(f) || esFinDelCombate(f)) return "wait";
+  if (f.state === "in" && (f.period ?? 0) >= 1) return "live";
+  return "pend";
+}
+
+/**
+ * Cuánto llevaba rodando el R1 según el reloj de ESPN («R1, 4:44» = 16 s; los
+ * asaltos son de 5 min). Sin reloj legible («R1, -»), 0: no se inventa.
+ */
+function segundosDelR1(detalle: string | null): number {
+  const m = /^R1,\s*(\d+):(\d{2})/.exec(detalle ?? "");
+  if (!m) return 0;
+  return Math.max(0, 300 - (Number(m[1]) * 60 + Number(m[2])));
+}
+
+// Un hueco son tres minutos seguidos sin muestras: el descanso entre asaltos
+// (1 min) puede dejar un minuto vacío suelto y eso no es ningún hueco.
+const HUECO_MIN_MINUTOS = 3;
+
+/**
+ * [n-7] EL PULSO: una barra por minuto de la última hora, con los huecos
+ * rotulados por lo que había justo antes. Tras un «Final» es «entre combates»;
+ * tras el «End R» del último asalto, «esperando la decisión»; tras otro «End
+ * R», «esperando el resultado» (un KO se queda ahí hasta el Final); tras cualquier
+ * otra cosa (un asalto rodando) es un hueco de verdad, «sin muestras», y no se
+ * disfraza de pausa. El hueco del principio de la hora no se rotula: no se
+ * sabe qué había antes.
+ */
+export function construirPulso(
+  filas: FilaPulso[],
+  ahoraMs: number,
+  numeroDe: Map<number, number>,
+  programados: Map<number, number | null>,
+): Pulso {
+  const desdeMs = ahoraMs - 60 * 60_000;
+  const barras = new Array<number>(60).fill(0);
+  const ultimaDelMinuto = new Array<FilaPulso | null>(60).fill(null);
+  const marcas: { min: number; etiqueta: string }[] = [];
+  const marcados = new Set<number>();
+
+  const ordenadas = [...filas].sort(
+    (a, b) => new Date(a.sampled_at).getTime() - new Date(b.sampled_at).getTime(),
+  );
+  for (const f of ordenadas) {
+    const t = new Date(f.sampled_at).getTime();
+    const i = Math.floor((t - desdeMs) / 60_000);
+    if (i < 0 || i > 59) continue;
+    barras[i] += 1;
+    ultimaDelMinuto[i] = f;
+    // La marca va en la primera muestra del combate dentro de la hora, pero
+    // SOLO si ahí empieza de verdad: un R1 cuyo reloj dice que arrancó dentro
+    // de la hora. Un combate que ya iba rodando al abrirse la hora (escena B:
+    // el combate 1 estaba en «R3, 1:02» a las 15:10Z) no lleva marca en el
+    // minuto 0, que diría que empezó ahí.
+    if (f.state === "in" && !marcados.has(f.fight_id)) {
+      marcados.add(f.fight_id);
+      const n = numeroDe.get(f.fight_id);
+      if (n != null && f.period === 1 && t - segundosDelR1(f.status_detail) * 1000 >= desdeMs) {
+        marcas.push({ min: i, etiqueta: `C${n}` });
+      }
+    }
+  }
+
+  const zonas: ZonaPulso[] = [];
+  let i = 0;
+  while (i < 60) {
+    if (barras[i] > 0) { i += 1; continue; }
+    let j = i;
+    while (j < 60 && barras[j] === 0) j += 1;
+    const antes = i > 0 ? ultimaDelMinuto[i - 1] : null;
+    if (antes && j - i >= HUECO_MIN_MINUTOS) {
+      const tipo: ZonaPulso["tipo"] =
+        antes.state === "post" ? "entre"
+        : esFinDelUltimoAsalto({ ...antes, asaltosProgramados: programados.get(antes.fight_id) ?? null })
+          ? "decision"
+          : esFinDeAsalto(antes) ? "resultado"
+          : "sin-muestras";
+      zonas.push({ desde: i, hasta: j, tipo });
+    }
+    i = j;
+  }
+
+  return {
+    desdeUtc: new Date(desdeMs).toISOString(),
+    hastaUtc: new Date(ahoraMs).toISOString(),
+    barras, zonas, marcas,
+  };
+}

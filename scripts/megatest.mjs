@@ -36,6 +36,9 @@
 //          npx next build && VERCEL_GIT_COMMIT_SHA=$(git rev-parse HEAD) \
 //            UFC_TV_FIXTURE=loop UFC_SHORTS_FIXTURE=list EN_VIVO_FIXTURE=1 \
 //            npx next start -p 3110
+//        Ese server no tiene la clave de /directo y /estado que el megatest da
+//        al suyo: e2e/despachos.spec.ts se salta salvo que arranques el server
+//        con ESTADO_KEY=<x> y exportes E2E_ESTADO_KEY=<x>.
 //        Sirve para iterar y NO da el verde de aceptación: ese build no lo ha
 //        compilado el megatest y no sabe si lleva tus últimos cambios)
 //
@@ -53,6 +56,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
+  despachosKeyEnv,
   e2eVerdict,
   parsePort,
   pickFreePort,
@@ -174,6 +178,9 @@ const steps = [
       E2E_EXPECT_VERSION: HEAD.slice(0, 7),
       E2E_EXPECT_DIST_DIR: resolve(APP, ".next"),
       E2E_JSON_REPORT: E2E_REPORT,
+      // /directo and /estado open with this key on our server, so that
+      // e2e/despachos.spec.ts runs instead of skipping (scripts/megatest-lib.mjs).
+      ...despachosKeyEnv({ ownServer: !BASE_URL }),
       ...(BASE_URL
         ? {}
         : {

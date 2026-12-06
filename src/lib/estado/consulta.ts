@@ -20,6 +20,7 @@ import {
 } from "@/lib/estado/veredicto";
 import { localBody } from "@/lib/local-bodies";
 import { localHeadshot } from "@/lib/local-headshots";
+import { fechaCortaMadrid } from "@/lib/estado/registro";
 
 // Las consultas del panel de estado. Todo SELECT.
 //
@@ -466,7 +467,10 @@ const GUARDIA_SQL = `
       where service = 'live-loop') as minutos_desde_el_latido_del_bucle`;
 
 export type Apunte = {
+  /** HH:MM:SS en UTC. Se queda por el JSON de /api/estado, que no se cambia. */
   hora: string;
+  /** [n-7] El instante entero (ISO), para pintarlo por día y en hora de España. */
+  ts: string;
   quien: string;
   que: string;
 };
@@ -512,6 +516,12 @@ const REGISTRO_SQL = `
 function aIso(v: string | Date | null): string | null {
   if (v == null) return null;
   return v instanceof Date ? v.toISOString() : v;
+}
+
+/** «sáb 5-dic» en hora de España, o «sin fecha». */
+function fechaVelada(v: string | Date | null): string {
+  const iso = aIso(v);
+  return iso ? fechaCortaMadrid(iso) : "sin fecha";
 }
 
 const num = (v: string | null | undefined): number => Number(v ?? 0) || 0;
@@ -574,7 +584,7 @@ export async function obtenerEstado(): Promise<Estado> {
     };
     bloques.push({
       titulo: "La última velada",
-      subtitulo: `${ultima.name ?? `Evento ${ultima.id}`} · ${aIso(ultima.start_time)?.slice(0, 10) ?? "sin fecha"}`,
+      subtitulo: `${ultima.name ?? `Evento ${ultima.id}`} · ${fechaVelada(ultima.start_time)}`,
       comprobaciones: comprobarVelada(datos),
     });
   }
@@ -722,6 +732,7 @@ export async function obtenerEstado(): Promise<Estado> {
     bloques,
     registro: (registro ?? []).map((a) => ({
       hora: (aIso(a.ts) ?? "").slice(11, 19),
+      ts: aIso(a.ts) ?? "",
       quien: a.quien,
       que: a.que,
     })),

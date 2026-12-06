@@ -20,6 +20,8 @@ import { cn } from "@/lib/utils";
 // encima, y en un panel que se refresca solo cada 15 s durante una velada eso
 // son consultas a Neon que nadie ha pedido.
 
+// [n-7] El diseño nuevo: un marco de tinta a lo ancho, con el rótulo pequeño
+// encima, el nombre del otro despacho en condensada y la flecha.
 export function EnlacePanel({
   a,
   clave,
@@ -39,26 +41,15 @@ export function EnlacePanel({
     <Link
       href={`${destino}?k=${encodeURIComponent(clave)}`}
       prefetch={false}
-      className={cn(
-        "group flex items-baseline justify-between gap-3 rounded-lg border border-border/60 px-4 py-3",
-        "transition hover:border-border hover:bg-muted/40",
-        className,
-      )}
+      className={cn("dp-enlace", className)}
     >
       <span className="min-w-0">
-        <span className="block font-mono text-[0.65rem] uppercase tracking-[0.18em] text-muted-foreground">
-          Ir al otro despacho
-        </span>
-        <span className="mt-0.5 block font-display text-sm font-bold uppercase tracking-tight">
-          {texto}
-        </span>
+        <span className="lbl">Ir al otro despacho · {detalle}</span>
+        <span className="cond">{texto}</span>
       </span>
-      <span className="shrink-0 text-right">
-        <span className="block font-mono text-[0.6rem] text-muted-foreground">{detalle}</span>
-        <span className="mt-0.5 block font-mono text-xs text-muted-foreground transition-transform group-hover:translate-x-0.5">
-          →
-        </span>
-      </span>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 12h14M13 6l6 6-6 6" />
+      </svg>
     </Link>
   );
 }

@@ -36,10 +36,15 @@ function responder(query: string): Record<string, unknown>[] {
       start_time: ANOCHE,
     }];
   }
+  // [n-7] Las dos consultas nuevas también nombran `live_fight_stat_samples`
+  // (la película de cada combate y desde cuándo dura el «End R»), así que se
+  // reconocen ANTES por lo que solo ellas piden.
+  if (query.includes("AS resuelto")) return [];
+  if (query.includes("AS desde_detalle")) return [];
+  if (query.includes("NOW() - INTERVAL '60 minutes'")) return [];
   if (query.includes("live_fight_stat_samples")) {
     return [{ muestras: "288", peleas: "12", ultima: ANOCHE, ritmo: "0" }];
   }
-  if (query.includes("l.status_detail")) return [];
   if (query.includes("COUNT(*)::text AS n")) return [{ n: "0" }];
   if (query.includes("AS metodo")) {
     // Lo que devuelve la consulta CON el filtro puesto. El 12/12/12 real.
@@ -141,8 +146,10 @@ describe("obtenerDirecto · qué le pregunta el panel a la base", () => {
     await obtenerDirecto();
     const consultas = sqlMock.mock.calls.map(([query]) => query);
 
-    // Las cinco: la del evento y las cuatro del `Promise.all`.
-    expect(consultas).toHaveLength(5);
+    // Seis: la del evento y las cinco del `Promise.all` ([n-7] añadió «La
+    // noche»; el pulso, la séptima, solo sale con la ventana abierta y esta
+    // velada es de anoche).
+    expect(consultas).toHaveLength(6);
     const total = consultas.reduce((n, q) => n + vecesElPredicado(q), 0);
     expect(total).toBe(1);
   });
@@ -156,5 +163,36 @@ describe("obtenerDirecto · qué le pregunta el panel a la base", () => {
     // 🪤 `not in`, jamás `in`. Invertirlo son tres letras, no rompe la consulta
     // —sigue devolviendo una fila, la contraria— y el recuento seguiría dando 1.
     expect(NUCLEO_TIER).toMatch(/^tier not in \(/i);
+  });
+});
+
+describe("[n-7] obtenerDirecto · «La noche» y el pulso", () => {
+  beforeEach(() => {
+    sqlMock.mockReset();
+    sqlMock.mockImplementation((query: string) =>
+      Promise.resolve(responder(query) as never),
+    );
+  });
+
+  it("«La noche» deja fuera las canceladas con IS DISTINCT FROM y va en el orden de la noche", async () => {
+    await obtenerDirecto();
+    const noche = sqlMock.mock.calls.map(([q]) => q).find((q) => q.includes("AS resuelto"));
+    expect(noche).toBeDefined();
+    expect(noche).toMatch(/status IS DISTINCT FROM 'cancelled'/);
+    expect(noche).not.toMatch(/!=\s*'cancelled'/);
+    expect(noche).toMatch(/ORDER BY f\.bout_order DESC/);
+  });
+
+  it("con la ventana cerrada no se pide el pulso de la última hora", async () => {
+    const d = await obtenerDirecto();
+    const pulso = sqlMock.mock.calls.map(([q]) => q).filter((q) => q.includes("60 minutes"));
+    expect(pulso).toHaveLength(0);
+    expect(d.pulso).toBeNull();
+  });
+
+  it("la velada de anoche sale terminada, sin decisión pendiente", async () => {
+    const d = await obtenerDirecto();
+    expect(d.terminada).toBe(true);
+    expect(d.decision).toBeNull();
   });
 });

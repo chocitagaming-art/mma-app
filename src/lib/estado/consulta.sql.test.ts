@@ -28,6 +28,9 @@ let filaGuardia: FilaGuardiaCruda;
 /** [n-1] Lo que contesta la consulta de la velada vacía. Por defecto, nada. */
 let filasVacia: Record<string, unknown>[] = [];
 
+/** [n-7] Lo que contesta REGISTRO_SQL. Por defecto, nada. */
+let filasRegistro: Record<string, unknown>[] = [];
+
 /** El 1064 a mitad de velada, con los tipos que devuelve de verdad el driver. */
 function guardiaEnMarcha(cambios: FilaGuardiaCruda = {}): FilaGuardiaCruda {
   return {
@@ -103,7 +106,7 @@ function responder(query: string): Record<string, unknown>[] {
     ];
   }
   if (query.includes("fi.headshot_url is null")) return [];
-  if (query.includes("Bucle del directo")) return [];
+  if (query.includes("Bucle del directo")) return filasRegistro;
   throw new Error(`Consulta inesperada en el panel de estado:\n${query}`);
 }
 
@@ -491,6 +494,13 @@ describe("obtenerEstado · [n-1] la velada inminente sin combates", () => {
     expect(bloque?.subtitulo).toContain("UFC 337: TBD vs. TBD");
   });
 
+  it("[n-7 rev] «La última velada» lleva la fecha en hora de España, como la maqueta («dom 16-ago»), no el ISO", async () => {
+    const estado = await obtenerEstado();
+    const bloque = estado.bloques.find((b) => b.titulo === "La última velada");
+    // start_time 2026-08-16T01:30Z: en España, domingo 16 a las 03:30.
+    expect(bloque?.subtitulo).toBe("UFC 330: Makhachev vs. Machado Garry · dom 16-ago");
+  });
+
   it("sin velada vacía en la ventana, el panel no se inventa la alarma", async () => {
     const estado = await obtenerEstado();
     const titulos = estado.bloques.flatMap((b) => b.comprobaciones.map((c) => c.titulo));
@@ -509,5 +519,29 @@ describe("obtenerEstado · [n-1] la velada inminente sin combates", () => {
     expect(vacia).toContain(eventoPrincipalSql("e"));
     expect(vacia).toContain("interval '3 days'");
     expect(vacia).toContain("e.start_time >= now()");
+  });
+});
+
+describe("[n-7] obtenerEstado · el registro trae el instante entero", () => {
+  beforeEach(() => {
+    filaGuardia = guardiaEnMarcha();
+    sqlMock.mockReset();
+    sqlMock.mockImplementation((query: string) =>
+      Promise.resolve(responder(query) as never),
+    );
+  });
+
+  it("node-postgres da un Date: sale el ISO completo en `ts` y la hora UTC de siempre en `hora`", async () => {
+    // El 1:34:53Z del domingo: con solo «01:34:53» la página no podía saber
+    // que era del domingo ni pasarlo a la hora de España (02:34:53).
+    filasRegistro = [{ ts: new Date("2026-12-06T01:34:53.120Z"), quien: "Bucle del directo", que: "capturando" }];
+    try {
+      const { registro } = await obtenerEstado();
+      expect(registro).toEqual([
+        { hora: "01:34:53", ts: "2026-12-06T01:34:53.120Z", quien: "Bucle del directo", que: "capturando" },
+      ]);
+    } finally {
+      filasRegistro = [];
+    }
   });
 });

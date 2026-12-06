@@ -1,0 +1,214 @@
+/* [n-7] The two internal control rooms, /directo and /estado, in the Retransmisión
+   design (docs/experiments/2026-12-06-fallos-1105/despacho-directo.html, option 2
+   «Marcador» + the pulse of option 3; despacho-estado.html, option 2 «Primero lo
+   que falla»). Palette A of despacho.md: no green. What goes well is the white
+   plate, amber means «look», red means «act».
+
+   Every rule hangs from .dp (the root of both panels) and every class carries the
+   dp- prefix: Next keeps a route's CSS loaded after a client navigation, and
+   generic names (.row, .fig, .chk) would leak into other pages. The system's
+   own roles (.lbl, .num, .cond, .plate, .dot) come from retransmision.css. */
+@layer components {
+.dp{
+  --ojo:#f5a524;      /* «look»: amber, #1f1400 on top 9.6:1 */
+  --ojo-ink:#1f1400;
+  --mal:var(--tally-fill);
+  --mal-hot:var(--tally-hot);
+  container:dp/inline-size;
+  min-height:70vh;
+  padding:22px 16px 36px;
+  font-variant-numeric:tabular-nums;
+}
+@container dp (min-width:900px){.dp>.dp-in{padding:24px 40px 48px}}
+.dp-in{max-width:1440px;margin:0 auto}
+.dp a{color:inherit;text-underline-offset:.22em}
+
+/* the door plate: who you are and whether the window is open */
+.dp-chapa{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-bottom:12px;margin-bottom:18px;border-bottom:1px solid var(--rule)}
+.dp-chapa__t{flex:1 1 150px;min-width:min-content}
+.dp-chapa__t .lbl{display:block}
+.dp-chapa__t .cond{display:block;margin-top:2px;font-size:1.25rem;line-height:1}
+.dp-chapa__r{display:flex;align-items:center;gap:8px;flex:none}
+.dp-chapa__r .plate{font-size:.75rem}
+.dp .dot--live{animation:tally 1.8s var(--ease-out) infinite}
+.dp-refresh{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;font:600 .75rem/1 var(--f-cond);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);background:none;border:0;box-shadow:inset 0 0 0 1px var(--rule);cursor:pointer}
+.dp-refresh:hover{color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink-3)}
+.dp-refresh i{width:22px;height:4px;background:var(--rule);position:relative;overflow:hidden}
+.dp-refresh i::after{content:"";position:absolute;inset:0;background:var(--ink-2);transform-origin:left;transform:scaleX(var(--k,1));transition:transform 1s linear}
+
+/* the verdict: a giant plate, like the SÍ / NO of ¿Hay UFC hoy? */
+.dp-ver{margin:0}
+.dp-ver__w{display:inline-flex;align-items:center;gap:.28em;max-width:100%;margin:0;padding:.12em .55em .04em .32em;
+  font:800 min(13cqi,6.2rem)/1 var(--f-display);font-stretch:60%;text-transform:uppercase;letter-spacing:-.005em;
+  clip-path:var(--cut-plate);background:var(--ink);color:var(--bg);text-wrap:balance}
+.dp-ver__w .dot{width:.16em;height:.16em;background:var(--tally-fill)}
+.dp-ver__w .dp-chk-ico{width:.42em;height:.42em;flex:none;stroke:currentColor;fill:none;stroke-width:3}
+.dp-ver--ojo .dp-ver__w{background:var(--ojo);color:var(--ojo-ink)}
+.dp-ver--mal .dp-ver__w{background:var(--mal);color:#fff}
+.dp-ver--mal .dp-ver__w .dot{background:#fff}
+.dp-ver--neutro .dp-ver__w{background:none;color:var(--ink-2);box-shadow:inset 0 0 0 2px var(--rule);clip-path:none;padding:.12em .4em .04em}
+.dp-ver__s{margin:12px 0 0;font-size:1.02rem;line-height:1.45;color:var(--ink-2);max-width:46ch}
+.dp-ver__s b{color:var(--ink);font-weight:600}
+.dp-cuenta{margin:10px 0 0;font:600 .75rem/1.2 var(--f-display);font-stretch:118%;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2)}
+@container dp (min-width:900px){.dp-ver__w{font-size:min(8cqi,6.2rem)}}
+
+.dp-parte{list-style:none;margin:16px 0 0;padding:0}
+.dp-parte li{position:relative;padding:3px 0 3px 22px;font-size:.93rem;line-height:1.45;color:var(--ink-2)}
+.dp-parte li::before{content:"→";position:absolute;left:0;color:var(--ink-3);font-weight:700}
+
+/* pilots: 12° parallelograms. Filled = fine, amber = look, red = act, hollow = no data / normal */
+.dp-led{display:inline-block;width:11px;height:11px;flex:none;transform:skewX(-12deg);background:var(--ink)}
+.dp-led--ojo{background:var(--ojo)}
+.dp-led--mal{background:var(--mal-hot)}
+.dp-led--off{background:none;box-shadow:inset 0 0 0 1.5px var(--ink-3)}
+
+/* puestos (station blocks) */
+.dp-puesto{margin-top:28px}
+.dp-puesto__h{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:0 0 6px}
+.dp-puesto__n{font:700 .75rem/1 var(--f-display);font-stretch:118%;color:var(--ink-3);padding:.3em .45em;box-shadow:inset 0 0 0 1px var(--rule)}
+.dp-puesto__t{margin:0;font:800 1.15rem/1 var(--f-display);font-stretch:72%;text-transform:uppercase;padding-bottom:3px;border-bottom:3px solid var(--ink)}
+.dp-puesto__s{font-size:.8rem;color:var(--ink-3)}
+.dp-rows{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.dp-row{display:grid;grid-template-columns:14px minmax(0,1fr) auto;column-gap:10px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--rule)}
+.dp-row .dp-led{align-self:center}
+.dp-row__e{font-size:.92rem;color:var(--ink-2)}
+.dp-row__v{font:700 1.05rem/1.2 var(--f-display);font-stretch:118%;text-align:right;color:var(--ink);white-space:nowrap}
+.dp-row__v.ojo{color:var(--ojo)}.dp-row__v.mal{color:var(--mal-hot)}.dp-row__v.off{color:var(--ink-3)}
+.dp-row__v.txt{grid-column:2/4;text-align:left;font:600 .95rem/1.3 var(--f-text);white-space:normal;margin-top:2px}
+.dp-row__n{grid-column:2/4;font-size:.78rem;line-height:1.35;color:var(--ink-3);margin-top:2px}
+@container dp (min-width:900px){
+  /* min-content, not 0: a nowrap value («hace 4 min 46 s») next to a long note
+     («esperando la decisión: el contador se para») ran over it; now the note wraps */
+  .dp-row{grid-template-columns:14px 210px minmax(min-content,1fr) auto}
+  .dp-row__v,.dp-row__v.txt{grid-column:auto;text-align:left;margin:0}
+  .dp-row__n{grid-column:auto;margin:0;text-align:right}
+  /* a text value with a long note («combate 3 de 14 · fin del R3 · esperando la
+     decisión»): the note goes under the value, or the auto column squeezes the
+     name to one word per line */
+  .dp-row--txt .dp-row__v.txt{grid-column:3/5}
+  .dp-row--txt .dp-row__n{grid-column:3/5;text-align:left;margin-top:2px}
+}
+
+/* the door to the other room */
+.dp-enlace{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:28px;padding:14px 16px;min-height:44px;text-decoration:none;box-shadow:inset 0 0 0 2px var(--ink);transition:background-color var(--d-fast) var(--ease-out)}
+.dp-enlace:hover{background:var(--plate-2)}
+.dp-enlace .lbl{display:block}
+.dp-enlace .cond{display:block;font-size:1.1rem;margin-top:2px}
+.dp-enlace svg{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:2.5;transition:transform var(--d-fast) var(--ease-out)}
+.dp-enlace:hover svg{transform:translateX(3px)}
+.dp-pie{margin:24px 0 0;font-size:.8rem;line-height:1.5;color:var(--ink-3);max-width:62ch}
+.dp-pie b{color:var(--ink-2);font-weight:600}
+.dp-pie code{font-family:var(--f-mono,ui-monospace,monospace);font-size:.95em}
+.dp-medido{margin:14px 0 0;font:600 .75rem/1.3 var(--f-display);font-stretch:112%;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3)}
+
+/* the scoreboard: three figures in --n-l */
+.dp-marc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:22px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.dp-fig{padding:14px 10px 12px 0;position:relative}
+.dp-fig+.dp-fig{padding-left:12px;border-left:1px solid var(--rule)}
+.dp-fig .lbl{display:block;margin-bottom:8px}
+.dp-fig .num{display:block;font-size:var(--n-l)}
+.dp-fig .num small{font-size:.42em;font-stretch:100%;font-weight:700;margin-left:.15em;color:var(--ink-2);letter-spacing:0}
+.dp-fig__u{display:block;margin-top:6px;font-size:.78rem;line-height:1.3;color:var(--ink-3)}
+.dp-fig::after{content:"";position:absolute;left:0;right:10px;bottom:-1px;height:3px;background:var(--ink)}
+.dp-fig+.dp-fig::after{left:12px}
+.dp-fig.ojo .num{color:var(--ojo)}.dp-fig.ojo::after{background:var(--ojo)}
+.dp-fig.mal .num{color:var(--mal-hot)}.dp-fig.mal::after{background:var(--mal-hot)}
+.dp-fig.off .num{color:var(--ink-3)}.dp-fig.off::after{background:var(--rule)}
+
+/* the night: one cell per bout, and over it the film of each bout once it is over */
+.dp-noche{margin-top:22px}
+.dp-noche__h,.dp-pulso__h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}
+.dp-noche__h b,.dp-pulso__h b{font:800 1.15rem/1 var(--f-display);font-stretch:72%;text-transform:uppercase}
+.dp-noche__h span,.dp-pulso__h span{font-size:.8rem;color:var(--ink-3);text-align:right}
+.dp-track{display:grid;grid-template-columns:repeat(var(--n,14),minmax(0,1fr));gap:4px;list-style:none;margin:0;padding:0}
+.dp-nd{display:flex;align-items:center;justify-content:center;height:26px;font:700 .75rem/1 var(--f-display);font-stretch:118%;color:var(--ink-3);box-shadow:inset 0 0 0 1.5px var(--rule);transform:skewX(-12deg)}
+.dp-nd>span{transform:skewX(12deg)}
+.dp-nd--fin{background:var(--ink);color:var(--bg);box-shadow:none}
+.dp-nd--live{background:var(--tally-fill);color:#fff;box-shadow:none}
+.dp-nd--wait{box-shadow:inset 0 0 0 2px var(--ojo);color:var(--ojo)}
+.dp-noche__k,.dp-pulso__k{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:.75rem;color:var(--ink-3)}
+.dp-noche__k i,.dp-pulso__k i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px;transform:skewX(-12deg)}
+.dp-noche__k .k-fin{background:var(--ink)}.dp-noche__k .k-live{background:var(--tally-fill)}
+.dp-noche__k .k-wait{box-shadow:inset 0 0 0 2px var(--ojo)}.dp-noche__k .k-pend{box-shadow:inset 0 0 0 1.5px var(--rule)}
+.dp-fbars{display:grid;grid-template-columns:repeat(var(--n,14),minmax(0,1fr));gap:4px;align-items:end;height:110px;margin:20px 0 6px}
+.dp-fbars>div{position:relative;background:var(--ink);height:var(--h);min-height:2px}
+.dp-fbars>div.poca{background:var(--ink-3)}
+.dp-fbars>div span{position:absolute;top:-16px;left:0;right:0;text-align:center;font:700 .75rem/1 var(--f-display);font-stretch:112%;color:var(--ink-2)}
+
+/* the pulse: one bar per minute of the last hour, the gaps labelled */
+.dp-pulso{margin-top:22px}
+.dp-bars{position:relative;display:flex;align-items:flex-end;gap:1px;height:96px;padding-top:18px;border-bottom:1px solid var(--ink-3)}
+.dp-bars>i{flex:1 1 0;min-width:0;background:var(--ink);height:var(--h)}
+.dp-bars>i.z{background:none;height:3px;box-shadow:inset 0 -2px 0 var(--rule)}
+.dp-bars>i.now{background:var(--tally-hot)}
+.dp-zona{position:absolute;bottom:0;top:0;overflow:hidden;background:rgba(154,150,160,.10);box-shadow:inset 1px 0 0 var(--rule),inset -1px 0 0 var(--rule)}
+.dp-zona span{display:none;position:absolute;top:18px;left:4px;right:4px;font:600 .75rem/1.15 var(--f-display);font-stretch:108%;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
+.dp-zona--ojo{background:rgba(245,165,36,.14);box-shadow:inset 0 0 0 1.5px var(--ojo)}
+.dp-zona--ojo span{color:var(--ojo);left:auto;right:0;white-space:nowrap;background:var(--air-bg);padding:1px 4px;z-index:2}
+.dp-zona--mal{background:rgba(255,79,86,.12);box-shadow:inset 0 0 0 1.5px var(--mal-hot)}
+.dp-zona--mal span{color:var(--mal-hot);left:auto;right:0;white-space:nowrap;background:var(--air-bg);padding:1px 4px;z-index:2}
+.dp-seg{position:absolute;top:0;font:700 .75rem/1 var(--f-display);font-stretch:112%;color:var(--ink-2);border-left:1px solid var(--ink-3);padding-left:3px;height:14px}
+.dp-eje{display:flex;justify-content:space-between;margin-top:4px;font:600 .75rem/1 var(--f-display);font-stretch:112%;color:var(--ink-3)}
+.dp-pulso__k i{background:rgba(154,150,160,.22);box-shadow:inset 0 0 0 1px var(--rule)}
+.dp-pulso__k .ojo{color:var(--ojo)}.dp-pulso__k .ojo i{background:rgba(245,165,36,.14);box-shadow:inset 0 0 0 1.5px var(--ojo)}
+.dp-pulso__k .mal{color:var(--mal-hot)}.dp-pulso__k .mal i{background:rgba(255,79,86,.12);box-shadow:inset 0 0 0 1.5px var(--mal-hot)}
+/* narrow: the labels do not fit inside a 7-minute gap (42 px), so they go to a key under the axis.
+   wide: a label sits inside its gap only when it fits there (rotuloCabe in panel.tsx, which renders
+   no span otherwise); the key stays for the ones that do not, and is hidden when all fit.
+   overflow:hidden on .dp-zona is the safety net: a label never paints over the next gap. */
+@container dp (min-width:900px){
+  .dp-zona span{display:block}
+  .dp-pulso__k--movil,.dp-pulso__k .dp-k-movil{display:none}
+  .dp-bars{height:150px}
+  .dp-fbars{height:170px}
+}
+
+/* two columns on the computer: what is read from afar on the left, the stations on the right */
+@container dp (min-width:900px){
+  .dp-dos{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:56px;align-items:start}
+  .dp-dos>.dp-col-b>.dp-puesto:first-child{margin-top:0}
+}
+
+/* /estado: the checks */
+.dp-banda{list-style:none;margin:0;padding:0}
+.dp-chk{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:11px 0 11px 16px;border-bottom:1px solid var(--rule)}
+.dp-chk::before{content:"";position:absolute;left:0;top:11px;bottom:11px;width:4px;background:var(--ink);transform:skewX(-12deg)}
+.dp-chk.aviso::before{background:var(--ojo)}.dp-chk.mal::before{background:var(--mal-hot)}
+.dp-chk__t{font-size:.93rem;font-weight:500;line-height:1.3}
+.dp-chk__v{font:700 1.02rem/1.25 var(--f-display);font-stretch:118%;text-align:right;white-space:nowrap}
+.dp-chk.aviso .dp-chk__v{color:var(--ojo)}.dp-chk.mal .dp-chk__v{color:var(--mal-hot)}
+.dp-chk__d{grid-column:1/-1;font-size:.8rem;line-height:1.4;color:var(--ink-3)}
+.dp-chk.mal .dp-chk__d,.dp-chk.aviso .dp-chk__d{color:var(--ink-2)}
+.dp-chk__de{grid-column:1/-1;display:block;font:600 .75rem/1.2 var(--f-display);font-stretch:112%;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin-bottom:2px}
+.dp-mirar{margin-top:24px;padding:14px 16px 6px;background:var(--bg-2)}
+.dp-mirar>.lbl{display:block;margin-bottom:6px;color:var(--ink)}
+.dp-mirar .dp-chk:last-child{border-bottom:0}
+.dp-bqs{border-top:1px solid var(--rule)}
+details.dp-bq{border-bottom:1px solid var(--rule)}
+details.dp-bq>summary{list-style:none;display:grid;grid-template-columns:14px minmax(0,1fr) auto 18px;gap:10px;align-items:center;padding:14px 0;cursor:pointer;min-height:44px}
+details.dp-bq>summary::-webkit-details-marker{display:none}
+details.dp-bq>summary b{display:block;font:800 1.12rem/1.05 var(--f-display);font-stretch:72%;text-transform:uppercase}
+details.dp-bq>summary small{display:block;font:400 .78rem/1.3 var(--f-text);text-transform:none;color:var(--ink-3);margin-top:2px}
+details.dp-bq>summary .c{font:700 .85rem/1 var(--f-display);font-stretch:118%;color:var(--ink-2);white-space:nowrap}
+details.dp-bq>summary .c.mal{color:var(--mal-hot)}details.dp-bq>summary .c.ojo{color:var(--ojo)}
+details.dp-bq>summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--ink-2);border-bottom:2px solid var(--ink-2);transform:rotate(45deg);justify-self:center;margin-top:-4px}
+details.dp-bq[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
+details.dp-bq .dp-banda{padding-bottom:10px;border-top:1px solid var(--rule)}
+.dp-reg{margin-top:28px}
+.dp-reg__h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:6px}
+.dp-reg__h h2{margin:0;font:800 1.15rem/1 var(--f-display);font-stretch:72%;text-transform:uppercase;padding-bottom:3px;border-bottom:3px solid var(--ink)}
+.dp-reg__dia{margin:14px 0 2px;font:700 .75rem/1 var(--f-display);font-stretch:118%;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2)}
+.dp-reg ol{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.dp-reg li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:2px 10px;padding:7px 0;border-bottom:1px solid var(--rule);font-size:.84rem}
+.dp-reg li time{font:700 .82rem/1.35 var(--f-display);font-stretch:112%;color:var(--ink-2)}
+.dp-reg li .q{font:600 .75rem/1.3 var(--f-display);font-stretch:112%;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.dp-reg li .w{grid-column:2;color:var(--ink);line-height:1.35;overflow-wrap:anywhere}
+.dp-envivo{display:inline-flex;align-items:center;gap:6px;color:var(--tally-hot)}
+.dp-envivo .dot{width:7px;height:7px;background:var(--tally-hot)}
+@container dp (min-width:900px){
+  .dp-reg li{grid-template-columns:80px 150px minmax(0,1fr)}
+  .dp-reg li .w{grid-column:auto}
+}
+.dp-col-b--estado{margin-top:24px}
+@media (prefers-reduced-motion:reduce){.dp .dot--live{animation:none}.dp-refresh i::after{transition:none}}
+}

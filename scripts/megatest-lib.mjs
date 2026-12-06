@@ -5,11 +5,26 @@
 // Used by scripts/megatest.mjs and, the server check, by e2e/global-setup.ts.
 
 import { spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { get as httpGet } from "node:http";
 import { get as httpsGet } from "node:https";
 import { createConnection, createServer } from "node:net";
 import { join } from "node:path";
+
+/**
+ * The key of /directo and /estado for the e2e server the megatest starts.
+ * Without ESTADO_KEY both routes answer 404 (they fail closed), and without
+ * E2E_ESTADO_KEY e2e/despachos.spec.ts skips itself: until n-7 that e2e never
+ * ran in a megatest. A fresh random key per run, so no real key is needed nor
+ * written anywhere. Against PLAYWRIGHT_BASE_URL the server is not ours and has
+ * its own key: nothing is invented (bring E2E_ESTADO_KEY yourself).
+ */
+export function despachosKeyEnv({ ownServer, randomHex = () => randomBytes(16).toString("hex") }) {
+  if (!ownServer) return {};
+  const key = `megatest-${randomHex()}`;
+  return { ESTADO_KEY: key, E2E_ESTADO_KEY: key };
+}
 
 /** "3110" -> 3110; anything that is not a TCP port -> null. */
 export function parsePort(raw) {
