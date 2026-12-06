@@ -19,6 +19,12 @@ import type { EventBoutFighter } from "@/lib/types";
 // not the golden. Regenerate them only when /en-vivo is meant to change, in a
 // commit of its own that says so.
 //
+// Regenerated ON PURPOSE on 6-dic-2026 ([pelicula] [reloj], the owner's picks of
+// docs/experiments/2026-12-06-fallos-1105/directo-2 and -3): the bars per round
+// under the chart (.film__rb), the word under the clock («quedan» live, «final»
+// once over) and, live, the clock, the aria-label and the marks' titles in the
+// time LEFT. Nothing else in the markup changed (word diff checked).
+//
 // The fixture is the one of live-film.test.ts:52-59 (copied: importing a test
 // file would run its tests twice). CountUp gives the final value on the first
 // render (count-up.tsx), so the markup is stable.
