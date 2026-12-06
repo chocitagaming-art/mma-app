@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { footerBandClass, nextFooterBand } from "@/components/footer-show-lazy";
+import { footerBandClass, nextFooterBand, stickToBottom } from "@/components/footer-show-lazy";
 
 // [fights] what the owner saw on /fights/<id> during velada 1105 (5-dic-2026).
 
@@ -65,5 +65,38 @@ describe("the footer's band: folded while far, never on the first screen", () =>
     const src = leer("../components/footer-show-lazy.tsx");
     expect(src).toMatch(/className=\{footerBandClass\(band\)\}/);
     expect(src).toMatch(/nextFooterBand\(/);
+  });
+});
+
+// Review of [fights] (6-dic-2026): pressing End (or dragging the scrollbar to
+// the bottom) lands with the band folded; it then grows and pushed the end of
+// the footer («Aviso legal») out of sight. Measured at 1253x800 on
+// /fights/22143: «Aviso legal» at top 1175 of an 800 px screen.
+describe("the footer's band growing under a reader at the bottom keeps the end of the page in view", () => {
+  // Measured with End on /clasificacion at 1253x800: the smooth scroll stops at
+  // the old bottom (7763) while the band grows to 8055 and then to 8292.
+  it("landed on (or was at) the old bottom when it grew: to the new bottom", () => {
+    expect(stickToBottom(7763, 7763, 8055)).toBe(8055);
+    expect(stickToBottom(8055, 8055, 8292)).toBe(8292);
+    expect(stickToBottom(7762, 7763, 8055)).toBe(8055);
+  });
+
+  it("anywhere else (a normal scroll unfolds it 800 px before): left alone", () => {
+    expect(stickToBottom(6500, 7763, 8055)).toBeNull();
+  });
+
+  it("a page at the top, a page that fits, or nothing to gain: left alone", () => {
+    expect(stickToBottom(0, 0, 300)).toBeNull();
+    expect(stickToBottom(0, 7763, 8055)).toBeNull();
+    expect(stickToBottom(8055, 7763, 8055)).toBeNull();
+  });
+
+  it("the island watches the band's size, waits for a scroll to stop, and scrolls instantly (html has scroll-behavior:smooth)", () => {
+    const src = leer("../components/footer-show-lazy.tsx");
+    expect(src).toMatch(/new ResizeObserver\(/);
+    expect(src).toMatch(/stickToBottom\(/);
+    expect(src).toMatch(/scrollTo\(\{\s*top:\s*\w+,\s*behavior:\s*"instant"\s*\}\)/);
+    // Only a band that was folded: a short page never folds and never scrolls.
+    expect(src).toMatch(/if \(!everFolded \|\| !el\) return;/);
   });
 });
