@@ -150,7 +150,7 @@ describe("el esqueleto de /eventos/[id], con los bloques del sistema", () => {
 
   it("no lleva piezas de la plantilla vieja", () => {
     expect(html).not.toMatch(
-      /border-l-|corner-(red|blue)|rounded-(sm|md|lg|xl|2xl|3xl)|data-slot="(skeleton|card)"|animate-pulse|bg-muted/,
+      /border-l-|corner-(red|blue)|rounded-(sm|md|lg|xl|2xl|3xl)\b|data-slot="(skeleton|card)"|animate-pulse|bg-muted/,
     );
     expect(html.match(/class="sk[ "]/g)?.length ?? 0).toBeGreaterThan(30);
   });

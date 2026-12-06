@@ -1792,36 +1792,14 @@ textarea.inp{min-height:216px;resize:vertical}
   .pelea-film--dos .grip{padding:0 0 0 var(--s6);border-top:0;border-left:1px solid var(--rule)}
 }
 
-/* the film: header with both faces and the final totals.
-   d-15: the header rules the /en-vivo film shares by class name (.film__now/__sd/__av/__nm) are
-   scoped to /fights with :where(.pelea-film), which keeps their specificity at 0,1,0 so the d-5
-   rules below still win. Unscoped, the 399 px rule hid every face of the LIVE film on phones and
-   the 3 px borders doubled the live faces' own rule. Goes with fight-timeline.tsx (after 5-dic). */
-.film__tit{margin:0 0 var(--s4);max-width:30ch}
-:where(.pelea-film) .film__now{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:var(--s2);padding:0 0 10px;border-bottom:1px solid var(--rule)}
-:where(.pelea-film) .film__sd{display:flex;align-items:center;gap:10px;min-width:0;margin:0;overflow:hidden;font:700 .82rem/1 var(--f-display);font-stretch:112%;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2)}
-:where(.pelea-film) .film__sd--b{flex-direction:row-reverse;text-align:right}
-:where(.pelea-film) .film__av{flex:none;display:block;width:40px;height:40px;overflow:hidden;background:var(--plate-2)}
-:where(.pelea-film) .film__av--r{border-bottom:3px solid var(--tally-hot)}
-:where(.pelea-film) .film__av--b{border-bottom:3px solid var(--blue-hot)}
-:where(.pelea-film) .film__nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.film__num{flex:none;font:800 2.1rem/.9 var(--f-display);font-stretch:118%;color:var(--ink);font-variant-numeric:tabular-nums}
-.film__c{max-width:7.5rem;margin:0;text-align:center;font:700 .75rem/1.25 var(--f-display);font-stretch:112%;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3)}
-.film__c b{display:block;margin-top:2px;font-size:.95rem;color:var(--ink)}
-@media (max-width:399px){:where(.pelea-film) .film__av{display:none}}
-/* one canvas at a time: the narrow one (360) on the phone, the 760 one above */
-.film__chart{margin-top:var(--s3)}
-.film__chart--narrow{display:none}
-@media (max-width:639px){.film__chart--wide{display:none}.film__chart--narrow{display:block}}
+/* the old film's header and canvases (fight-timeline.tsx) were retired on 6-dic with the component.
+   This one rule stays: the /en-vivo film (live-film.tsx) is a <figure class="film"> and inherits it. */
 .film svg text{font-family:var(--f-display);font-stretch:112%;letter-spacing:.03em}
-.film__key{display:flex;flex-wrap:wrap;gap:6px 16px;margin:var(--s3) 0 0;padding:0;list-style:none;font-size:.84rem;color:var(--ink-2)}
-.film__key li{display:flex;align-items:center;gap:8px}
-.film__note{margin:6px 0 0;max-width:66ch;font-size:.82rem;line-height:1.45;color:var(--ink-3)}
 
 /* d-5 film animation (final/pelea.html: drawFilm(true), .pel__tip, #pel-tip).
    The draw itself is WAAPI in film-chart-interactive.tsx (.film__lines grows
-   from the plot's left edge, 1100 ms, once); here only the label, its hairline
-   and the header fix. */
+   from the plot's left edge, 1100 ms, once); here only the label and its
+   hairline, which the film of /fights (fight-film-chart.tsx) still uses. */
 .film__plot{position:relative;touch-action:pan-y;outline-offset:4px}
 .film__plot svg{display:block}
 .film__hv{position:absolute;width:1px;margin-left:-.5px;background:var(--ink-2);pointer-events:none}
@@ -1831,23 +1809,6 @@ textarea.inp{min-height:216px;resize:vertical}
 .film__tip.on{opacity:1;visibility:visible}
 .film__tip b{font-family:var(--f-display);font-stretch:110%}
 @media (prefers-reduced-motion:reduce){.film__tip{transition:none}}
-/* the header's names (bug at 390 px: «PRO…» for Prochazka). Above 640 the
-   name and its figure sit in one row as before (display:contents); on the
-   phone the name goes ABOVE its figure, the mock-up's own narrow rule («name
-   above the figure so it never runs off the edge»), tighter and allowed to
-   wrap, so a last name reads whole and nothing overflows sideways. */
-.film__tx{display:contents}
-@media (max-width:639px){
-  .film__tx{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
-  .film__sd--b .film__tx{align-items:flex-end}
-  /* scoped to .film__tx: the /en-vivo strip (live-film.tsx) reuses .film__nm
-     without it and must keep its own size, tracking and line height */
-  .film__tx > .film__nm{max-width:100%;overflow:visible;white-space:normal;text-overflow:clip;overflow-wrap:anywhere;
-    font-size:clamp(.7rem,3.2vw,.82rem);line-height:1.1;letter-spacing:.02em}
-  .film__tx > .film__num{font-size:1.8rem}
-  .film__c{max-width:6.5rem;font-size:.68rem;letter-spacing:.05em}
-}
-
 /* the grip */
 .grip__h{margin:0;font:800 1.35rem/1.05 var(--f-display);font-stretch:74%;text-transform:uppercase;text-wrap:balance;color:var(--ink)}
 .grip__s{margin:6px 0 0;font-size:.92rem;color:var(--ink-2)}
