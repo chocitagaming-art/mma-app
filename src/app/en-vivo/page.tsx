@@ -22,6 +22,7 @@ import type { LiveFightStats } from "@/lib/live-stats";
 import { loadLiveExtras } from "@/lib/live-extras";
 import { LIVE_PLAYER_COLUMN } from "@/lib/live-player-column";
 import { loadLiveSnapshot, withFixtureSignal } from "@/lib/live-snapshot";
+import { getModelForecasts } from "@/lib/queries/model-forecasts";
 import { buildLiveView, liveSegmentAt, screenOff, type ScreenOffReason } from "@/lib/live-view";
 import type { LiveRow, LiveView } from "@/lib/live-view-types";
 import { getLivePick, needsLiveDetection, resolveEventVideo } from "@/lib/ufc-tv";
@@ -237,6 +238,12 @@ export default async function LivePage() {
   // page is «terminado». A main event still SEALING keeps it live.
   const over = view.state === "terminado";
 
+  // [la-noche] The model's forecasts frozen before the night, for «La noche»
+  // (lib/model-tally.ts). Started now, awaited below beside YouTube's. Never
+  // throws (null on a failure: no counter and no note); canned mode never
+  // touches the base ([]: as before, the note).
+  const modelForecastsP = fixture ? Promise.resolve([]) : getModelForecasts(event.id);
+
   // The broadcast: the id written by hand in events.live_video_id if there is
   // one (the column rules, and 'off' switches it all off), else the live UFC TV
   // detected on YouTube for THIS event (lib/ufc-tv.ts). Asked in 'pre' and
@@ -256,6 +263,7 @@ export default async function LivePage() {
     snap.fixtureSignal,
   );
   const off = screenOff(eventVideo, over, liveSegmentAt(candidate, now));
+  const modelForecasts = await modelForecastsP;
 
   const slots: SlotTimes = {
     early_prelims: parseEventTimestamp(candidate.earlyPrelimsTime),
@@ -369,7 +377,7 @@ export default async function LivePage() {
       </section>
 
       <LiveStatsBand view={view} film={film} stats={focusStats ?? null} slots={slots} now={now} />
-      <LiveNight view={view} slots={slots} />
+      <LiveNight view={view} slots={slots} model={modelForecasts} />
 
       {/* The card: LiveBoutRow, one link per fight to its page. No fold (D3). */}
       <section className="band band--2" aria-labelledby="card-t">
