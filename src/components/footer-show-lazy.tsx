@@ -65,11 +65,15 @@ export function footerBandClass(band: FooterBand): string | undefined {
  * target it took before the band grew. So: whoever was at the bottom when it
  * grew, or lands on the old bottom when that scroll stops, is taken to the new
  * bottom. Anyone else (a normal scroll unfolds it 800 px before) is not moved.
+ * ON the old bottom (±2), not below it: far below it the page changed under
+ * the reader (megatest of t1/integra-1206: the band grew while /clasificacion
+ * was still short, old bottom ~1200, and Atrás's restoration at 3837 was sent
+ * to 8027, the new bottom).
  * Returns where to scroll, or null to leave the page alone.
  */
 export function stickToBottom(scrollY: number, oldMax: number, newMax: number): number | null {
   if (oldMax <= 0 || scrollY <= 0) return null;
-  return scrollY >= oldMax - 2 && newMax > scrollY ? newMax : null;
+  return Math.abs(scrollY - oldMax) <= 2 && newMax > scrollY ? newMax : null;
 }
 
 /** A scroll event this recent means a scroll is still under way (smooth End, a drag). */

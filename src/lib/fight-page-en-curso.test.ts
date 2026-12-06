@@ -85,6 +85,17 @@ describe("the footer's band growing under a reader at the bottom keeps the end o
     expect(stickToBottom(6500, 7763, 8055)).toBeNull();
   });
 
+  // Megatest of t1/integra-1206 (6-dic-2026), e2e/clasificacion.spec.ts «Atrás
+  // desde un luchador»: the band grew while /clasificacion was still short
+  // (old bottom ~1200), and when Atrás's scroll restoration stopped at 3837 the
+  // reader was sent to the new bottom (8027). Far BELOW the old bottom is not
+  // «at the bottom»: the page changed under him. Only on the old bottom (±2).
+  it("far below the old bottom (the page changed under him, Atrás restoring a long page): left alone", () => {
+    expect(stickToBottom(3837, 1200, 8027)).toBeNull();
+    expect(stickToBottom(7766, 7763, 8055)).toBeNull();
+    expect(stickToBottom(7765, 7763, 8055)).toBe(8055);
+  });
+
   it("a page at the top, a page that fits, or nothing to gain: left alone", () => {
     expect(stickToBottom(0, 0, 300)).toBeNull();
     expect(stickToBottom(0, 7763, 8055)).toBeNull();
