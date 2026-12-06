@@ -127,7 +127,7 @@ describe("P4PSection", () => {
     expect(m).toContain("«The Great»");
     expect(m).toMatch(/class="num num-m"[^>]*>29-1-0<\/span>/);
     expect(m).toMatch(/data-fight-count="">30 peleas<\/span>/);
-    expect(m).toContain("Russia");
+    expect(m).toContain(">Rusia<"); // banderas: in Spanish (it was the raw «Russia»)
     expect(m).toContain("Ortodoxa");
     expect(panel(html, "femenino")).toMatch(/class="p4r__name"[^>]*>Kayla Harrison<\/a>/);
   });
@@ -178,5 +178,15 @@ describe("P4PSection", () => {
 
   it("vacio: no list at all, no section", () => {
     expect(render({ source: "ranking", fighters: [] }, { source: "ranking", fighters: [] })).toBe("");
+  });
+});
+
+// banderas (the owner, 6-dic): the pound for pound of the home named the
+// country in raw English («Russia»); now THE piece, flag + «Rusia».
+describe("P4P de la portada: bandera + país en español", () => {
+  it("Makhachev: «Rusia», not «Russia»", () => {
+    const html = render(men, women);
+    expect(html).toMatch(/<span class="pais"><img class="pais__b" src="https:\/\/flagcdn\.com\/ru\.svg"[^>]*\/><span class="pais__n">Rusia<\/span><\/span>/);
+    expect(html).not.toContain(">Russia<");
   });
 });

@@ -105,3 +105,26 @@ describe("serializeFavorites", () => {
     expect(parseFavorites(serializeFavorites(list))).toEqual(list);
   });
 });
+
+// banderas (the owner, 6-dic): «Tus favoritos» of the home shows each fighter's
+// flag and country, so the favourite keeps the nationality when it is saved.
+// The ones saved before have none (no flag until saved again).
+describe("favoritos: la nacionalidad, para la bandera", () => {
+  it("toggleFavorite guarda la nacionalidad si la trae", () => {
+    const next = toggleFavorite([], { id: 9, name: "Ilia Topuria", headshotUrl: null, nationality: "Spain" }, 5);
+    expect(next).toEqual([{ id: 9, name: "Ilia Topuria", headshotUrl: null, nationality: "Spain", addedAt: 5 }]);
+  });
+
+  it("parseFavorites la conserva, y descarta una que no es texto corto", () => {
+    const raw = JSON.stringify([
+      { id: 9, name: "Ilia Topuria", headshotUrl: null, nationality: "Spain", addedAt: 5 },
+      { id: 10, name: "Raro", headshotUrl: null, nationality: { x: 1 }, addedAt: 6 },
+      { id: 11, name: "Largo", headshotUrl: null, nationality: "x".repeat(200), addedAt: 7 },
+    ]);
+    expect(parseFavorites(raw)).toEqual([
+      { id: 9, name: "Ilia Topuria", headshotUrl: null, nationality: "Spain", addedAt: 5 },
+      { id: 10, name: "Raro", headshotUrl: null, addedAt: 6 },
+      { id: 11, name: "Largo", headshotUrl: null, addedAt: 7 },
+    ]);
+  });
+});

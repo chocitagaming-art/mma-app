@@ -143,7 +143,8 @@ describe("/fighters", () => {
     const t = texto(html);
     expect(t).toContain("8 luchadores con estos filtros");
     expect(t).not.toContain("llevan cinturón");
-    expect(html).toContain('aria-label="Quitar el filtro Spain"');
+    // banderas (6-dic): the chip says the country in Spanish
+    expect(html).toContain('aria-label="Quitar el filtro España"');
     expect(html).toContain('href="/fighters?stance=Southpaw&amp;sort=wins"');
     expect(html).toContain('aria-label="Quitar el filtro Zurda"');
     expect(html).toMatch(/<a class="linkbtn" href="\/fighters">Restablecer filtros<\/a>/);
@@ -211,5 +212,37 @@ describe("/fighters: el esqueleto de carga", () => {
     }
     expect(html).not.toMatch(/<ol[\s>]/);
     expect(html).toMatch(/^<div class="lucha"/);
+  });
+});
+
+// banderas (the owner, 6-dic, option 1 of banderas.html): on /fighters each card
+// shows the flag AND the country in Spanish (before, the flag and the country in
+// English only for the screen reader), and the «Nacionalidad» filter lists each
+// country once, in Spanish (before: «USA» and «United States», in English).
+describe("/fighters: bandera + país en español", () => {
+  it("cada tarjeta lleva la bandera y el país, y el lector oye el país en español", async () => {
+    const html = await render({}, { fighters: [fighter(9, "Ilia Topuria", { nationality: "Spain" })], total: 1 });
+    expect(html).toMatch(/<span class="pais pais--s fc__pais"><img class="pais__b" src="https:\/\/flagcdn\.com\/es\.svg"[^>]*\/><span class="pais__n">España<\/span><\/span>/);
+    // on screen now, so the screen reader's extra line no longer repeats it
+    expect(html).not.toContain("Nacionalidad: España");
+    expect(html).not.toContain("Nacionalidad: Spain");
+  });
+
+  it("el filtro lista cada país una vez, en español y por orden alfabético", async () => {
+    const html = await render(
+      {},
+      {
+        fighters: [],
+        total: 0,
+        filterOptions: { weightClasses: [], stances: [], nationalities: ["Brazil", "England", "USA", "United States"] },
+      },
+    );
+    const select = html.match(/<select id="filter-nationality"[\s\S]*?<\/select>/)?.[0] ?? "";
+    expect([...select.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map((m) => [m[1], m[2]])).toEqual([
+      ["", "Todas"],
+      ["Brazil", "Brasil"],
+      ["USA", "Estados Unidos"],
+      ["England", "Inglaterra"],
+    ]);
   });
 });

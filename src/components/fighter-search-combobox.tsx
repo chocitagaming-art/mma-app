@@ -9,8 +9,8 @@ import {
   type KeyboardEvent,
 } from "react";
 
+import { Pais } from "@/components/country-flag";
 import { FighterHeadshot } from "@/components/fighter-headshot";
-import { cleanNationality } from "@/lib/format";
 import { fighterDisplayName } from "@/lib/fighter-display-name";
 import { shouldSearchFighter } from "@/lib/fighter-search";
 import type { FighterSearchResult } from "@/lib/types";
@@ -286,9 +286,8 @@ export function FighterSearchCombobox({
                       keeps the plain name once chosen (s22 compares with it). */}
                   <b>{fighterDisplayName(fighter.name, fighter.homonymWeightClass)}</b>
                 </span>
-                <span>
-                  {cleanNationality(fighter.nationality) ?? "Nacionalidad no disponible"}
-                </span>
+                {/* banderas (6-dic): flag + country in Spanish */}
+                <Pais nationality={fighter.nationality} size="s" fallback="Nacionalidad no disponible" />
               </button>
             </li>
           ))}

@@ -1,8 +1,9 @@
 import Link from "next/link";
 
-import { CountryFlag } from "@/components/country-flag";
+import { Pais } from "@/components/country-flag";
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { fightCountLabel } from "@/lib/fight-count";
+import { countryNameEs } from "@/lib/flags";
 import { formatRecord, formatStance, formatWeightClass } from "@/lib/format";
 import type { FighterCardData } from "@/lib/types";
 
@@ -80,10 +81,10 @@ export function P4PList({ fighters, female }: { fighters: FighterCardData[]; fem
                 ) : division ? (
                   <span className="plate plate--dim">{division}</span>
                 ) : null}
-                {fighter.nationality ? (
+                {/* banderas (the owner, 6-dic): flag + country in Spanish («Rusia», not «Russia») */}
+                {countryNameEs(fighter.nationality) ? (
                   <span className="p4r__meta">
-                    <CountryFlag nationality={fighter.nationality} />
-                    {fighter.nationality}
+                    <Pais nationality={fighter.nationality} />
                   </span>
                 ) : null}
                 {stance ? <span className="p4r__meta">{stance}</span> : null}

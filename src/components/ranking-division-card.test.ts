@@ -226,3 +226,31 @@ describe("RankingDivisionCard: la división de cada fila del libra por libra", (
     expect((filas[1] ?? "").replace(/<[^>]+>/g, "")).toBe("Georgia");
   });
 });
+
+// banderas (the owner, 6-dic, option 1 of banderas.html): in the divisions the
+// row had only the flag (the country for the screen reader) and the champion's
+// block only the flag; now the flag and the country in Spanish, on screen.
+describe("RankingDivisionCard: bandera + país en las divisiones y en el campeón", () => {
+  const html = () =>
+    renderToStaticMarkup(
+      createElement(RankingDivisionCard, {
+        division: {
+          division: "womens_bantamweight",
+          label: "x",
+          champion: campeon({}),
+          ranked: [campeon({ isChampion: false, rankPosition: 1, fighterId: 2, fighterName: "Julianna Pena", nationality: "England" })],
+        },
+      }),
+    );
+
+  it("el campeón: bandera, «Estados Unidos» y el récord", () => {
+    const ch = html().match(/<span class="ch__rec">.*?<\/span><\/span>/)?.[0] ?? "";
+    expect(ch).toMatch(/<span class="pais"><img class="pais__b" src="https:\/\/flagcdn\.com\/us\.svg"[^>]*\/><span class="pais__n">Estados Unidos<\/span><\/span>/);
+  });
+
+  it("cada fila: bandera y país en pantalla (no solo para el lector)", () => {
+    const fila = html().match(/<span class="rk__sub">.*?<\/span><\/span><\/span>/)?.[0] ?? "";
+    expect(fila).toMatch(/<span class="pais pais--s rk__pais"><img class="pais__b" src="https:\/\/flagcdn\.com\/gb-eng\.svg"[^>]*\/><span class="pais__n">Inglaterra<\/span><\/span>/);
+    expect(fila).not.toContain('class="sr"');
+  });
+});

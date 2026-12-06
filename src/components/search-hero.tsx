@@ -11,6 +11,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 
+import { Pais } from "@/components/country-flag";
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { useFavorites } from "@/components/favorites/use-favorites";
 import { Input } from "@/components/ui/input";
@@ -337,7 +338,8 @@ export function SearchHero() {
                           ) : null}
                         </p>
                         <p className="truncate text-sm text-muted-foreground">
-                          {fighter.nationality ?? "Nacionalidad no disponible"}
+                          {/* banderas (6-dic): flag + country in Spanish */}
+                          <Pais nationality={fighter.nationality} size="s" fallback="Nacionalidad no disponible" />
                         </p>
                       </div>
                     </button>

@@ -1,10 +1,12 @@
 import Link from "next/link";
 
 import { ResultMark } from "@/components/broadcast/result-mark";
+import { Pais } from "@/components/country-flag";
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { LIVE_ROW_LAYOUT } from "@/components/live/live-row-layout";
 import type { CardPick } from "@/lib/event-card";
 import { displayLastName } from "@/lib/fight-headline";
+import { countryNameEs } from "@/lib/flags";
 import { formatMethod, formatRecord, formatWeightClass } from "@/lib/format";
 import type { LiveRow } from "@/lib/live-view-types";
 import type { EventBoutFighter } from "@/lib/types";
@@ -156,7 +158,18 @@ function Corner({
       </span>
       <span className={LIVE_ROW_LAYOUT.name}>
         {fighter.name}
-        <small>{formatRecord(fighter.wins, fighter.losses, fighter.draws)}</small>
+        {/* banderas (6-dic): flag · country · record, banderas.html §3.2 (the «·» off on the phone) */}
+        {countryNameEs(fighter.nationality) ? (
+          <small>
+            <Pais nationality={fighter.nationality} />
+            <span className="fr__dot" aria-hidden="true">
+              ·
+            </span>
+            <span>{formatRecord(fighter.wins, fighter.losses, fighter.draws)}</span>
+          </small>
+        ) : (
+          <small>{formatRecord(fighter.wins, fighter.losses, fighter.draws)}</small>
+        )}
       </span>
     </span>
   );

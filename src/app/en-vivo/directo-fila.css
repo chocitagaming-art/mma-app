@@ -149,6 +149,21 @@
     border-radius: 0;
     background: transparent;
   }
+  /* banderas (6-dic, banderas.html §3.2): flag · country · record under the name; the small line may
+     wrap (a long country drops to its own line, never cut) */
+  .dir .fr__n small {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 0.45em;
+    line-height: 1.25;
+  }
+  .dir .fr__f--b .fr__n small {
+    justify-content: flex-end;
+  }
+  .dir .fr__n small > span:last-child {
+    white-space: nowrap;
+  }
   .dir .fr__av img {
     object-position: 50% 12%;
   }
@@ -196,6 +211,9 @@
     }
     .dir .fr__f .fr__n {
       flex-basis: 100%;
+    }
+    .dir .fr__dot {
+      display: none;
     }
     .dir .fr__av {
       width: 36px;
@@ -388,12 +406,12 @@
   }
 
   /* h-7: from 1000 px the duel puts its corners in side columns (160 px at least) with the bodies
-     between them, and holds 580 px in the phases with a player (directo-duelo.css): the stage does
+     between them, and holds 612 px in the phases with a player (directo-duelo.css): the stage does
      the same, so the card below does not move when the page arrives. The monitor beside it is in
      its own rows and does not follow the stage's height. */
   @media (min-width: 1000px) {
     .dir .dks__stage {
-      min-height: 580px;
+      min-height: 612px;
     }
     .dir .dks__sides {
       grid-template-columns: max(20%, 160px) minmax(0, 1fr) max(20%, 160px);

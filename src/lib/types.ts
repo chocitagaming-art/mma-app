@@ -105,6 +105,9 @@ export type FighterHistoryItem = {
   // las de ESPN es null (no hay headshot). Opcional para no romper las
   // factorías de test que construyen FighterHistoryItem parcial.
   opponentHeadshotUrl?: string | null;
+  // banderas (6-dic): la nacionalidad del rival, para su bandera y su país.
+  // En las filas ESPN, la del luchador enlazado (opponent_fighter_id), si lo hay.
+  opponentNationality?: string | null;
   // Las filas espn (S3-G) no traen esquina: ESPN lista la carrera desde la
   // perspectiva del propio luchador.
   corner?: "red" | "blue";

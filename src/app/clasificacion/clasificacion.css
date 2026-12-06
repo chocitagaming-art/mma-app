@@ -278,8 +278,9 @@
   }
   .clasif .rk__sub {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 7px;
+    gap: 4px 7px;
     min-width: 0;
     font-size: 0.78rem;
     color: var(--ink-3);

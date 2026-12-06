@@ -308,3 +308,31 @@ describe("EventCardRow: la variante sin plegable no cambia la de siempre", () =>
     expect(out).toContain('data-testid="card-row-panel"');
   });
 });
+
+// banderas (the owner, 6-dic, option 1 of banderas.html; lifts F4): the flag AND
+// the country in Spanish in each corner of the card, also on the phone. BEFORE,
+// only the flag, hidden under 640 px («hidden sm:inline-block»).
+describe("EventCardRow: bandera + país en cada esquina", () => {
+  it("flag, country in Spanish, rank and record in the small line, at every width", () => {
+    const out = renderToStaticMarkup(
+      createElement(EventCardRow, {
+        bout: combate(101, {
+          red: luchador(1011, "Israel Adesanya", { nationality: "Nigeria", rank: 3 }),
+          blue: luchador(1012, "Luke Riley", { nationality: "England" }),
+        }),
+        past: false,
+        showRanks: true,
+        eventDate: "2026-12-12",
+        form: {},
+        formCutoff: "12 dic 2026",
+      }),
+    );
+    expect(out).not.toContain("hidden sm:inline-block");
+    expect(out).toMatch(
+      /<small><span class="pais"><img class="pais__b" src="https:\/\/flagcdn\.com\/ng\.svg"[^>]*\/><span class="pais__n">Nigeria<\/span><\/span><span class="whitespace-nowrap"><i>#3 · <\/i>10-2-0<\/span>/,
+    );
+    expect(out).toMatch(/flagcdn\.com\/gb-eng\.svg"[^>]*\/><span class="pais__n">Inglaterra<\/span><\/span><span class="whitespace-nowrap">10-2-0/);
+    // no «·» before the rank: the small line wraps (flex), and a line must not start with one
+    expect(out).not.toMatch(/<i> · /);
+  });
+});

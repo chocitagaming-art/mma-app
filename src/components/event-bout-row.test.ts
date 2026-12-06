@@ -417,3 +417,15 @@ describe("rotulo-casas: el chip de favorito de la fila", () => {
     for (const html of renders) expect(html).not.toContain("Favorito del mercado");
   });
 });
+
+// banderas (the owner, 6-dic, lifts F4): the live card of /eventos and /ufc-hoy
+// drew only the flag, hidden on the phone. Now the flag and the country in
+// Spanish in each corner, at every width, in the record's line.
+describe("EventBoutRow: bandera + país en cada esquina", () => {
+  it("Australia → «Australia», Russia → «Rusia», visible on the phone too", () => {
+    const html = fila();
+    expect(html).not.toContain("hidden sm:inline-block");
+    expect(html).toMatch(/<span class="pais pais--s font-sans"><img class="pais__b" src="https:\/\/flagcdn\.com\/au\.svg"[^>]*\/><span class="pais__n">Australia<\/span><\/span>/);
+    expect(html).toMatch(/<span class="pais pais--s font-sans"><img class="pais__b" src="https:\/\/flagcdn\.com\/ru\.svg"[^>]*\/><span class="pais__n">Rusia<\/span><\/span>/);
+  });
+});

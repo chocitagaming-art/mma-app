@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
-import { CountryFlag } from "@/components/country-flag";
+import { Pais } from "@/components/country-flag";
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { fighterDisplayName } from "@/lib/fighter-display-name";
 import { inferFighterGender } from "@/lib/fighter-silhouette";
@@ -107,15 +107,12 @@ export function FighterRosterCard({ fighter, ranking = null, priority = false, i
           </span>
           <span className="fc__meta" id={detailsId}>
             <span className="num num-m">{formatRecord(fighter.wins, fighter.losses, fighter.draws)}</span>
-            <span className="fc__div">
-              <CountryFlag nationality={fighter.nationality} className="flag" />
-              {weightClass}
-            </span>
-            {/* Not on screen (the flag shows it), but read out and searchable. */}
+            {/* banderas (the owner, 6-dic): the flag and the country in Spanish, on screen */}
+            <Pais nationality={fighter.nationality} size="s" className="fc__pais" />
+            <span className="fc__div">{weightClass}</span>
+            {/* Not on screen, but read out and searchable. */}
             <span className="sr">
-              {`. Nacionalidad: ${fighter.nationality ?? "Desconocida"}. Guardia: ${
-                fighter.stance ? formatStance(fighter.stance) : "Desconocida"
-              }`}
+              {`. Guardia: ${fighter.stance ? formatStance(fighter.stance) : "Desconocida"}`}
             </span>
           </span>
         </div>

@@ -105,8 +105,13 @@
   }
   .dir .fx--b .fx__name { padding: .12em .35em .02em .45em; }
   .dir .fx__name .s { display: none; }
-  .dir .fx__sub { margin: 0; padding: .42em .7em; background: var(--air-plate); color: var(--air-ink-2); font: 500 .88rem/1.2 var(--f-text); }
-  .dir .fx__sub b { font: 700 .95rem/1 var(--f-display); font-stretch: 110%; color: var(--air-ink); }
+  /* banderas (6-dic): flag · country · record, banderas.html §3.1; a long country wraps inside its piece */
+  .dir .fx__sub {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 2px .5em; max-width: 100%;
+    margin: 0; padding: .42em .7em; background: var(--air-plate); color: var(--air-ink-2); font: 500 .88rem/1.2 var(--f-text);
+  }
+  .dir .fx--b .fx__sub { justify-content: flex-end; }
+  .dir .fx__sub b { white-space: nowrap; font: 700 .95rem/1 var(--f-display); font-stretch: 110%; color: var(--air-ink); }
   .dir .fx__big { display: flex; align-items: baseline; gap: 10px; margin-top: var(--s4); }
   .dir .fx--b .fx__big { flex-direction: row-reverse; }
   /* entre: the figure's box held, hidden (P0-4) */
@@ -298,7 +303,9 @@
      the 40 px apart and the 160 px corners are what pays for it. */
   @media (min-width:1000px) {
     .dir .duel { grid-template-columns: max(20%, 160px) minmax(0, 1fr) max(20%, 160px); }
-    .dir .duel:is([data-fase="combate"], [data-fase="sellando"], [data-fase="resultado"], [data-fase="entre"]) { min-height: 580px; }
+    /* banderas (6-dic): 612 px, not 580: the country takes a line over the record in the 160 px corner,
+       and in «entre» «Casas 59 %» a third one (measured at 1440: 602 px with «Estados Unidos») */
+    .dir .duel:is([data-fase="combate"], [data-fase="sellando"], [data-fase="resultado"], [data-fase="entre"]) { min-height: 612px; }
     /* P0-4: in the 160 px side column «No pudo continuar ·» (≈ 151 px at the 11 px floor) does
        not fit the method plate's 139.6 px inside its padding, so the longest method line takes
        THREE lines (41.8 px, measured at 1024: the slot grew 11 px). The slot reserves them in
@@ -341,9 +348,14 @@
        (2 × s3), the foot slot (4.25rem) and a corner: its plate, name and record
        (74 px, measured on the 1100 on 2-dic), four 4 px gaps, the figure's margin
        (s2), the seal slot (2.15rem) and the XL figure, which grows with 8vw from
-       800 px: 322.4 px up to 800, 330.4 at 900. */
+       800 px: 322.4 px up to 800, 330.4 at 900. banderas (6-dic): plus --dir-pais-h, the
+       country's line over the record where the side column is too narrow for both in one
+       line (≤ 600 px: 17 px, a .78rem line and the 2 px row gap); 0 on the tablet, where
+       «Corea del Sur · 20-7-0» fits in the 132-176 px column and the player must stay over
+       half in view (below). */
     .dir {
-      --dir-duel-h: calc(2 * var(--s4) + 2px + 2 * var(--s3) + 4.25rem + 74px + 4 * 4px + var(--s2) + 2.15rem + var(--n-xl));
+      --dir-pais-h: 0px;
+      --dir-duel-h: calc(2 * var(--s4) + 2px + 2 * var(--s3) + 4.25rem + 74px + 4 * 4px + var(--s2) + 2.15rem + var(--n-xl) + var(--dir-pais-h));
     }
     /* h-7 (A + the glove between them): the corners in the side columns, the
        bodies in the middle one, the glove between the bodies as before. The side
@@ -403,9 +415,13 @@
     .dir .fx__name { font-size: 1.45rem; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dir .fx__name .f { display: none; }
     .dir .fx__name .s { display: inline; font-size: min(1em, calc((100cqi - 19px) / (var(--name-n) * 0.5))); }
-    /* r-6: only the record */
+    /* banderas (6-dic, lifts r-6): flag, country and record; the other extras stay hidden. In the
+       phone's narrow side column the record goes under the country (--dir-pais-h reserves that line) */
     .dir .fx__x { display: none; }
-    .dir .fx__sub { font-size: .78rem; padding: .36em .5em; white-space: nowrap; }
+    .dir .fx__sub { font-size: .78rem; padding: .36em .5em; row-gap: 0; }
+    /* the country's line as tight as the record's, so on the tablet (no --dir-pais-h, the player
+       must stay over half in view) «Estados Unidos» over «9-1-0» fits the 322.4 px duel */
+    .dir .fx__sub .pais { line-height: 1.05; }
     .dir .fx__big { margin-top: var(--s2); }
     .dir .fx__big small { display: none; }
     /* the figure fits the mock-up's side column («202» in 84 px at 320): three digits run
@@ -489,6 +505,11 @@
      the skeleton's stage (directo-fila.css) is the previa's height too. With no start time there
      is no countdown: the bodies keep the foot. Here, after the keyframes, so the tests that slice
      the ≤ 900 block up to prefers-reduced-motion do not read it (src/app/en-vivo/directo-previa-movil.test.ts). */
+  /* banderas (6-dic): ≤ 600 px the country takes a line over the record, and --dir-duel-h (the
+     ≤ 900 block) reserves it. A block of its own: the (max-width:600px) blocks are the previa's. */
+  @media (width <= 600px) {
+    .dir { --dir-pais-h: 17px; }
+  }
   @media (max-width:600px) {
     .dir .duel[data-fase="previa"] { min-height: var(--dir-duel-h); }
     .dir .duel[data-fase="previa"] > .fx,
