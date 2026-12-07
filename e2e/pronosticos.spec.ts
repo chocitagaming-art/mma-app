@@ -94,6 +94,20 @@ for (const { width, height } of ANCHOS) {
     await expect(historial).toHaveCount(1);
     await expect(historial.locator(".titular")).toContainText(/acertó \d+ de \d+ en (la única velada medida|las \d+ veladas medidas)/);
     await expect(historial.locator("tbody tr")).not.toHaveCount(0);
+    // Las celdas de cada velada, una al lado de otra y sin pisarse (a 390 se
+    // apilaban en la misma columna con minmax(0, 1fr)).
+    await historial.scrollIntoViewIfNeeded();
+    const pisadas = await historial.evaluate((sec) =>
+      [...sec.querySelectorAll("tbody tr")].flatMap((tr) => {
+        const cajas = [...tr.querySelectorAll(".hs__c")].map((c) => c.getBoundingClientRect());
+        // A collapsed column is 0 px wide: it overlaps nothing and still piles the text.
+        const estrechas = cajas.filter((c) => c.width < 60).map(() => `${tr.getAttribute("data-ev")} (estrecha)`);
+        return estrechas.concat(cajas.flatMap((a, i) =>
+          cajas.slice(i + 1).filter((b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1).map(() => `${tr.getAttribute("data-ev")}`),
+        ));
+      }),
+    );
+    expect(pisadas, "celdas del historial que se pisan").toEqual([]);
 
     // [d-12] El chip lleva al historial.
     const chip = bloque.getByRole("link", { name: "Predicciones pasadas" });

@@ -1756,7 +1756,9 @@
     }
     .evd .hs__t tr {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+      /* Not minmax(0, 1fr): with auto-fit a 0 minimum stacks every cell on
+         the same column (seen at 390). One column per source, 96 px or more. */
+      grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
       gap: 6px 10px;
       padding: 12px 0;
     }
