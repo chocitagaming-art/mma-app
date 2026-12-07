@@ -260,8 +260,14 @@ function winnerCorner(fight: FightDetail): "red" | "blue" | null {
 export function FightPageFaceOff({
   fight,
   live = null,
+  frozenForecast = false,
 }: {
   fight: FightDetail;
+  /**
+   * [prox-1] The model's forecast was frozen before the night: with odds the
+   * centre panel draws it; without them it is in the band at the bottom. No button.
+   */
+  frozenForecast?: boolean;
   /** Its live_fight_stats row (getLiveFightStats), only asked while it has no result. */
   live?: LiveFightStats | null;
 }) {
@@ -390,11 +396,31 @@ export function FightPageFaceOff({
         <p>
           El rival aún está <b>por confirmar</b>. Vuelve cuando se anuncie el emparejamiento completo.
         </p>
+      ) : modelBlock && frozenForecast ? (
+        <p>
+          Las cuotas y la <b>predicción del modelo, guardada antes de la velada</b>, están en el centro del cara a
+          cara; debajo, si coinciden y por qué.
+        </p>
       ) : modelBlock ? (
         <p>
           Las cuotas y el botón <b>Predecir con el modelo</b> están en el centro del cara a cara; debajo, si el modelo
           coincide con las casas y por qué.
         </p>
+      ) : frozenForecast ? (
+        // No odds today, but the forecast was frozen: it is in its band at the
+        // bottom (FrozenForecastBand, #prediccion); computing another one here
+        // would not be the forecast said before the night (review of 7-dic).
+        <>
+          <p>
+            La <b>predicción del modelo, guardada antes de la velada</b>, está más abajo, en «Casas y modelo».
+          </p>
+          <div>
+            <a className="btn btn--go" href="#prediccion">
+              Ver la predicción guardada
+              <ArrowIcon />
+            </a>
+          </div>
+        </>
       ) : (
         <>
           <p>

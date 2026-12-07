@@ -4,13 +4,16 @@ import { describe, expect, it } from "vitest";
 
 import {
   FightPredictionProvider,
+  FrozenForecastBand,
   MarketModelComparison,
   ModelPanel,
   PredictionBreakdown,
   PredictionOutcome,
   PREDICT_TIMEOUT_MS,
   requestPrediction,
+  shouldFocusAnswer,
 } from "@/components/market-model-comparison";
+import type { FrozenModel } from "@/lib/frozen-forecast";
 import { marketFavorite } from "@/lib/odds";
 import type { PredictionResponse } from "@/lib/prediction";
 
@@ -82,10 +85,47 @@ describe("ModelPanel (the face-off's centre, before predicting)", () => {
 describe("MarketModelComparison (the band under the face-off)", () => {
   const banda = () => conEstado(createElement(MarketModelComparison, { ...names, redFighterId: 7090, blueFighterId: 6914, market }));
 
-  it("draws no bar of its own (the odds are in the face-off) and points to the button", () => {
+  // [prox-1] (owner, 4-dic): the band was empty («Pulsa Predecir…») until a
+  // button was pressed. Without a frozen forecast it now says what there is
+  // today (the odds, in words: their bar is in the face-off) and, honestly,
+  // that the model's is not stored yet.
+  it("without a frozen forecast: today's odds in words, no bar of its own, and that the model's is not stored yet", () => {
     const html = banda();
     expect(html).not.toContain('class="pred__bar"');
-    expect(texto(html)).toContain("Pulsa Predecir con el modelo en el cara a cara");
+    const t = texto(html);
+    expect(t).toMatch(/Las casas dan hoy de favorito a Israel Adesanya ?, con un 59 %/);
+    expect(t).toContain("aún no se ha guardado la predicción del modelo");
+    expect(t).toContain("Predecir con el modelo");
+    expect(html).not.toContain("<button");
+  });
+
+  // Review of 7-dic (2): a failed read of fight_forecasts (null) is not «not
+  // stored». The band must not state as a fact what it could not check.
+  it("if the stored forecast could not be read, it does not say it is not stored", () => {
+    const t = texto(
+      conEstado(
+        createElement(MarketModelComparison, {
+          ...names,
+          redFighterId: 7090,
+          blueFighterId: 6914,
+          market,
+          forecastUnreadable: true,
+        }),
+      ),
+    );
+    expect(t).not.toContain("aún no se ha guardado");
+    expect(t).toContain("La predicción guardada no se puede leer ahora");
+    expect(t).toContain("Predecir con el modelo");
+  });
+
+  // Review of 7-dic (3): even odds are no favourite (marketFavorite gives «red» on a tie).
+  it("even odds (50/50): «Las casas los dan a la par», no favourite named", () => {
+    const par = marketFavorite(1.91, 1.91)!;
+    const t = texto(
+      conEstado(createElement(MarketModelComparison, { ...names, redFighterId: 7090, blueFighterId: 6914, market: par })),
+    );
+    expect(t).toContain("Las casas los dan a la par");
+    expect(t).not.toContain("de favorito a");
   });
 
   it("keeps «Ver desglose completo» towards /enfrentamiento (function 6.5)", () => {
@@ -96,6 +136,111 @@ describe("MarketModelComparison (the band under the face-off)", () => {
     expect(() =>
       renderToStaticMarkup(createElement(MarketModelComparison, { ...names, redFighterId: 1, blueFighterId: 2, market })),
     ).toThrow(/FightPredictionProvider/);
+  });
+});
+
+// [prox-1] The forecast frozen before the night (fight_forecasts), as the
+// real 22315 (Adesanya vs Kopylov): it is drawn by itself, says it was stored
+// and when, and the button goes (a figure computed later is not a forecast).
+const frozen: FrozenModel = {
+  redProbability: 0.4287,
+  blueProbability: 0.5713,
+  lowConfidence: false,
+  topFeatures: [{ name: "age_diff", value: 4.5, contribution: -0.3, direction: "blue" }],
+  methodPrediction: null,
+  featureContributions: null,
+  modelTrainedAt: "2026-06-27",
+  frozenAt: "2026-12-04T16:47:50.050866+00:00",
+};
+const conCongelada = (child: ReactElement) =>
+  renderToStaticMarkup(createElement(FightPredictionProvider, { ...ids, frozen }, child));
+
+describe("with the forecast frozen before the night", () => {
+  it("ModelPanel: the frozen bar (43/57), with when it was stored, and no button", () => {
+    const html = conCongelada(createElement(ModelPanel, { ...names, market }));
+    const t = texto(html);
+    expect(html.match(/class="pred__bar"/g) ?? []).toHaveLength(2);
+    expect(html).toContain("El modelo da a Israel Adesanya un 43 % y a Shara Magomedov un 57 %");
+    expect(t).toContain("guardada el vie 4 dic, 17:47");
+    expect(html).not.toContain("<button");
+  });
+
+  it("the band: the reading is there without pressing anything, and says it is the stored one", () => {
+    const t = texto(
+      conCongelada(createElement(MarketModelComparison, { ...names, redFighterId: 7090, blueFighterId: 6914, market })),
+    );
+    expect(t).toContain("Guardada antes del combate");
+    expect(t).toContain("vie 4 dic, 17:47");
+    expect(t).toContain("Factores del modelo");
+    expect(t).not.toContain("Pulsa");
+  });
+});
+
+// Review of 7-dic (1): with a frozen forecast the answer is there on the first
+// render; moving the focus to it then scrolled the page by itself on load (and a
+// screen reader read it unasked). The focus moves only when /api/predict answers.
+describe("shouldFocusAnswer (the focus after «Predecir con el modelo»)", () => {
+  const live = prediction();
+  it("a frozen forecast on the first render does not move the focus", () => {
+    expect(shouldFocusAnswer({ hadLive: false, live: null, frozen })).toBe(false);
+  });
+  it("the answer of /api/predict, when it arrives, takes the focus (the button goes away)", () => {
+    expect(shouldFocusAnswer({ hadLive: false, live, frozen: null })).toBe(true);
+  });
+  it("only once: a re-render with the same answer does not move it again", () => {
+    expect(shouldFocusAnswer({ hadLive: true, live, frozen: null })).toBe(false);
+  });
+  it("nothing yet: no focus", () => {
+    expect(shouldFocusAnswer({ hadLive: false, live: null, frozen: null })).toBe(false);
+  });
+});
+
+describe("FrozenForecastBand (a finished fight with its frozen forecast)", () => {
+  const casas = { redImplied: 0.60475, blueImplied: 0.39525, oddsRed: 1.63, oddsBlue: 2.339, frozenAt: frozen.frozenAt };
+  const band = (extra: Record<string, unknown> = {}) =>
+    renderToStaticMarkup(
+      createElement(FrozenForecastBand, {
+        redName: "Israel Adesanya",
+        blueName: "Roman Kopylov",
+        redFighterId: 7090,
+        blueFighterId: 6271,
+        model: frozen,
+        casas,
+        winner: "blue",
+        ...extra,
+      }),
+    );
+
+  it("«Casas y modelo», both bars with their own label, when it was stored, and who called it", () => {
+    const html = band();
+    const t = texto(html);
+    expect(html).toContain('id="prediccion"');
+    expect(t).toContain("Casas y modelo");
+    expect(t).toContain("Guardada antes del combate");
+    expect(t).toContain("vie 4 dic, 17:47");
+    expect(html).toContain("El modelo da a Israel Adesanya un 43 % y a Roman Kopylov un 57 %");
+    expect(html).toContain("Las casas de apuestas dan a Israel Adesanya un 60 % y a Roman Kopylov un 40 %");
+    expect(t).toContain("El modelo discrepaba de las casas");
+    expect(t).toMatch(/Modelo\s*Acertó/);
+    expect(t).toMatch(/Casas\s*Falló/);
+    expect(t).toContain("Factores del modelo");
+    expect(html).toMatch(/href="\/enfrentamiento\?red=7090&amp;blue=6271"/);
+  });
+
+  it("without frozen odds it uses the closing ones and says so", () => {
+    const t = texto(band({ casas: null, closing: market }));
+    expect(t).toContain("cuotas de cierre");
+  });
+
+  it("low confidence: said, and no verdict against the odds", () => {
+    const t = texto(band({ model: { ...frozen, lowConfidence: true } }));
+    expect(t).toContain("Baja confianza");
+    expect(t).not.toMatch(/coincidían|discrepaba/);
+  });
+
+  it("a draw or no contest: no hit or miss", () => {
+    const t = texto(band({ winner: null }));
+    expect(t).not.toMatch(/Acertó|Falló/);
   });
 });
 
