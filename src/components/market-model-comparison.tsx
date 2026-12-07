@@ -370,12 +370,15 @@ export function MarketModelComparison({
   redName,
   blueName,
   market,
+  forecastUnreadable = false,
 }: {
   redFighterId: number;
   blueFighterId: number;
   redName: string;
   blueName: string;
   market: MarketFavorite;
+  /** The read of fight_forecasts failed: whether one is stored is unknown, so it is not stated. */
+  forecastUnreadable?: boolean;
 }) {
   const { prediction: live, frozen } = usePrediction();
   const prediction: ModelReading | null = frozen ?? live;
@@ -415,11 +418,18 @@ export function MarketModelComparison({
               <p className="mm__p">
                 Las casas dan hoy de favorito a <b>{favoriteName}</b>, con un <b>{favoritePct} %</b> (sin su margen).
               </p>
-              <p className="mm__note">
-                De este combate aún no se ha guardado la predicción del modelo: se guarda antes de cada velada. Si
-                quieres verla ya, pulsa <b>Predecir con el modelo</b> en el cara a cara y aquí saldrá si coincide con
-                las casas y por qué.
-              </p>
+              {forecastUnreadable ? (
+                <p className="mm__note">
+                  La predicción guardada no se puede leer ahora. Si quieres ver la del modelo, pulsa{" "}
+                  <b>Predecir con el modelo</b> en el cara a cara y aquí saldrá si coincide con las casas y por qué.
+                </p>
+              ) : (
+                <p className="mm__note">
+                  De este combate aún no se ha guardado la predicción del modelo: se guarda antes de cada velada. Si
+                  quieres verla ya, pulsa <b>Predecir con el modelo</b> en el cara a cara y aquí saldrá si coincide con
+                  las casas y por qué.
+                </p>
+              )}
             </>
           )}
           <div>

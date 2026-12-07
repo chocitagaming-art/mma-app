@@ -99,6 +99,25 @@ describe("MarketModelComparison (the band under the face-off)", () => {
     expect(html).not.toContain("<button");
   });
 
+  // Review of 7-dic (2): a failed read of fight_forecasts (null) is not «not
+  // stored». The band must not state as a fact what it could not check.
+  it("if the stored forecast could not be read, it does not say it is not stored", () => {
+    const t = texto(
+      conEstado(
+        createElement(MarketModelComparison, {
+          ...names,
+          redFighterId: 7090,
+          blueFighterId: 6914,
+          market,
+          forecastUnreadable: true,
+        }),
+      ),
+    );
+    expect(t).not.toContain("aún no se ha guardado");
+    expect(t).toContain("La predicción guardada no se puede leer ahora");
+    expect(t).toContain("Predecir con el modelo");
+  });
+
   it("keeps «Ver desglose completo» towards /enfrentamiento (function 6.5)", () => {
     expect(banda()).toMatch(/href="\/enfrentamiento\?red=7090&amp;blue=6914"[^>]*>[^<]*Ver desglose completo/);
   });

@@ -195,6 +195,8 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
             redName={fight.red.name}
             blueName={fight.blue.name}
             market={favorite}
+            // A failed read (null) is not «nothing stored» (review of 7-dic).
+            forecastUnreadable={forecastRows === null}
           />
         </FightPredictionProvider>
       ) : (
