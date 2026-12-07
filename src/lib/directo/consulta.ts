@@ -920,7 +920,12 @@ type FilaEspn = {
 export function esFinDelUltimoAsalto(f: FilaEspn): boolean {
   if (f.state !== "in" || f.period == null || f.period < 1) return false;
   if (f.asaltosProgramados == null || f.asaltosProgramados < 1) return false;
-  return esFinDeAsalto(f) && f.period >= f.asaltosProgramados;
+  if (!esFinDeAsalto(f) || f.period < f.asaltosProgramados) return false;
+  // [directo-fase] Like the despacho (comun.py, 9bafe10): with a status_name the
+  // round decides; in an old row without one, the round in the text must too.
+  if (f.status_name != null) return true;
+  const m = /^End (?:of )?R(?:ound)?\s*(\d+)$/i.exec((f.status_detail ?? "").trim());
+  return m != null && Number(m[1]) >= f.asaltosProgramados;
 }
 
 /**
@@ -935,8 +940,11 @@ export function esFinDelUltimoAsalto(f: FilaEspn): boolean {
  */
 function esFinDeAsalto(f: Pick<FilaEspn, "state" | "status_name" | "status_detail">): boolean {
   if (f.state !== "in") return false;
-  return f.status_name === "STATUS_END_OF_ROUND" || esFinDelCombate(f)
-    || /^End (of )?R(ound)?\s*\d/i.test(f.status_detail ?? "");
+  if (esFinDelCombate(f)) return true;
+  // [directo-fase] Like the despacho (comun.py, 9bafe10): with a status_name it
+  // decides; the text («End R3», «End of Round 3») only in old rows without one.
+  if (f.status_name != null) return f.status_name === "STATUS_END_OF_ROUND";
+  return /^End (of )?R(ound)?\s*\d/i.test((f.status_detail ?? "").trim());
 }
 
 /** ESPN ya da el combate por acabado (STATUS_END_OF_FIGHT) pero aún no el STATUS_FINAL. */

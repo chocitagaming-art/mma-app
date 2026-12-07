@@ -678,6 +678,38 @@ describe("[b-ko-rojo] queSeEspera · el mismo criterio que el pulso", () => {
   });
 });
 
+// [directo-fase] The SAME phase rule as the despacho after its 9bafe10 (comun.py,
+// esperando_decision / fin_de_asalto / esperando_tras_asalto): with a status_name,
+// status_name + round decide; the status_detail text only in old rows without one;
+// «End of Round 3» is «End R3». Expected values: the despacho's own output for this
+// table (comun.py run on 7-dic), not written by hand.
+describe("[directo-fase] la fase de /directo con la misma regla que el despacho (9bafe10)", () => {
+  // state, status_name, status_detail, period → [esperando_decision, esperando_tras_asalto at 150 s] (of 3)
+  const TABLA: [string, string | null, string, number, boolean, boolean][] = [
+    ["in", "STATUS_END_OF_ROUND", "End R3", 3, true, false],
+    ["in", "STATUS_END_OF_ROUND", "End of Round 3", 3, true, false],
+    ["in", "STATUS_END_OF_ROUND", "End R3 ", 3, true, false],
+    ["in", "STATUS_END_OF_ROUND", "R3, 0:00", 3, true, false],
+    ["in", "STATUS_IN_PROGRESS_2", "End R3", 3, false, false],
+    ["in", "STATUS_IN_PROGRESS", "End of Round 3", 3, false, false],
+    ["in", null, "End R3", 3, true, false],
+    ["in", null, "End of Round 3", 3, true, false],
+    ["in", null, "End R2", 3, false, true],
+    ["in", null, "R3, 1:02", 3, false, false],
+    ["in", "STATUS_END_OF_ROUND", "End R2", 2, false, true],
+    ["in", "STATUS_IN_PROGRESS_2", "End R2", 2, false, false],
+    ["in", null, "End of Round 2", 2, false, true],
+  ];
+
+  it.each(TABLA)("%s · %s · «%s» · R%i → decisión %s, resultado %s", (state, status_name, status_detail, period, dec, res) => {
+    const f = { state, status_name, status_detail, period, asaltosProgramados: 3 };
+    expect(esFinDelUltimoAsalto(f)).toBe(dec);
+    expect(queSeEspera(f, 150) === "decision").toBe(dec);
+    expect(queSeEspera(f, 150) === "resultado").toBe(res);
+    expect(estadoCombate({ ...f, resuelto: false }) === "wait").toBe(dec);
+  });
+});
+
 describe("[e-umbral] decidir · el descanso de hasta 140 s no es una espera ni un silencio raro", () => {
   // Between 60 and 140 s the «End R2» is no longer a wait, and nothing is written in the break:
   // without this the 60 s silence would put the panel in amber in most long breaks.
