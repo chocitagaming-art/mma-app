@@ -172,6 +172,18 @@ for (const url of [OLIVEIRA, DEBUTANT, HOMONYM]) {
   });
 }
 
+// [b-regionales] review (7-dic): «Título WEF Global 17 and Kingdom Professional Fight NWPA» (Nursulton
+// Ruziboev, 6996) was capped at 16rem (256 px), wider than the history row at 320 px (~217 px): the page
+// scrolled sideways by 8 px. The plate is cut to the row; at 360 and 390 it already fitted.
+test("la placa «Título <promotora larga>» no desborda la fila del historial a 320, 360 y 390", async ({ page }) => {
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, "/fighters/6996");
+    await expect(page.locator("main #historial .hr__tit").first()).toBeVisible();
+    await expectNoHorizontalOverflow(page, `/fighters/6996 a ${width} px`);
+  }
+});
+
 // banderas review (6-dic): option 3 («apretar la letra») was only from 901 px, and at 320-375 the
 // longest surname of the base, Zabit Magomedsharipov (1256, 15 letters), was split «MAGOMEDSHARIPO»
 // + «V». Measured letter by letter: no word of the h1 may break across two lines, at any width.
