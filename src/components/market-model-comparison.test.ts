@@ -242,6 +242,16 @@ describe("FrozenForecastBand (a finished fight with its frozen forecast)", () =>
     expect(t).not.toMatch(/Casas\s*(Acertó|Falló)/);
   });
 
+  // Review of 7-dic (Codex): with no odds at all (neither stored nor today's)
+  // the stored factors and method went with the comparison.
+  it("without any odds the stored factors and method are still there (no points against the odds)", () => {
+    const method = { probabilities: { decision: 0.52, ko: 0.39, submission: 0.09 }, predicted: "decision" as const, trainedAt: null };
+    const t = texto(band({ casas: null, closing: null, model: { ...frozen, methodPrediction: method } }));
+    expect(t).toContain("Factores del modelo");
+    expect(t).toContain("¿Cómo acaba?");
+    expect(t).not.toMatch(/puntos|frente a las casas|coincidían|discrepaba/);
+  });
+
   it("low confidence: said, and no verdict against the odds", () => {
     const t = texto(band({ model: { ...frozen, lowConfidence: true } }));
     expect(t).toContain("Baja confianza");

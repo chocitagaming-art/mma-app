@@ -257,7 +257,11 @@ export function PredictionOutcome({
   );
 }
 
-/** The long reading, in the band under the face-off (6.4-6.6). */
+/**
+ * The long reading, in the band under the face-off (6.4-6.6). Without odds
+ * (`market` null: a stored forecast with no odds stored nor today's) the
+ * points against them go, the factors and the method stay (review of 7-dic).
+ */
 export function PredictionBreakdown({
   prediction,
   market,
@@ -265,17 +269,17 @@ export function PredictionBreakdown({
   blueName,
 }: {
   prediction: ModelReading;
-  market: MarketFavorite;
+  market: MarketFavorite | null;
   redName: string;
   blueName: string;
 }) {
-  const comparison = compareModelVsMarket(
-    { redImplied: market.redImplied, blueImplied: market.blueImplied },
-    { redProbability: prediction.redProbability, blueProbability: prediction.blueProbability },
-  );
+  const comparison = market
+    ? compareModelVsMarket(
+        { redImplied: market.redImplied, blueImplied: market.blueImplied },
+        { redProbability: prediction.redProbability, blueProbability: prediction.blueProbability },
+      )
+    : null;
   const lowConfidence = prediction.lowConfidence;
-  const valueName = comparison.valueCorner === "red" ? redName : blueName;
-  const valuePoints = Math.round(comparison.valueEdge * 100);
 
   if (lowConfidence) {
     return (
@@ -285,20 +289,25 @@ export function PredictionBreakdown({
       </p>
     );
   }
+  // Nothing to read (no odds, no factors, no method): no block, nor a Pro notice for nothing.
+  if (!comparison && prediction.topFeatures.length === 0 && !prediction.methodPrediction) return null;
   // [pro] the points against the odds and the «why» (factors, method).
   return (
     <ProOnly>
       {/* The verdict is already said in the face-off (PredictionOutcome): said
           again here, a screen reader read it twice (review of 29-nov). */}
-      <p className="mm__p">
-        {valuePoints >= 1 ? (
-          <>
-            El modelo da <b>+{valuePoints} puntos</b> a <b>{valueName}</b> frente a las casas.
-          </>
-        ) : (
-          "La diferencia con las casas es de menos de 1 punto."
-        )}
-      </p>
+      {comparison ? (
+        <p className="mm__p">
+          {Math.round(comparison.valueEdge * 100) >= 1 ? (
+            <>
+              El modelo da <b>+{Math.round(comparison.valueEdge * 100)} puntos</b> a{" "}
+              <b>{comparison.valueCorner === "red" ? redName : blueName}</b> frente a las casas.
+            </>
+          ) : (
+            "La diferencia con las casas es de menos de 1 punto."
+          )}
+        </p>
+      ) : null}
       {prediction.topFeatures.length > 0 ? (
         <div>
           <p className="lbl mm__sub">Factores del modelo</p>
@@ -635,7 +644,7 @@ export function FrozenForecastBand({
               </p>
             ) : null}
           </div>
-          {!model.lowConfidence && marketForBreakdown ? (
+          {!model.lowConfidence ? (
             <PredictionBreakdown prediction={model} market={marketForBreakdown} redName={redName} blueName={blueName} />
           ) : null}
           <div>
