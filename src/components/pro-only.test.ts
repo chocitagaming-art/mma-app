@@ -19,13 +19,13 @@ describe("ProOnly", () => {
 
   it("off: the children exactly, byte for byte", () => {
     const bare = renderToStaticMarkup(child());
-    expect(renderToStaticMarkup(createElement(ProOnly, { enabled: false, children: child() }))).toBe(bare);
+    expect(renderToStaticMarkup(createElement(ProOnly, { enabled: false }, child()))).toBe(bare);
     // And by default it reads the switch, which is off.
-    expect(renderToStaticMarkup(createElement(ProOnly, { children: child() }))).toBe(bare);
+    expect(renderToStaticMarkup(createElement(ProOnly, null, child()))).toBe(bare);
   });
 
   it("on: the notice in their place, and the children are not in the HTML", () => {
-    const html = renderToStaticMarkup(createElement(ProOnly, { enabled: true, children: child() }));
+    const html = renderToStaticMarkup(createElement(ProOnly, { enabled: true }, child()));
     expect(html).toBe(`<span class="pro-lock">${PRO_NOTICE}</span>`);
     expect(PRO_NOTICE).toBe("Disponible en MMA Status Pro");
     expect(html).not.toContain("57");

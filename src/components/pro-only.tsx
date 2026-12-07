@@ -9,7 +9,7 @@ import { PRO_GATE_ENABLED, PRO_NOTICE } from "@/lib/pro";
  * <span>, so it fits inside a line as well as in a paragraph).
  * `enabled` overrides the switch (tests).
  */
-export function ProOnly({ children, enabled = PRO_GATE_ENABLED }: { children: ReactNode; enabled?: boolean }) {
+export function ProOnly({ children, enabled = PRO_GATE_ENABLED }: { children?: ReactNode; enabled?: boolean }) {
   if (!enabled) return <>{children}</>;
   return <span className="pro-lock">{PRO_NOTICE}</span>;
 }
