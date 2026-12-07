@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   cartelSellado, construirPulso, decidir, duracion, enDescanso, enParadaConReloj, estadoCombate, esFinDelUltimoAsalto,
-  queSeEspera,
+  paradaSostenida, queSeEspera,
   UMBRALES,
 } from "@/lib/directo/consulta";
 import { escenaA, escenaB } from "@/app/directo/__fixtures__/escenas-1105";
@@ -615,6 +615,9 @@ const KO_1105_C6 = {
   state: "in", status_name: "STATUS_END_OF_ROUND", status_detail: "End R2", period: 2, asaltosProgramados: 3,
 };
 const FIN_R2_C6 = Date.parse("2026-12-05T17:13:56.531Z");
+/** [directo-fase] A fixed «now» for paradaSostenida, and its timestamps as ISO. */
+const T = Date.parse("2026-12-05T17:16:00Z");
+const iso = (ms: number) => new Date(ms).toISOString();
 
 /** Lo que vería `decidir()` a la hora `t` (ms) con el combate 6 en «End R2». */
 function koDel1105(t: number) {
@@ -781,7 +784,10 @@ describe("[e-umbral] decidir · el descanso de hasta 140 s no es una espera ni u
       combatesResueltos: 5,
       decision: null,
       descanso: enDescanso(fila, 100) ? { asalto: 2, segundos: 100 } : null,
-      parada: enParadaConReloj(fila, 100) ? { asalto: 2, reloj: "3:33", segundos: 100 } : null,
+      // R2: the row is silent (100 s), so no held stop.
+      parada: enParadaConReloj(fila, 100, paradaSostenida(T, iso(T - 100_000), iso(T - 100_000)))
+        ? { asalto: 2, reloj: "3:33", segundos: 100 }
+        : null,
     });
     expect(r.nivel).toBe("atencion");
     expect(r.parte.join(" ")).not.toMatch(/descanso/i);
@@ -792,8 +798,11 @@ describe("[directo-fase] decidir · un «End R» intermedio con tiempo en el rel
   // Codex review (R3, 2nd pass): of 49 real KOs in a middle round with time on the clock, 35 (71 %) took
   // more than 60 s to close and 24 more than 140 s. Between SILENCIO_RARO_S and DESCANSO_S the panel went
   // amber with the writer alive (dedup: ESPN does not change, nothing new to record).
+  // [directo-fase] R2 (3rd pass): as obtenerDirecto builds it, the only sample of the stop is its start
+  // (`espera` seconds ago) and the writer's last pass was `silencioVivasSegundos` ago.
   function koConReloj(silencioVivasSegundos: number, espera = 100) {
     const fila = { ...KO_1105_C6, display_clock: "0:59" };
+    const sostenida = paradaSostenida(T, iso(T - espera * 1000), iso(T - silencioVivasSegundos * 1000));
     return decidir({
       ventanaAbierta: true,
       yaTermino: false,
@@ -807,24 +816,41 @@ describe("[directo-fase] decidir · un «End R» intermedio con tiempo en el rel
       combatesResueltos: 5,
       decision: null,
       descanso: enDescanso(fila, espera) ? { asalto: 2, segundos: espera } : null,
-      parada: enParadaConReloj(fila, espera) ? { asalto: 2, reloj: "0:59", segundos: espera } : null,
+      parada: enParadaConReloj(fila, espera, sostenida) ? { asalto: 2, reloj: "0:59", segundos: espera } : null,
     });
   }
 
   it("enParadaConReloj: «End R2 · 0:59» de 3 hasta DESCANSO_S, sí; reloj agotado, último asalto, «Final» o duración negativa, no", () => {
     const fila = { ...KO_1105_C6, display_clock: "0:59" };
-    expect(enParadaConReloj(fila, 0)).toBe(true);
-    expect(enParadaConReloj(fila, 100)).toBe(true);
-    expect(enParadaConReloj(fila, 140)).toBe(true);
-    expect(enParadaConReloj(fila, 141)).toBe(false);
-    expect(enParadaConReloj(fila, -1)).toBe(false);
-    expect(enParadaConReloj(fila, null)).toBe(false);
+    expect(enParadaConReloj(fila, 0, true)).toBe(true);
+    expect(enParadaConReloj(fila, 100, true)).toBe(true);
+    expect(enParadaConReloj(fila, 140, true)).toBe(true);
+    expect(enParadaConReloj(fila, 141, true)).toBe(false);
+    expect(enParadaConReloj(fila, -1, true)).toBe(false);
+    expect(enParadaConReloj(fila, null, true)).toBe(false);
     for (const clock of ["-", "0:01", "0:00", "", null]) {
-      expect(enParadaConReloj({ ...fila, display_clock: clock }, 100), String(clock)).toBe(false);
+      expect(enParadaConReloj({ ...fila, display_clock: clock }, 100, true), String(clock)).toBe(false);
     }
-    expect(enParadaConReloj({ ...fila, period: 3, status_detail: "End R3" }, 100)).toBe(false);
-    expect(enParadaConReloj({ ...fila, status_name: "STATUS_END_OF_FIGHT", status_detail: "Final" }, 100)).toBe(false);
-    expect(enParadaConReloj({ ...fila, status_name: "STATUS_IN_PROGRESS_2", status_detail: "R2, 0:59" }, 100)).toBe(false);
+    expect(enParadaConReloj({ ...fila, period: 3, status_detail: "End R3" }, 100, true)).toBe(false);
+    expect(enParadaConReloj({ ...fila, status_name: "STATUS_END_OF_FIGHT", status_detail: "Final" }, 100, true)).toBe(false);
+    expect(enParadaConReloj({ ...fila, status_name: "STATUS_IN_PROGRESS_2", status_detail: "R2, 0:59" }, 100, true)).toBe(false);
+    // [directo-fase] R2 (3rd pass): and never without a held stop.
+    expect(enParadaConReloj(fila, 100, false)).toBe(false);
+  });
+
+  // [directo-fase] Codex review (R3, 3rd pass), rule R2 shared with the despacho: 90 s without a sample of
+  // the fight, measured up to min(now, the writer's last pass), and the live row fresh (≤ SILENCIO_RARO_S).
+  it("paradaSostenida R2: 90 s sin muestras medidos hasta la última pasada y la fila fresca; si el escritor calla, no", () => {
+    expect(UMBRALES.PARADA_SOSTENIDA_S).toBe(90);
+    expect(paradaSostenida(T, iso(T - 100_000), iso(T - 10_000))).toBe(true); // held 90 s
+    expect(paradaSostenida(T, iso(T - 100_000), iso(T - 11_000))).toBe(false); // held 89 s
+    expect(paradaSostenida(T, iso(T - 150_000), iso(T - 60_000))).toBe(true); // row at the freshness edge
+    expect(paradaSostenida(T, iso(T - 150_000), iso(T - 61_000))).toBe(false); // writer quiet: amber
+    expect(paradaSostenida(T, iso(T - 100_000), iso(T + 30_000))).toBe(true); // pass after now: up to now
+    expect(paradaSostenida(T, iso(T - 8_000), iso(T - 5_000))).toBe(false); // 12872: samples coming in
+    expect(paradaSostenida(T, null, iso(T - 5_000))).toBe(false);
+    expect(paradaSostenida(T, iso(T - 100_000), null)).toBe(false);
+    expect(paradaSostenida(T, "N/A", iso(T - 5_000))).toBe(false);
   });
 
   it("a los 100 s, con la fila viva tocada hace 10 s: sin ámbar, y el parte no lo llama descanso", () => {
@@ -834,9 +860,12 @@ describe("[directo-fase] decidir · un «End R» intermedio con tiempo en el rel
     expect(r.parte.join(" ")).not.toMatch(/descanso/i);
   });
 
-  it("justo en SILENCIO_RARO_S de la fila viva (60 s), aún sin ámbar; a los 61 s, ámbar", () => {
-    expect(koConReloj(60).nivel).toBe("grabando");
-    expect(koConReloj(61).nivel).toBe("atencion");
+  // [directo-fase] R2 (3rd pass): the hold is measured up to the writer's last pass, so at 100 s a pass 60 s
+  // ago proves 40 s only. This test said 60 s grabando; changed on purpose. The edge is now 90 s of hold.
+  it("R2: a los 130 s, con la última pasada hace 40 s (90 s sostenidos), sin ámbar; hace 41 s (89 s), ámbar", () => {
+    expect(koConReloj(40, 130).nivel).toBe("grabando");
+    expect(koConReloj(41, 130).nivel).toBe("atencion");
+    expect(koConReloj(60).nivel).toBe("atencion");
   });
 
   it("con la fila viva callada (100 s) el ámbar sigue; sin dato de la fila, también", () => {

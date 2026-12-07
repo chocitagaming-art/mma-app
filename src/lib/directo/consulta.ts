@@ -188,6 +188,12 @@ export type Resultados = {
 const SILENCIO_RARO_S = 60;
 const SILENCIO_MALO_S = 180;
 
+// [directo-fase] R2: how long a fight must go without a new sample (measured up
+// to the writer's last pass) before an «End R» with time left is a held stop.
+// The same 90 s as STOPPAGE_HELD_MS (lib/live-event.ts): of 54 false «End»
+// measured (rounds that went on), none held 90 s.
+const PARADA_SOSTENIDA_S = 90;
+
 // Cuánto puede durar una pausa LEGÍTIMA sin que nadie escriba nada.
 //
 // 🪤 EL FALLO QUE ESTO ARREGLA (G4 y G5, medidos en el 1087 la noche del
@@ -259,6 +265,8 @@ type FilaEnCurso = {
   scheduled_rounds: number | null;
   /** Primera muestra con este mismo `status_detail` y asalto: desde cuándo dura. */
   desde_detalle: string | Date | null;
+  /** [directo-fase] The fight's last sample (R2: no new sample for 90 s). */
+  ultima_muestra: string | Date | null;
   status_detail: string | null;
   period: number | null;
   display_clock: string | null;
@@ -353,6 +361,8 @@ const EN_CURSO_SQL = `
            WHERE s.fight_id = l.fight_id
              AND s.period IS NOT DISTINCT FROM l.period
              AND s.status_detail IS NOT DISTINCT FROM l.status_detail) AS desde_detalle,
+         (SELECT MAX(s.sampled_at) FROM live_fight_stat_samples s
+           WHERE s.fight_id = l.fight_id) AS ultima_muestra,
          rf.name AS rojo, bf.name AS azul
   FROM live_fight_stats l
   JOIN fights f ON f.id = l.fight_id
@@ -511,7 +521,10 @@ export async function obtenerDirecto(): Promise<Directo> {
     if (esperaSegundos != null && enDescanso(fila, esperaSegundos)) {
       descanso = { asalto: curso.period ?? 0, segundos: esperaSegundos };
     }
-    if (esperaSegundos != null && enParadaConReloj(fila, esperaSegundos)) {
+    // [directo-fase] R2: a held stop needs 90 s without a sample of this fight,
+    // up to the writer's last pass, and the live row fresh.
+    const sostenida = paradaSostenida(ahora.getTime(), aIso(curso.ultima_muestra), vivaIso);
+    if (esperaSegundos != null && enParadaConReloj(fila, esperaSegundos, sostenida)) {
       parada = { asalto: curso.period ?? 0, reloj: (curso.display_clock ?? "").trim(), segundos: esperaSegundos };
     }
     const espera = queSeEspera(fila, esperaSegundos);
@@ -1033,12 +1046,39 @@ export function enDescanso(f: FilaEspn, esperaSegundos: number | null): boolean 
  * ESPN freezes until the «Final» and the writer dedups, so samples go silent
  * while the writer is alive. `decidir` only spares the amber if the live row is
  * fresh too.
+ *
+ * [directo-fase] Codex review (R3, 3rd pass): and only if the stop is HELD
+ * (`sostenida`, see `paradaSostenida`). 12872's false «End R2» (4:34 → 3:33 →
+ * 3:02, they kept fighting) had samples coming in and a fresh row: it is no stop.
  */
-export function enParadaConReloj(f: FilaEspn, esperaSegundos: number | null): boolean {
+export function enParadaConReloj(f: FilaEspn, esperaSegundos: number | null, sostenida: boolean): boolean {
+  if (!sostenida) return false;
   if (esperaSegundos == null || esperaSegundos < 0 || f.period == null || f.period < 1) return false;
   if (!esFinDeAsalto(f) || esFinDelCombate(f) || esFinDelUltimoAsalto(f)) return false;
   if (relojAgotado(f.display_clock)) return false;
   return esperaSegundos <= DESCANSO_S;
+}
+
+/**
+ * [directo-fase] R2, the same rule as the despacho (comun.py): an «End R» with
+ * time on the clock is a held stop (a KO waiting for the «Final», no amber) only
+ * if NO new sample of that fight has come in for PARADA_SOSTENIDA_S and the live
+ * row is fresh (the writer rewrites `updated_at` on every pass even when nothing
+ * changes). The hold is measured up to min(now, last pass), as `heldUntil` /
+ * `stoppageHeld` in lib/live-event.ts: if the writer goes quiet, no held stop,
+ * the amber shows. Without either timestamp, no.
+ */
+export function paradaSostenida(
+  ahoraMs: number,
+  ultimaMuestraIso: string | null,
+  ultimaPasadaIso: string | null,
+): boolean {
+  if (ultimaMuestraIso == null || ultimaPasadaIso == null) return false;
+  const muestra = Date.parse(ultimaMuestraIso);
+  const pasada = Date.parse(ultimaPasadaIso);
+  if (Number.isNaN(muestra) || Number.isNaN(pasada)) return false;
+  if (ahoraMs - pasada > SILENCIO_RARO_S * 1000) return false;
+  return Math.min(ahoraMs, pasada) - muestra >= PARADA_SOSTENIDA_S * 1000;
 }
 
 /**
@@ -1174,5 +1214,5 @@ export function construirPulso(
 export const UMBRALES = {
   SILENCIO_RARO_S, SILENCIO_MALO_S, MUESTRAS_EXITO, MUESTRAS_PERDIDA,
   PAUSA_ESPERADA_MAX_S, GRACIA_ARRANQUE_S, ESPERA_DECISION_MAX_S,
-  DESCANSO_S, RESULTADO_MAX_S,
+  DESCANSO_S, RESULTADO_MAX_S, PARADA_SOSTENIDA_S,
 };

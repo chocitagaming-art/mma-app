@@ -251,7 +251,7 @@ describe("[b-ko-rojo] obtenerDirecto · tras un KO, «esperando el resultado» y
       return [{
         fight_id: 21792, status_name: "STATUS_END_OF_ROUND", status_detail: "End R2", period: 2,
         display_clock: "0:59", state: "in", updated_at: new Date(Date.now() - 10_000), scheduled_rounds: 3,
-        desde_detalle: new Date(FIN_R2), rojo: "Mateusz Rebecki", azul: "Elves Brener",
+        desde_detalle: new Date(FIN_R2), ultima_muestra: new Date(FIN_R2), rojo: "Mateusz Rebecki", azul: "Elves Brener",
       }];
     }
     if (query.includes("NOW() - INTERVAL '60 minutes'")) return [];
@@ -308,8 +308,9 @@ describe("[b-ko-rojo] obtenerDirecto · tras un KO, «esperando el resultado» y
   // any more (a break only with the clock run out or «-», as the despacho). It said «descanso, grabando»
   // at 100 s, then «atencion»; changed again on purpose (R3, 2nd pass): the live row was touched 10 s
   // ago, so the writer is alive and the silence is the dedup of a frozen ESPN (the KO), no amber.
-  it("e-umbral: a los 100 s del «End R2 · 0:59» (17:15:36Z) con la fila viva fresca: ni descanso ni ámbar, sin espera", async () => {
-    const d = await a("2026-12-05T17:15:36Z");
+  // R2 (3rd pass): the hold counts up to that last pass, 89 s at 17:15:36Z; moved to 17:15:50Z (103 s held).
+  it("e-umbral: a los 113 s del «End R2 · 0:59» (17:15:50Z) con la fila viva fresca: ni descanso ni ámbar, sin espera", async () => {
+    const d = await a("2026-12-05T17:15:50Z");
     expect(d.nivel).toBe("grabando");
     expect(d.decision).toBeNull();
     expect(d.parte.join(" ")).not.toMatch(/descanso/i);
@@ -340,6 +341,42 @@ describe("[b-ko-rojo] obtenerDirecto · tras un KO, «esperando el resultado» y
     expect(d.nivel).toBe("grabando");
     expect(d.decision).toBeNull();
     expect(d.parte.join(" ")).toMatch(/descanso/i);
+  });
+
+  // [directo-fase] Codex review (R3, 3rd pass), rules R2/R3: 12872's false «End R2» (the round went on:
+  // 4:34 → 3:33 → 3:02). Samples keep coming in because the clock changes, the live row is fresh: it is
+  // no stoppage, and the panel must not announce a possible KO while they are still fighting.
+  function falsoEnd12872(ultimaMuestraS: number, reloj: string) {
+    const ultima = new Date(Date.parse(FIN_R2) + ultimaMuestraS * 1000);
+    sqlMock.mockImplementation((query: string) => {
+      const filas = velada1105(query);
+      if (query.includes("AS desde_detalle")) {
+        return Promise.resolve(filas.map((f) => ({
+          ...f, display_clock: reloj, updated_at: new Date(Date.now() - 5_000), ultima_muestra: ultima,
+        })) as never);
+      }
+      if (query.includes("live_fight_stat_samples") && query.includes("AS ritmo")) {
+        return Promise.resolve([{ muestras: "201", peleas: "6", ultima, ritmo: "10" }] as never);
+      }
+      return Promise.resolve(filas as never);
+    });
+  }
+
+  it("directo-fase R3: 12872 (End R2, 4:34 → 3:33 → 3:02, fila fresca) a los 100 s no anuncia un KO: está grabando", async () => {
+    falsoEnd12872(92, "3:02"); // samples at +0 s (4:34), +61 s (3:33), +92 s (3:02)
+    const d = await a("2026-12-05T17:15:36.531Z");
+    expect(d.nivel).toBe("grabando");
+    expect(d.decision).toBeNull();
+    expect(d.parte.join(" ")).not.toMatch(/KO|paró/);
+    expect(d.parte.join(" ")).toMatch(/^Grabando/);
+  });
+
+  it("directo-fase R2: una parada de verdad (sin muestras desde el «End R2 · 0:59») se mide hasta la última pasada: a 89 s, ámbar; a 103 s, parada sin ámbar", async () => {
+    // Last pass 10 s ago: at 17:15:36Z the hold is proven for 89 s only (< 90 s).
+    expect((await a("2026-12-05T17:15:36Z")).nivel).toBe("atencion");
+    const d = await a("2026-12-05T17:15:50Z");
+    expect(d.nivel).toBe("grabando");
+    expect(d.parte.join(" ")).toMatch(/0:59/);
   });
 
   it("en el minuto de descanso normal (40 s) es un asalto más: grabando, sin espera", async () => {
