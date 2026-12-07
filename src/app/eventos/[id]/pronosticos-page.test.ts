@@ -329,3 +329,12 @@ describe("/eventos/[id] · chip «Predicciones pasadas» [d-12]", () => {
     expect(chip(html)).toBeNull();
   });
 });
+
+describe("/eventos/[id] · enlace a «Cómo predecimos» [p-5]", () => {
+  it("the block links the draft page (the only way in while it is not in the menu)", async () => {
+    setEvent();
+    data.forecasts = async () => FROZEN_1105;
+    const html = await renderAt("2026-12-07T10:00:00Z");
+    expect(block(html)).toMatch(/<a[^>]*href="\/como-predecimos"[^>]*>Cómo predecimos<\/a>/);
+  });
+});
