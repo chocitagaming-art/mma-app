@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { FightFilm, type FightFilmProps } from "@/components/fight/fight-film";
 import f14232 from "@/lib/__fixtures__/grip-live-14232.json";
 import { filmHeadline } from "@/lib/fight-film-headline";
+import { filmRoundStrikes } from "@/lib/film-marks";
 import { buildFightTimeline, type FightTimeline, type FightTimelineSample } from "@/lib/fight-timeline";
 import type { FightCompetitor } from "@/lib/types";
 
@@ -213,6 +214,68 @@ describe("FightFilm · la película de la ficha", () => {
     expect(textOf(legend(out))).toContain("barra llena = sig. · clara = totales");
   });
 
+  // [b-acta] 7-dic-2026: with the official record per round (fight_stats_rounds,
+  // UFCStats) the bars are the record's, the very figures of «Asalto a asalto»
+  // under the film; without it, ESPN's live count as before.
+  const t14232 = buildFightTimeline(SAMPLES_14232, RED_ID, BLUE_ID) as FightTimeline;
+  const acta = (red: number[], blue: number[]) =>
+    red.flatMap((ssl, i) => [
+      { fighterId: RED_ID, round: i + 1, sigStrikesLanded: ssl },
+      { fighterId: BLUE_ID, round: i + 1, sigStrikesLanded: blue[i] },
+    ]);
+  const rbText = (out: string) => textOf(out.slice(out.indexOf('class="pfilm__rb"'), out.indexOf('class="pfilm__leg"')));
+
+  it("b-acta: con acta, las barras dicen las cifras del acta, sin «/totales», y la cabecera lo dice", () => {
+    const out = html({ acta: acta([9, 21, 5], [12, 4, 30]) });
+    expect(out.match(/class="pfilm__rbc"/g)).toHaveLength(3);
+    expect(rbText(out)).toContain("Golpes significativos por asalto · acta oficial");
+    expect(rbText(out)).not.toContain("sig. / totales");
+    expect(out).toContain("Asalto 1: Sousa 9 golpes significativos; Miranda 12.");
+    expect(out).toContain("Asalto 3: Sousa 5 golpes significativos; Miranda 30.");
+    const rb = out.slice(out.indexOf('class="pfilm__rb"'), out.indexOf('class="pfilm__leg"'));
+    expect(rb).not.toMatch(/<small>\/\d+<\/small>/);
+    // no light bar, so no legend row for it
+    expect(textOf(legend(out))).not.toContain("barra llena");
+  });
+
+  it("b-acta: sin acta (lista vacía), las barras de ESPN de siempre", () => {
+    const out = html({ acta: [] });
+    expect(rbText(out)).toContain("Golpes por asalto · sig. / totales");
+    expect(rbText(out)).not.toContain("acta oficial");
+  });
+
+  // [b-acta] revisión 7-dic: the note compares round by round with ESPN's line, not only the sums
+  const espn14232 = filmRoundStrikes(SAMPLES_14232, RED_ID, BLUE_ID);
+  const FRASE = "Las barras por asalto son del acta oficial; las líneas y la cifra grande, de ESPN, y no siempre cuadran.";
+  const nota = (out: string) => textOf(out.slice(out.indexOf('class="pfilm__nota"')));
+
+  it("b-acta: la nota calla si el acta dice lo mismo que la línea de ESPN en cada asalto", () => {
+    const igual = html({
+      acta: acta(
+        espn14232.map((r) => r.red.ssl),
+        espn14232.map((r) => r.blue.ssl),
+      ),
+      beside: true,
+    });
+    expect(igual).toContain("acta oficial");
+    expect(igual).not.toContain("Las barras por asalto son del acta oficial");
+  });
+
+  it("b-acta: la nota avisa si las barras del acta no suman la cifra grande de ESPN", () => {
+    const r = t14232.red.final as number;
+    const b = t14232.blue.final as number;
+    const distinta = html({ acta: acta([r + 3, 0, 0], [0, b, 0]), beside: true });
+    expect(nota(distinta)).toContain(FRASE);
+  });
+
+  it("b-acta: la nota avisa también con las mismas sumas y otro reparto por asalto (21254)", () => {
+    const r = t14232.red.final as number;
+    const b = t14232.blue.final as number;
+    // the sums are ESPN's big figure; the rounds are not ESPN's line
+    const mismas = html({ acta: acta([r, 0, 0], [0, b, 0]), beside: true });
+    expect(nota(mismas)).toContain(FRASE);
+  });
+
   it("lector de pantalla: con acta «Final del combate:»; sin acta (en curso) «Última muestra:», nunca «final»", () => {
     expect(scoreboard(html({ endRound: 3, endTime: "4:34" }))).toContain('<span class="sr-only">Final del combate: </span>');
     const live = html({ endRound: null, endTime: null });
@@ -333,6 +396,8 @@ describe("page.tsx · la banda #pelicula pinta FightFilm", () => {
       "endRound={fight.endRound}",
       "endTime={fight.endTime}",
       "beside={hasGrip}",
+      // [b-acta] the record per round the page already reads for «Asalto a asalto»
+      "acta={roundStats}",
     ]) {
       expect(band, prop).toContain(prop);
     }

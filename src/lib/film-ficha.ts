@@ -27,10 +27,12 @@ import {
   filmClock,
   filmClockOn,
   filmMmss,
+  filmRoundStrikes,
   filmTotals,
   type FilmCorner,
   type FilmCornerTotals,
   type FilmMark,
+  type FilmRound,
 } from "@/lib/film-marks";
 import { REST_WORD } from "@/lib/live-clock";
 
@@ -255,6 +257,99 @@ export function fichaFilmCorrected(timeline: FightTimeline): FichaFilmCorrection
   return during ? "durante" : null;
 }
 
+/** One row of the official record per round (fight_stats_rounds, UFCStats): what the bars need. */
+export type FichaActaRound = { fighterId: number; round: number; sigStrikesLanded: number };
+
+/**
+ * [b-acta] 7-dic-2026 · the bars per round of the fight page. The owner's pick
+ * (fallos-1105 page, b-acta): with the official record per round the bars are
+ * the RECORD's significant strikes, the very figures «Asalto a asalto» says
+ * right under the film; without it, ESPN's live count (filmRoundStrikes) as
+ * /en-vivo draws it. 21254 drew R1 14/24 · 17/72 (ESPN: sig./total landed)
+ * over a record that said 14 de 23 · 14 de 35 (UFCStats: sig. landed/attempted).
+ *
+ * The record has no total strikes, so its bars carry no light bar (tsl null:
+ * FilmRounds then says «Golpes significativos por asalto» and the legend drops
+ * the «clara = totales» row).
+ *
+ * The record counts only when it is WHOLE: both corners in every round from 1
+ * to its last, and, with an official end, its last round is that one (a record
+ * that stops at R2 of a fight that ended in R3 is a record still being loaded).
+ * Anything less → ESPN, never a row of bars half from each source.
+ * Measured on 7-dic-2026: the 253 fights with live samples all have a whole
+ * record, and its rounds match end_round in all of them.
+ */
+export function fichaFilmRoundStrikes(
+  samples: readonly FightTimelineSample[],
+  acta: readonly FichaActaRound[],
+  redId: number | null,
+  blueId: number | null,
+  endRound: number | null,
+): { rounds: FilmRound[]; source: "acta" | "espn" } {
+  const official = fichaFilmActaRounds(acta, redId, blueId, endRound);
+  if (official) return { rounds: official, source: "acta" };
+  return { rounds: filmRoundStrikes(samples, redId, blueId), source: "espn" };
+}
+
+function fichaFilmActaRounds(
+  acta: readonly FichaActaRound[],
+  redId: number | null,
+  blueId: number | null,
+  endRound: number | null,
+): FilmRound[] | null {
+  if (redId == null || blueId == null || acta.length === 0) return null;
+  const cell = new Map<string, number>();
+  let last = 0;
+  for (const row of acta) {
+    if (row.fighterId !== redId && row.fighterId !== blueId) continue;
+    if (!Number.isInteger(row.round) || row.round < 1 || row.round > MAX_PERIOD) return null;
+    cell.set(`${row.fighterId}-${row.round}`, Math.max(0, row.sigStrikesLanded));
+    last = Math.max(last, row.round);
+  }
+  if (last === 0) return null;
+  if (endRound != null && Number.isInteger(endRound) && endRound >= 1 && last !== endRound) return null;
+  const rounds: FilmRound[] = [];
+  for (let round = 1; round <= last; round++) {
+    const red = cell.get(`${redId}-${round}`);
+    const blue = cell.get(`${blueId}-${round}`);
+    if (red == null || blue == null) return null;
+    rounds.push({ round, red: { ssl: red, tsl: null }, blue: { ssl: blue, tsl: null } });
+  }
+  return rounds;
+}
+
+/**
+ * [b-acta] Do the record's bars say something else than ESPN's line and big
+ * figure? Two ways:
+ * - the SUM of a corner is not its big figure (ESPN's last word, which the
+ *   line ends at): 46 of 506 corners on 7-dic-2026, nights of jul-ago-2026 and
+ *   19881 (54 in the record, 34 at ESPN);
+ * - the sums agree but a ROUND does not: what ESPN's line climbs in it
+ *   (`espn`, filmRoundStrikes) is not the record's bar. 21254: 34 | 41 both
+ *   ways, but the blue line climbs 17 in R1 over a bar that says 14. Measured
+ *   on 7-dic-2026 (last ESPN sample of each round against the record): about
+ *   9 of 10 films have a round like that.
+ * A corner ESPN never measured (null, «—» on the scoreboard) is no
+ * contradiction, and a round ESPN has no line for is left to the sum.
+ */
+export function fichaFilmActaMismatch(
+  rounds: readonly FilmRound[],
+  finals: { red: number | null; blue: number | null },
+  espn: readonly FilmRound[] = [],
+): boolean {
+  const sum = (corner: FilmCorner) => rounds.reduce((total, r) => total + r[corner].ssl, 0);
+  const line = new Map(espn.map((r) => [r.round, r]));
+  return (["red", "blue"] as const).some(
+    (corner) =>
+      finals[corner] != null &&
+      (sum(corner) !== finals[corner] ||
+        rounds.some((r) => {
+          const e = line.get(r.round);
+          return e != null && e[corner].ssl !== r[corner].ssl;
+        })),
+  );
+}
+
 /** Visible texts of the fight-page film. House vocabulary: agarre / sujeta. */
 export const FICHA_FILM_TEXT = {
   legendGrip: "Agarre, del color de quien sujeta",
@@ -263,9 +358,15 @@ export const FICHA_FILM_TEXT = {
 /**
  * The note under the film: where each figure comes from. `gripBeside`: the
  * official grip block (FightGrip) is on the page next to the film; without it
- * the note does not point at a block that is not there.
+ * the note does not point at a block that is not there. `actaMismatch`
+ * (fichaFilmActaMismatch): the bars come from the record and do not add up to
+ * the big figure; one short sentence says why.
  */
-export function fichaFilmNote(correction: FichaFilmCorrection, gripBeside: boolean): string {
+export function fichaFilmNote(
+  correction: FichaFilmCorrection,
+  gripBeside: boolean,
+  actaMismatch = false,
+): string {
   let note =
     "Las líneas son golpes significativos, de las muestras de ESPN tomadas durante el combate. Cada marca cae en " +
     "la muestra en que llega (una cada ~20-30 s), no en el segundo exacto; la sombra cubre el tramo entre dos " +
@@ -274,5 +375,9 @@ export function fichaFilmNote(correction: FichaFilmCorrection, gripBeside: boole
   if (correction === "cierre") note += " Al cerrar, ESPN rehízo la cuenta: por eso una línea baja en el último tramo.";
   if (correction === "cierre-dos") note += " Al cerrar, ESPN rehízo la cuenta: por eso las dos líneas bajan en el último tramo.";
   if (correction === "durante") note += " ESPN corrigió la cuenta durante el combate: por eso una línea baja en un tramo.";
+  // [b-acta] only when the record's bars and ESPN's line or big figure disagree
+  if (actaMismatch) {
+    note += " Las barras por asalto son del acta oficial; las líneas y la cifra grande, de ESPN, y no siempre cuadran.";
+  }
   return note;
 }
