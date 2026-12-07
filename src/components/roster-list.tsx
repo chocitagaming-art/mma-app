@@ -23,7 +23,11 @@ import { freshItems, ROSTER_PAGE_SIZE, rosterApiHref, rosterHref, type RosterFil
 // order go in `filters`) and appends its cards to the grid without reloading:
 // nothing above moves, so the scroll does not jump, and the focus goes to the
 // first new card (see `focusAfter`). Under it «Mostrando N de 2.904 · o ve por páginas»: real ?page= links,
-// folded in a <details> (works with no JavaScript, and crawlers read them).
+// folded in a <details>; they are in the server's HTML, so crawlers read them.
+// ⚠️ With JavaScript off nobody can USE them: like every route with a
+// loading.tsx, /fighters stays on its skeleton (the content streams into a
+// hidden <div> only a script moves in; production too, measured 7-dic-2026).
+// That is the whole site's streaming, not this list's.
 //
 // The count «Mostrando N de T» is said twice (the header's console and here):
 // both read RosterCountContext, so they change together.
@@ -305,7 +309,7 @@ export function RosterList({
             type="button"
             className="more__btn"
             onClick={loadMore}
-            // Disabled until hydrated: without JavaScript the pages below do the job.
+            // Disabled until hydrated: before that a click would do nothing.
             // While loading it is NOT disabled (a disabled button drops the focus):
             // aria-disabled, and loadMore ignores the second click.
             disabled={!ready}

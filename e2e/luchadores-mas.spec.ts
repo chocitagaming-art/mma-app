@@ -12,8 +12,9 @@ import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
 //   · «Cargar 24 más» añade los 24 siguientes SIN recargar (el documento es el
 //     mismo), sin repetir a nadie, sin mover el scroll y con el foco en el
 //     primero de los nuevos; y respeta filtros y orden (los mismos que ?page=2).
-//   · Debajo, «Mostrando N de T · o ve por páginas»: enlaces ?page= de verdad.
-//     Sin JavaScript el botón está apagado y las páginas funcionan.
+//   · Debajo, «Mostrando N de T · o ve por páginas»: enlaces ?page= de verdad
+//     en el HTML del servidor (los leen los buscadores). Sin JavaScript NO se
+//     usan: la página entera se queda en el esqueleto (ver más abajo).
 //   · Volver atrás desde una ficha abierta de lo cargado: lo cargado sigue ahí.
 //
 // Un solo proyecto (escritorio-light): cada test pone sus anchos.
@@ -164,7 +165,7 @@ test("«Cargar 24 más» respeta los filtros y el orden", async ({ page }) => {
   await esperarHidratacion(page);
   const antes = await hrefs(page, PLANTILLA);
   expect(antes).toHaveLength(24);
-  // Lo mismo que trae la página 2 de esa lista, sin JavaScript de por medio.
+  // Lo mismo que trae la página 2 de esa lista, sin el botón de por medio.
   const otra = await page.context().newPage();
   await otra.goto(`${ruta}&page=2`);
   const pagina2 = await hrefs(otra, PLANTILLA);
@@ -204,16 +205,21 @@ test("al llegar al final el botón desaparece y el foco pasa al primero de los n
 // 🪤 Sin JavaScript, /fighters (como toda ruta con loading.tsx) se queda en el
 // esqueleto: Next manda la página en trozos <div hidden id="S:n"> que solo un
 // script coloca. Pasa igual en producción (medido el 7-dic: 0 tarjetas visibles
-// en mmastatus.app/fighters con JS apagado). Lo que SÍ llega en el HTML, y es
-// lo que leen los buscadores, se mira aquí: el HTML tal cual sale del servidor.
+// en mmastatus.app/fighters con JS apagado, ni «o ve por páginas» ni
+// «Siguiente»; igual en /events), así que esto NO promete usar la lista sin
+// JavaScript: arreglarlo es cosa del streaming de toda la web, no de esta
+// lista. Lo que SÍ se mira es lo que llega en el HTML del servidor, que es lo
+// que leen los buscadores (revisión de Codex, 7-dic-2026).
 const enlacesDeFicha = (html: string) =>
   [...html.matchAll(/data-testid="roster-card"[^>]*href="(\/fighters\/\d+)"/g)].map((m) => m[1]);
 
-test("sin JavaScript (el HTML del servidor): botón apagado y enlaces ?page= de verdad", async ({ page }) => {
+test("el HTML del servidor (lo que leen los buscadores): botón apagado y enlaces ?page= de verdad", async ({
+  page,
+}) => {
   const html = await (await page.request.get("/fighters")).text();
-  // El botón llega apagado: sin JavaScript no haría nada.
+  // El botón llega apagado hasta hidratar: antes no haría nada.
   expect(html).toMatch(/<button type="button" class="more__btn" disabled=""[^>]*>Cargar 24 más<\/button>/);
-  // «o ve por páginas»: un <details> (se abre sin JavaScript) con enlaces reales.
+  // «o ve por páginas»: un <details> con enlaces reales en el HTML.
   expect(html).toMatch(/<details class="more__pages"><summary>o ve por páginas<\/summary><nav class="pag" aria-label="Páginas de la plantilla"/);
   expect(html).toContain('aria-label="Ir a la página siguiente" href="/fighters?page=2"');
   // Y ?page=2 trae a los 24 siguientes, sin repetir a nadie de la 1 (banda incluida).
