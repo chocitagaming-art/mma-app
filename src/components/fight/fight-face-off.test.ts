@@ -247,6 +247,17 @@ describe("FightPageFaceOff (pelea)", () => {
     );
   });
 
+  // Review of 7-dic (4): an upcoming bout WITHOUT odds today but with its
+  // forecast frozen draws it in the band at the bottom (FrozenForecastBand); the
+  // face-off sent the reader to compute another one with «Predecir esta pelea».
+  it("upcoming without odds but with its frozen forecast: no «Predecir esta pelea», it points to the band below", () => {
+    const html = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: fight(), frozenForecast: true }));
+    const t = texto(html);
+    expect(t).not.toContain("Predecir esta pelea");
+    expect(t).toContain("guardada antes de la velada");
+    expect(html).toMatch(/<a [^>]*href="#prediccion"/);
+  });
+
   // Review of 29-nov (final/pelea.html «futura»: «Las cuotas y el botón
   // Predecir están en el centro del cara a cara»). Until then this test
   // asserted the opposite: no red button in the face-off, the odds and the

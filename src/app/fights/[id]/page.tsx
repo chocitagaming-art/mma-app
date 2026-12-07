@@ -200,7 +200,9 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
           />
         </FightPredictionProvider>
       ) : (
-        <FightPageFaceOff fight={fight} live={live} />
+        // An upcoming bout without odds today but with its frozen forecast
+        // points to its band at the bottom instead of «Predecir esta pelea».
+        <FightPageFaceOff fight={fight} live={live} frozenForecast={frozenBand} />
       )}
 
       {/* Official video embedded (6.9). Without one, the face-off's button
