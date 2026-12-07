@@ -502,6 +502,9 @@ describe("[bout-label-web] cinturonPorRotuloSql · qué rótulos son cinturón U
     ["Road to UFC Season 4 Flyweight Tournament Title Bout", false],
     ["UFC Heavyweight Tournament Title Bout", false],
     ["UFC BMF Title Bout", false],
+    // A title label that is not UFC's and not a tournament: no UFC belt.
+    ["Strikeforce Light Heavyweight Title Bout", false],
+    ["Lightweight Title Bout", false],
     ["Lightweight Bout", false],
     ["Women's Strawweight Bout", false],
     ["Catch Weight Bout", false],
