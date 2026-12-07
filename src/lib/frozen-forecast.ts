@@ -13,6 +13,8 @@ import type { MethodPrediction, PredictionFeature } from "@/lib/prediction";
 // corner); another pair → it is not this fight's forecast, nothing.
 
 export type ForecastRow = {
+  /** The fight id it was frozen under (the fight page realigns it by pair). */
+  fight_id?: number;
   source: string;
   red_fighter_id: number;
   blue_fighter_id: number;
