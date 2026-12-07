@@ -74,7 +74,7 @@ function Corner({
   // Only a real record links (an upcoming bout can have a TBD rival).
   const href = fighter.id != null ? `/fighters/${fighter.id}` : null;
   const country = countryNameEs(fighter.nationality ?? null);
-  const nick = fighter.nickname ? `«${fighter.nickname}» · ` : "";
+  const nick = fighter.nickname ? `«${fighter.nickname}»` : "";
   const photo = (
     <FighterFullBody
       name={fighter.name}
@@ -138,13 +138,14 @@ function Corner({
           ) : (
             <span data-testid="face-off-name">{fighter.name}</span>
           )}
-        </p>
-        <p className="l3__sub">
-          {/* The nickname only on the desktop (.l3__nk hides under 901 px). */}
+          {/* e-apodo (the owner, 7-dic): the nickname belongs to the NAME, so it goes on the name's
+              plate, under it, in small ink; not on the country's. At every width (the owner chose A for
+              phones too). data-testid: e2e/careo-fotos.spec.ts writes long real nicknames here. */}
           <span className="l3__nk">
-            {/* data-testid: e2e/careo-fotos.spec.ts writes long real nicknames here. */}
             <span data-testid="face-off-nickname">{nick}</span>
           </span>
+        </p>
+        <p className="l3__sub">
           {/* banderas (the owner, 6-dic, lifts r-6): the flag and the country in
               Spanish in EVERY variant and at every width, before the record
               (banderas.html §3.3). A corner still to be named has no country. */}

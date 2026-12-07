@@ -667,6 +667,9 @@ async function abrirPortada(pagina: Page): Promise<void> {
 // the country in Spanish go before the record, in every FaceOff. So NOW each
 // plate is the country's line and the record (two lines at most with a usual
 // country; a long one, «Emiratos Árabes Unidos», wraps inside its piece).
+// e-apodo (the owner, 7-dic, option A): the nickname is about the NAME, so it
+// left the data plate for good and sits under the name, on the name's plate,
+// on the phone too. The data plates stay the same height with unequal nicknames.
 async function medirRotulos(pagina: Page, careo: string, donde: string): Promise<void> {
   // The fighter page's face-off is far down and skipped while off screen (content-visibility):
   // every box measures 0 there, so it is brought on screen first (banderas, 6-dic).
@@ -680,7 +683,8 @@ async function medirRotulos(pagina: Page, careo: string, donde: string): Promise
     if (!raiz) throw new Error(`no está [data-face-off="${careo}"]`);
     return [...raiz.querySelectorAll("[data-face-off-corner]")].map((rincon) => {
       const sub = rincon.querySelector(".l3__sub") as HTMLElement;
-      const nk = rincon.querySelector(".l3__nk");
+      const nk = rincon.querySelector(".l3__nk") as HTMLElement | null;
+      const apodo = (rincon.querySelector('[data-testid="face-off-nickname"]')?.textContent ?? "").trim();
       const pais = rincon.querySelector(".l3__sub .pais") as HTMLElement | null;
       const record = sub.querySelector("b") as HTMLElement;
       const estilo = getComputedStyle(record);
@@ -691,7 +695,10 @@ async function medirRotulos(pagina: Page, careo: string, donde: string): Promise
       const nombrePais = pais?.querySelector(".pais__n") as HTMLElement | null;
       return {
         esquina: rincon.getAttribute("data-face-off-corner"),
-        nk: nk ? getComputedStyle(nk).display : "none",
+        nkEnDatos: !!sub.querySelector(".l3__nk"),
+        nkEnNombre: !!nk?.closest(".l3__name"),
+        nkVisible: !!nk && getComputedStyle(nk).display !== "none" && nk.getBoundingClientRect().height > 0,
+        apodo,
         pais: pais ? pais.getBoundingClientRect().width > 0 && getComputedStyle(pais).display !== "none" : null,
         paisLineas: nombrePais ? Math.round(nombrePais.getBoundingClientRect().height / (parseFloat(getComputedStyle(nombrePais).lineHeight) || 14)) : 0,
         dentro: !pais || (pais.getBoundingClientRect().right <= caja.right + 1 && pais.getBoundingClientRect().left >= caja.left - 1),
@@ -705,7 +712,11 @@ async function medirRotulos(pagina: Page, careo: string, donde: string): Promise
   }, careo);
   expect(rotulos, `${donde}: dos esquinas`).toHaveLength(2);
   for (const r of rotulos) {
-    expect(r.nk, `${donde}: el apodo en la esquina ${r.esquina} del móvil`).toBe("none");
+    expect(r.nkEnDatos, `${donde}: el apodo en el rótulo de datos de la esquina ${r.esquina}`).toBe(false);
+    expect(r.nkEnNombre, `${donde}: el apodo fuera de la placa del nombre (${r.esquina})`).toBe(true);
+    expect(r.nkVisible, `${donde}: el apodo «${r.apodo}» de la esquina ${r.esquina}, visible solo si lo hay`).toBe(
+      r.apodo !== "",
+    );
     if (r.pais !== null) expect(r.pais, `${donde}: sin bandera y país en la esquina ${r.esquina}`).toBe(true);
     expect(r.dentro, `${donde}: el país se sale del rótulo ${r.esquina}`).toBe(true);
     // the country's line(s) and the record's: never more
