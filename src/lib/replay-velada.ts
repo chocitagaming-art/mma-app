@@ -90,6 +90,38 @@ function sampleTime(row: VeladaSampleRow): number {
   return parseEventTimestamp(row.sampled_at)?.getTime() ?? Number.NaN;
 }
 
+// What replayVelada needs from the frozen samples, whatever `t` is: each
+// row's instant and its timeline mapping, plus the marks. The replay tests
+// walk a whole night in 20 s steps (~1,460 instants on the 1100) and redoing
+// this on every instant made them take >5 s on the CI runner (n-15). Cached
+// per velada object: the frozen data is never mutated (replayVelada is pure),
+// and a test that builds another velada ({ ...V, samples }) gets its own entry.
+type PreparedSample = {
+  row: VeladaSampleRow;
+  ms: number;
+  timeline: FightTimelineSample | null;
+};
+
+type PreparedVelada = {
+  marks: Map<number, VeladaFightMark>;
+  samples: PreparedSample[];
+};
+
+const preparedVeladas = new WeakMap<VeladaGuardada, PreparedVelada>();
+
+function prepareVelada(v: VeladaGuardada): PreparedVelada {
+  const cached = preparedVeladas.get(v);
+  if (cached) {
+    return cached;
+  }
+  const prepared: PreparedVelada = {
+    marks: veladaFightMarks(v),
+    samples: v.samples.map((row) => ({ row, ms: sampleTime(row), timeline: mapFightTimelineSample(row) })),
+  };
+  preparedVeladas.set(v, prepared);
+  return prepared;
+}
+
 // The instants that matter for each fight, for choosing the `t` of a state.
 export function veladaFightMarks(v: VeladaGuardada): Map<number, VeladaFightMark> {
   const marks = new Map<number, VeladaFightMark>();
@@ -220,7 +252,8 @@ export function replayVelada(v: VeladaGuardada, t: Date): LiveSnapshot {
   }
 
   const tMs = t.getTime();
-  const marks = veladaFightMarks(v);
+  const prepared = prepareVelada(v);
+  const marks = prepared.marks;
   const bonusesOut = bonusesOutAt(v, marks, t);
   const bouts = v.event.bouts.map((bout) => boutAt(bout, marks.get(bout.fightId), t, bonusesOut));
   const fightIds = new Set(bouts.map((bout) => bout.fightId));
@@ -228,15 +261,14 @@ export function replayVelada(v: VeladaGuardada, t: Date): LiveSnapshot {
   // Samples ≤ t, in export order (fight, sampled_at, id), as the queries.
   const sampleSeries = new Map<number, FightTimelineSample[]>();
   const lastRow = new Map<number, VeladaSampleRow>();
-  for (const row of v.samples) {
-    if (!fightIds.has(row.fight_id) || !(sampleTime(row) <= tMs)) {
+  for (const { row, ms, timeline } of prepared.samples) {
+    if (!fightIds.has(row.fight_id) || !(ms <= tMs)) {
       continue;
     }
     lastRow.set(row.fight_id, row);
-    const mapped = mapFightTimelineSample(row);
-    if (mapped) {
+    if (timeline) {
       const series = sampleSeries.get(row.fight_id) ?? [];
-      series.push(mapped);
+      series.push(timeline);
       sampleSeries.set(row.fight_id, series);
     }
   }
