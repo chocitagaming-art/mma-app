@@ -24,6 +24,7 @@ describe("/como-predecimos", () => {
   it("noindex while it is a draft, and its own canonical", () => {
     expect(metadata.robots).toEqual({ index: false, follow: false });
     expect(metadata.title).toBe("Cómo predecimos");
+    expect(metadata.alternates?.canonical).toBe("/como-predecimos");
   });
 
   it("draws every section of texto.ts, under one h1, with the «Borrador» plate", () => {
@@ -53,9 +54,26 @@ describe("/como-predecimos", () => {
     expect(t).toMatch(/no se toca/);
   });
 
+  // «apuest» and «apost» are two different stems: «apost» alone let
+  // «Haz una apuesta en este combate» through.
+  const BETTING = /apuest|apost|consejo|invertir|ganar dinero|boleto|stake|\bpicks?\b|bet365/;
+
+  it("the betting filter catches what it is there to catch", () => {
+    for (const phrase of [
+      "Haz una apuesta en este combate",
+      "Apuesta segura",
+      "Te aconsejamos apostar por el favorito",
+      "Nuestro consejo: el rojo",
+      "Mete un boleto en bet365",
+      "Nuestros picks de la velada",
+    ]) {
+      expect(phrase.toLowerCase()).toMatch(BETTING);
+    }
+  });
+
   it("no betting and no betting advice", () => {
     const t = texto(renderToStaticMarkup(createElement(Page))).toLowerCase();
-    expect(t).not.toMatch(/apost|consejo|apuesta segura|invertir|ganar dinero/);
+    expect(t).not.toMatch(BETTING);
   });
 
   it("not in the menu nor in the sitemap yet", () => {
