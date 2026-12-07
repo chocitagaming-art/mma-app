@@ -21,6 +21,7 @@ vi.mock("next/cache", () => ({
 
 import {
   CINTURONES_CON_ASALTOS_MAL_GUARDADOS,
+  cinturonPorRotuloSql,
   cinturonUfcEspnSql,
   cinturonUfcSql,
   ERA_CINTURON_DESDE,
@@ -38,28 +39,31 @@ describe("cinturonUfcSql · la forma del predicado", () => {
   // excepción de los cuatro cinturones con los asaltos mal guardados. Y otra
   // vez el 7-dic [b-pre2001]: antes de 2001, una final de torneo no es título.
   it("con los alias por defecto (fi, e)", () => {
+    // [bout-label-web] 7-dic: con rótulo de UFCStats manda el rótulo; sin él, la deducción de antes.
     expect(cinturonUfcSql()).toBe(
-      "COALESCE(fi.is_title_fight AND (fi.scheduled_rounds IS DISTINCT FROM 3 " +
+      `COALESCE(CASE WHEN fi.bout_label IS NOT NULL THEN ${cinturonPorRotuloSql("fi")} ELSE ` +
+        "fi.is_title_fight AND (fi.scheduled_rounds IS DISTINCT FROM 3 " +
         "OR e.event_date < DATE '2001-01-01' " +
         "OR fi.id IN (10479, 7372, 7081, 6701)) " +
         "AND NOT (e.event_date < DATE '2001-01-01' AND " +
         "EXISTS (SELECT 1 FROM fights otra WHERE otra.event_id = fi.event_id AND otra.id <> fi.id " +
         "AND otra.status IS DISTINCT FROM 'cancelled' " +
         "AND (otra.fighter_red_id IN (fi.fighter_red_id, fi.fighter_blue_id) " +
-        "OR otra.fighter_blue_id IN (fi.fighter_red_id, fi.fighter_blue_id)))), false)",
+        "OR otra.fighter_blue_id IN (fi.fighter_red_id, fi.fighter_blue_id)))) END, false)",
     );
   });
 
   it("honra los alias que se le pasan", () => {
     expect(cinturonUfcSql("f", "ev")).toBe(
-      "COALESCE(f.is_title_fight AND (f.scheduled_rounds IS DISTINCT FROM 3 " +
+      `COALESCE(CASE WHEN f.bout_label IS NOT NULL THEN ${cinturonPorRotuloSql("f")} ELSE ` +
+        "f.is_title_fight AND (f.scheduled_rounds IS DISTINCT FROM 3 " +
         "OR ev.event_date < DATE '2001-01-01' " +
         "OR f.id IN (10479, 7372, 7081, 6701)) " +
         "AND NOT (ev.event_date < DATE '2001-01-01' AND " +
         "EXISTS (SELECT 1 FROM fights otra WHERE otra.event_id = f.event_id AND otra.id <> f.id " +
         "AND otra.status IS DISTINCT FROM 'cancelled' " +
         "AND (otra.fighter_red_id IN (f.fighter_red_id, f.fighter_blue_id) " +
-        "OR otra.fighter_blue_id IN (f.fighter_red_id, f.fighter_blue_id)))), false)",
+        "OR otra.fighter_blue_id IN (f.fighter_red_id, f.fighter_blue_id)))) END, false)",
     );
   });
 
@@ -206,6 +210,7 @@ const combate = (fight_id: number, rounds: number, red: string, blue: string) =>
   card_segment: null,
   status: null,
   is_title_fight: true,
+  bout_label: null as string | null,
   odds_red: null,
   odds_blue: null,
   red_fighter_name: red,
@@ -248,14 +253,19 @@ function cartelera(texto: string, filas: Fila[], fecha: string): Fila[] {
     );
   // [b-pre2001] La columna de la final de torneo, solo si la consulta la pide.
   const pideFinal = texto.includes(`${finalDeTorneoMarcadaSql("fi", "ev")} AS is_tournament_final`);
+  // [bout-label-web] With a UFCStats label the query's CASE answers from the label
+  // alone (its ILIKE clauses, read from the query TEXT), never from the deduction.
+  const mandaRotulo = (fila: Fila) => texto.includes("fi.bout_label IS NOT NULL THEN") && fila.bout_label != null;
   return filas.map((fila) => ({
     ...fila,
     ...(pideFinal ? { is_tournament_final: fila.is_title_fight && pre2001 && finalDeTorneo(fila) } : {}),
-    is_title_fight: conRegla
-      ? fila.is_title_fight &&
-        (pre2001 || fila.scheduled_rounds !== 3 || salvados.includes(fila.fight_id)) &&
-        !(pre2001 && finalDeTorneo(fila))
-      : fila.is_title_fight,
+    is_title_fight: !conRegla
+      ? fila.is_title_fight
+      : mandaRotulo(fila)
+        ? evaluarRotulo(cinturonPorRotuloSql("fi"), fila.bout_label as string)
+        : fila.is_title_fight &&
+          (pre2001 || fila.scheduled_rounds !== 3 || salvados.includes(fila.fight_id)) &&
+          !(pre2001 && finalDeTorneo(fila)),
   }));
 }
 
@@ -441,5 +451,105 @@ describe("[b-pre2001] los cinturones de verdad de antes de 2001 siguen siendo t�
     const evento = await getEventDetail(1036);
     const titulos = (evento?.bouts ?? []).filter((b) => b.isTitleFight).map((b) => b.fightId);
     expect(titulos).toEqual([11428]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// [bout-label-web] EL RÓTULO DE UFCSTATS MANDA (dueño, Ronda 3, 7-dic-2026).
+//
+// La ingesta guarda ya en `fights.bout_label` el rótulo literal de UFCStats
+// (migración 036). Cuando está, decide él: cinturón UFC solo si es «UFC …
+// Title Bout» (interino incluido); «… Tournament Title Bout» (TUF, Road to UFC,
+// torneos antiguos) y el BMF no lo son; y un estelar a cinco asaltos sin
+// cinturón tampoco. Cuando es NULL (veladas futuras o sin rellenar), la
+// deducción de siempre por los asaltos.
+//
+// ⚠️ ESTE BLOQUE SE PONE ROJO CON EL CÓDIGO ANTERIOR: la regla no miraba el rótulo.
+// ---------------------------------------------------------------------------
+
+/** Postgres ILIKE, for the plain patterns the rule uses (% and _, no escapes). */
+function ilike(valor: string, patron: string): boolean {
+  const re = patron
+    .split("")
+    .map((c) => (c === "%" ? ".*" : c === "_" ? "." : c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+    .join("");
+  return new RegExp(`^${re}$`, "is").test(valor);
+}
+
+/**
+ * Evaluates the label fragment the way Postgres would: an AND of
+ * `<col> [NOT] ILIKE '<pattern>'` clauses. Anything else in the fragment
+ * fails the test, so the emulator can never silently skip a clause.
+ */
+function evaluarRotulo(fragmento: string, rotulo: string): boolean {
+  const cuerpo = fragmento.replace(/^\(|\)$/g, "");
+  const clausulas = cuerpo.split(/\s+AND\s+/);
+  return clausulas.every((c) => {
+    const m = c.match(/^\w+\.bout_label (NOT )?ILIKE '([^']*)'$/);
+    if (!m) throw new Error(`Cláusula que el emulador no sabe leer: ${c}`);
+    const cumple = ilike(rotulo, m[2].replace(/''/g, "'"));
+    return m[1] ? !cumple : cumple;
+  });
+}
+
+describe("[bout-label-web] cinturonPorRotuloSql · qué rótulos son cinturón UFC", () => {
+  it.each([
+    ["UFC Heavyweight Title Bout", true],
+    ["UFC Interim Lightweight Title Bout", true],
+    ["UFC Women's Strawweight Title Bout", true],
+    ["UFC Light Heavyweight Title Bout", true],
+    ["Ultimate Fighter 33 Welterweight Tournament Title Bout", false],
+    ["Road to UFC Season 4 Flyweight Tournament Title Bout", false],
+    ["UFC Heavyweight Tournament Title Bout", false],
+    ["UFC BMF Title Bout", false],
+    ["Lightweight Bout", false],
+    ["Women's Strawweight Bout", false],
+    ["Catch Weight Bout", false],
+  ])("«%s» → %s", (rotulo, esperado) => {
+    expect(evaluarRotulo(cinturonPorRotuloSql("fi"), rotulo)).toBe(esperado);
+  });
+
+  it("honra el alias y no lleva nada más que cláusulas ILIKE sobre el rótulo", () => {
+    expect(cinturonPorRotuloSql("f")).toMatch(/^\(f\.bout_label ILIKE /);
+    expect(cinturonPorRotuloSql("f")).not.toContain("fi.");
+  });
+
+  it("🔴 cinturonUfcSql: con rótulo manda el rótulo; con NULL, la deducción de antes intacta", () => {
+    const regla = cinturonUfcSql();
+    expect(regla).toContain(`CASE WHEN fi.bout_label IS NOT NULL THEN ${cinturonPorRotuloSql("fi")} ELSE `);
+    expect(regla).toMatch(/^COALESCE\(CASE WHEN .* END, false\)$/);
+  });
+});
+
+/** Una velada de 2026 ya con los rótulos de UFCStats rellenos. */
+const VELADA_CON_ROTULOS = { ...UFC_325, id: 1105, name: "UFC con rótulos", event_date: "2026-11-15" };
+const conRotulo = (fila: Fila, bout_label: string | null, titulo = fila.is_title_fight): Fila => ({
+  ...fila,
+  bout_label,
+  is_title_fight: titulo,
+});
+
+describe("[bout-label-web] la ficha de una velada con rótulos", () => {
+  beforeEach(() =>
+    base(VELADA_CON_ROTULOS, [
+      // Interim belt bout stored at 3 rounds (bad data): the label saves it.
+      conRotulo(combate(20001, 3, "A", "B"), "UFC Interim Lightweight Title Bout"),
+      // 5-round main event with no belt, wrongly flagged: the label clears it.
+      conRotulo(combate(20002, 5, "C", "D"), "Welterweight Bout"),
+      // TUF final at 5 rounds: a tournament, not a UFC belt.
+      conRotulo(combate(20003, 5, "E", "F"), "Ultimate Fighter 33 Welterweight Tournament Title Bout"),
+      // BMF: UFCStats gives it the belt icon; it is not a UFC belt.
+      conRotulo(combate(20004, 5, "G", "H"), "UFC BMF Title Bout"),
+      // No label yet: today's deduction (5 rounds + flag = belt).
+      conRotulo(combate(20005, 5, "I", "J"), null),
+      // No label, 3 rounds + flag: today's deduction says tournament final.
+      conRotulo(combate(20006, 3, "K", "L"), null),
+    ]),
+  );
+
+  it("🔴 cinturón solo el «UFC … Title Bout» y, sin rótulo, el de cinco asaltos", async () => {
+    const evento = await getEventDetail(1105);
+    const titulos = (evento?.bouts ?? []).filter((b) => b.isTitleFight).map((b) => b.fightId);
+    expect(titulos).toEqual([20001, 20005]);
   });
 });
