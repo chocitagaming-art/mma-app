@@ -289,9 +289,10 @@ describe("buildEventJsonLd", () => {
     expect(ld.startDate).toBe("2026-08-01T14:00:00.000Z");
     expect(ld.url).toBe(`${SITE_URL}/eventos/1063`);
     expect(ld.eventStatus).toBe("https://schema.org/EventScheduled");
+    // [sedes-es] The visible name in Spanish (sedeEs); the address as stored, for geocoding.
     expect(ld.location).toEqual({
       "@type": "Place",
-      name: "UFC APEX, Las Vegas, Nevada, USA",
+      name: "UFC APEX, Las Vegas, Nevada (Estados Unidos)",
       address: "UFC APEX, Las Vegas, Nevada, USA",
     });
     expect(ld.organizer).toMatchObject({ name: "UFC" });
@@ -308,7 +309,7 @@ describe("buildEventJsonLd", () => {
     expect(subEvents[0].startDate, "subEvent sin fecha").toBe("2026-08-01T14:00:00.000Z");
     expect(subEvents[0].location, "subEvent sin sede").toEqual({
       "@type": "Place",
-      name: "UFC APEX, Las Vegas, Nevada, USA",
+      name: "UFC APEX, Las Vegas, Nevada (Estados Unidos)",
       address: "UFC APEX, Las Vegas, Nevada, USA",
     });
     expect(subEvents[0].competitor).toEqual([

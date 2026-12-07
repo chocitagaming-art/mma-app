@@ -7,6 +7,7 @@ import { parseEventTimestamp } from "@/lib/event-time";
 import { civilDay, fightsLabel, splitEventName } from "@/lib/eventos-lista";
 import { formatWeightClass } from "@/lib/format";
 import { marketFavorite } from "@/lib/odds";
+import { sedeEs } from "@/lib/sede";
 import type { EventBout, EventBoutFighter, EventDetail, UpcomingEventItem } from "@/lib/types";
 import { diaLogicoDeVelada, diasHastaLaVelada } from "@/lib/ufc-today";
 
@@ -124,7 +125,7 @@ export function WeekCard({
             <>
               {day ? <b>{`${day.weekday} ${day.day} ${day.month}`}</b> : null}
               {day && event.location ? " · " : null}
-              {event.location}
+              {sedeEs(event.location)}
             </>
           }
         />

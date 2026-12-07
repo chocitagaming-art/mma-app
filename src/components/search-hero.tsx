@@ -17,6 +17,7 @@ import { useFavorites } from "@/components/favorites/use-favorites";
 import { Input } from "@/components/ui/input";
 import { fighterDisplayName } from "@/lib/fighter-display-name";
 import { formatDate } from "@/lib/format";
+import { sedeEs } from "@/lib/sede";
 import type { GlobalSearchResults } from "@/lib/types";
 
 const EMPTY_RESULTS: GlobalSearchResults = {
@@ -384,7 +385,7 @@ export function SearchHero() {
                           {event.name}
                         </p>
                         <p className="truncate text-sm text-muted-foreground">
-                          {[formatDate(event.eventDate), event.location]
+                          {[formatDate(event.eventDate), sedeEs(event.location)]
                             .filter(Boolean)
                             .join(" · ") || "Fecha por confirmar"}
                         </p>

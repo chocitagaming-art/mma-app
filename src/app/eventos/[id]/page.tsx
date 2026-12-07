@@ -49,6 +49,7 @@ import { parseId } from "@/lib/route-params";
 import { buildEventJsonLd, serializeJsonLd } from "@/lib/structured-data";
 import { getLivePick, needsLiveDetection, resolveEventVideo } from "@/lib/ufc-tv";
 import { fightsLabel } from "@/lib/eventos-lista";
+import { sedeEs } from "@/lib/sede";
 
 import "./evento.css";
 
@@ -365,7 +366,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
             {series && !withFaceOff ? <b>{series}</b> : null}
             {series && !withFaceOff ? " · " : null}
             {withFaceOff ? <b>{dateLabel}</b> : dateLabel}
-            {event.location ? ` · ${event.location}` : null}
+            {event.location ? ` · ${sedeEs(event.location)}` : null}
             {event.bouts.length > 0 ? ` · ${fightsLabel(event.bouts.length)}` : null}
           </>
         }

@@ -20,7 +20,7 @@ import { fightLivePhase, type FightLivePhase } from "@/lib/fight-live";
 import { firstSegmentStart } from "@/lib/live-event";
 import { liveStatusLabel, type LiveFightStats } from "@/lib/live-stats";
 import { marketFavorite } from "@/lib/odds";
-import { ciudadDeLaSede } from "@/lib/sede";
+import { ciudadDeLaSede, sedeEs } from "@/lib/sede";
 import { buildTapeRows } from "@/lib/tale-tape";
 import type { FightCompetitor, FightDetail } from "@/lib/types";
 import { parseYouTubeId, resolveFightVideoUrl } from "@/lib/video";
@@ -314,7 +314,7 @@ export function FightPageFaceOff({
         meta={
           <>
             <b>{fight.eventName ?? "Evento desconocido"}</b> · {formatDate(fight.eventDate)}
-            {fight.location ? ` · ${fight.location}` : ""}
+            {fight.location ? ` · ${sedeEs(fight.location)}` : ""}
           </>
         }
       />
@@ -519,7 +519,7 @@ export function NextBoutFaceOff({
             meta={
               <>
                 <b>{formatDate(fight.eventDate)}</b>
-                {fight.location ? ` · ${fight.location}` : ""}
+                {fight.location ? ` · ${sedeEs(fight.location)}` : ""}
               </>
             }
           />

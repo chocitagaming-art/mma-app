@@ -10,6 +10,7 @@ import { favoriteTally, lastEventWinner, mainBoutOf, mainResultHeadline } from "
 import { fightsLabel } from "@/lib/eventos-lista";
 import { formatDate } from "@/lib/format";
 import type { WinnerBody } from "@/lib/queries/event-form";
+import { sedeEs } from "@/lib/sede";
 import type { LastEventResults } from "@/lib/types";
 
 /** mainResultHeadline's verbs, lowercase: a surname («Gane») never matches. */
@@ -51,7 +52,7 @@ export function LastEventSection({
   const cardLabel = event.bouts.some((b) => b.cardSegment === "main") ? "Cartelera estelar" : "Cartelera";
   const meta = [
     event.eventDate ? formatDate(event.eventDate) : null,
-    event.location,
+    sedeEs(event.location),
     card.length > 0 ? fightsLabel(card.length) : null,
   ].filter(Boolean);
   const topClass = ["res-top", tally ? null : "res-top--solo", winner ? "res-top--win" : null]

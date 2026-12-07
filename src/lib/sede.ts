@@ -3,6 +3,8 @@
 // español» (DESIGN §17). Titles of official videos are quoted as they are; our
 // own text names the city.
 
+import { countryNameEs, nationalityToCountryCode } from "@/lib/flags";
+
 // Cities whose Spanish name differs (or that are often written with the venue).
 const ES: Record<string, string> = {
   "riyadh": "Riad",
@@ -32,6 +34,15 @@ const ES: Record<string, string> = {
   "montreal": "Montreal",
   "doha": "Doha",
   "las vegas": "Las Vegas",
+  // [sedes-es] More UFC hosts whose Spanish name differs.
+  "new york city": "Nueva York",
+  "moscow": "Moscú",
+  "berlin": "Berlín",
+  "krakow": "Cracovia",
+  "rotterdam": "Róterdam",
+  "belem": "Belém",
+  "goiania": "Goiânia",
+  "jaragua do sul": "Jaraguá do Sul",
 };
 
 // A first segment with one of these words is the venue, not the city.
@@ -57,4 +68,106 @@ export function sedeCorta(location: string | null | undefined): string | null {
   const first = (location ?? "").split(",")[0].trim();
   const isVenue = first !== "" && VENUE.test(first) && ES[first.toLowerCase()] == null;
   return isVenue && first !== city ? `${first}, ${city}` : city;
+}
+
+// [sedes-es] Regions (states, provinces, nations of the UK) whose Spanish name
+// differs, and the postal abbreviations ufc.com writes («Las Vegas, NV»).
+const REGION_ES: Record<string, string> = {
+  "england": "Inglaterra",
+  "scotland": "Escocia",
+  "wales": "Gales",
+  "northern ireland": "Irlanda del Norte",
+  "new york": "Nueva York",
+  "new jersey": "Nueva Jersey",
+  "new mexico": "Nuevo México",
+  "pennsylvania": "Pensilvania",
+  "north carolina": "Carolina del Norte",
+  "south carolina": "Carolina del Sur",
+  "louisiana": "Luisiana",
+  "missouri": "Misuri",
+  "hawaii": "Hawái",
+  "british columbia": "Columbia Británica",
+  "nova scotia": "Nueva Escocia",
+  "new south wales": "Nueva Gales del Sur",
+  "western australia": "Australia Occidental",
+  "south australia": "Australia Meridional",
+  "ile-de-france": "Isla de Francia",
+  "zuid-holland": "Holanda Meridional",
+  "nuevo leon": "Nuevo León",
+  "ceara": "Ceará",
+  "goias": "Goiás",
+  "para": "Pará",
+  "al": "Alabama", "az": "Arizona", "ca": "California", "co": "Colorado", "ct": "Connecticut",
+  "fl": "Florida", "ga": "Georgia", "ia": "Iowa", "id": "Idaho", "il": "Illinois", "in": "Indiana",
+  "ky": "Kentucky", "la": "Luisiana", "ma": "Massachusetts", "mi": "Míchigan", "mn": "Minnesota",
+  "mo": "Misuri", "ms": "Misisipi", "nc": "Carolina del Norte", "ne": "Nebraska", "nj": "Nueva Jersey",
+  "nm": "Nuevo México", "nv": "Nevada", "ny": "Nueva York", "oh": "Ohio", "ok": "Oklahoma",
+  "or": "Oregón", "pa": "Pensilvania", "sc": "Carolina del Sur", "tn": "Tennessee", "tx": "Texas",
+  "ut": "Utah", "va": "Virginia", "wa": "Washington", "wi": "Wisconsin",
+  "ab": "Alberta", "bc": "Columbia Británica", "mb": "Manitoba", "on": "Ontario", "qc": "Quebec",
+  "ns": "Nueva Escocia", "nsw": "Nueva Gales del Sur", "qld": "Queensland", "vic": "Victoria",
+};
+
+// Words that stay in capitals when a shouted («RIYADH, SAUDI ARABIA») location
+// is brought back to normal case.
+const SIGLAS = new Set(["UFC", "APEX", "ABHA", "CDMX", "O2", "DC", "USA", "UK", "UAE"]);
+
+function sinAcentos(value: string): string {
+  return value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
+/** «THE VENUE» → «The Venue»; mixed case («ABHA Arena») stays as it comes. */
+function mayusculasNormales(part: string): string {
+  if (part !== part.toUpperCase() || part === part.toLowerCase()) return part;
+  return part
+    .split(/(\s+|-)/)
+    .map((w) => (SIGLAS.has(w) || /^[A-Z]{1,2}$/.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase()))
+    .join("");
+}
+
+/**
+ * [sedes-es] The whole venue in Spanish and in normal case, for the screens
+ * that show it in full (event header, /eventos, /ufc-hoy, the fight page,
+ * search, JSON-LD name): «The Venue, Riyadh, Saudi Arabia» → «The Venue, Riad
+ * (Arabia Saudí)», «Las Vegas, Nevada, USA» → «Las Vegas, Nevada (Estados
+ * Unidos)». Same shape as the mock-ups (final/evento-pasado.html) and as the
+ * fighter's birthplace (birthPlaceEs): the country in brackets, named by
+ * countryNameEs. The venue's own name is not translated; a repeated part
+ * («Abu Dhabi, Abu Dhabi») goes once; an unknown city stays as it comes.
+ */
+export function sedeEs(location: string | null | undefined): string | null {
+  const shouted = (location ?? "") === (location ?? "").toUpperCase();
+  const parts = (location ?? "")
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => (shouted ? mayusculasNormales(p) : p));
+  if (parts.length === 0) return null;
+
+  // The last part is the country only when it is one and not a state code
+  // («Sacramento, CA» is California, not Canada).
+  const last = parts[parts.length - 1];
+  const isCountry = parts.length > 1 || REGION_ES[last.toLowerCase()] == null;
+  const country =
+    isCountry && REGION_ES[last.toLowerCase()] == null && nationalityToCountryCode(last)
+      ? countryNameEs(last)
+      : null;
+  const place = country ? parts.slice(0, -1) : parts;
+
+  const translated: string[] = [];
+  place.forEach((part, i) => {
+    const key = part.toLowerCase();
+    const isVenue = i === 0 && place.length > 1 && VENUE.test(part) && ES[key] == null;
+    const es = isVenue ? part : (ES[key] ?? REGION_ES[key] ?? part);
+    const prev = translated[translated.length - 1];
+    if (prev != null && sinAcentos(prev) === sinAcentos(es)) return;
+    translated.push(es);
+  });
+  if (country && translated.length > 0 && sinAcentos(translated[translated.length - 1]) === sinAcentos(country)) {
+    translated.pop();
+  }
+
+  const text = translated.join(", ");
+  if (!country) return text || null;
+  return text ? `${text} (${country})` : country;
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { ETIQUETA_TIER, type EventTier } from "@/lib/event-tier";
 import { civilDay, eventBadge, fightsLabel, splitEventName } from "@/lib/eventos-lista";
+import { sedeEs } from "@/lib/sede";
 
 // One row of /eventos (final/eventos.html, ol.evl > li.ev): the venue's date,
 // the poster thumbnail (or the typographic badge where there is none), the
@@ -41,7 +42,7 @@ export function EventRow({ event, past = false }: { event: EventRowData; past?: 
   const badge = eventBadge(event.name);
   const tierLabel = event.tier ? ETIQUETA_TIER[event.tier] : null;
   const when = day ? `, ${day.weekday.toLowerCase()} ${day.day} ${day.month} ${day.year}` : "";
-  const sub = [brand, event.location].filter(Boolean).join(" · ");
+  const sub = [brand, sedeEs(event.location)].filter(Boolean).join(" · ");
 
   return (
     <li className="ev" data-event-row>
