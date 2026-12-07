@@ -97,14 +97,18 @@ export const FILM_NO_CLOCK = "—";
  * the cut, which belongs to the round that ends, and the film said «R4, quedan
  * 0:00» under a scoreboard that said «Asalto 5 · 5:00».
  */
-export function filmClockOn(last: {
-  period: number;
-  displayClock: string | null;
-  /** [b-descanso] ESPN's status: «End of round» at the bell is the break, «R1 Descanso». */
-  statusName?: string | null;
-}): { round: number; clock: string; label: string; left: boolean } {
+export function filmClockOn(
+  last: {
+    period: number;
+    displayClock: string | null;
+    /** [b-descanso] ESPN's status: «End of round» at the bell is the break, «R1 Descanso». */
+    statusName?: string | null;
+  },
+  /** Review 7-dic: the last scheduled round; at its bell the judges decide, no «Descanso» («R3 —»). */
+  lastRound?: number | null,
+): { round: number; clock: string; label: string; left: boolean } {
   // The scoreboard's own function (lib/live-clock.ts), so the two never disagree.
-  const now = liveClock(last.period, last.displayClock, last.statusName ?? null);
+  const now = liveClock(last.period, last.displayClock, last.statusName ?? null, lastRound);
   if (now.left != null) {
     return { round: last.period, clock: now.left, label: `R${last.period}, quedan ${now.left}`, left: true };
   }

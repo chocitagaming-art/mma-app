@@ -210,10 +210,14 @@ export function fichaFilmClock(
   endRound: number | null,
   endTime: string | null,
   ongoing: false | { period: number; displayClock: string | null; statusName?: string | null } = false,
+  /** Review 7-dic: the fight's scheduled rounds; after the last one there is no «Descanso» (filmClockOn). */
+  scheduledRounds?: number | null,
 ): { round: number; clock: string; label: string; official: boolean; left: boolean } {
   const end = fichaFilmEndSeconds(endRound, endTime);
   if (end == null || endRound == null) {
-    return ongoing ? { ...filmClockOn(ongoing), official: false } : { ...filmClock(now), official: false, left: false };
+    return ongoing
+      ? { ...filmClockOn(ongoing, scheduledRounds), official: false }
+      : { ...filmClock(now), official: false, left: false };
   }
   const clock = filmMmss(end - (endRound - 1) * 300);
   return { round: endRound, clock, label: `R${endRound} ${clock}`, official: true, left: false };

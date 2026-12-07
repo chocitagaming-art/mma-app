@@ -44,8 +44,9 @@ export type FightFilmProps = {
   red: FightCompetitor;
   blue: FightCompetitor;
   /**
-   * Kept in the contract, unused on purpose: the X axis of the fight page ends
-   * at the official end (decision 3), not at the scheduled rounds.
+   * Not for the X axis on purpose: it ends at the official end (decision 3),
+   * not at the scheduled rounds. Only for the live clock (review 7-dic): at
+   * the bell of the LAST round the judges decide, it is no «Descanso».
    */
   scheduledRounds?: number | null;
   /** Picks the silhouette (male/female) of a corner without a photo. */
@@ -107,7 +108,7 @@ function LineKey({ corner }: { corner: Corner }) {
   );
 }
 
-export function FightFilm({ samples, red, blue, weightClass, endRound, endTime, beside = false }: FightFilmProps) {
+export function FightFilm({ samples, red, blue, scheduledRounds, weightClass, endRound, endTime, beside = false }: FightFilmProps) {
   // Same condition as the page's hasFilm (fights/[id]/page.tsx): no timeline,
   // no film.
   const timeline = buildFightTimeline(samples, red.id, blue.id);
@@ -125,7 +126,7 @@ export function FightFilm({ samples, red, blue, weightClass, endRound, endTime, 
   // (in the break, ESPN's «-»: «R2 —», as /en-vivo's scoreboard)
   const last = samples[samples.length - 1];
   const ongoing = last?.state === "in" ? last : false;
-  const clock = fichaFilmClock(timeline.totalSeconds, endRound, endTime, ongoing);
+  const clock = fichaFilmClock(timeline.totalSeconds, endRound, endTime, ongoing, scheduledRounds);
   // [pelicula] 6-dic: the bars per round under the chart (film-rounds.tsx, shared with /en-vivo)
   const roundStrikes = filmRoundStrikes(samples, red.id, blue.id);
   // the marks' titles speak the scoreboard's clock: the time left while it is on

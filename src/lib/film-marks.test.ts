@@ -261,6 +261,20 @@ describe("filmClockOn: el reloj de la película en curso = el del marcador (la �
       left: true,
     });
   });
+
+  // Review 7-dic: the ficha's film did not know the last round and said «R3 Descanso» while the judges decided.
+  it("tras el último asalto («End R3» de 3, «-») no es descanso: «R3 —»; IN_PROGRESS «-» en el R2 sí lo es", () => {
+    expect(filmClockOn({ period: 3, displayClock: "-", statusName: "STATUS_END_OF_ROUND" }, 3)).toEqual({
+      round: 3,
+      clock: "—",
+      label: "R3",
+      left: false,
+    });
+    expect(filmClockOn({ period: 2, displayClock: "-", statusName: "STATUS_IN_PROGRESS" }, 3)).toMatchObject({
+      clock: "Descanso",
+      label: "R2, descanso",
+    });
+  });
 });
 
 describe("filmRoundStrikes: las barritas por asalto (sig. y totales de cada esquina)", () => {

@@ -189,6 +189,17 @@ describe("FightFilm · la película de la ficha", () => {
     expect(rest).not.toMatch(/aria-label="[^"]*quedan/);
   });
 
+  // Review 7-dic: at the end of the LAST round (14232's «End R3», «-», 'in', no record yet) the judges
+  // decide; the header says «Fin del asalto 3 · esperando la decisión». The film said «R3 Descanso».
+  it("al acabar el último asalto (End R3 de 3, «-», sin acta): «R3 —», nunca «Descanso»", () => {
+    const judges = html({ samples: SAMPLES_14232.slice(0, 39), endRound: null, endTime: null }); // 38: END_OF_ROUND 3, «-»
+    expect(textOf(scoreboard(judges))).toMatch(/R3 —/);
+    expect(textOf(scoreboard(judges))).not.toMatch(/Descanso/i);
+    expect(judges).not.toContain("pfilm__clk--rest");
+    expect(judges).not.toMatch(/aria-label="[^"]*descanso/);
+    expect(judges).toMatch(/aria-label="[^"]*en el asalto 3\. /);
+  });
+
   it("barritas por asalto bajo la gráfica (directo-2-pelicula.html opción 2, sin la línea tenue)", () => {
     const out = html();
     const at = out.indexOf('class="pfilm__rb"');

@@ -1,5 +1,5 @@
 import { runningClockSeconds } from "@/lib/fight-timeline";
-import { roundWentDistance } from "@/lib/live-event";
+import { roundBell } from "@/lib/live-event";
 import type { LiveRow } from "@/lib/live-view-types";
 
 // ESPN's clock of a fight ON, in words: ONE function for the scoreboard
@@ -9,12 +9,15 @@ import type { LiveRow } from "@/lib/live-view-types";
 // - [b-quedan-filas] 7-dic: the rows say it too («Asalto 2 · quedan 3:01»).
 // - [b-descanso] 7-dic: between rounds ESPN sends «End of round» and the clock
 //   «-»: «Descanso», never «—» or «-».
+// - Review 7-dic: also IN_PROGRESS with «-» (roundBell: 21253 spent its whole
+//   R1 break so). Never after the LAST round (`lastRound`, when known): there
+//   the judges decide, and the clock is just «Asalto 3» (the film's «R3 —»).
 
 export type LiveClock = {
   round: number | null;
   /** The time left («3:01»), when ESPN's clock runs; null in the break or with no clock. */
   left: string | null;
-  /** Between two rounds (roundWentDistance: «End R1» at the bell). */
+  /** Between two rounds (roundBell: «End R1» at the bell, or IN_PROGRESS «-»), not after the last one. */
   rest: boolean;
 };
 
@@ -24,9 +27,14 @@ export function liveClock(
   period: number | null,
   displayClock: string | null,
   statusName: string | null,
+  /** The fight's last scheduled round; at its bell there is no break. Unknown: any bell is one. */
+  lastRound?: number | null,
 ): LiveClock {
   const round = period != null && Number.isFinite(period) ? period : null;
-  if (roundWentDistance(statusName, displayClock)) return { round, left: null, rest: true };
+  if (roundBell(statusName, displayClock)) {
+    const over = lastRound != null && round != null && round >= lastRound;
+    return { round, left: null, rest: !over };
+  }
   return { round, left: runningClockSeconds(displayClock) != null ? displayClock!.trim() : null, rest: false };
 }
 

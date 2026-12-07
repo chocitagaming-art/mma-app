@@ -170,6 +170,15 @@ describe("fichaFilmTotals", () => {
     expect(label).not.toContain("Descanso");
   });
 
+  it("revisión 7-dic: con los asaltos programados, «End R3» de 3 con «-» (los jueces) NO es «R3 Descanso»", () => {
+    const clock = fichaFilmClock(900, null, null, { period: 3, displayClock: "-", statusName: "STATUS_END_OF_ROUND" }, 3);
+    expect(clock).toMatchObject({ round: 3, clock: "—", left: false, official: false });
+    const t = { red: { ssl: 8, td: 0, sub: 0, kd: 0, ctrl: 0 }, blue: { ssl: 6, td: 0, sub: 0, kd: 0, ctrl: 0 } };
+    const label = fichaFilmLabel({ red: "A", blue: "B" }, t, clock);
+    expect(label).toContain("en el asalto 3. ");
+    expect(label).not.toContain("descanso");
+  });
+
   it("derribos: el tope nunca sube (tdl final mayor que el de las marcas → se queda lo de las marcas)", () => {
     const samples = [
       sample(1, "4:30", { ssl: 4 }, { ssl: 2 }),

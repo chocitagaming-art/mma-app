@@ -207,13 +207,13 @@ export function LiveFilm({
   const totals = filmTotals(samples, red.id, blue.id, timeline);
   const marks = filmMarks(timeline);
   const now = timeline.totalSeconds;
-  // One clock with the scoreboard. On: the time left, «quedan» (in the break, ESPN's «-»: «R1 —»,
-  // as the scoreboard's «Asalto 1 · —»). Over: with a record, the OFFICIAL end and «final», as the
+  // One clock with the scoreboard. On: the time left, «quedan» (in the break, ESPN's «-»: «R1 Descanso»,
+  // as the scoreboard's «Asalto 1 · Descanso»; never after the last round: filmClockOn). Over: with a record, the OFFICIAL end and «final», as the
   // scoreboard's «R2 · 4:03» (fix 6-dic: ESPN's last sample of a KO is not the end: 21252, 3:46 vs
   // 4:03); without one (sealing), the last sample's time played and no word that claims anything.
   const played = filmClock(now);
   const clock = live
-    ? { ...filmClockOn(samples[samples.length - 1]), official: false }
+    ? { ...filmClockOn(samples[samples.length - 1], scheduledRounds), official: false }
     : fichaFilmClock(now, endRound ?? null, endTime ?? null);
   const clockWord = live ? (clock.left ? "quedan" : null) : clock.official ? "final" : null;
   const roundStrikes = filmRoundStrikes(samples, red.id, blue.id);

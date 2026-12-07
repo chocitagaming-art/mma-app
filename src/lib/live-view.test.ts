@@ -474,19 +474,45 @@ describe("buildLiveView · b-jueces and b-descanso", () => {
     expect(view.focus?.lastRound?.judges).toBe(true);
   });
 
-  it("KO en el último asalto que ESPN deja en «End R3 · 2:06»: «sellando» sin jueces", () => {
+  // Review 7-dic: the samples now carry the KO's frozen clock (before they said «-», the judges'), and
+  // ONE such sample is no stoppage: ESPN tags a round still being fought «End of round» too (15409).
+  function frozenKo(times: number[]): [number, FightTimelineSample[]] {
+    return [
+      102,
+      times.map((t) => ({ state: "in" as const, statusName: "STATUS_END_OF_ROUND", period: 3, displayClock: "2:06", byFighter: {}, sampledAt: pg(t) })),
+    ];
+  }
+
+  it("KO en el último asalto que ESPN deja en «End R3 · 2:06» más de 45 s (18255): «sellando» sin jueces", () => {
     const bouts = afterOpener();
     const view = buildLiveView(
       snap({
-        now: END_R3 + MIN,
+        now: END_R3 + 2 * MIN,
         bouts,
         live: [liveRow(byId(bouts, 102), "in", { period: 3, clock: "2:06", statusName: "STATUS_END_OF_ROUND" })],
-        samples: [postSample(101, PRELIMS + 12 * MIN), endOfRound(102, 3, END_R3)],
+        samples: [postSample(101, PRELIMS + 12 * MIN), frozenKo([END_R3, END_R3 + 2 * MIN])],
       }),
     );
     expect(view.state).toBe("sellando");
     expect(view.focus?.lastRound).toEqual({ round: 3, judges: false });
+    expect(view.focus?.endedAt?.getTime()).toBe(END_R3);
     expect(view.srMessage).toBe("Fin del 3.er asalto. Esperando al ganador: ESPN puede tardar varios minutos en darlo.");
+  });
+
+  it("una sola muestra «End R3 · 2:06» (o 24 s con el mismo reloj, 15409) sigue «combate»", () => {
+    const bouts = afterOpener();
+    for (const times of [[END_R3], [END_R3, END_R3 + 24_000]]) {
+      const view = buildLiveView(
+        snap({
+          now: END_R3 + 30_000,
+          bouts,
+          live: [liveRow(byId(bouts, 102), "in", { period: 3, clock: "2:06", statusName: "STATUS_END_OF_ROUND" })],
+          samples: [postSample(101, PRELIMS + 12 * MIN), frozenKo(times)],
+        }),
+      );
+      expect(view.state).toBe("combate");
+      expect(view.focus?.lastRound ?? null).toBeNull();
+    }
   });
 
   it("KO con ESPN parado en «End R2 · 4:15» (no es el último asalto): sigue «combate», sin jueces", () => {
