@@ -416,7 +416,16 @@ export function MarketModelComparison({
             // the face-off) and, honestly, that the model's is not stored yet.
             <>
               <p className="mm__p">
-                Las casas dan hoy de favorito a <b>{favoriteName}</b>, con un <b>{favoritePct} %</b> (sin su margen).
+                {favoritePct === 50 ? (
+                  // Even odds: no favourite (marketFavorite says «red» on a tie).
+                  <>
+                    Las casas los dan a la par: <b>50 %</b> cada uno (sin su margen).
+                  </>
+                ) : (
+                  <>
+                    Las casas dan hoy de favorito a <b>{favoriteName}</b>, con un <b>{favoritePct} %</b> (sin su margen).
+                  </>
+                )}
               </p>
               {forecastUnreadable ? (
                 <p className="mm__note">

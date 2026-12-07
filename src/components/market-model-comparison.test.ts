@@ -118,6 +118,16 @@ describe("MarketModelComparison (the band under the face-off)", () => {
     expect(t).toContain("Predecir con el modelo");
   });
 
+  // Review of 7-dic (3): even odds are no favourite (marketFavorite gives «red» on a tie).
+  it("even odds (50/50): «Las casas los dan a la par», no favourite named", () => {
+    const par = marketFavorite(1.91, 1.91)!;
+    const t = texto(
+      conEstado(createElement(MarketModelComparison, { ...names, redFighterId: 7090, blueFighterId: 6914, market: par })),
+    );
+    expect(t).toContain("Las casas los dan a la par");
+    expect(t).not.toContain("de favorito a");
+  });
+
   it("keeps «Ver desglose completo» towards /enfrentamiento (function 6.5)", () => {
     expect(banda()).toMatch(/href="\/enfrentamiento\?red=7090&amp;blue=6914"[^>]*>[^<]*Ver desglose completo/);
   });
