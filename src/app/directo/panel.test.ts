@@ -7,6 +7,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }))
 
 import { escenaA, escenaB, escenaC, escenaD } from "@/app/directo/__fixtures__/escenas-1105";
 import { PanelDirecto, rotuloCabe } from "@/app/directo/panel";
+import { decidir } from "@/lib/directo/consulta";
 
 // [n-7] /directo con el diseño nuevo («Marcador + Pulso»), pintado con las tres
 // escenas REALES de la 1105 (despacho.md). Lo que se fija: el estado nuevo
@@ -225,5 +226,40 @@ describe("[codex] /directo · «Combates sellados» cuenta combate a combate", (
     const d = { ...escenaC(), resultados: { total: 2, conGanador: 1, conMetodo: 1, sellados: 2 } };
     const html = pintar(d);
     expect(html).toMatch(/<span class="dp-led" aria-hidden="true"><\/span><span class="dp-row__e">Combates sellados<\/span><span class="dp-row__v">2 \/ 2</);
+  });
+});
+
+describe("[b-ko-rojo rev] /directo · escena D: la placa no da el KO por hecho ni repite el parte", () => {
+  const html = pintar(escenaD());
+  const t = texto(html);
+
+  it("la sub dice solo el hecho: qué asalto acabó, a qué hora, y que ESPN no ha dado ni el siguiente ni el resultado", () => {
+    expect(t).toContain("El R2 acabó a las 18:13 y ESPN aún no ha dado ni el R3 ni el resultado.");
+    expect(t).not.toMatch(/no ha seguido/i);
+    expect(t).not.toMatch(/Es normal tras un KO/i);
+  });
+
+  it("la explicación sale una sola vez (en el parte), no dos seguidas", () => {
+    expect(t.match(/no hay nada que hacer/gi) ?? []).toHaveLength(1);
+    expect(t.match(/ha sido KO/gi) ?? []).toHaveLength(1);
+  });
+
+  it("con STATUS_END_OF_FIGHT, la sub dice que ESPN ya dio el combate por acabado", () => {
+    const d = escenaD();
+    const t2 = texto(pintar({ ...d, decision: d.decision ? { ...d.decision, finDelCombate: true } : null }));
+    expect(t2).toContain("ESPN dio el combate por acabado en el R2 a las 18:13 y aún no el resultado.");
+  });
+
+  it("con STATUS_END_OF_FIGHT, la sub y el parte no repiten la misma frase", () => {
+    const d = escenaD("2026-12-05T17:15:11.000Z");
+    const { parte } = decidir({
+      ventanaAbierta: true, yaTermino: false, muestras: 196, ritmo: 5, silencioSegundos: 74,
+      asaltoRodando: true, silencioVivasSegundos: 10, combatesTotales: 14, combatesResueltos: 5,
+      decision: { esperaSegundos: 74, etiqueta: "Combate 6 · Rebecki vs Brener", asalto: 2, asaltosProgramados: 3,
+        espera: "resultado", finDelCombate: true },
+    });
+    const t2 = texto(pintar({ ...d, parte, decision: d.decision ? { ...d.decision, finDelCombate: true } : null }));
+    expect(t2.match(/tras un KO/gi) ?? []).toHaveLength(1);
+    expect(t2.match(/no hay nada que hacer/gi) ?? []).toHaveLength(1);
   });
 });

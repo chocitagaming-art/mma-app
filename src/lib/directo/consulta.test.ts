@@ -693,3 +693,43 @@ describe("[b-ko-rojo] decidir · tras un KO, «esperando el resultado» y no roj
     expect(r.nivel).toBe("perdiendose");
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [b-ko-rojo rev] UN «End R» INTERMEDIO LARGO NO ES SIEMPRE UN KO. Medido el
+// 7-dic en live_fight_stat_samples (solo lectura): de 307 descansos entre
+// asaltos, 226 (74 %) tardan más de 60 s en dar el asalto siguiente (mediana
+// 73 s; 27 pasan de 2 min). Con la regla del dueño («End R» de más de 1 min =
+// espera) el panel dice «Esperando el resultado» también en esos descansos, así
+// que el parte no puede dar el KO por hecho: o el descanso se alarga o ha sido
+// KO. «Es normal tras un KO» queda para cuando ESPN ya dio el combate por
+// acabado (STATUS_END_OF_FIGHT).
+describe("[b-ko-rojo rev] decidir · un «End R» intermedio largo puede ser solo un descanso largo", () => {
+  it("a 75 s del «End R2» (un descanso largo normal) el parte NO da el KO por hecho", () => {
+    const r = koDel1105(FIN_R2_C6 + 75_000);
+    expect(r.nivel).toBe("decision");
+    const p = r.parte.join(" ");
+    expect(p).not.toMatch(/no ha seguido/i);
+    expect(p).not.toMatch(/Es normal tras un KO/i);
+    expect(p).toMatch(/o el descanso se alarga (.*) o ha sido KO o sumisión/i);
+  });
+
+  it("dice cuándo deja de contar como espera: a los 5 min se vuelve a exigir dato", () => {
+    const p = koDel1105(FIN_R2_C6 + 75_000).parte.join(" ");
+    expect(p).toContain(`${UMBRALES.RESULTADO_MAX_S / 60} min`);
+  });
+
+  it("con STATUS_END_OF_FIGHT ESPN ya dio el combate por acabado: ahí sí falta solo el resultado", () => {
+    const r = decidir({
+      ventanaAbierta: true, yaTermino: false, muestras: 199, ritmo: 8, silencioSegundos: 20,
+      asaltoRodando: true, silencioVivasSegundos: 10, combatesTotales: 14, combatesResueltos: 5,
+      decision: {
+        esperaSegundos: 20, etiqueta: "Combate 9 · A vs B", asalto: 1, asaltosProgramados: 3,
+        espera: "resultado", finDelCombate: true,
+      },
+    });
+    expect(r.nivel).toBe("decision");
+    const p = r.parte.join(" ");
+    expect(p).toContain("ESPN ya da el combate por acabado: el resultado suele llegar en menos de un minuto");
+    expect(p).not.toMatch(/descanso/);
+  });
+});

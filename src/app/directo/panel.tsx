@@ -95,11 +95,22 @@ function textoDelVeredicto(d: Directo): string {
 }
 
 function subDelVeredicto(d: Directo): ReactNode {
+  if (d.nivel === "decision" && d.decision?.espera === "resultado" && d.decision.finDelCombate && d.decision.desdeUtc) {
+    return (
+      <>
+        ESPN dio el combate por acabado en el R{d.decision.asalto} a las {hora(d.decision.desdeUtc)} y aún no el
+        resultado. <b>Es normal tras un KO o una sumisión.</b>
+      </>
+    );
+  }
+  // [b-ko-rojo rev] Un «End R» intermedio largo puede ser un KO o un descanso
+  // que se alarga (7 de cada 10 pasan del minuto): la placa dice solo el hecho
+  // y la explicación va una vez, en el parte de debajo.
   if (d.nivel === "decision" && d.decision?.espera === "resultado" && d.decision.desdeUtc) {
     return (
       <>
-        El R{d.decision.asalto} acabó a las {hora(d.decision.desdeUtc)}, el combate no ha seguido y ESPN aún no
-        ha dado el resultado. <b>Es normal tras un KO: no hay nada que hacer.</b>
+        El R{d.decision.asalto} acabó a las {hora(d.decision.desdeUtc)} y ESPN aún no ha dado ni el
+        R{d.decision.asalto + 1} ni el resultado. <b>No es un fallo.</b>
       </>
     );
   }

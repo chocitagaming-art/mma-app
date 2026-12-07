@@ -103,6 +103,12 @@ export type Decision = {
    * asalto) o el resultado (un «End R» intermedio que se alarga: un KO).
    */
   espera: Espera;
+  /**
+   * [b-ko-rojo rev] ESPN ya dio el combate por acabado (STATUS_END_OF_FIGHT):
+   * falta solo el resultado. Sin esto, un «End R» intermedio largo puede ser
+   * un KO o solo un descanso que se alarga (7 de cada 10 pasan del minuto).
+   */
+  finDelCombate?: boolean;
 };
 
 /** [b-ko-rojo] Qué se espera de ESPN con el combate parado. */
@@ -508,6 +514,7 @@ export async function obtenerDirecto(): Promise<Directo> {
         desdeUtc: desdeIso,
         esperaSegundos,
         espera,
+        finDelCombate: esFinDelCombate(curso),
       };
     }
   }
@@ -539,6 +546,7 @@ export async function obtenerDirecto(): Promise<Directo> {
           asalto: decision.asalto,
           asaltosProgramados: decision.asaltosProgramados,
           espera: decision.espera,
+          finDelCombate: decision.finDelCombate,
         }
       : null,
   });
@@ -626,6 +634,8 @@ export function decidir(d: {
     asaltosProgramados: number;
     /** Por defecto, la decisión. */
     espera?: Espera;
+    /** [b-ko-rojo rev] ESPN ya dio el combate por acabado (STATUS_END_OF_FIGHT). */
+    finDelCombate?: boolean;
   } | null;
 }): { nivel: NivelDirecto; parte: string[] } {
   const {
@@ -769,12 +779,26 @@ export function decidir(d: {
         ],
       };
     }
+    if (decision.espera === "resultado" && decision.finDelCombate) {
+      return {
+        nivel: "decision",
+        parte: [
+          `${fin}${espera != null ? ` hace ${duracion(espera)}` : ""}.`,
+          "ESPN ya da el combate por acabado: el resultado suele llegar en menos de un minuto (19 casos medidos, ninguno de más de 68 s), y mientras tanto no hay nada que hacer.",
+        ],
+      };
+    }
+    // [b-ko-rojo rev] Un «End R» intermedio de más de un minuto NO es siempre
+    // un KO: 226 de 307 descansos medidos (74 %) tardan más de 60 s en dar el
+    // asalto siguiente (mediana 73 s). No se da nada por hecho, y la placa ya
+    // dice la hora: aquí va la explicación, una sola vez.
     if (decision.espera === "resultado") {
       return {
         nivel: "decision",
         parte: [
           `${fin}${espera != null ? ` hace ${duracion(espera)}` : ""}.`,
-          "El combate no ha seguido: falta el resultado. Tras un KO o una sumisión ESPN se queda unos minutos en el fin del asalto (medido el 5-dic: 3 min 33 s), y mientras tanto no hay nada que hacer.",
+          "O el descanso se alarga (7 de cada 10 pasan del minuto) o ha sido KO o sumisión y ESPN aún no ha dado el resultado. En los dos casos no hay nada que hacer.",
+          `Si pasan ${RESULTADO_MAX_MINUTOS} min así, deja de contar como espera y se vuelve a exigir dato.`,
         ],
       };
     }
@@ -905,7 +929,8 @@ function esFinDelCombate(f: Pick<FilaEspn, "state" | "status_name">): boolean {
  *                                      por acabado), sin techo, como el pulso
  *   otro «End R» intermedio .......... el resultado, pero solo si ya dura más
  *                                      que el descanso (1 min) y no más que
- *                                      RESULTADO_MAX_MINUTOS
+ *                                      RESULTADO_MAX_MINUTOS; puede ser también
+ *                                      un descanso que se alarga (ver DESCANSO_S)
  *
  * El minuto de descanso es un asalto más (`null`): el escritor vuelve a grabar
  * con el siguiente. Pasado el techo tampoco es espera (`null`): es un hueco de
@@ -950,8 +975,11 @@ const HUECO_MIN_MINUTOS = 3;
 const RESULTADO_MAX_MINUTOS = 5;
 const RESULTADO_MAX_S = RESULTADO_MAX_MINUTOS * 60;
 
-// [b-ko-rojo] El descanso entre asaltos: un «End R» intermedio de hasta un
-// minuto es eso, y el combate sigue. Lo que dure más es esperar el resultado.
+// [b-ko-rojo] El dueño eligió el minuto del reglamento: un «End R» intermedio
+// de hasta 60 s es el descanso y el combate sigue; lo que dure más cuenta como
+// espera. 🪤 El descanso que VE ESPN dura más: medido el 7-dic, 226 de 307
+// (74 %) pasan de 60 s, mediana 73 s, 27 pasan de 2 min. Por eso el parte de
+// esa espera no da el KO por hecho («o el descanso se alarga o ha sido KO»).
 const DESCANSO_S = 60;
 
 /**

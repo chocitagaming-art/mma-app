@@ -287,6 +287,22 @@ describe("[b-ko-rojo] obtenerDirecto · tras un KO, «esperando el resultado» y
     expect(d.noche.find((c) => c.fightId === 21792)?.estado).toBe("wait");
   });
 
+  it("[b-ko-rojo rev] un «End R» intermedio no dice que ESPN diera el combate por acabado; STATUS_END_OF_FIGHT, sí", async () => {
+    const d = await a("2026-12-05T17:15:11Z");
+    expect(d.decision).toMatchObject({ espera: "resultado", finDelCombate: false });
+    expect(d.parte.join(" ")).toMatch(/o el descanso se alarga/i);
+
+    sqlMock.mockImplementation((query: string) => {
+      const filas = velada1105(query);
+      return Promise.resolve((query.includes("AS desde_detalle")
+        ? filas.map((f) => ({ ...f, status_name: "STATUS_END_OF_FIGHT", status_detail: "Final" }))
+        : filas) as never);
+    });
+    const fin = await a("2026-12-05T17:14:10Z");
+    expect(fin.decision).toMatchObject({ espera: "resultado", finDelCombate: true });
+    expect(fin.parte.join(" ")).toContain("ESPN ya da el combate por acabado: el resultado suele llegar");
+  });
+
   it("en el minuto de descanso normal (40 s) es un asalto más: grabando, sin espera", async () => {
     const d = await a("2026-12-05T17:14:36Z");
     expect(d.nivel).toBe("grabando");
