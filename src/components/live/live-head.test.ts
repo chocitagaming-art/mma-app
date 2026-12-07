@@ -832,3 +832,43 @@ describe("LiveTicker: the ticker, live and without Shorts (D7)", () => {
     expect(renderToStaticMarkup(createElement(LiveTicker, { view: view("sin", null, []), event: EVENT, now: NOW }))).toBe("");
   });
 });
+
+// [e-metodos] review of 7-dic: with its detail the method made ESPN's label
+// too long for a phone. «Por Sumisión (triángulo de brazo) · en directo» needs
+// 377 px and a 390 px screen has 358: the one-line ellipsis cut «en directo».
+// The detail goes in its own span, hidden on the phone (the results' rows
+// below still carry it); a method with no detail stays one text node (the e2e
+// directo-estados swaps that node for its longest label).
+describe("ESPN's label: the method's detail never cuts «en directo» on a phone [e-metodos]", () => {
+  const CSS = readFileSync(fileURLToPath(new URL("../../app/en-vivo/directo-cabecera.css", import.meta.url)), "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
+  const PHONE = CSS.slice(CSS.indexOf("@media (max-width: 900px)"), CSS.indexOf("@media (prefers-reduced-motion"));
+  const WIDE = CSS.slice(0, CSS.indexOf("@media"));
+
+  it("resultado: «Por Sumisión», the detail in .lbl__d, then «· en directo»", () => {
+    const rows = nightRows();
+    rows[6] = row(won(6, "blue", { method: "SUB - Arm Triangle", endRound: 2, endTime: "3:10" }), { state: "finished" });
+    const lbl = block(block(html(view("resultado", rows[6], rows)), "espn"), "lbl");
+    expect(lbl).toBe('<p class="lbl">Por Sumisión<span class="lbl__d"> (triángulo de brazo)</span> · en directo</p>');
+    expect(text(lbl)).toBe("Por Sumisión (triángulo de brazo) · en directo");
+  });
+
+  it("terminado: «Estelar · KO/TKO» and the detail in .lbl__d", () => {
+    const rows = nightRows();
+    rows[11] = row(won(1, "red", { method: "KO/TKO - Corner Stoppage", endRound: 3, endTime: "5:00" }), { state: "finished" });
+    const lbl = block(block(html(view("terminado", rows[11], rows)), "espn"), "lbl");
+    expect(lbl).toBe('<p class="lbl">Estelar · KO/TKO<span class="lbl__d"> (parada de la esquina)</span></p>');
+  });
+
+  it("a method with no detail stays one text node: «Por Decisión · en directo»", () => {
+    const rows = nightRows();
+    rows[6] = row(won(6, "blue"), { state: "finished" });
+    const lbl = block(block(html(view("resultado", rows[6], rows)), "espn"), "lbl");
+    expect(lbl).toBe('<p class="lbl">Por Decisión · en directo</p>');
+  });
+
+  it("the detail is hidden on the phone (≤ 900 px) and shown wider", () => {
+    expect(PHONE).toMatch(/\.dir \.espn \.lbl__d\s*\{\s*display:\s*none;?\s*\}/);
+    expect(WIDE).not.toMatch(/\.lbl__d/);
+  });
+});

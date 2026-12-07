@@ -280,6 +280,9 @@
       grid-area: lb; justify-self: end; max-width: 100%; margin: 0;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    /* [e-metodos] the method's detail leaves the one-line label (the rows below carry it):
+       «Por Sumisión (triángulo de brazo) · en directo» lost «en directo» at 390 px */
+    .dir .espn .lbl__d { display: none; }
     .dir .st__r--solo .espn .lbl {
       white-space: normal;
       display: -webkit-box;
