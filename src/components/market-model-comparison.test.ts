@@ -359,3 +359,16 @@ describe("requestPrediction (the call behind «Predecir con el modelo»)", () =>
     });
   });
 });
+
+// [pro] Integration of 7-dic: with the switch ON (mocked in its own file,
+// pro-gate-fight.test.ts) the exact figures go; here, OFF, nothing changes.
+describe("[pro] switch off: the fight page is as without it", () => {
+  it("no Pro notice anywhere in the fight's model pieces", () => {
+    const html = [
+      renderToStaticMarkup(createElement(PredictionOutcome, { prediction: prediction(), market, ...names })),
+      renderToStaticMarkup(createElement(PredictionBreakdown, { prediction: prediction(), market, ...names })),
+    ].join("");
+    expect(html).not.toContain("pro-lock");
+    expect(html).toContain("El modelo da a Israel Adesanya un 42 %");
+  });
+});

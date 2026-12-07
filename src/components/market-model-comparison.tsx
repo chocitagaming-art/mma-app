@@ -7,6 +7,7 @@ import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { CasasPred, SplitBar } from "@/components/broadcast/split-bar";
 import { MethodBars } from "@/components/matchup/method-bars";
+import { ProOnly } from "@/components/pro-only";
 import { ShapBarsChart } from "@/components/matchup/shap-bars";
 import { forecastHit, formatFrozenAt, type FrozenCasas, type FrozenModel } from "@/lib/frozen-forecast";
 import { displayLastName } from "@/lib/fight-headline";
@@ -33,9 +34,9 @@ import type { PredictionResponse } from "@/lib/prediction";
 // that the model's is not stored yet. A finished fight with its frozen
 // forecast gets its own band (FrozenForecastBand), with who called it.
 //
-// TODO(pro): every exact model figure, the model against the odds and the
-// «why» (factors, method) are marked TODO(pro) below: the orchestrator wraps
-// them in <ProOnly> (src/lib/pro.ts) when it integrates.
+// [pro] every exact model figure, the model against the odds and the
+// «why» (factors, method) go inside <ProOnly> (src/lib/pro.ts); whether the
+// model called it stays free.
 
 /** What the model pieces draw: a live /api/predict answer or a frozen forecast. */
 type ModelReading = Pick<
@@ -192,17 +193,22 @@ export function PredictionOutcome({
   );
   return (
     <>
-      {/* TODO(pro): the model's exact figure and its verdict against the odds. */}
-      <SplitBar
-        red={modelShare(prediction)}
-        label={(r, b) => `El modelo da a ${redName} un ${r} % y a ${blueName} un ${b} %`}
-      />
+      {/* [pro] the model's exact figure and its verdict against the odds. */}
+      <ProOnly>
+        <SplitBar
+          red={modelShare(prediction)}
+          label={(r, b) => `El modelo da a ${redName} un ${r} % y a ${blueName} un ${b} %`}
+        />
+      </ProOnly>
       <p className="mm__p">
         {prediction.lowConfidence ? (
           // 6.6: a debutant. No verdict against the odds on a figure it does not trust.
+          // The confidence tier is free (lib/pro.ts): only the verdict is extra.
           <b>Baja confianza · datos insuficientes.</b>
         ) : (
-          <b>{comparison.agree ? "Modelo y casas coinciden." : "El modelo discrepa de las casas."}</b>
+          <ProOnly>
+            <b>{comparison.agree ? "Modelo y casas coinciden." : "El modelo discrepa de las casas."}</b>
+          </ProOnly>
         )}
       </p>
     </>
@@ -237,9 +243,9 @@ export function PredictionBreakdown({
       </p>
     );
   }
-  // TODO(pro): the points against the odds and the «why» (factors, method).
+  // [pro] the points against the odds and the «why» (factors, method).
   return (
-    <>
+    <ProOnly>
       {/* The verdict is already said in the face-off (PredictionOutcome): said
           again here, a screen reader read it twice (review of 29-nov). */}
       <p className="mm__p">
@@ -269,7 +275,7 @@ export function PredictionBreakdown({
           <MethodBars compact method={prediction.methodPrediction} lowConfidence={lowConfidence} />
         </div>
       ) : null}
-    </>
+    </ProOnly>
   );
 }
 
@@ -525,16 +531,18 @@ export function FrozenForecastBand({
           }
         />
         <div className="mm">
-          {/* TODO(pro): the model's exact figure, its verdict against the odds and whether it called it. */}
+          {/* [pro] the model's exact figure; whether it called it stays free (below). */}
           <div className="pred">
             <div className="pred__h">
               <span className="lbl">Predicción del modelo</span>
               <span className="lbl">{model.lowConfidence ? "baja confianza" : "guardada antes del combate"}</span>
             </div>
-            <SplitBar
-              red={modelShare(model)}
-              label={(r, b) => `El modelo da a ${redName} un ${r} % y a ${blueName} un ${b} %`}
-            />
+            <ProOnly>
+              <SplitBar
+                red={modelShare(model)}
+                label={(r, b) => `El modelo da a ${redName} un ${r} % y a ${blueName} un ${b} %`}
+              />
+            </ProOnly>
           </div>
           {market ? (
             <CasasPred
@@ -550,9 +558,11 @@ export function FrozenForecastBand({
                 <b>Baja confianza · datos insuficientes.</b> {LOW_CONFIDENCE_NOTE}
               </p>
             ) : comparison ? (
-              <p className="mm__p">
-                <b>{comparison.agree ? "Modelo y casas coincidían." : "El modelo discrepaba de las casas."}</b>
-              </p>
+              <ProOnly>
+                <p className="mm__p">
+                  <b>{comparison.agree ? "Modelo y casas coincidían." : "El modelo discrepaba de las casas."}</b>
+                </p>
+              </ProOnly>
             ) : null}
             {modelHit != null || casasHit != null ? (
               <p className="mm__p mm__hits" data-forecast-hits>
