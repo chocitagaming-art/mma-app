@@ -63,9 +63,8 @@ describe("GET /api/fighters/upcoming · el país de los favoritos", () => {
     const body = await res.json();
     expect(body.bouts).toEqual([bout]);
     expect(body).not.toHaveProperty("nationalities");
-    // the CDN must not keep an answer without countries for an hour
-    expect(res.headers.get("cache-control") ?? "").not.toContain("s-maxage=300");
-    expect(res.headers.get("cache-control") ?? "").not.toContain("public");
+    // the CDN must not keep an answer without countries at all (Codex W3: any s-maxage would)
+    expect(res.headers.get("cache-control")).toBe("no-store");
     expect(error).toHaveBeenCalled();
     error.mockRestore();
   });
