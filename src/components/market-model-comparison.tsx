@@ -274,6 +274,23 @@ export function PredictionBreakdown({
 }
 
 /**
+ * Whether the model's answer takes the focus: only when /api/predict's answer
+ * has just arrived (the button that had it goes away), never for a forecast
+ * frozen before the night, which is drawn on the first render.
+ */
+export function shouldFocusAnswer({
+  hadLive,
+  live,
+  frozen,
+}: {
+  hadLive: boolean;
+  live: ModelReading | null;
+  frozen: FrozenModel | null;
+}): boolean {
+  return frozen == null && live != null && !hadLive;
+}
+
+/**
  * The face-off's centre panel of an upcoming bout with a line (final/pelea.html
  * `.panel.mm[data-var=futura]`): «Favorito de las casas» and the red
  * «Predecir con el modelo»; once it answers, the model's own bar.
@@ -284,15 +301,17 @@ export function ModelPanel({ redName, blueName, market }: { redName: string; blu
   const prediction: ModelReading | null = frozen ?? live;
   const frozenAt = frozen ? formatFrozenAt(frozen.frozenAt) : null;
   const result = useRef<HTMLDivElement>(null);
-  const had = useRef(false);
+  const hadLive = useRef(false);
 
   // Keyboard: the button goes away when the answer arrives, and the focus
   // would fall to <body> (review of 29-nov). It moves to the answer, which a
   // screen reader then reads; that is why there is no aria-live around it.
+  // Only for /api/predict's answer: a frozen one is there on load, and taking
+  // the focus then scrolled the page by itself (review of 7-dic).
   useEffect(() => {
-    if (prediction && !had.current) result.current?.focus();
-    had.current = prediction != null;
-  }, [prediction]);
+    if (shouldFocusAnswer({ hadLive: hadLive.current, live, frozen })) result.current?.focus();
+    hadLive.current = live != null;
+  }, [live, frozen]);
 
   return (
     <div className="mm mm--panel" data-model-panel>

@@ -11,6 +11,7 @@ import {
   PredictionOutcome,
   PREDICT_TIMEOUT_MS,
   requestPrediction,
+  shouldFocusAnswer,
 } from "@/components/market-model-comparison";
 import type { FrozenModel } from "@/lib/frozen-forecast";
 import { marketFavorite } from "@/lib/odds";
@@ -143,6 +144,25 @@ describe("with the forecast frozen before the night", () => {
     expect(t).toContain("vie 4 dic, 17:47");
     expect(t).toContain("Factores del modelo");
     expect(t).not.toContain("Pulsa");
+  });
+});
+
+// Review of 7-dic (1): with a frozen forecast the answer is there on the first
+// render; moving the focus to it then scrolled the page by itself on load (and a
+// screen reader read it unasked). The focus moves only when /api/predict answers.
+describe("shouldFocusAnswer (the focus after «Predecir con el modelo»)", () => {
+  const live = prediction();
+  it("a frozen forecast on the first render does not move the focus", () => {
+    expect(shouldFocusAnswer({ hadLive: false, live: null, frozen })).toBe(false);
+  });
+  it("the answer of /api/predict, when it arrives, takes the focus (the button goes away)", () => {
+    expect(shouldFocusAnswer({ hadLive: false, live, frozen: null })).toBe(true);
+  });
+  it("only once: a re-render with the same answer does not move it again", () => {
+    expect(shouldFocusAnswer({ hadLive: true, live, frozen: null })).toBe(false);
+  });
+  it("nothing yet: no focus", () => {
+    expect(shouldFocusAnswer({ hadLive: false, live: null, frozen: null })).toBe(false);
   });
 });
 
