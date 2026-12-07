@@ -372,3 +372,41 @@ describe("[pro] switch off: the fight page is as without it", () => {
     expect(html).toContain("El modelo da a Israel Adesanya un 42 %");
   });
 });
+
+// Review of 7-dic (Codex): before the fight the stored model was compared with
+// TODAY's odds, while the event page and the band after the result compare it
+// with the odds stored with it. Model 60 % red and odds 60 % red when stored;
+// today the odds turned to 60 % blue.
+describe("a stored forecast is compared with the odds stored with it", () => {
+  const stored: FrozenModel = { ...frozen, redProbability: 0.6, blueProbability: 0.4, topFeatures: [] };
+  const storedCasas = { redImplied: 0.6, blueImplied: 0.4, oddsRed: 1.6, oddsBlue: 2.4, frozenAt: frozen.frozenAt };
+  const today = { favorite: "blue" as const, redImplied: 0.4, blueImplied: 0.6 };
+  const withStored = (child: ReactElement, frozenCasas: typeof storedCasas | null) =>
+    texto(renderToStaticMarkup(createElement(FightPredictionProvider, { ...ids, frozen: stored, frozenCasas }, child)));
+
+  it("ModelPanel: the verdict is against the stored odds (they agreed), not today's", () => {
+    const t = withStored(createElement(ModelPanel, { ...names, market: today }), storedCasas);
+    expect(t).toContain("Modelo y casas coincidían al guardarla");
+    expect(t).not.toContain("discrepa");
+  });
+
+  it("the band: no points against today's odds, and it says the odds are the stored ones", () => {
+    const t = withStored(
+      createElement(MarketModelComparison, { ...names, redFighterId: 7090, blueFighterId: 6914, market: today }),
+      storedCasas,
+    );
+    expect(t).toContain("frente a las casas al guardarla");
+    expect(t).toContain("La diferencia con las casas es de menos de 1 punto");
+  });
+
+  it("without stored odds it compares with today's and says so", () => {
+    const panel = withStored(createElement(ModelPanel, { ...names, market: today }), null);
+    expect(panel).toContain("El modelo discrepa de las casas");
+    expect(panel).toContain("con las cuotas de hoy: las de entonces no se guardaron");
+    const band = withStored(
+      createElement(MarketModelComparison, { ...names, redFighterId: 7090, blueFighterId: 6914, market: today }),
+      null,
+    );
+    expect(band).toContain("frente a las cuotas de hoy (las de entonces no se guardaron)");
+  });
+});

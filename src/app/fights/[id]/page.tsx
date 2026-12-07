@@ -187,6 +187,8 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
           redFighterId={fight.red.id}
           blueFighterId={fight.blue.id}
           frozen={frozen?.model ?? null}
+          // A frozen forecast is compared with the odds frozen with it (review of 7-dic).
+          frozenCasas={frozen?.casas ?? null}
         >
           <FightPageFaceOff fight={fight} live={live} frozenForecast={frozen?.model != null} />
           <MarketModelComparison

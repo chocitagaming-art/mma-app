@@ -58,6 +58,8 @@ type PredictionState = {
   prediction: PredictionResponse | null;
   /** The forecast frozen before the night, when there is one: it wins over the button. */
   frozen: FrozenModel | null;
+  /** The odds frozen with it: a frozen forecast is compared with these, not today's. */
+  frozenCasas: FrozenCasas | null;
   loading: boolean;
   error: string | null;
   /** 503 (service down): a calm «unavailable» note, the odds stay (6.7). */
@@ -141,8 +143,9 @@ export function FightPredictionProvider({
   redFighterId,
   blueFighterId,
   frozen = null,
+  frozenCasas = null,
   children,
-}: PredictionIds & { frozen?: FrozenModel | null; children?: ReactNode }) {
+}: PredictionIds & { frozen?: FrozenModel | null; frozenCasas?: FrozenCasas | null; children?: ReactNode }) {
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -164,7 +167,7 @@ export function FightPredictionProvider({
   }
 
   return (
-    <PredictionContext.Provider value={{ prediction, frozen, loading, error, unavailable, predict: () => void predict() }}>
+    <PredictionContext.Provider value={{ prediction, frozen, frozenCasas, loading, error, unavailable, predict: () => void predict() }}>
       {children}
     </PredictionContext.Provider>
   );
@@ -175,17 +178,47 @@ function modelShare(prediction: ModelReading): number {
   return total > 0 ? prediction.redProbability / total : 0.5;
 }
 
+/** The odds frozen with a forecast, in the shape the comparison reads. */
+function marketOf(casas: FrozenCasas): MarketFavorite {
+  return {
+    favorite: casas.redImplied >= casas.blueImplied ? "red" : "blue",
+    redImplied: casas.redImplied,
+    blueImplied: casas.blueImplied,
+  };
+}
+
+/**
+ * Which odds a reading is compared with. Review of 7-dic (Codex): a frozen
+ * forecast was compared with TODAY's odds, while the event page and the band
+ * after the result compare it with the odds frozen with it. «now»: an
+ * /api/predict answer against today's odds; «stored»: a frozen forecast
+ * against its frozen odds; «today»: a frozen forecast whose odds were not
+ * frozen, against today's (and it says so).
+ */
+type Against = "now" | "stored" | "today";
+
+function comparedWith(
+  frozen: FrozenModel | null,
+  frozenCasas: FrozenCasas | null,
+  today: MarketFavorite,
+): { market: MarketFavorite; against: Against } {
+  if (!frozen) return { market: today, against: "now" };
+  return frozenCasas ? { market: marketOf(frozenCasas), against: "stored" } : { market: today, against: "today" };
+}
+
 /** What the model said, in the face-off: its bar and the verdict (6.4, 6.6). */
 export function PredictionOutcome({
   prediction,
   market,
   redName,
   blueName,
+  against = "now",
 }: {
   prediction: ModelReading;
   market: MarketFavorite;
   redName: string;
   blueName: string;
+  against?: Against;
 }) {
   const comparison = compareModelVsMarket(
     { redImplied: market.redImplied, blueImplied: market.blueImplied },
@@ -207,7 +240,16 @@ export function PredictionOutcome({
           <b>Baja confianza · datos insuficientes.</b>
         ) : (
           <ProOnly>
-            <b>{comparison.agree ? "Modelo y casas coinciden." : "El modelo discrepa de las casas."}</b>
+            {against === "stored" ? (
+              <b>
+                {comparison.agree
+                  ? "Modelo y casas coincidían al guardarla."
+                  : "El modelo discrepaba de las casas al guardarla."}
+              </b>
+            ) : (
+              <b>{comparison.agree ? "Modelo y casas coinciden." : "El modelo discrepa de las casas."}</b>
+            )}
+            {against === "today" ? " Comparado con las cuotas de hoy: las de entonces no se guardaron." : null}
           </ProOnly>
         )}
       </p>
@@ -302,10 +344,11 @@ export function shouldFocusAnswer({
  * «Predecir con el modelo»; once it answers, the model's own bar.
  */
 export function ModelPanel({ redName, blueName, market }: { redName: string; blueName: string; market: MarketFavorite }) {
-  const { prediction: live, frozen, loading, error, unavailable, predict } = usePrediction();
+  const { prediction: live, frozen, frozenCasas, loading, error, unavailable, predict } = usePrediction();
   // [prox-1] The frozen forecast wins: it is THE forecast, said before the night.
   const prediction: ModelReading | null = frozen ?? live;
   const frozenAt = frozen ? formatFrozenAt(frozen.frozenAt) : null;
+  const { market: against, against: kind } = comparedWith(frozen, frozenCasas, market);
   const result = useRef<HTMLDivElement>(null);
   const hadLive = useRef(false);
 
@@ -336,7 +379,13 @@ export function ModelPanel({ redName, blueName, market }: { redName: string; blu
         </div>
         {prediction ? (
           <div ref={result} tabIndex={-1} className="mm__res" data-model-result>
-            <PredictionOutcome prediction={prediction} market={market} redName={redName} blueName={blueName} />
+            <PredictionOutcome
+              prediction={prediction}
+              market={against}
+              against={kind}
+              redName={redName}
+              blueName={blueName}
+            />
           </div>
         ) : (
           <div className="mm__go">
@@ -386,9 +435,10 @@ export function MarketModelComparison({
   /** The read of fight_forecasts failed: whether one is stored is unknown, so it is not stated. */
   forecastUnreadable?: boolean;
 }) {
-  const { prediction: live, frozen } = usePrediction();
+  const { prediction: live, frozen, frozenCasas } = usePrediction();
   const prediction: ModelReading | null = frozen ?? live;
   const frozenAt = frozen ? formatFrozenAt(frozen.frozenAt) : null;
+  const { market: against, against: kind } = comparedWith(frozen, frozenCasas, market);
   const favoriteName = market.favorite === "red" ? redName : blueName;
   const favoritePct = Math.round((market.favorite === "red" ? market.redImplied : market.blueImplied) * 100);
   return (
@@ -401,7 +451,10 @@ export function MarketModelComparison({
             frozen ? (
               <>
                 <b>Guardada antes del combate</b>
-                {frozenAt ? ` · ${frozenAt} (hora de España)` : ""} · el modelo frente a las casas
+                {frozenAt ? ` · ${frozenAt} (hora de España)` : ""} ·{" "}
+                {kind === "stored"
+                  ? "el modelo frente a las casas al guardarla"
+                  : "el modelo frente a las cuotas de hoy (las de entonces no se guardaron)"}
               </>
             ) : live ? (
               <>
@@ -416,7 +469,7 @@ export function MarketModelComparison({
         />
         <div className="mm">
           {prediction ? (
-            <PredictionBreakdown prediction={prediction} market={market} redName={redName} blueName={blueName} />
+            <PredictionBreakdown prediction={prediction} market={against} redName={redName} blueName={blueName} />
           ) : (
             // [prox-1] Not empty: the odds of today in words (their bar is in
             // the face-off) and, honestly, that the model's is not stored yet.
