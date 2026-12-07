@@ -53,6 +53,17 @@ describe("FooterEstelar · the week before", () => {
     expect(out).toContain("contra");
   });
 
+  it("the flags are not lazy: an unfetched flag is an empty square ([banderas], 7-dic)", () => {
+    const flags = out.match(/<img[^>]*flagcdn[^>]*>/g) ?? [];
+    expect(flags.length).toBeGreaterThan(0);
+    for (const flag of flags) {
+      expect(flag).not.toContain('loading="lazy"');
+      // low priority: React hoists no <link rel=preload> per flag
+      expect(flag).toMatch(/fetchPriority="low"/i);
+    }
+    expect(out).not.toContain("preload");
+  });
+
   it("the face is a small lazy picture with an empty alt (the name is next to it)", () => {
     expect(out).toMatch(/<img[^>]*src="https:\/\/example.com\/adesanya.png"[^>]*>/);
     const face = out.match(/<img[^>]*adesanya.png[^>]*>/)?.[0] ?? "";

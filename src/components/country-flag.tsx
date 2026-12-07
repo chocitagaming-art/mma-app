@@ -8,6 +8,10 @@ type CountryFlagProps = {
 
 // Small SVG flag (flagcdn) for a nationality, or nothing if we can't resolve a country.
 // Plain <img> (not next/image) so we avoid remotePatterns config; SVG stays crisp at any size.
+// Never loading="lazy" (here or in <Pais>): an unfetched flag is just its 1 px ring, an empty
+// square below the fold ([banderas], 7-dic: China, UAE, England on /fighters). A flag is a few
+// hundred bytes and the same few repeat across a page, so it loads with the page; fetchPriority
+// "low" keeps it behind the photos and keeps React from hoisting a <link rel=preload> per flag.
 // Only the flag: the Hall of Fame («foto y bandera»). Every fighter elsewhere takes <Pais>.
 export function CountryFlag({ nationality, className }: CountryFlagProps) {
   const code = nationalityToCountryCode(nationality);
@@ -20,7 +24,8 @@ export function CountryFlag({ nationality, className }: CountryFlagProps) {
       alt=""
       width={20}
       height={15}
-      loading="lazy"
+      fetchPriority="low"
+      decoding="async"
       className={cn(
         "inline-block h-3.5 w-5 shrink-0 rounded-[2px] object-cover ring-1 ring-border",
         className,
@@ -65,7 +70,7 @@ export function Pais({ nationality, size = "m", className, fallback }: PaisProps
           alt=""
           width={size === "s" ? 16 : 20}
           height={size === "s" ? 11 : 14}
-          loading="lazy"
+          fetchPriority="low"
           decoding="async"
         />
       ) : null}
