@@ -145,3 +145,72 @@ test("desde 1100 px el aviso sigue en línea junto a «En directo», como antes"
   // In line: vertically inside the label's row and to its right.
   expect(Math.abs(a!.y + a!.height / 2 - (l!.y + l!.height / 2))).toBeLessThanOrEqual(2);
 });
+
+// [e-raya] (owner, Ronda 3, 7-dic-2026): the red line from edge to edge on EVERY
+// page, not only under the fused header. On a page with the strip (/eventos,
+// /clasificacion) the strip's top border already ran edge to edge, but once you
+// scroll the strip goes away and the line lived on .c1__bar, a .wrap: 60-1380 of
+// 1440 on 7-dic. Measured on the pixels of the screen's top row (whatever paints
+// the line), and the page must not scroll sideways.
+const TODAS = ["/", "/eventos", "/clasificacion", OLIVEIRA];
+
+/** The colour of the screen's top row at three x (left edge, middle, right edge), and the red. */
+async function rayaEnPantalla(page: Page) {
+  const clientW = await page.evaluate(() => document.documentElement.clientWidth);
+  const png = await page.screenshot({ clip: { x: 0, y: 0, width: clientW, height: 3 } });
+  return page.evaluate(
+    async ({ b64, w }) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(img, 0, 0);
+      const px = (x: number) => [...ctx.getImageData(Math.round(x * (img.width / w)), 1, 1, 1).data.slice(0, 3)];
+      const header = document.querySelector("header[data-site-header]")!;
+      const probe = document.createElement("i");
+      probe.style.color = "var(--tally-fill)";
+      header.appendChild(probe);
+      const rojo = getComputedStyle(probe).color.match(/\d+/g)!.slice(0, 3).map(Number);
+      probe.remove();
+      return {
+        rojo,
+        bordes: [px(0), px(w / 2), px(w - 1)],
+        clientW: document.documentElement.clientWidth,
+        scrollW: document.documentElement.scrollWidth,
+        compact: header.getAttribute("data-compact"),
+      };
+    },
+    { b64: png.toString("base64"), w: clientW },
+  );
+}
+
+for (const url of TODAS) {
+  test(`e-raya ${url}: la raya roja toca los dos bordes de la ventana, arriba y al bajar (390, 1000, 1440)`, async ({
+    page,
+  }) => {
+    await page.route("**/api/live/now", (route) => route.fulfill({ status: 200, json: CUENTA_ATRAS() }));
+    for (const width of [390, 1000, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(url);
+      await esperarHidratacion(page);
+      for (const bajando of [false, true]) {
+        const donde = `${url} a ${width}${bajando ? ", al bajar" : ", arriba"}`;
+        if (bajando) {
+          await page.evaluate(() => window.scrollTo(0, 400));
+          await expect(page.locator('header[data-site-header][data-compact="true"]'), `${donde}: no se pliega`).toHaveCount(1);
+        }
+        await page.waitForTimeout(300);
+        const m = await rayaEnPantalla(page);
+        for (const [i, color] of m.bordes.entries()) {
+          const x = ["borde izquierdo", "centro", "borde derecho"][i];
+          const lejos = Math.max(...color.map((c, k) => Math.abs(c - m.rojo[k])));
+          expect(lejos, `${donde}: en el ${x} la primera fila no es la raya roja (${color} frente a ${m.rojo})`).toBeLessThanOrEqual(12);
+        }
+        expect(m.scrollW, `${donde}: la página se desborda`).toBe(m.clientW);
+      }
+    }
+  });
+}
