@@ -501,6 +501,8 @@ export async function obtenerDirecto(): Promise<Directo> {
   let decision: Decision | null = null;
   // [e-umbral] Or the break: an «End R» that is not the last one, within DESCANSO_S.
   let descanso: { asalto: number; segundos: number } | null = null;
+  // [directo-fase] Or the KO's stop: the same «End R» with time on the clock.
+  let parada: { asalto: number; reloj: string; segundos: number } | null = null;
   if (curso) {
     const desdeIso = aIso(curso.desde_detalle) ?? ultimaIso;
     const esperaSegundos =
@@ -508,6 +510,9 @@ export async function obtenerDirecto(): Promise<Directo> {
     const fila = { ...curso, asaltosProgramados: curso.scheduled_rounds };
     if (esperaSegundos != null && enDescanso(fila, esperaSegundos)) {
       descanso = { asalto: curso.period ?? 0, segundos: esperaSegundos };
+    }
+    if (esperaSegundos != null && enParadaConReloj(fila, esperaSegundos)) {
+      parada = { asalto: curso.period ?? 0, reloj: (curso.display_clock ?? "").trim(), segundos: esperaSegundos };
     }
     const espera = queSeEspera(fila, esperaSegundos);
     if (espera) {
@@ -556,6 +561,7 @@ export async function obtenerDirecto(): Promise<Directo> {
         }
       : null,
     descanso,
+    parada,
   });
 
   const programados = new Map((filasNoche ?? []).map((f) => [f.id, f.scheduled_rounds ?? null]));
@@ -650,6 +656,12 @@ export function decidir(d: {
    * silencio no es una avería.
    */
   descanso?: { asalto: number; segundos: number } | null;
+  /**
+   * [directo-fase] ESPN está en el «End R» de un asalto que no es el último con
+   * tiempo en el reloj (`enParadaConReloj`): casi siempre un KO esperando el
+   * «Final». Sin ámbar solo si la fila viva también está fresca.
+   */
+  parada?: { asalto: number; reloj: string; segundos: number } | null;
 }): { nivel: NivelDirecto; parte: string[] } {
   const {
     ventanaAbierta, muestras, ritmo, silencioSegundos,
@@ -660,6 +672,7 @@ export function decidir(d: {
     combatesResueltos = 0,
     decision = null,
     descanso = null,
+    parada = null,
   } = d;
 
   // El cartel está entero aunque el reloj de la ventana siga abierto. Es el
@@ -838,6 +851,21 @@ export function decidir(d: {
     };
   }
 
+  // [directo-fase] Codex review (R3, 2nd pass): a mid-round «End R» with time on
+  // the clock is almost always a KO waiting for the «Final» (49 measured: 71 %
+  // took more than 60 s, median 123 s). The writer upserts the live row and
+  // inserts the sample in the same transaction, deduped on clock and stats: with
+  // the row fresh, the silent samples are a frozen ESPN, not a dead recording.
+  if (parada && silencioVivasSegundos != null && silencioVivasSegundos <= SILENCIO_RARO_S) {
+    return {
+      nivel: "grabando",
+      parte: [
+        `ESPN paró el R${parada.asalto} con ${parada.reloj} en el reloj hace ${duracion(parada.segundos)}: suele ser un KO o una sumisión que aún no ha dado por acabada.`,
+        `El bucle sigue vivo (última pasada hace ${duracion(silencioVivasSegundos)}) y no entra nada nuevo porque ESPN no cambia. Si pasan ${duracion(DESCANSO_S)}, se espera el resultado.`,
+      ],
+    };
+  }
+
   if (ritmo === 0) {
     return {
       nivel: "perdiendose",
@@ -995,6 +1023,21 @@ export function enDescanso(f: FilaEspn, esperaSegundos: number | null): boolean 
   if (esperaSegundos == null || esperaSegundos < 0 || f.period == null || f.period < 1) return false;
   if (!esFinDeAsalto(f) || esFinDelCombate(f) || esFinDelUltimoAsalto(f)) return false;
   if (relojConTiempo(f.display_clock)) return false;
+  return esperaSegundos <= DESCANSO_S;
+}
+
+/**
+ * [directo-fase] The other side of `enDescanso`: an «End R» that is not the last
+ * one nor STATUS_END_OF_FIGHT, with time on the clock (the KO: «End R2 · 0:59»),
+ * up to DESCANSO_S (from there `queSeEspera` already waits for the result).
+ * ESPN freezes until the «Final» and the writer dedups, so samples go silent
+ * while the writer is alive. `decidir` only spares the amber if the live row is
+ * fresh too.
+ */
+export function enParadaConReloj(f: FilaEspn, esperaSegundos: number | null): boolean {
+  if (esperaSegundos == null || esperaSegundos < 0 || f.period == null || f.period < 1) return false;
+  if (!esFinDeAsalto(f) || esFinDelCombate(f) || esFinDelUltimoAsalto(f)) return false;
+  if (!relojConTiempo(f.display_clock)) return false;
   return esperaSegundos <= DESCANSO_S;
 }
 

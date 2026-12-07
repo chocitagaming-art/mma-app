@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  cartelSellado, construirPulso, decidir, duracion, enDescanso, estadoCombate, esFinDelUltimoAsalto, queSeEspera,
+  cartelSellado, construirPulso, decidir, duracion, enDescanso, enParadaConReloj, estadoCombate, esFinDelUltimoAsalto,
+  queSeEspera,
   UMBRALES,
 } from "@/lib/directo/consulta";
 import { escenaA, escenaB } from "@/app/directo/__fixtures__/escenas-1105";
@@ -750,7 +751,11 @@ describe("[e-umbral] decidir · el descanso de hasta 140 s no es una espera ni u
     expect(enDescanso({ ...KO_1105_C6, display_clock: "-" }, -1)).toBe(false);
   });
 
-  it("directo-fase: 12872 a los 100 s con la grabación callada: el ámbar del silencio no se apaga", () => {
+  // [directo-fase] Codex review (R3, 2nd pass): this test had the live row fresh (10 s). The writer upserts
+  // the row and inserts the sample in the SAME transaction, deduped on clock and stats: a fresh row with
+  // silent samples means ESPN froze (the KO), not that the recording stopped. The amber now needs the row
+  // silent too, as here (100 s). Changed on purpose.
+  it("directo-fase: 12872 a los 100 s con la grabación y la fila viva calladas: el ámbar del silencio no se apaga", () => {
     const fila = { ...KO_1105_C6, display_clock: "3:33" };
     const r = decidir({
       ventanaAbierta: true,
@@ -760,14 +765,78 @@ describe("[e-umbral] decidir · el descanso de hasta 140 s no es una espera ni u
       silencioSegundos: 100,
       faltanSegundos: -3600,
       asaltoRodando: true,
-      silencioVivasSegundos: 10,
+      silencioVivasSegundos: 100,
       combatesTotales: 14,
       combatesResueltos: 5,
       decision: null,
       descanso: enDescanso(fila, 100) ? { asalto: 2, segundos: 100 } : null,
+      parada: enParadaConReloj(fila, 100) ? { asalto: 2, reloj: "3:33", segundos: 100 } : null,
     });
     expect(r.nivel).toBe("atencion");
     expect(r.parte.join(" ")).not.toMatch(/descanso/i);
+  });
+});
+
+describe("[directo-fase] decidir · un «End R» intermedio con tiempo en el reloj y la fila viva fresca es la espera de un KO", () => {
+  // Codex review (R3, 2nd pass): of 49 real KOs in a middle round with time on the clock, 35 (71 %) took
+  // more than 60 s to close and 24 more than 140 s. Between SILENCIO_RARO_S and DESCANSO_S the panel went
+  // amber with the writer alive (dedup: ESPN does not change, nothing new to record).
+  function koConReloj(silencioVivasSegundos: number, espera = 100) {
+    const fila = { ...KO_1105_C6, display_clock: "0:59" };
+    return decidir({
+      ventanaAbierta: true,
+      yaTermino: false,
+      muestras: 199,
+      ritmo: 8,
+      silencioSegundos: espera,
+      faltanSegundos: -3600,
+      asaltoRodando: true,
+      silencioVivasSegundos,
+      combatesTotales: 14,
+      combatesResueltos: 5,
+      decision: null,
+      descanso: enDescanso(fila, espera) ? { asalto: 2, segundos: espera } : null,
+      parada: enParadaConReloj(fila, espera) ? { asalto: 2, reloj: "0:59", segundos: espera } : null,
+    });
+  }
+
+  it("enParadaConReloj: «End R2 · 0:59» de 3 hasta DESCANSO_S, sí; reloj agotado, último asalto, «Final» o duración negativa, no", () => {
+    const fila = { ...KO_1105_C6, display_clock: "0:59" };
+    expect(enParadaConReloj(fila, 0)).toBe(true);
+    expect(enParadaConReloj(fila, 100)).toBe(true);
+    expect(enParadaConReloj(fila, 140)).toBe(true);
+    expect(enParadaConReloj(fila, 141)).toBe(false);
+    expect(enParadaConReloj(fila, -1)).toBe(false);
+    expect(enParadaConReloj(fila, null)).toBe(false);
+    for (const clock of ["-", "0:01", "0:00", "", null]) {
+      expect(enParadaConReloj({ ...fila, display_clock: clock }, 100), String(clock)).toBe(false);
+    }
+    expect(enParadaConReloj({ ...fila, period: 3, status_detail: "End R3" }, 100)).toBe(false);
+    expect(enParadaConReloj({ ...fila, status_name: "STATUS_END_OF_FIGHT", status_detail: "Final" }, 100)).toBe(false);
+    expect(enParadaConReloj({ ...fila, status_name: "STATUS_IN_PROGRESS_2", status_detail: "R2, 0:59" }, 100)).toBe(false);
+  });
+
+  it("a los 100 s, con la fila viva tocada hace 10 s: sin ámbar, y el parte no lo llama descanso", () => {
+    const r = koConReloj(10);
+    expect(r.nivel).toBe("grabando");
+    expect(r.parte.join(" ")).toMatch(/0:59/);
+    expect(r.parte.join(" ")).not.toMatch(/descanso/i);
+  });
+
+  it("justo en SILENCIO_RARO_S de la fila viva (60 s), aún sin ámbar; a los 61 s, ámbar", () => {
+    expect(koConReloj(60).nivel).toBe("grabando");
+    expect(koConReloj(61).nivel).toBe("atencion");
+  });
+
+  it("con la fila viva callada (100 s) el ámbar sigue; sin dato de la fila, también", () => {
+    expect(koConReloj(100).nivel).toBe("atencion");
+    const r = decidir({
+      ventanaAbierta: true, yaTermino: false, muestras: 199, ritmo: 8, silencioSegundos: 100,
+      faltanSegundos: -3600, asaltoRodando: true, silencioVivasSegundos: null,
+      combatesTotales: 14, combatesResueltos: 5, decision: null, descanso: null,
+      parada: { asalto: 2, reloj: "0:59", segundos: 100 },
+    });
+    expect(r.nivel).toBe("atencion");
   });
 });
 

@@ -305,14 +305,28 @@ describe("[b-ko-rojo] obtenerDirecto · tras un KO, «esperando el resultado» y
   });
 
   // [directo-fase] Codex review (R3): this «End R2» has «0:59» on the clock (the KO), so it is no break
-  // any more (a break only with the clock run out or «-», as the despacho). This test said «descanso,
-  // grabando» at 100 s; changed on purpose: 100 s without a sample is the silence's amber, not hidden.
-  it("e-umbral: a los 100 s del «End R2 · 0:59» (17:15:36Z) no es descanso: el silencio de 100 s es ámbar, sin espera", async () => {
+  // any more (a break only with the clock run out or «-», as the despacho). It said «descanso, grabando»
+  // at 100 s, then «atencion»; changed again on purpose (R3, 2nd pass): the live row was touched 10 s
+  // ago, so the writer is alive and the silence is the dedup of a frozen ESPN (the KO), no amber.
+  it("e-umbral: a los 100 s del «End R2 · 0:59» (17:15:36Z) con la fila viva fresca: ni descanso ni ámbar, sin espera", async () => {
+    const d = await a("2026-12-05T17:15:36Z");
+    expect(d.nivel).toBe("grabando");
+    expect(d.decision).toBeNull();
+    expect(d.parte.join(" ")).not.toMatch(/descanso/i);
+    expect(d.parte.join(" ")).toMatch(/0:59/);
+    expect(d.noche.find((c) => c.fightId === 21792)?.estado).toBe("live");
+  });
+
+  it("directo-fase: el mismo «End R2 · 0:59» a los 100 s con la fila viva también callada (100 s): ámbar", async () => {
+    sqlMock.mockImplementation((query: string) => {
+      const filas = velada1105(query);
+      return Promise.resolve((query.includes("AS desde_detalle")
+        ? filas.map((f) => ({ ...f, updated_at: new Date(Date.now() - 100_000) }))
+        : filas) as never);
+    });
     const d = await a("2026-12-05T17:15:36Z");
     expect(d.nivel).toBe("atencion");
     expect(d.decision).toBeNull();
-    expect(d.parte.join(" ")).not.toMatch(/descanso/i);
-    expect(d.noche.find((c) => c.fightId === 21792)?.estado).toBe("live");
   });
 
   it("directo-fase: el mismo «End R2» con el reloj agotado («-», la campana) a los 100 s sí es el descanso: grabando", async () => {
