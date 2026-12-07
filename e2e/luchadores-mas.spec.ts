@@ -429,3 +429,17 @@ test("Codex 5: un lote vacío deja el foco en el recuento, no en la nada", async
   await expect(page.getByTestId("roster-more-count")).toBeFocused();
 });
 
+test("Codex 6: tras cargar dos lotes, «Siguiente» lleva a la página que aún no se ve", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/fighters");
+  await esperarHidratacion(page);
+  const boton = page.getByRole("button", { name: "Cargar 24 más" });
+  await boton.click();
+  await expect(page.locator(PLANTILLA)).toHaveCount(48);
+  await boton.click();
+  await expect(page.locator(PLANTILLA)).toHaveCount(72);
+  await page.getByText("o ve por páginas").click();
+  const nav = page.getByRole("navigation", { name: "Páginas de la plantilla" });
+  await expect(nav.getByRole("link", { name: "Ir a la página siguiente" })).toHaveAttribute("href", "/fighters?page=4");
+  await expect(nav.locator('[aria-current="page"]')).toHaveText("3");
+});

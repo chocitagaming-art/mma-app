@@ -13,8 +13,9 @@ import {
 
 import type { RosterItem, RosterPageResponse } from "@/app/api/fighters/roster/route";
 import { FighterRosterCard } from "@/components/fighter-roster-card";
+import { RosterPagination } from "@/components/roster-pagination";
 import { formatCount } from "@/lib/format";
-import { freshItems, ROSTER_PAGE_SIZE, rosterApiHref, type RosterFilters } from "@/lib/roster-view";
+import { freshItems, ROSTER_PAGE_SIZE, rosterApiHref, rosterHref, type RosterFilters } from "@/lib/roster-view";
 
 // luchadores-a (the owner's option A, 7-dic-2026): «Cargar 24 más» is the way
 // down /fighters, the pages are the plan B. The button asks
@@ -157,8 +158,6 @@ type RosterListProps = {
   initialShown: number;
   /** The fighters already on screen (band + this page): a new page never repeats them. */
   initialIds: number[];
-  /** The server-rendered pages (RosterPagination), folded behind «o ve por páginas». */
-  pages: ReactNode;
 };
 
 export function RosterList({
@@ -169,7 +168,6 @@ export function RosterList({
   listTotal,
   initialShown,
   initialIds,
-  pages,
 }: RosterListProps) {
   const { count, setShown } = useRosterCount();
   // The list's identity (its params without the page): the storage key too.
@@ -327,14 +325,21 @@ export function RosterList({
           <span className="more__count" data-testid="roster-more-count" ref={countRef} tabIndex={-1}>
             Mostrando {formatCount(count.shown)} de {formatCount(count.total)}
           </span>
-          {pages ? (
+          {totalPages > 1 ? (
             <>
               <span className="more__count" aria-hidden="true">
                 ·
               </span>
               <details className="more__pages" open={page > 1 || undefined}>
                 <summary>o ve por páginas</summary>
-                {pages}
+                {/* From the LAST page on screen: after two loads «Siguiente» is
+                    page 4, not a page 2 already in view (Codex's review). The
+                    server renders it with the first page: the same links. */}
+                <RosterPagination
+                  page={lastPage}
+                  totalPages={totalPages}
+                  createHref={(next) => rosterHref(filters, next)}
+                />
               </details>
             </>
           ) : null}

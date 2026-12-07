@@ -7,7 +7,6 @@ import { Fig, Titular } from "@/components/broadcast/titular";
 import { FighterRosterCard } from "@/components/fighter-roster-card";
 import { FightersFilterBar } from "@/components/fighters-filter-bar";
 import { JaulaBand } from "@/components/broadcast/jaula-band";
-import { RosterPagination } from "@/components/roster-pagination";
 import { RosterCountProvider, RosterList, RosterShownCount } from "@/components/roster-list";
 import { countryNameEs } from "@/lib/flags";
 import { formatCount, formatStance, formatWeightClass } from "@/lib/format";
@@ -216,15 +215,6 @@ export default async function FightersPage({ searchParams }: FightersPageProps) 
                 listTotal={result.total}
                 initialShown={shown}
                 initialIds={[...band, ...result.fighters].map((fighter) => fighter.id)}
-                pages={
-                  result.totalPages > 1 ? (
-                    <RosterPagination
-                      page={result.page}
-                      totalPages={result.totalPages}
-                      createHref={(next) => rosterHref(filters, next)}
-                    />
-                  ) : null
-                }
               >
                 {result.fighters.map((fighter, i) => (
                   <FighterRosterCard
