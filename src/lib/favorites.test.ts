@@ -5,6 +5,7 @@ import {
   isFavorite,
   parseFavorites,
   serializeFavorites,
+  syncNationalities,
   toggleFavorite,
   type FavoriteFighter,
 } from "./favorites";
@@ -126,5 +127,45 @@ describe("favoritos: la nacionalidad, para la bandera", () => {
       { id: 10, name: "Raro", headshotUrl: null, addedAt: 6 },
       { id: 11, name: "Largo", headshotUrl: null, addedAt: 7 },
     ]);
+  });
+});
+
+// [b-favoritos] (the owner, 7-dic): the favourites saved before the 6-dic have
+// no nationality, so «Tus favoritos» painted them without a flag. The strip
+// asks the web for the country of the ones it paints (in the same request as
+// their next bout) and writes it back, so the next visit is instant.
+describe("[b-favoritos] syncNationalities: rellena el país que falta", () => {
+  const viejo = { id: 6493, name: "Charles Oliveira", headshotUrl: null, addedAt: 1 };
+
+  it("rellena la nacionalidad de un favorito guardado sin ella", () => {
+    const next = syncNationalities([viejo], [{ fighterId: 6493, nationality: "Brazil" }]);
+    expect(next).toEqual([{ ...viejo, nationality: "Brazil" }]);
+  });
+
+  it("la de la web manda: corrige una guardada que ha cambiado en la base", () => {
+    const guardado = { ...viejo, id: 6939, name: "Islam Dulatov", nationality: "Germany" };
+    expect(syncNationalities([guardado], [{ fighterId: 6939, nationality: "Russia" }])).toEqual([
+      { ...guardado, nationality: "Russia" },
+    ]);
+  });
+
+  it("sin dato en la web conserva la guardada, y no toca a los demás", () => {
+    const otro = { id: 2, name: "Otro", headshotUrl: null, nationality: "Spain", addedAt: 2 };
+    const next = syncNationalities([viejo, otro], [{ fighterId: 999, nationality: "Peru" }]);
+    expect(next).toEqual([viejo, otro]);
+  });
+
+  it("🪤 si no cambia nada devuelve LA MISMA lista (no reescribe localStorage en bucle)", () => {
+    const lista = [{ ...viejo, nationality: "Brazil" }];
+    expect(syncNationalities(lista, [{ fighterId: 6493, nationality: "Brazil" }])).toBe(lista);
+    expect(syncNationalities(lista, [])).toBe(lista);
+  });
+
+  it("descarta lo que no es texto corto (la respuesta tampoco se fía)", () => {
+    const next = syncNationalities(
+      [viejo],
+      [{ fighterId: 6493, nationality: "x".repeat(200) }, { fighterId: 6493, nationality: 5 as unknown as string }],
+    );
+    expect(next).toEqual([viejo]);
   });
 });

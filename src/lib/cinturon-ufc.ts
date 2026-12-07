@@ -13,8 +13,20 @@
  * todas las finales de torneo son a TRES. Así que un `is_title_fight` a 3
  * asaltos programados no es un cinturón. Antes de 2001 (los UFC de torneo, las
  * superpeleas y el reglamento de un asalto largo) `scheduled_rounds` no
- * significa lo mismo y se respeta la marca tal cual. `scheduled_rounds` NULL
- * (desconocido) también la respeta: hoy no hay ninguno.
+ * significa lo mismo y no sirve. `scheduled_rounds` NULL (desconocido)
+ * respeta la marca: hoy no hay ninguno.
+ *
+ * [b-pre2001] ANTES DE 2001, LA FINAL DE UN TORNEO TAMPOCO ES UN CINTURÓN. Los
+ * torneos de una noche (UFC 5-10, Ultimate Ultimate, los de pesados y medios de
+ * 1997-99, el japonés del UFC 23) los marca ufcstats igual que las superpeleas
+ * y los cinturones. Lo que los separa en los datos: en una final de torneo los
+ * dos luchadores (o uno, si entró un suplente) YA habían peleado esa misma
+ * noche; en una superpelea o un combate por el cinturón, ninguno. Medido el
+ * 7-dic-2026 sobre los 40 marcados antes de 2001: 15 finales de torneo (todas
+ * con otra pelea de alguno de los dos esa noche) y 25 cinturones (superpeleas
+ * de UFC 5-9, pesados desde el UFC 12, medios desde Ultimate Japan, ligeros
+ * desde Ultimate Brazil), ninguno con otra pelea esa noche. Cuadra uno por uno
+ * con la historia (dueño, 7-dic: las finales de torneo no son cinturón).
  *
  * ⚠️ LO QUE ESTA REGLA NO SABE HACER SOLA. Cuatro cinturones de verdad tienen
  * `scheduled_rounds = 3` en la base, y es un dato mal guardado: Lesnar-Mir 2
@@ -36,11 +48,41 @@ export const ERA_CINTURON_DESDE = "2001-01-01";
 /** Cinturones UFC a cinco asaltos que la base guarda a tres (medido el 6-dic-2026). */
 export const CINTURONES_CON_ASALTOS_MAL_GUARDADOS = [10479, 7372, 7081, 6701] as const;
 
+/**
+ * [b-pre2001] ¿Alguno de los dos pelea OTRA vez en la misma cartelera? Eso es
+ * una final de torneo de una noche. Los cancelados no cuentan.
+ */
+export function finalDeTorneoSql(fight = "fi"): string {
+  return (
+    `EXISTS (SELECT 1 FROM fights otra WHERE otra.event_id = ${fight}.event_id AND otra.id <> ${fight}.id ` +
+    `AND otra.status IS DISTINCT FROM 'cancelled' ` +
+    `AND (otra.fighter_red_id IN (${fight}.fighter_red_id, ${fight}.fighter_blue_id) ` +
+    `OR otra.fighter_blue_id IN (${fight}.fighter_red_id, ${fight}.fighter_blue_id)))`
+  );
+}
+
 export function cinturonUfcSql(fight = "fi", event = "e"): string {
   return (
     `COALESCE(${fight}.is_title_fight AND (${fight}.scheduled_rounds IS DISTINCT FROM 3 ` +
     `OR ${event}.event_date < DATE '${ERA_CINTURON_DESDE}' ` +
-    `OR ${fight}.id IN (${CINTURONES_CON_ASALTOS_MAL_GUARDADOS.join(", ")})), false)`
+    `OR ${fight}.id IN (${CINTURONES_CON_ASALTOS_MAL_GUARDADOS.join(", ")})) ` +
+    `AND NOT (${event}.event_date < DATE '${ERA_CINTURON_DESDE}' AND ${finalDeTorneoSql(fight)}), false)`
+  );
+}
+
+/**
+ * [b-pre2001] La otra cara de la regla: la final de un torneo de una noche que
+ * ufcstats marca como título (antes de 2001 y con alguno de los dos repitiendo
+ * esa noche). NO es un cinturón, pero sí el combate estelar de su velada: en el
+ * UFC 10 (11549), el Ultimate Ultimate '95 (11574) y el '96 (11531), sin
+ * bout_order, era su única marca, y sin esta columna `mainBoutOf` se quedaba
+ * sin estelar (revisión del 7-dic). Booleano SQL nunca NULL, para
+ * `AS is_tournament_final`.
+ */
+export function finalDeTorneoMarcadaSql(fight = "fi", event = "e"): string {
+  return (
+    `COALESCE(${fight}.is_title_fight AND ${event}.event_date < DATE '${ERA_CINTURON_DESDE}' ` +
+    `AND ${finalDeTorneoSql(fight)}, false)`
   );
 }
 
@@ -50,8 +92,10 @@ export function cinturonUfcSql(fight = "fi", event = "e"): string {
  * finales de la Season 2 del Road to UFC (3-feb-2024) no están en `fights` y
  * llegaban con is_title_fight = true y promotion 'Road to UFC' (Tsuruya 7069,
  * Rongzhu 6848, Yizha 6851). Fuera el Road to UFC y The Ultimate Fighter; los
- * cinturones de otras promotoras (LFA, Bellator, Pancrase…) se quedan como
- * están, que eso es decisión del dueño. «The Ultimate Fighter» y no
+ * cinturones de otras promotoras (LFA, Bellator, Pancrase…) se quedan, y la
+ * ficha los rotula con su promotora («Título LFA», titlePlate en
+ * promotion-badge.ts) y no los cuenta en «N de sus últimas 10 peleas fueron
+ * por el título» (historyHeadline): [b-regionales], dueño, 7-dic. «The Ultimate Fighter» y no
  * «Ultimate»: hay «Ultimate Fight League» y «Ultimate Battle Grounds».
  */
 export function cinturonUfcEspnSql(h = "h"): string {

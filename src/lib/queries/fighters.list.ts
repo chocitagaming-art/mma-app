@@ -428,6 +428,26 @@ export async function getFighterUpcomingBouts(
   }));
 }
 
+// [b-favoritos] (7-dic): el país de VARIOS luchadores a la vez, para la
+// bandera de los favoritos guardados antes del 6-dic (no la llevan en
+// localStorage). Una sola consulta por la clave primaria.
+export async function getNationalitiesForFighters(
+  ids: number[],
+): Promise<{ fighterId: number; nationality: string }[]> {
+  if (ids.length === 0) {
+    return [];
+  }
+  const rows = await sql<{ fighter_id: number; nationality: string }>(
+    `select f.id as fighter_id, f.nationality
+    from fighters f
+    where f.id = any($1::int[])
+      and nullif(f.nationality, '') is not null
+    order by f.id`,
+    [ids],
+  );
+  return rows.map((row) => ({ fighterId: row.fighter_id, nationality: row.nationality }));
+}
+
 // Próximo combate de VARIOS luchadores a la vez (franja "Tus favoritos" de la
 // home): una sola query con unnest en vez de N consultas. DISTINCT ON se queda
 // con el combate más cercano de cada luchador.

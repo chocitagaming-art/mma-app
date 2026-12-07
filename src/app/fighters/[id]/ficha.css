@@ -864,6 +864,18 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* [b-regionales] «Título LFA»: a long promotion («2022 PFL World
+     Championship») is cut with an ellipsis; the full name is in its title.
+     Never wider than its row: at 320 px the row leaves ~217 px and 16rem
+     scrolled the page sideways (review, 7-dic) */
+  .ficha .hr__tit {
+    max-width: min(16rem, 100%);
+  }
+  .ficha .hr__tit > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .ficha .hr__info {
     display: flex;
     flex-wrap: wrap;

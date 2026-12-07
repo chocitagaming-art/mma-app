@@ -141,6 +141,32 @@ describe("historyHeadline", () => {
   it("no fights → null", () => {
     expect(historyHeadline([])).toBeNull();
   });
+
+  // [b-regionales] (the owner, 7-dic): only the UFC belt is «el título». The
+  // regional belts of the ESPN history (LFA, Bellator…) keep their plate
+  // («Título LFA») but are not counted here: 740 pages counted them.
+  it("🔴 only the UFC belt counts: the regional titles of the ESPN rows do not", () => {
+    const history = [
+      fight({ result: "win", isTitleFight: true }),
+      fight({ result: "win", isTitleFight: true, origin: "espn", promotion: "LFA" }),
+      fight({ result: "win", isTitleFight: true, origin: "espn", promotion: "Bellator" }),
+      fight({ result: "loss" }),
+    ];
+    expect(historyHeadline(history)).toEqual({
+      figure: 1,
+      text: "de sus últimas 4 peleas fueron por el título",
+      tone: "belt",
+    });
+  });
+
+  it("🔴 with only regional titles, it falls back to the wins", () => {
+    const history = [
+      fight({ result: "win", isTitleFight: true, origin: "espn", promotion: "LFA" }),
+      fight({ result: "win", origin: "espn", promotion: "LFA" }),
+      fight({ result: "loss" }),
+    ];
+    expect(historyHeadline(history)).toEqual({ figure: 2, text: "victorias en sus últimas 3 peleas" });
+  });
 });
 
 describe("fighterPercentiles", () => {

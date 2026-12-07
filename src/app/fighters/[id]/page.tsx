@@ -57,7 +57,7 @@ import {
   formatWeight,
   formatWeightClass,
 } from "@/lib/format";
-import { promotionBadge } from "@/lib/promotion-badge";
+import { promotionBadge, titlePlate } from "@/lib/promotion-badge";
 import { getLastEventResults } from "@/lib/queries/events";
 import {
   controlTileNote,
@@ -392,6 +392,8 @@ export default async function FighterDetailPage({
 
   const renderHistoryRow = (fight: FighterHistoryItem) => {
     const badge = promotionBadge(fight);
+    // [b-regionales]: «Título LFA» for another promotion's belt, «Título» for the UFC one
+    const plate = titlePlate(fight);
     const isUfcRow = fight.origin !== "espn";
     return (
       <li
@@ -412,8 +414,8 @@ export default async function FighterDetailPage({
             {/* banderas: the rival's flag and country */}
             <Pais nationality={fight.opponentNationality} size="s" className="hr__pais" />
             {fight.isTitleFight ? (
-              <span className="plate plate--gold" aria-label="Pelea por el título">
-                Título
+              <span className="plate plate--gold hr__tit" aria-label={plate.label} title={plate.label}>
+                <span>{plate.text}</span>
               </span>
             ) : null}
           </b>

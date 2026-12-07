@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 
-import { cinturonUfcSql } from "@/lib/cinturon-ufc";
+import { cinturonUfcSql, finalDeTorneoMarcadaSql } from "@/lib/cinturon-ufc";
 import { sql } from "@/lib/db";
 import { groupBoutsBySegment } from "@/lib/event-sections";
 import {
@@ -372,6 +372,7 @@ type BoutRow = {
   // BE7/BE9b (migración 010): NULL o 'cancelled'; boolean de pelea titular.
   status: string | null;
   is_title_fight: boolean | null;
+  is_tournament_final: boolean | null;
   odds_red: string | null;
   odds_blue: string | null;
   red_fighter_name: string;
@@ -434,6 +435,9 @@ async function fetchEventBouts(
             -- [d-titulo] Solo el cinturón UFC: fuera las finales del TUF y
             -- del Road to UFC que ufcstats marca igual (cinturon-ufc.ts).
             fi.status, ${cinturonUfcSql("fi", "ev")} AS is_title_fight,
+            -- [b-pre2001] La final de torneo de antes de 2001: no es cinturón,
+            -- pero sí el estelar del UFC 10 y los Ultimate Ultimate (mainBoutOf).
+            ${finalDeTorneoMarcadaSql("fi", "ev")} AS is_tournament_final,
             fi.odds_red, fi.odds_blue,
             fi.fighter_red_name AS red_fighter_name,
             fi.fighter_blue_name AS blue_fighter_name,
@@ -489,6 +493,7 @@ async function fetchEventBouts(
     cardSegment: row.card_segment,
     status: row.status,
     isTitleFight: row.is_title_fight ?? false,
+    isTournamentFinal: row.is_tournament_final ?? false,
     oddsRed: row.odds_red != null ? Number(row.odds_red) : null,
     oddsBlue: row.odds_blue != null ? Number(row.odds_blue) : null,
     red:

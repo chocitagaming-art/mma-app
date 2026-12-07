@@ -24,6 +24,8 @@ import {
   cinturonUfcEspnSql,
   cinturonUfcSql,
   ERA_CINTURON_DESDE,
+  finalDeTorneoMarcadaSql,
+  finalDeTorneoSql,
 } from "@/lib/cinturon-ufc";
 import { sql } from "@/lib/db";
 import { mainBoutOf } from "@/lib/event-card";
@@ -33,12 +35,18 @@ const sqlMock = vi.mocked(sql);
 
 describe("cinturonUfcSql · la forma del predicado", () => {
   // Actualizada a propósito el 6-dic (revisión): la regla lleva ahora la
-  // excepción de los cuatro cinturones con los asaltos mal guardados.
+  // excepción de los cuatro cinturones con los asaltos mal guardados. Y otra
+  // vez el 7-dic [b-pre2001]: antes de 2001, una final de torneo no es título.
   it("con los alias por defecto (fi, e)", () => {
     expect(cinturonUfcSql()).toBe(
       "COALESCE(fi.is_title_fight AND (fi.scheduled_rounds IS DISTINCT FROM 3 " +
         "OR e.event_date < DATE '2001-01-01' " +
-        "OR fi.id IN (10479, 7372, 7081, 6701)), false)",
+        "OR fi.id IN (10479, 7372, 7081, 6701)) " +
+        "AND NOT (e.event_date < DATE '2001-01-01' AND " +
+        "EXISTS (SELECT 1 FROM fights otra WHERE otra.event_id = fi.event_id AND otra.id <> fi.id " +
+        "AND otra.status IS DISTINCT FROM 'cancelled' " +
+        "AND (otra.fighter_red_id IN (fi.fighter_red_id, fi.fighter_blue_id) " +
+        "OR otra.fighter_blue_id IN (fi.fighter_red_id, fi.fighter_blue_id)))), false)",
     );
   });
 
@@ -46,8 +54,17 @@ describe("cinturonUfcSql · la forma del predicado", () => {
     expect(cinturonUfcSql("f", "ev")).toBe(
       "COALESCE(f.is_title_fight AND (f.scheduled_rounds IS DISTINCT FROM 3 " +
         "OR ev.event_date < DATE '2001-01-01' " +
-        "OR f.id IN (10479, 7372, 7081, 6701)), false)",
+        "OR f.id IN (10479, 7372, 7081, 6701)) " +
+        "AND NOT (ev.event_date < DATE '2001-01-01' AND " +
+        "EXISTS (SELECT 1 FROM fights otra WHERE otra.event_id = f.event_id AND otra.id <> f.id " +
+        "AND otra.status IS DISTINCT FROM 'cancelled' " +
+        "AND (otra.fighter_red_id IN (f.fighter_red_id, f.fighter_blue_id) " +
+        "OR otra.fighter_blue_id IN (f.fighter_red_id, f.fighter_blue_id)))), false)",
     );
+  });
+
+  it("🔴 [b-pre2001] antes de 2001 una final de torneo (los dos ya pelearon esa noche) no es título", () => {
+    expect(cinturonUfcSql()).toContain(`AND NOT (e.event_date < DATE '2001-01-01' AND ${finalDeTorneoSql("fi")})`);
   });
 
   it("🔴 los cuatro cinturones de verdad guardados a 3 asaltos siguen siendo título", () => {
@@ -68,7 +85,7 @@ describe("cinturonUfcSql · la forma del predicado", () => {
     expect(cinturonUfcSql()).toMatch(/^COALESCE\(.*, false\)$/);
   });
 
-  it("antes de 2001 se respeta la marca: los asaltos no significaban lo mismo", () => {
+  it("antes de 2001 los asaltos no significaban lo mismo: la frontera es el 1-ene-2001", () => {
     expect(ERA_CINTURON_DESDE).toBe("2001-01-01");
   });
 });
@@ -214,16 +231,30 @@ type Fila = ReturnType<typeof combate>;
  * asaltos mal guardados se lee del TEXTO de la consulta (`fi.id IN (...)`):
  * si alguien quita un id del código, la «base» deja de salvarlo.
  */
-function cartelera(texto: string, filas: Fila[]): Fila[] {
+function cartelera(texto: string, filas: Fila[], fecha: string): Fila[] {
   const conRegla = texto.includes(`${cinturonUfcSql("fi", "ev")} AS is_title_fight`);
   const salvados = (texto.match(/fi\.id IN \(([\d, ]+)\)/)?.[1] ?? "")
     .split(",")
     .map((n) => Number(n.trim()))
     .filter(Boolean);
+  const pre2001 = fecha < ERA_CINTURON_DESDE;
+  // [b-pre2001] Lo que contesta el EXISTS: ¿alguno de los dos pelea otra vez en la cartelera?
+  const finalDeTorneo = (fila: Fila) =>
+    texto.includes(finalDeTorneoSql("fi")) &&
+    filas.some(
+      (otra) =>
+        otra.fight_id !== fila.fight_id &&
+        [otra.red_id, otra.blue_id].some((id) => id === fila.red_id || id === fila.blue_id),
+    );
+  // [b-pre2001] La columna de la final de torneo, solo si la consulta la pide.
+  const pideFinal = texto.includes(`${finalDeTorneoMarcadaSql("fi", "ev")} AS is_tournament_final`);
   return filas.map((fila) => ({
     ...fila,
+    ...(pideFinal ? { is_tournament_final: fila.is_title_fight && pre2001 && finalDeTorneo(fila) } : {}),
     is_title_fight: conRegla
-      ? fila.is_title_fight && (fila.scheduled_rounds !== 3 || salvados.includes(fila.fight_id))
+      ? fila.is_title_fight &&
+        (pre2001 || fila.scheduled_rounds !== 3 || salvados.includes(fila.fight_id)) &&
+        !(pre2001 && finalDeTorneo(fila))
       : fila.is_title_fight,
   }));
 }
@@ -233,7 +264,7 @@ function base(evento: typeof UFC_325, filas: Fila[]) {
   sqlMock.mockImplementation((async (texto: string) => {
     if (texto.includes("FROM fight_bonuses")) return [];
     if (texto.includes("FROM events WHERE id")) return [evento];
-    if (texto.includes("FROM fights fi")) return cartelera(texto, filas);
+    if (texto.includes("FROM fights fi")) return cartelera(texto, filas, evento.event_date);
     throw new Error(`Consulta inesperada:\n${texto}`);
   }) as unknown as typeof sql);
 }
@@ -305,5 +336,110 @@ describe("[d-titulo] los cinturones de Cris Cyborg", () => {
     const titulos = (evento?.bouts ?? []).filter((b) => b.isTitleFight).map((b) => b.fightId);
     expect(titulos).toEqual([7081]);
     expect(mainBoutOf(evento?.bouts ?? [])?.fightId).toBe(7081);
+  });
+});
+
+/**
+ * [b-pre2001] UFC 5 (1057), 7-abr-1995, tal y como está en la base: sin
+ * bout_order, y ufcstats marca como título DOS combates, la final del torneo
+ * (Beneteau-Severn, 11604) y la superpelea (Gracie-Shamrock 2, 11605). La
+ * final no es un cinturón: Beneteau y Severn ya habían peleado esa noche. La
+ * superpelea sí lo es (el cinturón de la superpelea, el abuelo del de los
+ * pesados). Aquí van con los ids de luchador de verdad.
+ */
+const UFC_5 = { ...UFC_325, id: 1057, name: "UFC 5: The Return of the Beast", event_date: "1995-04-07" };
+const SEVERN = 1;
+const BENETEAU = 2;
+const pelea = (fight_id: number, red_id: number, blue_id: number, titulo: boolean): Fila => ({
+  ...combate(fight_id, 3, `r${red_id}`, `b${blue_id}`),
+  red_id,
+  blue_id,
+  winner_id: red_id,
+  is_title_fight: titulo,
+});
+const CARTELERA_UFC_5: Fila[] = [
+  pelea(11596, SEVERN, 10, false),
+  pelea(11597, BENETEAU, 11, false),
+  pelea(11600, SEVERN, 12, false),
+  pelea(11601, BENETEAU, 13, false),
+  pelea(11604, BENETEAU, SEVERN, true),
+  pelea(11605, 20, 21, true), // Royce Gracie - Ken Shamrock, superpelea
+];
+
+describe("[b-pre2001] los UFC de torneo: la final no es un cinturón, la superpelea sí", () => {
+  beforeEach(() => base(UFC_5, CARTELERA_UFC_5));
+
+  it("🔴 en el UFC 5 solo la superpelea Gracie-Shamrock es título", async () => {
+    const evento = await getEventDetail(1057);
+    const titulos = (evento?.bouts ?? []).filter((b) => b.isTitleFight).map((b) => b.fightId);
+    expect(titulos).toEqual([11605]);
+  });
+
+  it("🔴 y por eso mainBoutOf encuentra el estelar de verdad", async () => {
+    const evento = await getEventDetail(1057);
+    expect(mainBoutOf(evento?.bouts ?? [])?.fightId).toBe(11605);
+  });
+});
+
+/**
+ * [b-pre2001] UFC 10 (1051), 12-jul-1996, sin bout_order: su ÚNICA marca de
+ * ufcstats es la final del torneo, Coleman-Frye (11549), que fue el combate
+ * estelar. Revisión del 7-dic: con la regla nueva deja de ser título y la
+ * velada se quedaba sin titular y sin foto del ganador (igual el Ultimate
+ * Ultimate '95, 11574, y el '96, 11531). Coleman y Frye ya habían peleado esa
+ * noche (semifinales).
+ */
+const UFC_10 = { ...UFC_325, id: 1051, name: "UFC 10: The Tournament", event_date: "1996-07-12" };
+const COLEMAN = 40;
+const FRYE = 41;
+
+describe("[b-pre2001] la final de un torneo sigue siendo el estelar, sin placa de título", () => {
+  beforeEach(() =>
+    base(UFC_10, [
+      pelea(11545, COLEMAN, 42, false),
+      pelea(11546, FRYE, 43, false),
+      pelea(11547, COLEMAN, 44, false),
+      pelea(11548, FRYE, 45, false),
+      pelea(11549, COLEMAN, FRYE, true),
+    ]),
+  );
+
+  it("🔴 Coleman-Frye no es título, pero sí la final del torneo", async () => {
+    const evento = await getEventDetail(1051);
+    const final = (evento?.bouts ?? []).find((b) => b.fightId === 11549);
+    expect(final?.isTitleFight).toBe(false);
+    expect(final?.isTournamentFinal).toBe(true);
+    expect((evento?.bouts ?? []).filter((b) => b.isTournamentFinal).map((b) => b.fightId)).toEqual([11549]);
+  });
+
+  it("🔴 y mainBoutOf la elige como estelar: el UFC 10 no pierde su titular", async () => {
+    const evento = await getEventDetail(1051);
+    expect(mainBoutOf(evento?.bouts ?? [])?.fightId).toBe(11549);
+  });
+});
+
+describe("finalDeTorneoMarcadaSql · la forma", () => {
+  it("la marca de ufcstats, antes de 2001 y con alguno de los dos repitiendo esa noche; nunca NULL", () => {
+    expect(finalDeTorneoMarcadaSql("fi", "ev")).toBe(
+      `COALESCE(fi.is_title_fight AND ev.event_date < DATE '2001-01-01' AND ${finalDeTorneoSql("fi")}, false)`,
+    );
+  });
+});
+
+/** UFC 22 (1036), 1999: un cinturón a cinco asaltos y nadie repite esa noche. */
+const UFC_22 = { ...UFC_325, id: 1036, name: "UFC 22: Only One Can be Champion", event_date: "1999-09-24" };
+
+describe("[b-pre2001] los cinturones de verdad de antes de 2001 siguen siendo título", () => {
+  beforeEach(() =>
+    base(UFC_22, [
+      { ...pelea(11428, 30, 31, true), scheduled_rounds: 5 }, // Tito Ortiz - Frank Shamrock
+      pelea(11429, 32, 33, false),
+    ]),
+  );
+
+  it("Frank Shamrock - Tito Ortiz conserva su placa", async () => {
+    const evento = await getEventDetail(1036);
+    const titulos = (evento?.bouts ?? []).filter((b) => b.isTitleFight).map((b) => b.fightId);
+    expect(titulos).toEqual([11428]);
   });
 });
