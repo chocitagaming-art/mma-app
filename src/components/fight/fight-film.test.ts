@@ -261,7 +261,7 @@ describe("FightFilm · la película de la ficha", () => {
     expect(rbText(out)).not.toContain("acta oficial");
   });
 
-  // [b-acta] revisión 7-dic: the note compares round by round with ESPN's line, not only the sums
+  // [e-nota-acta] Ronda 3: the note speaks only when the record's sums are not ESPN's big figure
   const espn14232 = filmRoundStrikes(SAMPLES_14232, RED_ID, BLUE_ID);
   const FRASE = "Las barras por asalto son del acta oficial; las líneas y la cifra grande, de ESPN, y no siempre cuadran.";
   const nota = (out: string) => textOf(out.slice(out.indexOf('class="pfilm__nota"')));
@@ -285,12 +285,13 @@ describe("FightFilm · la película de la ficha", () => {
     expect(nota(distinta)).toContain(FRASE);
   });
 
-  it("b-acta: la nota avisa también con las mismas sumas y otro reparto por asalto (21254)", () => {
+  it("e-nota-acta: con las mismas sumas y otro reparto por asalto (21254) la nota calla", () => {
     const r = t14232.red.final as number;
     const b = t14232.blue.final as number;
     // the sums are ESPN's big figure; the rounds are not ESPN's line
     const mismas = html({ acta: acta([r, 0, 0], [0, b, 0]), beside: true });
-    expect(nota(mismas)).toContain(FRASE);
+    expect(mismas).toContain("acta oficial");
+    expect(nota(mismas)).not.toContain(FRASE);
   });
 
   it("lector de pantalla: con acta «Final del combate:»; sin acta (en curso) «Última muestra:», nunca «final»", () => {

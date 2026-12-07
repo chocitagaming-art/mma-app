@@ -10,7 +10,7 @@ import { EventBoutRow } from "@/components/event-bout-row";
 import { EventCardRow } from "@/components/evento/card-row";
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { EventCountdown } from "@/components/home/event-countdown";
-import { cardHeadline, mainBoutOf } from "@/lib/event-card";
+import { cardHeadline, cardHeadlineNoOdds, mainBoutOf } from "@/lib/event-card";
 import { groupBoutsBySegment } from "@/lib/event-sections";
 import { displayLastName } from "@/lib/fight-headline";
 import { formatDate, formatWeightClass } from "@/lib/format";
@@ -188,7 +188,11 @@ export default async function UfcHoyPage() {
     : [];
   const form = detalle && !liveCard ? await getEventForm(detalle.id, fighterIds) : null;
   const past = terminada;
-  const titularCartelera = detalle && !liveCard && !past ? cardHeadline(detalle.bouts) : null;
+  // [e-titular] Ronda 3: with no odds yet, the event page's headline without odds (the day and the bouts)
+  const titularCartelera =
+    detalle && !liveCard && !past
+      ? (cardHeadline(detalle.bouts) ?? cardHeadlineNoOdds(detalle.bouts, detalle.eventDate))
+      : null;
   const combates = detalle?.bouts.length ?? 0;
 
   return (
