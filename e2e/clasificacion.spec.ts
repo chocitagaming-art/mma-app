@@ -334,8 +334,9 @@ function medir(pagina: Page): Promise<CaraMedida[]> {
       while (bloque && !bloque.querySelector(CARA)) bloque = bloque.parentElement;
       const img = bloque?.querySelector<HTMLImageElement>(CARA);
       if (!bloque || !img) continue;
-      // El marco: la línea dorada es su borde de ABAJO, donde se apoya la cara.
-      const marco = bloque.querySelector(".ch__frame");
+      // La raya dorada donde se apoya la cara: desde d-8 (7-dic-2026, sin el
+      // cuadro gris) es el borde de ABAJO del propio bloque del campeón.
+      const marco = bloque.closest(".ch") ?? bloque;
       const estiloMarco = marco ? getComputedStyle(marco) : null;
       medidas.push({
         zona: "campeon",

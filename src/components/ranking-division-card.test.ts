@@ -254,3 +254,28 @@ describe("RankingDivisionCard: bandera + país en las divisiones y en el campeó
     expect(fila).not.toContain('class="sr"');
   });
 });
+
+// d-8 (7-dic-2026, el dueño eligió la opción A de la maqueta
+// https://claude.ai/artifact/J9syh3TWWrZWtHP367CMwr): el campeón SIN el cuadro
+// gris de la web anterior. Recortado, más grande, de pie sobre una raya dorada
+// que cruza la columna, como las tarjetas de /fighters.
+describe("RankingDivisionCard: el campeón sin cuadro (d-8)", () => {
+  const html = (headshotUrl: string | null) =>
+    renderToStaticMarkup(
+      createElement(RankingDivisionCard, {
+        division: { division: "flyweight", label: "x", champion: campeon({ headshotUrl }), ranked: [] },
+      }),
+    );
+  const espn = "https://a.espncdn.com/i/headshots/mma/players/full/5120301.png";
+
+  it("no pinta el cuadro (.ch__frame)", () => {
+    expect(html(espn)).not.toContain("ch__frame");
+  });
+
+  it("el recorte entra entero, apoyado abajo (contain), no recortado por los lados (cover)", () => {
+    const img = html(espn).match(/<img[^>]*alt="Foto de Kayla Harrison"[^>]*>/)?.[0] ?? "";
+    expect(img).toMatch(/object-contain/);
+    expect(img).toMatch(/object-bottom/);
+    expect(img).not.toMatch(/object-cover/);
+  });
+});

@@ -49,6 +49,12 @@ function coverFit(url: string | null): string | undefined {
   return url?.includes("athlete_bio_full_body") ? undefined : "object-cover object-bottom";
 }
 
+// The champion without a box (d-8): nothing to fill any more, so the whole
+// cut-out, standing on the gold rule. Cover cropped the shoulders and the belt.
+function championFit(url: string | null): string | undefined {
+  return url?.includes("athlete_bio_full_body") ? undefined : "object-contain object-bottom";
+}
+
 // Never colour alone (DESIGN.md): up is a filled triangle, down a hollow one,
 // new a plate and «no change» a dash. One accessible name for the whole mark.
 function Movement({ change }: { change: number | null }) {
@@ -119,12 +125,11 @@ function ChampionBlock({ champion, division }: { champion: RankingEntry; divisio
   const female = inferFighterGender(champion.fighterName, division) === "female";
   return (
     <div data-testid="ranking-champion" className="ch ranking-champion">
-      {/* The gold frame, the champion's mark since the first version: the
-          cut-out is taller than the frame and stands on its bottom edge, so
-          the head breaks out over the top. Hidden from screen readers: the
-          name link already says who it is. */}
+      {/* d-8 (owner, 7-dic-2026, option A): no box behind the head any more
+          (the grey frame of the old site). The cut-out stands, whole, on the
+          gold rule that is the block's bottom border, as on /fighters. Hidden
+          from screen readers: the name link already says who it is. */}
       <span className="ch__ph" data-testid="ranking-champion-photo" aria-hidden="true">
-        <span className="ch__frame" />
         <FighterHeadshot
           name={champion.fighterName}
           headshotUrl={champion.headshotUrl}
@@ -133,7 +138,7 @@ function ChampionBlock({ champion, division }: { champion: RankingEntry; divisio
           quality="hd"
           sizes={CHAMPION_PHOTO_SIZES}
           className="ch__cut"
-          imageClassName={coverFit(champion.headshotUrl)}
+          imageClassName={championFit(champion.headshotUrl)}
         />
       </span>
       <div className="ch__txt">
