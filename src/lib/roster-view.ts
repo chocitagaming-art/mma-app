@@ -78,3 +78,17 @@ export function rosterHref(filters: RosterFilters, page = 1): string {
 export function rosterApiHref(filters: RosterFilters, page: number): string {
   return `/api/fighters/roster?${rosterQuery(filters, page, true)}`;
 }
+
+/**
+ * The fighters of a «Cargar 24 más» page that are not on screen yet. The pages
+ * are glued with OFFSET and asked at different moments: if the list moved in
+ * between (a new champion, new ranks), the next page can repeat somebody.
+ */
+export function freshItems<T extends { fighter: { id: number } }>(incoming: T[], onScreen: Iterable<number>): T[] {
+  const seen = new Set(onScreen);
+  return incoming.filter((item) => {
+    if (seen.has(item.fighter.id)) return false;
+    seen.add(item.fighter.id);
+    return true;
+  });
+}

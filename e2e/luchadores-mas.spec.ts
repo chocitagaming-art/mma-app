@@ -319,3 +319,34 @@ test("Codex 1: un «Cargar más» pendiente no se mezcla con la búsqueda que vi
   expect(guardado, "la entrada de historial o el almacenamiento llevan lo de Brasil").not.toContain("Brazil");
 });
 
+test("Codex 2: si un lote trae a alguien que ya está en pantalla, no se repite", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // El último de la página 1 y un campeón de la banda (el id basta: es la key).
+  const primera = await paginaApi(page, "page=1");
+  let campeonId = 0;
+  await page.route("**/api/fighters/roster?**", async (route) => {
+    if (new URL(route.request().url()).searchParams.get("page") !== "2") return route.fallback();
+    const response = await route.fetch();
+    const body = (await response.json()) as PaginaApi;
+    // La lista se movió entre las dos peticiones: OFFSET devuelve a alguien ya
+    // visto en la plantilla, y a un campeón nuevo que ya está en la banda.
+    body.items[0] = primera.items[23];
+    body.items[1] = { ...body.items[1], fighter: { ...body.items[1].fighter, id: campeonId } };
+    await route.fulfill({ response, json: body });
+  });
+  const avisos: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error") avisos.push(m.text());
+  });
+  await page.goto("/fighters");
+  await esperarHidratacion(page);
+  const banda = await hrefs(page, BANDA);
+  campeonId = Number(banda[0].split("/").pop());
+  await page.getByRole("button", { name: "Cargar 24 más" }).click();
+  await expect(page.locator(PLANTILLA)).toHaveCount(46);
+  const todas = [...banda, ...(await hrefs(page, PLANTILLA))];
+  expect(new Set(todas).size, "hay luchadores repetidos").toBe(todas.length);
+  await expect(page.getByTestId("roster-more-count")).toHaveText(new RegExp(`^Mostrando ${banda.length + 46} de`));
+  expect(avisos.filter((a) => /same key/.test(a)), "React avisa de keys repetidas").toEqual([]);
+});
+

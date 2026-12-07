@@ -18,6 +18,13 @@ import type { FighterCardData } from "@/lib/types";
 // minute at most. No rate limit on purpose: it runs the very query of
 // /fighters?page=N, which has none either (a reader clicking «Cargar 24 más»
 // 6 times in 10 s must not get a 429).
+//
+// Codex's review (7-dic-2026): with OFFSET, two pages asked at different
+// moments can repeat or skip somebody whatever the cache (it only stretches the
+// window to two minutes). The client drops a repeat (freshItems, roster-list);
+// a skip after a ranking change is the price of OFFSET, and taking the cache
+// off would cost a Neon query per click without closing it. A cursor
+// (keyset) page would.
 const OK_CACHE_CONTROL = "public, s-maxage=60, stale-while-revalidate=60";
 
 export const runtime = "nodejs";

@@ -215,6 +215,7 @@ export default async function FightersPage({ searchParams }: FightersPageProps) 
                 totalPages={result.totalPages}
                 listTotal={result.total}
                 initialShown={shown}
+                initialIds={[...band, ...result.fighters].map((fighter) => fighter.id)}
                 pages={
                   result.totalPages > 1 ? (
                     <RosterPagination

@@ -14,7 +14,7 @@ import {
 import type { RosterItem, RosterPageResponse } from "@/app/api/fighters/roster/route";
 import { FighterRosterCard } from "@/components/fighter-roster-card";
 import { formatCount } from "@/lib/format";
-import { ROSTER_PAGE_SIZE, rosterApiHref, type RosterFilters } from "@/lib/roster-view";
+import { freshItems, ROSTER_PAGE_SIZE, rosterApiHref, type RosterFilters } from "@/lib/roster-view";
 
 // luchadores-a (the owner's option A, 7-dic-2026): «Cargar 24 más» is the way
 // down /fighters, the pages are the plan B. The button asks
@@ -131,11 +131,22 @@ type RosterListProps = {
   listTotal: number;
   /** How many cards are on screen before the button (band + this page). */
   initialShown: number;
+  /** The fighters already on screen (band + this page): a new page never repeats them. */
+  initialIds: number[];
   /** The server-rendered pages (RosterPagination), folded behind «o ve por páginas». */
   pages: ReactNode;
 };
 
-export function RosterList({ children, filters, page, totalPages, listTotal, initialShown, pages }: RosterListProps) {
+export function RosterList({
+  children,
+  filters,
+  page,
+  totalPages,
+  listTotal,
+  initialShown,
+  initialIds,
+  pages,
+}: RosterListProps) {
   const { count, setShown } = useRosterCount();
   // The list's identity (its params without the page): the storage key too.
   const apiBase = rosterApiHref(filters, 1);
@@ -215,7 +226,9 @@ export function RosterList({ children, filters, page, totalPages, listTotal, ini
       if (stale()) return;
       const grid = gridRef.current;
       const before = grid ? grid.children.length : 0;
-      const nextItems = [...items, ...body.items];
+      // OFFSET pages asked at different moments may repeat somebody: only the new ones.
+      const added = freshItems(body.items, [...initialIds, ...items.map((item) => item.fighter.id)]);
+      const nextItems = [...items, ...added];
       const nextLast = body.items.length ? next : totalPages;
       setItems(nextItems);
       setLastPage(nextLast);
@@ -224,7 +237,7 @@ export function RosterList({ children, filters, page, totalPages, listTotal, ini
       writeSaved(key, { lastPage: nextLast, items: nextItems });
       tagEntry(key);
       // The button goes away with the last page: the focus moves to the first new card.
-      if (nextLast >= totalPages && body.items.length) focusFirstNew.current = before;
+      if (nextLast >= totalPages && added.length) focusFirstNew.current = before;
     } catch {
       if (!stale()) setError(true);
     } finally {
@@ -234,7 +247,7 @@ export function RosterList({ children, filters, page, totalPages, listTotal, ini
         setLoading(false);
       }
     }
-  }, [loading, lastPage, apiBase, filters, items, totalPages, setShown, initialShown, page, listKey]);
+  }, [loading, lastPage, apiBase, filters, items, initialIds, totalPages, setShown, initialShown, page, listKey]);
 
   return (
     <>

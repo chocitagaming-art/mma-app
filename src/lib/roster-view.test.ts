@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseRosterParams, rosterApiHref, rosterHref } from "@/lib/roster-view";
+import { freshItems, parseRosterParams, rosterApiHref, rosterHref } from "@/lib/roster-view";
 
 // luchadores-a (7-dic-2026): what /fighters and /api/fighters/roster read from
 // the URL, and when the page is in its DEFAULT view (the band of champions on
@@ -56,5 +56,26 @@ describe("rosterHref / rosterApiHref", () => {
   it("la API lleva los mismos parámetros y siempre la página", () => {
     expect(rosterApiHref(base, 2)).toBe("/api/fighters/roster?page=2");
     expect(rosterApiHref({ ...base, q: "silva", sort: "name" }, 3)).toBe("/api/fighters/roster?q=silva&sort=name&page=3");
+  });
+});
+
+// Codex's review (7-dic-2026): «Cargar 24 más» glues OFFSET pages asked at
+// different moments. If the list moved in between (a new champion, new ranks),
+// the next page may bring somebody already on screen: React would get two
+// cards with the same key and the reader the same fighter twice.
+describe("freshItems", () => {
+  const item = (id: number) => ({ fighter: { id }, tag: `f${id}` });
+
+  it("deja fuera a quien ya está en pantalla (plantilla o banda)", () => {
+    expect(freshItems([item(1), item(2), item(3)], [2, 9]).map((i) => i.fighter.id)).toEqual([1, 3]);
+  });
+
+  it("y a quien viene repetido en el mismo lote", () => {
+    expect(freshItems([item(4), item(4), item(5)], []).map((i) => i.fighter.id)).toEqual([4, 5]);
+  });
+
+  it("sin repetidos devuelve el lote tal cual, en su orden", () => {
+    const lote = [item(7), item(6), item(8)];
+    expect(freshItems(lote, new Set([1]))).toEqual(lote);
   });
 });
