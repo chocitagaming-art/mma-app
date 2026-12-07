@@ -285,8 +285,11 @@ describe("formatMethod · el detalle en español [e-metodos]", () => {
     expect(formatMethod("KO/TKO - Elbows to Head")).toBe("KO/TKO (codazos a la cabeza)");
     expect(formatMethod("SUB - Punch to the Body")).toBe("Sumisión (golpe al cuerpo)");
     expect(formatMethod("KO/TKO - Knees and Punches to Head")).toBe("KO/TKO (rodillazos y golpes a la cabeza)");
+    // [e-metodos] Codex review (R3, 2nd pass): «Ground and Pound» (×22) is one strike, not two pieces. This
+    // line fixed it in English; changed on purpose.
+    expect(formatMethod("KO/TKO - Ground and Pound")).toBe("KO/TKO (golpes en el suelo)");
+    expect(formatMethod("KO/TKO - Ground & Pound")).toBe("KO/TKO (golpes en el suelo)");
     // Any unknown piece: as today, the detail as written.
-    expect(formatMethod("KO/TKO - Ground and Pound")).toBe("KO/TKO (Ground and Pound)");
     expect(formatMethod("KO/TKO - Punches and Something")).toBe("KO/TKO (Punches and Something)");
     expect(formatMethod("KO/TKO - Punches to Somewhere")).toBe("KO/TKO (Punches to Somewhere)");
     expect(formatMethod("KO/TKO - Punches and")).toBe("KO/TKO (Punches and)");

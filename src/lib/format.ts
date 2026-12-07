@@ -224,6 +224,9 @@ const METHOD_DETAIL_ES: Record<string, string> = {
   punches: "golpes",
   "punch to head": "golpe a la cabeza",
   "punches to head": "golpes a la cabeza",
+  // [e-metodos] Codex review (R3, 2nd pass): one strike, not «ground» + «pound» (×22 in the history).
+  "ground and pound": "golpes en el suelo",
+  "ground & pound": "golpes en el suelo",
   kick: "patada",
   kicks: "patadas",
   "head kick": "patada a la cabeza",
@@ -339,7 +342,7 @@ const DETAIL_TARGET_ES: Record<string, string> = {
 /**
  * «knees and punches» → «rodillazos y golpes», «elbows to head» → «codazos a la
  * cabeza»: a detail made of known pieces joined by «and», «&», «,» or «to».
- * Any unknown or empty piece («ground and pound»): null, the detail stays as written.
+ * Any unknown or empty piece («punches and something»): null, the detail stays as written.
  */
 function translateCompound(key: string): string | null {
   const parts = key.split(/\s*(?:\band\b|&|,)\s*/u);
