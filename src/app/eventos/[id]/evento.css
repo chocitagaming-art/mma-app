@@ -1254,6 +1254,545 @@
       display: none;
     }
   }
+  /* ---------- 3 · [p-2] [p-5] «Pronósticos de la velada» and the history ----------
+     Ported from final/ideas-next-fight/pronosticos-v2.html (approved
+     28-nov-2026). Never a red fill (rule 3): the tiers are full / grey /
+     outline plates; the corner shows in the face's bottom edge and its side. */
+  .evd .pv2 .rotulo {
+    align-items: center;
+  }
+  .evd .pv2 .titular,
+  .evd .hs .titular {
+    max-width: 34ch;
+  }
+  /* [d-12] «Predicciones pasadas»: the chip beside the headline (under it on
+     a phone), to the history band. A link, 44 px tall, never red. */
+  .evd .pv2__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--s3) var(--s5);
+  }
+  .evd .pv2__chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 1.05em;
+    text-decoration: none;
+    box-shadow: inset 0 0 0 1px var(--rule);
+    color: var(--ink-2);
+    font: 600 0.82rem/1 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    transition:
+      box-shadow var(--d-fast),
+      color var(--d-fast);
+  }
+  .evd .pv2__chip:hover {
+    box-shadow: inset 0 0 0 1px var(--ink-3);
+    color: var(--ink);
+  }
+  /* [pro] The notice in place of the extra, only with PRO_GATE_ENABLED on
+     (lib/pro.ts): a dashed outline, like «≠ otro favorito», never red. */
+  .evd .pro-lock {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.12em 0.5em;
+    border: 1px dashed var(--rule);
+    font: 600 0.75rem/1.2 var(--f-display);
+    font-stretch: 110%;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .evd .pv2__g + .pv2__g {
+    margin-top: var(--s7);
+  }
+  .evd .pv2__l {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 2px solid var(--ink);
+  }
+  .evd .pv {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1.2fr) minmax(0, 1fr) 150px;
+    grid-template-areas: "div who our tr" ". why why why" ". cmp cmp cmp" ". fx fx fx";
+    gap: 6px var(--s4);
+    align-items: center;
+    padding: 16px var(--s3);
+    border-bottom: 1px solid var(--rule);
+  }
+  .evd .pv__div {
+    grid-area: div;
+    font: 600 var(--t-xs)/1.1 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .evd .pv__who {
+    grid-area: who;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    font: 800 1.28rem/1.05 var(--f-display);
+    font-stretch: 80%;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .evd .pv__names {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 2px 8px;
+    min-width: 0;
+    flex: 1 1 auto;
+    text-align: center;
+  }
+  .evd .pv__who b {
+    font-weight: 800;
+    color: var(--ink-3);
+  }
+  .evd .pv__who b.is-fav {
+    color: var(--ink);
+  }
+  .evd .pvf {
+    position: relative;
+    flex: none;
+    width: 64px;
+    height: 56px;
+    overflow: hidden;
+    background: var(--plate);
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  .evd .pvf > div {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .evd .pvf::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    z-index: 1;
+  }
+  .evd .pvf--r::after {
+    background: var(--tally-fill);
+  }
+  .evd .pvf--b::after {
+    background: var(--blue-fill);
+  }
+  .evd .pvf:not(.pvf--fav) img {
+    opacity: 0.55;
+    filter: grayscale(0.7);
+  }
+  .evd .pvf--fav {
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+  .evd .pv__vs {
+    font: 600 var(--t-xs)/1 var(--f-display);
+    font-stretch: 110%;
+    color: var(--ink-3);
+  }
+  .evd .pv__our {
+    grid-area: our;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .evd .pv__our small {
+    font: 700 var(--t-xs)/1.1 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .evd .pv__our b {
+    font: 800 1.3rem/1.05 var(--f-display);
+    font-stretch: 84%;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .evd .pv__our b .num {
+    font-size: var(--n-m);
+    font-stretch: 118%;
+  }
+  .evd .pv__tr {
+    grid-area: tr;
+    justify-self: end;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .evd .pv__tr .plate {
+    font-size: 0.75rem;
+  }
+  .evd .pv__res {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font: 700 0.75rem/1.2 var(--f-display);
+    font-stretch: 110%;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .evd .pv__res .res {
+    width: 1.6em;
+    height: 1.6em;
+    font-size: 0.8rem;
+  }
+  .evd .pv__res svg {
+    width: 0.95em;
+    height: 0.95em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+  }
+  .evd .pv__why {
+    grid-area: why;
+    margin: 2px 0 0;
+    max-width: 72ch;
+    font-size: 0.95rem;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .evd .pv__cmp {
+    grid-area: cmp;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 22px;
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--ink-3);
+  }
+  .evd .pv__src {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
+  }
+  .evd .pv__src b {
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .evd .pv__fx {
+    grid-area: fx;
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--ink-3);
+  }
+  .evd .pv__fxk {
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .evd .pv__dif {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    padding: 0.12em 0.5em;
+    border: 1px dashed var(--ink-2);
+    font: 700 0.75rem/1.2 var(--f-display);
+    font-stretch: 110%;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .evd .pv__dif > span {
+    font-size: 1rem;
+    line-height: 1;
+  }
+  .evd .pron__key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s3) var(--s5);
+    margin: var(--s5) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.86rem;
+    color: var(--ink-2);
+  }
+  .evd .pron__key li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .evd .pron__key .plate {
+    font-size: 0.75rem;
+  }
+  .evd .card-note {
+    margin: var(--s6) 0 0;
+    max-width: 80ch;
+    font-size: 0.86rem;
+    line-height: 1.5;
+    color: var(--ink-3);
+  }
+  .evd .card-note b {
+    color: var(--ink-2);
+  }
+  .evd .card-note a {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  @media (max-width: 1100px) {
+    .evd .pv {
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+      grid-template-areas: "div div tr" "who our our" "why why why" "cmp cmp cmp" "fx fx fx";
+    }
+  }
+  @media (max-width: 640px) {
+    .evd .pv {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "div tr" "who who" "our our" "why why" "cmp cmp" "fx fx";
+      padding: 14px 0;
+      row-gap: 8px;
+    }
+    .evd .pv__tr {
+      flex-direction: row;
+      align-items: center;
+    }
+    /* [d-12] Under the headline on a phone: air before «Cartelera estelar». */
+    .evd .pv2__chip {
+      margin-bottom: var(--s5);
+    }
+    .evd .pv__who {
+      font-size: 1.12rem;
+      gap: 8px;
+    }
+    .evd .pvf {
+      width: 46px;
+      height: 42px;
+    }
+    .evd .pv__our {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 10px;
+    }
+    .evd .pv__cmp {
+      flex-direction: column;
+      gap: 4px;
+    }
+  }
+
+  /* history (#historial): the cards and the table by night. The table's
+     columns are the sources frozen (two today: model and bookmakers). */
+  .evd .hs__tot {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--s3);
+    margin: 0 0 var(--s6);
+    padding: 0;
+    list-style: none;
+  }
+  .evd .hs__k {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: var(--s4) var(--s5);
+    background: var(--plate);
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  .evd .hs__k--ours {
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+  .evd .hs__l {
+    font: 700 var(--t-xs)/1.15 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .evd .hs__k--ours .hs__l {
+    color: var(--ink);
+  }
+  .evd .hs__n {
+    display: flex;
+    align-items: baseline;
+    color: var(--ink);
+  }
+  .evd .hs__k:not(.hs__k--ours) .hs__n {
+    color: var(--ink-2);
+  }
+  .evd .hs__de {
+    font: 700 var(--n-l)/1 var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: -0.01em;
+    color: var(--ink-3);
+    margin-left: 0.06em;
+  }
+  .evd .hs__s {
+    font-size: 0.86rem;
+    line-height: 1.4;
+    color: var(--ink-3);
+  }
+  .evd .hs__t {
+    width: 100%;
+    border-collapse: collapse;
+    border-top: 2px solid var(--ink);
+    font-size: 0.95rem;
+  }
+  .evd .hs__t thead th {
+    padding: 10px var(--s3);
+    text-align: left;
+    font: 700 var(--t-xs)/1.15 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    border-bottom: 1px solid var(--rule);
+  }
+  .evd .hs__t thead th:nth-child(2) {
+    color: var(--ink);
+  }
+  .evd .hs__t tbody th {
+    padding: 14px var(--s3);
+    text-align: left;
+    font-weight: 400;
+    vertical-align: top;
+  }
+  .evd .hs__t th b {
+    display: block;
+    font: 800 1.12rem/1.1 var(--f-display);
+    font-stretch: 80%;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .evd .hs__t th small,
+  .evd .hs__c small,
+  .evd .hs__pend small {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.8rem;
+    line-height: 1.35;
+    color: var(--ink-3);
+  }
+  .evd .hs__t tr {
+    border-bottom: 1px solid var(--rule);
+  }
+  .evd .hs__c {
+    padding: 14px var(--s3);
+    vertical-align: top;
+    color: var(--ink-2);
+  }
+  .evd .hs__c .num {
+    color: var(--ink-2);
+  }
+  .evd .hs__o,
+  .evd .hs__o .num {
+    color: var(--ink);
+  }
+  .evd .hs__o .num {
+    font-weight: 800;
+  }
+  .evd .hs__par {
+    display: block;
+    margin-top: 4px;
+    font: 700 var(--t-xs)/1.2 var(--f-display);
+    font-stretch: 110%;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .evd .hs__pend {
+    padding: 14px var(--s3);
+    vertical-align: top;
+    color: var(--ink-2);
+  }
+  .evd .hs__pend > span:last-child {
+    display: inline-block;
+    vertical-align: top;
+    margin-left: 10px;
+  }
+  .evd .hs__pend .res {
+    vertical-align: top;
+  }
+  .evd .hs__pend b {
+    font-weight: 700;
+    color: var(--ink-2);
+  }
+  @media (max-width: 900px) {
+    .evd .hs__tot {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .evd .hs__k {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 14px;
+    }
+    .evd .hs__l {
+      flex-basis: 100%;
+    }
+  }
+  @media (max-width: 640px) {
+    .evd .hs__t thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+    .evd .hs__t,
+    .evd .hs__t tbody {
+      display: block;
+    }
+    .evd .hs__t tr {
+      display: grid;
+      /* Not minmax(0, 1fr): with auto-fit a 0 minimum stacks every cell on
+         the same column (seen at 390). One column per source, 96 px or more. */
+      grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+      gap: 6px 10px;
+      padding: 12px 0;
+    }
+    .evd .hs__t tbody th {
+      grid-column: 1 / -1;
+      padding: 0;
+    }
+    .evd .hs__c,
+    .evd .hs__pend {
+      padding: 0;
+    }
+    .evd .hs__pend {
+      grid-column: 1 / -1;
+      display: flex;
+      gap: 10px;
+    }
+    .evd .hs__pend > span:last-child {
+      margin-left: 0;
+    }
+    .evd .hs__c::before {
+      content: attr(data-l);
+      display: block;
+      margin-bottom: 4px;
+      font: 700 0.75rem/1.15 var(--f-display);
+      font-stretch: 108%;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+    .evd .hs__o::before {
+      color: var(--ink);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .evd .rh__win .rh__ph {
       animation: none;

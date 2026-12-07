@@ -21,7 +21,7 @@ vi.mock("next/cache", () => ({
 }));
 
 import { sql } from "@/lib/db";
-import { getModelForecasts } from "@/lib/queries/model-forecasts";
+import { getEventForecasts, getForecastHistory, getModelForecasts } from "@/lib/queries/model-forecasts";
 
 const sqlMock = vi.mocked(sql);
 
@@ -33,8 +33,12 @@ beforeEach(() => {
 describe("getModelForecasts", () => {
   it("reads the model's rows of the event, with p_red (a pg NUMERIC, so a string) as a number", async () => {
     sqlMock.mockResolvedValueOnce([
-      { fight_id: 22315, red_fighter_id: 7090, blue_fighter_id: 6271, p_red: "0.4287" },
-      { fight_id: 21246, red_fighter_id: 6232, blue_fighter_id: 6191, p_red: "0.6040" },
+      { fight_id: 22315, source: "model", red_fighter_id: 7090, blue_fighter_id: 6271, p_red: "0.4287" },
+      { fight_id: 21246, source: "model", red_fighter_id: 6232, blue_fighter_id: 6191, p_red: "0.6040" },
+      // [p-2] One read of the table for the event's page and /en-vivo: the
+      // other sources come with it and are not the model's.
+      { fight_id: 22315, source: "casas", red_fighter_id: 7090, blue_fighter_id: 6271, p_red: "0.605" },
+      { fight_id: 22315, source: "ours", red_fighter_id: 7090, blue_fighter_id: 6271, p_red: "0.55" },
     ] as never);
     expect(await getModelForecasts(1105)).toEqual([
       { fightId: 22315, redId: 7090, blueId: 6271, pRed: 0.4287 },
@@ -42,15 +46,14 @@ describe("getModelForecasts", () => {
     ]);
     const [query, values] = sqlMock.mock.calls[0];
     expect(query).toMatch(/FROM fight_forecasts/);
-    expect(query).toMatch(/source = 'model'/);
     expect(query).toMatch(/event_id = \$1/);
     expect(values).toEqual([1105]);
   });
 
   it("drops a row whose p_red is not a number in [0, 1]", async () => {
     sqlMock.mockResolvedValueOnce([
-      { fight_id: 1, red_fighter_id: 10, blue_fighter_id: 11, p_red: "abc" },
-      { fight_id: 2, red_fighter_id: 20, blue_fighter_id: 21, p_red: "0.55" },
+      { fight_id: 1, source: "model", red_fighter_id: 10, blue_fighter_id: 11, p_red: "abc" },
+      { fight_id: 2, source: "model", red_fighter_id: 20, blue_fighter_id: 21, p_red: "0.55" },
     ] as never);
     expect(await getModelForecasts(7)).toEqual([{ fightId: 2, redId: 20, blueId: 21, pRed: 0.55 }]);
   });
@@ -62,9 +65,154 @@ describe("getModelForecasts", () => {
 
   it("the query fails (table missing, timeout) → null (never [], it is not «nothing frozen»), and the failure is not cached", async () => {
     sqlMock.mockRejectedValueOnce(new Error('relation "fight_forecasts" does not exist'));
-    sqlMock.mockResolvedValueOnce([{ fight_id: 3, red_fighter_id: 30, blue_fighter_id: 31, p_red: "0.7" }] as never);
+    sqlMock.mockResolvedValueOnce([
+      { fight_id: 3, source: "model", red_fighter_id: 30, blue_fighter_id: 31, p_red: "0.7" },
+    ] as never);
     expect(await getModelForecasts(1106)).toBeNull();
     expect(await getModelForecasts(1106)).toEqual([{ fightId: 3, redId: 30, blueId: 31, pRed: 0.7 }]);
     expect(sqlMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("getEventForecasts", () => {
+  it("[p-2] splits the event's rows by source, with the reason, the model's few-data flag and its factors", async () => {
+    sqlMock.mockResolvedValueOnce([
+      {
+        fight_id: 21246,
+        source: "model",
+        red_fighter_id: 6232,
+        blue_fighter_id: 6191,
+        p_red: "0.6035916131436405",
+        reason: null,
+        low_confidence: true,
+        top_features: [
+          { name: "age_diff", value: -4.19, direction: "red", contribution: 0.2895 },
+          { name: "sig_strikes_absorbed_per_fight_diff", value: 34, direction: "blue", contribution: -0.1713 },
+          { name: "takedowns_landed_per_fight_diff", value: -2.67, direction: "blue", contribution: -0.1455 },
+          { name: "sig_strikes_landed_per_fight_diff", value: 54.5, direction: "red", contribution: 0.1437 },
+        ],
+      },
+      {
+        fight_id: 21246,
+        source: "casas",
+        red_fighter_id: 6232,
+        blue_fighter_id: 6191,
+        p_red: "0.5959265778224793",
+        reason: null,
+        low_confidence: null,
+        top_features: null,
+      },
+      {
+        fight_id: 21246,
+        source: "ours",
+        red_fighter_id: 6232,
+        blue_fighter_id: 6191,
+        p_red: "0.64",
+        reason: "  Número 1 del wélter frente al 12.  ",
+        low_confidence: null,
+        top_features: null,
+      },
+    ] as never);
+    // Another id than the tests above: the fake cache keeps what each id read.
+    const got = await getEventForecasts(2105);
+    expect(got?.model).toEqual([
+      {
+        source: "model",
+        fightId: 21246,
+        redId: 6232,
+        blueId: 6191,
+        pRed: 0.6035916131436405,
+        reason: null,
+        lowConfidence: true,
+        // The three that weigh most, each pointing at the fighter it favours
+        // (direction «red» = the red corner AT THE FREEZE).
+        factors: [
+          { name: "age_diff", fighterId: 6232, weight: 0.2895 },
+          { name: "sig_strikes_absorbed_per_fight_diff", fighterId: 6191, weight: 0.1713 },
+          { name: "takedowns_landed_per_fight_diff", fighterId: 6191, weight: 0.1455 },
+        ],
+      },
+    ]);
+    expect(got?.casas).toEqual([
+      expect.objectContaining({ source: "casas", pRed: 0.5959265778224793, lowConfidence: false, factors: [] }),
+    ]);
+    expect(got?.ours).toEqual([expect.objectContaining({ source: "ours", pRed: 0.64, reason: "Número 1 del wélter frente al 12." })]);
+    const [query] = sqlMock.mock.calls[0];
+    // Only the two keys of detail the block uses: not the whole context of each fight.
+    expect(query).toMatch(/detail->'lowConfidence'/);
+    expect(query).toMatch(/detail->'topFeatures'/);
+    expect(query).not.toMatch(/ff\.detail\b(?!\s*->)/);
+  });
+
+  it("a malformed factor or an unknown source is dropped, not drawn", async () => {
+    sqlMock.mockResolvedValueOnce([
+      {
+        fight_id: 1,
+        source: "model",
+        red_fighter_id: 10,
+        blue_fighter_id: 11,
+        p_red: "0.6",
+        reason: null,
+        low_confidence: false,
+        top_features: [{ name: "age_diff", direction: "left", contribution: 0.2 }, { name: 7 }, "x"],
+      },
+      { fight_id: 1, source: "otra", red_fighter_id: 10, blue_fighter_id: 11, p_red: "0.6", reason: null },
+    ] as never);
+    const got = await getEventForecasts(5);
+    expect(got?.model[0].factors).toEqual([]);
+    expect([...(got?.model ?? []), ...(got?.casas ?? []), ...(got?.ours ?? [])]).toHaveLength(1);
+  });
+
+  it("read fine, nothing frozen → three empty lists; a failure → null (the page draws no block)", async () => {
+    sqlMock.mockResolvedValueOnce([] as never);
+    expect(await getEventForecasts(1097)).toEqual({ ours: [], model: [], casas: [] });
+    sqlMock.mockRejectedValueOnce(new Error("permission denied for table fight_forecasts"));
+    expect(await getEventForecasts(1098)).toBeNull();
+  });
+});
+
+describe("getForecastHistory", () => {
+  // [p-5] The history band: every event with forecasts frozen, with its
+  // non-cancelled fights and their results. Two reads, answered by their text.
+  // ONE test on purpose: the cached function takes no argument, so the fake
+  // cache above keeps the first value it returns for the whole file.
+  it("a failure is null and not kept; then it reads the frozen rows and the fights of their events, and measures them", async () => {
+    sqlMock.mockRejectedValue(new Error("timeout"));
+    expect(await getForecastHistory()).toBeNull();
+
+    sqlMock.mockReset();
+    sqlMock.mockImplementation(async (query: string) =>
+      /FROM fight_forecasts/.test(query) && !/FROM events/.test(query)
+        ? ([
+            { event_id: 1105, fight_id: 22315, source: "model", red_fighter_id: 7090, blue_fighter_id: 6271, p_red: "0.4287" },
+            { event_id: 1105, fight_id: 22315, source: "casas", red_fighter_id: 7090, blue_fighter_id: 6271, p_red: "0.605" },
+            { event_id: 1105, fight_id: 22315, source: "otra", red_fighter_id: 7090, blue_fighter_id: 6271, p_red: "0.5" },
+          ] as never)
+        : ([
+            {
+              event_id: 1105,
+              name: "UFC Fight Night: Adesanya vs. Kopylov",
+              event_date: new Date("2026-12-04T23:00:00.000Z"),
+              fight_id: 22315,
+              fighter_red_id: 7090,
+              fighter_blue_id: 6271,
+              winner_id: 6271,
+              method: "U-DEC",
+            },
+          ] as never),
+    );
+    const got = await getForecastHistory();
+    expect(got?.measured).toBe(1);
+    expect(got?.rows[0]).toMatchObject({
+      eventId: 1105,
+      name: "UFC Fight Night: Adesanya vs. Kopylov",
+      date: "2026-12-04T23:00:00.000Z",
+      scores: { model: { ok: 1, n: 1 }, casas: { ok: 0, n: 1 } },
+    });
+    expect(Object.keys(got!.rows[0].scores).sort()).toEqual(["casas", "model"]);
+    const queries = sqlMock.mock.calls.map(([q]) => q as string);
+    expect(queries).toHaveLength(2);
+    // The cancelled fights are not on the card (as /en-vivo's view and «medir»).
+    expect(queries.join(" ")).toMatch(/status IS DISTINCT FROM 'cancelled'/);
   });
 });
