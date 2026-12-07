@@ -83,7 +83,7 @@ const BOUTS = [
   bout(3, "prelims", 3, fighter(3, "Luke Riley", null), fighter(4, "Gabriel Santos", null)),
 ];
 
-function setEvent(early: boolean) {
+function setEvent(early: boolean, bouts: EventBout[] = BOUTS) {
   data.candidate = {
     id: 1105,
     name: "UFC Fight Night: Adesanya vs. Magomedov",
@@ -95,7 +95,7 @@ function setEvent(early: boolean) {
     startTime: "2026-12-05 18:00:00+00",
     mainEventFinished: false,
   };
-  data.detail = { id: 1105, name: data.candidate.name, eventDate: "2026-12-05", bouts: BOUTS, cancelledBouts: [] } as unknown as EventDetail;
+  data.detail = { id: 1105, name: data.candidate.name, eventDate: "2026-12-05", bouts, cancelledBouts: [] } as unknown as EventDetail;
 }
 
 async function renderAt(iso: string) {
@@ -143,6 +143,26 @@ describe("/ufc-hoy", () => {
     expect(html).not.toContain('data-testid="bout-row"');
     expect(t).toContain("Cartelera de la próxima velada");
     expect(t).toMatch(/el favorito más claro de la noche/);
+  });
+
+  // [e-titular] Ronda 3 (7-dic-2026): an evening weeks away with no odds yet gets
+  // the event page's own headline (cardHeadlineNoOdds), the day and the bouts.
+  it("e-titular: with no odds yet, the event page's headline without odds over the card", async () => {
+    setEvent(true, BOUTS.map((b) => ({ ...b, oddsRed: null, oddsBlue: null })));
+    const html = await renderAt("2026-11-29T12:00:00+01:00");
+    const card = texto(html.slice(html.indexOf('id="cartelera"')));
+    expect(card).toContain("Sábado 5 de diciembre: 3 combates, con Adesanya contra Magomedov como estelar");
+    expect(card).toContain(
+      "Las casas aún no tienen cuota para ningún combate. Cuando la pongan, aquí saldrá el favorito más claro de la noche.",
+    );
+    expect(html.match(/class="card-top"/g)).toHaveLength(1);
+  });
+
+  it("e-titular: live, no headline over the card (the scoreboard's rows), odds or not", async () => {
+    setEvent(false, BOUTS.map((b) => ({ ...b, oddsRed: null, oddsBlue: null })));
+    const html = await renderAt("2026-12-05T20:10:00+01:00");
+    expect(html).not.toContain('class="card-top"');
+    expect(html).not.toContain("Las casas aún no tienen cuota");
   });
 
   it("in the air: «Sí», «Seguirlo en directo» and the card still with the live row", async () => {
