@@ -744,7 +744,13 @@ button.nav-a{border:0;background:none;cursor:pointer}
    .cara--portada and loading.tsx's .pcarga__cx read it; revisión [portada], 6-dic) */
 .c1--fused~main{--cabecera-h:110px}
 .c1__bar{box-shadow:inset 0 3px 0 transparent}
-.c1--fused .c1__bar,.c1[data-compact="true"] .c1__bar{box-shadow:inset 0 3px 0 var(--tally-fill)}
+/* [b-raya] (owner, 7-dic-2026): the fused header's red line goes from edge to edge,
+   as in directo-5-portada-movil.html (option 2). It was on .c1__bar, a .wrap: only as
+   wide as the content on a desktop. .c1__top is the full width and, fused, holds just
+   the bar. A compact header with a strip keeps it on the bar: there .c1__top's top is
+   the strip, scrolled away (e2e/cabecera-fundida.spec.ts). */
+.c1--fused .c1__top{box-shadow:inset 0 3px 0 var(--tally-fill)}
+.c1[data-compact="true"]:not(.c1--fused) .c1__bar{box-shadow:inset 0 3px 0 var(--tally-fill)}
 .c1__strip{height:48px;overflow:hidden;background:var(--air-bg-2);border-top:3px solid var(--tally-fill);border-bottom:1px solid var(--air-rule)}
 .c1__si{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);height:44px}
 .c1__nx{display:flex;align-items:center;gap:12px;min-width:0;min-height:44px;white-space:nowrap;text-decoration:none;
@@ -804,7 +810,17 @@ button.nav-a{border:0;background:none;cursor:pointer}
   .c1 .logo{padding:0 6px}.c1 .logo-ac{height:32px}
   .c1 .hdr__nav{gap:6px}.c1 .nav-a{padding:0 6px}
 }
-@media (max-width:1099px){.c1__badge{display:none!important}}
+@media (max-width:1099px){.c1:not(.c1--fused) .c1__badge{display:none!important}}
+/* [b-aviso-981] (owner, 7-dic-2026): 981-1099 px, fused header (home and fighter page,
+   no strip above): the badge was hidden (no room in line beside the 3+3 menu, measured:
+   0 px to spare at 981) and the phone's chip only exists under 981, so the bar said
+   nothing about the card. There it hangs UNDER «En directo», centred, out of the flow:
+   the menu does not move. Between the label (ends ~39 px) and the menu's sliding line
+   (61 px) of the 64 px bar. */
+@media (min-width:981px) and (max-width:1099px){
+  .c1--fused .nav-a .c1__badge{position:absolute;left:50%;top:41px;margin:0;padding:.2em .4em .16em;
+    font-size:.66rem;transform:translateX(-50%);white-space:nowrap}
+}
 @media (min-width:981px){.m1{display:none!important}}
 @media (max-width:980px){
   .c1__bar{grid-template-columns:44px minmax(0,1fr) auto 44px;column-gap:8px;height:58px}

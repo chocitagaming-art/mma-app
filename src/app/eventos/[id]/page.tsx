@@ -24,6 +24,7 @@ import { FighterFullBody } from "@/components/fighter/fighter-full-body";
 import {
   bonusSummary,
   cardHeadline,
+  cardHeadlineNoOdds,
   eventHeaderTitle,
   favoriteTally,
   mainBoutOf,
@@ -263,7 +264,13 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
   const figures = mainFigures != null || nightFigures != null;
   const withFaceOff = faceOffBout != null && mainFight != null;
   const nextHeadline = withFaceOff ? upcomingMainHeadline(faceOffBout, form) : null;
-  const cardTitular = isUpcoming && !liveCard ? cardHeadline(event.bouts) : null;
+  // [b-esqueleto] (7-dic): with no odds yet the card still gets its headline
+  // (the day and the bouts): loading.tsx always reserves one, and without it the
+  // card rose ~160 px when the page replaced the skeleton.
+  const cardTitular =
+    isUpcoming && !liveCard
+      ? (cardHeadline(event.bouts) ?? cardHeadlineNoOdds(event.bouts, event.eventDate))
+      : null;
   const formCutoff = !isUpcoming && event.eventDate ? formatDate(event.eventDate) : null;
   const showActions = isUpcoming || (livePhase !== "none" && !eventOver);
 
@@ -502,7 +509,8 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
             {isUpcoming ? "Cartelera" : "Cartelera con resultados"}
           </h2>
           {/* final/v2/evento-proximo.html §2: the headline over the card,
-              from the odds (the clearest favourite, the gaps, the closest). */}
+              from the odds (the clearest favourite, the gaps, the closest);
+              with no odds yet, the day and the bouts (b-esqueleto). */}
           {cardTitular ? (
             <div className="card-top">
               <Titular secondary lede={cardTitular.lede || undefined}>

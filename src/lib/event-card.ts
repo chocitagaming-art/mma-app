@@ -434,3 +434,42 @@ export function cardHeadline(bouts: EventBout[]): ResultHeadline | null {
     winnerCorner: null,
   };
 }
+
+const CARD_DAY = new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+/**
+ * [b-esqueleto] (owner, 7-dic-2026): the headline over an upcoming card while
+ * cardHeadline has nothing to say (fewer than two favourites: a card weeks away
+ * has no odds yet). The day and the bouts, with the main event when both
+ * corners are named, and in the lede what the odds headline is waiting for.
+ * Same shape and about the same length as the odds one, so the card lands where
+ * the skeleton of eventos/[id]/loading.tsx put it. null with no bouts.
+ */
+export function cardHeadlineNoOdds(bouts: EventBout[], eventDate: string | null): ResultHeadline | null {
+  const n = bouts.length;
+  if (n === 0) return null;
+  const day = eventDate && /^\d{4}-\d{2}-\d{2}/.test(eventDate)
+    ? CARD_DAY.format(new Date(`${eventDate.slice(0, 10)}T00:00:00Z`)).replace(",", "")
+    : null;
+  const main = mainBoutOf(bouts);
+  const named = main && main.red.id != null && main.blue.id != null ? main : null;
+  const noun = n === 1 ? "combate" : "combates";
+  const priced = bouts.filter((b) => cardPick(b).kind !== "none").length;
+  const lede =
+    priced === 0
+      ? "Las casas aún no tienen cuota para ningún combate. Cuando la pongan, aquí saldrá el favorito más claro de la noche."
+      : priced < n
+        ? `Las casas solo tienen cuota en ${priced} de los ${n} combates. Cuando haya más, aquí saldrá el favorito más claro de la noche.`
+        : "Las casas ya tienen cuota, pero aún no hay dos favoritos para elegir el más claro de la noche.";
+  return {
+    pre: day ? `${day.charAt(0).toUpperCase()}${day.slice(1)}: ` : "",
+    figure: String(n),
+    post: named
+      ? ` ${noun}, con ${displayLastName(named.red.name) || named.red.name} contra ${
+          displayLastName(named.blue.name) || named.blue.name
+        } como estelar`
+      : ` ${noun} en la cartelera`,
+    lede,
+    winnerCorner: null,
+  };
+}

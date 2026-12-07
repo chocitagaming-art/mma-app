@@ -290,3 +290,38 @@ describe("/eventos/[id] before the event: the header's buttons", () => {
     expect(texto(html)).not.toContain("Ver el combate");
   });
 });
+
+describe("/eventos/[id] before the event: the headline over the card (b-esqueleto)", () => {
+  // [b-esqueleto] (owner, 7-dic-2026): loading.tsx always reserves a headline
+  // over the card; an upcoming card with no odds painted none and the card rose
+  // ~160 px when the page replaced the skeleton. With no odds it now says the day
+  // and the bouts (cardHeadlineNoOdds). This pins the page's wiring without
+  // depending on which cards production has priced (e2e/evento-caras.spec.ts).
+  const cardTop = (html: string) => html.match(/<div class="card-top">([\s\S]*?)<\/div>/)?.[1] ?? null;
+
+  it("no odds at all: the headline says the day and the bouts, the figure in <b>", async () => {
+    setEvent(EUROPE);
+    for (const b of data.detail!.bouts) {
+      b.oddsRed = null;
+      b.oddsBlue = null;
+      b.winnerId = null;
+      b.method = null;
+    }
+    const html = await renderAt("2026-12-01T12:00:00Z");
+    const top = cardTop(html);
+    expect(top, "no card-top over the card").not.toBeNull();
+    expect(top).toMatch(/class="titular titular--b"/);
+    expect(top).toMatch(/<b>3<\/b> combates/);
+    expect(texto(top!)).toContain("Adesanya contra Magomedov como estelar");
+    expect(texto(top!)).toContain("Las casas aún no tienen cuota para ningún combate");
+  });
+
+  it("with odds: the odds' headline stays (not the no-odds one)", async () => {
+    setEvent(EUROPE);
+    const html = await renderAt("2026-12-01T12:00:00Z");
+    const top = cardTop(html);
+    expect(top, "no card-top over the card").not.toBeNull();
+    expect(texto(top!)).not.toContain("Las casas aún no tienen cuota");
+    expect(texto(top!)).not.toMatch(/combates, con/);
+  });
+});
