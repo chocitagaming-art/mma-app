@@ -53,29 +53,42 @@ function pRedToday(row: TallyRow, f: ModelForecast): number | null {
 }
 
 /**
- * fight id → p for TODAY's red corner, after the reconciliation above (swapped
- * corners, «pareja barajada», direct fits first). A forecast that fits no
- * fight of `rows` is left out. Shared by the count and by the event's block.
+ * fight id → the forecast that lands on it and its p for TODAY's red corner,
+ * after the reconciliation above (swapped corners, «pareja barajada», direct
+ * fits first). A forecast that fits no fight of `rows` is left out. The fight
+ * page (lib/queries/fight-forecast.ts) uses it to find which frozen row is its
+ * own, so it agrees with the event and the history.
  */
-export function alignForecasts(rows: readonly TallyRow[], forecasts: readonly ModelForecast[]): Map<number, number> {
+export function alignForecastRows<F extends Omit<ModelForecast, "pRed">>(
+  rows: readonly TallyRow[],
+  forecasts: readonly F[],
+  pRedOf: (f: F) => number,
+): Map<number, { forecast: F; p: number }> {
   const rowById = new Map(rows.map((r) => [r.bout.fightId, r]));
-  // fight id → p_red for today's red corner. Direct fits first, then the moved ones.
-  const pByFight = new Map<number, number>();
-  const moved: ModelForecast[] = [];
+  // fight id → the forecast for today's red corner. Direct fits first, then the moved ones.
+  const byFight = new Map<number, { forecast: F; p: number }>();
+  const moved: F[] = [];
   for (const f of forecasts) {
     const own = rowById.get(f.fightId);
-    const p = own ? pRedToday(own, f) : null;
+    const p = own ? pRedToday(own, { ...f, pRed: pRedOf(f) }) : null;
     if (p == null) moved.push(f);
-    else if (!pByFight.has(f.fightId)) pByFight.set(f.fightId, p);
+    else if (!byFight.has(f.fightId)) byFight.set(f.fightId, { forecast: f, p });
   }
   for (const f of moved) {
     const fits = rows.flatMap((r) => {
-      const p = pRedToday(r, f);
+      const p = pRedToday(r, { ...f, pRed: pRedOf(f) });
       return p == null ? [] : [{ id: r.bout.fightId, p }];
     });
-    if (fits.length === 1 && !pByFight.has(fits[0].id)) pByFight.set(fits[0].id, fits[0].p);
+    if (fits.length === 1 && !byFight.has(fits[0].id)) byFight.set(fits[0].id, { forecast: f, p: fits[0].p });
   }
-  return pByFight;
+  return byFight;
+}
+
+/** fight id → p for TODAY's red corner (alignForecastRows). Shared by the count and by the event's block. */
+export function alignForecasts(rows: readonly TallyRow[], forecasts: readonly ModelForecast[]): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const [id, { p }] of alignForecastRows(rows, forecasts, (f) => f.pRed)) out.set(id, p);
+  return out;
 }
 
 export function modelTally(rows: readonly TallyRow[], forecasts: readonly ModelForecast[]): ModelTally {

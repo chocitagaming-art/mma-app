@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { forecastHit, formatFrozenAt, frozenForecastFor, type ForecastRow } from "@/lib/frozen-forecast";
+import {
+  forecastHit,
+  formatFrozenAt,
+  frozenForecastFor,
+  frozenModelForClient,
+  type ForecastRow,
+} from "@/lib/frozen-forecast";
 
 // [prox-1] The forecast frozen before the night (fight_forecasts, migration
 // 035) for ONE fight, read by /fights/[id]. Rows modelled on the real 22315
@@ -99,5 +105,36 @@ describe("formatFrozenAt", () => {
   });
   it("an unreadable date is null", () => {
     expect(formatFrozenAt("no")).toBeNull();
+  });
+});
+
+// Review of 7-dic (Codex): with the Pro switch ON the page hid the exact
+// figure in the HTML, but the whole frozen model still travelled to the
+// browser as a client component's props (RSC payload). What crosses to the
+// client with the switch on: who the favourite is (for «Acertó/Falló»), the
+// confidence tier and when it was stored; never the figure or the factors.
+describe("frozenModelForClient", () => {
+  const model = frozenForecastFor(rows, 7090, 6271)!.model!;
+
+  it("switch off: the model as it is", () => {
+    expect(frozenModelForClient(model, false)).toBe(model);
+  });
+
+  it("switch on: no exact figure, no factors, no method; the favourite, the tier and the time stay", () => {
+    const gated = frozenModelForClient(model, true);
+    expect(JSON.stringify(gated)).not.toMatch(/0\.4287|0\.5712|age_diff|decision/);
+    expect(gated.topFeatures).toEqual([]);
+    expect(gated.methodPrediction).toBeNull();
+    expect(gated.modelTrainedAt).toBeNull();
+    expect(gated.lowConfidence).toBe(false);
+    expect(gated.frozenAt).toBe(model.frozenAt);
+    // Blue was the pick (42,9 % red): the hit or miss reads the same.
+    expect(forecastHit(gated.redProbability, "blue")).toBe(forecastHit(model.redProbability, "blue"));
+    expect(forecastHit(gated.redProbability, "red")).toBe(forecastHit(model.redProbability, "red"));
+  });
+
+  it("switch on, «a la par» stays «a la par»", () => {
+    const even = frozenModelForClient({ ...model, redProbability: 0.5, blueProbability: 0.5 }, true);
+    expect(forecastHit(even.redProbability, "red")).toBeNull();
   });
 });

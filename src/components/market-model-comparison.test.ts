@@ -232,6 +232,26 @@ describe("FrozenForecastBand (a finished fight with its frozen forecast)", () =>
     expect(t).toContain("cuotas de cierre");
   });
 
+  // Review of 7-dic (Codex): the closing odds were not stored with the
+  // forecast, so they get no «Acertó/Falló» beside the stored model's: the
+  // history has no measure of the odds for that fight either.
+  it("the closing odds get no hit or miss of their own (only the stored odds do)", () => {
+    const t = texto(band({ casas: null, closing: market, winner: "red" }));
+    expect(t).toContain("cuotas de cierre");
+    expect(t).toMatch(/Modelo\s*Falló/);
+    expect(t).not.toMatch(/Casas\s*(Acertó|Falló)/);
+  });
+
+  // Review of 7-dic (Codex): with no odds at all (neither stored nor today's)
+  // the stored factors and method went with the comparison.
+  it("without any odds the stored factors and method are still there (no points against the odds)", () => {
+    const method = { probabilities: { decision: 0.52, ko: 0.39, submission: 0.09 }, predicted: "decision" as const, trainedAt: null };
+    const t = texto(band({ casas: null, closing: null, model: { ...frozen, methodPrediction: method } }));
+    expect(t).toContain("Factores del modelo");
+    expect(t).toContain("¿Cómo acaba?");
+    expect(t).not.toMatch(/puntos|frente a las casas|coincidían|discrepaba/);
+  });
+
   it("low confidence: said, and no verdict against the odds", () => {
     const t = texto(band({ model: { ...frozen, lowConfidence: true } }));
     expect(t).toContain("Baja confianza");
@@ -370,5 +390,43 @@ describe("[pro] switch off: the fight page is as without it", () => {
     ].join("");
     expect(html).not.toContain("pro-lock");
     expect(html).toContain("El modelo da a Israel Adesanya un 42 %");
+  });
+});
+
+// Review of 7-dic (Codex): before the fight the stored model was compared with
+// TODAY's odds, while the event page and the band after the result compare it
+// with the odds stored with it. Model 60 % red and odds 60 % red when stored;
+// today the odds turned to 60 % blue.
+describe("a stored forecast is compared with the odds stored with it", () => {
+  const stored: FrozenModel = { ...frozen, redProbability: 0.6, blueProbability: 0.4, topFeatures: [] };
+  const storedCasas = { redImplied: 0.6, blueImplied: 0.4, oddsRed: 1.6, oddsBlue: 2.4, frozenAt: frozen.frozenAt };
+  const today = { favorite: "blue" as const, redImplied: 0.4, blueImplied: 0.6 };
+  const withStored = (child: ReactElement, frozenCasas: typeof storedCasas | null) =>
+    texto(renderToStaticMarkup(createElement(FightPredictionProvider, { ...ids, frozen: stored, frozenCasas }, child)));
+
+  it("ModelPanel: the verdict is against the stored odds (they agreed), not today's", () => {
+    const t = withStored(createElement(ModelPanel, { ...names, market: today }), storedCasas);
+    expect(t).toContain("Modelo y casas coincidían al guardarla");
+    expect(t).not.toContain("discrepa");
+  });
+
+  it("the band: no points against today's odds, and it says the odds are the stored ones", () => {
+    const t = withStored(
+      createElement(MarketModelComparison, { ...names, redFighterId: 7090, blueFighterId: 6914, market: today }),
+      storedCasas,
+    );
+    expect(t).toContain("frente a las casas al guardarla");
+    expect(t).toContain("La diferencia con las casas es de menos de 1 punto");
+  });
+
+  it("without stored odds it compares with today's and says so", () => {
+    const panel = withStored(createElement(ModelPanel, { ...names, market: today }), null);
+    expect(panel).toContain("El modelo discrepa de las casas");
+    expect(panel).toContain("con las cuotas de hoy: las de entonces no se guardaron");
+    const band = withStored(
+      createElement(MarketModelComparison, { ...names, redFighterId: 7090, blueFighterId: 6914, market: today }),
+      null,
+    );
+    expect(band).toContain("frente a las cuotas de hoy (las de entonces no se guardaron)");
   });
 });
