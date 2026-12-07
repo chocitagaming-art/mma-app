@@ -375,15 +375,15 @@ describe("LiveStatsBand: «Combate a combate»", () => {
     expect(text(html)).not.toContain("desde las");
   });
 
-  it("entre with a method as the database writes it → «Sumisión», never «SUB - Heel Hook»", () => {
+  it("entre with a method as the database writes it → «Sumisión (llave de talón)», never «SUB - Heel Hook» [e-metodos]", () => {
     // Toro (index 4) wins by «SUB - Heel Hook» and is the last result.
     const view = withDbMethods(viewOf("entre", 5, "next"));
     const html = band(view);
-    expect(text(block(block(html, "last"), "last__m"))).toBe("Sumisión · R3 · 4:34 Sorpresa Leal 70 %");
+    expect(text(block(block(html, "last"), "last__m"))).toBe("Sumisión (llave de talón) · R3 · 4:34 Sorpresa Leal 70 %");
     expect(html).not.toContain("SUB - Heel Hook");
     // And a «KO/TKO - Punch» one.
     const ko = withDbMethods(viewOf("entre", 2, "next"));
-    expect(text(block(block(band(ko), "last"), "last__m"))).toBe("KO/TKO · R1 · 2:10 Favorito Rojas 70 %");
+    expect(text(block(block(band(ko), "last"), "last__m"))).toBe("KO/TKO (golpe) · R1 · 2:10 Favorito Rojas 70 %");
   });
 
   it("terminado → .last of the main event and «Después de la velada»", () => {
@@ -533,8 +533,8 @@ describe("LiveNight: «La noche»", () => {
     expect(text(track)).toContain("KO Aliskerov");
     expect(text(track)).toContain("KO Stirling");
     expect(text(track)).not.toContain("—");
-    expect(track).toContain('aria-label="Combate 5: Gema Toro contra Hugo Leal, gana Gema Toro por sumisión, perdió el favorito"');
-    expect(track).toContain('aria-label="Combate 2: Ana Rojas contra Bea Azul, gana Ana Rojas por KO/TKO, ganó el favorito"');
+    expect(track).toContain('aria-label="Combate 5: Gema Toro contra Hugo Leal, gana Gema Toro por sumisión (llave de talón), perdió el favorito"');
+    expect(track).toContain('aria-label="Combate 2: Ana Rojas contra Bea Azul, gana Ana Rojas por KO/TKO (golpe), ganó el favorito"');
     expect(html).not.toContain("SUB - Heel Hook");
   });
 

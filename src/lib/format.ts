@@ -215,11 +215,170 @@ export function isDecisionMethod(method: string | null): boolean {
   return /^[ums]-dec$/u.test(key) || /\bdecision\b/u.test(key);
 }
 
-export function formatMethod(method: string | null): string {
-  if (!method) {
+// [e-metodos] The detail behind the ufcstats code («KO/TKO - Punches», «SUB -
+// Rear Naked Choke», «DQ - Knee»), lowercase and without accents/punctuation
+// noise (see detailKey), mapped to the words a Spanish broadcast uses.
+const METHOD_DETAIL_ES: Record<string, string> = {
+  // Strikes
+  punch: "golpe",
+  punches: "golpes",
+  "punch to head": "golpe a la cabeza",
+  "punches to head": "golpes a la cabeza",
+  kick: "patada",
+  kicks: "patadas",
+  "head kick": "patada a la cabeza",
+  "body kick": "patada al cuerpo",
+  "leg kick": "patada a la pierna",
+  "leg kicks": "patadas a la pierna",
+  "spinning back kick": "patada giratoria",
+  "spinning wheel kick": "patada giratoria",
+  "spinning back fist": "puño giratorio",
+  "spinning back elbow": "codazo giratorio",
+  knee: "rodillazo",
+  knees: "rodillazos",
+  "flying knee": "rodillazo en salto",
+  elbow: "codazo",
+  elbows: "codazos",
+  slam: "proyección",
+  "doctor stoppage": "parada médica",
+  "doctors stoppage": "parada médica",
+  "corner stoppage": "parada de la esquina",
+  injury: "lesión",
+  retirement: "abandono",
+  // Submissions
+  "rear naked choke": "mataleón",
+  guillotine: "guillotina",
+  "guillotine choke": "guillotina",
+  triangle: "triángulo",
+  "triangle choke": "triángulo",
+  "inverted triangle": "triángulo invertido",
+  "triangle armbar": "palanca de brazo desde triángulo",
+  kimura: "kimura",
+  americana: "americana",
+  keylock: "americana",
+  armbar: "palanca de brazo",
+  "straight armbar": "palanca de brazo",
+  "arm triangle": "triángulo de brazo",
+  "arm triangle choke": "triángulo de brazo",
+  "darce choke": "d'arce",
+  darce: "d'arce",
+  "anaconda choke": "anaconda",
+  anaconda: "anaconda",
+  "heel hook": "llave de talón",
+  kneebar: "palanca de rodilla",
+  "ankle lock": "llave de tobillo",
+  "toe hold": "llave de pie",
+  "calf slicer": "aplastamiento de gemelo",
+  "neck crank": "palanca de cuello",
+  "north south choke": "estrangulación norte-sur",
+  "von flue choke": "von flue",
+  "ezekiel choke": "ezequiel",
+  "peruvian necktie": "corbata peruana",
+  omoplata: "omoplata",
+  twister: "twister",
+  "other choke": "estrangulación",
+  "other lock": "llave",
+  choke: "estrangulación",
+  lock: "llave",
+};
+
+// The head of a method string mapped to its Spanish family. The family that
+// carries a detail is the only one painted with it; an overturned result keeps
+// its family alone (the technique behind it no longer stands).
+const METHOD_HEAD: Record<string, { label: string; detail: boolean }> = {
+  "ko/tko": { label: "KO/TKO", detail: true },
+  ko: { label: "KO/TKO", detail: true },
+  tko: { label: "KO/TKO", detail: true },
+  kotko: { label: "KO/TKO", detail: true },
+  knockout: { label: "KO/TKO", detail: true },
+  "technical knockout": { label: "KO/TKO", detail: true },
+  sub: { label: "Sumisión", detail: true },
+  submission: { label: "Sumisión", detail: true },
+  dq: { label: "Descalificación", detail: true },
+  disqualification: { label: "Descalificación", detail: true },
+  overturned: { label: "Resultado anulado", detail: false },
+  cnc: { label: "Sin resultado", detail: false },
+  nc: { label: "Sin resultado", detail: false },
+  "no contest": { label: "Sin resultado", detail: false },
+};
+
+/** «D'Arce Choke» → «darce choke», «Rear-Naked Choke» → «rear naked choke». */
+function detailKey(detail: string): string {
+  return detail
+    .toLowerCase()
+    .replace(/['’]/gu, "")
+    .replace(/[-/_]+/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+/** The Spanish words of a detail; unknown ones stay as written; «Other» says nothing. */
+function translateDetail(detail: string): string | null {
+  const key = detailKey(detail);
+  if (!key || key === "other") return null;
+  const known = METHOD_DETAIL_ES[key];
+  if (known) return known;
+  // «Other - Choke» / «Other - Lock»: drop the «other» and read the rest.
+  const rest = key.startsWith("other ") ? METHOD_DETAIL_ES[key.slice(6)] : undefined;
+  if (rest) return rest;
+  // «illegal knee» → «rodillazo ilegal».
+  const illegal = /^illegal (.+)$/u.exec(key);
+  if (illegal && METHOD_DETAIL_ES[illegal[1]]) return `${METHOD_DETAIL_ES[illegal[1]]} ilegal`;
+  return detail.trim();
+}
+
+/** «KO/TKO - Punches» → head «KO/TKO», detail «Punches»; «TKO (punches)» too. */
+function splitMethod(method: string): { head: string; detail: string | null } {
+  const parens = /^([^()]+?)\s*\((.*)\)\s*$/u.exec(method);
+  if (parens) return { head: parens[1].trim(), detail: parens[2].trim() || null };
+  const dash = method.indexOf(" - ");
+  if (dash >= 0) return { head: method.slice(0, dash).trim(), detail: method.slice(dash + 3).trim() || null };
+  const bareDash = /^(.+?)\s+-\s*$/u.exec(method);
+  if (bareDash) return { head: bareDash[1].trim(), detail: null };
+  return { head: method.trim(), detail: null };
+}
+
+/**
+ * [e-metodos] The method's family in Spanish, without the detail («KO/TKO»,
+ * «Sumisión», «Decisión unánime»…). For text that branches on the family (the
+ * verb of the event lede); what the reader sees is {@link formatMethod}.
+ */
+export function formatMethodCategory(method: string | null): string {
+  if (!method?.trim()) {
     return "—";
   }
+  const { head } = splitMethod(method.trim());
+  const family = METHOD_HEAD[head.toLowerCase()];
+  return family ? family.label : formatMethodWithoutDetail(method);
+}
 
+/**
+ * The method in Spanish, with its detail when the database has one:
+ * «KO/TKO (golpes)», «Sumisión (mataleón)», «Decisión unánime»,
+ * «Descalificación». A detail we do not know stays as written behind the
+ * family («Sumisión (Suloev Stretch)»), never empty. Display only: the win-
+ * method buckets and the stats keep reading the raw text.
+ */
+export function formatMethod(method: string | null): string {
+  if (!method?.trim()) {
+    return "—";
+  }
+  const raw = method.trim();
+  if (METHOD_ES[raw.toLowerCase()]) {
+    return METHOD_ES[raw.toLowerCase()];
+  }
+  const { head, detail } = splitMethod(raw);
+  const family = METHOD_HEAD[head.toLowerCase()];
+  if (!family) {
+    return formatMethodWithoutDetail(method);
+  }
+  const words = family.detail && detail ? translateDetail(detail) : null;
+  return words ? `${family.label} (${words})` : family.label;
+}
+
+// The keyword fallback for a method whose head is not a known code (free-form
+// ESPN text, decisions with their kind). It never adds a detail.
+function formatMethodWithoutDetail(method: string): string {
   const key = method.trim().toLowerCase();
   if (METHOD_ES[key]) {
     return METHOD_ES[key];

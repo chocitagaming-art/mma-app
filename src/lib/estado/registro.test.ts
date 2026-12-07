@@ -47,11 +47,11 @@ describe("[n-7 rev] fechaCortaMadrid · la fecha de una velada como en la maquet
 });
 
 describe("[b-metodos] textoSellado · la línea «sellado» en español", () => {
-  it("con la traducción en frase de la web (methodWords): KO/TKO, decisión, sumisión", () => {
-    expect(textoSellado("Ian Machado Garry", "KO/TKO - Punches", 4)).toBe("sellado · Ian Machado Garry gana por KO/TKO en el R4");
+  it("con la traducción en frase de la web (methodWords), con su detalle [e-metodos]: KO/TKO (golpes), decisión, sumisión (triángulo)", () => {
+    expect(textoSellado("Ian Machado Garry", "KO/TKO - Punches", 4)).toBe("sellado · Ian Machado Garry gana por KO/TKO (golpes) en el R4");
     expect(textoSellado("Abdul Hussein", "U-DEC", 3)).toBe("sellado · Abdul Hussein gana por decisión unánime en el R3");
-    expect(textoSellado("Jafel Filho", "SUB - Triangle Choke", 1)).toBe("sellado · Jafel Filho gana por sumisión en el R1");
-    expect(textoSellado("Mario Bautista", "SUB - Heel Hook", 2)).toBe("sellado · Mario Bautista gana por sumisión en el R2");
+    expect(textoSellado("Jafel Filho", "SUB - Triangle Choke", 1)).toBe("sellado · Jafel Filho gana por sumisión (triángulo) en el R1");
+    expect(textoSellado("Mario Bautista", "SUB - Heel Hook", 2)).toBe("sellado · Mario Bautista gana por sumisión (llave de talón) en el R2");
   });
 
   it("sin método todavía (llega horas después) o sin asalto, no se inventa", () => {

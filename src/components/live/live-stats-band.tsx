@@ -93,16 +93,18 @@ export const isEnded = (row: LiveRow) => row.state === "finished" || row.state =
 export const inRunningOrder = (rows: LiveRow[]) => [...rows].sort((a, b) => a.position - b.position);
 
 /**
- * The method in Spanish. formatMethod leaves the database's «SUB - Heel Hook»
- * or «SUB - Kneebar» as they are, so the KO/submission buckets of the
- * win-method count (bucketWinMethod, same priority) decide those first; the
- * rest (decisions with their kind, DQ…) stays formatMethod's.
+ * The method in Spanish, with its detail [e-metodos]: formatMethod reads the
+ * database's codes («SUB - Heel Hook» → «Sumisión (llave de talón)»). Only a
+ * free-form text it leaves untranslated falls back to the KO/submission
+ * buckets of the win-method count (bucketWinMethod).
  */
 export function methodText(method: string): string {
+  const text = formatMethod(method);
+  if (text !== method.trim()) return text;
   const bucket = bucketWinMethod(method);
   if (bucket === "ko") return "KO/TKO";
   if (bucket === "submission") return "Sumisión";
-  return formatMethod(method);
+  return text;
 }
 
 /** «decisión unánime», «KO/TKO», «sumisión» (in a sentence), or null with no method. */

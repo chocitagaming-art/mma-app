@@ -1,7 +1,7 @@
 import type { FightResult } from "@/components/broadcast/result-mark";
 import { displayLastName } from "@/lib/fight-headline";
 import { isNoContestMethod } from "@/lib/fight-result";
-import { formatMethod } from "@/lib/format";
+import { formatMethod, formatMethodCategory } from "@/lib/format";
 import { marketFavorite } from "@/lib/odds";
 import type { EventBout, EventBoutFighter, LastEventResults } from "@/lib/types";
 
@@ -230,7 +230,8 @@ export function mainResultHeadline(bout: EventBout): ResultHeadline | null {
     };
   }
 
-  const verb = how === "KO/TKO" ? "tumba a" : how === "Sumisión" ? "somete a" : "gana a";
+  const family = formatMethodCategory(method);
+  const verb = family === "KO/TKO" ? "tumba a" : family === "Sumisión" ? "somete a" : "gana a";
   const at = seconds(bout.endTime);
   const left = at == null ? null : 300 - at;
   const lede = `${how}${bout.endTime ? ` a los ${bout.endTime}` : ""} del asalto ${round}.${market}`;
