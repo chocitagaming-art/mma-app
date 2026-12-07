@@ -53,14 +53,25 @@ async function abrir(page: Page, url: string, payload: Record<string, unknown>, 
   await expect(page.locator("header[data-site-header]")).toHaveClass(/(^|\s)c1--fused(\s|$)/);
 }
 
-/** The header's red line: the widest box in it painting a 3 px inset shadow at its top. */
+/**
+ * The header's red line: the widest box in it painting a 3 px inset shadow at its
+ * top IN --tally-fill. The colour counts: .c1__bar always carries a transparent one
+ * (its base rule), and a line that lost its colour must not pass for the red line.
+ */
 async function raya(page: Page) {
   return page.evaluate(() => {
     const header = document.querySelector("header[data-site-header]")!;
+    // --tally-fill as the browser writes a colour (rgb(210, 10, 10)), resolved here.
+    const probe = document.createElement("i");
+    probe.style.color = "var(--tally-fill)";
+    header.appendChild(probe);
+    const rojo = getComputedStyle(probe).color;
+    probe.remove();
     let best: { left: number; right: number; top: number } | null = null;
     for (const el of [header, ...header.querySelectorAll("*")]) {
       if (!(el as HTMLElement).checkVisibility()) continue;
-      if (!/0px 3px 0px 0px inset/.test(getComputedStyle(el).boxShadow)) continue;
+      const shadow = getComputedStyle(el).boxShadow;
+      if (!/0px 3px 0px 0px inset/.test(shadow) || !shadow.startsWith(`${rojo} `)) continue;
       const r = el.getBoundingClientRect();
       if (!best || r.width > best.right - best.left) best = { left: r.left, right: r.right, top: r.top };
     }

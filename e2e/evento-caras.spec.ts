@@ -1025,7 +1025,11 @@ test("el esqueleto de la ficha cae donde cae la página: póster, primera fila, 
 // sobre la cartelera. Con cuotas, el favorito más claro (cardHeadline); sin ellas
 // (una velada lejana: la 1104 a 7-dic, 0 de 13 combates con cuota), la fecha y los
 // combates (cardHeadlineNoOdds). FALLA con el código viejo en la que no tiene cuotas.
-test("toda velada próxima con cartelera lleva titular sobre ella, tenga cuotas o no", async ({ page }) => {
+// Depende de lo que haya en la base: cuando las casas pongan cuota a todas, ya no
+// pasa por el camino sin cuotas. El cableado de la página lo fija, sin base,
+// src/app/eventos/[id]/event-page.test.ts («the headline over the card»). Aquí no se
+// sale en verde sin mirar nada: tiene que haber veladas y al menos una con filas.
+test("toda velada próxima con cartelera lleva titular sobre ella, tenga cuotas o no", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/eventos");
   const hrefs = await page.evaluate(() => {
@@ -1038,14 +1042,23 @@ test("toda velada próxima con cartelera lleva titular sobre ella, tenga cuotas 
     }
     return [...out].slice(0, 4);
   });
-  test.skip(hrefs.length === 0, "no hay veladas en «Próximos» con cartelera");
+  expect(hrefs.length, "no hay veladas en «Próximos» con cartelera: la prueba no mira nada").toBeGreaterThan(0);
+  const miradas: string[] = [];
   for (const href of hrefs) {
     await page.goto(href);
     const filas = page.locator('[data-testid="card-row"]');
-    if ((await filas.count()) === 0) continue; // en directo o sin filas: no aplica
+    if ((await filas.count()) === 0) {
+      // En directo o sin filas: no aplica, pero queda dicho.
+      testInfo.annotations.push({ type: "sin filas", description: href });
+      continue;
+    }
     // El <p> de la página: el esqueleto de loading.tsx dibuja un <div class="titular">.
     const titular = page.locator(".card-top p.titular:visible");
     await expect(titular, `${href}: sin titular sobre la cartelera`).toBeVisible();
     await expect(titular.locator("b"), `${href}: el titular sin su cifra`).toHaveText(/^\d+$/);
+    const sinCuotas = /\d+ combates?(, con | en la cartelera)/.test((await titular.textContent()) ?? "");
+    miradas.push(`${href} (${sinCuotas ? "sin cuotas" : "con cuotas"})`);
   }
+  expect(miradas.length, `ninguna de ${hrefs.join(", ")} tiene filas: la prueba no mira nada`).toBeGreaterThan(0);
+  testInfo.annotations.push({ type: "titulares mirados", description: miradas.join(", ") });
 });
