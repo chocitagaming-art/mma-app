@@ -189,6 +189,22 @@ function writeSaved(entry: string, saved: Saved) {
   }
 }
 
+/**
+ * The new cards go where the button was, so the page should stay still. But
+ * with the reader at the end of the page the button is at the top of the screen
+ * and no card is in view: Chrome anchors the scroll to the first thing it sees,
+ * the button's own block, and follows it 24 cards down (2,198 px at 1440x900,
+ * the focus on a card out of sight; second review, 7-dic-2026). Scroll
+ * anchoring is off for the frame that inserts them: nothing above the screen
+ * changes, so there is nothing for it to keep in place.
+ */
+function holdScrollAnchor() {
+  const style = document.documentElement.style;
+  const before = style.overflowAnchor;
+  style.overflowAnchor = "none";
+  requestAnimationFrame(() => requestAnimationFrame(() => (style.overflowAnchor = before)));
+}
+
 type RosterListProps = {
   /** The server-rendered cards of this page (<li>s). */
   children: ReactNode;
@@ -312,6 +328,7 @@ export function RosterList({
       const added = freshItems(body.items, [...initialIds, ...items.map((item) => item.fighter.id)]);
       const nextItems = [...items, ...added];
       const nextLast = body.items.length ? next : totalPages;
+      holdScrollAnchor();
       setItems(nextItems);
       setLastPage(nextLast);
       setShown(initialShown + nextItems.length);

@@ -116,10 +116,16 @@ test("«Cargar 24 más» añade los 24 siguientes sin recargar, sin saltar y con
   );
   expect(esperados).toHaveLength(24);
 
-  // 🪤 The site's footer can still be filling in (316 px of its 700, measured
-  // 7-dic-2026): if the page grows under us WHILE loading, Chrome moves the
-  // scroll by itself (307 px, with the focus still on the button) and the
-  // jump is not the button's. Measure on a page that has stopped growing.
+  // 🪤 The site's footer band loads when it gets near (footer-show-lazy.tsx):
+  // it unfolds and grows (316 px of its 842 in next dev, measured 7-dic-2026)
+  // once the button is scrolled into view, and with the reader at the bottom
+  // stickToBottom takes the scroll to the new bottom: the jump is not the
+  // button's. A page that has stopped growing is not enough (the band is still
+  // folded then, waiting to be near): bring it near, wait for its words
+  // (.p3__sub) and for the page to stop growing, and only then measure
+  // (second review, 7-dic-2026; reproduced with the JS chunks delayed 3 s).
+  await boton.scrollIntoViewIfNeeded();
+  await expect(page.locator("footer .p3__sub")).toBeAttached();
   await expect
     .poll(async () => {
       const antes = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -538,4 +544,37 @@ test("Revisión 2: lo guardado de /fighters no crece sin límite", async ({ page
   await page.getByRole("button", { name: "Cargar 24 más" }).click();
   await expect(page.locator(PLANTILLA)).toHaveCount(72);
   expect(await page.evaluate(() => sessionStorage.getItem("otra:cosa"))).toBe("1");
+});
+
+// Segunda revisión (7-dic-2026), buscando por qué saltaba la prueba del foco:
+// con el lector al final de la página, el botón queda arriba de la pantalla y
+// ninguna tarjeta a la vista. Chrome ancla el scroll al primero que ve, el
+// propio bloque del botón, y al llegar las 24 lo sigue hacia abajo: 2.198 px
+// de salto, y el foco en una tarjeta fuera de la pantalla.
+test("Revisión 3: desde el final de la página, «Cargar 24 más» no mueve el scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/fighters");
+  await esperarHidratacion(page);
+  const alFinal = () => page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  await alFinal();
+  await expect(page.locator("footer .p3__sub")).toBeAttached();
+  await expect
+    .poll(async () => {
+      const antes = await page.evaluate(() => document.documentElement.scrollHeight);
+      await page.waitForTimeout(300);
+      return antes === (await page.evaluate(() => document.documentElement.scrollHeight));
+    })
+    .toBe(true);
+  await alFinal();
+  const boton = page.getByRole("button", { name: "Cargar 24 más" });
+  await expect(boton).toBeInViewport();
+  await expect(page.locator(PLANTILLA).nth(23)).not.toBeInViewport();
+  const scrollAntes = await page.evaluate(() => scrollY);
+  await boton.click();
+  await expect(page.locator(PLANTILLA)).toHaveCount(48);
+  const primeroNuevo = page.locator(PLANTILLA).nth(24);
+  await expect(primeroNuevo).toBeFocused();
+  await expect(primeroNuevo).toBeInViewport();
+  const scrollDespues = await page.evaluate(() => scrollY);
+  expect(Math.abs(scrollDespues - scrollAntes), "el scroll saltó al cargar").toBeLessThanOrEqual(2);
 });
