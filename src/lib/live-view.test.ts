@@ -1005,13 +1005,13 @@ describe("screenOff: the off screen never reads the page state (P0-3)", () => {
 // also tags a round still being fought «End of round» (15409, 12872).
 describe("buildLiveView · e-ko-mitad: la fila sabe si ESPN sostiene el fin de asalto con tiempo", () => {
   const KO = PRELIMS + 25 * MIN;
-  function koView(now: number) {
+  function koView(now: number, updatedAt: string | null = null) {
     const bouts = afterOpener();
     return buildLiveView(
       snap({
         now,
         bouts,
-        live: [liveRow(byId(bouts, 102), "in", { period: 2, clock: "4:15", statusName: "STATUS_END_OF_ROUND" })],
+        live: [{ ...liveRow(byId(bouts, 102), "in", { period: 2, clock: "4:15", statusName: "STATUS_END_OF_ROUND" }), updatedAt }],
         samples: [
           postSample(101, PRELIMS + 12 * MIN),
           [102, [{ state: "in", statusName: "STATUS_END_OF_ROUND", period: 2, displayClock: "4:15", byFighter: {}, sampledAt: pg(KO) }]],
@@ -1030,5 +1030,12 @@ describe("buildLiveView · e-ko-mitad: la fila sabe si ESPN sostiene el fin de a
     const view = koView(KO + 90_000);
     expect(view.state).toBe("combate");
     expect(view.focus?.stopped).toBe(true);
+  });
+
+  // Codex review (R3): the ingest down right after the «End» (its last pass, the row's updated_at)
+  // is no stoppage, however long the page waits; with the writer alive, the same 90 s.
+  it("la ingesta cae tras el «End R2 · 4:15» → sin `stopped` aunque pasen 5 min; viva, `stopped`", () => {
+    expect(koView(KO + 5 * MIN, pg(KO + 10_000)).focus?.stopped ?? false).toBe(false);
+    expect(koView(KO + 5 * MIN, pg(KO + 5 * MIN - 5_000)).focus?.stopped).toBe(true);
   });
 });

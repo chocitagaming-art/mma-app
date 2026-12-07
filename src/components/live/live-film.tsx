@@ -109,6 +109,8 @@ export type LiveFilmProps = {
   endTime?: string | null;
   /** [e-ko-mitad] The page's time, for how long ESPN has held a round ended with time left (stoppageHeld). */
   now?: Date;
+  /** [e-ko-mitad] The writer's last pass (live_fight_stats.updated_at): «held» is measured no later (heldUntil). */
+  lastPass?: string | null;
 };
 
 /** The anchor of the strip's «Leyenda y detalle, más abajo ↓»: the heading of the full film's block (live-stats-band.tsx). */
@@ -203,6 +205,7 @@ export function LiveFilm({
   endRound,
   endTime,
   now: pageNow,
+  lastPass,
 }: LiveFilmProps) {
   const timeline = buildFightTimeline(samples, red.id, blue.id);
   if (!timeline) return null;
@@ -217,7 +220,7 @@ export function LiveFilm({
   // 4:03); without one (sealing), the last sample's time played and no word that claims anything.
   const played = filmClock(now);
   const clock = live
-    ? { ...filmClockOn(samples[samples.length - 1], scheduledRounds, stoppageHeld(samples, pageNow)), official: false }
+    ? { ...filmClockOn(samples[samples.length - 1], scheduledRounds, stoppageHeld(samples, pageNow, lastPass)), official: false }
     : fichaFilmClock(now, endRound ?? null, endTime ?? null);
   // [e-ko-mitad] a round ESPN ended with time left (a KO): «Fin del R2» / «esperando a ESPN»
   const clockWord = live ? (clock.left ? "quedan" : clock.ended ? ENDED_WAIT : null) : clock.official ? "final" : null;

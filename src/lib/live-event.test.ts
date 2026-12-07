@@ -1385,3 +1385,71 @@ describe("b-jueces · parada en el último asalto medida hasta ahora (como stopp
     expect(stoppageHeld(end, new Date(now))).toBe(true);
   });
 });
+
+// [e-ko-mitad] Codex review (R3): «held» was measured up to NOW. With the
+// ingest down right during a false «End» (12872: «End R2 · 4:34» with the
+// clock running on), the page would announce a stoppage 90 s later from
+// nothing. live_fight_stats.updated_at is rewritten on EVERY writer pass
+// (mma-ingesta repositories/live_stats.py, `updated_at = NOW()` while not
+// is_final), so «held» is measured up to min(now, last pass).
+describe("e-ko-mitad · una ingesta caída no fabrica una parada (sostenido hasta la última pasada)", () => {
+  const time = (s: FightTimelineSample) => parseEventTimestamp(s.sampledAt)!.getTime();
+  const pgAt = (ms: number) => new Date(ms).toISOString().replace("T", " ").replace(".000Z", "+00");
+
+  it("12872: «End R2 · 4:34» falso y la ingesta cae tras su 2.ª muestra → nunca es parada; viva, sí sostiene", () => {
+    const fake = ESPN_12872_R2.slice(0, 2); // 13:49:15 and 13:49:40, both «4:34»
+    const lastPass = fake[1].sampledAt;
+    const from = time(fake[0]);
+    for (const ms of [STOPPAGE_HELD_MS, 105_000, 10 * 60_000]) {
+      expect(stoppageHeld(fake, new Date(from + ms), lastPass), String(ms)).toBe(false);
+    }
+    // The writer alive (its last pass just now): the same 90 s rule as before.
+    expect(stoppageHeld(fake, new Date(from + 105_000), pgAt(from + 100_000))).toBe(true);
+    // No mark (an old row, a mock): up to now, as before.
+    expect(stoppageHeld(fake, new Date(from + 105_000), null)).toBe(true);
+    // A last pass after `now` (clock skew): up to now.
+    expect(stoppageHeld(fake, new Date(from + 60_000), pgAt(from + 200_000))).toBe(false);
+  });
+
+  it("último asalto (15409, «End R3 · 1:58» falso): con la ingesta caída sigue en curso y no sella", () => {
+    const fake = ESPN_15409_R3.slice(0, 8); // ... «End R3 · 1:58» at 17:02:59 and 17:03:23
+    const tail = fake[fake.length - 1];
+    const row = (updatedAt: string | null): LiveFightStats => ({
+      fightId: 15409,
+      state: "in",
+      statusName: tail.statusName,
+      statusDetail: null,
+      period: tail.period,
+      displayClock: tail.displayClock,
+      updatedAt,
+      byFighter: {},
+    });
+    const now = new Date(time(fake[6]) + 3 * 60_000);
+    const down = liveSignals([row(tail.sampledAt)], new Map([[15409, fake]]), now, new Map([[15409, 3]]));
+    expect(down.inProgressIds.has(15409)).toBe(true);
+    expect(down.lastRoundWait.size).toBe(0);
+    expect(down.endedAt.size).toBe(0);
+    // The writer alive and ESPN still there: a stoppage, as before.
+    const alive = liveSignals([row(pgAt(now.getTime()))], new Map([[15409, fake]]), now, new Map([[15409, 3]]));
+    expect(alive.lastRoundWait.get(15409)).toEqual({ at: new Date(time(fake[6])), round: 3, judges: false });
+  });
+
+  it("END_OF_FIGHT sin su muestra: el «End» se mide hasta la última pasada, no hasta ahora", () => {
+    const ko = ESPN_18255_R3.slice(0, 6); // a single «End R3 · 2:06»
+    const koAt = time(ko[ko.length - 1]);
+    const row: LiveFightStats = {
+      fightId: 18255,
+      state: "in",
+      statusName: "STATUS_END_OF_FIGHT",
+      statusDetail: null,
+      period: 3,
+      displayClock: "2:06",
+      updatedAt: pgAt(koAt + 30_000),
+      byFighter: {},
+    };
+    const now = new Date(koAt + 200_000);
+    const s = liveSignals([row], new Map([[18255, ko]]), now, new Map([[18255, 3]]));
+    expect(s.lastRoundWait.size).toBe(0);
+    expect(s.endedAt.get(18255)).toEqual(now);
+  });
+});

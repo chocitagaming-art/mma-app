@@ -423,7 +423,10 @@ export function buildLiveView(s: LiveSnapshot, now: Date = s.now): LiveView {
       endedAt: signals.endedAt.get(bout.fightId) ?? null,
       status: confirmed ? (s.liveStats.get(bout.fightId)?.statusName ?? null) : null,
       lastRound: wait ? { round: wait.round, judges: wait.judges } : null,
-      ...(confirmed && stoppageHeld(s.sampleSeries.get(bout.fightId) ?? [], now) ? { stopped: true as const } : {}),
+      ...(confirmed &&
+      stoppageHeld(s.sampleSeries.get(bout.fightId) ?? [], now, s.liveStats.get(bout.fightId)?.updatedAt)
+        ? { stopped: true as const }
+        : {}),
     };
   });
 

@@ -72,6 +72,8 @@ export type FightFilmProps = {
   acta?: readonly FichaActaRound[];
   /** [e-ko-mitad] The time to measure against how long ESPN has held a round ended with time left (stoppageHeld); default now. */
   now?: Date;
+  /** [e-ko-mitad] The writer's last pass (live_fight_stats.updated_at): «held» is measured no later (heldUntil). */
+  lastPass?: string | null;
 };
 
 type Corner = "r" | "b";
@@ -131,6 +133,7 @@ export function FightFilm({
   beside = false,
   acta = [],
   now,
+  lastPass,
 }: FightFilmProps) {
   // Same condition as the page's hasFilm (fights/[id]/page.tsx): no timeline,
   // no film.
@@ -155,7 +158,7 @@ export function FightFilm({
     endTime,
     ongoing,
     scheduledRounds,
-    ongoing ? stoppageHeld(samples, now) : false,
+    ongoing ? stoppageHeld(samples, now, lastPass) : false,
   );
   // [pelicula] 6-dic: the bars per round under the chart (film-rounds.tsx, shared with /en-vivo).
   // [b-acta] 7-dic: from the official record when the page has it whole; ESPN's live count otherwise.

@@ -401,6 +401,12 @@ describe("LiveFilm · barritas por asalto y reloj «quedan» (1105, 21254)", () 
     expect(html).toContain('class="film__clk film__clk--rest"');
     const aria = /<svg[^>]*role="img"[^>]*aria-label="([^"]*)"/.exec(html)?.[1] ?? "";
     expect(aria).not.toContain("quedan");
+    // Codex review (R3): the ingest down right after the «End» (lastPass, the row's updated_at): no stoppage.
+    const iso = (ms: number) => new Date(ms).toISOString().replace("T", " ").replace(".000Z", "+00");
+    const down = renderToStaticMarkup(
+      createElement(LiveFilm, { samples, red: A, blue: O, live: true, now: new Date(ko + 300_000), lastPass: iso(ko + 10_000) }),
+    );
+    expect(clk(down)).toBe("R2 4:15 quedan");
   });
 
   // [reloj] fix 6-dic (revisión): once over, the film's clock is the OFFICIAL one when there is a

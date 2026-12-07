@@ -417,12 +417,31 @@ export function roundBell(statusName: string | null, displayClock: string | null
 export const STOPPAGE_HELD_MS = 90_000;
 
 /**
+ * [e-ko-mitad] Codex review (R3): the time up to which ESPN can be said to
+ * hold a sample: `now`, but never past the writer's last pass. mma-ingesta
+ * rewrites live_fight_stats.updated_at on EVERY pass while the row is not
+ * final (repositories/live_stats.py), even when nothing changed; with the
+ * ingest down, «held» would otherwise grow from nothing (12872's false
+ * «End R2 · 4:34» would turn into a stoppage 90 s later). Without a mark
+ * (none, unparseable, or after `now`): `now`, as before.
+ */
+export function heldUntil(now: Date, lastPass: string | null | undefined): Date {
+  const pass = parseEventTimestamp(lastPass ?? null);
+  return pass && pass.getTime() < now.getTime() ? pass : now;
+}
+
+/**
  * [e-ko-mitad] ESPN's last sample is a round ended with time left (not the
  * bell: roundWentDistance), and that same clock has stood STOPPAGE_HELD_MS by
- * `now`: a stoppage ESPN has not closed yet. A single «End» with time left is
- * not one: ESPN also tags a round still being fought so (15409, 12872).
+ * `now` (but no later than the writer's last pass, `lastPass`: heldUntil): a
+ * stoppage ESPN has not closed yet. A single «End» with time left is not one:
+ * ESPN also tags a round still being fought so (15409, 12872).
  */
-export function stoppageHeld(series: readonly FightTimelineSample[], now: Date = new Date()): boolean {
+export function stoppageHeld(
+  series: readonly FightTimelineSample[],
+  now: Date = new Date(),
+  lastPass?: string | null,
+): boolean {
   const tail = series[series.length - 1];
   if (!tail || tail.state !== "in" || roundWentDistance(tail.statusName, tail.displayClock)) return false;
   const clock = tail.displayClock?.trim() ?? "";
@@ -431,7 +450,7 @@ export function stoppageHeld(series: readonly FightTimelineSample[], now: Date =
     (s) =>
       s.state === "in" && s.statusName === END_OF_ROUND_STATUS && s.period === tail.period && (s.displayClock?.trim() ?? "") === clock,
   );
-  return since != null && now.getTime() - since.getTime() >= STOPPAGE_HELD_MS;
+  return since != null && heldUntil(now, lastPass).getTime() - since.getTime() >= STOPPAGE_HELD_MS;
 }
 
 /**
@@ -489,7 +508,9 @@ export function liveSignals(
       // (8 of 92 decisions; 21250, 18253): the judges' wait carries on, from
       // that «End R3», not from END_OF_FIGHT (the count and the title held).
       const carried =
-        stats.state === "in" ? waitBeforeFightEnd(series, scheduledRounds?.get(stats.fightId), now) : null;
+        stats.state === "in"
+          ? waitBeforeFightEnd(series, scheduledRounds?.get(stats.fightId), now, heldUntil(now, stats.updatedAt))
+          : null;
       if (carried) {
         lastRoundWait.set(stats.fightId, carried);
         endedAt.set(stats.fightId, carried.at);
@@ -521,7 +542,13 @@ export function liveSignals(
         closedIds.add(stats.fightId);
       }
     } else if (stats.state === "in" && (stats.period ?? 0) >= 1) {
-      const wait = lastRoundWaitOf(stats, samples.get(stats.fightId) ?? [], scheduledRounds?.get(stats.fightId), now);
+      const wait = lastRoundWaitOf(
+        stats,
+        samples.get(stats.fightId) ?? [],
+        scheduledRounds?.get(stats.fightId),
+        now,
+        heldUntil(now, stats.updatedAt),
+      );
       if (!wait) {
         inProgressIds.add(stats.fightId);
         continue;
@@ -555,7 +582,8 @@ function trailingRunStart(series: readonly FightTimelineSample[], keep: (s: Figh
  *   STOPPAGE_HELD_MS up to `heldUntil` (18255), no judges; before, still on.
  *   As stoppageHeld, up to NOW (default) and not to the last sample: a KO may
  *   leave a single «End» sample (21249), and the clock's «Fin del R3 ·
- *   esperando a ESPN» and the sealing come at the same time.
+ *   esperando a ESPN» and the sealing come at the same time. The caller
+ *   caps it at the writer's last pass (heldUntil), as stoppageHeld does.
  */
 function lastRoundWaitOf(
   current: RoundSample,
@@ -601,15 +629,17 @@ function waitBeforeFightEnd(
   series: readonly FightTimelineSample[],
   scheduled: number | undefined,
   now: Date,
+  lastPassUntil: Date = now,
 ): LastRoundWait | null {
   let i = series.length;
   while (i > 0 && series[i - 1].state === "in" && series[i - 1].statusName === END_OF_FIGHT_STATUS) i -= 1;
   const before = series.slice(0, i);
   const prior = before[before.length - 1];
   if (!prior || prior.state !== "in") return null;
-  // A stoppage's «End» was held until ESPN's END_OF_FIGHT (or `now`, unsampled
-  // yet): under STOPPAGE_HELD_MS it is ESPN's end, as before.
-  const fightEnd = parseEventTimestamp(series[i]?.sampledAt ?? null) ?? now;
+  // A stoppage's «End» was held until ESPN's END_OF_FIGHT (or, unsampled yet,
+  // `now` capped at the writer's last pass): under STOPPAGE_HELD_MS it is
+  // ESPN's end, as before.
+  const fightEnd = parseEventTimestamp(series[i]?.sampledAt ?? null) ?? lastPassUntil;
   const wait = lastRoundWaitOf(prior, before, scheduled, now, fightEnd);
   if (wait) return wait;
   // Codex c1 (review): the dedup also skips the bell here (IN_PROGRESS «0:01»

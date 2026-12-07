@@ -317,6 +317,7 @@ export default async function LivePage() {
           endTime: focus.bout.endTime,
           // [e-ko-mitad] the view's time, so the film and the scoreboard agree on a held «End»
           now,
+          lastPass: focusStats?.updatedAt ?? null,
         }
       : null;
   const film = filmProps ? <LiveFilm {...filmProps} /> : null;

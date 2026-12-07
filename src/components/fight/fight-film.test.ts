@@ -205,6 +205,10 @@ describe("FightFilm · la película de la ficha", () => {
     expect(textOf(scoreboard(ko))).not.toMatch(/R2 Fin|quedan|4:15/);
     expect(ko).toContain('class="pfilm__clk pfilm__clk--rest"');
     expect(ko).toMatch(/aria-label="[^"]*en el asalto 2, fin del asalto, esperando a ESPN\. /);
+    // Codex review (R3): the ingest down right after the «End» (lastPass, the row's updated_at): no stoppage.
+    const iso = (ms: number) => new Date(ms).toISOString().replace("T", " ").replace(".000Z", "+00");
+    const down = html({ samples, endRound: null, endTime: null, now: new Date(at + 300_000), lastPass: iso(at + 10_000) });
+    expect(textOf(scoreboard(down))).toMatch(/R2 4:15 quedan/);
   });
 
   // Review 7-dic: at the end of the LAST round (14232's «End R3», «-», 'in', no record yet) the judges

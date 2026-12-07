@@ -228,6 +228,8 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
                   beside={hasGrip}
                   // [b-acta] the bars per round use the official record when it is whole
                   acta={roundStats}
+                  // [e-ko-mitad] a held «End» is measured no later than the writer's last pass
+                  lastPass={live?.updatedAt ?? null}
                 />
               ) : null}
               {/* Sale del acta de ufcstats, no del directo, así que se pinta en
