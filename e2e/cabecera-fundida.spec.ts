@@ -154,7 +154,11 @@ test("desde 1100 px el aviso sigue en línea junto a «En directo», como antes"
 // the line), and the page must not scroll sideways.
 const TODAS = ["/", "/eventos", "/clasificacion", OLIVEIRA];
 
-/** The colour of the screen's top row at three x (left edge, middle, right edge), and the red. */
+/**
+ * EVERY pixel of the screen's top row against the red (Codex review, R3: three x
+ * let a red painted only at the edges and the middle pass): how many are off,
+ * the first few with their colour, and how many were read.
+ */
 async function rayaEnPantalla(page: Page) {
   const clientW = await page.evaluate(() => document.documentElement.clientWidth);
   const png = await page.screenshot({ clip: { x: 0, y: 0, width: clientW, height: 3 } });
@@ -168,16 +172,25 @@ async function rayaEnPantalla(page: Page) {
       canvas.height = img.height;
       const ctx = canvas.getContext("2d")!;
       ctx.drawImage(img, 0, 0);
-      const px = (x: number) => [...ctx.getImageData(Math.round(x * (img.width / w)), 1, 1, 1).data.slice(0, 3)];
       const header = document.querySelector("header[data-site-header]")!;
       const probe = document.createElement("i");
       probe.style.color = "var(--tally-fill)";
       header.appendChild(probe);
       const rojo = getComputedStyle(probe).color.match(/\d+/g)!.slice(0, 3).map(Number);
       probe.remove();
+      const fila = ctx.getImageData(0, 1, img.width, 1).data;
+      const fuera: { x: number; color: number[] }[] = [];
+      for (let x = 0; x < img.width; x += 1) {
+        const color = [fila[x * 4], fila[x * 4 + 1], fila[x * 4 + 2]];
+        if (Math.max(...color.map((c, k) => Math.abs(c - rojo[k]))) > 12) {
+          fuera.push({ x: Math.round((x * w) / img.width), color });
+        }
+      }
       return {
         rojo,
-        bordes: [px(0), px(w / 2), px(w - 1)],
+        leidos: img.width,
+        fuera: fuera.length,
+        primeros: fuera.slice(0, 5),
         clientW: document.documentElement.clientWidth,
         scrollW: document.documentElement.scrollWidth,
         compact: header.getAttribute("data-compact"),
@@ -204,11 +217,9 @@ for (const url of TODAS) {
         }
         await page.waitForTimeout(300);
         const m = await rayaEnPantalla(page);
-        for (const [i, color] of m.bordes.entries()) {
-          const x = ["borde izquierdo", "centro", "borde derecho"][i];
-          const lejos = Math.max(...color.map((c, k) => Math.abs(c - m.rojo[k])));
-          expect(lejos, `${donde}: en el ${x} la primera fila no es la raya roja (${color} frente a ${m.rojo})`).toBeLessThanOrEqual(12);
-        }
+        expect(m.leidos, `${donde}: no se ha leído la fila entera`).toBeGreaterThanOrEqual(m.clientW);
+        const muestra = m.primeros.map((p) => `x=${p.x}: ${p.color}`).join("; ");
+        expect(m.fuera, `${donde}: la primera fila no es la raya roja de borde a borde (${muestra}, rojo ${m.rojo})`).toBe(0);
         expect(m.scrollW, `${donde}: la página se desborda`).toBe(m.clientW);
       }
     }
