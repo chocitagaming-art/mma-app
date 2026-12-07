@@ -379,3 +379,19 @@ test("Codex 3: dos visitas a la misma URL no se pisan lo que cargó cada una", a
   await expect(page.locator(PLANTILLA)).toHaveCount(48);
 });
 
+test("Codex 4: al cambiar el orden los contadores vuelven a empezar", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const derrotas = fichas(await paginaApi(page, "sort=losses&page=1"));
+  await page.goto("/fighters?sort=wins");
+  await esperarHidratacion(page);
+  await page.getByRole("button", { name: "Cargar 24 más" }).click();
+  await expect(page.locator(PLANTILLA)).toHaveCount(48);
+  await expect(page.getByTestId("roster-more-count")).toHaveText(/^Mostrando 48 de/);
+
+  await page.getByLabel("Ordenar por").selectOption("losses");
+  await page.waitForURL(/sort=losses$/);
+  await expect.poll(() => hrefs(page, PLANTILLA)).toEqual(derrotas);
+  await expect(page.getByTestId("roster-more-count")).toHaveText(/^Mostrando 24 de/);
+  await expect(page.locator(".ffoot .count")).toHaveText(/^Mostrando 24 de/);
+});
+

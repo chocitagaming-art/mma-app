@@ -51,12 +51,25 @@ const RosterCountContext = createContext<{
   setShown: (shown: number) => void;
 } | null>(null);
 
-export function RosterCountProvider({ shown, total, children }: { shown: number; total: number; children: ReactNode }) {
+export function RosterCountProvider({
+  shown,
+  total,
+  list,
+  children,
+}: {
+  shown: number;
+  total: number;
+  /** The list's URL (search, filters, order, page): another list starts over. */
+  list: string;
+  children: ReactNode;
+}) {
   const [current, setCurrent] = useState(shown);
-  // A new list (other filters) arrives with new props: start from them.
-  const [base, setBase] = useState({ shown, total });
-  if (base.shown !== shown || base.total !== total) {
-    setBase({ shown, total });
+  // A new list arrives with new props: start from them. By its URL, not only by
+  // its numbers: «Victorias» and «Derrotas» have the same 24 and the same total,
+  // and the 48 loaded in one were kept in the other (Codex's review, 7-dic-2026).
+  const [base, setBase] = useState({ shown, total, list });
+  if (base.shown !== shown || base.total !== total || base.list !== list) {
+    setBase({ shown, total, list });
     setCurrent(shown);
   }
   return (

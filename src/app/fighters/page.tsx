@@ -118,7 +118,7 @@ export default async function FightersPage({ searchParams }: FightersPageProps) 
   );
 
   return (
-    <RosterCountProvider shown={shown} total={grandTotal}>
+    <RosterCountProvider shown={shown} total={grandTotal} list={rosterHref(filters, page)}>
       <div className="lucha">
         <ListHeader
           title="Luchadores"
