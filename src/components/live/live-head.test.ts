@@ -336,10 +336,16 @@ describe("LiveHead · the state line (.st), state by state", () => {
     expect(rounds(html(view("combate", rows[6], rows), { period: 1 })).map((r) => r.cls)).toEqual(["live", "pend", "pend"]);
   });
 
-  it("b-descanso: un KO parado en «End R2 · 4:15» no es descanso (el reloj que dejó ESPN, como hoy)", () => {
+  // [e-ko-mitad] (the owner, 7-dic): this test kept ESPN's frozen clock («Asalto 2 · quedan 4:15»,
+  // as if they kept fighting). Changed on purpose: «Fin del R2 · esperando a ESPN».
+  it("e-ko-mitad: un KO parado en «End R2 · 4:15» → «Esperando a ESPN» + «Fin del R2», sin reloj ni descanso", () => {
     const rows = nightRows({ onAir: { clock: "4:15", status: "STATUS_END_OF_ROUND" } });
-    const st = text(block(html(view("combate", rows[6], rows), { period: 2 }), "st"));
-    expect(st).toContain("Asalto 2 · quedan 4:15");
+    const m = html(view("combate", rows[6], rows), { period: 2 });
+    const st = text(block(m, "st"));
+    // the wait in the label, which the phone keeps (its small line is hidden there)
+    expect(text(block(m, "espn"))).toBe("Esperando a ESPN Fin del R2 en la última pasada");
+    expect(st).not.toContain("quedan");
+    expect(st).not.toContain("4:15");
     expect(st).not.toContain("Descanso");
   });
 

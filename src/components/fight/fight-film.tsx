@@ -22,7 +22,7 @@ import { filmClockLeft, filmMarks, filmRoundStrikes } from "@/lib/film-marks";
 import { filmHeadline } from "@/lib/fight-film-headline";
 import { displayLastName } from "@/lib/fight-headline";
 import { buildFightTimeline, type FightTimelineSample } from "@/lib/fight-timeline";
-import { REST_WORD } from "@/lib/live-clock";
+import { ENDED_WAIT, REST_WORD } from "@/lib/live-clock";
 import type { FightCompetitor } from "@/lib/types";
 
 // d-14 (d14-5) · «La película» of /fights/[id], the server piece (mock-up
@@ -186,9 +186,12 @@ export function FightFilm({
           </span>
         </div>
         {/* [b-descanso] 7-dic: the break («R2 Descanso», filmClockOn) is smaller on the phone, as /en-vivo's strip */}
-        <p className={clock.clock === REST_WORD ? "pfilm__clk pfilm__clk--rest" : "pfilm__clk"}>
-          <span className="sr-only">{fichaFilmClockLead(clock.official)}</span>R{clock.round} <b>{clock.clock}</b>
-          {clock.left ? <small>quedan</small> : null}
+        {/* [e-ko-mitad] 7-dic: a round ESPN ended with time left (a KO): «Fin del R2» / «esperando a ESPN» */}
+        <p className={clock.clock === REST_WORD || clock.ended ? "pfilm__clk pfilm__clk--rest" : "pfilm__clk"}>
+          <span className="sr-only">{fichaFilmClockLead(clock.official)}</span>
+          {clock.ended ? null : `R${clock.round} `}
+          <b>{clock.clock}</b>
+          {clock.left ? <small>quedan</small> : clock.ended ? <small>{ENDED_WAIT}</small> : null}
         </p>
         <div className="pfilm__sd pfilm__sd--b">
           <Face corner="b" fighter={blue} division={weightClass} />

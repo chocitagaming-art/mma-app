@@ -190,6 +190,18 @@ describe("FightFilm · la película de la ficha", () => {
     expect(rest).not.toMatch(/aria-label="[^"]*quedan/);
   });
 
+  // [e-ko-mitad] (the owner, 7-dic): the fight page's film shares filmClockOn: a KO frozen at
+  // «End R2 · 4:15» is «Fin del R2 · esperando a ESPN», not «R2 4:15 quedan».
+  it("e-ko-mitad: en directo, ESPN parado en «End R2 · 4:15»: «Fin del R2 esperando a ESPN», sin «quedan»", () => {
+    const samples = SAMPLES_14232.slice(0, 21);
+    samples[20] = { ...samples[20], statusName: "STATUS_END_OF_ROUND", displayClock: "4:15" };
+    const ko = html({ samples, endRound: null, endTime: null });
+    expect(textOf(scoreboard(ko))).toMatch(/Fin del R2 esperando a ESPN/);
+    expect(textOf(scoreboard(ko))).not.toMatch(/R2 Fin|quedan|4:15/);
+    expect(ko).toContain('class="pfilm__clk pfilm__clk--rest"');
+    expect(ko).toMatch(/aria-label="[^"]*en el asalto 2, fin del asalto, esperando a ESPN\. /);
+  });
+
   // Review 7-dic: at the end of the LAST round (14232's «End R3», «-», 'in', no record yet) the judges
   // decide; the header says «Fin del asalto 3 · esperando la decisión». The film said «R3 Descanso».
   it("al acabar el último asalto (End R3 de 3, «-», sin acta): «R3 —», nunca «Descanso»", () => {

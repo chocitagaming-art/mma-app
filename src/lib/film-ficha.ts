@@ -34,7 +34,7 @@ import {
   type FilmMark,
   type FilmRound,
 } from "@/lib/film-marks";
-import { REST_WORD } from "@/lib/live-clock";
+import { ENDED_WAIT, REST_WORD } from "@/lib/live-clock";
 
 export type FichaFilmTotals = { red: FilmCornerTotals; blue: FilmCornerTotals };
 
@@ -130,7 +130,7 @@ function cornerWords(name: string, t: FilmCornerTotals): string {
 export function fichaFilmLabel(
   names: { red: string; blue: string },
   totals: FichaFilmTotals,
-  clock: { round: number; clock: string; official?: boolean; left?: boolean },
+  clock: { round: number; clock: string; official?: boolean; left?: boolean; ended?: boolean },
   measured: { red: boolean; blue: boolean } = { red: true, blue: true },
 ): string {
   const until = clock.official === false ? "hasta la última muestra, en el asalto" : "hasta el final del combate en el asalto";
@@ -144,7 +144,9 @@ export function fichaFilmLabel(
         ? ""
         : clock.clock === REST_WORD
           ? ", en el descanso"
-          : `, ${clock.left ? "quedan " : ""}${clock.clock}`
+          : clock.ended
+            ? `, fin del asalto, ${ENDED_WAIT}`
+            : `, ${clock.left ? "quedan " : ""}${clock.clock}`
     }. ` +
     `${words("red")}; ${words("blue")}.`
   );
@@ -214,7 +216,7 @@ export function fichaFilmClock(
   ongoing: false | { period: number; displayClock: string | null; statusName?: string | null } = false,
   /** Review 7-dic: the fight's scheduled rounds; after the last one there is no «Descanso» (filmClockOn). */
   scheduledRounds?: number | null,
-): { round: number; clock: string; label: string; official: boolean; left: boolean } {
+): { round: number; clock: string; label: string; official: boolean; left: boolean; ended?: true } {
   const end = fichaFilmEndSeconds(endRound, endTime);
   if (end == null || endRound == null) {
     return ongoing

@@ -387,6 +387,17 @@ describe("LiveFilm · barritas por asalto y reloj «quedan» (1105, 21254)", () 
     expect(clk(film(13, { live: true }))).toBe("R2 4:59 quedan");
   });
 
+  // [e-ko-mitad] (the owner, 7-dic): a KO frozen at «End R2 · 4:15»: the film's clock is no clock.
+  it("e-ko-mitad: en directo, ESPN parado en «End R2 · 4:15» → «Fin del R2 esperando a ESPN», sin «quedan»", () => {
+    const samples = FILM_21254.slice(0, 13);
+    samples[12] = { ...samples[12], statusName: "STATUS_END_OF_ROUND", displayClock: "4:15" };
+    const html = renderToStaticMarkup(createElement(LiveFilm, { samples, red: A, blue: O, live: true }));
+    expect(clk(html)).toBe("Fin del R2 esperando a ESPN");
+    expect(html).toContain('class="film__clk film__clk--rest"');
+    const aria = /<svg[^>]*role="img"[^>]*aria-label="([^"]*)"/.exec(html)?.[1] ?? "";
+    expect(aria).not.toContain("quedan");
+  });
+
   // [reloj] fix 6-dic (revisión): once over, the film's clock is the OFFICIAL one when there is a
   // record (the scoreboard's «R2 · 4:03»), never ESPN's last sample (21252 of the 1105: KO at
   // R2 4:03, last sample 3:46), and «final» only next to that official time.

@@ -42,8 +42,18 @@ describe("liveClock", () => {
     expect(liveClockLine(liveClock(3, "-", "STATUS_END_OF_ROUND", 3))).toBe("Asalto 3");
   });
 
-  it("KO con ESPN parado en «End R2 · 4:15» (21249): no es descanso, es el reloj que dejó", () => {
-    expect(liveClock(2, "4:15", "STATUS_END_OF_ROUND")).toEqual({ round: 2, left: "4:15", rest: false });
+  // [e-ko-mitad] (the owner, 7-dic): this test said ESPN's frozen clock was still a clock
+  // («Asalto 2 · quedan 4:15», as if they kept fighting). Changed on purpose.
+  it("e-ko-mitad: KO con ESPN parado en «End R2 · 4:15» (21249): ni reloj ni descanso, el fin del R2", () => {
+    expect(liveClock(2, "4:15", "STATUS_END_OF_ROUND")).toEqual({ round: 2, left: null, rest: false, ended: true });
+    expect(liveClock(2, "0:02", "STATUS_END_OF_ROUND")).toEqual({ round: 2, left: null, rest: false, ended: true });
+    // the last round too: the same ESPN state, before the frozen clock makes it a sealing fight
+    expect(liveClock(3, "2:06", "STATUS_END_OF_ROUND", 3)).toEqual({ round: 3, left: null, rest: false, ended: true });
+  });
+
+  it("e-ko-mitad: la campana normal (reloj agotado) sigue siendo «Descanso», y un asalto que rueda, su reloj", () => {
+    expect(liveClock(2, "0:01", "STATUS_END_OF_ROUND")).toEqual({ round: 2, left: null, rest: true });
+    expect(liveClock(2, "4:15", "STATUS_IN_PROGRESS_2")).toEqual({ round: 2, left: "4:15", rest: false });
   });
 
   it("sin asalto", () => {
@@ -58,6 +68,11 @@ describe("liveClockLine", () => {
 
   it("«Asalto 1 · Descanso», nunca «Asalto 1 · -»", () => {
     expect(liveClockLine(liveClock(1, "-", "STATUS_END_OF_ROUND"))).toBe("Asalto 1 · Descanso");
+  });
+
+  it("e-ko-mitad: «Fin del R2 · esperando a ESPN», nunca «Asalto 2 · quedan 4:15»", () => {
+    expect(liveClockLine(liveClock(2, "4:15", "STATUS_END_OF_ROUND"))).toBe("Fin del R2 · esperando a ESPN");
+    expect(liveClockLine(liveClock(null, "4:15", "STATUS_END_OF_ROUND"))).toBe("Fin del asalto · esperando a ESPN");
   });
 
   it("sin reloj: solo el asalto; sin nada: null", () => {

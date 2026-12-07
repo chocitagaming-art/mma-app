@@ -24,7 +24,7 @@ import {
   type FilmMark,
   type FilmMarkKind,
 } from "@/lib/film-marks";
-import { REST_WORD } from "@/lib/live-clock";
+import { ENDED_WAIT, REST_WORD } from "@/lib/live-clock";
 import type { EventBoutFighter } from "@/lib/types";
 
 // «LA PELÍCULA» OF /en-vivo (B6, tanda 6b; mock-up final/v2/directo.html,
@@ -215,7 +215,8 @@ export function LiveFilm({
   const clock = live
     ? { ...filmClockOn(samples[samples.length - 1], scheduledRounds), official: false }
     : fichaFilmClock(now, endRound ?? null, endTime ?? null);
-  const clockWord = live ? (clock.left ? "quedan" : null) : clock.official ? "final" : null;
+  // [e-ko-mitad] a round ESPN ended with time left (a KO): «Fin del R2» / «esperando a ESPN»
+  const clockWord = live ? (clock.left ? "quedan" : clock.ended ? ENDED_WAIT : null) : clock.official ? "final" : null;
   const roundStrikes = filmRoundStrikes(samples, red.id, blue.id);
   const rounds = Math.max(scheduledRounds ?? 3, timeline.rounds, 1);
   const domain = Math.max(rounds * ROUND_SECONDS, now);
@@ -282,8 +283,8 @@ export function LiveFilm({
         <span className="film__nm">{names.red}</span> <CountUp className="num" value={totals.red.ssl} />
       </div>
       {/* [b-descanso]: «Descanso» is three times «1:59»; --rest stacks it under «R2» on the phone */}
-      <p className={live && clock.clock === REST_WORD ? "film__clk film__clk--rest" : "film__clk"} aria-hidden="true">
-        R{clock.round}
+      <p className={live && (clock.clock === REST_WORD || clock.ended) ? "film__clk film__clk--rest" : "film__clk"} aria-hidden="true">
+        {clock.ended ? null : `R${clock.round}`}
         <b>{clock.clock}</b>
         {clockWord ? <small>{clockWord}</small> : null}
       </p>
