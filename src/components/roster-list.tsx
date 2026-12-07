@@ -20,8 +20,8 @@ import { freshItems, ROSTER_PAGE_SIZE, rosterApiHref, type RosterFilters } from 
 // down /fighters, the pages are the plan B. The button asks
 // /api/fighters/roster for the next page of THE SAME list (search, filters and
 // order go in `filters`) and appends its cards to the grid without reloading:
-// the focus stays on the button and nothing above moves, so the scroll does not
-// jump. Under it «Mostrando N de 2.904 · o ve por páginas»: real ?page= links,
+// nothing above moves, so the scroll does not jump, and the focus goes to the
+// first new card (see `focusAfter`). Under it «Mostrando N de 2.904 · o ve por páginas»: real ?page= links,
 // folded in a <details> (works with no JavaScript, and crawlers read them).
 //
 // The count «Mostrando N de T» is said twice (the header's console and here):
@@ -180,7 +180,15 @@ export function RosterList({
   const [error, setError] = useState(false);
   const [ready, setReady] = useState(false);
   const gridRef = useRef<HTMLOListElement>(null);
-  const focusFirstNew = useRef<number | null>(null);
+  const countRef = useRef<HTMLSpanElement>(null);
+  // Where the focus goes after a load (Codex's review, 7-dic-2026). The new
+  // cards land BEFORE the button: with the focus left on it, Tab went on to the
+  // pages and skipped them. So it moves to the first new card — it sits where
+  // the button was, in view, and preventScroll keeps the page still; a screen
+  // reader reads its name and Tab goes on through the new ones, back to the
+  // button. With nothing new and no button any more (an empty page: the list
+  // shrank), to the count «Mostrando N de T», never to the void.
+  const focusAfter = useRef<number | "count" | null>(null);
   // The list on screen (filters, order and first page) and the request in flight.
   const listKey = `${apiBase}#${page}`;
   const currentList = useRef(listKey);
@@ -223,11 +231,15 @@ export function RosterList({
   }, [listKey, page, initialShown, setShown]);
 
   useEffect(() => {
-    const index = focusFirstNew.current;
-    if (index == null) return;
-    focusFirstNew.current = null;
-    gridRef.current?.querySelectorAll<HTMLAnchorElement>(":scope > li > a")[index]?.focus();
-  }, [items]);
+    const target = focusAfter.current;
+    if (target == null) return;
+    focusAfter.current = null;
+    const el =
+      target === "count"
+        ? countRef.current
+        : gridRef.current?.querySelectorAll<HTMLAnchorElement>(":scope > li > a")[target];
+    el?.focus({ preventScroll: true });
+  }, [items, lastPage]);
 
   // What is left after the last page on screen.
   const remaining = Math.max(0, listTotal - lastPage * ROSTER_PAGE_SIZE);
@@ -262,8 +274,8 @@ export function RosterList({
       const entry = tag?.list === listKey ? tag.entry : newEntryId();
       writeSaved(entry, { lastPage: nextLast, items: nextItems });
       tagEntry({ list: listKey, entry });
-      // The button goes away with the last page: the focus moves to the first new card.
-      if (nextLast >= totalPages && added.length) focusFirstNew.current = before;
+      if (added.length) focusAfter.current = before;
+      else if (nextLast >= totalPages) focusAfter.current = "count";
     } catch {
       if (!stale()) setError(true);
     } finally {
@@ -312,7 +324,7 @@ export function RosterList({
           </p>
         ) : null}
         <div className="more__line">
-          <span className="more__count" data-testid="roster-more-count">
+          <span className="more__count" data-testid="roster-more-count" ref={countRef} tabIndex={-1}>
             Mostrando {formatCount(count.shown)} de {formatCount(count.total)}
           </span>
           {pages ? (

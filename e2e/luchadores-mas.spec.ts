@@ -11,7 +11,7 @@ import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
 //     en el móvil. Debajo «La plantilla», sin repetir a ningún campeón.
 //   · «Cargar 24 más» añade los 24 siguientes SIN recargar (el documento es el
 //     mismo), sin repetir a nadie, sin mover el scroll y con el foco en el
-//     botón; y respeta filtros y orden (los mismos que ?page=2).
+//     primero de los nuevos; y respeta filtros y orden (los mismos que ?page=2).
 //   · Debajo, «Mostrando N de T · o ve por páginas»: enlaces ?page= de verdad.
 //     Sin JavaScript el botón está apagado y las páginas funcionan.
 //   · Volver atrás desde una ficha abierta de lo cargado: lo cargado sigue ahí.
@@ -94,7 +94,7 @@ async function marcarDocumento(page: Page) {
 const mismoDocumento = (page: Page) =>
   page.evaluate(() => (window as unknown as { __mismoDoc?: boolean }).__mismoDoc === true);
 
-test("«Cargar 24 más» añade los 24 siguientes sin recargar, sin saltar y con el foco en el botón", async ({
+test("«Cargar 24 más» añade los 24 siguientes sin recargar, sin saltar y con el foco en el primero nuevo", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -115,6 +115,17 @@ test("«Cargar 24 más» añade los 24 siguientes sin recargar, sin saltar y con
   );
   expect(esperados).toHaveLength(24);
 
+  // 🪤 The site's footer can still be filling in (316 px of its 700, measured
+  // 7-dic-2026): if the page grows under us WHILE loading, Chrome moves the
+  // scroll by itself (307 px, with the focus still on the button) and the
+  // jump is not the button's. Measure on a page that has stopped growing.
+  await expect
+    .poll(async () => {
+      const antes = await page.evaluate(() => document.documentElement.scrollHeight);
+      await page.waitForTimeout(300);
+      return antes === (await page.evaluate(() => document.documentElement.scrollHeight));
+    })
+    .toBe(true);
   await boton.scrollIntoViewIfNeeded();
   await boton.focus();
   const scrollAntes = await page.evaluate(() => scrollY);
@@ -127,10 +138,16 @@ test("«Cargar 24 más» añade los 24 siguientes sin recargar, sin saltar y con
   expect(new Set(despues).size, "hay luchadores repetidos").toBe(48);
   expect(await mismoDocumento(page), "la página se recargó").toBe(true);
   await expect(page).toHaveURL(/\/fighters$/);
-  // El foco sigue en el botón y el scroll no salta.
-  await expect(boton).toBeFocused();
+  // El foco pasa al primero de los nuevos (que queda donde estaba el botón, a
+  // la vista) y el scroll no salta. Con el foco en el botón, Tab se iba a la
+  // paginación sin pasar por los 24 nuevos (revisión de Codex, 7-dic-2026).
+  const primeroNuevo = page.locator(PLANTILLA).nth(24);
+  await expect(primeroNuevo).toBeFocused();
+  await expect(primeroNuevo).toBeInViewport();
   const scrollDespues = await page.evaluate(() => scrollY);
   expect(Math.abs(scrollDespues - scrollAntes), "el scroll saltó al cargar").toBeLessThanOrEqual(2);
+  await page.keyboard.press("Tab");
+  await expect(page.locator(PLANTILLA).nth(25)).toBeFocused();
   // Los dos contadores dicen lo mismo, con lo nuevo.
   const total = enBanda + 48;
   await expect(page.getByTestId("roster-more-count")).toHaveText(new RegExp(`^Mostrando ${total} de \\d`));
@@ -393,5 +410,22 @@ test("Codex 4: al cambiar el orden los contadores vuelven a empezar", async ({ p
   await expect.poll(() => hrefs(page, PLANTILLA)).toEqual(derrotas);
   await expect(page.getByTestId("roster-more-count")).toHaveText(/^Mostrando 24 de/);
   await expect(page.locator(".ffoot .count")).toHaveText(/^Mostrando 24 de/);
+});
+
+test("Codex 5: un lote vacío deja el foco en el recuento, no en la nada", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route("**/api/fighters/roster?**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get("page") !== "2") return route.fallback();
+    await route.fulfill({ status: 200, json: { items: [], page: 2, totalPages: 2, total: 24 } });
+  });
+  await page.goto("/fighters?sort=name");
+  await esperarHidratacion(page);
+  const boton = page.getByRole("button", { name: "Cargar 24 más" });
+  await expect(boton).toBeEnabled();
+  await boton.focus();
+  await page.keyboard.press("Enter");
+  await expect(boton).toHaveCount(0);
+  await expect(page.getByTestId("roster-more-count")).toBeFocused();
 });
 
