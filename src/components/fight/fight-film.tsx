@@ -18,7 +18,7 @@ import {
   fichaFilmTotals,
   type FichaActaRound,
 } from "@/lib/film-ficha";
-import { filmClockLeft, filmMarks } from "@/lib/film-marks";
+import { filmClockLeft, filmMarks, filmRoundStrikes } from "@/lib/film-marks";
 import { filmHeadline } from "@/lib/fight-film-headline";
 import { displayLastName } from "@/lib/fight-headline";
 import { buildFightTimeline, type FightTimelineSample } from "@/lib/fight-timeline";
@@ -152,11 +152,16 @@ export function FightFilm({
     red: timeline.red.final != null,
     blue: timeline.blue.final != null,
   });
-  // [b-acta] the big figure and the chart's line end are ESPN's last word: if the record's bars add up to
-  // something else (46 of 506 corners on 7-dic-2026, all but one of jul-ago), the note says why
+  // [b-acta] the big figure and the chart's line are ESPN's: if the record's bars add up to something else, or
+  // a round's bar is not what the line climbs in it (21254: blue climbs 17 in R1 over a bar of 14), the note
+  // says why
   const actaMismatch =
     roundSource === "acta" &&
-    fichaFilmActaMismatch(roundStrikes, { red: timeline.red.final, blue: timeline.blue.final });
+    fichaFilmActaMismatch(
+      roundStrikes,
+      { red: timeline.red.final, blue: timeline.blue.final },
+      filmRoundStrikes(samples, red.id, blue.id),
+    );
   const note = fichaFilmNote(fichaFilmCorrected(timeline), beside, actaMismatch);
   // One film per page: the ids of the fighters make its SVG ids unique.
   const uid = `pfilm-${red.id ?? "r"}-${blue.id ?? "b"}`;

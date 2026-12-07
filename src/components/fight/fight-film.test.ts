@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { FightFilm, type FightFilmProps } from "@/components/fight/fight-film";
 import f14232 from "@/lib/__fixtures__/grip-live-14232.json";
 import { filmHeadline } from "@/lib/fight-film-headline";
+import { filmRoundStrikes } from "@/lib/film-marks";
 import { buildFightTimeline, type FightTimeline, type FightTimelineSample } from "@/lib/fight-timeline";
 import type { FightCompetitor } from "@/lib/types";
 
@@ -228,15 +229,36 @@ describe("FightFilm · la película de la ficha", () => {
     expect(rbText(out)).not.toContain("acta oficial");
   });
 
-  it("b-acta: la nota avisa solo si las barras del acta no suman la cifra grande de ESPN", () => {
+  // [b-acta] revisión 7-dic: the note compares round by round with ESPN's line, not only the sums
+  const espn14232 = filmRoundStrikes(SAMPLES_14232, RED_ID, BLUE_ID);
+  const FRASE = "Las barras por asalto son del acta oficial; las líneas y la cifra grande, de ESPN, y no siempre cuadran.";
+  const nota = (out: string) => textOf(out.slice(out.indexOf('class="pfilm__nota"')));
+
+  it("b-acta: la nota calla si el acta dice lo mismo que la línea de ESPN en cada asalto", () => {
+    const igual = html({
+      acta: acta(
+        espn14232.map((r) => r.red.ssl),
+        espn14232.map((r) => r.blue.ssl),
+      ),
+      beside: true,
+    });
+    expect(igual).toContain("acta oficial");
+    expect(igual).not.toContain("Las barras por asalto son del acta oficial");
+  });
+
+  it("b-acta: la nota avisa si las barras del acta no suman la cifra grande de ESPN", () => {
     const r = t14232.red.final as number;
     const b = t14232.blue.final as number;
-    const igual = html({ acta: acta([r, 0, 0], [0, b, 0]), beside: true });
-    expect(igual).not.toContain("Las barras por asalto son del acta oficial");
     const distinta = html({ acta: acta([r + 3, 0, 0], [0, b, 0]), beside: true });
-    expect(textOf(distinta.slice(distinta.indexOf('class="pfilm__nota"')))).toContain(
-      "Las barras por asalto son del acta oficial; por eso no suman lo mismo que ESPN.",
-    );
+    expect(nota(distinta)).toContain(FRASE);
+  });
+
+  it("b-acta: la nota avisa también con las mismas sumas y otro reparto por asalto (21254)", () => {
+    const r = t14232.red.final as number;
+    const b = t14232.blue.final as number;
+    // the sums are ESPN's big figure; the rounds are not ESPN's line
+    const mismas = html({ acta: acta([r, 0, 0], [0, b, 0]), beside: true });
+    expect(nota(mismas)).toContain(FRASE);
   });
 
   it("lector de pantalla: con acta «Final del combate:»; sin acta (en curso) «Última muestra:», nunca «final»", () => {

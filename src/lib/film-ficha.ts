@@ -308,18 +308,35 @@ function fichaFilmActaRounds(
 }
 
 /**
- * [b-acta] Do the record's bars add up to something else than the big figure
- * of a corner (ESPN's last word, which the chart's line ends at)? 460 of the
- * 506 corners with both agree (7-dic-2026); the 46 that do not are nights of
- * jul-ago-2026 and 19881 (54 in the record, 34 at ESPN). A corner ESPN never
- * measured (null, «—» on the scoreboard) is no contradiction.
+ * [b-acta] Do the record's bars say something else than ESPN's line and big
+ * figure? Two ways:
+ * - the SUM of a corner is not its big figure (ESPN's last word, which the
+ *   line ends at): 46 of 506 corners on 7-dic-2026, nights of jul-ago-2026 and
+ *   19881 (54 in the record, 34 at ESPN);
+ * - the sums agree but a ROUND does not: what ESPN's line climbs in it
+ *   (`espn`, filmRoundStrikes) is not the record's bar. 21254: 34 | 41 both
+ *   ways, but the blue line climbs 17 in R1 over a bar that says 14. Measured
+ *   on 7-dic-2026 (last ESPN sample of each round against the record): about
+ *   9 of 10 films have a round like that.
+ * A corner ESPN never measured (null, «—» on the scoreboard) is no
+ * contradiction, and a round ESPN has no line for is left to the sum.
  */
 export function fichaFilmActaMismatch(
   rounds: readonly FilmRound[],
   finals: { red: number | null; blue: number | null },
+  espn: readonly FilmRound[] = [],
 ): boolean {
   const sum = (corner: FilmCorner) => rounds.reduce((total, r) => total + r[corner].ssl, 0);
-  return (["red", "blue"] as const).some((corner) => finals[corner] != null && sum(corner) !== finals[corner]);
+  const line = new Map(espn.map((r) => [r.round, r]));
+  return (["red", "blue"] as const).some(
+    (corner) =>
+      finals[corner] != null &&
+      (sum(corner) !== finals[corner] ||
+        rounds.some((r) => {
+          const e = line.get(r.round);
+          return e != null && e[corner].ssl !== r[corner].ssl;
+        })),
+  );
 }
 
 /** Visible texts of the fight-page film. House vocabulary: agarre / sujeta. */
@@ -347,7 +364,9 @@ export function fichaFilmNote(
   if (correction === "cierre") note += " Al cerrar, ESPN rehízo la cuenta: por eso una línea baja en el último tramo.";
   if (correction === "cierre-dos") note += " Al cerrar, ESPN rehízo la cuenta: por eso las dos líneas bajan en el último tramo.";
   if (correction === "durante") note += " ESPN corrigió la cuenta durante el combate: por eso una línea baja en un tramo.";
-  // [b-acta] only when the record's bars and ESPN's big figure disagree
-  if (actaMismatch) note += " Las barras por asalto son del acta oficial; por eso no suman lo mismo que ESPN.";
+  // [b-acta] only when the record's bars and ESPN's line or big figure disagree
+  if (actaMismatch) {
+    note += " Las barras por asalto son del acta oficial; las líneas y la cifra grande, de ESPN, y no siempre cuadran.";
+  }
   return note;
 }
