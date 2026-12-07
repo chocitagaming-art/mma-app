@@ -1,0 +1,243 @@
+import type { BoutSection } from "@/lib/event-sections";
+import { boutOutcome } from "@/lib/fight-result";
+import { alignForecasts, type ModelForecast, type TallyRow } from "@/lib/model-tally";
+import type { EventBout } from "@/lib/types";
+
+// [p-2] «Pronósticos de la velada» on /eventos/[id], from the forecasts frozen
+// in fight_forecasts (migration 035) before the night. Pure: the card and the
+// forecasts in, the block out (lib/queries/model-forecasts.ts reads them).
+//
+// Three sources can be frozen per fight (035): 'ours' («Pronóstico MMA
+// Status», the Friday flow), 'model' and 'casas' (the bookmakers without the
+// margin). The MAIN pick is ours when the night has it and the model when not
+// (the 1105, the first frozen night, only has model and casas). The bookmakers
+// are never the main pick: that is the card's own «Favorito de las casas».
+//
+// Corners and «pareja barajada» are reconciled by model-tally.ts
+// (alignForecasts), the same rules as /en-vivo and as the ingesta's «medir»,
+// so the event and the night never count differently.
+
+export type ForecastSource = "ours" | "model" | "casas";
+
+/** One reason of the model (detail.topFeatures), pointing at the FIGHTER it favours. */
+export type ForecastFactor = { name: string; fighterId: number; weight: number };
+
+/** A frozen forecast with what the block shows besides p (reason, few data, factors). */
+export type FrozenForecast = ModelForecast & {
+  source: ForecastSource;
+  /** The phrase of the why: only ours writes one (035); null otherwise, and then none is shown. */
+  reason: string | null;
+  /** The model's lowConfidence (fewer than 3 prior UFC fights on a side). */
+  lowConfidence: boolean;
+  factors: ForecastFactor[];
+};
+
+export type EventForecasts = Record<ForecastSource, FrozenForecast[]>;
+
+export type Corner = "red" | "blue";
+
+/** The favourite and its % (rounded): `corner` null is «a la par» (p exactly 0.5). */
+export function favoriteOf(pRed: number): { corner: Corner | null; pct: number } {
+  const corner: Corner | null = pRed > 0.5 ? "red" : pRed < 0.5 ? "blue" : null;
+  return { corner, pct: Math.round(Math.max(pRed, 1 - pRed) * 100) };
+}
+
+export type ConfidenceTier = "alta" | "media" | "pareja";
+
+/**
+ * The cuts of the approved mock-up (pronosticos-v2.html, 28-nov-2026): Alta
+ * from 65 %, Media from 56 to 64 %, Pareja at 55 % or less. Why there:
+ * - 65 % is where the bookmakers' favourite already sits on a UFC night (their
+ *   favourites win 65-68 % of fights, MODEL_CARD.md): a pick at 65 % or more
+ *   is as clear as the market's usual favourite.
+ * - 55 % or less is a coin with a little weight: the model's out-of-sample
+ *   Brier is 0.2266 against the 0.25 of saying 50 % to everything
+ *   (model_metrics.md), so a few points over 50 tell little. It is «Pareja»,
+ *   never a favourite with confidence.
+ * - With few data (`lowConfidence`: a side with fewer than 3 prior UFC fights,
+ *   prediction/api.py) the number is noisy by the model's own word, so it
+ *   never says «Alta»: it stays at «Media».
+ * It works on the ROUNDED % (`favoriteOf`), so the plate and the figure shown
+ * never disagree (a 64.6 % reads 65 % and is Alta).
+ */
+export const TIER_ALTA_MIN = 65;
+export const TIER_MEDIA_MIN = 56;
+
+export function confidenceTier(pct: number, lowConfidence = false): ConfidenceTier {
+  if (pct >= TIER_ALTA_MIN) return lowConfidence ? "media" : "alta";
+  if (pct >= TIER_MEDIA_MIN) return "media";
+  return "pareja";
+}
+
+export type ForecastLine = {
+  corner: Corner | null;
+  pct: number;
+  tier: ConfidenceTier;
+  lowConfidence: boolean;
+  reason: string | null;
+  factors: ForecastFactor[];
+};
+
+/** Past card only: did the main pick win? «even» = «a la par»; «nodecision» = draw or no contest. */
+export type Verdict = "hit" | "miss" | "even" | "nodecision";
+
+export type ForecastRow = {
+  bout: EventBout;
+  main: ForecastLine;
+  /** The model under the main pick: only when the main pick is ours. */
+  model: ForecastLine | null;
+  casas: ForecastLine | null;
+  /** null = no result yet (or an upcoming card). */
+  verdict: Verdict | null;
+};
+
+export type ForecastSectionView = { key: string; label: string; rows: ForecastRow[] };
+
+export type ForecastBlock = {
+  source: "ours" | "model";
+  sections: ForecastSectionView[];
+  total: number;
+  tiers: Record<ConfidenceTier, number>;
+  /** Fights with the bookmakers' forecast frozen too, and how many of them back the other corner. */
+  withCasas: number;
+  differsFromCasas: number;
+  /** Over the decided fights (red or blue won), «a la par» counted and never a hit; null with none. */
+  tally: { ok: number; n: number } | null;
+};
+
+function tallyRow(bout: EventBout): TallyRow {
+  return {
+    bout,
+    outcome: boutOutcome({ winnerId: bout.winnerId, method: bout.method, redId: bout.red.id, blueId: bout.blue.id }),
+  };
+}
+
+const pairKey = (a: number, b: number) => (a < b ? `${a}-${b}` : `${b}-${a}`);
+
+/** fight id → the aligned line of one source (p for TODAY's red corner, its forecast's extras). */
+function linesOf(rows: TallyRow[], list: FrozenForecast[]): Map<number, ForecastLine> {
+  const pByFight = alignForecasts(rows, list);
+  // The extras go with the PAIR (alignForecasts may have moved a forecast to
+  // another fight id): one pair fights once a night.
+  const byPair = new Map(list.map((f) => [pairKey(f.redId, f.blueId), f]));
+  const out = new Map<number, ForecastLine>();
+  for (const row of rows) {
+    const p = pByFight.get(row.bout.fightId);
+    const { red, blue } = row.bout;
+    if (p == null || red.id == null || blue.id == null) continue;
+    const f = byPair.get(pairKey(red.id, blue.id));
+    const { corner, pct } = favoriteOf(p);
+    const lowConfidence = f?.lowConfidence ?? false;
+    out.set(row.bout.fightId, {
+      corner,
+      pct,
+      tier: confidenceTier(pct, lowConfidence),
+      lowConfidence,
+      reason: f?.reason?.trim() || null,
+      factors: f?.factors ?? [],
+    });
+  }
+  return out;
+}
+
+function verdictOf(row: TallyRow, main: ForecastLine): Verdict | null {
+  const o = row.outcome;
+  if (o == null) return null;
+  if (o === "draw" || o === "nc") return "nodecision";
+  if (main.corner == null) return "even";
+  return main.corner === o ? "hit" : "miss";
+}
+
+/**
+ * What each source is called on the page, in ONE place. «Pronóstico MMA
+ * Status» is ours (the Friday flow, 035: source 'ours'), never the model's
+ * figure under another name: a night with only the model frozen (the 1105)
+ * shows «Modelo MMA Status». The name was provisional in the mock-up
+ * (notas.md, PV_NAME): change it here.
+ */
+export const FORECAST_LABEL: Record<ForecastSource, string> = {
+  ours: "Pronóstico MMA Status",
+  model: "Modelo MMA Status",
+  casas: "Favorito de las casas",
+};
+
+/** The subject of the block's headline («Nuestro pronóstico acertó…», «El modelo: …»). */
+const SUBJECT: Record<"ours" | "model", string> = { ours: "Nuestro pronóstico", model: "El modelo" };
+
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+/**
+ * The block's headline, written from the data (the figure in <b>): before the
+ * night, the tiers; once there are results, the hits over the decided fights.
+ */
+export function forecastHeadline(block: ForecastBlock): { pre: string; figure: string; post: string } {
+  const who = SUBJECT[block.source];
+  if (block.tally) {
+    return { pre: `${who} acertó `, figure: `${block.tally.ok}`, post: ` de ${block.tally.n}` };
+  }
+  const { alta, media, pareja } = block.tiers;
+  const parejos = `${pareja} ${plural(pareja, "parejo", "parejos")}`;
+  if (alta > 0) {
+    const rest = [media > 0 ? `${media} de confianza media` : null, pareja > 0 ? parejos : null].filter(Boolean);
+    return {
+      pre: `${who}: `,
+      figure: `${alta}`,
+      post: ` ${plural(alta, "combate claro", "combates claros")}${rest.length ? `, ${rest.join(" y ")}` : ""}`,
+    };
+  }
+  if (media > 0) {
+    return {
+      pre: `${who}: `,
+      figure: `${media}`,
+      post: ` de confianza media${pareja > 0 ? ` y ${parejos}` : ""}; ninguno claro`,
+    };
+  }
+  return { pre: `${who}: `, figure: `${pareja}`, post: ` ${plural(pareja, "combate parejo", "combates parejos")}; ninguno claro` };
+}
+
+export function buildForecastBlock(sections: BoutSection[], forecasts: EventForecasts): ForecastBlock | null {
+  const rows = sections.flatMap((s) => s.bouts.map(tallyRow));
+  const ours = linesOf(rows, forecasts.ours);
+  const model = linesOf(rows, forecasts.model);
+  const casas = linesOf(rows, forecasts.casas);
+  const source = ours.size > 0 ? "ours" : model.size > 0 ? "model" : null;
+  if (source == null) return null;
+  const mainLines = source === "ours" ? ours : model;
+  const outcomeById = new Map(rows.map((r) => [r.bout.fightId, r]));
+
+  const tiers: Record<ConfidenceTier, number> = { alta: 0, media: 0, pareja: 0 };
+  let total = 0;
+  let withCasas = 0;
+  let differsFromCasas = 0;
+  let ok = 0;
+  let n = 0;
+  const views: ForecastSectionView[] = [];
+  for (const s of sections) {
+    const list: ForecastRow[] = [];
+    for (const bout of s.bouts) {
+      const main = mainLines.get(bout.fightId);
+      if (!main) continue;
+      const c = casas.get(bout.fightId) ?? null;
+      const verdict = verdictOf(outcomeById.get(bout.fightId)!, main);
+      list.push({
+        bout,
+        main,
+        model: source === "ours" ? (model.get(bout.fightId) ?? null) : null,
+        casas: c,
+        verdict,
+      });
+      total += 1;
+      tiers[main.tier] += 1;
+      if (c) {
+        withCasas += 1;
+        if (c.corner != null && main.corner != null && c.corner !== main.corner) differsFromCasas += 1;
+      }
+      if (verdict === "hit" || verdict === "miss" || verdict === "even") {
+        n += 1;
+        if (verdict === "hit") ok += 1;
+      }
+    }
+    if (list.length > 0) views.push({ key: s.key, label: s.label, rows: list });
+  }
+  return { source, sections: views, total, tiers, withCasas, differsFromCasas, tally: n > 0 ? { ok, n } : null };
+}

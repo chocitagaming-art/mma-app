@@ -17,6 +17,7 @@ import { EventWeighInsSection } from "@/components/event-weigh-ins";
 import { BonusPlate, EventCardRow } from "@/components/evento/card-row";
 import { MainFightFiguresPanel, NightFiguresPanel } from "@/components/evento/event-figures";
 import { FavoriteTallyBox } from "@/components/evento/favorite-tally";
+import { ForecastsBlock } from "@/components/evento/forecasts-block";
 import { EventMainFaceOff } from "@/components/fight/fight-face-off";
 import { FightVideoPlayer } from "@/components/fight-video-player";
 import { VideoBand } from "@/components/playback/broadcast-band";
@@ -33,6 +34,7 @@ import {
   upcomingMainHeadline,
 } from "@/lib/event-card";
 import { buildMainFigures, buildNightFigures } from "@/lib/event-figures";
+import { buildForecastBlock, type ForecastBlock } from "@/lib/forecasts";
 import { groupBoutsBySegment } from "@/lib/event-sections";
 import { listEs } from "@/lib/ficha-view";
 import { formatDate, formatMethod } from "@/lib/format";
@@ -45,6 +47,7 @@ import { getEventDetail, getEventWeighIns } from "@/lib/queries/events";
 import { getFightDetail } from "@/lib/queries/fights";
 import { getLiveFightStats } from "@/lib/queries/live";
 import { getMainFightFigures } from "@/lib/queries/main-fight-figures";
+import { getEventForecasts } from "@/lib/queries/model-forecasts";
 import { parseId } from "@/lib/route-params";
 import { buildEventJsonLd, serializeJsonLd } from "@/lib/structured-data";
 import { getLivePick, needsLiveDetection, resolveEventVideo } from "@/lib/ufc-tv";
@@ -250,13 +253,25 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
   // t1/estelar-cifras (mock-up A, 6-dic): a past event's figures under the
   // headline. Not on the air: the live sample is not the final word yet.
   const withFigures = !isUpcoming && !liveCard;
-  const [form, winnerBody, mainFight, mainRaw] = await Promise.all([
+  const [form, winnerBody, mainFight, mainRaw, frozen] = await Promise.all([
     liveCard && !faceOffBout ? Promise.resolve(null) : getEventForm(event.id, fighterIds),
     winner?.id != null ? getFighterBody(winner.id) : Promise.resolve(null),
     faceOffBout ? getFightDetail(faceOffBout.fightId) : Promise.resolve(null),
     // Never throws: it degrades to empty (one rejection here takes the page down).
     withFigures && mainBout ? getMainFightFigures(mainBout.fightId) : Promise.resolve(null),
+    // [p-2] The frozen forecasts. It never throws (null on a failure), and the
+    // catch is the owner's rule anyway (1-dic): the block can never take the
+    // page down. Not on the air: the live card is the scoreboard's (tanda 6).
+    liveCard ? Promise.resolve(null) : getEventForecasts(event.id).catch(() => null),
   ]);
+  let forecastBlock: ForecastBlock | null = null;
+  if (frozen) {
+    try {
+      forecastBlock = buildForecastBlock(sections, frozen);
+    } catch (error) {
+      console.error(`forecast block of event ${event.id} skipped:`, (error as { message?: string })?.message);
+    }
+  }
   const mainFigures =
     mainBout && mainRaw
       ? buildMainFigures({ bout: mainBout, raw: mainRaw, eventDate: event.eventDate, now: new Date() })
@@ -596,6 +611,10 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           ) : null}
         </div>
       </section>
+
+      {/* 3 · [p-2] «Pronósticos de la velada» (final/ideas-next-fight/
+          pronosticos-v2.html): only with forecasts frozen for this event. */}
+      {forecastBlock ? <ForecastsBlock block={forecastBlock} past={!isUpcoming} /> : null}
 
       <div className="wrap evd__videos">
       {/* El directo de la UFC, entre las peleas y el pesaje. Va ANTES del careo

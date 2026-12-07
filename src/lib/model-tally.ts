@@ -1,4 +1,4 @@
-import type { LiveRow } from "@/lib/live-view-types";
+import type { BoutOutcome } from "@/lib/fight-result";
 
 // [la-noche] How many fights the MODEL called right, from its forecast frozen
 // in fight_forecasts (source = 'model', migration 035) before the night.
@@ -32,8 +32,18 @@ export type ModelTally = {
   hits: Map<number, boolean | null>;
 };
 
+/**
+ * What the count reads of a row: its fight, today's corners and its outcome.
+ * /en-vivo's LiveRow fits it as is; /eventos/[id] builds it from the card
+ * (lib/forecasts.ts), so both count with the same rules.
+ */
+export type TallyRow = {
+  bout: { fightId: number; red: { id: number | null }; blue: { id: number | null } };
+  outcome: BoutOutcome | null;
+};
+
 /** p_red for TODAY's red corner of `row`, or null when the forecast is for another pair. */
-function pRedToday(row: LiveRow, f: ModelForecast): number | null {
+function pRedToday(row: TallyRow, f: ModelForecast): number | null {
   const red = row.bout.red.id;
   const blue = row.bout.blue.id;
   if (red == null || blue == null) return null;
@@ -42,7 +52,12 @@ function pRedToday(row: LiveRow, f: ModelForecast): number | null {
   return null;
 }
 
-export function modelTally(rows: LiveRow[], forecasts: readonly ModelForecast[]): ModelTally {
+/**
+ * fight id → p for TODAY's red corner, after the reconciliation above (swapped
+ * corners, «pareja barajada», direct fits first). A forecast that fits no
+ * fight of `rows` is left out. Shared by the count and by the event's block.
+ */
+export function alignForecasts(rows: readonly TallyRow[], forecasts: readonly ModelForecast[]): Map<number, number> {
   const rowById = new Map(rows.map((r) => [r.bout.fightId, r]));
   // fight id → p_red for today's red corner. Direct fits first, then the moved ones.
   const pByFight = new Map<number, number>();
@@ -60,7 +75,11 @@ export function modelTally(rows: LiveRow[], forecasts: readonly ModelForecast[])
     });
     if (fits.length === 1 && !pByFight.has(fits[0].id)) pByFight.set(fits[0].id, fits[0].p);
   }
+  return pByFight;
+}
 
+export function modelTally(rows: readonly TallyRow[], forecasts: readonly ModelForecast[]): ModelTally {
+  const pByFight = alignForecasts(rows, forecasts);
   const hits = new Map<number, boolean | null>();
   for (const row of rows) {
     const p = pByFight.get(row.bout.fightId);

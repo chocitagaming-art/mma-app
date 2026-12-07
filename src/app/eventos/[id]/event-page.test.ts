@@ -55,6 +55,9 @@ vi.mock("@/lib/queries/main-fight-figures", () => ({
   getMainFightFigures: async () => ({ official: [], sample: null, scorecards: [] }),
 }));
 
+// [p-2] The frozen forecasts' block has its own test (pronosticos-page.test.ts).
+vi.mock("@/lib/queries/model-forecasts", () => ({ getEventForecasts: async () => null }));
+
 const { default: EventDetailPage } = await import("@/app/eventos/[id]/page");
 
 function fighter(id: number, name: string): EventBoutFighter {
