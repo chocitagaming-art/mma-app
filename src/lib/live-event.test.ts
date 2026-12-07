@@ -941,6 +941,37 @@ describe("liveSignals", () => {
     expect(signals.endedAt.get(21254)).toEqual(now);
   });
 
+  // Codex c1 (7-dic): the ingest's dedup skips a bell that only changes
+  // status_name (IN_PROGRESS «0:01» → END_OF_ROUND «0:01», same stats). With
+  // `now` as the start, the 20 min cap never came: «sealing» all night.
+  it("b-jueces: sin muestra de la campana, el tope de 20 min cuenta desde la última muestra 'in' del último asalto", () => {
+    const rounds = new Map([[21254, 3]]);
+    const series = new Map([
+      [
+        21254,
+        [
+          at("in", "STATUS_IN_PROGRESS", 2, "2026-12-05 15:40:00+00", "0:30"),
+          at("in", "STATUS_IN_PROGRESS", 3, "2026-12-05 16:00:00+00", "0:01"),
+        ],
+      ],
+    ]);
+    const live = [row(21254, "STATUS_END_OF_ROUND", 3, "0:01")];
+    const later = liveSignals(live, series, new Date("2026-12-05T16:21:00Z"), rounds);
+    expect(later.lastRoundWait.get(21254)?.at.toISOString()).toBe("2026-12-05T16:00:00.000Z");
+    expect(later.closedIds.has(21254)).toBe(true);
+    const sooner = liveSignals(live, series, new Date("2026-12-05T16:10:00Z"), rounds);
+    expect(sooner.lastRoundWait.get(21254)?.at.toISOString()).toBe("2026-12-05T16:00:00.000Z");
+    expect(sooner.closedIds.has(21254)).toBe(false);
+  });
+
+  it("b-jueces: sin muestra 'in' del último asalto (solo de uno anterior) se sigue contando desde `now`", () => {
+    const now = new Date("2026-12-05T16:21:00Z");
+    const series = new Map([[21254, [at("in", "STATUS_IN_PROGRESS", 2, "2026-12-05 15:40:00+00", "0:30")]]]);
+    const signals = liveSignals([row(21254, "STATUS_END_OF_ROUND", 3, "-")], series, now, new Map([[21254, 3]]));
+    expect(signals.lastRoundWait.get(21254)?.at).toEqual(now);
+    expect(signals.closedIds.has(21254)).toBe(false);
+  });
+
   it("b-jueces: llega el Final → fin de ESPN normal (endedAt = el Final) y la espera desaparece", () => {
     const signals = liveSignals(
       [stats(21254, "post", "STATUS_FINAL", 3)],

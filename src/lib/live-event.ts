@@ -539,7 +539,12 @@ function lastRoundWaitOf(
       series,
       (s) => s.state === "in" && s.period >= last && roundBell(s.statusName, s.displayClock),
     );
-    return { at: at ?? now, round: period, judges: true };
+    // Codex c1: no bell sample (the ingest's dedup skips a bell that only
+    // changes status_name). `now` would restart the 20 min cap every pass, so
+    // fall back to the last 'in' sample of the last round: stable, and a bit
+    // before the bell. Never one of an earlier round (the cap would come too soon).
+    const lastIn = at ? null : [...series].reverse().find((s) => s.state === "in" && s.period >= last);
+    return { at: at ?? parseEventTimestamp(lastIn?.sampledAt ?? null) ?? now, round: period, judges: true };
   }
   if (current.statusName !== END_OF_ROUND_STATUS) return null;
   const clock = current.displayClock?.trim() ?? "";
