@@ -44,7 +44,30 @@ describe("replayVelada (1100): the frozen samples are prepared once", () => {
       steps += 1;
     }
     expect(steps).toBeGreaterThan(40);
-    expect(timeline.calls).toBeLessThanOrEqual(copy.samples.length);
+    // Exactly once each: fewer would mean samples silently skipped.
+    expect(copy.samples.length).toBeGreaterThan(300);
+    expect(timeline.calls).toBe(copy.samples.length);
+  });
+
+  it("the cached replay equals the uncached one, and the uncached one maps every sample", () => {
+    const times = sampleMs();
+    const start = Math.min(...times);
+    const end = parseEventTimestamp(V.cutAt)!.getTime();
+    const shared = structuredClone(V);
+    let checked = 0;
+    for (let ms = start; ms <= end; ms += 900_000) {
+      // A new object has nothing cached: the work is done from scratch.
+      timeline.calls = 0;
+      const uncached = replayVelada(structuredClone(V), new Date(ms));
+      expect(timeline.calls).toBe(V.samples.length);
+      replayVelada(shared, new Date(ms)); // warms (first lap) or reuses the cache
+      timeline.calls = 0;
+      const cached = replayVelada(shared, new Date(ms));
+      expect(timeline.calls).toBe(0);
+      expect(cached).toEqual(uncached);
+      checked += 1;
+    }
+    expect(checked).toBeGreaterThan(30);
   });
 
   it("a replay does not depend on the instants replayed before it", () => {

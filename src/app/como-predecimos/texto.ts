@@ -15,8 +15,16 @@
 //     and that does not fit in one plain sentence.
 //   - src/prediction/api.py: MIN_CONFIDENT_FIGHTS = 3 → lowConfidence.
 //   - docs/DECISIONS.md 8-oct-2026: the pre-UFC history (fight_history_espn,
-//     the Contender Series) measured as «fase 4»: NO ADOPTAR; production keeps
-//     the 27-jun bundle. And 22-ago: bookmakers' favourites win 65-68 %.
+//     the Contender Series) measured as «fase 4»: NO ADOPTAR (better than arm A
+//     with debutants, but below the 27-jun bundle with debutants and novices,
+//     and worse than A with veterans);
+//     production keeps the 27-jun bundle, whose 20 columns read no
+//     fight_history_espn (needs_preufc_history is False). The table does hold
+//     the Contender Series since 29-sep (promotion='Contender Series').
+//   - MODEL_CARD.md: bookmakers' favourites win 65-68 % — a GENERAL figure,
+//     not measured on the 1,059 test fights (there are no historical odds in
+//     the base), so it cannot rank the model against them.
+//   - Brier = mean of (p - outcome)^2, as src/lib/forecasts.ts computes it.
 //   - scripts/congelar_pronosticos.py and db/migrations/035: frozen before the
 //     night, immutable (ON CONFLICT DO NOTHING), never over a night with a
 //     result; «medir»: a la par counts in n and never as a hit, draw / no
@@ -69,7 +77,7 @@ export const TEXTO: {
       parrafos: ["Hay cosas que el modelo no ve, y conviene saberlo antes de fiarse de su número:"],
       lista: [
         "Las cuotas de las casas: nunca entran en el modelo. Por eso tiene sentido ponerlas al lado: son dos opiniones independientes, y lo interesante es dónde no coinciden.",
-        "Las peleas de antes de la UFC (las regionales y el Contender Series). Las tenemos en la base, pero el modelo no las lee: en octubre de 2026 se probó a dárselas y, medido, no lo mejoraba, así que no se adoptó.",
+        "Las peleas de antes de la UFC (las regionales y el Contender Series). Las tenemos en la base, pero el modelo no las lee. En octubre de 2026 se probó a dárselas y, medido, no mejoraba al modelo actual, ni siquiera con los debutantes, que era lo que se buscaba; así que no se adoptó.",
         "Lesiones, cortes de peso, cambios de rival de última hora y, en general, nada que no esté en las estadísticas.",
       ],
     },
@@ -95,14 +103,14 @@ export const TEXTO: {
       lista: [
         "Acierto: ganó el favorito. Un 50 % exacto («a la par») cuenta en el total, pero nunca como acierto.",
         "Un empate o un combate sin resultado no entra en la cuenta.",
-        "Brier: la distancia media entre el porcentaje que se dio y lo que pasó. Cuanto más bajo, mejor; quien dijera 50 % en todos los combates sacaría 0,25.",
+        "Brier: la media del error al cuadrado entre el porcentaje que se dio y lo que pasó (1 si ganó ese luchador, 0 si perdió). Cuanto más bajo, mejor; quien dijera 50 % en todos los combates sacaría 0,25.",
       ],
     },
     {
       titulo: "Lo que sabemos de su nivel",
       parrafos: [
-        "Los favoritos de las casas ganan entre el 65 y el 68 % de los combates de la UFC. Con su 62,9 %, el modelo hoy no les gana, y preferimos decirlo.",
-        "El historial de cada velada, con el modelo y las casas lado a lado, está al final de los pronósticos de cada evento.",
+        "Se suele citar que los favoritos de las casas ganan entre el 65 y el 68 % de los combates de la UFC. El 62,9 % del modelo sale de otros combates, así que las dos cifras no se pueden comparar: no tenemos ninguna prueba de que el modelo acierte más que las casas, y preferimos decirlo.",
+        "Para compararlos de verdad hay que hacerlo sobre los mismos combates, y por eso guardamos las dos cifras antes de cada velada. Ese historial, con el modelo y las casas lado a lado, está al final de los pronósticos de cada evento.",
       ],
     },
   ],

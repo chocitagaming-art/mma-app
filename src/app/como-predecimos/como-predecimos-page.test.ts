@@ -24,6 +24,7 @@ describe("/como-predecimos", () => {
   it("noindex while it is a draft, and its own canonical", () => {
     expect(metadata.robots).toEqual({ index: false, follow: false });
     expect(metadata.title).toBe("Cómo predecimos");
+    expect(metadata.alternates?.canonical).toBe("/como-predecimos");
   });
 
   it("draws every section of texto.ts, under one h1, with the «Borrador» plate", () => {
@@ -53,9 +54,50 @@ describe("/como-predecimos", () => {
     expect(t).toMatch(/no se toca/);
   });
 
+  it("Brier is the mean SQUARED error (what forecasts.ts computes), not a mean distance", () => {
+    const t = texto(renderToStaticMarkup(createElement(Page)));
+    // A 50 % forecast is 0,50 away from what happened, but scores 0,25.
+    expect(t).not.toContain("distancia media");
+    expect(t).toMatch(/Brier[^.]*al cuadrado/);
+    expect(t).toContain("sacaría 0,25");
+  });
+
+  it("does not rank the model against the bookmakers with figures from different fights", () => {
+    const t = texto(renderToStaticMarkup(createElement(Page)));
+    // 62,9 % comes from the 1,059 test fights; the 65-68 % of the favourites is a
+    // general figure, not measured on those fights: no verdict can come out of it.
+    expect(t).not.toMatch(/no les gana|les gana|batimos|mejor que las casas|peor que las casas/);
+    if (t.includes("65 y el 68")) expect(t).toMatch(/no (se )?(pueden|puede) comparar/);
+    expect(t).toContain("mismos combates");
+  });
+
+  it("the pre-UFC trial is told as measured (DECISIONS 8-oct): no better than the model in production, not adopted", () => {
+    const t = texto(renderToStaticMarkup(createElement(Page)));
+    // Against the 27-jun bundle (arm R) it lost even with the debutants.
+    expect(t).toMatch(/no mejoraba al modelo actual, ni siquiera con los debutantes/);
+    expect(t).toContain("no se adoptó");
+  });
+
+  // «apuest» and «apost» are two different stems: «apost» alone let
+  // «Haz una apuesta en este combate» through.
+  const BETTING = /apuest|apost|consejo|invertir|ganar dinero|boleto|stake|\bpicks?\b|bet365/;
+
+  it("the betting filter catches what it is there to catch", () => {
+    for (const phrase of [
+      "Haz una apuesta en este combate",
+      "Apuesta segura",
+      "Te aconsejamos apostar por el favorito",
+      "Nuestro consejo: el rojo",
+      "Mete un boleto en bet365",
+      "Nuestros picks de la velada",
+    ]) {
+      expect(phrase.toLowerCase()).toMatch(BETTING);
+    }
+  });
+
   it("no betting and no betting advice", () => {
     const t = texto(renderToStaticMarkup(createElement(Page))).toLowerCase();
-    expect(t).not.toMatch(/apost|consejo|apuesta segura|invertir|ganar dinero/);
+    expect(t).not.toMatch(BETTING);
   });
 
   it("not in the menu nor in the sitemap yet", () => {
