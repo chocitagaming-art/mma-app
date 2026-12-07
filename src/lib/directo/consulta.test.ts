@@ -751,6 +751,17 @@ describe("[e-umbral] decidir · el descanso de hasta 140 s no es una espera ni u
     expect(enDescanso({ ...KO_1105_C6, display_clock: "-" }, -1)).toBe(false);
   });
 
+  // [directo-fase] Codex review (R3, 3rd pass), rule R1 shared with the despacho (comun.py): an UNREADABLE
+  // clock is not run out, it counts as time left, so odd data never turns a silence into a break.
+  it("directo-fase R1: un reloj ilegible («N/A», «--:--», «1:5», «abc») no está agotado: no es descanso", () => {
+    for (const clock of ["N/A", "--:--", "1:5", "abc", "0:01.5"]) {
+      expect(enDescanso({ ...KO_1105_C6, display_clock: clock }, 100), clock).toBe(false);
+    }
+    for (const clock of [" - ", " 0:01 ", "00:00"]) {
+      expect(enDescanso({ ...KO_1105_C6, display_clock: clock }, 100), clock).toBe(true);
+    }
+  });
+
   // [directo-fase] Codex review (R3, 2nd pass): this test had the live row fresh (10 s). The writer upserts
   // the row and inserts the sample in the SAME transaction, deduped on clock and stats: a fresh row with
   // silent samples means ESPN froze (the KO), not that the recording stopped. The amber now needs the row

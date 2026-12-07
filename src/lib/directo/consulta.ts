@@ -1022,7 +1022,7 @@ export function queSeEspera(f: FilaEspn, esperaSegundos: number | null): Espera 
 export function enDescanso(f: FilaEspn, esperaSegundos: number | null): boolean {
   if (esperaSegundos == null || esperaSegundos < 0 || f.period == null || f.period < 1) return false;
   if (!esFinDeAsalto(f) || esFinDelCombate(f) || esFinDelUltimoAsalto(f)) return false;
-  if (relojConTiempo(f.display_clock)) return false;
+  if (!relojAgotado(f.display_clock)) return false;
   return esperaSegundos <= DESCANSO_S;
 }
 
@@ -1037,14 +1037,21 @@ export function enDescanso(f: FilaEspn, esperaSegundos: number | null): boolean 
 export function enParadaConReloj(f: FilaEspn, esperaSegundos: number | null): boolean {
   if (esperaSegundos == null || esperaSegundos < 0 || f.period == null || f.period < 1) return false;
   if (!esFinDeAsalto(f) || esFinDelCombate(f) || esFinDelUltimoAsalto(f)) return false;
-  if (!relojConTiempo(f.display_clock)) return false;
+  if (relojAgotado(f.display_clock)) return false;
   return esperaSegundos <= DESCANSO_S;
 }
 
-/** [directo-fase] ESPN's clock reads m:ss with more than 1 s left (not run out, not «-», not empty). */
-function relojConTiempo(reloj: string | null | undefined): boolean {
-  const m = /^(\d+):(\d\d)$/.exec(reloj?.trim() ?? "");
-  return m != null && Number(m[1]) * 60 + Number(m[2]) > 1;
+/**
+ * [directo-fase] R1, the same rule as the despacho (comun.py): ESPN's clock has
+ * run out when it is empty/None, «-», or a readable m:ss at 0:01 or less. An
+ * UNREADABLE clock («N/A», «--:--») has not: it counts as time left, so odd
+ * data never switches the amber off.
+ */
+function relojAgotado(reloj: string | null | undefined): boolean {
+  const r = reloj?.trim() ?? "";
+  if (r === "" || r === "-") return true;
+  const m = /^(\d+):(\d\d)$/.exec(r);
+  return m != null && Number(m[1]) * 60 + Number(m[2]) <= 1;
 }
 
 /** [n-7] El cuadro de «La noche» de un combate. */
