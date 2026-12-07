@@ -568,5 +568,14 @@ function waitBeforeFightEnd(
   while (i > 0 && series[i - 1].state === "in" && series[i - 1].statusName === END_OF_FIGHT_STATUS) i -= 1;
   const before = series.slice(0, i);
   const prior = before[before.length - 1];
-  return prior && prior.state === "in" ? lastRoundWaitOf(prior, before, scheduled, now) : null;
+  if (!prior || prior.state !== "in") return null;
+  const wait = lastRoundWaitOf(prior, before, scheduled, now);
+  if (wait) return wait;
+  // Codex c1 (review): the dedup also skips the bell here (IN_PROGRESS «0:01»
+  // → END_OF_ROUND «0:01» → END_OF_FIGHT). A last-round sample with the clock
+  // run out stands for it, as in lastRoundWaitOf: the judges' wait keeps its
+  // time instead of restarting from `now`. A clock with time left (a KO) is not.
+  const clock = prior.displayClock?.trim() ?? "";
+  if (!/^\d+:\d\d$/.test(clock) || !roundWentDistance(END_OF_ROUND_STATUS, clock)) return null;
+  return lastRoundWaitOf({ ...prior, statusName: END_OF_ROUND_STATUS }, before, scheduled, now);
 }

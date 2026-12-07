@@ -964,6 +964,46 @@ describe("liveSignals", () => {
     expect(sooner.closedIds.has(21254)).toBe(false);
   });
 
+  // Codex c1 review (7-dic): the same deduped bell, and then END_OF_FIGHT 'in'.
+  // The wait has to carry on from the same time, not restart from `now`.
+  it("b-jueces: sin muestra de la campana y luego END_OF_FIGHT 'in', la espera de los jueces sigue desde la última muestra del R3 (cerrado, no vuelve a sellar)", () => {
+    const rounds = new Map([[21254, 3]]);
+    const base = [
+      at("in", "STATUS_IN_PROGRESS", 2, "2026-12-05 15:40:00+00", "0:30"),
+      at("in", "STATUS_IN_PROGRESS", 3, "2026-12-05 16:00:00+00", "0:01"),
+    ];
+    const bell = liveSignals([row(21254, "STATUS_END_OF_ROUND", 3, "0:01")], new Map([[21254, base]]), new Date("2026-12-05T16:21:00Z"), rounds);
+    expect(bell.closedIds.has(21254)).toBe(true);
+
+    const live = [row(21254, "STATUS_END_OF_FIGHT", 3, "0:01")];
+    const now = new Date("2026-12-05T16:22:00Z");
+    const deduped = liveSignals(live, new Map([[21254, base]]), now, rounds);
+    expect(deduped.lastRoundWait.get(21254)).toEqual({ at: new Date("2026-12-05T16:00:00Z"), round: 3, judges: true });
+    expect(deduped.endedAt.get(21254)?.toISOString()).toBe("2026-12-05T16:00:00.000Z");
+    expect(deduped.closedIds.has(21254)).toBe(true);
+
+    const sampled = [...base, at("in", "STATUS_END_OF_FIGHT", 3, "2026-12-05 16:22:00+00", "0:01")];
+    const withEnd = liveSignals(live, new Map([[21254, sampled]]), now, rounds);
+    expect(withEnd.lastRoundWait.get(21254)?.at.toISOString()).toBe("2026-12-05T16:00:00.000Z");
+    expect(withEnd.endedAt.get(21254)?.toISOString()).toBe("2026-12-05T16:00:00.000Z");
+    expect(withEnd.closedIds.has(21254)).toBe(true);
+  });
+
+  it("b-jueces: END_OF_FIGHT 'in' tras una muestra del R3 con tiempo por correr (KO) no es espera de jueces", () => {
+    const series = [
+      at("in", "STATUS_IN_PROGRESS", 3, "2026-12-05 16:00:00+00", "2:06"),
+      at("in", "STATUS_END_OF_FIGHT", 3, "2026-12-05 16:01:00+00", "2:06"),
+    ];
+    const signals = liveSignals(
+      [row(21254, "STATUS_END_OF_FIGHT", 3, "2:06")],
+      new Map([[21254, series]]),
+      new Date("2026-12-05T16:02:00Z"),
+      new Map([[21254, 3]]),
+    );
+    expect(signals.lastRoundWait.has(21254)).toBe(false);
+    expect(signals.endedAt.get(21254)?.toISOString()).toBe("2026-12-05T16:01:00.000Z");
+  });
+
   it("b-jueces: sin muestra 'in' del último asalto (solo de uno anterior) se sigue contando desde `now`", () => {
     const now = new Date("2026-12-05T16:21:00Z");
     const series = new Map([[21254, [at("in", "STATUS_IN_PROGRESS", 2, "2026-12-05 15:40:00+00", "0:30")]]]);
