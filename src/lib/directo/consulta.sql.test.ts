@@ -230,6 +230,11 @@ describe("[b-ko-rojo] obtenerDirecto · tras un KO, «esperando el resultado» y
   // a las 18:00Z. El combate 6 (21792, Rebecki vs Brener, a 3 asaltos) acabó
   // por KO en el R2 y ESPN se quedó en «End R2» de 17:13:56Z a 17:17:29Z.
   const FIN_R2 = "2026-12-05T17:13:56.531Z";
+  // [directo-fase] Codex review (R3, 4th pass): the fake base only hands out `ultima_muestra` if EN_CURSO_SQL
+  // really asks for it (the latest sample of THAT fight, under that name). Before, the fake put it in the row
+  // whatever the SQL said, so renaming the column left every test green and `sostenida` always false.
+  const PIDE_ULTIMA_MUESTRA =
+    /\(SELECT MAX\(s\.sampled_at\) FROM live_fight_stat_samples s\s+WHERE s\.fight_id = l\.fight_id\) AS ultima_muestra\b/;
 
   function velada1105(query: string): Record<string, unknown>[] {
     if (query.includes("FROM events")) {
@@ -251,7 +256,8 @@ describe("[b-ko-rojo] obtenerDirecto · tras un KO, «esperando el resultado» y
       return [{
         fight_id: 21792, status_name: "STATUS_END_OF_ROUND", status_detail: "End R2", period: 2,
         display_clock: "0:59", state: "in", updated_at: new Date(Date.now() - 10_000), scheduled_rounds: 3,
-        desde_detalle: new Date(FIN_R2), ultima_muestra: new Date(FIN_R2), rojo: "Mateusz Rebecki", azul: "Elves Brener",
+        desde_detalle: new Date(FIN_R2), rojo: "Mateusz Rebecki", azul: "Elves Brener",
+        ...(PIDE_ULTIMA_MUESTRA.test(query) ? { ultima_muestra: new Date(FIN_R2) } : {}),
       }];
     }
     if (query.includes("NOW() - INTERVAL '60 minutes'")) return [];
@@ -408,6 +414,13 @@ describe("[b-ko-rojo] obtenerDirecto · tras un KO, «esperando el resultado» y
     const d = await a("2026-12-05T17:15:50Z");
     expect(d.nivel).toBe("grabando");
     expect(d.parte.join(" ")).toMatch(/0:59/);
+  });
+
+  it("directo-fase R2: EN_CURSO_SQL pide la última muestra del combate como `ultima_muestra` (la lee paradaSostenida)", async () => {
+    await a("2026-12-05T17:15:50Z");
+    const enCurso = sqlMock.mock.calls.map(([q]) => String(q)).filter((q) => q.includes("AS desde_detalle"));
+    expect(enCurso).toHaveLength(1);
+    expect(enCurso[0]).toMatch(PIDE_ULTIMA_MUESTRA);
   });
 
   it("en el minuto de descanso normal (40 s) es un asalto más: grabando, sin espera", async () => {
