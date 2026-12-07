@@ -225,14 +225,18 @@ export async function getFighters(
   // luego por nº de peleas (leyendas/veteranos), y nombre como desempate.
   const relevanceOrder =
     "rel.best_rank asc nulls last, coalesce(fc.n, 0) desc, f.name asc";
-  const orderBy =
+  // luchadores-a: every order ends on the unique id. «Cargar 24 más» glues
+  // OFFSET pages together, and real homonyms (two Bruno Silva) tie on the name:
+  // without it Postgres may swap them between queries (one twice, one never).
+  const orderBy = `${
     sort === "wins"
       ? "f.wins desc, f.losses asc, f.name asc"
       : sort === "losses"
         ? "f.losses desc, f.wins desc, f.name asc"
         : sort === "name"
           ? "f.name asc"
-          : relevanceOrder;
+          : relevanceOrder
+  }, f.id asc`;
 
   const countRows = await sql<{ total: string }>(
     `select count(*)::text as total

@@ -56,3 +56,17 @@ describe("getFighters: campeones aparte", () => {
     expect(flat(countQuery())).toMatch(/where f\.stance = \$1 and not exists \( select 1 from rankings cch_r/);
   });
 });
+
+// Review of luchadores-a (7-dic-2026): «Cargar 24 más» glues page after page
+// with OFFSET, so the order must be TOTAL. Two Bruno Silva (ids 7007 and 1807)
+// tie on the name; without a final unique key Postgres may swap them between
+// two queries and one would come twice and the other never.
+describe("getFighters: orden total para «Cargar más»", () => {
+  it.each(["relevance", "wins", "losses", "name"] as const)(
+    "sort=%s termina en f.id asc (desempate único)",
+    async (sort) => {
+      await getFighters({ sort, pageSize: 24 });
+      expect(flat(listQuery())).toMatch(/order by [^;]*, f\.id asc limit \$/);
+    },
+  );
+});
