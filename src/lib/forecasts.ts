@@ -291,6 +291,8 @@ export type HistoryRow = {
   date: string | null;
   /** Fights of the night with a forecast of any source. */
   fights: number;
+  /** [codex-6] The sources frozen that night (measured or not), in ORDER: the band's columns come from here. */
+  sources: ForecastSource[];
   /**
    * [codex-5] Every fight with a forecast has its official result (a winner,
    * a draw or a no contest): the night is over. Until then it is pending, even
@@ -347,9 +349,11 @@ export function buildForecastHistory(
     const scores: Partial<Record<ForecastSource, SourceScore>> = {};
     const covered = new Set<number>();
     const accs = new Map<ForecastSource, Acc>();
+    const frozen: ForecastSource[] = [];
     for (const source of ["ours", "model", "casas"] as const) {
       const list = mine.filter((f) => f.source === source);
       if (list.length === 0) continue;
+      frozen.push(source);
       for (const id of alignForecasts(tallyRows, list).keys()) covered.add(id);
       const acc = scoreOf(tallyRows, list);
       if (acc.n === 0) continue;
@@ -369,6 +373,7 @@ export function buildForecastHistory(
       name: ev.name,
       date: ev.date,
       fights: covered.size,
+      sources: frozen,
       finished,
       measured,
       scores,
