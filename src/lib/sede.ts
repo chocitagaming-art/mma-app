@@ -71,7 +71,7 @@ export function sedeCorta(location: string | null | undefined): string | null {
 }
 
 // [sedes-es] Regions (states, provinces, nations of the UK) whose Spanish name
-// differs, and the postal abbreviations ufc.com writes («Las Vegas, NV»).
+// differs, by their full name. The abbreviations go in ABREVIATURAS.
 const REGION_ES: Record<string, string> = {
   "england": "Inglaterra",
   "scotland": "Escocia",
@@ -97,6 +97,12 @@ const REGION_ES: Record<string, string> = {
   "ceara": "Ceará",
   "goias": "Goiás",
   "para": "Pará",
+};
+
+// [sedes-es] The postal abbreviations ufc.com writes («Las Vegas, NV»), per
+// country: «WA» is Washington in the US and Western Australia in Australia.
+const ABREVIATURAS: Record<string, Record<string, string>> = {
+  us: {
   "al": "Alabama", "az": "Arizona", "ca": "California", "co": "Colorado", "ct": "Connecticut",
   "fl": "Florida", "ga": "Georgia", "ia": "Iowa", "id": "Idaho", "il": "Illinois", "in": "Indiana",
   "ky": "Kentucky", "la": "Luisiana", "ma": "Massachusetts", "mi": "Míchigan", "mn": "Minnesota",
@@ -104,9 +110,26 @@ const REGION_ES: Record<string, string> = {
   "nm": "Nuevo México", "nv": "Nevada", "ny": "Nueva York", "oh": "Ohio", "ok": "Oklahoma",
   "or": "Oregón", "pa": "Pensilvania", "sc": "Carolina del Sur", "tn": "Tennessee", "tx": "Texas",
   "ut": "Utah", "va": "Virginia", "wa": "Washington", "wi": "Wisconsin",
+  },
+  ca: {
   "ab": "Alberta", "bc": "Columbia Británica", "mb": "Manitoba", "on": "Ontario", "qc": "Quebec",
-  "ns": "Nueva Escocia", "nsw": "Nueva Gales del Sur", "qld": "Queensland", "vic": "Victoria",
+  "ns": "Nueva Escocia",
+  },
+  au: {
+  "nsw": "Nueva Gales del Sur", "qld": "Queensland", "vic": "Victoria", "wa": "Australia Occidental",
+  },
 };
+
+/**
+ * A region in Spanish: its full name, or its abbreviation read with the
+ * venue's country code. Without a country (`null`), the US first (ufc.com's
+ * «Sacramento, CA»), then Canada and Australia.
+ */
+function regionEs(key: string, country: string | null): string | undefined {
+  if (REGION_ES[key] != null) return REGION_ES[key];
+  if (country != null) return ABREVIATURAS[country]?.[key];
+  return ABREVIATURAS.us[key] ?? ABREVIATURAS.ca[key] ?? ABREVIATURAS.au[key];
+}
 
 // Words that stay in capitals when a shouted («RIYADH, SAUDI ARABIA») location
 // is brought back to normal case.
@@ -147,18 +170,17 @@ export function sedeEs(location: string | null | undefined): string | null {
   // The last part is the country only when it is one and not a state code
   // («Sacramento, CA» is California, not Canada).
   const last = parts[parts.length - 1];
-  const isCountry = parts.length > 1 || REGION_ES[last.toLowerCase()] == null;
-  const country =
-    isCountry && REGION_ES[last.toLowerCase()] == null && nationalityToCountryCode(last)
-      ? countryNameEs(last)
-      : null;
+  const lastIsRegion = regionEs(last.toLowerCase(), null) != null;
+  const isCountry = parts.length > 1 || !lastIsRegion;
+  const code = isCountry && !lastIsRegion ? nationalityToCountryCode(last) : null;
+  const country = code ? countryNameEs(last) : null;
   const place = country ? parts.slice(0, -1) : parts;
 
   const translated: string[] = [];
   place.forEach((part, i) => {
     const key = part.toLowerCase();
     const isVenue = i === 0 && place.length > 1 && VENUE.test(part) && ES[key] == null;
-    const es = isVenue ? part : (ES[key] ?? REGION_ES[key] ?? part);
+    const es = isVenue ? part : (ES[key] ?? regionEs(key, code) ?? part);
     const prev = translated[translated.length - 1];
     if (prev != null && sinAcentos(prev) === sinAcentos(es)) return;
     translated.push(es);

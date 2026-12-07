@@ -71,6 +71,16 @@ describe("[sedes-es] sedeEs · lo que no está en la tabla", () => {
     expect(sedeEs("SPRINGFIELD, NOWHERE LAND")).toBe("Springfield, Nowhere Land");
   });
 
+  it("🔴 una abreviatura de estado se lee con su país: «WA» en Australia no es Washington", () => {
+    expect(sedeEs("RAC Arena, Perth, WA, Australia")).toBe("RAC Arena, Perth, Australia Occidental (Australia)");
+    expect(sedeEs("Climate Pledge Arena, Seattle, WA, USA")).toBe(
+      "Climate Pledge Arena, Seattle, Washington (Estados Unidos)",
+    );
+    expect(sedeEs("Afterpay Arena, Sydney Olympic Park, NSW, Australia")).toBe(
+      "Afterpay Arena, Sydney Olympic Park, Nueva Gales del Sur (Australia)",
+    );
+  });
+
   it("sin país al final, sin paréntesis", () => {
     expect(sedeEs("T-Mobile Arena, Las Vegas, NV")).toBe("T-Mobile Arena, Las Vegas, Nevada");
   });
