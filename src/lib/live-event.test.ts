@@ -1313,6 +1313,20 @@ describe("b-jueces · parada en el último asalto medida hasta ahora (como stopp
     expect(s.endedAt.get(18255)).toEqual(new Date(koAt));
   });
 
+  it("(1) y su END_OF_FIGHT 60 s después: el «End» se mide hasta el END_OF_FIGHT, no hasta ahora; endedAt no salta atrás", () => {
+    const fightEndAt = koAt + 60_000;
+    const iso = new Date(fightEndAt).toISOString().replace("T", " ").replace(".000Z", "+00");
+    const end = [...ko, { ...ko[ko.length - 1], statusName: "STATUS_END_OF_FIGHT", sampledAt: iso }];
+    // Before and long after STOPPAGE_HELD_MS from the «End»: ESPN's end, the END_OF_FIGHT sample, 10 min cap.
+    for (const ms of [70_000, 200_000, SEALING_MAX_MS - 1000]) {
+      const s = signalsAt(18255, end, koAt + ms);
+      expect(s.lastRoundWait.has(18255), String(ms)).toBe(false);
+      expect(s.endedAt.get(18255), String(ms)).toEqual(new Date(fightEndAt));
+      expect(s.closedIds.has(18255), String(ms)).toBe(false);
+    }
+    expect(signalsAt(18255, end, fightEndAt + SEALING_MAX_MS).closedIds.has(18255)).toBe(true);
+  });
+
   it("(2) un «End R3 · 1:58» falso de 20 s que vuelve a IN_PROGRESS nunca sella", () => {
     const t0 = Date.parse("2026-12-05T16:00:00Z");
     const iso = (ms: number) => new Date(t0 + ms).toISOString().replace("T", " ").replace(".000Z", "+00");
