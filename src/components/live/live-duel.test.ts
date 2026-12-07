@@ -257,6 +257,33 @@ describe("LiveDuel: the duel per phase", () => {
     expect(unknown).toContain('<span class="sealing__s">Aquí no se adivina</span>');
   });
 
+  // [b-jueces] (the owner, 7-dic): the long case of directo-1-sellando.html, option 3.
+  it("b-jueces: al final del último asalto → «Decisión de los jueces» y «ESPN cerró el R3 hace 7 min» (también en el móvil)", () => {
+    const endedAt = new Date(NOW.getTime() - 7 * 60_000 - 20_000);
+    const html = duel("sellando", row(bout(), { state: "sealing", endedAt, lastRound: { round: 3, judges: true } }));
+    expect(html).toContain("<b>Decisión de los jueces</b>");
+    expect(html).not.toContain("Esperando al ganador");
+    expect(html).toContain("Se acabó el 3.er asalto y deciden los jueces; ESPN aún no publica quién gana. Aquí no se adivina.");
+    expect(html).toContain('<span class="sealing__w">ESPN cerró el R3 hace 7 min</span>');
+    // the mock-up's phone line, as is: «ESPN cerró el R3 hace 7 min»
+    expect(html).toContain('<span class="sealing__s">ESPN cerró el R3 hace 7 min</span>');
+    expect(count(html, /class="sealing__s"/)).toBe(1);
+    expect(html).toMatch(/class="mid"[\s\S]*?<span>Final<\/span>/);
+  });
+
+  it("b-jueces: KO en el último asalto → «Esperando al ganador», pero lo cerrado es el R3", () => {
+    const endedAt = new Date(NOW.getTime() - 2 * 60_000);
+    const html = duel("sellando", row(bout(), { state: "sealing", endedAt, lastRound: { round: 3, judges: false } }));
+    expect(html).toContain("<b>Esperando al ganador</b>");
+    expect(html).toContain('<span class="sealing__w">ESPN cerró el R3 hace 2 min</span>');
+    expect(html).toContain('<span class="sealing__s">ESPN cerró el R3 hace 2 min</span>');
+  });
+
+  it("b-jueces: la línea de espera bajo la barra nombra a los jueces", () => {
+    const html = pred("sellando", row(bout(), { state: "sealing", lastRound: { round: 3, judges: true } }));
+    expect(html).toContain('<p class="pr__wait">Los jueces dirán si ganó el favorito.</p>');
+  });
+
   it("sellando: both corners in colour (the grey is only the loser's, once ESPN names a winner)", () => {
     const css = DUEL_CSS().replace(/\/\*[\s\S]*?\*\//g, "");
     expect(css).not.toMatch(/\[data-fase="sellando"\][^{]*\.duel__ph\s*\{[^}]*filter/);

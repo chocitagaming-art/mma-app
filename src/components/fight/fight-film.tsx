@@ -19,6 +19,7 @@ import { filmClockLeft, filmMarks, filmRoundStrikes } from "@/lib/film-marks";
 import { filmHeadline } from "@/lib/fight-film-headline";
 import { displayLastName } from "@/lib/fight-headline";
 import { buildFightTimeline, type FightTimelineSample } from "@/lib/fight-timeline";
+import { REST_WORD } from "@/lib/live-clock";
 import type { FightCompetitor } from "@/lib/types";
 
 // d-14 (d14-5) · «La película» of /fights/[id], the server piece (mock-up
@@ -43,8 +44,9 @@ export type FightFilmProps = {
   red: FightCompetitor;
   blue: FightCompetitor;
   /**
-   * Kept in the contract, unused on purpose: the X axis of the fight page ends
-   * at the official end (decision 3), not at the scheduled rounds.
+   * Not for the X axis on purpose: it ends at the official end (decision 3),
+   * not at the scheduled rounds. Only for the live clock (review 7-dic): at
+   * the bell of the LAST round the judges decide, it is no «Descanso».
    */
   scheduledRounds?: number | null;
   /** Picks the silhouette (male/female) of a corner without a photo. */
@@ -106,7 +108,7 @@ function LineKey({ corner }: { corner: Corner }) {
   );
 }
 
-export function FightFilm({ samples, red, blue, weightClass, endRound, endTime, beside = false }: FightFilmProps) {
+export function FightFilm({ samples, red, blue, scheduledRounds, weightClass, endRound, endTime, beside = false }: FightFilmProps) {
   // Same condition as the page's hasFilm (fights/[id]/page.tsx): no timeline,
   // no film.
   const timeline = buildFightTimeline(samples, red.id, blue.id);
@@ -124,7 +126,7 @@ export function FightFilm({ samples, red, blue, weightClass, endRound, endTime, 
   // (in the break, ESPN's «-»: «R2 —», as /en-vivo's scoreboard)
   const last = samples[samples.length - 1];
   const ongoing = last?.state === "in" ? last : false;
-  const clock = fichaFilmClock(timeline.totalSeconds, endRound, endTime, ongoing);
+  const clock = fichaFilmClock(timeline.totalSeconds, endRound, endTime, ongoing, scheduledRounds);
   // [pelicula] 6-dic: the bars per round under the chart (film-rounds.tsx, shared with /en-vivo)
   const roundStrikes = filmRoundStrikes(samples, red.id, blue.id);
   // the marks' titles speak the scoreboard's clock: the time left while it is on
@@ -153,7 +155,8 @@ export function FightFilm({ samples, red, blue, weightClass, endRound, endTime, 
             <span className="pfilm__nm">{names.red}</span> <span className="pfilm__num">{timeline.red.final ?? "—"}</span>
           </span>
         </div>
-        <p className="pfilm__clk">
+        {/* [b-descanso] 7-dic: the break («R2 Descanso», filmClockOn) is smaller on the phone, as /en-vivo's strip */}
+        <p className={clock.clock === REST_WORD ? "pfilm__clk pfilm__clk--rest" : "pfilm__clk"}>
           <span className="sr-only">{fichaFilmClockLead(clock.official)}</span>R{clock.round} <b>{clock.clock}</b>
           {clock.left ? <small>quedan</small> : null}
         </p>

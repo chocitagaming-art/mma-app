@@ -43,6 +43,19 @@ export type LiveRow = {
   clock: string | null;
   /** When it ended (the first `post` sample), else null. */
   endedAt: Date | null;
+  /**
+   * [b-descanso] ESPN's status name while it is on («STATUS_END_OF_ROUND»…),
+   * with `clock`: lib/live-clock.ts says «Descanso» from the two. Optional
+   * (7-dic, added to the contract): a row built by hand has none.
+   */
+  status?: string | null;
+  /**
+   * [b-jueces] Sealing because ESPN closed the LAST scheduled round and has
+   * no Final yet (liveSignals' lastRoundWait): its round, and `judges` when it
+   * went the distance («Decisión de los jueces»). `endedAt` is then that
+   * «End R{round}». Optional (7-dic): null or absent otherwise.
+   */
+  lastRound?: { round: number; judges: boolean } | null;
 };
 
 export type LiveHeadline = { lead: string; strong: string | null; small: string | null };

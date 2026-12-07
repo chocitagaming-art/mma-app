@@ -38,6 +38,8 @@ const MINUTE = 60 * SECOND;
 // instant is written against a sample of the JSON.
 const SAMPLE_18724_R2_159 = "2026-11-21 17:52:03.835073+00"; // 16th sample: round 2, 1:59
 const POST_18724 = "2026-11-21 18:02:11.788341+00"; // ESPN's first `post` of the focus
+const END_R2_18724 = "2026-11-21 17:53:38.285291+00"; // «End R2», clock «-»: the break
+const END_R3_18724 = "2026-11-21 18:00:00.18142+00"; // «End R3» of 3, clock «-»: the judges
 const POST_18718 = "2026-11-21 20:50:43.66977+00"; // the main event's first `post`
 
 function ms(pgText: string): number {
@@ -55,6 +57,10 @@ const INSTANTS: Record<EnVivoFixtureState, number> = {
   combate: ms(SAMPLE_18724_R2_159) + 10 * SECOND,
   // ESPN closed it 30 s ago; the result lands in `fights` at +90 s.
   sellando: ms(POST_18724) + 30 * SECOND,
+  // [b-jueces] 7-dic: «End R3» of 3 a minute and a half ago, no Final yet: «Decisión de los jueces».
+  jueces: ms(END_R3_18724) + 90 * SECOND,
+  // [b-descanso] 7-dic: «End R2», 30 s into the break (round 3 starts at 17:55:14Z).
+  descanso: ms(END_R2_18724) + 30 * SECOND,
   // Luna's win, 2.5 min after the end. D9b (6-dic): its «End R3» is 18:00:00Z, so
   // the result lasts until max(18:05:00, post + 3 min = 18:05:11.8): +3 min was the edge.
   resultado: ms(POST_18724) + 2 * MINUTE + 30 * SECOND,

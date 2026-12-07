@@ -8,13 +8,14 @@ import type { CardPick } from "@/lib/event-card";
 import { displayLastName } from "@/lib/fight-headline";
 import { countryNameEs } from "@/lib/flags";
 import { formatMethod, formatRecord, formatWeightClass } from "@/lib/format";
+import { liveClock, liveClockLine } from "@/lib/live-clock";
 import type { LiveRow } from "@/lib/live-view-types";
 import type { EventBoutFighter } from "@/lib/types";
 
 // ONE ROW of the card on /en-vivo (tanda 6b, piece B7; final/v2/directo.html,
 // the `.fr--*` rows of «Resultados»). A row of its own (D2), so the home page,
 // /eventos and /ufc-hoy keep theirs:
-// - the state column (150 px): Finalizada / En curso / Sellando / A
+// - the state column (150 px): Finalizada / En curso / Esperando / A
 //   continuación / Por empezar, with its second line;
 // - the corner marks ● / ◆ while the fight is not over, V / D once it is
 //   (shape + letter + a word for screen readers, never colour alone), both in
@@ -84,10 +85,15 @@ function StateColumn({ row, kind, round }: { row: LiveRow; kind: RowKind; round:
         En curso
       </span>
     );
-    line = row.clock ? (round ? `Asalto ${round} · ${row.clock}` : row.clock) : place;
+    // [b-quedan-filas] + [b-descanso] 7-dic: the scoreboard's words, from the same function
+    // («Asalto 2 · quedan 3:01», «Asalto 1 · Descanso»), never ESPN's bare «-».
+    line = row.clock ? (liveClockLine(liveClock(round, row.clock, row.status ?? null)) ?? place) : place;
   } else if (kind === "seal") {
-    plate = <span className="plate plate--line">Sellando</span>;
-    line = "Final · sin ganador aún";
+    // [b-sellando-corta] 7-dic: «Esperando», the duel's «Esperando al ganador» cut short.
+    plate = <span className="plate plate--line">Esperando</span>;
+    // [b-jueces]: at the end of the last round, ESPN's «Fin R3», not a «Final» it has not given.
+    const wait = row.lastRound ?? null;
+    line = wait ? `Fin R${wait.round} · ${wait.judges ? "a los jueces" : "sin ganador aún"}` : "Final · sin ganador aún";
   } else if (kind === "next") {
     plate = <span className="plate">A continuación</span>;
     line = place;

@@ -246,6 +246,35 @@ describe("filmClockOn: el reloj de la película en curso = el del marcador (la �
     });
     expect(filmClockOn({ period: 2, displayClock: "-" })).toEqual({ round: 2, clock: "—", label: "R2", left: false });
   });
+  // [b-descanso] (the owner, 7-dic): the break says so, as the scoreboard's «Asalto 1 · Descanso».
+  it("b-descanso: «End R1» con «-» → «R1 Descanso»; un KO parado en «End R2 · 4:15» sigue con su reloj", () => {
+    expect(filmClockOn({ period: 1, displayClock: "-", statusName: "STATUS_END_OF_ROUND" })).toEqual({
+      round: 1,
+      clock: "Descanso",
+      label: "R1, descanso",
+      left: false,
+    });
+    expect(filmClockOn({ period: 2, displayClock: "4:15", statusName: "STATUS_END_OF_ROUND" })).toEqual({
+      round: 2,
+      clock: "4:15",
+      label: "R2, quedan 4:15",
+      left: true,
+    });
+  });
+
+  // Review 7-dic: the ficha's film did not know the last round and said «R3 Descanso» while the judges decided.
+  it("tras el último asalto («End R3» de 3, «-») no es descanso: «R3 —»; IN_PROGRESS «-» en el R2 sí lo es", () => {
+    expect(filmClockOn({ period: 3, displayClock: "-", statusName: "STATUS_END_OF_ROUND" }, 3)).toEqual({
+      round: 3,
+      clock: "—",
+      label: "R3",
+      left: false,
+    });
+    expect(filmClockOn({ period: 2, displayClock: "-", statusName: "STATUS_IN_PROGRESS" }, 3)).toMatchObject({
+      clock: "Descanso",
+      label: "R2, descanso",
+    });
+  });
 });
 
 describe("filmRoundStrikes: las barritas por asalto (sig. y totales de cada esquina)", () => {

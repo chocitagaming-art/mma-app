@@ -353,7 +353,7 @@ describe("LiveFilm · barritas por asalto y reloj «quedan» (1105, 21254)", () 
   const O = fighter(OSMANLI, "Mahammadali Osmanli");
   const film = (n: number, props: Partial<Parameters<typeof LiveFilm>[0]> = {}) =>
     renderToStaticMarkup(createElement(LiveFilm, { samples: FILM_21254.slice(0, n), red: A, blue: O, ...props }));
-  const clk = (html: string) => text(/<p class="film__clk"[^>]*>([\s\S]*?)<\/p>/.exec(html)?.[1] ?? "").trim();
+  const clk = (html: string) => text(/<p class="film__clk[^"]*"[^>]*>([\s\S]*?)<\/p>/.exec(html)?.[1] ?? "").trim();
 
   it("en directo, el reloj de la película dice lo que QUEDA, como el marcador: 16:03:12Z → «R3 1:48 quedan»", () => {
     const html = film(35, { live: true });
@@ -373,9 +373,13 @@ describe("LiveFilm · barritas por asalto y reloj «quedan» (1105, 21254)", () 
 
   // [reloj] fix 6-dic (revisión): in the break ESPN's clock is «-» and the scoreboard says
   // «Asalto 1» and «—»; the film said «R1 0:00 quedan» (240 of 1957 passes of 6 nights disagreed).
-  it("en directo, en el descanso (ESPN «-»): «R1 —» sin «quedan», como el marcador", () => {
+  // [b-descanso] 7-dic (the owner): «R1 Descanso», not «R1 —», as the scoreboard's «Asalto 1 · Descanso».
+  it("en directo, en el descanso (ESPN «End R1», «-»): «R1 Descanso» sin «quedan», como el marcador", () => {
     const html = film(12, { live: true }); // row 11: STATUS_END_OF_ROUND, period 1, «-»
-    expect(clk(html)).toBe("R1 —");
+    expect(clk(html)).toBe("R1 Descanso");
+    // stacked under «R1» on the phone (directo-pelicula.css; e2e directo-jueces «no pisa las cifras»)
+    expect(html).toContain('class="film__clk film__clk--rest"');
+    expect(film(13, { live: true })).not.toContain("film__clk--rest");
     const aria = /<svg[^>]*role="img"[^>]*aria-label="([^"]*)"/.exec(html)?.[1] ?? "";
     expect(aria).toMatch(/^Muestras reales de ESPN hasta el asalto 1\. /);
     expect(aria).not.toContain("quedan");

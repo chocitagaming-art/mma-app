@@ -326,6 +326,49 @@ describe("LiveHead · the state line (.st), state by state", () => {
     expect(st).toContain("ESPN da el combate por terminado");
   });
 
+  // [b-descanso] (the owner, 7-dic): between rounds the scoreboard says «Descanso», not «—».
+  it("b-descanso: «End R1» con el reloj «-» → «Asalto 1» y «Descanso», sin «quedan» ni «—»", () => {
+    const rows = nightRows({ onAir: { clock: "-", status: "STATUS_END_OF_ROUND" } });
+    const st = text(block(html(view("combate", rows[6], rows), { period: 1 }), "st"));
+    expect(st).toContain("Asalto 1 Descanso");
+    expect(st).not.toContain("quedan");
+    expect(st).not.toContain("—");
+    expect(rounds(html(view("combate", rows[6], rows), { period: 1 })).map((r) => r.cls)).toEqual(["live", "pend", "pend"]);
+  });
+
+  it("b-descanso: un KO parado en «End R2 · 4:15» no es descanso (el reloj que dejó ESPN, como hoy)", () => {
+    const rows = nightRows({ onAir: { clock: "4:15", status: "STATUS_END_OF_ROUND" } });
+    const st = text(block(html(view("combate", rows[6], rows), { period: 2 }), "st"));
+    expect(st).toContain("Asalto 2 · quedan 4:15");
+    expect(st).not.toContain("Descanso");
+  });
+
+  // [b-jueces] (the owner, 7-dic): the long case of directo-1-sellando.html, «Fin del R3» + «A los jueces».
+  it("b-jueces: sellando al final del último asalto → «Fin del R3» + «A los jueces», ESPN «Fin R3 · sin ganador aún»", () => {
+    const rows = nightRows({
+      onAir: { state: "sealing", confirmed: false, clock: null, lastRound: { round: 3, judges: true } },
+    });
+    const m = html(view("sellando", rows[6], rows), { period: 3 });
+    const st = text(block(m, "st"));
+    expect(text(block(m, "st__pl"))).toBe("Fin del R3 A los jueces");
+    expect(block(m, "st__pl")).toContain('<span class="plate plate--line">Fin del R3</span>');
+    expect(block(m, "st__pl")).toContain('<span class="plate plate--dim">A los jueces</span>');
+    expect(text(block(m, "espn"))).toBe("ESPN Fin R3 sin ganador aún");
+    expect(st).not.toContain("EN CURSO");
+    expect(st).not.toContain("En curso");
+    expect(st).not.toContain("—");
+    expect(rounds(m).map((r) => r.cls)).toEqual(["done", "done", "done"]);
+  });
+
+  it("b-jueces: KO en el último asalto (sin jueces) → «Fin del R3» + «Esperando al ganador»", () => {
+    const rows = nightRows({
+      onAir: { state: "sealing", confirmed: false, clock: null, lastRound: { round: 3, judges: false } },
+    });
+    const m = html(view("sellando", rows[6], rows), { period: 3 });
+    expect(text(block(m, "st__pl"))).toBe("Fin del R3 Esperando al ganador");
+    expect(text(block(m, "espn"))).toBe("ESPN Fin R3 sin ganador aún");
+  });
+
   it("resultado: «Finalizada» + «Provisional», «Por Decisión · en directo», «R3 · 5:00», «UFCStats lo confirma mañana»", () => {
     const rows = nightRows();
     rows[6] = row(won(6, "blue"), { state: "finished" });

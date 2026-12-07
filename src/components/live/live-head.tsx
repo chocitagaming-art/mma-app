@@ -6,8 +6,8 @@ import { AutoRefresh } from "@/components/live/auto-refresh";
 import { mainBoutOf, splitEventName } from "@/lib/event-card";
 import { parseEventTimestamp } from "@/lib/event-time";
 import { displayLastName } from "@/lib/fight-headline";
-import { isRunningClock } from "@/lib/fight-timeline";
 import { formatMethod, formatWeightClass, isDecisionMethod } from "@/lib/format";
+import { liveClock, REST_WORD, WAIT_TITLE } from "@/lib/live-clock";
 import type { LiveEventTimes } from "@/lib/live-event";
 import type { LiveRow, LiveView } from "@/lib/live-view-types";
 import { ciudadDeLaSede, sedeCorta } from "@/lib/sede";
@@ -226,8 +226,9 @@ function stateParts(
     }
     case "combate": {
       if (!focus) return null;
-      // ESPN's break is the TEXT «-», not null (fix 6-dic): only a running «m:ss» is a clock
-      const clock = isRunningClock(focus.clock) ? focus.clock.trim() : null;
+      // ESPN's break is the TEXT «-», not null (fix 6-dic): only a running «m:ss» is a clock;
+      // [b-descanso] 7-dic: «End of round» at the bell is the break, «Descanso» (lib/live-clock).
+      const { left: clock, rest } = liveClock(period, focus.clock, focus.status ?? null);
       return {
         plates: (
           <Plate kind="tally">
@@ -237,26 +238,41 @@ function stateParts(
         line: fightLine(focus, rows, `Combate ${focus.position} de ${focus.total}`),
         espn: {
           // [reloj] 6-dic (directo-3-reloj.html option 1): ESPN's clock is the time LEFT, as the TV;
-          // it says so with the word of the film's clock under it. In the rest (clock «-») there is
-          // nothing left to count: «Asalto N» and «—», as the film's «R1 —».
+          // it says so with the word of the film's clock under it. In the break, «Asalto N» and
+          // «Descanso», as the film's «R1 Descanso»; with no clock at all, «—».
           label:
             period != null
               ? `Asalto ${period}${clock ? " · quedan" : ""}`
               : clock
                 ? "Quedan"
                 : "Reloj de ESPN",
-          value: clock ?? "—",
+          value: rest ? word(REST_WORD) : (clock ?? "—"),
           small: "en la última pasada",
         },
       };
     }
     case "sellando": {
       if (!focus) return null;
+      // [b-jueces] 7-dic, the long case of directo-1-sellando.html: ESPN closed the LAST round and
+      // has no Final yet. Not ESPN's «Final»: its «Fin R3», and the judges when it went the distance.
+      const wait = focus.lastRound ?? null;
+      if (wait) {
+        return {
+          plates: (
+            <>
+              <Plate kind="line">Fin del R{wait.round}</Plate>
+              <Plate kind="dim">{wait.judges ? "A los jueces" : WAIT_TITLE}</Plate>
+            </>
+          ),
+          line: fightLine(focus, rows, `Combate ${focus.position} de ${focus.total}`),
+          espn: { label: "ESPN", value: word(`Fin R${wait.round}`), small: "sin ganador aún" },
+        };
+      }
       return {
         plates: (
           <>
             <Plate kind="line">Final</Plate>
-            <Plate kind="dim">Esperando al ganador</Plate>
+            <Plate kind="dim">{WAIT_TITLE}</Plate>
           </>
         ),
         line: fightLine(focus, rows, `Combate ${focus.position} de ${focus.total}`),

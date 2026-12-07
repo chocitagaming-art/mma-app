@@ -32,6 +32,7 @@ import {
   type FilmCornerTotals,
   type FilmMark,
 } from "@/lib/film-marks";
+import { REST_WORD } from "@/lib/live-clock";
 
 export type FichaFilmTotals = { red: FilmCornerTotals; blue: FilmCornerTotals };
 
@@ -134,9 +135,15 @@ export function fichaFilmLabel(
   const words = (corner: FilmCorner) =>
     measured[corner] ? cornerWords(names[corner], totals[corner]) : `${names[corner]}: sin datos de ESPN`;
   return (
-    // in the break there is no clock («R2 —»): the sentence ends at the round
+    // with no clock («R2 —») the sentence ends at the round; in the break [b-descanso], «en el descanso»
     `Golpes significativos según las muestras de ESPN, ${until} ${clock.round}` +
-    `${clock.clock === FILM_NO_CLOCK ? "" : `, ${clock.left ? "quedan " : ""}${clock.clock}`}. ` +
+    `${
+      clock.clock === FILM_NO_CLOCK
+        ? ""
+        : clock.clock === REST_WORD
+          ? ", en el descanso"
+          : `, ${clock.left ? "quedan " : ""}${clock.clock}`
+    }. ` +
     `${words("red")}; ${words("blue")}.`
   );
 }
@@ -202,11 +209,15 @@ export function fichaFilmClock(
   now: number,
   endRound: number | null,
   endTime: string | null,
-  ongoing: false | { period: number; displayClock: string | null } = false,
+  ongoing: false | { period: number; displayClock: string | null; statusName?: string | null } = false,
+  /** Review 7-dic: the fight's scheduled rounds; after the last one there is no «Descanso» (filmClockOn). */
+  scheduledRounds?: number | null,
 ): { round: number; clock: string; label: string; official: boolean; left: boolean } {
   const end = fichaFilmEndSeconds(endRound, endTime);
   if (end == null || endRound == null) {
-    return ongoing ? { ...filmClockOn(ongoing), official: false } : { ...filmClock(now), official: false, left: false };
+    return ongoing
+      ? { ...filmClockOn(ongoing, scheduledRounds), official: false }
+      : { ...filmClock(now), official: false, left: false };
   }
   const clock = filmMmss(end - (endRound - 1) * 300);
   return { round: endRound, clock, label: `R${endRound} ${clock}`, official: true, left: false };

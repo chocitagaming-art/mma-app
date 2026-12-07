@@ -57,11 +57,23 @@ function replayNight(): Step[] {
   return steps;
 }
 
-// The fight ESPN closed last at `t` (the latest first `post` ≤ t), from the data.
+// [b-jueces] 7-dic: a fight is over at the end of its LAST scheduled round too
+// («End R3» of 3, the judges), before ESPN's first `post`. From the raw samples.
+const LAST_ROUND_END = new Map<number, number>();
+for (const s of V.samples) {
+  const rounds = FINAL.get(s.fight_id)?.scheduledRounds;
+  if (rounds == null || s.status_name !== "STATUS_END_OF_ROUND" || (s.period ?? 0) < rounds) continue;
+  if (!LAST_ROUND_END.has(s.fight_id)) LAST_ROUND_END.set(s.fight_id, at(s.sampled_at).getTime());
+}
+
+// The fight ESPN closed last at `t` (the latest close ≤ t: the end of the last
+// round, else the first `post`), from the data.
 function lastClosedAt(t: Date): number | null {
   let best: { fightId: number; ms: number } | null = null;
   for (const [fightId, mark] of MARKS) {
-    const ms = mark.firstPostAt?.getTime();
+    const post = mark.firstPostAt?.getTime();
+    const bell = LAST_ROUND_END.get(fightId);
+    const ms = bell != null && (post == null || bell < post) ? bell : post;
     if (ms != null && ms <= t.getTime() && (best == null || ms > best.ms)) {
       best = { fightId, ms };
     }

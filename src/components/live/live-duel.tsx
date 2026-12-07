@@ -7,6 +7,7 @@ import { VsGlove } from "@/components/vs-glove";
 import { displayLastName } from "@/lib/fight-headline";
 import { countryNameEs } from "@/lib/flags";
 import { formatMethod, formatRecord, isDecisionMethod } from "@/lib/format";
+import { sealingClosed, sealingTitle } from "@/lib/live-clock";
 import type { LivePageState, LiveRow } from "@/lib/live-view-types";
 import { marketFavorite } from "@/lib/odds";
 import type { WinnerBody } from "@/lib/queries/event-form";
@@ -289,12 +290,23 @@ export function sealingAgo(endedAt: Date | null, now: Date): string | null {
   return minutes < 1 ? "menos de 1 min" : `${minutes} min`;
 }
 
-function Sealing({ endedAt, now }: { endedAt: Date | null; now: Date }) {
+function Sealing({ row, now }: { row: LiveRow; now: Date }) {
   // No role=status: the page's own p.sr says it (amendment 10).
   // 6-dic, option 3 of directo-1-sellando: no promise of minutes (a decision's
   // Final came 12,5 min after the bell on 5-dic); instead, how long it has been.
   // It changes on each 20 s pass, from LiveRow.endedAt.
-  const ago = sealingAgo(endedAt, now);
+  // [b-jueces] 7-dic, the mock-up's long case: at the end of the last round,
+  // «Decisión de los jueces · ESPN cerró el R3 hace X min» (endedAt is that «End R3»).
+  const ago = sealingAgo(row.endedAt, now);
+  const wait = row.lastRound ?? null;
+  const closed = sealingClosed(row);
+  const long = wait?.judges
+    ? `Se acabó el ${ordinal(wait.round)} asalto y deciden los jueces; ESPN aún no publica quién gana. Aquí no se adivina.`
+    : wait
+      ? `Se acabó el ${ordinal(wait.round)} asalto y ESPN todavía no publica quién gana. Aquí no se adivina.`
+      : "ESPN ya ha cerrado el combate y todavía no publica quién gana. Aquí no se adivina.";
+  // the phone's one line: the mock-up's «ESPN cerró el R3 hace 7 min»; for ESPN's Final, the shorter «lo cerró»
+  const short = !ago ? "Aquí no se adivina" : wait ? `ESPN cerró ${closed} hace ${ago}` : `ESPN lo cerró hace ${ago}`;
   return (
     <div className="sealing">
       <span className="sealing__d" aria-hidden="true">
@@ -303,11 +315,11 @@ function Sealing({ endedAt, now }: { endedAt: Date | null; now: Date }) {
         <i></i>
       </span>
       <p>
-        <b>Esperando al ganador</b>
-        <span className="sealing__l">ESPN ya ha cerrado el combate y todavía no publica quién gana. Aquí no se adivina.</span>
-        {ago ? <span className="sealing__w">ESPN cerró el combate hace {ago}</span> : null}
+        <b>{sealingTitle(row)}</b>
+        <span className="sealing__l">{long}</span>
+        {ago ? <span className="sealing__w">{`ESPN cerró ${closed} hace ${ago}`}</span> : null}
         {/* the phone's foot is one line (P0-4): the count REPLACES the short line */}
-        <span className="sealing__s">{ago ? `ESPN lo cerró hace ${ago}` : "Aquí no se adivina"}</span>
+        <span className="sealing__s">{short}</span>
       </p>
     </div>
   );
@@ -470,7 +482,7 @@ export function LiveDuel({
             : "Golpes sig.";
 
   let foot: ReactNode = null;
-  if (fase === "sellando") foot = <Sealing endedAt={row.endedAt} now={now} />;
+  if (fase === "sellando") foot = <Sealing row={row} now={now} />;
   else if (fase === "combate" || fase === "resultado") foot = <LeadBar row={row} sig={strikes} total={fase === "resultado"} />;
   else if (fase === "entre")
     foot = <p className="lb__note">Empieza cuando ESPN lo dé en curso: entonces aquí saldrán los golpes en directo.</p>;
@@ -537,7 +549,11 @@ function VerdictIcon({ kind }: { kind: Verdict["kind"] }) {
 export function waitLineOf(fase: DuelPhase, row: LiveRow): string | null {
   if (row.pick.kind !== "fav") return null;
   if (fase === "combate") return "Al final se sabrá si gana el favorito.";
-  if (fase === "sellando") return "Esperando al ganador para saber si ganó el favorito.";
+  if (fase === "sellando") {
+    return row.lastRound?.judges
+      ? "Los jueces dirán si ganó el favorito."
+      : "Esperando al ganador para saber si ganó el favorito.";
+  }
   return null;
 }
 

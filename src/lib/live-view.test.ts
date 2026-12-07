@@ -426,6 +426,145 @@ describe("buildLiveView · the seven states", () => {
   });
 });
 
+// [b-jueces] (the owner, 7-dic): ESPN at «End R3» of a 3-round fight, still
+// 'in' and with no Final: the judges decide. Not «EN CURSO» with the clock «—».
+describe("buildLiveView · b-jueces and b-descanso", () => {
+  function endOfRound(fightId: number, period: number, atMs: number): [number, FightTimelineSample[]] {
+    return [
+      fightId,
+      [
+        { state: "in", statusName: "STATUS_IN_PROGRESS_2", period, displayClock: "0:15", byFighter: {}, sampledAt: pg(atMs - 25_000) },
+        { state: "in", statusName: "STATUS_END_OF_ROUND", period, displayClock: "-", byFighter: {}, sampledAt: pg(atMs) },
+      ],
+    ];
+  }
+  const END_R3 = PRELIMS + 33 * MIN;
+
+  it("«End R3» (de 3) con el reloj «-» → «sellando» con lastRound {3, jueces}, y su aviso", () => {
+    const bouts = afterOpener();
+    const view = buildLiveView(
+      snap({
+        now: END_R3 + 7 * MIN,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "in", { period: 3, clock: "-", statusName: "STATUS_END_OF_ROUND", red: [37, 0], blue: [39, 0] })],
+        samples: [postSample(101, PRELIMS + 12 * MIN), endOfRound(102, 3, END_R3)],
+      }),
+    );
+    expect(view.state).toBe("sellando");
+    expect(view.focus?.bout.fightId).toBe(102);
+    expect(view.focus?.state).toBe("sealing");
+    expect(view.focus?.confirmed).toBe(false);
+    expect(view.focus?.endedAt?.getTime()).toBe(END_R3);
+    expect(view.focus?.lastRound).toEqual({ round: 3, judges: true });
+    expect(view.srMessage).toBe("Fin del 3.er asalto. Decisión de los jueces: ESPN aún no publica el ganador.");
+    expect(view.headline.lead).toBe("Al final del 3.er asalto, Luna va por delante en golpes significativos:");
+  });
+
+  it("decisión lenta: a los 12,5 min (21254) sigue en «sellando», no pasa a «entre» por el tope de 10 min", () => {
+    const bouts = afterOpener();
+    const view = buildLiveView(
+      snap({
+        now: END_R3 + 12.5 * MIN,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "in", { period: 3, clock: "-", statusName: "STATUS_END_OF_ROUND" })],
+        samples: [postSample(101, PRELIMS + 12 * MIN), endOfRound(102, 3, END_R3)],
+      }),
+    );
+    expect(view.state).toBe("sellando");
+    expect(view.focus?.lastRound?.judges).toBe(true);
+  });
+
+  // Review 7-dic: the samples now carry the KO's frozen clock (before they said «-», the judges'), and
+  // ONE such sample is no stoppage: ESPN tags a round still being fought «End of round» too (15409).
+  function frozenKo(times: number[]): [number, FightTimelineSample[]] {
+    return [
+      102,
+      times.map((t) => ({ state: "in" as const, statusName: "STATUS_END_OF_ROUND", period: 3, displayClock: "2:06", byFighter: {}, sampledAt: pg(t) })),
+    ];
+  }
+
+  it("KO en el último asalto que ESPN deja en «End R3 · 2:06» más de 45 s (18255): «sellando» sin jueces", () => {
+    const bouts = afterOpener();
+    const view = buildLiveView(
+      snap({
+        now: END_R3 + 2 * MIN,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "in", { period: 3, clock: "2:06", statusName: "STATUS_END_OF_ROUND" })],
+        samples: [postSample(101, PRELIMS + 12 * MIN), frozenKo([END_R3, END_R3 + 2 * MIN])],
+      }),
+    );
+    expect(view.state).toBe("sellando");
+    expect(view.focus?.lastRound).toEqual({ round: 3, judges: false });
+    expect(view.focus?.endedAt?.getTime()).toBe(END_R3);
+    expect(view.srMessage).toBe("Fin del 3.er asalto. Esperando al ganador: ESPN puede tardar varios minutos en darlo.");
+  });
+
+  it("una sola muestra «End R3 · 2:06» (o 24 s con el mismo reloj, 15409) sigue «combate»", () => {
+    const bouts = afterOpener();
+    for (const times of [[END_R3], [END_R3, END_R3 + 24_000]]) {
+      const view = buildLiveView(
+        snap({
+          now: END_R3 + 30_000,
+          bouts,
+          live: [liveRow(byId(bouts, 102), "in", { period: 3, clock: "2:06", statusName: "STATUS_END_OF_ROUND" })],
+          samples: [postSample(101, PRELIMS + 12 * MIN), frozenKo(times)],
+        }),
+      );
+      expect(view.state).toBe("combate");
+      expect(view.focus?.lastRound ?? null).toBeNull();
+    }
+  });
+
+  it("KO con ESPN parado en «End R2 · 4:15» (no es el último asalto): sigue «combate», sin jueces", () => {
+    const bouts = afterOpener();
+    const view = buildLiveView(
+      snap({
+        now: END_R3,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "in", { period: 2, clock: "4:15", statusName: "STATUS_END_OF_ROUND" })],
+        samples: [postSample(101, PRELIMS + 12 * MIN), endOfRound(102, 2, END_R3 - MIN)],
+      }),
+    );
+    expect(view.state).toBe("combate");
+    expect(view.focus?.lastRound ?? null).toBeNull();
+    expect(view.focus?.status).toBe("STATUS_END_OF_ROUND");
+  });
+
+  it("descanso («End R1», reloj «-»): «combate», y la fila lleva el estado de ESPN para decir «Descanso»", () => {
+    const bouts = afterOpener();
+    const view = buildLiveView(
+      snap({
+        now: END_R3,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "in", { period: 1, clock: "-", statusName: "STATUS_END_OF_ROUND" })],
+        samples: [postSample(101, PRELIMS + 12 * MIN), endOfRound(102, 1, END_R3 - 20_000)],
+      }),
+    );
+    expect(view.state).toBe("combate");
+    expect(view.focus?.clock).toBe("-");
+    expect(view.focus?.status).toBe("STATUS_END_OF_ROUND");
+    // Not on: no status (only the confirmed row carries ESPN's clock and status).
+    expect(view.rows.find((r) => r.bout.fightId === 103)?.status ?? null).toBeNull();
+  });
+
+  it("llega el Final con ganador → «resultado», y la espera ya no está", () => {
+    const bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "S-DEC", endRound: 3, endTime: "5:00" });
+    const view = buildLiveView(
+      snap({
+        now: END_R3 + 13 * MIN,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "post", { period: 3 })],
+        samples: [
+          postSample(101, PRELIMS + 12 * MIN),
+          [102, [...endOfRound(102, 3, END_R3)[1], ...postSample(102, END_R3 + 12.5 * MIN)[1]]],
+        ],
+      }),
+    );
+    expect(view.state).toBe("resultado");
+    expect(view.focus?.lastRound ?? null).toBeNull();
+  });
+});
+
 describe("buildLiveView · priorities (amendment 2, D8, D9)", () => {
   it("estelar sellando → «sellando» and 20 s: the page keeps refreshing", () => {
     let bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });

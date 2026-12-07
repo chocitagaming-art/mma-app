@@ -19,6 +19,7 @@ import {
   type LiveRow,
   type LiveView,
 } from "@/lib/live-view-types";
+import { sealingTitle } from "@/lib/live-clock";
 import type { EventBout } from "@/lib/types";
 import type { EventVideo } from "@/lib/ufc-tv";
 import { diasHastaLaVelada } from "@/lib/ufc-today";
@@ -393,6 +394,7 @@ export function buildLiveView(s: LiveSnapshot, now: Date = s.now): LiveView {
     signals.closedIds,
     signals.inProgressIds,
     signals.endedAt,
+    signals.lastRoundWait,
   );
   const place = positions(event.bouts);
   const total = event.bouts.length;
@@ -400,6 +402,7 @@ export function buildLiveView(s: LiveSnapshot, now: Date = s.now): LiveView {
   const rows: LiveRow[] = event.bouts.map((bout) => {
     const computed = states.get(bout.fightId) ?? "pending";
     const confirmed = computed === "live" && signals.inProgressIds.has(bout.fightId);
+    const wait = computed === "sealing" ? signals.lastRoundWait.get(bout.fightId) : undefined;
     // Amendment 2: a deduced «live» is the next fight, not «En curso».
     const state = computed === "live" && !confirmed ? "next" : computed;
     return {
@@ -417,6 +420,8 @@ export function buildLiveView(s: LiveSnapshot, now: Date = s.now): LiveView {
       total,
       clock: confirmed ? (s.liveStats.get(bout.fightId)?.displayClock ?? null) : null,
       endedAt: signals.endedAt.get(bout.fightId) ?? null,
+      status: confirmed ? (s.liveStats.get(bout.fightId)?.statusName ?? null) : null,
+      lastRound: wait ? { round: wait.round, judges: wait.judges } : null,
     };
   });
 
@@ -484,16 +489,20 @@ export function buildLiveView(s: LiveSnapshot, now: Date = s.now): LiveView {
       stats?.period
         ? `Al final del ${roundOrdinal(stats.period)} asalto, ${text.replace(/^Igualados /, "igualados ")}`
         : text;
+    const wait = lastEnded.lastRound ?? null;
+    const title = sealingTitle(lastEnded);
     const headline = numbers
       ? { ...numbers, lead: lead(numbers.lead) }
-      : { lead: "Esperando al ganador:", strong: vs(lastEnded.bout), small: null };
+      : { lead: `${title}:`, strong: vs(lastEnded.bout), small: null };
     return view(
       "sellando",
       lastEnded,
       headline,
       // 5-dic: a decision's Final came 12,5 min after the bell, not «uno o dos minutos»;
-      // 6-dic: the owner's «Esperando al ganador» (option 3 of directo-1-sellando).
-      "Combate terminado. Esperando al ganador: ESPN puede tardar varios minutos en darlo.",
+      // 6-dic: the owner's «Esperando al ganador» (option 3 of directo-1-sellando);
+      // 7-dic [b-jueces]: at the end of the last round, which round, and the judges when it went the distance.
+      `${wait ? `Fin del ${roundOrdinal(wait.round)} asalto` : "Combate terminado"}. ${title}: ` +
+        (wait?.judges ? "ESPN aún no publica el ganador." : "ESPN puede tardar varios minutos en darlo."),
       20,
     );
   }

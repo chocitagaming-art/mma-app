@@ -18,6 +18,13 @@ export type BoutLiveState = "finished" | "sealing" | "live" | "next" | "pending"
 
 export const SEALING_MAX_MS = 10 * 60_000;
 
+// [b-jueces] (the owner, 7-dic): the end of the LAST scheduled round with ESPN
+// still 'in' and no Final is a fight over too (the judges, or a stoppage ESPN
+// has not closed yet). It waits longer than D8: a decision's Final took 12,6
+// min on 5-dic (21254), over SEALING_MAX_MS. The cap is for an ESPN stuck at
+// «End R5» (18250, 15-nov: 8 h): then it is D8's «Sin ganador aún».
+export const LAST_ROUND_WAIT_MAX_MS = 20 * 60_000;
+
 // Horarios de un evento tal y como llegan de las queries (timestamptz ::text).
 export type LiveEventTimes = {
   eventDate: string | null;
@@ -218,6 +225,9 @@ export function computeBoutStates(
   liveFinishedIds?: ReadonlySet<number>,
   liveInProgressIds?: ReadonlySet<number>,
   liveEndedAt?: ReadonlyMap<number, Date>,
+  // [b-jueces] fights waiting at the end of their last round (liveSignals'
+  // lastRoundWait): their sealing lasts LAST_ROUND_WAIT_MAX_MS, not SEALING_MAX_MS.
+  lastRoundWait?: ReadonlyMap<number, unknown>,
 ): Map<number, BoutLiveState> {
   const states = new Map<number, BoutLiveState>();
 
@@ -227,10 +237,8 @@ export function computeBoutStates(
     if (hasResult || (liveFinishedIds?.has(bout.fightId) ?? false)) {
       states.set(bout.fightId, "finished");
     } else if (endedAt) {
-      states.set(
-        bout.fightId,
-        now.getTime() - endedAt.getTime() >= SEALING_MAX_MS ? "finished" : "sealing",
-      );
+      const cap = lastRoundWait?.has(bout.fightId) ? LAST_ROUND_WAIT_MAX_MS : SEALING_MAX_MS;
+      states.set(bout.fightId, now.getTime() - endedAt.getTime() >= cap ? "finished" : "sealing");
     } else {
       states.set(bout.fightId, "pending");
     }
@@ -352,9 +360,65 @@ export type LiveSignals = {
   lastRoundEndAt: Map<number, Date>;
   // D9b: for fights ESPN ended, the first 'post' sample (when ESPN gave the winner).
   postAt: Map<number, Date>;
+  // [b-jueces]: fights ESPN still gives 'in' at the END of their last scheduled
+  // round (also in endedAt, never in inProgressIds). Only with scheduledRounds.
+  lastRoundWait: Map<number, LastRoundWait>;
 };
 
+/**
+ * [b-jueces] A fight over at the end of its last scheduled round, before ESPN's
+ * Final: since when (the first «End R{round}» sample, else `now`), which round,
+ * and `judges` when the round went the distance (roundWentDistance): a decision
+ * is coming. Without it, a stoppage in the last round that ESPN left at
+ * «End R3 · 2:06» (18255): over, but no judges.
+ */
+export type LastRoundWait = { at: Date; round: number; judges: boolean };
+
 const END_OF_ROUND_STATUS = "STATUS_END_OF_ROUND";
+
+/**
+ * ESPN closed the round at the bell: «End of round» with the clock run out
+ * («-», empty, or 0:01 at most; 4 decisions came with «0:01»). A stoppage
+ * leaves the time it happened at instead (21249, KO in R2: «End R2 · 4:15»),
+ * 23 of the 24 last-round finishes measured (7-dic). But not the other way
+ * round: ESPN also tags a round still being fought «End of round» with its
+ * clock running (15409), so time left alone is no stoppage (FROZEN_STOPPAGE_MS).
+ * The break and the judges' wait read it (roundBell). No import: this file is
+ * in the layout's budget.
+ */
+export function roundWentDistance(statusName: string | null, displayClock: string | null): boolean {
+  if (statusName !== END_OF_ROUND_STATUS) return false;
+  const match = /^(\d+):(\d\d)$/.exec(displayClock?.trim() ?? "");
+  return !match || Number(match[1]) * 60 + Number(match[2]) <= 1;
+}
+
+/**
+ * The bell of a round, in any of ESPN's two ways (review 7-dic): «End of
+ * round» with the clock run out (roundWentDistance), or STATUS_IN_PROGRESS /
+ * _2 with the clock «-». 23 samples of 21 fights came so, always the sample
+ * after one at ≤ 1:00 of the same round (21253: its whole R1 break; 15990: the
+ * end of its R3, no «End R3» before the Final). Not END_OF_FIGHT: that is over.
+ */
+export function roundBell(statusName: string | null, displayClock: string | null): boolean {
+  if (roundWentDistance(statusName, displayClock)) return true;
+  return (statusName?.startsWith("STATUS_IN_PROGRESS") ?? false) && displayClock?.trim() === "-";
+}
+
+/**
+ * Review 7-dic: a stoppage in the last round that ESPN leaves at «End R3 ·
+ * 2:06» is over once that same clock held this long. A single «End R3» with
+ * time left is not: ESPN also tags a round still being fought «End of round»
+ * (15409: 2:29 → 0:22 for 3 min). Measured over the whole base: in decisions
+ * the same «End» clock held 25,8 s at most (4 fights); 5 of the 22 last-round
+ * finishes held it 51-121 s (the rest went straight to END_OF_FIGHT/Final).
+ */
+export const FROZEN_STOPPAGE_MS = 45_000;
+
+/** The last scheduled round, once the rounds seen are known: 5 if one over the stored count was seen. */
+function lastRoundOf(scheduled: number | undefined, seen: number): number | null {
+  if (scheduled == null || !Number.isFinite(scheduled) || scheduled < 1) return null;
+  return seen > scheduled ? Math.max(5, seen) : scheduled;
+}
 
 /** The first END_OF_ROUND of the last scheduled round (5 once a round over the stored count was seen), before `end`. */
 function lastScheduledRoundEnd(
@@ -362,9 +426,8 @@ function lastScheduledRoundEnd(
   scheduled: number | undefined,
   end: Date,
 ): Date | null {
-  if (scheduled == null || !Number.isFinite(scheduled) || scheduled < 1) return null;
-  const seen = series.reduce((max, sample) => Math.max(max, sample.period), 0);
-  const last = seen > scheduled ? Math.max(5, seen) : scheduled;
+  const last = lastRoundOf(scheduled, series.reduce((max, sample) => Math.max(max, sample.period), 0));
+  if (last == null) return null;
   const sample = series.find((s) => s.statusName === END_OF_ROUND_STATUS && s.period >= last);
   const at = parseEventTimestamp(sample?.sampledAt ?? null);
   return at && at.getTime() < end.getTime() ? at : null;
@@ -384,6 +447,7 @@ export function liveSignals(
   const closedIds = new Set<number>();
   const lastRoundEndAt = new Map<number, Date>();
   const postAt = new Map<number, Date>();
+  const lastRoundWait = new Map<number, LastRoundWait>();
 
   for (const stats of liveStats) {
     if (isCancelledLiveStatus(stats.statusName)) {
@@ -391,6 +455,17 @@ export function liveSignals(
     }
     if (endsFight(stats.state, stats.statusName)) {
       const series = samples.get(stats.fightId) ?? [];
+      // Review 7-dic: ESPN often goes «End R3 · -» → END_OF_FIGHT 'in' → Final
+      // (8 of 92 decisions; 21250, 18253): the judges' wait carries on, from
+      // that «End R3», not from END_OF_FIGHT (the count and the title held).
+      const carried =
+        stats.state === "in" ? waitBeforeFightEnd(series, scheduledRounds?.get(stats.fightId), now) : null;
+      if (carried) {
+        lastRoundWait.set(stats.fightId, carried);
+        endedAt.set(stats.fightId, carried.at);
+        if (now.getTime() - carried.at.getTime() >= LAST_ROUND_WAIT_MAX_MS) closedIds.add(stats.fightId);
+        continue;
+      }
       const endIndex = series.findIndex((sample) => endsFight(sample.state, sample.statusName));
       const firstEnd = endIndex < 0 ? undefined : series[endIndex];
       const sampledEnd = parseEventTimestamp(firstEnd?.sampledAt ?? null);
@@ -416,9 +491,77 @@ export function liveSignals(
         closedIds.add(stats.fightId);
       }
     } else if (stats.state === "in" && (stats.period ?? 0) >= 1) {
-      inProgressIds.add(stats.fightId);
+      const wait = lastRoundWaitOf(stats, samples.get(stats.fightId) ?? [], scheduledRounds?.get(stats.fightId), now);
+      if (!wait) {
+        inProgressIds.add(stats.fightId);
+        continue;
+      }
+      // Over, as a sealing fight: ESPN sending a later round brings it back on
+      // (a stored count that was wrong, 21246), since this is redone each pass.
+      lastRoundWait.set(stats.fightId, wait);
+      endedAt.set(stats.fightId, wait.at);
+      if (now.getTime() - wait.at.getTime() >= LAST_ROUND_WAIT_MAX_MS) closedIds.add(stats.fightId);
     }
   }
 
-  return { endedAt, inProgressIds, closedIds, lastRoundEndAt, postAt };
+  return { endedAt, inProgressIds, closedIds, lastRoundEndAt, postAt, lastRoundWait };
+}
+
+type RoundSample = { state?: "in" | "post"; statusName: string | null; period: number | null; displayClock: string | null };
+
+/** The time of the first of the samples at the end of `series` that `keep` accepts; undefined with none. */
+function trailingRunStart(series: readonly FightTimelineSample[], keep: (s: FightTimelineSample) => boolean): Date | null | undefined {
+  let i = series.length;
+  while (i > 0 && keep(series[i - 1])) i -= 1;
+  return i < series.length ? parseEventTimestamp(series[i].sampledAt) : undefined;
+}
+
+/**
+ * [b-jueces] ESPN's row ('in') at the end of the LAST round: the wait, else
+ * null (a break, a KO in an earlier round, a fight on).
+ * - At the bell (roundBell): the judges, since the first sample of the bell
+ *   ESPN still holds (not a first «End R3» with time left: 15409, 21155).
+ * - «End R3» with time left: a stoppage only once that clock held
+ *   FROZEN_STOPPAGE_MS (18255), no judges; before, still on (as before).
+ */
+function lastRoundWaitOf(
+  current: RoundSample,
+  series: readonly FightTimelineSample[],
+  scheduled: number | undefined,
+  now: Date,
+): LastRoundWait | null {
+  const period = current.period ?? 0;
+  const seen = series.reduce((max, sample) => Math.max(max, sample.period), period);
+  const last = lastRoundOf(scheduled, seen);
+  if (last == null || period < last) return null;
+  if (roundBell(current.statusName, current.displayClock)) {
+    const at = trailingRunStart(
+      series,
+      (s) => s.state === "in" && s.period >= last && roundBell(s.statusName, s.displayClock),
+    );
+    return { at: at ?? now, round: period, judges: true };
+  }
+  if (current.statusName !== END_OF_ROUND_STATUS) return null;
+  const clock = current.displayClock?.trim() ?? "";
+  const tail = series[series.length - 1];
+  const held = trailingRunStart(
+    series,
+    (s) => s.state === "in" && s.statusName === END_OF_ROUND_STATUS && s.period === period && (s.displayClock?.trim() ?? "") === clock,
+  );
+  const until = tail ? parseEventTimestamp(tail.sampledAt) : null;
+  if (!held || !until || until.getTime() - held.getTime() < FROZEN_STOPPAGE_MS) return null;
+  return { at: held, round: period, judges: false };
+}
+
+/** Review 7-dic: the wait ESPN was in just before its END_OF_FIGHT ('in'), if any. */
+function waitBeforeFightEnd(
+  series: readonly FightTimelineSample[],
+  scheduled: number | undefined,
+  now: Date,
+): LastRoundWait | null {
+  let i = series.length;
+  while (i > 0 && series[i - 1].state === "in" && series[i - 1].statusName === END_OF_FIGHT_STATUS) i -= 1;
+  const before = series.slice(0, i);
+  const prior = before[before.length - 1];
+  return prior && prior.state === "in" ? lastRoundWaitOf(prior, before, scheduled, now) : null;
 }
