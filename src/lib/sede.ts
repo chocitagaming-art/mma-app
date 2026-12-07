@@ -133,7 +133,11 @@ function regionEs(key: string, country: string | null): string | undefined {
 
 // Words that stay in capitals when a shouted («RIYADH, SAUDI ARABIA») location
 // is brought back to normal case.
-const SIGLAS = new Set(["UFC", "APEX", "ABHA", "CDMX", "O2", "DC", "USA", "UK", "UAE"]);
+const SIGLAS = new Set(["UFC", "APEX", "ABHA", "CDMX", "O2", "DC", "USA", "UK", "UAE", "TBD"]);
+
+// Linking words that go in lower case inside a name («Palacio de los
+// Deportes», «São José do Rio Preto»), never as its first word.
+const ENLACES = new Set(["de", "del", "do", "dos", "da", "das", "la", "las", "los", "el", "y", "e", "of", "the", "and"]);
 
 function sinAcentos(value: string): string {
   return value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -144,7 +148,11 @@ function mayusculasNormales(part: string): string {
   if (part !== part.toUpperCase() || part === part.toLowerCase()) return part;
   return part
     .split(/(\s+|-)/)
-    .map((w) => (SIGLAS.has(w) || /^[A-Z]{1,2}$/.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase()))
+    .map((w, i) => {
+      if (i > 0 && ENLACES.has(w.toLowerCase())) return w.toLowerCase();
+      if (SIGLAS.has(w) || /^[A-Z]{1,2}$/.test(w)) return w;
+      return w.charAt(0) + w.slice(1).toLowerCase();
+    })
     .join("");
 }
 

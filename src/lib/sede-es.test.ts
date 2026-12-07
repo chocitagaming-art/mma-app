@@ -64,6 +64,14 @@ describe("[sedes-es] sedeEs · lo que no está en la tabla", () => {
     expect(sedeEs("UFC APEX, LAS VEGAS, NV, USA")).toBe("UFC APEX, Las Vegas, Nevada (Estados Unidos)");
   });
 
+  it("🔴 en mayúsculas, las palabras de enlace van en minúscula y las siglas no se rompen", () => {
+    expect(sedeEs("PALACIO DE LOS DEPORTES, MEXICO CITY, MEXICO")).toBe(
+      "Palacio de los Deportes, Ciudad de México (México)",
+    );
+    expect(sedeEs("SAO JOSE DO RIO PRETO, BRAZIL")).toBe("Sao Jose do Rio Preto (Brasil)");
+    expect(sedeEs("TBD")).toBe("TBD");
+  });
+
   it("una ciudad desconocida se queda como viene, sin romper", () => {
     expect(sedeEs("Kallang, Singapore")).toBe("Kallang (Singapur)");
     expect(sedeEs("Jaragua do Sul, Santa Catarina, Brazil")).toBe("Jaraguá do Sul, Santa Catarina (Brasil)");
