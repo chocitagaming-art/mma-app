@@ -83,6 +83,11 @@ export type Verdict = "hit" | "miss" | "even" | "nodecision";
 
 export type ForecastRow = {
   bout: EventBout;
+  /**
+   * Whose is `main`: the block's source, or the model on a fight that lacks
+   * ours (a night with ours on only some fights never hides the model's rest).
+   */
+  source: "ours" | "model";
   main: ForecastLine;
   /** The model under the main pick: only when the main pick is ours. */
   model: ForecastLine | null;
@@ -96,7 +101,9 @@ export type ForecastSectionView = { key: string; label: string; rows: ForecastRo
 export type ForecastBlock = {
   source: "ours" | "model";
   sections: ForecastSectionView[];
+  /** Every row, whoever's its main pick. */
   total: number;
+  /** The headline's figures (`tiers`, `tally`) count only the rows whose main pick is `source`'s. */
   tiers: Record<ConfidenceTier, number>;
   /** Fights with the bookmakers' forecast frozen too, and how many of them back the other corner. */
   withCasas: number;
@@ -215,18 +222,23 @@ export function buildForecastBlock(sections: BoutSection[], forecasts: EventFore
   for (const s of sections) {
     const list: ForecastRow[] = [];
     for (const bout of s.bouts) {
-      const main = mainLines.get(bout.fightId);
+      // [codex-4] A fight without ours falls back to the model: one ours never hides the rest.
+      const own = mainLines.get(bout.fightId);
+      const main = own ?? model.get(bout.fightId);
       if (!main) continue;
+      const rowSource = own ? source : "model";
       const c = casas.get(bout.fightId) ?? null;
       const verdict = verdictOf(outcomeById.get(bout.fightId)!, main);
       list.push({
         bout,
+        source: rowSource,
         main,
-        model: source === "ours" ? (model.get(bout.fightId) ?? null) : null,
+        model: rowSource === "ours" ? (model.get(bout.fightId) ?? null) : null,
         casas: c,
         verdict,
       });
       total += 1;
+      if (rowSource !== source) continue;
       tiers[main.tier] += 1;
       if (c) {
         withCasas += 1;
