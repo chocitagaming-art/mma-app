@@ -12,7 +12,7 @@ import { formatCount, formatStance, formatWeightClass } from "@/lib/format";
 import { getFighters } from "@/lib/queries/fighters";
 import { getRankings } from "@/lib/queries/rankings";
 import { parsePageParam } from "@/lib/route-params";
-import { countChampions, rosterRankings } from "@/lib/roster-rankings";
+import { countChampions, rosterRankings, rosterTitles } from "@/lib/roster-rankings";
 
 import "./fighters.css";
 
@@ -83,6 +83,7 @@ export default async function FightersPage({ searchParams }: FightersPageProps) 
     getRankings(),
   ]);
   const ranks = rosterRankings(rankings.divisions);
+  const titles = rosterTitles(rankings.divisions);
   const champions = countChampions(rankings.divisions);
 
   const filtered = Boolean(query || weightClass || stance || nationality);
@@ -176,6 +177,7 @@ export default async function FightersPage({ searchParams }: FightersPageProps) 
                     key={fighter.id}
                     fighter={fighter}
                     ranking={ranks.get(fighter.id) ?? null}
+                    title={titles.get(fighter.id) ?? null}
                     priority={i < 4}
                     index={i}
                   />

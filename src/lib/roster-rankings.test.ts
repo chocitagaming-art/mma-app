@@ -51,3 +51,23 @@ describe("countChampions", () => {
     ).toBe(2);
   });
 });
+
+// luchadores-a (7-dic-2026): the champion's gold plate says the division too
+// («Campeón · Medio»), like the grey one says «#1 · Gallo».
+describe("rosterTitles", () => {
+  it("the short label of each champion's division, P4P ignored, a double champion keeps the first", async () => {
+    const { rosterTitles } = await import("@/lib/roster-rankings");
+    const map = rosterTitles([
+      d("mens_pound_for_pound", "Libra por libra", e(9, 1), []),
+      d("lightweight", "Peso Ligero", e(1, 1), []),
+      d("welterweight", "Peso Wélter", e(1, 1), []),
+      d("womens_flyweight", "Peso Mosca (F)", e(3, 1), []),
+      d("heavyweight", "Peso Pesado", null, []),
+      d("flyweight", "Peso Mosca", e(null, 1), []),
+    ]);
+    expect([...map.entries()]).toEqual([
+      [1, "Ligero"],
+      [3, "Mosca (F)"],
+    ]);
+  });
+});
