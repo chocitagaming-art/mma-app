@@ -431,6 +431,20 @@ export function heldUntil(now: Date, lastPass: string | null | undefined): Date 
 }
 
 /**
+ * [e-ko-mitad] Codex review (R3, 2nd pass): the writer's last pass we can
+ * prove. The live row's `updated_at` when there is a row; without one (the
+ * fight page reads it through getLiveFightStats, which drops an 'in' row older
+ * than 30 min), the last sample: the writer was there at least then. So an
+ * ingest down for long cannot turn a held «End» into a stoppage via `now`.
+ */
+export function lastKnownPass(
+  rowUpdatedAt: string | null | undefined,
+  series: readonly FightTimelineSample[],
+): string | null {
+  return rowUpdatedAt ?? series[series.length - 1]?.sampledAt ?? null;
+}
+
+/**
  * [e-ko-mitad] ESPN's last sample is a round ended with time left (not the
  * bell: roundWentDistance), and that same clock has stood STOPPAGE_HELD_MS by
  * `now` (but no later than the writer's last pass, `lastPass`: heldUntil): a

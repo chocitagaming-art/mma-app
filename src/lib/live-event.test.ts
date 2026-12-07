@@ -6,6 +6,7 @@ import {
   etiquetaCtaDirecto,
   firstSegmentStart,
   isMainEventFinished,
+  lastKnownPass,
   LAST_ROUND_WAIT_MAX_MS,
   liveSignals,
   resolveLivePhase,
@@ -1409,6 +1410,18 @@ describe("e-ko-mitad · una ingesta caída no fabrica una parada (sostenido hast
     expect(stoppageHeld(fake, new Date(from + 105_000), null)).toBe(true);
     // A last pass after `now` (clock skew): up to now.
     expect(stoppageHeld(fake, new Date(from + 60_000), pgAt(from + 200_000))).toBe(false);
+  });
+
+  // Codex review (R3, 2nd pass): the fight page reads the row through getLiveFightStats, which drops an
+  // 'in' row older than 30 min. Without the row, the last pass we know is the last sample's.
+  it("lastKnownPass: la fila viva si la hay; sin ella, la última muestra; sin nada, null", () => {
+    const fake = ESPN_12872_R2.slice(0, 2);
+    expect(lastKnownPass("2026-12-05 13:50:00+00", fake)).toBe("2026-12-05 13:50:00+00");
+    expect(lastKnownPass(null, fake)).toBe(fake[1].sampledAt);
+    expect(lastKnownPass(undefined, fake)).toBe(fake[1].sampledAt);
+    expect(lastKnownPass(null, [])).toBeNull();
+    // 31 min later, without the row: never a stoppage.
+    expect(stoppageHeld(fake, new Date(time(fake[0]) + 31 * 60_000), lastKnownPass(null, fake))).toBe(false);
   });
 
   it("último asalto (15409, «End R3 · 1:58» falso): con la ingesta caída sigue en curso y no sella", () => {

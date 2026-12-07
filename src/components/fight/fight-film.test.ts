@@ -10,6 +10,7 @@ import { parseEventTimestamp } from "@/lib/event-time";
 import { filmHeadline } from "@/lib/fight-film-headline";
 import { filmRoundStrikes } from "@/lib/film-marks";
 import { buildFightTimeline, type FightTimeline, type FightTimelineSample } from "@/lib/fight-timeline";
+import { lastKnownPass } from "@/lib/live-event";
 import type { FightCompetitor } from "@/lib/types";
 
 // d-14 (d14-5): the server piece of «La película» on /fights/[id]
@@ -209,6 +210,22 @@ describe("FightFilm · la película de la ficha", () => {
     const iso = (ms: number) => new Date(ms).toISOString().replace("T", " ").replace(".000Z", "+00");
     const down = html({ samples, endRound: null, endTime: null, now: new Date(at + 300_000), lastPass: iso(at + 10_000) });
     expect(textOf(scoreboard(down))).toMatch(/R2 4:15 quedan/);
+  });
+
+  // [e-ko-mitad] Codex review (R3, 2nd pass): getLiveFightStats drops an 'in' row older than 30 min, so
+  // with the ingest down that long the page had no lastPass and «held» grew up to now again (12872's
+  // false «End R2 · 4:34» turned into a stoppage). Without the row, the last pass we know is the last sample.
+  it("e-ko-mitad: sin fila viva (ingesta caída > 30 min), un «End R2 · 4:34» falso no es parada; con la fila fresca, sí", () => {
+    const samples = SAMPLES_14232.slice(0, 21);
+    samples[20] = { ...samples[20], statusName: "STATUS_END_OF_ROUND", displayClock: "4:34" };
+    const at = parseEventTimestamp(samples[20].sampledAt)!.getTime();
+    const now = new Date(at + 31 * 60_000);
+    const gone = html({ samples, endRound: null, endTime: null, now, lastPass: lastKnownPass(null, samples) });
+    expect(textOf(scoreboard(gone))).not.toMatch(/esperando a ESPN/);
+    expect(textOf(scoreboard(gone))).toMatch(/R2 4:34 quedan/);
+    const iso = (ms: number) => new Date(ms).toISOString().replace("T", " ").replace(".000Z", "+00");
+    const alive = html({ samples, endRound: null, endTime: null, now, lastPass: lastKnownPass(iso(now.getTime() - 10_000), samples) });
+    expect(textOf(scoreboard(alive))).toMatch(/Fin del R2 esperando a ESPN/);
   });
 
   // Review 7-dic: at the end of the LAST round (14232's «End R3», «-», 'in', no record yet) the judges
@@ -420,6 +437,8 @@ describe("page.tsx · la banda #pelicula pinta FightFilm", () => {
       "beside={hasGrip}",
       // [b-acta] the record per round the page already reads for «Asalto a asalto»
       "acta={roundStats}",
+      // [e-ko-mitad] without the live row (dropped after 30 min), the last sample caps «held»
+      "lastPass={isUpcoming ? lastKnownPass(live?.updatedAt ?? null, filmSamples) : null}",
     ]) {
       expect(band, prop).toContain(prop);
     }

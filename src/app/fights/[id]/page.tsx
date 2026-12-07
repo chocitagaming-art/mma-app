@@ -15,6 +15,7 @@ import { SkillRadar } from "@/components/fight/skill-radar";
 import { FightPredictionProvider, MarketModelComparison } from "@/components/market-model-comparison";
 import { buildFightGripView } from "@/lib/fight-grip-view";
 import { buildFightTimeline } from "@/lib/fight-timeline";
+import { lastKnownPass } from "@/lib/live-event";
 import { marketFavorite } from "@/lib/odds";
 import { getFightGripStats } from "@/lib/queries/fight-grip";
 import { getFightDetail, getFightRoundStats } from "@/lib/queries/fights";
@@ -228,8 +229,10 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
                   beside={hasGrip}
                   // [b-acta] the bars per round use the official record when it is whole
                   acta={roundStats}
-                  // [e-ko-mitad] a held «End» is measured no later than the writer's last pass
-                  lastPass={live?.updatedAt ?? null}
+                  // [e-ko-mitad] a held «End» is measured no later than the writer's last pass;
+                  // without the live row (dropped after 30 min), no later than the last sample.
+                  // Only where the row was asked for (isUpcoming); a fight with a result keeps «now».
+                  lastPass={isUpcoming ? lastKnownPass(live?.updatedAt ?? null, filmSamples) : null}
                 />
               ) : null}
               {/* Sale del acta de ufcstats, no del directo, así que se pinta en
