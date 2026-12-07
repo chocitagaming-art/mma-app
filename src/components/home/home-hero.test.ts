@@ -126,9 +126,10 @@ describe("HomeHero", () => {
     expect(count(html, /src="https:\/\/flagcdn\.com\/ng\.svg"/g)).toBe(1);
     expect(count(html, /src="https:\/\/flagcdn\.com\/ru\.svg"/g)).toBe(1);
     expect(html).not.toContain("cara__flag--m");
-    // the piece sits after the nickname's span (.l3__nk), and before the record
+    // the piece opens the data plate (e-apodo, 7-dic: the nickname moved to the name's plate), and
+    // sits before the record
     expect(html).toMatch(
-      /<\/span><span class="l3__pais"><span class="pais"><img class="pais__b" src="https:\/\/flagcdn\.com\/ng\.svg"[^>]*\/><span class="pais__n">Nigeria<\/span><\/span><span class="l3__dot" aria-hidden="true"> · <\/span><\/span><b>/,
+      /<p class="l3__sub"><span class="l3__pais"><span class="pais"><img class="pais__b" src="https:\/\/flagcdn\.com\/ng\.svg"[^>]*\/><span class="pais__n">Nigeria<\/span><\/span><span class="l3__dot" aria-hidden="true"> · <\/span><\/span><b>/,
     );
 
     const unknown = render({ event: event(), fight: fight(), coMain: null });
