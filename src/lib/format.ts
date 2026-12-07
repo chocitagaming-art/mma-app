@@ -324,7 +324,37 @@ function translateDetail(detail: string): string | null {
   // «illegal knee» → «rodillazo ilegal».
   const illegal = /^illegal (.+)$/u.exec(key);
   if (illegal && METHOD_DETAIL_ES[illegal[1]]) return `${METHOD_DETAIL_ES[illegal[1]]} ilegal`;
-  return detail.trim();
+  return translateCompound(key) ?? detail.trim();
+}
+
+// [e-metodos] Codex review (R3): where a strike of a compound detail landed
+// («Elbows to Head», «Punch to the Body»).
+const DETAIL_TARGET_ES: Record<string, string> = {
+  head: "a la cabeza",
+  body: "al cuerpo",
+  leg: "a la pierna",
+  legs: "a las piernas",
+};
+
+/**
+ * «knees and punches» → «rodillazos y golpes», «elbows to head» → «codazos a la
+ * cabeza»: a detail made of known pieces joined by «and», «&», «,» or «to».
+ * Any unknown or empty piece («ground and pound»): null, the detail stays as written.
+ */
+function translateCompound(key: string): string | null {
+  const parts = key.split(/\s*(?:\band\b|&|,)\s*/u);
+  const words = parts.map((part) => {
+    if (!part) return null;
+    const known = METHOD_DETAIL_ES[part];
+    if (known) return known;
+    const to = /^(.+?) to (?:the )?(.+)$/u.exec(part);
+    const what = to ? METHOD_DETAIL_ES[to[1]] : undefined;
+    const where = to ? DETAIL_TARGET_ES[to[2]] : undefined;
+    return what && where ? `${what} ${where}` : null;
+  });
+  if (words.some((word) => word == null)) return null;
+  const list = words as string[];
+  return list.length === 1 ? list[0] : `${list.slice(0, -1).join(", ")} y ${list[list.length - 1]}`;
 }
 
 /** «KO/TKO - Punches» → head «KO/TKO», detail «Punches»; «TKO (punches)» too. */

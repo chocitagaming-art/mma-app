@@ -276,6 +276,22 @@ describe("formatMethod · el detalle en español [e-metodos]", () => {
     expect(formatMethod("SUB - Twister")).not.toMatch(/undefined|\(\)/u);
   });
 
+  // Codex review (R3): a compound detail of known pieces is translated piece by piece. In the base
+  // (fight_history_espn, 7-dic): «Knees and Punches» ×31, «Ground and Pound» ×22, «Punch to the Body» ×1.
+  it("e-metodos: un detalle compuesto con «and» / «&» / «to» de piezas conocidas se traduce uniéndolas", () => {
+    expect(formatMethod("KO/TKO - Punches and Elbows")).toBe("KO/TKO (golpes y codazos)");
+    expect(formatMethod("KO/TKO - Knees and Punches")).toBe("KO/TKO (rodillazos y golpes)");
+    expect(formatMethod("KO/TKO - Punches & Elbows")).toBe("KO/TKO (golpes y codazos)");
+    expect(formatMethod("KO/TKO - Elbows to Head")).toBe("KO/TKO (codazos a la cabeza)");
+    expect(formatMethod("SUB - Punch to the Body")).toBe("Sumisión (golpe al cuerpo)");
+    expect(formatMethod("KO/TKO - Knees and Punches to Head")).toBe("KO/TKO (rodillazos y golpes a la cabeza)");
+    // Any unknown piece: as today, the detail as written.
+    expect(formatMethod("KO/TKO - Ground and Pound")).toBe("KO/TKO (Ground and Pound)");
+    expect(formatMethod("KO/TKO - Punches and Something")).toBe("KO/TKO (Punches and Something)");
+    expect(formatMethod("KO/TKO - Punches to Somewhere")).toBe("KO/TKO (Punches to Somewhere)");
+    expect(formatMethod("KO/TKO - Punches and")).toBe("KO/TKO (Punches and)");
+  });
+
   it("la categoría manda la cabeza, no las palabras del detalle", () => {
     // Before, «DQ - Rear Naked Choke» and «Overturned - Rear Naked Choke» read
     // «Sumisión» because the keyword regex saw «rear naked choke».
