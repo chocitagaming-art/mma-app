@@ -8,6 +8,7 @@ import { FighterRosterCard } from "@/components/fighter-roster-card";
 import { FightersFilterBar } from "@/components/fighters-filter-bar";
 import { JaulaBand } from "@/components/broadcast/jaula-band";
 import { RosterPagination } from "@/components/roster-pagination";
+import { RosterCountProvider, RosterList, RosterShownCount } from "@/components/roster-list";
 import { countryNameEs } from "@/lib/flags";
 import { formatCount, formatStance, formatWeightClass } from "@/lib/format";
 import { getFighters } from "@/lib/queries/fighters";
@@ -117,98 +118,113 @@ export default async function FightersPage({ searchParams }: FightersPageProps) 
   );
 
   return (
-    <div className="lucha">
-      <ListHeader
-        title="Luchadores"
-        meta={
-          filtered ? (
-            "Plantilla de la UFC"
-          ) : (
+    <RosterCountProvider shown={shown} total={grandTotal}>
+      <div className="lucha">
+        <ListHeader
+          title="Luchadores"
+          meta={
+            filtered ? (
+              "Plantilla de la UFC"
+            ) : (
+              <>
+                Plantilla de la UFC · <b>{total}</b> fichas
+              </>
+            )
+          }
+          headline={headline}
+          lede={
             <>
-              Plantilla de la UFC · <b>{total}</b> fichas
+              Busca por nombre o filtra por división, país y guardia; los campeones salen primero. ¿Buscas leyendas?{" "}
+              <Link href="/salon-de-la-fama">Salón de la Fama</Link>.
             </>
-          )
-        }
-        headline={headline}
-        lede={
-          <>
-            Busca por nombre o filtra por división, país y guardia; los campeones salen primero. ¿Buscas leyendas?{" "}
-            <Link href="/salon-de-la-fama">Salón de la Fama</Link>.
-          </>
-        }
-        controls={
-          <>
-            <FightersFilterBar
-              weightClasses={result.filterOptions.weightClasses}
-              stances={result.filterOptions.stances}
-              nationalities={result.filterOptions.nationalities}
-              current={{ q: query, weightClass, stance, nationality, sort }}
-            />
-            <div className="ffoot">
-              <p className="count" aria-live="polite">
-                Mostrando <b>{formatCount(shown)}</b> de <b>{total}</b> luchadores
-              </p>
-              {chips.length ? (
-                <ul className="chips" aria-label="Filtros activos">
-                  {chips.map((chip) => (
-                    <li key={chip.label}>
-                      <Link
-                        className="chip"
-                        href={rosterHref({ ...filters, ...chip.without })}
-                        aria-label={`Quitar el filtro ${chip.label}`}
-                      >
-                        {chip.label}
-                        <CloseIcon />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {filtered || sort !== "relevance" ? (
-                <Link className="linkbtn" href="/fighters">
-                  Restablecer filtros
-                </Link>
-              ) : null}
-            </div>
-          </>
-        }
-      />
-
-      {band.length ? (
-        <JaulaBand className="champs" labelledBy="h-campeones">
-          <div className="rsec__h">
-            <h2 id="h-campeones">Campeones</h2>
-            <p>{band.length === 1 ? "El que lleva cinturón ahora" : `Los ${band.length} que llevan cinturón ahora`}</p>
-          </div>
-          <ol className="fcg fcg--band" data-testid="champions-grid">
-            {band.map((fighter, i) => (
-              <FighterRosterCard
-                key={fighter.id}
-                fighter={fighter}
-                title={titles.get(fighter.id) ?? null}
-                variant="band"
-                priority={i < 6}
-                index={i}
-              />
-            ))}
-          </ol>
-        </JaulaBand>
-      ) : null}
-
-      <section
-        className="band roster"
-        {...(bandView ? { "aria-labelledby": "h-plantilla" } : { "aria-label": "Plantilla" })}
-      >
-        <div className="wrap">
-          {bandView && result.fighters.length ? (
-            <div className="rsec__h">
-              <h2 id="h-plantilla">La plantilla</h2>
-              <p>{formatCount(result.total)} luchadores · los n.º 1 primero</p>
-            </div>
-          ) : null}
-          {result.fighters.length ? (
+          }
+          controls={
             <>
-              <ol className="fcg" data-testid="roster-grid">
+              <FightersFilterBar
+                weightClasses={result.filterOptions.weightClasses}
+                stances={result.filterOptions.stances}
+                nationalities={result.filterOptions.nationalities}
+                current={{ q: query, weightClass, stance, nationality, sort }}
+              />
+              <div className="ffoot">
+                <RosterShownCount />
+                {chips.length ? (
+                  <ul className="chips" aria-label="Filtros activos">
+                    {chips.map((chip) => (
+                      <li key={chip.label}>
+                        <Link
+                          className="chip"
+                          href={rosterHref({ ...filters, ...chip.without })}
+                          aria-label={`Quitar el filtro ${chip.label}`}
+                        >
+                          {chip.label}
+                          <CloseIcon />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {filtered || sort !== "relevance" ? (
+                  <Link className="linkbtn" href="/fighters">
+                    Restablecer filtros
+                  </Link>
+                ) : null}
+              </div>
+            </>
+          }
+        />
+
+        {band.length ? (
+          <JaulaBand className="champs" labelledBy="h-campeones">
+            <div className="rsec__h">
+              <h2 id="h-campeones">Campeones</h2>
+              <p>
+                {band.length === 1 ? "El que lleva cinturón ahora" : `Los ${band.length} que llevan cinturón ahora`}
+              </p>
+            </div>
+            <ol className="fcg fcg--band" data-testid="champions-grid">
+              {band.map((fighter, i) => (
+                <FighterRosterCard
+                  key={fighter.id}
+                  fighter={fighter}
+                  title={titles.get(fighter.id) ?? null}
+                  variant="band"
+                  priority={i < 6}
+                  index={i}
+                />
+              ))}
+            </ol>
+          </JaulaBand>
+        ) : null}
+
+        <section
+          className="band roster"
+          {...(bandView ? { "aria-labelledby": "h-plantilla" } : { "aria-label": "Plantilla" })}
+        >
+          <div className="wrap">
+            {bandView && result.fighters.length ? (
+              <div className="rsec__h">
+                <h2 id="h-plantilla">La plantilla</h2>
+                <p>{formatCount(result.total)} luchadores · los n.º 1 primero</p>
+              </div>
+            ) : null}
+            {result.fighters.length ? (
+              <RosterList
+                filters={filters}
+                page={result.page}
+                totalPages={result.totalPages}
+                listTotal={result.total}
+                initialShown={shown}
+                pages={
+                  result.totalPages > 1 ? (
+                    <RosterPagination
+                      page={result.page}
+                      totalPages={result.totalPages}
+                      createHref={(next) => rosterHref(filters, next)}
+                    />
+                  ) : null
+                }
+              >
                 {result.fighters.map((fighter, i) => (
                   <FighterRosterCard
                     key={fighter.id}
@@ -219,25 +235,20 @@ export default async function FightersPage({ searchParams }: FightersPageProps) 
                     index={i}
                   />
                 ))}
-              </ol>
-              <RosterPagination
-                page={result.page}
-                totalPages={result.totalPages}
-                createHref={(next) => rosterHref(filters, next)}
-              />
-            </>
-          ) : (
-            <div className="empty">
-              <Titular secondary lede="Intenta ampliar tu búsqueda o quitar uno de los filtros activos.">
-                No se encontraron luchadores
-              </Titular>
-              <BroadcastLink href="/fighters" variant="go">
-                Ver plantilla completa
-              </BroadcastLink>
-            </div>
-          )}
-        </div>
-      </section>
-    </div>
+              </RosterList>
+            ) : (
+              <div className="empty">
+                <Titular secondary lede="Intenta ampliar tu búsqueda o quitar uno de los filtros activos.">
+                  No se encontraron luchadores
+                </Titular>
+                <BroadcastLink href="/fighters" variant="go">
+                  Ver plantilla completa
+                </BroadcastLink>
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+    </RosterCountProvider>
   );
 }

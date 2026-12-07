@@ -153,7 +153,11 @@ describe("/fighters", () => {
     expect(plantilla).not.toContain('data-champion="true"');
     expect(texto(plantilla)).toContain("#2 · Mosca");
     expect(html.match(/fc__tag--none/g)).toHaveLength(1);
-    // The pages: «Siguiente» is a link, «Anterior» is not (page 1).
+    // «Cargar 24 más» (disabled until hydrated) and «Mostrando N de T · o ve por páginas».
+    expect(plantilla).toMatch(/<button type="button" class="more__btn" disabled=""[^>]*>Cargar 24 más<\/button>/);
+    expect(texto(plantilla)).toContain("Mostrando 4 de 2.904 · o ve por páginas");
+    // The pages, folded (page 1): «Siguiente» is a link, «Anterior» is not.
+    expect(plantilla).toMatch(/<details class="more__pages"><summary>o ve por páginas<\/summary><nav class="pag"/);
     expect(html).toContain('aria-label="Páginas de la plantilla"');
     expect(html).toContain('aria-label="Ir a la página siguiente"');
     expect(html).toContain('href="/fighters?page=2"');
@@ -167,7 +171,7 @@ describe("/fighters", () => {
     expect(html.replace(/^(<link [^>]*\/>)+/, "")).toMatch(/^<div class="lucha">/);
   });
 
-  it("vista por defecto, página 2: sin banda y la plantilla sigue sin campeones", async () => {
+  it("vista por defecto, página 2: sin banda, la plantilla sigue sin campeones y las páginas abiertas", async () => {
     const html = await render(
       { page: "2" },
       { fighters: [fighter(30, "Uno"), fighter(31, "Dos")], total: 2902, page: 2, totalPages: 121 },
@@ -178,6 +182,7 @@ describe("/fighters", () => {
     expect(html).not.toContain("h-campeones");
     expect(html).toContain('<h2 id="h-plantilla">La plantilla</h2>');
     expect(texto(html)).toContain("Mostrando 2 de 2.904");
+    expect(html).toContain('<details class="more__pages" open="">');
     expect(html).toContain('aria-label="Ir a la página anterior"');
   });
 
