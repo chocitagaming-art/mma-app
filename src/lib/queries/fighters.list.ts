@@ -214,6 +214,12 @@ export async function getFighters(
     )`);
   }
 
+  if (filters.champions) {
+    // The same rule as the gold of the card (current-champion.ts): a correlated
+    // `exists` on `f`, so it works in the count query too (no `rel` there).
+    conditions.push(`${filters.champions === "exclude" ? "not " : ""}${currentChampionSql("f")}`);
+  }
+
   const whereClause = conditions.length ? `where ${conditions.join(" and ")}` : "";
   // Relevancia (default): rankeados primero (campeón=0, contendiente por posición),
   // luego por nº de peleas (leyendas/veteranos), y nombre como desempate.

@@ -41,6 +41,14 @@ import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
 // /clasificacion, que es quien los publica (sus bloques dorados), y se cruzan
 // por el /fighters/<id> del enlace.
 //
+// ── Opción A del dueño (luchadores-a, 7-dic-2026): «Cromo sin caja» ─────────
+// Ya no hay marco: cada luchador se apoya en una línea de 2 px (.fc__suelo),
+// DORADA si es campeón actual y del color de las reglas si no; ROJA al pasar
+// el ratón y con el foco del teclado (la maqueta, .it:hover .suelo). La placa
+// cuelga justo DEBAJO de la línea y dice «Campeón · División». En la vista por
+// defecto los campeones tienen su banda («Campeones», champions-grid) y la
+// plantilla no los repite.
+//
 // Corre en los seis proyectos: el dorado se mide en claro y en oscuro, y la
 // etiqueta a 390, 768 y 1280. Los tres de /clasificacion y la ficha, solo en
 // movil-light: comparan textos, que no dependen ni del ancho ni del tema.
@@ -68,14 +76,14 @@ async function campeonesPublicados(page: Page): Promise<Set<string>> {
 async function esperarTarjetas(page: Page) {
   await expect(page.locator(TARJETAS).first()).toBeVisible();
   // Las tarjetas entran con una animación escalonada: se mide en reposo (todas
-  // las animaciones CSS de dentro de la rejilla, sea cual sea su nombre).
+  // las animaciones CSS de dentro de las rejillas, sea cual sea su nombre).
   await expect
     .poll(() =>
       page.evaluate(() => {
-        const rejilla = document.querySelector('[data-testid="roster-grid"]');
+        const rejillas = [...document.querySelectorAll('[data-testid="roster-grid"], [data-testid="champions-grid"]')];
         return document.getAnimations().every((a) => {
           const objetivo = (a.effect as KeyframeEffect | null)?.target;
-          return !objetivo || !rejilla?.contains(objetivo) || a.playState === "finished";
+          return !objetivo || !rejillas.some((r) => r.contains(objetivo)) || a.playState === "finished";
         });
       }),
     )
@@ -84,23 +92,26 @@ async function esperarTarjetas(page: Page) {
 
 type Medida = {
   href: string;
+  /** En qué rejilla está: la banda de campeones o la plantilla. */
+  rejilla: "banda" | "plantilla" | null;
   marcador: string | null;
   etiqueta: string | null;
   categoria: string;
-  /** La placa, respecto de la base del marco (la línea de la foto) y del apodo. */
-  etiquetaPos: { sobreLaLinea: boolean; dentro: boolean; libreDelTexto: boolean } | null;
+  /** La placa, respecto de la línea de 2 px (el suelo) y del nombre. */
+  etiquetaPos: { bajoLaLinea: boolean; dentro: boolean; libreDelTexto: boolean } | null;
   describe: string;
-  /** Los colores (RGB) que pinta la sombra del marco: el filete dorado va ahí. */
-  marco: number[][];
+  /** El color (RGB) de la línea sobre la que se apoya el luchador. */
+  suelo: number[];
+  sueloAlto: number;
   zonaAlto: number;
   alto: number;
   arriba: number;
 };
 
 /**
- * Cada tarjeta, con los colores de la sombra de su marco pasados a RGB por un
- * <canvas>: así el token del oro (--gold-ink, que cambia con el tema) se
- * compara con lo que pinta el navegador, sea cual sea la forma en que lo serialice.
+ * Cada tarjeta, con el color de su línea pasado a RGB por un <canvas>: así el
+ * token del oro (--gold) se compara con lo que pinta el navegador, sea cual
+ * sea la forma en que lo serialice.
  */
 async function medirTarjetas(page: Page): Promise<{ tarjetas: Medida[]; oro: number[] }> {
   return page.evaluate(([selector, centinela]) => {
@@ -115,40 +126,44 @@ async function medirTarjetas(page: Page): Promise<{ tarjetas: Medida[]; oro: num
       ctx.fillRect(0, 0, 1, 1);
       return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
     };
-    const colores = (sombra: string) => (sombra.match(/(rgba?|oklch|oklab|color)\([^)]*\)/g) ?? []).map(aRgb);
     const rejilla = document.querySelector<HTMLElement>('[data-testid="roster-grid"]')!;
     const sonda = document.createElement("span");
-    sonda.style.color = "var(--gold-ink, rgb(1, 2, 3))";
+    sonda.style.color = "var(--gold, rgb(1, 2, 3))";
     rejilla.appendChild(sonda);
     const oro = aRgb(getComputedStyle(sonda).color);
     sonda.remove();
     const tarjetas = [...document.querySelectorAll<HTMLElement>(selector)].map((a) => {
       const etiqueta = a.querySelector<HTMLElement>("[data-champion-badge]");
       const zona = a.querySelector<HTMLElement>('[data-testid="roster-card-photo"]');
-      const marco = a.querySelector<HTMLElement>(".fc__frame");
+      const suelo = a.querySelector<HTMLElement>(".fc__suelo");
       const t = a.getBoundingClientRect();
       const e = etiqueta?.getBoundingClientRect();
-      const m = marco?.getBoundingClientRect();
-      const apodo = a.querySelector<HTMLElement>(".fc__nick")?.getBoundingClientRect();
+      const m = suelo?.getBoundingClientRect();
+      const nombre = a.querySelector<HTMLElement>(".fc__name")?.getBoundingClientRect();
+      const enBanda = a.closest('[data-testid="champions-grid"]') !== null;
+      const enPlantilla = a.closest('[data-testid="roster-grid"]') !== null;
       return {
         href: a.getAttribute("href") ?? "",
+        rejilla: enBanda ? ("banda" as const) : enPlantilla ? ("plantilla" as const) : null,
         marcador: a.getAttribute("data-champion"),
         etiqueta: etiqueta && etiqueta.offsetWidth > 0 ? (etiqueta.textContent ?? "").trim() : null,
-        categoria: (a.querySelector(".fc__div")?.textContent ?? "").trim(),
+        // La división: la de debajo del récord o, en la banda, la de la placa.
+        categoria: (a.querySelector(".fc__div")?.textContent ?? etiqueta?.textContent ?? "").trim(),
         etiquetaPos:
-          e && m && apodo
+          e && m && nombre
             ? {
-                // Montada en la base del marco: empieza por encima y acaba por debajo.
-                sobreLaLinea: e.top < m.bottom - 2 && e.bottom > m.bottom,
-                dentro: e.left >= t.left && e.right <= t.right,
-                libreDelTexto: e.bottom <= apodo.top + 0.5,
+                // Colgada de la línea: empieza justo donde acaba la línea.
+                bajoLaLinea: Math.abs(e.top - m.bottom) <= 1,
+                dentro: e.left >= t.left - 0.5 && e.right <= t.right + 0.5,
+                libreDelTexto: e.bottom <= nombre.top + 0.5,
               }
             : null,
         describe: (a.getAttribute("aria-describedby") ?? "")
           .split(/\s+/)
           .map((id) => document.getElementById(id)?.textContent?.trim() ?? "")
           .join(" "),
-        marco: marco ? colores(getComputedStyle(marco).boxShadow) : [],
+        suelo: suelo ? aRgb(getComputedStyle(suelo).backgroundColor) : [],
+        sueloAlto: m?.height ?? 0,
         zonaAlto: zona?.getBoundingClientRect().height ?? 0,
         alto: t.height,
         arriba: Math.round(t.top),
@@ -158,61 +173,76 @@ async function medirTarjetas(page: Page): Promise<{ tarjetas: Medida[]; oro: num
   }, [TARJETAS, CENTINELA] as const);
 }
 
-const igual = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]) <= 2);
-const conOro = (colores: number[][], oro: number[]) => colores.some((c) => igual(c, oro));
+const igual = (a: number[], b: number[]) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= 2);
 
-// s22 (28-nov, final/luchadores.html): the gold is a 2 px gilt line on the base of
-// the photo frame and a gold «Campeón» plate mounted on that line. Before, the
-// whole card border was gold, with a halo, and the badge was centred.
-test("/fighters: los campeones actuales llevan el oro y la etiqueta, y nadie más", async ({ page }) => {
+// luchadores-a (7-dic, option A): the gold is the 2 px floor line the fighter
+// stands on, and the gold plate «Campeón · División» hangs under it. Before
+// (s22) it was a gilt line on the base of a boxed frame.
+test("/fighters: los campeones actuales llevan la línea de oro y la placa, y nadie más", async ({ page }) => {
   const campeones = await campeonesPublicados(page);
   expect(campeones.size, "/clasificacion no publica campeones").toBeGreaterThan(0);
 
   let vistosCampeones = 0;
   let vistasCampeonas = 0;
   let vistosOtros = 0;
-  // La primera página (por relevancia: los campeones primero) y la de más
-  // victorias (veteranos): entre las dos salen campeones y no campeones.
+  // La vista por defecto (la banda + la plantilla sin ellos) y la de más
+  // victorias (la lista normal, con los campeones en su sitio).
   for (const ruta of ["/fighters", "/fighters?sort=wins"]) {
     await page.goto(ruta);
     await esperarTarjetas(page);
     await expectNoHorizontalOverflow(page, ruta);
     const { tarjetas, oro } = await medirTarjetas(page);
-    expect(tarjetas, `${ruta}: tarjetas`).toHaveLength(24);
-    expect(oro, "el token --gold-ink no existe").not.toEqual([1, 2, 3]);
+    expect(tarjetas.filter((t) => t.rejilla === "plantilla"), `${ruta}: tarjetas de la plantilla`).toHaveLength(24);
+    expect(oro, "el token --gold no existe").not.toEqual([1, 2, 3]);
+
+    if (ruta === "/fighters") {
+      // La banda lleva a TODOS los campeones que publica /clasificacion, y la
+      // plantilla no repite a ninguno.
+      const banda = new Set(tarjetas.filter((t) => t.rejilla === "banda").map((t) => t.href));
+      expect([...banda].sort(), "la banda no lleva a los campeones de /clasificacion").toEqual([...campeones].sort());
+      const repetidos = tarjetas.filter((t) => t.rejilla === "plantilla" && campeones.has(t.href));
+      expect(repetidos.map((t) => t.href), "la plantilla repite campeones").toEqual([]);
+    } else {
+      expect(tarjetas.filter((t) => t.rejilla === "banda"), `${ruta}: con otro orden no hay banda`).toHaveLength(0);
+    }
 
     for (const t of tarjetas) {
       const donde = `${ruta} ${t.href}`;
+      expect(t.sueloAlto, `${donde}: la línea no mide 2 px`).toBeCloseTo(2, 0);
       if (campeones.has(t.href)) {
         vistosCampeones += 1;
         const esperada = etiquetaEsperada(t.categoria);
         if (esperada === "Campeona") vistasCampeonas += 1;
         expect(t.marcador, `${donde}: campeón sin marcador`).toBe("true");
-        expect(t.etiqueta, `${donde} (${t.categoria}): la etiqueta visible`).toBe(esperada);
-        expect(t.etiquetaPos, `${donde}: sin etiqueta, marco o apodo que medir`).not.toBeNull();
+        expect(t.etiqueta, `${donde} (${t.categoria}): la etiqueta visible`).toMatch(new RegExp(`^${esperada} · \\S`));
+        expect(t.etiquetaPos, `${donde}: sin etiqueta, línea o nombre que medir`).not.toBeNull();
         const pos = t.etiquetaPos!;
-        expect(pos.sobreLaLinea, `${donde}: la etiqueta no va montada en la base del marco`).toBe(true);
+        expect(pos.bajoLaLinea, `${donde}: la etiqueta no cuelga de la línea`).toBe(true);
         expect(pos.dentro, `${donde}: la etiqueta se sale de la tarjeta`).toBe(true);
-        expect(pos.libreDelTexto, `${donde}: la etiqueta pisa el apodo`).toBe(true);
+        expect(pos.libreDelTexto, `${donde}: la etiqueta pisa el nombre`).toBe(true);
         expect(t.describe, `${donde}: el lector no oye «${esperada}»`).toMatch(new RegExp(`^${esperada}\\b`));
-        expect(conOro(t.marco, oro), `${donde}: el marco no lleva el filete dorado (${JSON.stringify(t.marco)})`).toBe(true);
+        expect(igual(t.suelo, oro), `${donde}: la línea no es dorada (${JSON.stringify(t.suelo)})`).toBe(true);
       } else {
         vistosOtros += 1;
         expect(t.marcador, `${donde}: no es campeón y lleva marcador`).toBeNull();
         expect(t.etiqueta, `${donde}: no es campeón y lleva la etiqueta`).toBeNull();
         expect(t.describe, `${donde}: no es campeón y el lector oye «Campeón»`).not.toMatch(/Campe(ón|ona)/);
-        expect(conOro(t.marco, oro), `${donde}: no es campeón y su marco lleva oro`).toBe(false);
+        expect(igual(t.suelo, oro), `${donde}: no es campeón y su línea es dorada`).toBe(false);
       }
     }
 
-    // La rejilla no se mueve: todas las zonas de foto miden lo mismo y, en
-    // cada fila, todas las tarjetas tienen el mismo alto.
-    const zonas = new Set(tarjetas.map((t) => Math.round(t.zonaAlto)));
-    expect([...zonas], `${ruta}: zonas de foto de altos distintos`).toHaveLength(1);
-    const filas = new Map<number, number[]>();
-    for (const t of tarjetas) filas.set(t.arriba, [...(filas.get(t.arriba) ?? []), t.alto]);
-    for (const [arriba, altos] of filas) {
-      expect(Math.max(...altos) - Math.min(...altos), `${ruta}, fila en y=${arriba}: altos ${altos}`).toBeLessThanOrEqual(1);
+    // La rejilla no se mueve: en cada rejilla todas las zonas de foto miden lo
+    // mismo y, en cada fila, todas las tarjetas tienen el mismo alto.
+    for (const cual of ["banda", "plantilla"] as const) {
+      const deEsta = tarjetas.filter((t) => t.rejilla === cual);
+      if (!deEsta.length) continue;
+      const zonas = new Set(deEsta.map((t) => Math.round(t.zonaAlto)));
+      expect([...zonas], `${ruta} (${cual}): zonas de foto de altos distintos`).toHaveLength(1);
+      const filas = new Map<number, number[]>();
+      for (const t of deEsta) filas.set(t.arriba, [...(filas.get(t.arriba) ?? []), t.alto]);
+      for (const [arriba, altos] of filas) {
+        expect(Math.max(...altos) - Math.min(...altos), `${ruta} (${cual}), fila en y=${arriba}: altos ${altos}`).toBeLessThanOrEqual(1);
+      }
     }
   }
   expect(vistosCampeones, "ningún campeón en las páginas mirada").toBeGreaterThan(0);
@@ -220,7 +250,7 @@ test("/fighters: los campeones actuales llevan el oro y la etiqueta, y nadie má
   expect(vistosOtros, "ningún no campeón en las páginas miradas").toBeGreaterThan(0);
 });
 
-test("/fighters: al pasar el ratón y con el teclado, el campeón sigue en oro y su marco se enciende", async ({
+test("/fighters: al pasar el ratón y con el teclado, la línea del campeón se pone roja y vuelve al oro", async ({
   page,
 }, testInfo) => {
   test.skip(!testInfo.project.name.startsWith("escritorio"), "el hover de verdad es del escritorio");
@@ -242,47 +272,38 @@ test("/fighters: al pasar el ratón y con el teclado, el campeón sigue en oro y
         ctx.fillRect(0, 0, 1, 1);
         return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).join(",");
       };
-      const marco = a.querySelector<HTMLElement>(".fc__frame")!;
-      const sombra = getComputedStyle(marco).boxShadow;
+      const suelo = a.querySelector<HTMLElement>(".fc__suelo")!;
       const sonda = document.createElement("span");
-      sonda.style.color = "var(--gold-ink)";
+      sonda.style.color = "var(--gold, rgb(1, 2, 3))";
       a.appendChild(sonda);
       const oro = aRgb(getComputedStyle(sonda).color);
-      // The reds of the system, from its tokens (no literal: if a token changes
-      // value the test keeps guarding against it). The sentinel catches a
-      // missing token.
-      const rojos = ["--acc", "--tally-fill", "--tally-hot"].map((token) => {
-        sonda.style.color = `var(${token}, rgb(1, 2, 3))`;
-        return aRgb(getComputedStyle(sonda).color);
-      });
+      sonda.style.color = "var(--acc, rgb(1, 2, 3))";
+      const rojo = aRgb(getComputedStyle(sonda).color);
       sonda.remove();
-      return {
-        sombra,
-        colores: (sombra.match(/(rgba?|oklch|oklab|color)\([^)]*\)/g) ?? []).map(aRgb),
-        oro,
-        rojos,
-      };
+      return { suelo: aRgb(getComputedStyle(suelo).backgroundColor), oro, rojo };
     }, CENTINELA);
 
   const reposo = await estado();
-  expect(reposo.colores, "en reposo el marco lleva el oro").toContain(reposo.oro);
+  expect(reposo.oro, "falta el token --gold").not.toBe("1,2,3");
+  expect(reposo.rojo, "falta el token --acc").not.toBe("1,2,3");
+  expect(reposo.suelo, "en reposo la línea es dorada").toBe(reposo.oro);
 
   await campeon.hover();
-  await expect.poll(async () => (await estado()).sombra, { message: "el marco no se enciende" }).not.toBe(reposo.sombra);
-  const encima = await estado();
-  expect(encima.colores, "al pasar el ratón el marco deja el oro").toContain(encima.oro);
-  expect(encima.rojos, "falta un token del rojo (--acc, --tally-fill, --tally-hot)").not.toContain("1,2,3");
-  for (const rojo of encima.rojos) {
-    expect(encima.colores, "al pasar el ratón el marco se pone rojo").not.toContain(rojo);
-  }
+  await expect.poll(async () => (await estado()).suelo, { message: "al pasar el ratón la línea no se pone roja" }).toBe(reposo.rojo);
 
   // Con el TECLADO (Shift antes del foco enciende :focus-visible también en WebKit).
   await page.mouse.move(1, 1);
-  await expect.poll(async () => (await estado()).sombra).toBe(reposo.sombra);
+  await expect.poll(async () => (await estado()).suelo).toBe(reposo.oro);
   await page.keyboard.press("Shift");
   await campeon.focus();
-  await expect.poll(async () => (await estado()).sombra, { message: "el foco no enciende el marco" }).not.toBe(reposo.sombra);
-  expect((await estado()).colores, "con el foco el marco deja el oro").toContain(reposo.oro);
+  await expect.poll(async () => (await estado()).suelo, { message: "con el foco la línea no se pone roja" }).toBe(reposo.rojo);
+  // Y el foco se VE: contorno de 2 px en el rojo del sistema.
+  const contorno = await campeon.evaluate((a) => {
+    const e = getComputedStyle(a);
+    return { estilo: e.outlineStyle, ancho: parseFloat(e.outlineWidth) };
+  });
+  expect(contorno.estilo).toBe("solid");
+  expect(contorno.ancho).toBeGreaterThanOrEqual(2);
 });
 
 /**
@@ -461,6 +482,7 @@ test("la etiqueta «Campeón» cumple el contraste AA, en /fighters y en la port
   // axe, por si alguna etiqueta incumple de forma que él sí sabe decidir.
   const { violations } = await new AxeBuilder({ page })
     .include('[data-testid="roster-grid"]')
+    .include('[data-testid="champions-grid"]')
     .withRules(["color-contrast"])
     .analyze();
   const deEtiquetas = violations.flatMap((v) =>
@@ -470,11 +492,9 @@ test("la etiqueta «Campeón» cumple el contraste AA, en /fighters y en la port
   );
   expect(deEtiquetas, deEtiquetas.join("\n")).toEqual([]);
 
-  // 🪤 Y lo que axe NO decide: deja la etiqueta en `incomplete` («the
-  // background could not be determined due to a pseudo element») por el
-  // ::after de la tarjeta, la barra que se enciende abajo. La etiqueta lleva
-  // un fondo propio y OPACO justo para que su contraste no dependa de lo que
-  // haya detrás: se mide su texto contra ese fondo.
+  // 🪤 Y lo que axe NO decide (la banda va sobre la foto de la jaula): la
+  // etiqueta lleva un fondo propio y OPACO justo para que su contraste no
+  // dependa de lo que haya detrás: se mide su texto contra ese fondo.
   for (const m of await medirEtiquetas(page, `${TARJETAS} [data-champion-badge]`)) {
     medidas.push({ donde: "/fighters", ...m });
   }

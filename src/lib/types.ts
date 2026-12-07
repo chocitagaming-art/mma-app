@@ -79,6 +79,12 @@ export type FighterFilters = {
   stance?: string;
   nationality?: string;
   sort?: "relevance" | "name" | "wins" | "losses";
+  /**
+   * luchadores-a (7-dic-2026): «only» brings just the current champions, «exclude»
+   * everybody else (the /fighters band of champions + «La plantilla»). Same rule
+   * as the gold of the cards: `rankings.is_champion` in the latest snapshot.
+   */
+  champions?: "only" | "exclude";
 };
 
 export type FighterListResult = {
