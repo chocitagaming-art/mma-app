@@ -50,10 +50,22 @@ export async function GET(request: Request) {
       );
     }
 
+    // Codex c3: the country is an extra (the flag); if only its query fails,
+    // the bouts still go out, without `nationalities` (the strip treats it as optional).
     const [bouts, nationalities] = await Promise.all([
       getUpcomingBoutsForFighters(ids),
-      getNationalitiesForFighters(ids),
+      getNationalitiesForFighters(ids).catch((error: unknown) => {
+        console.error("[api/fighters/upcoming] fallo en nacionalidades", error);
+        return null;
+      }),
     ]);
+
+    if (nationalities == null) {
+      // Degraded: never cached by the CDN, so the flags come back on the next request.
+      const degraded = NextResponse.json({ bouts });
+      degraded.headers.set("Cache-Control", "no-store");
+      return degraded;
+    }
 
     const response = NextResponse.json({ bouts, nationalities });
     // Datos no personales (los ids van en la URL) que cambian poco: caché CDN

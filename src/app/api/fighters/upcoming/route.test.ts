@@ -51,6 +51,36 @@ describe("GET /api/fighters/upcoming · el país de los favoritos", () => {
     expect(res.headers.get("cache-control")).toContain("s-maxage=300");
   });
 
+  // Codex c3 (7-dic): the flag is an extra; a failed country query must not drop the bouts.
+  it("si falla solo la consulta de países, los combates llegan igual (200, sin nationalities y sin caché pública)", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    limitMock.mockResolvedValue({ allowed: true });
+    const bout = { fighterId: 6493, fightId: 1, eventId: 2 };
+    boutsMock.mockResolvedValue([bout]);
+    natMock.mockRejectedValue(new Error("timeout exceeded when trying to connect"));
+    const res = await pedir("?ids=6493");
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.bouts).toEqual([bout]);
+    expect(body).not.toHaveProperty("nationalities");
+    // the CDN must not keep an answer without countries for an hour
+    expect(res.headers.get("cache-control") ?? "").not.toContain("s-maxage=300");
+    expect(res.headers.get("cache-control") ?? "").not.toContain("public");
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it("si falla la consulta de combates, sigue siendo un 500", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    limitMock.mockResolvedValue({ allowed: true });
+    boutsMock.mockRejectedValue(new Error("timeout exceeded when trying to connect"));
+    natMock.mockResolvedValue([]);
+    const res = await pedir("?ids=6493");
+    expect(res.status).toBe(500);
+    expect(await res.json()).not.toHaveProperty("bouts");
+    error.mockRestore();
+  });
+
   it("🪤 sin ids válidos sigue respondiendo EXACTAMENTE {bouts: []} sin tocar la base (e2e/api.spec.ts lo mide)", async () => {
     const res = await pedir("?ids=abc,-1,0");
     expect(await res.json()).toEqual({ bouts: [] });
