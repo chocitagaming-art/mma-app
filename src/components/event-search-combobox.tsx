@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { formatDate } from "@/lib/format";
+import { sedeEs } from "@/lib/sede";
 import type { EventSearchResult } from "@/lib/types";
 
 // «Ir a un evento» (FE7) in the Retransmisión design (s22, final/eventos.html,
@@ -250,7 +251,7 @@ export function EventSearchCombobox() {
               <b>{event.name}</b>
               <span>
                 {formatDate(event.eventDate)}
-                {event.location ? ` · ${event.location}` : ""}
+                {event.location ? ` · ${sedeEs(event.location)}` : ""}
               </span>
             </a>
           </li>

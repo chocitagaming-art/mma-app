@@ -26,6 +26,7 @@ import {
   resolveUfcToday,
 } from "@/lib/ufc-today";
 import { WATCH_OPTIONS_NOTE, buildWatchOptions } from "@/lib/watch-options";
+import { sedeEs } from "@/lib/sede";
 import type { EventBout } from "@/lib/types";
 
 // The card reuses the event page's own row (EventCardRow) and its rules,
@@ -222,7 +223,7 @@ export default async function UfcHoyPage() {
                 {hayUfc ? (
                   <>
                     <b>{candidato.name}</b>
-                    {candidato.location ? ` · ${candidato.location}` : null}
+                    {candidato.location ? ` · ${sedeEs(candidato.location)}` : null}
                   </>
                 ) : (
                   <>
@@ -279,7 +280,7 @@ export default async function UfcHoyPage() {
                 <p className="vel__m">
                   {fechaVelada ? <b className="first-letter:uppercase inline-block">{fechaVelada}</b> : null}
                   {fechaVelada && candidato.location ? " · " : null}
-                  {candidato.location}
+                  {sedeEs(candidato.location)}
                 </p>
                 {tramos.length ? (
                   <dl className="horas" style={{ "--cols": tramos.length } as CSSProperties}>

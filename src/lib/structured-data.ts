@@ -21,6 +21,7 @@
 
 import { parseEventTimestamp } from "@/lib/event-time";
 import { decodeHtmlEntitiesOrNull } from "@/lib/html-entities";
+import { sedeEs } from "@/lib/sede";
 import { SITE_URL } from "@/lib/site-url";
 import { socialSameAs } from "@/lib/social-links";
 
@@ -237,7 +238,9 @@ export function buildEventJsonLd(event: EventJsonLdInput): Record<string, JsonLd
   // `location` es obligatorio para el resultado enriquecido de Google. La BD
   // guarda la sede como texto libre ("T-Mobile Arena, Las Vegas, Nevada, USA");
   // schema.org acepta `address` como texto, así que no hay que trocearlo.
-  const lugar = sede ? { "@type": "Place", name: sede, address: sede } : null;
+  // [sedes-es] The name Google may show, in Spanish (sedeEs); the address as
+  // stored, so geocoding keeps reading the original.
+  const lugar = sede ? { "@type": "Place", name: sedeEs(sede) ?? sede, address: sede } : null;
 
   // Cada combate hereda fecha y sede del evento. NO es relleno: Google detecta
   // entidades Event en TODOS los niveles de la jerarquía, no solo en la raíz

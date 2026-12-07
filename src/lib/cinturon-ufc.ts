@@ -39,7 +39,11 @@
  * inocua si un día se corrige su `scheduled_rounds` en la base. El dato bueno
  * para no depender de los asaltos es el rótulo de la ficha de ufcstats («UFC
  * Heavyweight Title Bout» frente a «Ultimate Fighter … Tournament Title Bout»),
- * que la ingesta no guarda.
+ * que la ingesta guarda en `fights.bout_label` (migración 036).
+ *
+ * [bout-label-web] When `bout_label` is not NULL the label decides on its own
+ * (cinturonPorRotuloSql) and the round-based deduction above is skipped; when
+ * it is NULL (future bouts, or not backfilled yet) the deduction stays as is.
  *
  * Devuelve un booleano SQL nunca NULL, listo para `AS is_title_fight`.
  */
@@ -61,12 +65,30 @@ export function finalDeTorneoSql(fight = "fi"): string {
   );
 }
 
+/**
+ * [bout-label-web] Whether UFCStats' bout label (`fights.bout_label`, stored
+ * verbatim) is a UFC belt: "UFC ... Title Bout", the interim included ("UFC
+ * Interim Lightweight Title Bout"). Not a UFC belt: the tournament finals ("...
+ * Tournament Title Bout": TUF, Road to UFC, the old one-night tournaments),
+ * the BMF ("UFC BMF Title Bout", owner's call on 6-dic-2026) and any non-title
+ * label, even at five rounds ("Welterweight Bout"). Only meant for a NOT NULL
+ * label: cinturonUfcSql checks that first.
+ */
+export function cinturonPorRotuloSql(fight = "fi"): string {
+  return (
+    `(${fight}.bout_label ILIKE 'UFC %Title Bout' ` +
+    `AND ${fight}.bout_label NOT ILIKE '%Tournament%' ` +
+    `AND ${fight}.bout_label NOT ILIKE '%BMF%')`
+  );
+}
+
 export function cinturonUfcSql(fight = "fi", event = "e"): string {
   return (
-    `COALESCE(${fight}.is_title_fight AND (${fight}.scheduled_rounds IS DISTINCT FROM 3 ` +
+    `COALESCE(CASE WHEN ${fight}.bout_label IS NOT NULL THEN ${cinturonPorRotuloSql(fight)} ELSE ` +
+    `${fight}.is_title_fight AND (${fight}.scheduled_rounds IS DISTINCT FROM 3 ` +
     `OR ${event}.event_date < DATE '${ERA_CINTURON_DESDE}' ` +
     `OR ${fight}.id IN (${CINTURONES_CON_ASALTOS_MAL_GUARDADOS.join(", ")})) ` +
-    `AND NOT (${event}.event_date < DATE '${ERA_CINTURON_DESDE}' AND ${finalDeTorneoSql(fight)}), false)`
+    `AND NOT (${event}.event_date < DATE '${ERA_CINTURON_DESDE}' AND ${finalDeTorneoSql(fight)}) END, false)`
   );
 }
 
