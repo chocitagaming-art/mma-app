@@ -183,6 +183,25 @@ describe("mainResultHeadline (the titular of a past event, from its main event)"
       winnerCorner: "blue",
     });
   });
+  it("[e-metodos] the method's detail goes in the lede and the verb still reads the family", () => {
+    const ko = mainResultHeadline(
+      bout({ oddsRed: 2.58, oddsBlue: 1.59, winnerId: 6667, method: "KO/TKO - Punches", endRound: 2, endTime: "3:10" }),
+    );
+    expect(`${ko?.pre}${ko?.figure}${ko?.post}`).toBe("Stirling tumba a Prochazka en el 2.º asalto");
+    expect(ko?.lede).toBe("KO/TKO (golpes) a los 3:10 del asalto 2. Era el favorito de las casas, con un 62 %.");
+    const sub = mainResultHeadline(
+      bout({
+        red: fighter(7135, "Amir Albazi"),
+        blue: fighter(6706, "Alessandro Costa"),
+        winnerId: 7135,
+        method: "SUB - Rear Naked Choke",
+        endRound: 3,
+        endTime: "4:34",
+      }),
+    );
+    expect(`${sub?.pre}${sub?.figure}${sub?.post}`).toBe("Albazi somete a Costa en el 3.º asalto");
+    expect(sub?.lede?.startsWith("Sumisión (mataleón) a los 4:34 del asalto 3.")).toBe(true);
+  });
   it("a submission mid-round: «Albazi somete a Costa en el 3.º asalto», the underdog said in the lede", () => {
     const h = mainResultHeadline(
       bout({

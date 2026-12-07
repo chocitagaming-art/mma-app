@@ -6,7 +6,7 @@ import { AutoRefresh } from "@/components/live/auto-refresh";
 import { mainBoutOf, splitEventName } from "@/lib/event-card";
 import { parseEventTimestamp } from "@/lib/event-time";
 import { displayLastName } from "@/lib/fight-headline";
-import { formatMethod, formatWeightClass, isDecisionMethod } from "@/lib/format";
+import { formatMethod, formatMethodCategory, formatWeightClass, isDecisionMethod } from "@/lib/format";
 import { endedWords, liveClock, REST_WORD, WAIT_TITLE } from "@/lib/live-clock";
 import type { LiveEventTimes } from "@/lib/live-event";
 import type { LiveRow, LiveView } from "@/lib/live-view-types";
@@ -113,6 +113,28 @@ function liveMethod(method: string | null): string | null {
 }
 
 /**
+ * [e-metodos] review of 7-dic: ESPN's label with the method's detail
+ * («Por Sumisión (triángulo de brazo) · en directo», 377 px) did not fit a
+ * 390 px phone (358) and the one-line ellipsis cut «en directo». The detail
+ * goes in its own span, hidden on the phone (directo-cabecera.css); the
+ * results' rows below still carry it. With no detail the label stays one
+ * text node.
+ */
+function methodLabel(before: string, method: string | null, after: string): ReactNode {
+  const text = liveMethod(method);
+  if (!method || !text) return `${before}${after}`;
+  const family = isDecisionMethod(method) ? text : formatMethodCategory(method);
+  if (!text.startsWith(`${family} (`)) return `${before}${text}${after}`;
+  return (
+    <>
+      {`${before}${family}`}
+      <span className="lbl__d">{text.slice(family.length)}</span>
+      {after}
+    </>
+  );
+}
+
+/**
  * A fight that ended with no winner, said on its own («Sin resultado»,
  * «Resultado anulado», «Empate»), so it never reads «Por Sin resultado».
  * The method's own words first: boutOutcome reads the long «No Contest» as a
@@ -187,7 +209,7 @@ function fightLine(row: LiveRow, rows: LiveRow[], lead: string): ReactNode {
   );
 }
 
-type Espn = { label: string; value: ReactNode; small?: string };
+type Espn = { label: ReactNode; value: ReactNode; small?: string };
 
 const word = (text: string) => <span className="cond">{text}</span>;
 
@@ -302,7 +324,7 @@ function stateParts(
           label: !won
             ? `${noWinnerWords(focus)} · en directo`
             : method
-              ? `Por ${method} · en directo`
+              ? methodLabel("Por ", bout.method, " · en directo")
               : "Resultado · en directo",
           value: bout.endRound != null ? `R${bout.endRound}${bout.endTime ? ` · ${bout.endTime}` : ""}` : word("Final"),
           small: "UFCStats lo confirma mañana",
@@ -376,7 +398,7 @@ function stateParts(
         ),
         espn: main
           ? {
-              label: method ? `Estelar · ${method}` : "Estelar",
+              label: method ? methodLabel("Estelar · ", main.bout.method, "") : "Estelar",
               value: end != null ? `R${end}${main.bout.endTime ? ` · ${main.bout.endTime}` : ""}` : word("Final"),
             }
           : null,

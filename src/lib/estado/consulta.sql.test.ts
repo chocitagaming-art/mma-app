@@ -571,7 +571,7 @@ describe("[b-metodos · b-sellado-viejo] obtenerEstado · las líneas «sellado�
     expect(consulta).toMatch(/\(f\.updated_at at time zone 'UTC'\)::date - e\.event_date between 0 and 2/);
   });
 
-  it("[b-metodos] el método sale en español, con la traducción de la web: «por KO/TKO», «por decisión dividida»", async () => {
+  it("[b-metodos] el método sale en español, con la traducción de la web: «por KO/TKO (golpes)», «por decisión dividida» [e-metodos]", async () => {
     filasRegistro = [
       { ts: new Date("2026-12-06T15:27:42.348Z"), quien: "Resultados", que: null,
         ganador: "Ian Machado Garry", metodo: "KO/TKO - Punches", asalto: 4 },
@@ -583,7 +583,7 @@ describe("[b-metodos · b-sellado-viejo] obtenerEstado · las líneas «sellado�
     try {
       const { registro } = await obtenerEstado();
       expect(registro.map((a) => a.que)).toEqual([
-        "sellado · Ian Machado Garry gana por KO/TKO en el R4",
+        "sellado · Ian Machado Garry gana por KO/TKO (golpes) en el R4",
         "sellado · Magomed Tuchalov gana por decisión dividida en el R3",
         "capturando · Israel Adesanya vs Roman Kopylov · R5 5:00",
       ]);

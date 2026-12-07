@@ -1008,11 +1008,18 @@
       height: 340px;
       width: 240px;
     }
+    /* [e-metodos] the method carries its detail («KO/TKO (patada a la
+       cabeza)»): on one line, hung from the centre, it ran off a 390 px
+       screen. It spans the photo's box and wraps, centred. */
     .evd .rh__win figcaption {
-      right: auto;
-      left: 50%;
-      transform: translateX(-50%);
+      left: 0;
+      right: 0;
       bottom: 44px;
+      flex-wrap: wrap;
+      justify-content: center;
+      row-gap: 6px;
+      white-space: normal;
+      text-align: center;
     }
     .evd .ev-act {
       grid-template-columns: 200px minmax(0, 1fr);

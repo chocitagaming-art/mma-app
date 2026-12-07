@@ -8,6 +8,7 @@ import {
   formatDate,
   formatHeight,
   formatMethod,
+  formatMethodCategory,
   isDecisionMethod,
   formatModelDate,
   formatNewsCategory,
@@ -199,8 +200,8 @@ describe("formatMethod", () => {
   });
 
   it("conserva los formatos largos y compuestos", () => {
-    expect(formatMethod("KO/TKO - Punches")).toBe("KO/TKO");
-    expect(formatMethod("SUB - Anaconda Choke")).toBe("Sumisión");
+    expect(formatMethod("KO/TKO - Punches")).toBe("KO/TKO (golpes)");
+    expect(formatMethod("SUB - Anaconda Choke")).toBe("Sumisión (anaconda)");
     expect(formatMethod("Decision - Unanimous")).toBe("Decisión unánime");
     expect(formatMethod("DQ")).toBe("Descalificación");
     expect(formatMethod("Overturned")).toBe("Resultado anulado");
@@ -209,6 +210,99 @@ describe("formatMethod", () => {
   it("cae al valor crudo para métodos desconocidos y a guion sin método", () => {
     expect(formatMethod("Something Odd")).toBe("Something Odd");
     expect(formatMethod(null)).toBe("—");
+  });
+});
+
+describe("formatMethod · el detalle en español [e-metodos]", () => {
+  // The database keeps the ufcstats code plus its detail («KO/TKO - Punches»,
+  // «SUB - Rear Naked Choke»); the web used to drop the detail or, for the
+  // words its regex missed («SUB - Heel Hook»), paint it raw.
+  it.each([
+    ["KO/TKO - Punches", "KO/TKO (golpes)"],
+    ["KO/TKO - Punch", "KO/TKO (golpe)"],
+    ["KO/TKO - Kick", "KO/TKO (patada)"],
+    ["KO/TKO - Kicks", "KO/TKO (patadas)"],
+    ["KO/TKO - Knee", "KO/TKO (rodillazo)"],
+    ["KO/TKO - Knees", "KO/TKO (rodillazos)"],
+    ["KO/TKO - Elbows", "KO/TKO (codazos)"],
+    ["KO/TKO - Slam", "KO/TKO (proyección)"],
+    ["KO/TKO - Spinning Back Kick", "KO/TKO (patada giratoria)"],
+    ["KO/TKO - Spinning Back Fist", "KO/TKO (puño giratorio)"],
+    ["KO/TKO - Spinning Back Elbow", "KO/TKO (codazo giratorio)"],
+    ["KO/TKO - Head Kick", "KO/TKO (patada a la cabeza)"],
+    ["KO/TKO - Flying Knee", "KO/TKO (rodillazo en salto)"],
+    ["TKO - Doctor Stoppage", "KO/TKO (parada médica)"],
+    ["TKO - Doctor's Stoppage", "KO/TKO (parada médica)"],
+    ["KO/TKO - Doctors Stoppage", "KO/TKO (parada médica)"],
+    ["TKO (punches)", "KO/TKO (golpes)"],
+    ["SUB - Rear Naked Choke", "Sumisión (mataleón)"],
+    ["Submission (Rear-Naked Choke)", "Sumisión (mataleón)"],
+    ["SUB - Guillotine Choke", "Sumisión (guillotina)"],
+    ["SUB - Guillotine", "Sumisión (guillotina)"],
+    ["SUB - Triangle Choke", "Sumisión (triángulo)"],
+    ["SUB - Inverted Triangle", "Sumisión (triángulo invertido)"],
+    ["SUB - Kimura", "Sumisión (kimura)"],
+    ["SUB - Armbar", "Sumisión (palanca de brazo)"],
+    ["SUB - Straight Armbar", "Sumisión (palanca de brazo)"],
+    ["SUB - Arm Triangle", "Sumisión (triángulo de brazo)"],
+    ["SUB - D'Arce Choke", "Sumisión (d'arce)"],
+    ["SUB - Anaconda Choke", "Sumisión (anaconda)"],
+    ["SUB - Heel Hook", "Sumisión (llave de talón)"],
+    ["SUB - Kneebar", "Sumisión (palanca de rodilla)"],
+    ["SUB - Ankle Lock", "Sumisión (llave de tobillo)"],
+    ["SUB - Neck Crank", "Sumisión (palanca de cuello)"],
+    ["SUB - Keylock", "Sumisión (americana)"],
+    ["SUB - Other - Choke", "Sumisión (estrangulación)"],
+    ["SUB - Other - Lock", "Sumisión (llave)"],
+    ["SUB - Injury", "Sumisión (lesión)"],
+    ["DQ - Knee", "Descalificación (rodillazo)"],
+    ["DQ (illegal knee)", "Descalificación (rodillazo ilegal)"],
+  ])("«%s» → «%s»", (raw, label) => {
+    expect(formatMethod(raw)).toBe(label);
+  });
+
+  it("sin detalle, o con un detalle vacío u «Other», queda la categoría sola", () => {
+    expect(formatMethod("KO/TKO")).toBe("KO/TKO");
+    expect(formatMethod("SUB")).toBe("Sumisión");
+    expect(formatMethod("Submission")).toBe("Sumisión");
+    expect(formatMethod("SUB - Other")).toBe("Sumisión");
+    expect(formatMethod("KO/TKO - ")).toBe("KO/TKO");
+    expect(formatMethod("DQ")).toBe("Descalificación");
+  });
+
+  it("un detalle que no conocemos se queda tal cual tras la categoría, nunca vacío", () => {
+    expect(formatMethod("SUB - Suloev Stretch")).toBe("Sumisión (Suloev Stretch)");
+    expect(formatMethod("KO/TKO - Something New")).toBe("KO/TKO (Something New)");
+    expect(formatMethod("SUB - Twister")).not.toMatch(/undefined|\(\)/u);
+  });
+
+  it("la categoría manda la cabeza, no las palabras del detalle", () => {
+    // Before, «DQ - Rear Naked Choke» and «Overturned - Rear Naked Choke» read
+    // «Sumisión» because the keyword regex saw «rear naked choke».
+    expect(formatMethod("DQ - Rear Naked Choke")).toBe("Descalificación (mataleón)");
+    expect(formatMethod("Overturned - Rear Naked Choke")).toBe("Resultado anulado");
+    expect(formatMethod("Overturned - Punch")).toBe("Resultado anulado");
+  });
+
+  it("las decisiones, empates y nulos no cambian", () => {
+    expect(formatMethod("U-DEC")).toBe("Decisión unánime");
+    expect(formatMethod("Decision - Split")).toBe("Decisión dividida");
+    expect(formatMethod("Decision - Majority")).toBe("Decisión mayoritaria");
+    expect(formatMethod("Decision")).toBe("Decisión");
+    expect(formatMethod("CNC")).toBe("Sin resultado");
+    expect(formatMethod("No Contest")).toBe("Sin resultado");
+    expect(formatMethod("Draw")).toBe("Empate");
+    expect(formatMethod("Could Not Continue")).toBe("No pudo continuar");
+  });
+});
+
+describe("formatMethodCategory · la familia sin detalle [e-metodos]", () => {
+  it("da la categoría en español, sin el paréntesis", () => {
+    expect(formatMethodCategory("KO/TKO - Punches")).toBe("KO/TKO");
+    expect(formatMethodCategory("SUB - Heel Hook")).toBe("Sumisión");
+    expect(formatMethodCategory("U-DEC")).toBe("Decisión unánime");
+    expect(formatMethodCategory("DQ - Knee")).toBe("Descalificación");
+    expect(formatMethodCategory(null)).toBe("—");
   });
 });
 

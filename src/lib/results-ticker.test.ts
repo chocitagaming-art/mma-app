@@ -55,7 +55,7 @@ describe("buildResultsTicker", () => {
   it("one line per decided bout, estelar first, with the winner's surname as the lead", () => {
     const ticker = buildResultsTicker(EVENT);
     expect(ticker?.items).toEqual([
-      { name: "Borralho", text: "gana a Prochazka · KO/TKO · R2 4:58" },
+      { name: "Borralho", text: "gana a Prochazka · KO/TKO (golpes) · R2 4:58" },
       { name: "Ortega", text: "gana a Hooker · Decisión unánime" },
     ]);
   });

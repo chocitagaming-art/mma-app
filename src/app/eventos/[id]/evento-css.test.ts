@@ -104,3 +104,37 @@ describe("evento.css: the winner's caption keeps to its column (A3)", () => {
     expect(open[0].body).toMatch(/white-space:\s*normal/);
   });
 });
+
+// [e-metodos] review of 7-dic: on a phone (≤ 900 px) the caption under the
+// main event's photo was centred with left: 50% + translateX(-50%) and on one
+// line (nowrap). With the method's detail it ran off both sides of a 390 px
+// screen: «KO/TKO (patada a la cabeza)» went from -20 to 410 px and cut «Gana».
+// It spans the photo's box and wraps, centred (the real widths in a browser:
+// scratchpad r3/b-metodos/fix-medir.cjs).
+describe("evento.css: the winner's caption wraps on a phone [e-metodos]", () => {
+  /** The body of the `.evd .rh__win figcaption` rule inside the first ≤ 900 px block that has one. */
+  const phoneCaption = () => {
+    for (const m of css.matchAll(/\.evd \.rh__win figcaption \{([^}]*)\}/g)) {
+      const at = m.index ?? 0;
+      const media = css.lastIndexOf("@media", at);
+      if (css.slice(media, css.indexOf("{", media)).trim() === "@media (max-width: 900px)") return m[1];
+    }
+    return null;
+  };
+
+  it("spans the photo's box instead of hanging from its centre", () => {
+    const body = phoneCaption();
+    expect(body, "a caption rule in a (max-width: 900px) block").not.toBeNull();
+    expect(body).toMatch(/left:\s*0/);
+    expect(body).toMatch(/right:\s*0/);
+    expect(body).not.toMatch(/translateX/);
+  });
+
+  it("wraps, centred: the method goes under the name when it does not fit", () => {
+    const body = phoneCaption() ?? "";
+    expect(body).toMatch(/flex-wrap:\s*wrap/);
+    expect(body).toMatch(/white-space:\s*normal/);
+    expect(body).toMatch(/justify-content:\s*center/);
+    expect(body).toMatch(/text-align:\s*center/);
+  });
+});
