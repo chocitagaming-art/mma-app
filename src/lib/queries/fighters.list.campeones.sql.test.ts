@@ -5,6 +5,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // rest. The list query has to be able to bring ONLY the champions or ALL BUT
 // them, in the list AND in the count (the pages are worked out from it).
 // Same technique as fighters.list.pais.sql.test.ts: `sql()` answers by text.
+// ⚠️ This only checks the SHAPE of the query (Codex's review, 7-dic-2026): an
+// `exists` that stopped looking at the outer fighter would still pass here.
+// That the base really splits them is checked against the real base, read
+// only, in e2e/luchadores-mas.spec.ts («Codex 8»): it goes red with the
+// predicate uncorrelated and with `exclude` not negated (both tried).
 vi.mock("@/lib/db", () => ({ sql: vi.fn() }));
 vi.mock("next/cache", () => ({
   unstable_cache: (fn: (...args: never[]) => unknown) => fn,

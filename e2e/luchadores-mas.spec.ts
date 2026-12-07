@@ -443,3 +443,29 @@ test("Codex 6: tras cargar dos lotes, «Siguiente» lleva a la página que aún 
   await expect(nav.getByRole("link", { name: "Ir a la página siguiente" })).toHaveAttribute("href", "/fighters?page=4");
   await expect(nav.locator('[aria-current="page"]')).toHaveText("3");
 });
+
+// La prueba SQL (fighters.list.campeones.sql.test.ts) solo mira la FORMA de la
+// consulta: con un `exists` que dejara de mirar al luchador de fuera, sus
+// expresiones regulares seguirían en verde. Esto lo mira en la base de verdad,
+// en solo lectura, contra lo que dicen los rankings por otro camino (el número
+// del titular y la placa salen de getRankings en JS, no del predicado SQL).
+test("Codex 8: en la base, la banda son todos los campeones y solo ellos, y la plantilla ninguno", async ({ page }) => {
+  await page.goto("/fighters");
+  const banda = await hrefs(page, BANDA);
+  const titular = (await page.getByText(/ de [\d.]+ llevan cinturón/).first().textContent()) ?? "";
+  const campeones = Number(/(\d+) de [\d.]+ llevan cinturón/.exec(titular)?.[1]);
+  expect(campeones, `titular: «${titular}»`).toBeGreaterThan(0);
+  // champions: "only" → tantos como dicen los rankings, cada uno con su título.
+  expect(banda).toHaveLength(campeones);
+  const placas = await page.locator(`${BANDA} [data-champion-badge]`).allTextContents();
+  expect(placas).toHaveLength(campeones);
+  for (const placa of placas) expect(placa).toMatch(/^Campe(ón|ona) · \S/);
+
+  // champions: "exclude" → en relevancia los campeones irían primero: ni uno
+  // en la página 1, y el total es el de la lista sin filtrar menos ellos.
+  const sin = await paginaApi(page, "page=1");
+  expect(sin.items.filter((i) => i.title).map((i) => i.fighter.id), "campeones en la plantilla").toEqual([]);
+  expect(fichas(sin).filter((h) => banda.includes(h))).toEqual([]);
+  const todos = await paginaApi(page, "sort=name&page=1");
+  expect(sin.total + campeones).toBe(todos.total);
+});
