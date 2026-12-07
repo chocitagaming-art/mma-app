@@ -1224,7 +1224,9 @@ textarea.inp{min-height:216px;resize:vertical}
 .cara__c .l3__sub small{display:block;margin-top:3px;font-size:.78rem;color:var(--air-ink-3)}
 /* e-apodo: the nickname on the name's plate, under the name, small, in the plate's own ink, at every width */
 .cara__c .l3__name .l3__nk{display:block;margin:.05em 0 .3em;font:500 .85rem/1.15 var(--f-text);font-stretch:100%;
-  text-transform:none;letter-spacing:0;color:var(--air-bg);opacity:.72}
+  text-transform:none;letter-spacing:0;color:inherit}
+/* ↑ inherit, never a fixed ink: the loser's plate (.l3--lose) turns dark with light text, and a fixed
+   dark nickname read 1.23:1 there (megatest, accesibilidad.spec.ts, /fights/14232) */
 .cara__c .l3__name .l3__nk:has(>[data-testid="face-off-nickname"]:empty){display:none}
 .cara__mid .vs{margin:0 auto var(--s3);width:58px;height:58px}
 /* the winner's seal: ink, never red (under the blue corner a red «Gana» read as the red corner winning) */
