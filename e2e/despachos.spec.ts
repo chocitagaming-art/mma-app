@@ -45,10 +45,18 @@ test("/directo pinta el control del directo nuevo y lleva a /estado con la clave
   const nivel = await page.locator(".dp-ver").getAttribute("data-nivel");
   expect(NIVELES_DIRECTO).toContain(nivel);
   await expect(page.locator(".dp-ver__w")).toBeVisible();
-  for (const puesto of ["En antena", "La grabación", "Resultados"]) {
-    await expect(page.locator(".dp-puesto__t", { hasText: puesto })).toHaveCount(1);
+  // The three stations exist only with an event in view. Between events (Monday
+  // after a night, 7-dic) the panel is «Sin velada» and says when it comes back:
+  // the test runs whatever the day, so it checks the state it finds.
+  if (nivel === "sin-velada") {
+    await expect(page.locator(".dp-puesto__t", { hasText: "En antena" })).toHaveCount(0);
+    await expect(page.locator(".dp-ver")).toContainText("Sin velada");
+  } else {
+    for (const puesto of ["En antena", "La grabación", "Resultados"]) {
+      await expect(page.locator(".dp-puesto__t", { hasText: puesto })).toHaveCount(1);
+    }
+    await expect(page.getByText("Cartelera principal")).toBeVisible();
   }
-  await expect(page.getByText("Cartelera principal")).toBeVisible();
   await expect(page.getByRole("button", { name: "Actualizar ahora" })).toBeVisible();
   await expectNoHorizontalOverflow(page, "/directo");
   // [n-7 rev] Nada pisa a nada: el valor de una fila no se monta sobre su nota
