@@ -371,6 +371,37 @@ describe("[b-ko-rojo] obtenerDirecto · tras un KO, «esperando el resultado» y
     expect(d.parte.join(" ")).toMatch(/^Grabando/);
   });
 
+  // [directo-fase] R4: past 140 s, «esperando el resultado» only with the clock run out (R1) or a held stop (R2).
+  it("directo-fase R4: 12872 a los 150 s (reloj 2:32, muestras entrando) no es «esperando el resultado»", async () => {
+    falsoEnd12872(122, "2:32");
+    const d = await a("2026-12-05T17:16:26.531Z");
+    expect(d.decision).toBeNull();
+    expect(d.nivel).toBe("grabando");
+    expect(d.parte.join(" ")).not.toMatch(/resultado|KO/);
+    expect(d.noche.find((c) => c.fightId === 21792)?.estado).toBe("live");
+  });
+
+  it("directo-fase R4: pasados 140 s con tiempo en el reloj, se espera el resultado solo si la parada es sostenida", async () => {
+    // The real KO («0:59», no sample since the «End», fresh row): 154 s, held 144 s → the result.
+    expect((await a("2026-12-05T17:16:30Z")).decision).toMatchObject({ espera: "resultado" });
+    // The same stop with the writer quiet (row 100 s old): no held stop, no wait.
+    sqlMock.mockImplementation((query: string) => {
+      const filas = velada1105(query);
+      return Promise.resolve((query.includes("AS desde_detalle")
+        ? filas.map((f) => ({ ...f, updated_at: new Date(Date.now() - 100_000) }))
+        : filas) as never);
+    });
+    expect((await a("2026-12-05T17:16:30Z")).decision).toBeNull();
+    // Clock run out («-», the bell) past 140 s: the result, as before.
+    sqlMock.mockImplementation((query: string) => {
+      const filas = velada1105(query);
+      return Promise.resolve((query.includes("AS desde_detalle")
+        ? filas.map((f) => ({ ...f, display_clock: "-", updated_at: new Date(Date.now() - 100_000) }))
+        : filas) as never);
+    });
+    expect((await a("2026-12-05T17:16:30Z")).decision).toMatchObject({ espera: "resultado" });
+  });
+
   it("directo-fase R2: una parada de verdad (sin muestras desde el «End R2 · 0:59») se mide hasta la última pasada: a 89 s, ámbar; a 103 s, parada sin ámbar", async () => {
     // Last pass 10 s ago: at 17:15:36Z the hold is proven for 89 s only (< 90 s).
     expect((await a("2026-12-05T17:15:36Z")).nivel).toBe("atencion");

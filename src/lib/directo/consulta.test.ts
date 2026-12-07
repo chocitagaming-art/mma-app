@@ -676,6 +676,22 @@ describe("[b-ko-rojo] queSeEspera · el mismo criterio que el pulso", () => {
     expect(queSeEspera(fin, 600)).toBe("resultado");
   });
 
+  // [directo-fase] Codex review (R3, 3rd pass), rule R4 shared with the despacho.
+  it("R4: pasados 140 s, un «End R2» intermedio es el resultado solo con el reloj agotado (R1) o la parada sostenida (R2)", () => {
+    for (const clock of ["-", "0:01", "0:00", "", null, undefined]) {
+      expect(queSeEspera({ ...KO_1105_C6, display_clock: clock }, 150), String(clock)).toBe("resultado");
+    }
+    for (const clock of ["2:32", "0:59", "N/A", "--:--"]) {
+      expect(queSeEspera({ ...KO_1105_C6, display_clock: clock }, 150), clock).toBeNull();
+      expect(queSeEspera({ ...KO_1105_C6, display_clock: clock }, 150, true), clock).toBe("resultado");
+    }
+    // Held or not, inside the break or past the ceiling it is no wait; the last round and END_OF_FIGHT, as ever.
+    expect(queSeEspera({ ...KO_1105_C6, display_clock: "0:59" }, 140, true)).toBeNull();
+    expect(queSeEspera({ ...KO_1105_C6, display_clock: "0:59" }, UMBRALES.RESULTADO_MAX_S + 1, true)).toBeNull();
+    expect(queSeEspera({ ...KO_1105_C6, period: 3, status_detail: "End R3", display_clock: "2:32" }, 150)).toBe("decision");
+    expect(queSeEspera({ ...KO_1105_C6, status_name: "STATUS_END_OF_FIGHT", status_detail: "Final", display_clock: "2:32" }, 5)).toBe("resultado");
+  });
+
   it("con un asalto rodando, nada; y sin saber cuánto dura, no se inventa", () => {
     expect(queSeEspera({ ...KO_1105_C6, status_name: "STATUS_IN_PROGRESS_2", status_detail: "R2, 1:25" }, 200)).toBeNull();
     expect(queSeEspera(KO_1105_C6, null)).toBeNull();

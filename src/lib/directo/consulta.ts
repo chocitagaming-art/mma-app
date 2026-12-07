@@ -527,7 +527,7 @@ export async function obtenerDirecto(): Promise<Directo> {
     if (esperaSegundos != null && enParadaConReloj(fila, esperaSegundos, sostenida)) {
       parada = { asalto: curso.period ?? 0, reloj: (curso.display_clock ?? "").trim(), segundos: esperaSegundos };
     }
-    const espera = queSeEspera(fila, esperaSegundos);
+    const espera = queSeEspera(fila, esperaSegundos, sostenida);
     if (espera) {
       decision = {
         numero: null,
@@ -1013,13 +1013,20 @@ function esFinDelCombate(f: Pick<FilaEspn, "state" | "status_name">): boolean {
  * con el siguiente. Pasado el techo tampoco es espera (`null`): es un hueco de
  * verdad y `decidir` vuelve a exigir dato, como el pulso pasa a «sin muestras».
  * Sin saber cuánto dura, no se inventa: `null`.
+ *
+ * [directo-fase] R4, the same rule as the despacho (comun.py): past DESCANSO_S
+ * that intermediate «End R» is the result only with the clock run out (R1) or a
+ * held stop (R2, `sostenida`: see `paradaSostenida`). 12872's false «End R2»
+ * with the clock still running down (they kept fighting) is no wait. Without a
+ * clock (the pulse, old rows) it counts as run out, as before.
  */
-export function queSeEspera(f: FilaEspn, esperaSegundos: number | null): Espera | null {
+export function queSeEspera(f: FilaEspn, esperaSegundos: number | null, sostenida = false): Espera | null {
   if (esFinDelUltimoAsalto(f)) return "decision";
   if (!esFinDeAsalto(f) || f.period == null || f.period < 1) return null;
   if (esFinDelCombate(f)) return "resultado";
   if (esperaSegundos == null) return null;
-  return esperaSegundos > DESCANSO_S && esperaSegundos <= RESULTADO_MAX_S ? "resultado" : null;
+  if (esperaSegundos <= DESCANSO_S || esperaSegundos > RESULTADO_MAX_S) return null;
+  return relojAgotado(f.display_clock) || sostenida ? "resultado" : null;
 }
 
 /**
