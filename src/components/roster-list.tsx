@@ -34,6 +34,13 @@ import { ROSTER_PAGE_SIZE, rosterApiHref, type RosterFilters } from "@/lib/roste
 // Next keeps when we replaceState: it copies its own fields in). On mount, an
 // entry with the tag gets them back BEFORE paint (useLayoutEffect); a fresh
 // visit is a new entry, without the tag, and starts clean.
+//
+// Another search WITHOUT reloading (a filter, a chip, the order) keeps this
+// component mounted: the App Router keeps the segment's state when only the
+// search params change. So a «Cargar más» still on its way belongs to a list
+// that is gone: changing the list aborts it, and an answer that arrives anyway
+// is dropped (its list key is not the current one) — no cards, no count and no
+// history tag from another search (Codex's review, 7-dic-2026).
 
 type RosterCount = { shown: number; total: number };
 
@@ -139,15 +146,30 @@ export function RosterList({ children, filters, page, totalPages, listTotal, ini
   const [ready, setReady] = useState(false);
   const gridRef = useRef<HTMLOListElement>(null);
   const focusFirstNew = useRef<number | null>(null);
+  // The list on screen (filters, order and first page) and the request in flight.
+  const listKey = `${apiBase}#${page}`;
+  const currentList = useRef(listKey);
+  const inFlight = useRef<AbortController | null>(null);
 
   // The list changed (filters, order or page): start over.
-  const [seenBase, setSeenBase] = useState(`${apiBase}#${page}`);
-  if (seenBase !== `${apiBase}#${page}`) {
-    setSeenBase(`${apiBase}#${page}`);
+  const [seenBase, setSeenBase] = useState(listKey);
+  if (seenBase !== listKey) {
+    setSeenBase(listKey);
     setItems([]);
     setLastPage(page);
     setError(false);
+    setLoading(false);
   }
+
+  // Before paint, so no answer can land in between: the request of the old
+  // list is aborted (and on unmount too).
+  useLayoutEffect(() => {
+    currentList.current = listKey;
+    return () => {
+      inFlight.current?.abort();
+      inFlight.current = null;
+    };
+  }, [listKey]);
 
   useLayoutEffect(() => {
     const key = `${apiBase}&from=${page}`;
@@ -181,11 +203,16 @@ export function RosterList({ children, filters, page, totalPages, listTotal, ini
     if (loading) return;
     setLoading(true);
     setError(false);
+    const controller = new AbortController();
+    inFlight.current = controller;
+    // An answer for a list that is no longer on screen is dropped.
+    const stale = () => controller.signal.aborted || currentList.current !== listKey;
     try {
       const next = lastPage + 1;
-      const response = await fetch(rosterApiHref(filters, next));
+      const response = await fetch(rosterApiHref(filters, next), { signal: controller.signal });
       if (!response.ok) throw new Error(String(response.status));
       const body = (await response.json()) as RosterPageResponse;
+      if (stale()) return;
       const grid = gridRef.current;
       const before = grid ? grid.children.length : 0;
       const nextItems = [...items, ...body.items];
@@ -199,11 +226,15 @@ export function RosterList({ children, filters, page, totalPages, listTotal, ini
       // The button goes away with the last page: the focus moves to the first new card.
       if (nextLast >= totalPages && body.items.length) focusFirstNew.current = before;
     } catch {
-      setError(true);
+      if (!stale()) setError(true);
     } finally {
-      setLoading(false);
+      // The new list already reset `loading`: only its own request touches it.
+      if (inFlight.current === controller) {
+        inFlight.current = null;
+        setLoading(false);
+      }
     }
-  }, [loading, lastPage, apiBase, filters, items, totalPages, setShown, initialShown, page]);
+  }, [loading, lastPage, apiBase, filters, items, totalPages, setShown, initialShown, page, listKey]);
 
   return (
     <>

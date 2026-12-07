@@ -253,3 +253,69 @@ test("cargar más, abrir una ficha de lo cargado y volver atrás: lo cargado sig
   await expect(page.locator(PLANTILLA).first()).toBeVisible();
   await expect(page.locator(PLANTILLA)).toHaveCount(24);
 });
+
+// ── Revisión de Codex del 7-dic-2026 (luchadores-a) ─────────────────────────
+// Cada test reproduce un hallazgo; se escribieron en rojo antes del arreglo.
+
+type ItemApi = { fighter: { id: number }; ranking: unknown; title: string | null };
+type PaginaApi = { items: ItemApi[]; page: number; totalPages: number; total: number };
+
+const paginaApi = async (page: Page, query: string): Promise<PaginaApi> => {
+  const respuesta = await page.request.get(`/api/fighters/roster?${query}`);
+  expect(respuesta.ok(), query).toBe(true);
+  return (await respuesta.json()) as PaginaApi;
+};
+const fichas = (p: PaginaApi) => p.items.map((i) => `/fighters/${i.fighter.id}`);
+
+/** Holds the roster API requests that match until `soltar()`; then lets them through. */
+async function retener(page: Page, coincide: (url: URL) => boolean) {
+  let soltar!: () => void;
+  const suelto = new Promise<void>((resolve) => (soltar = resolve));
+  let avisar!: () => void;
+  const pedida = new Promise<void>((resolve) => (avisar = resolve));
+  let acabar!: () => void;
+  const terminada = new Promise<void>((resolve) => (acabar = resolve));
+  await page.route("**/api/fighters/roster?**", async (route) => {
+    if (!coincide(new URL(route.request().url()))) return route.fallback();
+    avisar();
+    await suelto;
+    try {
+      const response = await route.fetch();
+      await route.fulfill({ response });
+    } catch {
+      // the page aborted it: nothing to deliver
+    }
+    acabar();
+  });
+  return { pedida, soltar, terminada };
+}
+
+test("Codex 1: un «Cargar más» pendiente no se mezcla con la búsqueda que viene después", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const nueva = fichas(await paginaApi(page, "page=1"));
+  const { pedida, soltar, terminada } = await retener(
+    page,
+    (url) => url.searchParams.get("nationality") === "Brazil" && url.searchParams.get("page") === "2",
+  );
+  await page.goto("/fighters?nationality=Brazil");
+  await esperarHidratacion(page);
+  await page.getByRole("button", { name: "Cargar 24 más" }).click();
+  await pedida;
+
+  // Otra búsqueda sin recargar (el chip quita el filtro: /fighters, la vista con banda).
+  await page.getByRole("link", { name: "Quitar el filtro Brasil" }).click();
+  await page.waitForURL(/\/fighters$/);
+  await expect.poll(() => hrefs(page, PLANTILLA)).toEqual(nueva);
+  const enBanda = await page.locator(BANDA).count();
+
+  soltar();
+  await terminada;
+  await page.waitForTimeout(500);
+  expect(await hrefs(page, PLANTILLA), "se han colado los de Brasil").toEqual(nueva);
+  await expect(page.getByTestId("roster-more-count")).toHaveText(new RegExp(`^Mostrando ${enBanda + 24} de`));
+  await expect(page.locator(".ffoot .count")).toHaveText(new RegExp(`^Mostrando ${enBanda + 24} de`));
+  await expect(page.getByRole("button", { name: "Cargar 24 más" })).toBeVisible();
+  const guardado = await page.evaluate(() => JSON.stringify(history.state) + JSON.stringify({ ...sessionStorage }));
+  expect(guardado, "la entrada de historial o el almacenamiento llevan lo de Brasil").not.toContain("Brazil");
+});
+
