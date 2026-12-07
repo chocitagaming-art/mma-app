@@ -181,12 +181,13 @@ afterEach(() => {
 const HISTORY: ForecastHistory = {
   measured: 1,
   rows: [
-    { eventId: 1097, name: "UFC 335: Oliveira vs. Lopes", date: "2026-12-11T23:00:00.000Z", fights: 13, measured: false, scores: {} },
+    { eventId: 1097, name: "UFC 335: Oliveira vs. Lopes", date: "2026-12-11T23:00:00.000Z", fights: 13, finished: false, measured: false, scores: {} },
     {
       eventId: 1105,
       name: "UFC Fight Night: Adesanya vs. Kopylov",
       date: "2026-12-04T23:00:00.000Z",
       fights: 14,
+      finished: true,
       measured: true,
       scores: {
         model: { ok: 9, n: 14, even: 0, brier: 0.2346 },

@@ -49,7 +49,8 @@ export function ForecastHistoryBand({ history }: { history: ForecastHistory }) {
   const main: ForecastSource | null = sources.includes("ours") ? "ours" : sources.includes("model") ? "model" : null;
   const top = main ? history.totals[main] : undefined;
   const nights = history.measured;
-  const pending = history.rows.filter((r) => !r.measured);
+  // [codex-5] Pending = the night is not over; a finished one with only draws or no contests is not.
+  const pending = history.rows.filter((r) => !r.finished);
   const casas = history.totals.casas;
   const subject = main === "ours" ? "Nuestro pronóstico" : "El modelo";
   const where = nights === 1 ? "en la única velada medida" : `en las ${nights} veladas medidas`;
@@ -142,10 +143,17 @@ export function ForecastHistoryBand({ history }: { history: ForecastHistory }) {
                       <span className="res res--n" aria-hidden="true">
                         –
                       </span>
-                      <span>
-                        <b>Sin medir todavía</b>
-                        <small>El pronóstico está guardado; falta el resultado oficial.</small>
-                      </span>
+                      {r.finished ? (
+                        <span>
+                          <b>Sin ganador</b>
+                          <small>Todos los combates acabaron en empate o sin resultado: no hay nada que contar.</small>
+                        </span>
+                      ) : (
+                        <span>
+                          <b>Sin medir todavía</b>
+                          <small>El pronóstico está guardado; falta el resultado oficial.</small>
+                        </span>
+                      )}
                     </td>
                   )}
                 </tr>

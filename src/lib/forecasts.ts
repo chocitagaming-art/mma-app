@@ -260,8 +260,9 @@ export function buildForecastBlock(sections: BoutSection[], forecasts: EventFore
 // congelar_pronosticos.py «medir»): «a la par» counts in n and is never a hit,
 // a draw or a no contest is left out, a fight with no result yet too. Brier
 // over the same n: the mean of (p for the winner's corner - 1)², i.e.
-// (p_red - [red won])². Only real data: a night with nothing decided is «sin
-// medir», never a zero.
+// (p_red - [red won])². Only real data: a night is measured once EVERY fight
+// with a forecast has its official result (a night half way is «sin medir» and
+// stays out of the totals), never a zero.
 
 export type HistoryEvent = { eventId: number; name: string; date: string | null };
 /** A non-cancelled fight of an event with forecasts, with TODAY's corners and its result. */
@@ -290,7 +291,13 @@ export type HistoryRow = {
   date: string | null;
   /** Fights of the night with a forecast of any source. */
   fights: number;
-  /** Some source has a decided fight. */
+  /**
+   * [codex-5] Every fight with a forecast has its official result (a winner,
+   * a draw or a no contest): the night is over. Until then it is pending, even
+   * with some results in.
+   */
+  finished: boolean;
+  /** Finished, and some source has a decided fight to count. Only these enter the totals. */
   measured: boolean;
   scores: Partial<Record<ForecastSource, SourceScore>>;
 };
@@ -339,22 +346,31 @@ export function buildForecastHistory(
     if (mine.length === 0) continue;
     const scores: Partial<Record<ForecastSource, SourceScore>> = {};
     const covered = new Set<number>();
+    const accs = new Map<ForecastSource, Acc>();
     for (const source of ["ours", "model", "casas"] as const) {
       const list = mine.filter((f) => f.source === source);
       if (list.length === 0) continue;
       for (const id of alignForecasts(tallyRows, list).keys()) covered.add(id);
       const acc = scoreOf(tallyRows, list);
       if (acc.n === 0) continue;
+      accs.set(source, acc);
       scores[source] = finish(acc);
-      const t = totals.get(source) ?? { ok: 0, n: 0, even: 0, sq: 0 };
-      totals.set(source, { ok: t.ok + acc.ok, n: t.n + acc.n, even: t.even + acc.even, sq: t.sq + acc.sq });
+    }
+    const finished = tallyRows.every((r) => !covered.has(r.bout.fightId) || r.outcome != null);
+    const measured = finished && accs.size > 0;
+    if (measured) {
+      for (const [source, acc] of accs) {
+        const t = totals.get(source) ?? { ok: 0, n: 0, even: 0, sq: 0 };
+        totals.set(source, { ok: t.ok + acc.ok, n: t.n + acc.n, even: t.even + acc.even, sq: t.sq + acc.sq });
+      }
     }
     rows.push({
       eventId: ev.eventId,
       name: ev.name,
       date: ev.date,
       fights: covered.size,
-      measured: Object.keys(scores).length > 0,
+      finished,
+      measured,
       scores,
     });
   }
