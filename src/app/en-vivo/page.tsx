@@ -315,6 +315,8 @@ export default async function LivePage() {
           // [reloj] once over, the film's clock is the record's, as the scoreboard
           endRound: focus.bout.endRound,
           endTime: focus.bout.endTime,
+          // [e-ko-mitad] the view's time, so the film and the scoreboard agree on a held «End»
+          now,
         }
       : null;
   const film = filmProps ? <LiveFilm {...filmProps} /> : null;

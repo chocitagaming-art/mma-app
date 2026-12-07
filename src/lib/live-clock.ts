@@ -12,6 +12,13 @@ import type { LiveRow } from "@/lib/live-view-types";
 // - Review 7-dic: also IN_PROGRESS with «-» (roundBell: 21253 spent its whole
 //   R1 break so). Never after the LAST round (`lastRound`, when known): there
 //   the judges decide, and the clock is just «Asalto 3» (the film's «R3 —»).
+// - [e-ko-mitad] 7-dic: «End of round» with time LEFT on the clock (a KO: 21249
+//   sat at «End R2 · 4:15» for minutes) is no clock and no break: «Fin del R2 ·
+//   esperando a ESPN». The bell (clock run out) is still «Descanso».
+//   Review 7-dic: only once ESPN has HELD it (`held`, lib/live-event
+//   stoppageHeld): ESPN also tags a round still being fought «End of round»
+//   with its clock running (15409: R3 2:29 → 0:22; 12872: R2). Not held, it is
+//   the clock, as before.
 
 export type LiveClock = {
   round: number | null;
@@ -19,9 +26,18 @@ export type LiveClock = {
   left: string | null;
   /** Between two rounds (roundBell: «End R1» at the bell, or IN_PROGRESS «-»), not after the last one. */
   rest: boolean;
+  /** [e-ko-mitad] ESPN ended the round with time left and held it (a stoppage it has not closed yet). */
+  ended?: true;
 };
 
 export const REST_WORD = "Descanso";
+/** [e-ko-mitad] What follows «Fin del R2» while ESPN holds a round ended with time left. */
+export const ENDED_WAIT = "esperando a ESPN";
+
+/** «Fin del R2»; «Fin del asalto» with no round. */
+export function endedWords(round: number | null): string {
+  return round != null ? `Fin del R${round}` : "Fin del asalto";
+}
 
 export function liveClock(
   period: number | null,
@@ -29,17 +45,23 @@ export function liveClock(
   statusName: string | null,
   /** The fight's last scheduled round; at its bell there is no break. Unknown: any bell is one. */
   lastRound?: number | null,
+  /** [e-ko-mitad] ESPN has held this «End» clock (stoppageHeld); without it, a clock with time left is a clock. */
+  held = false,
 ): LiveClock {
   const round = period != null && Number.isFinite(period) ? period : null;
   if (roundBell(statusName, displayClock)) {
     const over = lastRound != null && round != null && round >= lastRound;
     return { round, left: null, rest: !over };
   }
+  if (held && statusName === "STATUS_END_OF_ROUND" && runningClockSeconds(displayClock) != null) {
+    return { round, left: null, rest: false, ended: true };
+  }
   return { round, left: runningClockSeconds(displayClock) != null ? displayClock!.trim() : null, rest: false };
 }
 
-/** «Asalto 2 · quedan 3:01», «Asalto 1 · Descanso», «Asalto 1»; null with nothing to say. */
+/** «Asalto 2 · quedan 3:01», «Asalto 1 · Descanso», «Fin del R2 · esperando a ESPN», «Asalto 1»; null with nothing to say. */
 export function liveClockLine(clock: LiveClock): string | null {
+  if (clock.ended) return `${endedWords(clock.round)} · ${ENDED_WAIT}`;
   const what = clock.rest ? REST_WORD : clock.left ? `quedan ${clock.left}` : null;
   if (clock.round == null) return what ? what.charAt(0).toUpperCase() + what.slice(1) : null;
   return what ? `Asalto ${clock.round} · ${what}` : `Asalto ${clock.round}`;

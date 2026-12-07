@@ -106,7 +106,7 @@ export type Decision = {
   /**
    * [b-ko-rojo rev] ESPN ya dio el combate por acabado (STATUS_END_OF_FIGHT):
    * falta solo el resultado. Sin esto, un «End R» intermedio largo puede ser
-   * un KO o solo un descanso que se alarga (7 de cada 10 pasan del minuto).
+   * un KO o solo un descanso que se alarga (más de DESCANSO_S).
    */
   finDelCombate?: boolean;
 };
@@ -499,11 +499,17 @@ export async function obtenerDirecto(): Promise<Directo> {
   // decisión) o [b-ko-rojo] un «End R» intermedio que dura más que el descanso
   // (el resultado de un KO). `queSeEspera` es el mismo criterio del pulso.
   let decision: Decision | null = null;
+  // [e-umbral] Or the break: an «End R» that is not the last one, within DESCANSO_S.
+  let descanso: { asalto: number; segundos: number } | null = null;
   if (curso) {
     const desdeIso = aIso(curso.desde_detalle) ?? ultimaIso;
     const esperaSegundos =
       desdeIso == null ? null : Math.floor((ahora.getTime() - new Date(desdeIso).getTime()) / 1000);
-    const espera = queSeEspera({ ...curso, asaltosProgramados: curso.scheduled_rounds }, esperaSegundos);
+    const fila = { ...curso, asaltosProgramados: curso.scheduled_rounds };
+    if (esperaSegundos != null && enDescanso(fila, esperaSegundos)) {
+      descanso = { asalto: curso.period ?? 0, segundos: esperaSegundos };
+    }
+    const espera = queSeEspera(fila, esperaSegundos);
     if (espera) {
       decision = {
         numero: null,
@@ -549,6 +555,7 @@ export async function obtenerDirecto(): Promise<Directo> {
           finDelCombate: decision.finDelCombate,
         }
       : null,
+    descanso,
   });
 
   const programados = new Map((filasNoche ?? []).map((f) => [f.id, f.scheduled_rounds ?? null]));
@@ -637,6 +644,12 @@ export function decidir(d: {
     /** [b-ko-rojo rev] ESPN ya dio el combate por acabado (STATUS_END_OF_FIGHT). */
     finDelCombate?: boolean;
   } | null;
+  /**
+   * [e-umbral] ESPN está en el «End R» de un asalto que no es el último y aún
+   * dentro del descanso (`enDescanso`). En el descanso no entra nada nuevo: el
+   * silencio no es una avería.
+   */
+  descanso?: { asalto: number; segundos: number } | null;
 }): { nivel: NivelDirecto; parte: string[] } {
   const {
     ventanaAbierta, muestras, ritmo, silencioSegundos,
@@ -646,6 +659,7 @@ export function decidir(d: {
     combatesTotales = 0,
     combatesResueltos = 0,
     decision = null,
+    descanso = null,
   } = d;
 
   // El cartel está entero aunque el reloj de la ventana siga abierto. Es el
@@ -797,7 +811,7 @@ export function decidir(d: {
         nivel: "decision",
         parte: [
           `${fin}${espera != null ? ` hace ${duracion(espera)}` : ""}.`,
-          "O el descanso se alarga (7 de cada 10 pasan del minuto) o ha sido KO o sumisión y ESPN aún no ha dado el resultado. En los dos casos no hay nada que hacer.",
+          "O el descanso se alarga más de lo normal o ha sido KO o sumisión y ESPN aún no ha dado el resultado. En los dos casos no hay nada que hacer.",
           `Si pasan ${RESULTADO_MAX_MINUTOS} min así, deja de contar como espera y se vuelve a exigir dato.`,
         ],
       };
@@ -808,6 +822,18 @@ export function decidir(d: {
         `${fin}${espera != null ? ` hace ${duracion(espera)}` : ""}.`,
         "ESPN puede tardar más de 10 min en publicar una decisión (medido el 5-dic: 12 min 33 s), y mientras tanto no hay nada que hacer.",
         `Si pasan ${Math.floor(ESPERA_DECISION_MAX_S / 60)} min sin resultado, se pone en ámbar y conviene mirar ESPN.`,
+      ],
+    };
+  }
+
+  // [e-umbral] El descanso (hasta DESCANSO_S): ESPN no manda nada nuevo y el
+  // escritor no graba. Sin esto, el silencio de más de 60 s lo ponía en ámbar.
+  if (descanso) {
+    return {
+      nivel: "grabando",
+      parte: [
+        `Descanso tras el R${descanso.asalto}: ESPN dio el fin del asalto hace ${duracion(descanso.segundos)}.`,
+        `En el descanso no entra nada nuevo y el contador se para. Si pasan ${duracion(DESCANSO_S)} sin el R${descanso.asalto + 1}, deja de ser descanso.`,
       ],
     };
   }
@@ -894,7 +920,12 @@ type FilaEspn = {
 export function esFinDelUltimoAsalto(f: FilaEspn): boolean {
   if (f.state !== "in" || f.period == null || f.period < 1) return false;
   if (f.asaltosProgramados == null || f.asaltosProgramados < 1) return false;
-  return esFinDeAsalto(f) && f.period >= f.asaltosProgramados;
+  if (!esFinDeAsalto(f) || f.period < f.asaltosProgramados) return false;
+  // [directo-fase] Like the despacho (comun.py, 9bafe10): with a status_name the
+  // round decides; in an old row without one, the round in the text must too.
+  if (f.status_name != null) return true;
+  const m = /^End (?:of )?R(?:ound)?\s*(\d+)$/i.exec((f.status_detail ?? "").trim());
+  return m != null && Number(m[1]) >= f.asaltosProgramados;
 }
 
 /**
@@ -909,8 +940,11 @@ export function esFinDelUltimoAsalto(f: FilaEspn): boolean {
  */
 function esFinDeAsalto(f: Pick<FilaEspn, "state" | "status_name" | "status_detail">): boolean {
   if (f.state !== "in") return false;
-  return f.status_name === "STATUS_END_OF_ROUND" || esFinDelCombate(f)
-    || /^End (of )?R(ound)?\s*\d/i.test(f.status_detail ?? "");
+  if (esFinDelCombate(f)) return true;
+  // [directo-fase] Like the despacho (comun.py, 9bafe10): with a status_name it
+  // decides; the text («End R3», «End of Round 3») only in old rows without one.
+  if (f.status_name != null) return f.status_name === "STATUS_END_OF_ROUND";
+  return /^End (of )?R(ound)?\s*\d/i.test((f.status_detail ?? "").trim());
 }
 
 /** ESPN ya da el combate por acabado (STATUS_END_OF_FIGHT) pero aún no el STATUS_FINAL. */
@@ -928,11 +962,11 @@ function esFinDelCombate(f: Pick<FilaEspn, "state" | "status_name">): boolean {
  *   STATUS_END_OF_FIGHT intermedio ... el resultado (ESPN ya dio el combate
  *                                      por acabado), sin techo, como el pulso
  *   otro «End R» intermedio .......... el resultado, pero solo si ya dura más
- *                                      que el descanso (1 min) y no más que
+ *                                      que el descanso (DESCANSO_S) y no más que
  *                                      RESULTADO_MAX_MINUTOS; puede ser también
  *                                      un descanso que se alarga (ver DESCANSO_S)
  *
- * El minuto de descanso es un asalto más (`null`): el escritor vuelve a grabar
+ * El descanso es un asalto más (`null`, ver `enDescanso`): el escritor vuelve a grabar
  * con el siguiente. Pasado el techo tampoco es espera (`null`): es un hueco de
  * verdad y `decidir` vuelve a exigir dato, como el pulso pasa a «sin muestras».
  * Sin saber cuánto dura, no se inventa: `null`.
@@ -943,6 +977,17 @@ export function queSeEspera(f: FilaEspn, esperaSegundos: number | null): Espera 
   if (esFinDelCombate(f)) return "resultado";
   if (esperaSegundos == null) return null;
   return esperaSegundos > DESCANSO_S && esperaSegundos <= RESULTADO_MAX_S ? "resultado" : null;
+}
+
+/**
+ * [e-umbral] ¿El descanso entre dos asaltos? Un «End R» que no es el del último
+ * asalto ni STATUS_END_OF_FIGHT, que dura DESCANSO_S como mucho. Sin saber
+ * cuánto dura, no.
+ */
+export function enDescanso(f: FilaEspn, esperaSegundos: number | null): boolean {
+  if (esperaSegundos == null || f.period == null || f.period < 1) return false;
+  if (!esFinDeAsalto(f) || esFinDelCombate(f) || esFinDelUltimoAsalto(f)) return false;
+  return esperaSegundos <= DESCANSO_S;
 }
 
 /** [n-7] El cuadro de «La noche» de un combate. */
@@ -976,11 +1021,12 @@ const RESULTADO_MAX_MINUTOS = 5;
 const RESULTADO_MAX_S = RESULTADO_MAX_MINUTOS * 60;
 
 // [b-ko-rojo] El dueño eligió el minuto del reglamento: un «End R» intermedio
-// de hasta 60 s es el descanso y el combate sigue; lo que dure más cuenta como
-// espera. 🪤 El descanso que VE ESPN dura más: medido el 7-dic, 226 de 307
-// (74 %) pasan de 60 s, mediana 73 s, 27 pasan de 2 min. Por eso el parte de
-// esa espera no da el KO por hecho («o el descanso se alarga o ha sido KO»).
-const DESCANSO_S = 60;
+// de hasta 60 s era el descanso y el combate seguía; lo que durara más contaba
+// como espera. 🪤 El descanso que VE ESPN dura más: medido el 7-dic, 226 de 307
+// (74 %) pasan de 60 s, mediana 73 s, 27 pasan de 2 min. [e-umbral] (el dueño,
+// 7-dic): 140 s. Lo mismo en el despacho y el vigía (comun.py, DESCANSO_S). El
+// parte de la espera sigue sin dar el KO por hecho («o el descanso se alarga»).
+const DESCANSO_S = 140;
 
 /**
  * [n-7] EL PULSO: una barra por minuto de la última hora, con los huecos

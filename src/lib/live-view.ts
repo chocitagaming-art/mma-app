@@ -7,6 +7,7 @@ import {
   computeBoutStates,
   isMainEventFinished,
   liveSignals,
+  stoppageHeld,
   type LiveEventTimes,
 } from "@/lib/live-event";
 import type { LiveSnapshot } from "@/lib/live-snapshot";
@@ -422,6 +423,7 @@ export function buildLiveView(s: LiveSnapshot, now: Date = s.now): LiveView {
       endedAt: signals.endedAt.get(bout.fightId) ?? null,
       status: confirmed ? (s.liveStats.get(bout.fightId)?.statusName ?? null) : null,
       lastRound: wait ? { round: wait.round, judges: wait.judges } : null,
+      ...(confirmed && stoppageHeld(s.sampleSeries.get(bout.fightId) ?? [], now) ? { stopped: true as const } : {}),
     };
   });
 

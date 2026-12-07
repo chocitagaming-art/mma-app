@@ -415,6 +415,36 @@ export function roundBell(statusName: string | null, displayClock: string | null
 export const FROZEN_STOPPAGE_MS = 45_000;
 
 /**
+ * [e-ko-mitad] review 7-dic: how long ESPN must hold a round ended with time
+ * left («End R2 · 4:15») before the page calls it a stoppage (stoppageHeld).
+ * Measured up to NOW, not to the last sample: the ingest stores a sample only
+ * when something changes, so a KO may leave just one (21249: one «End R2 ·
+ * 4:15», END_OF_FIGHT 3,5 min later). Over the whole base, until ESPN changed
+ * it: of 54 such «End» in rounds that went on (15409, 12872…), none held
+ * 90 s (89 s at most, a «0:03» bell; 15 held 45 s or more); 82 of the 117
+ * stoppages did, up to 277 s.
+ */
+export const STOPPAGE_HELD_MS = 90_000;
+
+/**
+ * [e-ko-mitad] ESPN's last sample is a round ended with time left (not the
+ * bell: roundWentDistance), and that same clock has stood STOPPAGE_HELD_MS by
+ * `now`: a stoppage ESPN has not closed yet. A single «End» with time left is
+ * not one: ESPN also tags a round still being fought so (15409, 12872).
+ */
+export function stoppageHeld(series: readonly FightTimelineSample[], now: Date = new Date()): boolean {
+  const tail = series[series.length - 1];
+  if (!tail || tail.state !== "in" || roundWentDistance(tail.statusName, tail.displayClock)) return false;
+  const clock = tail.displayClock?.trim() ?? "";
+  const since = trailingRunStart(
+    series,
+    (s) =>
+      s.state === "in" && s.statusName === END_OF_ROUND_STATUS && s.period === tail.period && (s.displayClock?.trim() ?? "") === clock,
+  );
+  return since != null && now.getTime() - since.getTime() >= STOPPAGE_HELD_MS;
+}
+
+/**
  * Codex c1 (W1/W2): a sample's clock run out (m:ss, ≤ 0:01), the only one that
  * may stand for a bell the dedup dropped. A KO with 1 s left reads the same
  * (W1): as with a sampled «End R3 · 0:01» (roundWentDistance), it is the bell.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ESPN_21253 } from "@/lib/__fixtures__/espn-ultimo-asalto";
+import { ESPN_15409_R3, ESPN_21253 } from "@/lib/__fixtures__/espn-ultimo-asalto";
 import { liveClock, liveClockLine } from "@/lib/live-clock";
 
 // [b-descanso] + [b-quedan-filas] (the owner, 7-dic): ONE function says ESPN's
@@ -42,8 +42,29 @@ describe("liveClock", () => {
     expect(liveClockLine(liveClock(3, "-", "STATUS_END_OF_ROUND", 3))).toBe("Asalto 3");
   });
 
-  it("KO con ESPN parado en «End R2 · 4:15» (21249): no es descanso, es el reloj que dejó", () => {
-    expect(liveClock(2, "4:15", "STATUS_END_OF_ROUND")).toEqual({ round: 2, left: "4:15", rest: false });
+  // [e-ko-mitad] (the owner, 7-dic): this test said ESPN's frozen clock was still a clock
+  // («Asalto 2 · quedan 4:15», as if they kept fighting). Changed on purpose.
+  // Review 7-dic: only once ESPN has HELD it (`held`, stoppageHeld): a single «End» with time left is no stoppage.
+  it("e-ko-mitad: KO con ESPN parado en «End R2 · 4:15» (21249) y sostenido: ni reloj ni descanso, el fin del R2", () => {
+    expect(liveClock(2, "4:15", "STATUS_END_OF_ROUND", null, true)).toEqual({ round: 2, left: null, rest: false, ended: true });
+    expect(liveClock(2, "0:02", "STATUS_END_OF_ROUND", null, true)).toEqual({ round: 2, left: null, rest: false, ended: true });
+    // the last round too: ESPN held a stoppage the sealing has not taken yet
+    expect(liveClock(3, "2:06", "STATUS_END_OF_ROUND", 3, true)).toEqual({ round: 3, left: null, rest: false, ended: true });
+  });
+
+  // Review 7-dic (the reviewer, 15409 and 21155 of the fixtures): ESPN tags a round still being
+  // fought «End of round» with its clock running. Not held: it is the clock, «quedan», as before.
+  it("e-ko-mitad: «End» con tiempo y SIN sostener (15409: 2:29 → 0:22 peleando) sigue siendo el reloj", () => {
+    expect(liveClock(3, "1:58", "STATUS_END_OF_ROUND", 3)).toEqual({ round: 3, left: "1:58", rest: false });
+    expect(liveClock(2, "4:15", "STATUS_END_OF_ROUND", null, false)).toEqual({ round: 2, left: "4:15", rest: false });
+    const lines = ESPN_15409_R3.map((s) => liveClockLine(liveClock(s.period, s.displayClock, s.statusName, 3)));
+    expect(lines.filter((l) => l?.startsWith("Fin del"))).toEqual([]);
+    expect(lines).toContain("Asalto 3 · quedan 1:58");
+  });
+
+  it("e-ko-mitad: la campana normal (reloj agotado) sigue siendo «Descanso», y un asalto que rueda, su reloj", () => {
+    expect(liveClock(2, "0:01", "STATUS_END_OF_ROUND", null, true)).toEqual({ round: 2, left: null, rest: true });
+    expect(liveClock(2, "4:15", "STATUS_IN_PROGRESS_2", null, true)).toEqual({ round: 2, left: "4:15", rest: false });
   });
 
   it("sin asalto", () => {
@@ -58,6 +79,11 @@ describe("liveClockLine", () => {
 
   it("«Asalto 1 · Descanso», nunca «Asalto 1 · -»", () => {
     expect(liveClockLine(liveClock(1, "-", "STATUS_END_OF_ROUND"))).toBe("Asalto 1 · Descanso");
+  });
+
+  it("e-ko-mitad: «Fin del R2 · esperando a ESPN», nunca «Asalto 2 · quedan 4:15»", () => {
+    expect(liveClockLine(liveClock(2, "4:15", "STATUS_END_OF_ROUND", null, true))).toBe("Fin del R2 · esperando a ESPN");
+    expect(liveClockLine(liveClock(null, "4:15", "STATUS_END_OF_ROUND", null, true))).toBe("Fin del asalto · esperando a ESPN");
   });
 
   it("sin reloj: solo el asalto; sin nada: null", () => {

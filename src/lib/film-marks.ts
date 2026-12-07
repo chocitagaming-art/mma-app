@@ -21,7 +21,7 @@ import {
   type FightTimelineSample,
   type TimelinePoint,
 } from "@/lib/fight-timeline";
-import { liveClock, REST_WORD } from "@/lib/live-clock";
+import { endedWords, liveClock, REST_WORD } from "@/lib/live-clock";
 
 export type FilmCorner = "red" | "blue";
 export type FilmMarkKind = "kd" | "td" | "sub";
@@ -106,13 +106,19 @@ export function filmClockOn(
   },
   /** Review 7-dic: the last scheduled round; at its bell the judges decide, no «Descanso» («R3 —»). */
   lastRound?: number | null,
-): { round: number; clock: string; label: string; left: boolean } {
+  /** [e-ko-mitad] ESPN has held this «End» clock (lib/live-event stoppageHeld). */
+  held = false,
+): { round: number; clock: string; label: string; left: boolean; ended?: true } {
   // The scoreboard's own function (lib/live-clock.ts), so the two never disagree.
-  const now = liveClock(last.period, last.displayClock, last.statusName ?? null, lastRound);
+  const now = liveClock(last.period, last.displayClock, last.statusName ?? null, lastRound, held);
   if (now.left != null) {
     return { round: last.period, clock: now.left, label: `R${last.period}, quedan ${now.left}`, left: true };
   }
   if (now.rest) return { round: last.period, clock: REST_WORD, label: `R${last.period}, descanso`, left: false };
+  // [e-ko-mitad] a round ESPN ended with time left (a KO): «Fin del R2», then «esperando a ESPN»
+  if (now.ended) {
+    return { round: last.period, clock: endedWords(last.period), label: `R${last.period}, fin del asalto`, left: false, ended: true };
+  }
   return { round: last.period, clock: FILM_NO_CLOCK, label: `R${last.period}`, left: false };
 }
 

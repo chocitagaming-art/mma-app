@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  cartelSellado, construirPulso, decidir, duracion, estadoCombate, esFinDelUltimoAsalto, queSeEspera, UMBRALES,
+  cartelSellado, construirPulso, decidir, duracion, enDescanso, estadoCombate, esFinDelUltimoAsalto, queSeEspera,
+  UMBRALES,
 } from "@/lib/directo/consulta";
 import { escenaA, escenaB } from "@/app/directo/__fixtures__/escenas-1105";
 
@@ -633,17 +634,23 @@ function koDel1105(t: number) {
     decision: tipo
       ? { esperaSegundos: espera, etiqueta: "Combate 6 · Rebecki vs Brener", asalto: 2, asaltosProgramados: 3, espera: tipo }
       : null,
+    // [e-umbral] as obtenerDirecto builds it: the «End R2» inside the break
+    descanso: enDescanso(KO_1105_C6, espera) ? { asalto: 2, segundos: espera } : null,
   });
 }
 
 describe("[b-ko-rojo] queSeEspera · el mismo criterio que el pulso", () => {
-  it("«End R2» de 3 durante el descanso normal (≤ 1 min): no se espera nada, el combate sigue", () => {
+  // [e-umbral] (the owner, 7-dic): the break is 140 s, not 60 (74 % of ESPN's breaks pass the
+  // minute). This test said 60/61. Changed on purpose.
+  it("e-umbral: «End R2» de 3 durante el descanso normal (≤ 140 s): no se espera nada, el combate sigue", () => {
+    expect(UMBRALES.DESCANSO_S).toBe(140);
     expect(queSeEspera(KO_1105_C6, 0)).toBeNull();
-    expect(queSeEspera(KO_1105_C6, 60)).toBeNull();
+    expect(queSeEspera(KO_1105_C6, 61)).toBeNull();
+    expect(queSeEspera(KO_1105_C6, 140)).toBeNull();
   });
 
-  it("«End R2» de 3 que dura más que el descanso: se espera el resultado (el KO real, 213 s)", () => {
-    expect(queSeEspera(KO_1105_C6, 61)).toBe("resultado");
+  it("e-umbral: «End R2» de 3 que dura más que el descanso (141 s): se espera el resultado (el KO real, 213 s)", () => {
+    expect(queSeEspera(KO_1105_C6, 141)).toBe("resultado");
     expect(queSeEspera(KO_1105_C6, 213)).toBe("resultado");
   });
 
@@ -668,6 +675,65 @@ describe("[b-ko-rojo] queSeEspera · el mismo criterio que el pulso", () => {
   it("con un asalto rodando, nada; y sin saber cuánto dura, no se inventa", () => {
     expect(queSeEspera({ ...KO_1105_C6, status_name: "STATUS_IN_PROGRESS_2", status_detail: "R2, 1:25" }, 200)).toBeNull();
     expect(queSeEspera(KO_1105_C6, null)).toBeNull();
+  });
+});
+
+// [directo-fase] The SAME phase rule as the despacho after its 9bafe10 (comun.py,
+// esperando_decision / fin_de_asalto / esperando_tras_asalto): with a status_name,
+// status_name + round decide; the status_detail text only in old rows without one;
+// «End of Round 3» is «End R3». Expected values: the despacho's own output for this
+// table (comun.py run on 7-dic), not written by hand.
+describe("[directo-fase] la fase de /directo con la misma regla que el despacho (9bafe10)", () => {
+  // state, status_name, status_detail, period → [esperando_decision, esperando_tras_asalto at 150 s] (of 3)
+  const TABLA: [string, string | null, string, number, boolean, boolean][] = [
+    ["in", "STATUS_END_OF_ROUND", "End R3", 3, true, false],
+    ["in", "STATUS_END_OF_ROUND", "End of Round 3", 3, true, false],
+    ["in", "STATUS_END_OF_ROUND", "End R3 ", 3, true, false],
+    ["in", "STATUS_END_OF_ROUND", "R3, 0:00", 3, true, false],
+    ["in", "STATUS_IN_PROGRESS_2", "End R3", 3, false, false],
+    ["in", "STATUS_IN_PROGRESS", "End of Round 3", 3, false, false],
+    ["in", null, "End R3", 3, true, false],
+    ["in", null, "End of Round 3", 3, true, false],
+    ["in", null, "End R2", 3, false, true],
+    ["in", null, "R3, 1:02", 3, false, false],
+    ["in", "STATUS_END_OF_ROUND", "End R2", 2, false, true],
+    ["in", "STATUS_IN_PROGRESS_2", "End R2", 2, false, false],
+    ["in", null, "End of Round 2", 2, false, true],
+  ];
+
+  it.each(TABLA)("%s · %s · «%s» · R%i → decisión %s, resultado %s", (state, status_name, status_detail, period, dec, res) => {
+    const f = { state, status_name, status_detail, period, asaltosProgramados: 3 };
+    expect(esFinDelUltimoAsalto(f)).toBe(dec);
+    expect(queSeEspera(f, 150) === "decision").toBe(dec);
+    expect(queSeEspera(f, 150) === "resultado").toBe(res);
+    expect(estadoCombate({ ...f, resuelto: false }) === "wait").toBe(dec);
+  });
+});
+
+describe("[e-umbral] decidir · el descanso de hasta 140 s no es una espera ni un silencio raro", () => {
+  // Between 60 and 140 s the «End R2» is no longer a wait, and nothing is written in the break:
+  // without this the 60 s silence would put the panel in amber in most long breaks.
+  it("a 90 s y a 140 s del «End R2» (un descanso largo normal): grabando, ni ámbar ni «esperando»", () => {
+    for (const s of [90, 140]) {
+      const r = koDel1105(FIN_R2_C6 + s * 1000);
+      expect(r.nivel, `${s} s`).toBe("grabando");
+      expect(r.parte.join(" "), `${s} s`).toMatch(/descanso/i);
+      expect(r.parte.join(" "), `${s} s`).not.toMatch(/esperando|resultado/i);
+    }
+  });
+
+  it("a 141 s ya es esperar el resultado", () => {
+    expect(koDel1105(FIN_R2_C6 + 141_000).nivel).toBe("decision");
+  });
+
+  it("enDescanso: solo un «End R» intermedio dentro de los 140 s (ni el último asalto, ni END_OF_FIGHT, ni sin saber cuánto)", () => {
+    expect(enDescanso(KO_1105_C6, 0)).toBe(true);
+    expect(enDescanso(KO_1105_C6, 140)).toBe(true);
+    expect(enDescanso(KO_1105_C6, 141)).toBe(false);
+    expect(enDescanso(KO_1105_C6, null)).toBe(false);
+    expect(enDescanso({ ...KO_1105_C6, period: 3, status_detail: "End R3" }, 30)).toBe(false);
+    expect(enDescanso({ ...KO_1105_C6, status_name: "STATUS_END_OF_FIGHT", status_detail: "Final" }, 30)).toBe(false);
+    expect(enDescanso({ ...KO_1105_C6, status_name: "STATUS_IN_PROGRESS_2", status_detail: "R2, 1:25" }, 30)).toBe(false);
   });
 });
 
@@ -704,8 +770,9 @@ describe("[b-ko-rojo] decidir · tras un KO, «esperando el resultado» y no roj
 // KO. «Es normal tras un KO» queda para cuando ESPN ya dio el combate por
 // acabado (STATUS_END_OF_FIGHT).
 describe("[b-ko-rojo rev] decidir · un «End R» intermedio largo puede ser solo un descanso largo", () => {
-  it("a 75 s del «End R2» (un descanso largo normal) el parte NO da el KO por hecho", () => {
-    const r = koDel1105(FIN_R2_C6 + 75_000);
+  // [e-umbral] 150 s and not 75: up to 140 s it is the break now.
+  it("a 150 s del «End R2» (un descanso que se alarga) el parte NO da el KO por hecho", () => {
+    const r = koDel1105(FIN_R2_C6 + 150_000);
     expect(r.nivel).toBe("decision");
     const p = r.parte.join(" ");
     expect(p).not.toMatch(/no ha seguido/i);
@@ -714,7 +781,7 @@ describe("[b-ko-rojo rev] decidir · un «End R» intermedio largo puede ser sol
   });
 
   it("dice cuándo deja de contar como espera: a los 5 min se vuelve a exigir dato", () => {
-    const p = koDel1105(FIN_R2_C6 + 75_000).parte.join(" ");
+    const p = koDel1105(FIN_R2_C6 + 150_000).parte.join(" ");
     expect(p).toContain(`${UMBRALES.RESULTADO_MAX_S / 60} min`);
   });
 

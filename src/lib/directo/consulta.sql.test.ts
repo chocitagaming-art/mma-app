@@ -288,7 +288,8 @@ describe("[b-ko-rojo] obtenerDirecto · tras un KO, «esperando el resultado» y
   });
 
   it("[b-ko-rojo rev] un «End R» intermedio no dice que ESPN diera el combate por acabado; STATUS_END_OF_FIGHT, sí", async () => {
-    const d = await a("2026-12-05T17:15:11Z");
+    // [e-umbral] 17:16:30Z (154 s) and not 17:15:11Z (75 s): up to 140 s it is the break now
+    const d = await a("2026-12-05T17:16:30Z");
     expect(d.decision).toMatchObject({ espera: "resultado", finDelCombate: false });
     expect(d.parte.join(" ")).toMatch(/o el descanso se alarga/i);
 
@@ -301,6 +302,14 @@ describe("[b-ko-rojo] obtenerDirecto · tras un KO, «esperando el resultado» y
     const fin = await a("2026-12-05T17:14:10Z");
     expect(fin.decision).toMatchObject({ espera: "resultado", finDelCombate: true });
     expect(fin.parte.join(" ")).toContain("ESPN ya da el combate por acabado: el resultado suele llegar");
+  });
+
+  it("e-umbral: a los 100 s del «End R2» (17:15:36Z) sigue siendo el descanso: grabando, sin espera", async () => {
+    const d = await a("2026-12-05T17:15:36Z");
+    expect(d.nivel).toBe("grabando");
+    expect(d.decision).toBeNull();
+    expect(d.parte.join(" ")).toMatch(/descanso/i);
+    expect(d.noche.find((c) => c.fightId === 21792)?.estado).toBe("live");
   });
 
   it("en el minuto de descanso normal (40 s) es un asalto más: grabando, sin espera", async () => {

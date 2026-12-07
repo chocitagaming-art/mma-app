@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { FightFilm, type FightFilmProps } from "@/components/fight/fight-film";
 import f14232 from "@/lib/__fixtures__/grip-live-14232.json";
+import { parseEventTimestamp } from "@/lib/event-time";
 import { filmHeadline } from "@/lib/fight-film-headline";
 import { filmRoundStrikes } from "@/lib/film-marks";
 import { buildFightTimeline, type FightTimeline, type FightTimelineSample } from "@/lib/fight-timeline";
@@ -188,6 +189,22 @@ describe("FightFilm · la película de la ficha", () => {
     expect(textOf(scoreboard(rest))).not.toContain("quedan");
     expect(rest).toMatch(/aria-label="[^"]*en el asalto 2, en el descanso\. /);
     expect(rest).not.toMatch(/aria-label="[^"]*quedan/);
+  });
+
+  // [e-ko-mitad] (the owner, 7-dic): the fight page's film shares filmClockOn: a KO frozen at
+  // «End R2 · 4:15» is «Fin del R2 · esperando a ESPN», not «R2 4:15 quedan».
+  it("e-ko-mitad: en directo, ESPN parado en «End R2 · 4:15»: «Fin del R2 esperando a ESPN», sin «quedan»", () => {
+    const samples = SAMPLES_14232.slice(0, 21);
+    samples[20] = { ...samples[20], statusName: "STATUS_END_OF_ROUND", displayClock: "4:15" };
+    // Review 7-dic: a stoppage once ESPN has held it 90 s (stoppageHeld); before, the clock as before.
+    const at = parseEventTimestamp(samples[20].sampledAt)!.getTime();
+    const early = html({ samples, endRound: null, endTime: null, now: new Date(at + 30_000) });
+    expect(textOf(scoreboard(early))).toMatch(/R2 4:15 quedan/);
+    const ko = html({ samples, endRound: null, endTime: null, now: new Date(at + 90_000) });
+    expect(textOf(scoreboard(ko))).toMatch(/Fin del R2 esperando a ESPN/);
+    expect(textOf(scoreboard(ko))).not.toMatch(/R2 Fin|quedan|4:15/);
+    expect(ko).toContain('class="pfilm__clk pfilm__clk--rest"');
+    expect(ko).toMatch(/aria-label="[^"]*en el asalto 2, fin del asalto, esperando a ESPN\. /);
   });
 
   // Review 7-dic: at the end of the LAST round (14232's «End R3», «-», 'in', no record yet) the judges

@@ -7,7 +7,7 @@ import { mainBoutOf, splitEventName } from "@/lib/event-card";
 import { parseEventTimestamp } from "@/lib/event-time";
 import { displayLastName } from "@/lib/fight-headline";
 import { formatMethod, formatWeightClass, isDecisionMethod } from "@/lib/format";
-import { liveClock, REST_WORD, WAIT_TITLE } from "@/lib/live-clock";
+import { endedWords, liveClock, REST_WORD, WAIT_TITLE } from "@/lib/live-clock";
 import type { LiveEventTimes } from "@/lib/live-event";
 import type { LiveRow, LiveView } from "@/lib/live-view-types";
 import { ciudadDeLaSede, sedeCorta } from "@/lib/sede";
@@ -228,7 +228,7 @@ function stateParts(
       if (!focus) return null;
       // ESPN's break is the TEXT «-», not null (fix 6-dic): only a running «m:ss» is a clock;
       // [b-descanso] 7-dic: «End of round» at the bell is the break, «Descanso» (lib/live-clock).
-      const { left: clock, rest } = liveClock(period, focus.clock, focus.status ?? null);
+      const { left: clock, rest, ended } = liveClock(period, focus.clock, focus.status ?? null, null, focus.stopped);
       return {
         plates: (
           <Plate kind="tally">
@@ -236,19 +236,23 @@ function stateParts(
           </Plate>
         ),
         line: fightLine(focus, rows, `Combate ${focus.position} de ${focus.total}`),
-        espn: {
-          // [reloj] 6-dic (directo-3-reloj.html option 1): ESPN's clock is the time LEFT, as the TV;
-          // it says so with the word of the film's clock under it. In the break, «Asalto N» and
-          // «Descanso», as the film's «R1 Descanso»; with no clock at all, «—».
-          label:
-            period != null
-              ? `Asalto ${period}${clock ? " · quedan" : ""}`
-              : clock
-                ? "Quedan"
-                : "Reloj de ESPN",
-          value: rest ? word(REST_WORD) : (clock ?? "—"),
-          small: "en la última pasada",
-        },
+        // [e-ko-mitad] 7-dic: ESPN ended the round with time left (a KO): «Fin del R2 · esperando a ESPN».
+        // The wait goes in the label: the small line is hidden on the phone.
+        espn: ended
+          ? { label: "Esperando a ESPN", value: word(endedWords(period)), small: "en la última pasada" }
+          : {
+              // [reloj] 6-dic (directo-3-reloj.html option 1): ESPN's clock is the time LEFT, as the TV;
+              // it says so with the word of the film's clock under it. In the break, «Asalto N» and
+              // «Descanso», as the film's «R1 Descanso»; with no clock at all, «—».
+              label:
+                period != null
+                  ? `Asalto ${period}${clock ? " · quedan" : ""}`
+                  : clock
+                    ? "Quedan"
+                    : "Reloj de ESPN",
+              value: rest ? word(REST_WORD) : (clock ?? "—"),
+              small: "en la última pasada",
+            },
       };
     }
     case "sellando": {

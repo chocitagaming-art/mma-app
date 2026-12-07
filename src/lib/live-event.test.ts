@@ -12,17 +12,22 @@ import {
   roundBell,
   roundWentDistance,
   SEALING_MAX_MS,
+  STOPPAGE_HELD_MS,
+  stoppageHeld,
   type LiveBoutInput,
   type LiveEventTimes,
 } from "@/lib/live-event";
+import { parseEventTimestamp } from "@/lib/event-time";
 import type { FightTimelineSample } from "@/lib/fight-timeline";
 import type { LiveFightStats } from "@/lib/live-stats";
 import {
+  ESPN_12872_R2,
   ESPN_15409_R3,
   ESPN_15990_R3,
   ESPN_18253_R3,
   ESPN_18255_R3,
   ESPN_21155_R3,
+  ESPN_21249_R2,
   ESPN_21250_R3,
 } from "@/lib/__fixtures__/espn-ultimo-asalto";
 
@@ -1206,5 +1211,48 @@ describe("liveSignals con las series reales de ESPN (b-jueces)", () => {
     ];
     const list = passes(18255, ko);
     expect(list[list.length - 1]).toMatchObject({ on: false, wait: null, endedAt: "01:56:10" });
+  });
+});
+
+// [e-ko-mitad] review (7-dic): «End of round» with time left is a stoppage only
+// once ESPN has held it STOPPAGE_HELD_MS. ESPN also tags a round still being
+// fought so (15409, 21155 in the last round; 12872 in the R2).
+describe("stoppageHeld: el fin de asalto con tiempo es una parada solo si ESPN lo sostiene", () => {
+  const time = (s: FightTimelineSample) => parseEventTimestamp(s.sampledAt)!;
+  // Each pass as the page sees it at its latest: just before ESPN's next sample.
+  function seen(series: readonly FightTimelineSample[]) {
+    return series.slice(0, -1).map((s, i) => {
+      const before = new Date(time(series[i + 1]).getTime() - 1000);
+      return { t: s.sampledAt.slice(11, 19), held: stoppageHeld(series.slice(0, i + 1), before) };
+    });
+  }
+
+  it("15409, 21155 y 12872: ESPN marca «End» con el reloj corriendo y nunca es una parada", () => {
+    for (const series of [ESPN_15409_R3, ESPN_21155_R3, ESPN_12872_R2]) {
+      expect(seen(series).filter((p) => p.held)).toEqual([]);
+    }
+  });
+
+  it("21249 (KO en el R2): una sola muestra «End R2 · 4:15»; parada cuando lleva STOPPAGE_HELD_MS, hasta su END_OF_FIGHT", () => {
+    const end = ESPN_21249_R2.slice(0, 1);
+    const ko = time(end[0]).getTime();
+    expect(stoppageHeld(end, new Date(ko + 30_000))).toBe(false);
+    expect(stoppageHeld(end, new Date(ko + STOPPAGE_HELD_MS - 1000))).toBe(false);
+    expect(stoppageHeld(end, new Date(ko + STOPPAGE_HELD_MS))).toBe(true);
+    expect(stoppageHeld(ESPN_21249_R2.slice(0, 2), new Date(ko + 240_000))).toBe(false);
+  });
+
+  it("18255 (KO en el R3): cuenta desde la primera muestra del reloj parado", () => {
+    const end = ESPN_18255_R3.slice(0, 7);
+    expect(stoppageHeld(end, new Date("2026-11-15T01:57:32Z"))).toBe(true);
+    expect(stoppageHeld(ESPN_18255_R3.slice(0, 6), new Date("2026-11-15T01:56:00Z"))).toBe(false);
+  });
+
+  it("la campana («End R1 · -» o 0:01) no es una parada, por mucho que dure", () => {
+    const bell = ESPN_12872_R2.slice(0, 12);
+    expect(stoppageHeld(bell, new Date("2026-07-25T14:00:00Z"))).toBe(false);
+    const one = [{ ...ESPN_21249_R2[0], displayClock: "0:01" }];
+    expect(stoppageHeld(one, new Date("2026-12-05T19:20:00Z"))).toBe(false);
+    expect(stoppageHeld([], new Date())).toBe(false);
   });
 });

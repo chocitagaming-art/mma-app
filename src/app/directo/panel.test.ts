@@ -251,7 +251,8 @@ describe("[b-ko-rojo rev] /directo · escena D: la placa no da el KO por hecho n
   });
 
   it("con STATUS_END_OF_FIGHT, la sub y el parte no repiten la misma frase", () => {
-    const d = escenaD("2026-12-05T17:15:11.000Z");
+    // [e-umbral] 17:16:30Z (154 s) and not 17:15:11Z (74 s): up to 140 s the «End R2» is the break now
+    const d = escenaD("2026-12-05T17:16:30.000Z");
     const { parte } = decidir({
       ventanaAbierta: true, yaTermino: false, muestras: 196, ritmo: 5, silencioSegundos: 74,
       asaltoRodando: true, silencioVivasSegundos: 10, combatesTotales: 14, combatesResueltos: 5,

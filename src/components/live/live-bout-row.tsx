@@ -89,7 +89,7 @@ function StateColumn({ row, kind, round }: { row: LiveRow; kind: RowKind; round:
     // («Asalto 2 · quedan 3:01», «Asalto 1 · Descanso»), never ESPN's bare «-».
     // Codex c5: with no clock, only the break reads like the head (End R1 + null clock
     // is «Descanso»); anything else keeps «Combate N de M».
-    const clock = liveClock(round, row.clock, row.status ?? null);
+    const clock = liveClock(round, row.clock, row.status ?? null, null, row.stopped);
     line = row.clock || clock.rest ? (liveClockLine(clock) ?? place) : place;
   } else if (kind === "seal") {
     // [b-sellando-corta] 7-dic: «Esperando», the duel's «Esperando al ganador» cut short.
