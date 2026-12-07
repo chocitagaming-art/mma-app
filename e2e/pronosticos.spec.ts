@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { Pool } from "pg";
 
 import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
 
@@ -14,6 +15,9 @@ import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
 // Si en la base que haya delante no los tiene, el test SE SALTA (un cambio de
 // datos no pone rojo el megatest, como evento-cifras.spec.ts): que el código
 // pinta el bloque lo vigila src/app/eventos/[id]/pronosticos-page.test.ts.
+// [codex-e2e] Pero si la base SÍ los tiene y el bloque no sale, FALLA: se
+// pregunta a la base (solo lectura, la misma DATABASE_URL que el server) en
+// vez de deducirlo de la página, que es justo lo que se vigila.
 
 const EVENTO = "/eventos/1105";
 /** Un evento pasado sin nada congelado (no existía la tabla): la página sale entera y sin el bloque. */
@@ -46,6 +50,29 @@ test.beforeEach(async ({ page, baseURL }, testInfo) => {
   await page.route("**/api/live/now", (route) => route.fulfill({ status: 200, json: { phase: "none" } }));
 });
 
+let memoCongelados: Promise<number> | undefined;
+
+/** Pronósticos principales (nuestro o del modelo) congelados para la 1105 en la base real. */
+function congeladosDe1105(): Promise<number> {
+  memoCongelados ??= (async () => {
+    const url = process.env.DATABASE_URL;
+    if (!url) throw new Error("Falta DATABASE_URL: el test pregunta a la base si la 1105 tiene pronósticos.");
+    const pool = new Pool({ connectionString: url, ssl: { rejectUnauthorized: true }, max: 1 });
+    try {
+      const { rows } = await pool.query<{ n: number }>(
+        `SELECT count(*)::int AS n
+           FROM fight_forecasts ff
+           JOIN fights f ON f.id = ff.fight_id
+          WHERE f.event_id = 1105 AND ff.source IN ('ours', 'model')`,
+      );
+      return rows[0]?.n ?? 0;
+    } finally {
+      await pool.end();
+    }
+  })();
+  return memoCongelados;
+}
+
 async function abrir(page: Page, url: string, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height });
   const res = await page.goto(url);
@@ -59,7 +86,9 @@ for (const { width, height } of ANCHOS) {
   test(`1105 a ${width}: un pronóstico por combate, con su confianza y acierto o fallo`, async ({ page }) => {
     await abrir(page, EVENTO, width, height);
     const bloque = page.locator("section#pronosticos");
-    test.skip((await bloque.count()) === 0, `${EVENTO} sin pronósticos congelados en esta base`);
+    const congelados = await congeladosDe1105();
+    test.skip(congelados === 0, `${EVENTO} sin pronósticos congelados en esta base`);
+    await expect(bloque, `la base tiene ${congelados} pronósticos de la 1105 y el bloque no sale`).toHaveCount(1);
     await bloque.scrollIntoViewIfNeeded();
     await expect(bloque.getByRole("heading", { level: 2, name: "Pronósticos de la velada" })).toBeVisible();
 
