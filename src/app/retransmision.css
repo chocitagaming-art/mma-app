@@ -1312,17 +1312,29 @@ textarea.inp{min-height:216px;resize:vertical}
      the record beside the country when it fitted, «México 24-10-2» took one line and «Estados Unidos»
      / «20-9-0» two (26 and 41 px, banderas review). Now both corners are the same two lines; only a
      country that wraps by itself («Emiratos Árabes Unidos») makes its corner taller. */
-  .cara__c .l3__sub{display:flex;flex-wrap:wrap;align-items:center;gap:2px .45em}
-  .cara__c--b .l3__sub{justify-content:flex-end}
+  /* e-placa (the owner, 7-dic): a one-column GRID, not a wrapping flex. A flex line with a 100 %
+     item sized the plate to country + record side by side and then wrapped them: the black plate
+     came out twice as wide as its two short lines. A grid column is as wide as its widest line. */
+  .cara__c .l3__sub{display:grid;justify-items:start;row-gap:2px}
+  .cara__c--b .l3__sub{justify-items:end}
   .cara__c .l3__dot{display:none}
   .cara__c .l3__pais{display:contents}
-  .cara__c .l3__sub .pais{flex-basis:100%}
   .cara__c--b .l3__sub .pais{justify-content:flex-end;text-align:end}
-  .cara__c .l3__sub small{flex-basis:100%}
   .cara__grid--io .cara__mid{order:3;grid-column:1/-1;padding:var(--s5) 0 0}
   .cara__acts div{width:100%}.cara__acts .btn{flex:1 1 240px}
 }
 @media (max-width:900px){.cara .clock__u{min-width:54px}}
+/* e-placa: between 901 and 1279 px the corner is too narrow for «nickname · country · record» in one
+   line, and wrapped inline text keeps the plate as wide as the column (black space to its right).
+   There the nickname takes its own line and «country · record» the next: the plate hugs the longer. */
+@media (min-width:901px) and (max-width:1279px){
+  .cara__c .l3__sub{display:grid;grid-template-columns:auto auto;justify-content:start;align-items:center;gap:2px .3em}
+  .cara__c--b .l3__sub{justify-content:end;justify-items:end}
+  .cara__c .l3__nk{grid-column:1/-1}
+  .cara__c .l3__nk:has(>[data-testid="face-off-nickname"]:empty){display:none}
+  .cara__c .l3__sep{display:none}
+  .cara__c .l3__sub small{grid-column:1/-1}
+}
 @media (max-width:480px){.cara__c .cara__ph,.cara--res .cara__c .cara__ph{height:240px}.cara__c .l3__sub{font-size:.72rem}.cara .clock__u{min-width:48px}}
 
 /* mirrored rows: one bar per corner, red left and blue right; who takes the figure, full bar + ink */

@@ -74,7 +74,7 @@ function Corner({
   // Only a real record links (an upcoming bout can have a TBD rival).
   const href = fighter.id != null ? `/fighters/${fighter.id}` : null;
   const country = countryNameEs(fighter.nationality ?? null);
-  const nick = fighter.nickname ? `«${fighter.nickname}» · ` : "";
+  const nick = fighter.nickname ? `«${fighter.nickname}»` : "";
   const photo = (
     <FighterFullBody
       name={fighter.name}
@@ -144,6 +144,8 @@ function Corner({
           <span className="l3__nk">
             {/* data-testid: e2e/careo-fotos.spec.ts writes long real nicknames here. */}
             <span data-testid="face-off-nickname">{nick}</span>
+            {/* e-placa: the «·» apart, so a stacked plate (901-1279 px) can drop it. */}
+            {nick ? <span className="l3__sep">{" · "}</span> : null}
           </span>
           {/* banderas (the owner, 6-dic, lifts r-6): the flag and the country in
               Spanish in EVERY variant and at every width, before the record
