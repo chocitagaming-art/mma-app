@@ -4,7 +4,7 @@ import "@/app/estado/despacho.css";
 import { AutoRefresco } from "@/app/estado/auto-refresco";
 import { EnlacePanel } from "@/app/estado/enlace-panel";
 import {
-  cartelSellado, duracion, UMBRALES,
+  cartelSellado, duracion, FALTA, UMBRALES,
   type CombateNoche, type Directo, type NivelDirecto, type Pulso, type ZonaPulso,
 } from "@/lib/directo/consulta";
 import { cn } from "@/lib/utils";
@@ -84,7 +84,36 @@ const VEREDICTO: Record<NivelDirecto, { texto: string; sub: ReactNode; clase: st
   },
 };
 
+/** [b-ko-rojo] Lo que se espera de ESPN ahora: «la decisión» o «el resultado». */
+function falta(d: Directo): string {
+  return FALTA[d.decision?.espera ?? "decision"];
+}
+
+/** La palabra grande: tras un KO no hay jueces, así que no es «la decisión». */
+function textoDelVeredicto(d: Directo): string {
+  return d.nivel === "decision" ? `Esperando ${falta(d)}` : VEREDICTO[d.nivel].texto;
+}
+
 function subDelVeredicto(d: Directo): ReactNode {
+  if (d.nivel === "decision" && d.decision?.espera === "resultado" && d.decision.finDelCombate && d.decision.desdeUtc) {
+    return (
+      <>
+        ESPN dio el combate por acabado en el R{d.decision.asalto} a las {hora(d.decision.desdeUtc)} y aún no el
+        resultado. <b>Es normal tras un KO o una sumisión.</b>
+      </>
+    );
+  }
+  // [b-ko-rojo rev] Un «End R» intermedio largo puede ser un KO o un descanso
+  // que se alarga (7 de cada 10 pasan del minuto): la placa dice solo el hecho
+  // y la explicación va una vez, en el parte de debajo.
+  if (d.nivel === "decision" && d.decision?.espera === "resultado" && d.decision.desdeUtc) {
+    return (
+      <>
+        El R{d.decision.asalto} acabó a las {hora(d.decision.desdeUtc)} y ESPN aún no ha dado ni el
+        R{d.decision.asalto + 1} ni el resultado. <b>No es un fallo.</b>
+      </>
+    );
+  }
   if (d.nivel === "decision" && d.decision?.desdeUtc) {
     return (
       <>
@@ -96,7 +125,7 @@ function subDelVeredicto(d: Directo): ReactNode {
   if (d.nivel === "atencion" && d.decision) {
     return (
       <>
-        ESPN lleva más de {Math.floor(UMBRALES.ESPERA_DECISION_MAX_S / 60)} min sin dar la decisión.{" "}
+        ESPN lleva más de {Math.floor(UMBRALES.ESPERA_DECISION_MAX_S / 60)} min sin dar {falta(d)}.{" "}
         <b>Conviene mirar ESPN.</b>
       </>
     );
@@ -218,11 +247,11 @@ const CUADRO: Record<CombateNoche["estado"], string> = {
   fin: "dp-nd--fin", live: "dp-nd--live", wait: "dp-nd--wait", pend: "",
 };
 
-function textoDeLaNoche(noche: CombateNoche[]): string {
+function textoDeLaNoche(noche: CombateNoche[], queFalta: string): string {
   const fin = noche.filter((c) => c.estado === "fin").length;
   const base = `${fin} de ${noche.length} terminados`;
   const espera = noche.find((c) => c.estado === "wait");
-  if (espera) return `${base} · el ${espera.numero} esperando la decisión`;
+  if (espera) return `${base} · el ${espera.numero} esperando ${queFalta}`;
   const vivo = noche.find((c) => c.estado === "live");
   if (vivo) return `${base} · en curso el ${vivo.numero}`;
   return base;
@@ -234,7 +263,7 @@ function textoDeLaNoche(noche: CombateNoche[]): string {
  * de cada uno (lo que la opción «Pulso» enseñaba al terminar): un combate con
  * poca película salta a la vista, y el número de abajo ya dice cuál es.
  */
-function LaNoche({ noche, conPelicula }: { noche: CombateNoche[]; conPelicula: boolean }) {
+function LaNoche({ noche, conPelicula, queFalta }: { noche: CombateNoche[]; conPelicula: boolean; queFalta: string }) {
   const n = { "--n": String(noche.length) } as CSSProperties;
   const max = Math.max(1, ...noche.map((c) => c.muestras));
   const total = noche.reduce((s, c) => s + c.muestras, 0);
@@ -242,7 +271,7 @@ function LaNoche({ noche, conPelicula }: { noche: CombateNoche[]; conPelicula: b
     <section className="dp-noche" aria-label="La noche, combate a combate">
       <div className="dp-noche__h">
         <b>La noche</b>
-        <span>{textoDeLaNoche(noche)}</span>
+        <span>{textoDeLaNoche(noche, queFalta)}</span>
       </div>
       {conPelicula ? (
         <>
@@ -275,7 +304,7 @@ function LaNoche({ noche, conPelicula }: { noche: CombateNoche[]; conPelicula: b
       <div className="dp-noche__k">
         <span><i className="k-fin" />terminado</span>
         <span><i className="k-live" />asalto rodando</span>
-        <span><i className="k-wait" />esperando la decisión</span>
+        <span><i className="k-wait" />esperando {queFalta}</span>
         <span><i className="k-pend" />por pelear</span>
       </div>
     </section>
@@ -384,7 +413,7 @@ function AhoraMismo({ d }: { d: Directo }) {
   const numero = c.numero != null && total > 0 ? `combate ${c.numero} de ${total} · ` : "";
   const rodando = c.estado === "in" && (c.asalto ?? 0) >= 1 && /^R\d/.test(c.detalle ?? "");
   const como = d.decision
-    ? `fin del R${d.decision.asalto} · esperando la decisión`
+    ? `fin del R${d.decision.asalto} · esperando ${falta(d)}`
     : rodando
       ? `R${c.asalto} · ${c.reloj ?? "--:--"}`
       : `${c.detalle ?? "—"} · as. ${c.asalto ?? "?"} · ${c.reloj ?? "--:--"}`;
@@ -461,7 +490,7 @@ export function PanelDirecto({ d, clave }: { d: Directo; clave: string }) {
             {/* EL VEREDICTO. Se mira desde el sofá con el móvil: a un metro sólo
                 debería leerse si hay que levantarse o no. */}
             <section className={cn("dp-ver", v.clase)} aria-live="polite" data-nivel={d.nivel}>
-              <p className="dp-ver__w">{icono}{v.texto}</p>
+              <p className="dp-ver__w">{icono}{textoDelVeredicto(d)}</p>
               <p className="dp-ver__s">{subDelVeredicto(d)}</p>
             </section>
 
@@ -489,7 +518,7 @@ export function PanelDirecto({ d, clave }: { d: Directo; clave: string }) {
             ) : null}
 
             {d.pulso ? <ElPulso p={d.pulso} grabando={d.nivel === "grabando"} /> : null}
-            {d.noche.length > 0 ? <LaNoche noche={d.noche} conPelicula={conPelicula} /> : null}
+            {d.noche.length > 0 ? <LaNoche noche={d.noche} conPelicula={conPelicula} queFalta={falta(d)} /> : null}
           </div>
 
           <div className="dp-col-b">
@@ -522,7 +551,7 @@ export function PanelDirecto({ d, clave }: { d: Directo; clave: string }) {
                 <Fila
                   etiqueta="Última escritura" valor={desde(g.silencioSegundos)} tono={tonoUltima}
                   tonoValor={tonoUltima}
-                  nota={d.decision ? "esperando la decisión: el contador se para" : undefined}
+                  nota={d.decision ? `esperando ${falta(d)}: el contador se para` : undefined}
                 />
                 <Fila
                   etiqueta="Muestras" valor={String(g.muestras)} tono={tonoMuestras}
@@ -538,15 +567,14 @@ export function PanelDirecto({ d, clave }: { d: Directo; clave: string }) {
               <Puesto n="03" titulo="Resultados" sub="lo que ya está sellado">
                 {/* 🪤 El tono sale de `cartelSellado` y no de un `===` a mano: un
                     empate o un no-contest tienen método y no ganador. El
-                    denominador ya viene sin las canceladas (RESULTADOS_SQL). */}
+                    denominador ya viene sin las canceladas (RESULTADOS_SQL).
+                    [codex 7-dic] Y la cifra es la de `sellados`, contada combate
+                    a combate: la misma que cierra la velada. */}
                 <Fila
                   etiqueta="Combates sellados"
-                  valor={`${d.resultados.conGanador} / ${d.resultados.total}`}
+                  valor={`${d.resultados.sellados} / ${d.resultados.total}`}
                   nota={`${d.resultados.conMetodo} con método`}
-                  tono={
-                    cartelSellado(d.resultados.total, d.resultados.conGanador, d.resultados.conMetodo)
-                      ? "bien" : "off"
-                  }
+                  tono={cartelSellado(d.resultados.total, d.resultados.sellados) ? "bien" : "off"}
                 />
               </Puesto>
             ) : null}

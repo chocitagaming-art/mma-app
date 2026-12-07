@@ -20,7 +20,7 @@ import {
 } from "@/lib/estado/veredicto";
 import { localBody } from "@/lib/local-bodies";
 import { localHeadshot } from "@/lib/local-headshots";
-import { fechaCortaMadrid } from "@/lib/estado/registro";
+import { fechaCortaMadrid, textoSellado } from "@/lib/estado/registro";
 
 // Las consultas del panel de estado. Todo SELECT.
 //
@@ -478,19 +478,34 @@ export type Apunte = {
 type FilaApunte = {
   ts: string | Date;
   quien: string;
-  que: string;
+  /** La línea del bucle, hecha en SQL. NULL en las de «sellado». */
+  que: string | null;
+  /** [b-metodos] Las de «sellado» van en piezas: el método se traduce aquí. */
+  ganador: string | null;
+  metodo: string | null;
+  asalto: number | null;
 };
 
 // EL REGISTRO EN VIVO. Durante una velada esto se mueve solo cada 20 s, y es
 // donde se ve a los automatismos trabajando: el bucle capturando cada combate,
 // los resultados entrando segun caen. No hay nada inventado — cada linea es una
 // fila que alguien escribio de verdad en la base, con su hora.
+//
+// [b-sellado-viejo] Un «sellado» solo cuenta si el combate es de una velada de
+// hace DOS DÍAS como mucho. `updated_at` lo toca cualquiera que reescriba la
+// fila: la consolidación del 6-dic tocó 751 combates de 637 veladas en un solo
+// instante (21:05:21Z) y el registro enseñaba «sellado · Sean Strickland gana…»
+// como si fuera de esa noche. Medido el 7-dic sobre todos los sellados con
+// `updated_at`: 268 caen entre 0 y 2 días después de su velada (el directo y
+// el acta de ufcstats del día siguiente) y TODOS los demás a 8 días o más.
+// [b-metodos] El método va aparte y se traduce en TS (`textoSellado`).
 const REGISTRO_SQL = `
   (
     select s.sampled_at as ts, 'Bucle del directo' as quien,
       'capturando · ' || coalesce(f.fighter_red_name, '?') || ' vs ' ||
       coalesce(f.fighter_blue_name, '?') ||
-      coalesce(' · R' || s.period, '') || coalesce(' ' || s.display_clock, '') as que
+      coalesce(' · R' || s.period, '') || coalesce(' ' || s.display_clock, '') as que,
+      null::text as ganador, null::text as metodo, null::int as asalto
     from live_fight_stat_samples s
     join fights f on f.id = s.fight_id
     order by s.sampled_at desc
@@ -498,12 +513,13 @@ const REGISTRO_SQL = `
   )
   union all
   (
-    select f.updated_at as ts, 'Resultados' as quien,
-      'sellado · ' || coalesce(w.name, '?') || ' gana' ||
-      coalesce(' por ' || f.method, '') || coalesce(' en el R' || f.end_round, '') as que
+    select f.updated_at as ts, 'Resultados' as quien, null::text as que,
+      w.name as ganador, f.method as metodo, f.end_round as asalto
     from fights f
+    join events e on e.id = f.event_id
     left join fighters w on w.id = f.winner_id
     where f.winner_id is not null and f.updated_at is not null
+      and (f.updated_at at time zone 'UTC')::date - e.event_date between 0 and 2
     order by f.updated_at desc
     limit 8
   )
@@ -734,7 +750,7 @@ export async function obtenerEstado(): Promise<Estado> {
       hora: (aIso(a.ts) ?? "").slice(11, 19),
       ts: aIso(a.ts) ?? "",
       quien: a.quien,
-      que: a.que,
+      que: a.que ?? textoSellado(a.ganador, a.metodo, a.asalto),
     })),
     veladaEnMarcha: Boolean(guardia?.velada_en_marcha),
   };

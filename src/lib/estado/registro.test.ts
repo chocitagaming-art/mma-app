@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agruparPorDia, fechaCortaMadrid, horaMadrid } from "@/lib/estado/registro";
+import { agruparPorDia, fechaCortaMadrid, horaMadrid, textoSellado } from "@/lib/estado/registro";
 
 // [n-7] El registro de /estado pintaba la hora UTC sin fecha: «15:27:42»
 // encima de «01:34:53», y el dueño no sabía de qué día era cada línea. Ahora va
@@ -43,5 +43,20 @@ describe("[n-7 rev] fechaCortaMadrid · la fecha de una velada como en la maquet
   it("en hora de España: las 01:30Z del domingo son «dom 16-ago», no el día UTC", () => {
     expect(fechaCortaMadrid("2026-08-16T01:30:00.000Z")).toBe("dom 16-ago");
     expect(fechaCortaMadrid("2026-12-05T23:30:00.000Z")).toBe("dom 6-dic");
+  });
+});
+
+describe("[b-metodos] textoSellado · la línea «sellado» en español", () => {
+  it("con la traducción en frase de la web (methodWords): KO/TKO, decisión, sumisión", () => {
+    expect(textoSellado("Ian Machado Garry", "KO/TKO - Punches", 4)).toBe("sellado · Ian Machado Garry gana por KO/TKO en el R4");
+    expect(textoSellado("Abdul Hussein", "U-DEC", 3)).toBe("sellado · Abdul Hussein gana por decisión unánime en el R3");
+    expect(textoSellado("Jafel Filho", "SUB - Triangle Choke", 1)).toBe("sellado · Jafel Filho gana por sumisión en el R1");
+    expect(textoSellado("Mario Bautista", "SUB - Heel Hook", 2)).toBe("sellado · Mario Bautista gana por sumisión en el R2");
+  });
+
+  it("sin método todavía (llega horas después) o sin asalto, no se inventa", () => {
+    expect(textoSellado("Elves Brener", null, 2)).toBe("sellado · Elves Brener gana en el R2");
+    expect(textoSellado("Elves Brener", "KO/TKO", null)).toBe("sellado · Elves Brener gana por KO/TKO");
+    expect(textoSellado(null, null, null)).toBe("sellado · ? gana");
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  cartelSellado, construirPulso, decidir, duracion, estadoCombate, esFinDelUltimoAsalto, UMBRALES,
+  cartelSellado, construirPulso, decidir, duracion, estadoCombate, esFinDelUltimoAsalto, queSeEspera, UMBRALES,
 } from "@/lib/directo/consulta";
 import { escenaA, escenaB } from "@/app/directo/__fixtures__/escenas-1105";
 
@@ -245,7 +245,7 @@ describe("decidir · el cartel completo cierra la velada, aunque el reloj no", (
     muestras: 288,
     ritmo: 0,
     combatesTotales: 12,
-    combatesConMetodo: 12,
+    combatesResueltos: 12,
   };
 
   it("con los 12 combates resueltos, la velada está terminada y grabada", () => {
@@ -255,47 +255,27 @@ describe("decidir · el cartel completo cierra la velada, aunque el reloj no", (
   });
 
   it("pero con uno sin resolver todavía NO la da por cerrada", () => {
-    const r = decidir({ ...acabada, combatesConMetodo: 11, silencioVivasSegundos: 120 });
+    const r = decidir({ ...acabada, combatesResueltos: 11, silencioVivasSegundos: 120 });
     expect(r.parte.join(" ")).not.toContain("Salió bien");
   });
 
   it("un cartel vacío no cuenta como completo", () => {
     // Guardarraíl contra el 0 >= 0: sin combates no hay nada que dar por hecho.
-    const r = decidir({ ...acabada, combatesTotales: 0, combatesConMetodo: 0, silencioVivasSegundos: 120 });
+    const r = decidir({ ...acabada, combatesTotales: 0, combatesResueltos: 0, silencioVivasSegundos: 120 });
     expect(r.parte.join(" ")).not.toContain("Salió bien");
-  });
-
-  it("con ganador pero sin método todavía, también cuenta como terminada", () => {
-    // MEDIDO rebobinando el 1087 minuto a minuto: exigir el método dejaba el
-    // panel en rojo desde las 03:01 hasta el cierre de la ventana — TRES HORAS
-    // gritando por una velada que había ido bien. El método del primer combate
-    // no llegó hasta las 05:50, pero a las 02:39 ya había ganador en los doce.
-    const r = decidir({ ...acabada, combatesConGanador: 12, combatesConMetodo: 11 });
-    expect(r.nivel).toBe("grabada");
-  });
-
-  it("y al revés: con método pero sin ganador (empates y no-contests) también", () => {
-    // Un empate o un no-contest tienen método y NO tienen ganador. Si el cierre
-    // dependiera sólo del ganador, una velada con un NC no se cerraría jamás.
-    const r = decidir({ ...acabada, combatesConGanador: 11, combatesConMetodo: 12 });
-    expect(r.nivel).toBe("grabada");
   });
 
   it("con 14 filas y 2 canceladas se quedaba EN PAUSA para siempre", () => {
     // Los números REALES del 1064 (UFC 330) con la consulta sin filtrar: 14
-    // filas, de las que 12894 y 13314 están canceladas, y 12 con ganador. La
+    // filas, de las que 12894 y 13314 están canceladas, y 12 resueltas. La
     // fracción no llega nunca, porque a una pelea cancelada no le puede salir un
     // ganador. El panel se quedaba en pausa hasta que cerraba la ventana por
     // reloj: seis horas diciendo EN PAUSA de una velada que había terminado.
-    const sinFiltrar = decidir({
-      ...acabada, combatesTotales: 14, combatesConGanador: 12, combatesConMetodo: 12,
-    });
+    const sinFiltrar = decidir({ ...acabada, combatesTotales: 14, combatesResueltos: 12 });
     expect(sinFiltrar.nivel).toBe("pausa");
 
     // Y con el filtro puesto, la MISMA velada cierra.
-    const filtrando = decidir({
-      ...acabada, combatesTotales: 12, combatesConGanador: 12, combatesConMetodo: 12,
-    });
+    const filtrando = decidir({ ...acabada, combatesTotales: 12, combatesResueltos: 12 });
     expect(filtrando.nivel).toBe("grabada");
   });
 });
@@ -306,29 +286,32 @@ describe("cartelSellado · la regla, una sola vez", () => {
   // ganador en la página, `==` del ganador en el despacho de terminal— y sólo
   // se corregía una: la fila podía quedarse en gris mientras el veredicto de
   // arriba, en la misma pantalla, daba la velada por cerrada.
+  //
+  // [codex 7-dic] Y ya no recibe «con ganador» y «con método» por separado:
+  // se tomaba el MAYOR de los dos, y eso no cuenta combates. Con un combate
+  // con ganador y sin método todavía (el método tarda horas: 1087, ganador a
+  // las 02:39 y método a las 05:50) y OTRO que es un no-contest (método y sin
+  // ganador), los dos están resueltos, pero max(1, 1) = 1 de 2: la velada no
+  // se cerraba nunca por dato. Ahora llega el recuento combate a combate
+  // (`winner_id IS NOT NULL OR method IS NOT NULL`, RESULTADOS_SQL).
 
   it("con todo resuelto, sellado", () => {
-    expect(cartelSellado(12, 12, 12)).toBe(true);
+    expect(cartelSellado(12, 12)).toBe(true);
   });
 
   it("con uno pendiente, no", () => {
-    expect(cartelSellado(12, 11, 11)).toBe(false);
+    expect(cartelSellado(12, 11)).toBe(false);
   });
 
-  it("un empate o un no-contest sellan igual: tienen método y no ganador", () => {
-    expect(cartelSellado(12, 11, 12)).toBe(true);
-  });
-
-  it("y al revés, con el método aún por llegar (tarda horas)", () => {
-    // Medido en el 1087: ganador en los doce a las 02:39, método del primero a
-    // las 05:50. Exigir el método dejaba tres horas de rojo falso.
-    expect(cartelSellado(12, 12, 0)).toBe(true);
+  it("[codex] uno con ganador sin método y otro NC con método sin ganador: 2 de 2, sellado", () => {
+    // Lo que contaba antes la regla con los dos contadores sueltos: 1 de 2.
+    expect(cartelSellado(2, 2)).toBe(true);
   });
 
   it("un cartel vacío NO está sellado: el guardarraíl del 0 >= 0", () => {
     // Sin el `total > 0` una velada sin cartel cargado saldría en verde
     // diciendo que está entera. No está completa: está vacía.
-    expect(cartelSellado(0, 0, 0)).toBe(false);
+    expect(cartelSellado(0, 0)).toBe(false);
   });
 });
 
@@ -363,8 +346,7 @@ function esperaDel1105(t: number, conLaReglaNueva = true) {
     asaltoRodando: true,
     silencioVivasSegundos: silencio,
     combatesTotales: 14,
-    combatesConGanador: 2,
-    combatesConMetodo: 2,
+    combatesResueltos: 2,
     decision: conLaReglaNueva
       ? { esperaSegundos: silencio, etiqueta: "Combate 3 · Andrusca vs Osmanli", asalto: 3, asaltosProgramados: 3 }
       : null,
@@ -615,5 +597,139 @@ describe("[n-7 rev] construirPulso · la marca «C{n}» solo donde el combate em
       ahora, new Map([[1, 1], [2, 2]]), new Map([[1, 3], [2, 3]]),
     );
     expect(p.marcas).toEqual([{ min: 0, etiqueta: "C2" }]);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [b-ko-rojo] EL ROJO FALSO TRAS UN KO. Combate 6 de la 1105 (fight 21792,
+// Rebecki vs Brener, a 3 asaltos, KO en el R2). Las muestras reales:
+// «R2, 1:25» a las 17:13:29Z, «End R2» a las 17:13:56Z y el «Final» (post) a
+// las 17:17:29Z. ESPN se quedó 213 s en «End R2» con `state='in'`, así que
+// `asaltoRodando` era verdadero y `decidir()` exigía una muestra cada 20 s:
+// pasados 180 s (17:16:56Z) dijo SE ESTÁ PERDIENDO hasta el Final, ~33 s.
+// El pulso ya lo rotulaba «esperando el resultado» con un techo de
+// RESULTADO_MAX_MINUTOS (5 min); ahora el veredicto usa ese mismo criterio.
+const KO_1105_C6 = {
+  state: "in", status_name: "STATUS_END_OF_ROUND", status_detail: "End R2", period: 2, asaltosProgramados: 3,
+};
+const FIN_R2_C6 = Date.parse("2026-12-05T17:13:56.531Z");
+
+/** Lo que vería `decidir()` a la hora `t` (ms) con el combate 6 en «End R2». */
+function koDel1105(t: number) {
+  const espera = Math.floor((t - FIN_R2_C6) / 1000);
+  const tipo = queSeEspera(KO_1105_C6, espera);
+  return decidir({
+    ventanaAbierta: true,
+    yaTermino: false,
+    muestras: 199,
+    // Muestras en los 5 min anteriores: el R2 iba escribiendo hasta las 17:13:56.
+    ritmo: espera <= 300 ? 8 : 0,
+    silencioSegundos: espera,
+    faltanSegundos: Math.round((Date.parse("2026-12-05T15:00:00Z") - t) / 1000),
+    asaltoRodando: true,
+    silencioVivasSegundos: 10,
+    combatesTotales: 14,
+    combatesResueltos: 5,
+    decision: tipo
+      ? { esperaSegundos: espera, etiqueta: "Combate 6 · Rebecki vs Brener", asalto: 2, asaltosProgramados: 3, espera: tipo }
+      : null,
+  });
+}
+
+describe("[b-ko-rojo] queSeEspera · el mismo criterio que el pulso", () => {
+  it("«End R2» de 3 durante el descanso normal (≤ 1 min): no se espera nada, el combate sigue", () => {
+    expect(queSeEspera(KO_1105_C6, 0)).toBeNull();
+    expect(queSeEspera(KO_1105_C6, 60)).toBeNull();
+  });
+
+  it("«End R2» de 3 que dura más que el descanso: se espera el resultado (el KO real, 213 s)", () => {
+    expect(queSeEspera(KO_1105_C6, 61)).toBe("resultado");
+    expect(queSeEspera(KO_1105_C6, 213)).toBe("resultado");
+  });
+
+  it("con el mismo techo que el pulso (5 min): pasado eso ya no es una espera", () => {
+    expect(UMBRALES.RESULTADO_MAX_S).toBe(5 * 60);
+    expect(queSeEspera(KO_1105_C6, UMBRALES.RESULTADO_MAX_S)).toBe("resultado");
+    expect(queSeEspera(KO_1105_C6, UMBRALES.RESULTADO_MAX_S + 1)).toBeNull();
+  });
+
+  it("«End R3» de 3 es la decisión de los jueces, dure lo que dure", () => {
+    const fin = { ...KO_1105_C6, status_detail: "End R3", period: 3 };
+    expect(queSeEspera(fin, 5)).toBe("decision");
+    expect(queSeEspera(fin, 700)).toBe("decision");
+  });
+
+  it("STATUS_END_OF_FIGHT antes del último asalto: el resultado, sin esperar al minuto de descanso", () => {
+    const fin = { state: "in", status_name: "STATUS_END_OF_FIGHT", status_detail: "Final", period: 2, asaltosProgramados: 3 };
+    expect(queSeEspera(fin, 5)).toBe("resultado");
+    expect(queSeEspera(fin, 600)).toBe("resultado");
+  });
+
+  it("con un asalto rodando, nada; y sin saber cuánto dura, no se inventa", () => {
+    expect(queSeEspera({ ...KO_1105_C6, status_name: "STATUS_IN_PROGRESS_2", status_detail: "R2, 1:25" }, 200)).toBeNull();
+    expect(queSeEspera(KO_1105_C6, null)).toBeNull();
+  });
+});
+
+describe("[b-ko-rojo] decidir · tras un KO, «esperando el resultado» y no rojo", () => {
+  it("a las 17:17:20Z (203 s en «End R2») NO dice SE ESTÁ PERDIENDO", () => {
+    const r = koDel1105(Date.parse("2026-12-05T17:17:20Z"));
+    expect(r.nivel).toBe("decision");
+    expect(r.parte[0]).toBe("Combate 6 · Rebecki vs Brener: fin del R2 de 3 hace 3 min 23 s.");
+    expect(r.parte.join(" ")).toContain("el resultado");
+    expect(r.parte.join(" ")).not.toContain("decisión");
+  });
+
+  it("ni un solo rojo en toda la espera real, de 17:13:56Z al Final de las 17:17:29Z, mirando cada 5 s", () => {
+    const niveles = new Set<string>();
+    for (let t = FIN_R2_C6; t < Date.parse("2026-12-05T17:17:29.616Z"); t += 5_000) {
+      niveles.add(koDel1105(t).nivel);
+    }
+    expect([...niveles].sort()).toEqual(["decision", "grabando"]);
+  });
+
+  it("pasado el techo de 5 min sin moverse, vuelve a ser un asalto rodando sin dato: rojo", () => {
+    const r = koDel1105(FIN_R2_C6 + (UMBRALES.RESULTADO_MAX_S + 1) * 1000);
+    expect(r.nivel).toBe("perdiendose");
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [b-ko-rojo rev] UN «End R» INTERMEDIO LARGO NO ES SIEMPRE UN KO. Medido el
+// 7-dic en live_fight_stat_samples (solo lectura): de 307 descansos entre
+// asaltos, 226 (74 %) tardan más de 60 s en dar el asalto siguiente (mediana
+// 73 s; 27 pasan de 2 min). Con la regla del dueño («End R» de más de 1 min =
+// espera) el panel dice «Esperando el resultado» también en esos descansos, así
+// que el parte no puede dar el KO por hecho: o el descanso se alarga o ha sido
+// KO. «Es normal tras un KO» queda para cuando ESPN ya dio el combate por
+// acabado (STATUS_END_OF_FIGHT).
+describe("[b-ko-rojo rev] decidir · un «End R» intermedio largo puede ser solo un descanso largo", () => {
+  it("a 75 s del «End R2» (un descanso largo normal) el parte NO da el KO por hecho", () => {
+    const r = koDel1105(FIN_R2_C6 + 75_000);
+    expect(r.nivel).toBe("decision");
+    const p = r.parte.join(" ");
+    expect(p).not.toMatch(/no ha seguido/i);
+    expect(p).not.toMatch(/Es normal tras un KO/i);
+    expect(p).toMatch(/o el descanso se alarga (.*) o ha sido KO o sumisión/i);
+  });
+
+  it("dice cuándo deja de contar como espera: a los 5 min se vuelve a exigir dato", () => {
+    const p = koDel1105(FIN_R2_C6 + 75_000).parte.join(" ");
+    expect(p).toContain(`${UMBRALES.RESULTADO_MAX_S / 60} min`);
+  });
+
+  it("con STATUS_END_OF_FIGHT ESPN ya dio el combate por acabado: ahí sí falta solo el resultado", () => {
+    const r = decidir({
+      ventanaAbierta: true, yaTermino: false, muestras: 199, ritmo: 8, silencioSegundos: 20,
+      asaltoRodando: true, silencioVivasSegundos: 10, combatesTotales: 14, combatesResueltos: 5,
+      decision: {
+        esperaSegundos: 20, etiqueta: "Combate 9 · A vs B", asalto: 1, asaltosProgramados: 3,
+        espera: "resultado", finDelCombate: true,
+      },
+    });
+    expect(r.nivel).toBe("decision");
+    const p = r.parte.join(" ");
+    expect(p).toContain("ESPN ya da el combate por acabado: el resultado suele llegar en menos de un minuto");
+    expect(p).not.toMatch(/descanso/);
   });
 });

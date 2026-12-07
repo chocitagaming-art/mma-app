@@ -48,7 +48,7 @@ function responder(query: string): Record<string, unknown>[] {
   if (query.includes("COUNT(*)::text AS n")) return [{ n: "0" }];
   if (query.includes("AS metodo")) {
     // Lo que devuelve la consulta CON el filtro puesto. El 12/12/12 real.
-    return [{ total: "12", ganador: "12", metodo: "12" }];
+    return [{ total: "12", ganador: "12", metodo: "12", sellados: "12" }];
   }
   throw new Error(`Consulta inesperada en el panel de directo:\n${query}`);
 }
@@ -93,7 +93,7 @@ describe("obtenerDirecto · qué le pregunta el panel a la base", () => {
     // 12/14 rompía: con el denominador inflado el panel no cerraba nunca.
     const d = await obtenerDirecto();
 
-    expect(d.resultados).toEqual({ total: 12, conGanador: 12, conMetodo: 12 });
+    expect(d.resultados).toEqual({ total: 12, conGanador: 12, conMetodo: 12, sellados: 12 });
     expect(d.nivel).toBe("grabada");
   });
 
@@ -194,5 +194,125 @@ describe("[n-7] obtenerDirecto · «La noche» y el pulso", () => {
     const d = await obtenerDirecto();
     expect(d.terminada).toBe(true);
     expect(d.decision).toBeNull();
+  });
+});
+
+describe("[codex] obtenerDirecto · los sellados se cuentan combate a combate", () => {
+  beforeEach(() => {
+    sqlMock.mockReset();
+  });
+
+  it("RESULTADOS_SQL cuenta los combates con ganador O con método, sobre los no cancelados", async () => {
+    sqlMock.mockImplementation((query: string) => Promise.resolve(responder(query) as never));
+    await obtenerDirecto();
+    const consulta = sqlMock.mock.calls.map(([q]) => q).find((q) => q.includes("AS metodo")) as string;
+    expect(consulta).toMatch(/FILTER \(WHERE winner_id IS NOT NULL OR method IS NOT NULL\)::text\s+AS sellados/);
+    expect(consulta).toContain("status IS DISTINCT FROM 'cancelled'");
+  });
+
+  it("uno con ganador sin método y otro NC con método sin ganador: 2 de 2, la velada está cerrada", async () => {
+    // Con los dos contadores sueltos, max(1, 1) = 1 de 2 y no se cerraba.
+    sqlMock.mockImplementation((query: string) => {
+      if (query.includes("AS metodo")) {
+        return Promise.resolve([{ total: "2", ganador: "1", metodo: "1", sellados: "2" }] as never);
+      }
+      return Promise.resolve(responder(query) as never);
+    });
+    const d = await obtenerDirecto();
+    expect(d.resultados).toEqual({ total: 2, conGanador: 1, conMetodo: 1, sellados: 2 });
+    expect(d.terminada).toBe(true);
+    expect(d.nivel).toBe("grabada");
+  });
+});
+
+describe("[b-ko-rojo] obtenerDirecto · tras un KO, «esperando el resultado» y no rojo", () => {
+  // La 1105 (UFC Fight Night del 5-dic): primer combate a las 15:00Z y estelar
+  // a las 18:00Z. El combate 6 (21792, Rebecki vs Brener, a 3 asaltos) acabó
+  // por KO en el R2 y ESPN se quedó en «End R2» de 17:13:56Z a 17:17:29Z.
+  const FIN_R2 = "2026-12-05T17:13:56.531Z";
+
+  function velada1105(query: string): Record<string, unknown>[] {
+    if (query.includes("FROM events")) {
+      return [{
+        id: 1105, name: "UFC Fight Night: Machado Garry vs. Amosov",
+        early_prelims_time: "2026-12-05T15:00:00.000Z", prelims_time: null,
+        start_time: "2026-12-05T18:00:00.000Z",
+      }];
+    }
+    if (query.includes("AS resuelto")) {
+      return [
+        { id: 21255, bout_order: 10, scheduled_rounds: 3, resuelto: true, state: "post", status_name: "STATUS_FINAL",
+          status_detail: "Final", period: 3, rojo: "Modestino Rodrigues", azul: "Matthieu Duclos", muestras: "41" },
+        { id: 21792, bout_order: 9, scheduled_rounds: 3, resuelto: false, state: "in", status_name: "STATUS_END_OF_ROUND",
+          status_detail: "End R2", period: 2, rojo: "Mateusz Rebecki", azul: "Elves Brener", muestras: "22" },
+      ];
+    }
+    if (query.includes("AS desde_detalle")) {
+      return [{
+        fight_id: 21792, status_name: "STATUS_END_OF_ROUND", status_detail: "End R2", period: 2,
+        display_clock: "0:59", state: "in", updated_at: new Date(Date.now() - 10_000), scheduled_rounds: 3,
+        desde_detalle: new Date(FIN_R2), rojo: "Mateusz Rebecki", azul: "Elves Brener",
+      }];
+    }
+    if (query.includes("NOW() - INTERVAL '60 minutes'")) return [];
+    if (query.includes("live_fight_stat_samples")) {
+      return [{ muestras: "199", peleas: "6", ultima: new Date(FIN_R2), ritmo: "8" }];
+    }
+    if (query.includes("COUNT(*)::text AS n")) return [{ n: "6" }];
+    if (query.includes("AS metodo")) return [{ total: "14", ganador: "5", metodo: "5", sellados: "5" }];
+    throw new Error(`Consulta inesperada:\n${query}`);
+  }
+
+  beforeEach(() => {
+    sqlMock.mockReset();
+    sqlMock.mockImplementation((query: string) => Promise.resolve(velada1105(query) as never));
+  });
+
+  async function a(iso: string) {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(iso));
+    try {
+      return await obtenerDirecto();
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  it("a las 17:17:20Z (203 s en «End R2») dice «esperando el resultado», no SE ESTÁ PERDIENDO", async () => {
+    const d = await a("2026-12-05T17:17:20Z");
+    expect(d.nivel).toBe("decision");
+    expect(d.decision).toMatchObject({ numero: 2, asalto: 2, asaltosProgramados: 3, espera: "resultado", esperaSegundos: 203 });
+    expect(d.parte.join(" ")).toContain("el resultado");
+    // «La noche» lo cuenta igual: el combate está esperando, no rodando.
+    expect(d.noche.find((c) => c.fightId === 21792)?.estado).toBe("wait");
+  });
+
+  it("[b-ko-rojo rev] un «End R» intermedio no dice que ESPN diera el combate por acabado; STATUS_END_OF_FIGHT, sí", async () => {
+    const d = await a("2026-12-05T17:15:11Z");
+    expect(d.decision).toMatchObject({ espera: "resultado", finDelCombate: false });
+    expect(d.parte.join(" ")).toMatch(/o el descanso se alarga/i);
+
+    sqlMock.mockImplementation((query: string) => {
+      const filas = velada1105(query);
+      return Promise.resolve((query.includes("AS desde_detalle")
+        ? filas.map((f) => ({ ...f, status_name: "STATUS_END_OF_FIGHT", status_detail: "Final" }))
+        : filas) as never);
+    });
+    const fin = await a("2026-12-05T17:14:10Z");
+    expect(fin.decision).toMatchObject({ espera: "resultado", finDelCombate: true });
+    expect(fin.parte.join(" ")).toContain("ESPN ya da el combate por acabado: el resultado suele llegar");
+  });
+
+  it("en el minuto de descanso normal (40 s) es un asalto más: grabando, sin espera", async () => {
+    const d = await a("2026-12-05T17:14:36Z");
+    expect(d.nivel).toBe("grabando");
+    expect(d.decision).toBeNull();
+    expect(d.noche.find((c) => c.fightId === 21792)?.estado).toBe("live");
+  });
+
+  it("pasados los 5 min del techo, el rojo vuelve: es un hueco de verdad", async () => {
+    const d = await a("2026-12-05T17:19:30Z");
+    expect(d.decision).toBeNull();
+    expect(d.nivel).toBe("perdiendose");
   });
 });
