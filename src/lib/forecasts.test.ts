@@ -384,6 +384,15 @@ describe("buildForecastHistory", () => {
     expect(got.measured).toBe(0);
   });
 
+  it("[codex-5b] forecasts that match no fight of the card (a cancelled bout) do not make the night «finished»", () => {
+    const got = buildForecastHistory(
+      [ev(1, "A", "2026-10-17")],
+      [fight(1, 1, 10, 11, null), fight(1, 2, 20, 21, null)],
+      [h("model", 1, 9, 90, 91, 0.6)],
+    );
+    expect(got.rows[0]).toMatchObject({ measured: false, finished: false });
+  });
+
   it("a fight of the event with no forecast does not keep the night open", () => {
     const got = buildForecastHistory(
       [ev(1, "A", "2026-10-17")],

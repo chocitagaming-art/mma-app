@@ -360,7 +360,7 @@ export function buildForecastHistory(
       accs.set(source, acc);
       scores[source] = finish(acc);
     }
-    const finished = tallyRows.every((r) => !covered.has(r.bout.fightId) || r.outcome != null);
+    const finished = covered.size > 0 && tallyRows.every((r) => !covered.has(r.bout.fightId) || r.outcome != null);
     const measured = finished && accs.size > 0;
     if (measured) {
       for (const [source, acc] of accs) {

@@ -16,7 +16,7 @@ describe("/fights/[id] asks live_fight_stats for a fight with no result", () => 
   it("reads the live row (getLiveFightStats) and hands it to the face-off", () => {
     expect(page).toMatch(/import \{[^}]*getLiveFightStats[^}]*\} from "@\/lib\/queries\/live";/);
     expect(page).toMatch(/getLiveFightStats\(\[fightId\]\)/);
-    expect(page.match(/<FightPageFaceOff fight=\{fight\} live=\{live\} \/>/g) ?? []).toHaveLength(2);
+    expect(page.match(/<FightPageFaceOff fight=\{fight\} live=\{live\}[^>]*\/>/g) ?? []).toHaveLength(2);
   });
 
   it("only for a fight still without a result: the 8.800 finished ones pay no extra query", () => {
