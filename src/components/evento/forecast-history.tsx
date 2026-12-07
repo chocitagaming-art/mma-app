@@ -156,8 +156,9 @@ export function ForecastHistoryBand({ history }: { history: ForecastHistory }) {
         <p className="card-note">
           <b>Cómo se mide.</b> Acierto: ganó el favorito. «A la par» quiere decir 50 % para cada uno, sin favorito, y
           nunca cuenta como acierto; un empate o un sin resultado no entra en la cuenta. <b>Casas</b>: las cuotas
-          guardadas a la vez que el pronóstico, sin el margen de la casa. <b>Brier</b>: la distancia media entre el % que
-          se dio y lo que pasó; cuanto más bajo, mejor, y 0,25 es lo que saca quien dice 50 % en todos.
+          guardadas a la vez que el pronóstico, sin el margen de la casa. <b>Brier</b>: la media del error al cuadrado entre el %
+          que se dio y lo que pasó (1 si ganó, 0 si perdió); cuanto más bajo, mejor, y 0,25 es lo que saca quien dice 50 %
+          en todos.
         </p>
       </div>
     </section>

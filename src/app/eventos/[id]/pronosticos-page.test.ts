@@ -224,6 +224,17 @@ describe("/eventos/[id] · Historial de aciertos", () => {
     expect(divInsideP(html)).toEqual([]);
   });
 
+  it("«Cómo se mide» defines Brier as what forecasts.ts computes: the mean SQUARED error", async () => {
+    setEvent();
+    data.forecasts = async () => FROZEN_1105;
+    data.history = HISTORY;
+    const t = texto(history(await renderAt("2026-12-07T10:00:00Z"))!);
+    // A 50 % forecast is 0,50 away from what happened, but scores 0,25.
+    expect(t).not.toContain("distancia media");
+    expect(t).toMatch(/Brier[^.]*al cuadrado/);
+    expect(t).toContain("0,25");
+  });
+
   it("no block (nothing frozen for this event) → no history either", async () => {
     setEvent();
     data.forecasts = async () => ({ ours: [], model: [], casas: [] });
