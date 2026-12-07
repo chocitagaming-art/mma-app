@@ -226,7 +226,7 @@ export function buildForecastBlock(sections: BoutSection[], forecasts: EventFore
       const own = mainLines.get(bout.fightId);
       const main = own ?? model.get(bout.fightId);
       if (!main) continue;
-      const rowSource = own ? source : "model";
+      const rowSource: ForecastBlock["source"] = own ? source : "model";
       const c = casas.get(bout.fightId) ?? null;
       const verdict = verdictOf(outcomeById.get(bout.fightId)!, main);
       list.push({
