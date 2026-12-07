@@ -1194,7 +1194,7 @@ describe("liveSignals con las series reales de ESPN (b-jueces)", () => {
     expect(at(list, "19:04:30")).toMatchObject({ on: false, wait: "R3 jueces desde 19:04:30", endedAt: "19:04:30" });
   });
 
-  it("18255: KO en el R3 con el reloj parado en «End R3 · 2:06»: una muestra sola sigue en curso; parado ≥ 45 s, acabado sin jueces", () => {
+  it("18255: KO en el R3 con el reloj parado en «End R3 · 2:06»: una muestra sola sigue en curso; sostenido ≥ 90 s, acabado sin jueces", () => {
     const list = passes(18255, ESPN_18255_R3);
     expect(at(list, "01:55:31")).toMatchObject({ on: true, wait: null });
     expect(at(list, "01:57:32")).toMatchObject({ on: false, wait: "R3 sin jueces desde 01:55:31", endedAt: "01:55:31" });
@@ -1254,5 +1254,120 @@ describe("stoppageHeld: el fin de asalto con tiempo es una parada solo si ESPN l
     const one = [{ ...ESPN_21249_R2[0], displayClock: "0:01" }];
     expect(stoppageHeld(one, new Date("2026-12-05T19:20:00Z"))).toBe(false);
     expect(stoppageHeld([], new Date())).toBe(false);
+  });
+});
+
+// [b-jueces] review 7-dic: a stoppage in the LAST round is measured as
+// stoppageHeld does, up to NOW and not to the last sample: the ingest stores a
+// sample only when something changes, so a KO may leave a single «End R3 ·
+// 2:06» (21249 did so in its R2: END_OF_FIGHT came 3,5 min later).
+describe("b-jueces · parada en el último asalto medida hasta ahora (como stoppageHeld)", () => {
+  const time = (s: FightTimelineSample) => parseEventTimestamp(s.sampledAt)!.getTime();
+  function rowOf(id: number, s: FightTimelineSample): LiveFightStats {
+    return {
+      fightId: id,
+      state: s.state,
+      statusName: s.statusName,
+      statusDetail: null,
+      period: s.period,
+      displayClock: s.displayClock,
+      updatedAt: null,
+      byFighter: {},
+    };
+  }
+  function signalsAt(id: number, series: readonly FightTimelineSample[], now: number, rounds = 3) {
+    const tail = series[series.length - 1];
+    return liveSignals([rowOf(id, tail)], new Map([[id, series]]), new Date(now), new Map([[id, rounds]]));
+  }
+  function stateAt(id: number, series: readonly FightTimelineSample[], now: number) {
+    const s = signalsAt(id, series, now);
+    const card = [bout(id, 3, "prelims"), bout(1, 1, "main"), bout(2, 2, "main")];
+    return computeBoutStates(card, "live", TIMES, new Date(now), s.closedIds, s.inProgressIds, s.endedAt, s.lastRoundWait).get(id);
+  }
+
+  // 18255 up to its first «End R3 · 2:06» (01:55:31) and nothing more after it.
+  const ko = ESPN_18255_R3.slice(0, 6);
+  const koAt = time(ko[ko.length - 1]);
+
+  it("(1) KO en el R3 con UNA sola muestra «End R3 · 2:06»: en curso antes de STOPPAGE_HELD_MS; sellando sin jueces desde la muestra al llegar, sin más muestras", () => {
+    expect(signalsAt(18255, ko, koAt + 30_000).inProgressIds.has(18255)).toBe(true);
+    expect(signalsAt(18255, ko, koAt + STOPPAGE_HELD_MS - 1000).inProgressIds.has(18255)).toBe(true);
+    const held = signalsAt(18255, ko, koAt + STOPPAGE_HELD_MS);
+    expect(held.inProgressIds.has(18255)).toBe(false);
+    expect(held.lastRoundWait.get(18255)).toEqual({ at: new Date(koAt), round: 3, judges: false });
+    expect(held.endedAt.get(18255)).toEqual(new Date(koAt));
+    expect(stateAt(18255, ko, koAt + STOPPAGE_HELD_MS)).toBe("sealing");
+    expect(stateAt(18255, ko, koAt + 3.5 * 60_000)).toBe("sealing");
+    // ESPN stuck there: the judges' cap, from the «End» sample.
+    expect(signalsAt(18255, ko, koAt + LAST_ROUND_WAIT_MAX_MS).closedIds.has(18255)).toBe(true);
+    // The same 90 s as the clock's «Fin del R3 · esperando a ESPN» (stoppageHeld): the page agrees with itself.
+    for (const ms of [0, 30_000, STOPPAGE_HELD_MS - 1, STOPPAGE_HELD_MS, 5 * 60_000]) {
+      expect(signalsAt(18255, ko, koAt + ms).lastRoundWait.has(18255), String(ms)).toBe(stoppageHeld(ko, new Date(koAt + ms)));
+    }
+  });
+
+  it("(1) y su END_OF_FIGHT 3,5 min después (como 21249): la espera sigue desde el «End R3», no salta", () => {
+    const end = [...ko, { ...ko[ko.length - 1], statusName: "STATUS_END_OF_FIGHT", sampledAt: "2026-11-15 01:59:01+00" }];
+    const s = signalsAt(18255, end, time(end[end.length - 1]) + 10_000);
+    expect(s.lastRoundWait.get(18255)).toEqual({ at: new Date(koAt), round: 3, judges: false });
+    expect(s.endedAt.get(18255)).toEqual(new Date(koAt));
+  });
+
+  it("(2) un «End R3 · 1:58» falso de 20 s que vuelve a IN_PROGRESS nunca sella", () => {
+    const t0 = Date.parse("2026-12-05T16:00:00Z");
+    const iso = (ms: number) => new Date(t0 + ms).toISOString().replace("T", " ").replace(".000Z", "+00");
+    const sample = (status: string, clock: string, ms: number): FightTimelineSample => ({
+      state: "in",
+      statusName: status,
+      period: 3,
+      displayClock: clock,
+      byFighter: {},
+      sampledAt: iso(ms),
+    });
+    const fake = [sample("STATUS_IN_PROGRESS_2", "2:20", 0), sample("STATUS_END_OF_ROUND", "1:58", 24_000)];
+    const back = [...fake, sample("STATUS_IN_PROGRESS_2", "1:38", 44_000)];
+    expect(signalsAt(1, fake, t0 + 43_000).inProgressIds.has(1)).toBe(true);
+    for (const ms of [45_000, 2 * 60_000, STOPPAGE_HELD_MS + 60_000, 10 * 60_000]) {
+      const s = signalsAt(1, back, t0 + ms);
+      expect(s.inProgressIds.has(1), String(ms)).toBe(true);
+      expect(s.lastRoundWait.size, String(ms)).toBe(0);
+    }
+    // ESPN's real false «End R3» (15409, 21155), each pass just before ESPN's next sample: never a stoppage.
+    for (const series of [ESPN_15409_R3, ESPN_21155_R3]) {
+      series.slice(0, -1).forEach((s, i) => {
+        const wait = signalsAt(9, series.slice(0, i + 1), time(series[i + 1]) - 1000).lastRoundWait.get(9);
+        expect(wait?.judges ?? true, s.sampledAt).toBe(true);
+      });
+    }
+  });
+
+  it("(3) campana real del último asalto: los jueces desde la campana, con una sola muestra y nada más", () => {
+    const bell = ESPN_21250_R3.slice(0, 8); // ... «End R3 · -» at 18:43:33
+    const bellAt = time(bell[bell.length - 1]);
+    const s = signalsAt(21250, bell, bellAt + 15 * 60_000);
+    expect(s.lastRoundWait.get(21250)).toEqual({ at: new Date(bellAt), round: 3, judges: true });
+    expect(s.closedIds.has(21250)).toBe(false);
+    expect(signalsAt(21250, bell, bellAt + LAST_ROUND_WAIT_MAX_MS).closedIds.has(21250)).toBe(true);
+  });
+
+  it("(4) campana perdida por el dedup (codex-c1): los jueces desde la última muestra «0:01», como hoy", () => {
+    const last = { ...ESPN_21250_R3[6], displayClock: "0:01" }; // IN_PROGRESS R3 «0:01» at 18:42:54
+    const series = [...ESPN_21250_R3.slice(0, 6), last];
+    const s = liveSignals(
+      [{ ...rowOf(21250, last), statusName: "STATUS_END_OF_ROUND" }],
+      new Map([[21250, series]]),
+      new Date(time(last) + 10 * 60_000),
+      new Map([[21250, 3]]),
+    );
+    expect(s.lastRoundWait.get(21250)).toEqual({ at: new Date(time(last)), round: 3, judges: true });
+  });
+
+  it("(5) KO en un asalto intermedio (21249, «End R2 · 4:15» solo): sigue en curso; el reloj dice «esperando a ESPN» (stoppageHeld)", () => {
+    const end = ESPN_21249_R2.slice(0, 1);
+    const now = time(end[0]) + 200_000;
+    const s = signalsAt(21249, end, now);
+    expect(s.inProgressIds.has(21249)).toBe(true);
+    expect(s.lastRoundWait.size).toBe(0);
+    expect(stoppageHeld(end, new Date(now))).toBe(true);
   });
 });

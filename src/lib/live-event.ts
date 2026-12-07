@@ -382,7 +382,7 @@ const END_OF_ROUND_STATUS = "STATUS_END_OF_ROUND";
  * leaves the time it happened at instead (21249, KO in R2: «End R2 · 4:15»),
  * 23 of the 24 last-round finishes measured (7-dic). But not the other way
  * round: ESPN also tags a round still being fought «End of round» with its
- * clock running (15409), so time left alone is no stoppage (FROZEN_STOPPAGE_MS).
+ * clock running (15409), so time left alone is no stoppage (STOPPAGE_HELD_MS).
  * The break and the judges' wait read it (roundBell). No import: this file is
  * in the layout's budget.
  */
@@ -403,16 +403,6 @@ export function roundBell(statusName: string | null, displayClock: string | null
   if (roundWentDistance(statusName, displayClock)) return true;
   return (statusName?.startsWith("STATUS_IN_PROGRESS") ?? false) && displayClock?.trim() === "-";
 }
-
-/**
- * Review 7-dic: a stoppage in the last round that ESPN leaves at «End R3 ·
- * 2:06» is over once that same clock held this long. A single «End R3» with
- * time left is not: ESPN also tags a round still being fought «End of round»
- * (15409: 2:29 → 0:22 for 3 min). Measured over the whole base: in decisions
- * the same «End» clock held 25,8 s at most (4 fights); 5 of the 22 last-round
- * finishes held it 51-121 s (the rest went straight to END_OF_FIGHT/Final).
- */
-export const FROZEN_STOPPAGE_MS = 45_000;
 
 /**
  * [e-ko-mitad] review 7-dic: how long ESPN must hold a round ended with time
@@ -561,14 +551,18 @@ function trailingRunStart(series: readonly FightTimelineSample[], keep: (s: Figh
  * null (a break, a KO in an earlier round, a fight on).
  * - At the bell (roundBell): the judges, since the first sample of the bell
  *   ESPN still holds (not a first «End R3» with time left: 15409, 21155).
- * - «End R3» with time left: a stoppage only once that clock held
- *   FROZEN_STOPPAGE_MS (18255), no judges; before, still on (as before).
+ * - «End R3» with time left: a stoppage only once ESPN held that clock
+ *   STOPPAGE_HELD_MS up to `heldUntil` (18255), no judges; before, still on.
+ *   As stoppageHeld, up to NOW (default) and not to the last sample: a KO may
+ *   leave a single «End» sample (21249), and the clock's «Fin del R3 ·
+ *   esperando a ESPN» and the sealing come at the same time.
  */
 function lastRoundWaitOf(
   current: RoundSample,
   series: readonly FightTimelineSample[],
   scheduled: number | undefined,
   now: Date,
+  heldUntil: Date = now,
 ): LastRoundWait | null {
   const period = current.period ?? 0;
   const seen = series.reduce((max, sample) => Math.max(max, sample.period), period);
@@ -594,13 +588,11 @@ function lastRoundWaitOf(
   }
   if (current.statusName !== END_OF_ROUND_STATUS) return null;
   const clock = current.displayClock?.trim() ?? "";
-  const tail = series[series.length - 1];
   const held = trailingRunStart(
     series,
     (s) => s.state === "in" && s.statusName === END_OF_ROUND_STATUS && s.period === period && (s.displayClock?.trim() ?? "") === clock,
   );
-  const until = tail ? parseEventTimestamp(tail.sampledAt) : null;
-  if (!held || !until || until.getTime() - held.getTime() < FROZEN_STOPPAGE_MS) return null;
+  if (!held || heldUntil.getTime() - held.getTime() < STOPPAGE_HELD_MS) return null;
   return { at: held, round: period, judges: false };
 }
 
@@ -615,7 +607,10 @@ function waitBeforeFightEnd(
   const before = series.slice(0, i);
   const prior = before[before.length - 1];
   if (!prior || prior.state !== "in") return null;
-  const wait = lastRoundWaitOf(prior, before, scheduled, now);
+  // A stoppage's «End» was held until ESPN's END_OF_FIGHT (or `now`, unsampled
+  // yet): under STOPPAGE_HELD_MS it is ESPN's end, as before.
+  const fightEnd = parseEventTimestamp(series[i]?.sampledAt ?? null) ?? now;
+  const wait = lastRoundWaitOf(prior, before, scheduled, now, fightEnd);
   if (wait) return wait;
   // Codex c1 (review): the dedup also skips the bell here (IN_PROGRESS «0:01»
   // → END_OF_ROUND «0:01» → END_OF_FIGHT). A last-round sample with the clock
