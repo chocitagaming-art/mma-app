@@ -1294,6 +1294,19 @@
     box-shadow: inset 0 0 0 1px var(--ink-3);
     color: var(--ink);
   }
+  /* [pro] The notice in place of the extra, only with PRO_GATE_ENABLED on
+     (lib/pro.ts): a dashed outline, like «≠ otro favorito», never red. */
+  .evd .pro-lock {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.12em 0.5em;
+    border: 1px dashed var(--rule);
+    font: 600 0.75rem/1.2 var(--f-display);
+    font-stretch: 110%;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
   .evd .pv2__g + .pv2__g {
     margin-top: var(--s7);
   }

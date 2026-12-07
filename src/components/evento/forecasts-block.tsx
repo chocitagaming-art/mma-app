@@ -2,6 +2,7 @@ import { Plate } from "@/components/broadcast/plate";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { Titular } from "@/components/broadcast/titular";
 import { FighterHeadshot } from "@/components/fighter-headshot";
+import { ProOnly } from "@/components/pro-only";
 import { featureLabel } from "@/components/matchup/helpers";
 import { displayLastName } from "@/lib/fight-headline";
 import {
@@ -130,7 +131,10 @@ function Row({ row, source }: { row: ForecastRow; source: ForecastBlock["source"
           {fav ? (
             <>
               {" "}
-              <span className="num num-m">{main.pct} %</span>
+              {/* [pro] The exact % is extra; the favourite and the tier are free. */}
+              <ProOnly>
+                <span className="num num-m">{main.pct} %</span>
+              </ProOnly>
             </>
           ) : null}
         </b>
@@ -144,34 +148,40 @@ function Row({ row, source }: { row: ForecastRow; source: ForecastBlock["source"
         {main.lowConfidence ? (
           <span className="pv__src pv__poco">Pocos datos: estimación de referencia</span>
         ) : null}
-        {model ? (
-          <span className="pv__src" data-src="modelo">
-            Modelo: <b>{pickText(bout, model)}</b>
-            {model.lowConfidence ? <span>(pocos datos)</span> : null}
-            {differs(model) ? <Differs /> : null}
+        {/* [pro] The model against the bookmakers is extra. */}
+        <ProOnly>
+          {model ? (
+            <span className="pv__src" data-src="modelo">
+              Modelo: <b>{pickText(bout, model)}</b>
+              {model.lowConfidence ? <span>(pocos datos)</span> : null}
+              {differs(model) ? <Differs /> : null}
+            </span>
+          ) : null}
+          <span className="pv__src" data-src="casas">
+            Casas:{" "}
+            {casas ? (
+              <>
+                <b>{pickText(bout, casas)}</b>
+                {differs(casas) ? <Differs /> : null}
+              </>
+            ) : (
+              "sin cuotas guardadas"
+            )}
           </span>
-        ) : null}
-        <span className="pv__src" data-src="casas">
-          Casas:{" "}
-          {casas ? (
-            <>
-              <b>{pickText(bout, casas)}</b>
-              {differs(casas) ? <Differs /> : null}
-            </>
-          ) : (
-            "sin cuotas guardadas"
-          )}
-        </span>
+        </ProOnly>
       </p>
       {factors.length > 0 ? (
         <p className="pv__fx">
-          <span className="pv__fxk">Lo que más pesó en el modelo:</span>{" "}
-          {factors.map((f, i) => (
-            <span key={i}>
-              {f.label} <span className="pv__fxw">(a favor de {f.who})</span>
-              {i < factors.length - 1 ? " · " : null}
-            </span>
-          ))}
+          {/* [pro] The breakdown of the why is extra. */}
+          <ProOnly>
+            <span className="pv__fxk">Lo que más pesó en el modelo:</span>{" "}
+            {factors.map((f, i) => (
+              <span key={i}>
+                {f.label} <span className="pv__fxw">(a favor de {f.who})</span>
+                {i < factors.length - 1 ? " · " : null}
+              </span>
+            ))}
+          </ProOnly>
         </p>
       ) : null}
     </li>
