@@ -683,7 +683,16 @@ describe("[b-ko-rojo] queSeEspera · el mismo criterio que el pulso", () => {
     }
     for (const clock of ["2:32", "0:59", "N/A", "--:--"]) {
       expect(queSeEspera({ ...KO_1105_C6, display_clock: clock }, 150), clock).toBeNull();
+    }
+    for (const clock of ["2:32", "0:59"]) {
       expect(queSeEspera({ ...KO_1105_C6, display_clock: clock }, 150, true), clock).toBe("resultado");
+    }
+    // Codex review (R3, 4th pass): a held stop needs a READABLE clock above 0:01, as the despacho's
+    // parada_sostenida. An unreadable one is neither run out nor a stop: no wait, the amber shows.
+    // This test said «resultado» for «N/A»/«--:--» held; changed on purpose.
+    for (const clock of ["N/A", "--:--", "1:5", "abc"]) {
+      expect(queSeEspera({ ...KO_1105_C6, display_clock: clock }, 150, true), clock).toBeNull();
+      expect(queSeEspera({ ...KO_1105_C6, display_clock: clock }, 100, true), clock).toBeNull();
     }
     // Held or not, inside the break or past the ceiling it is no wait; the last round and END_OF_FIGHT, as ever.
     expect(queSeEspera({ ...KO_1105_C6, display_clock: "0:59" }, 140, true)).toBeNull();
@@ -852,6 +861,33 @@ describe("[directo-fase] decidir · un «End R» intermedio con tiempo en el rel
     expect(enParadaConReloj({ ...fila, status_name: "STATUS_IN_PROGRESS_2", status_detail: "R2, 0:59" }, 100, true)).toBe(false);
     // [directo-fase] R2 (3rd pass): and never without a held stop.
     expect(enParadaConReloj(fila, 100, false)).toBe(false);
+    // Codex review (R3, 4th pass): nor with an unreadable clock, held or not (the despacho goes amber).
+    for (const clock of ["N/A", "--:--", "1:5", "abc"]) {
+      expect(enParadaConReloj({ ...fila, display_clock: clock }, 100, true), clock).toBe(false);
+    }
+  });
+
+  it("R1+R2: «End R2 · N/A» sostenido a 100 s con la fila fresca da ámbar, como el despacho; a 150 s no espera el resultado", () => {
+    for (const clock of ["N/A", "--:--"]) {
+      const fila = { ...KO_1105_C6, display_clock: clock };
+      for (const espera of [100, 120, 150]) {
+        const sostenida = paradaSostenida(T, iso(T - espera * 1000), iso(T - 10_000));
+        expect(sostenida).toBe(true);
+        const tipo = queSeEspera(fila, espera, sostenida);
+        const r = decidir({
+          ventanaAbierta: true, yaTermino: false, muestras: 199, ritmo: 8, silencioSegundos: espera,
+          faltanSegundos: -3600, asaltoRodando: true, silencioVivasSegundos: 10,
+          combatesTotales: 14, combatesResueltos: 5,
+          decision: tipo
+            ? { esperaSegundos: espera, etiqueta: "x", asalto: 2, asaltosProgramados: 3, espera: tipo }
+            : null,
+          descanso: enDescanso(fila, espera) ? { asalto: 2, segundos: espera } : null,
+          parada: enParadaConReloj(fila, espera, sostenida) ? { asalto: 2, reloj: clock, segundos: espera } : null,
+        });
+        expect(r.nivel, `${clock} ${espera}`).toBe("atencion");
+        expect(r.parte.join(" "), `${clock} ${espera}`).not.toMatch(/KO|esperando el resultado/i);
+      }
+    }
   });
 
   // [directo-fase] Codex review (R3, 3rd pass), rule R2 shared with the despacho: 90 s without a sample of

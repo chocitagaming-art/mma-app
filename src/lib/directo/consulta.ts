@@ -1026,7 +1026,7 @@ export function queSeEspera(f: FilaEspn, esperaSegundos: number | null, sostenid
   if (esFinDelCombate(f)) return "resultado";
   if (esperaSegundos == null) return null;
   if (esperaSegundos <= DESCANSO_S || esperaSegundos > RESULTADO_MAX_S) return null;
-  return relojAgotado(f.display_clock) || sostenida ? "resultado" : null;
+  return relojAgotado(f.display_clock) || (sostenida && relojConTiempo(f.display_clock)) ? "resultado" : null;
 }
 
 /**
@@ -1062,7 +1062,7 @@ export function enParadaConReloj(f: FilaEspn, esperaSegundos: number | null, sos
   if (!sostenida) return false;
   if (esperaSegundos == null || esperaSegundos < 0 || f.period == null || f.period < 1) return false;
   if (!esFinDeAsalto(f) || esFinDelCombate(f) || esFinDelUltimoAsalto(f)) return false;
-  if (relojAgotado(f.display_clock)) return false;
+  if (!relojConTiempo(f.display_clock)) return false;
   return esperaSegundos <= DESCANSO_S;
 }
 
@@ -1099,6 +1099,16 @@ function relojAgotado(reloj: string | null | undefined): boolean {
   if (r === "" || r === "-") return true;
   const m = /^(\d+):(\d\d)$/.exec(r);
   return m != null && Number(m[1]) * 60 + Number(m[2]) <= 1;
+}
+
+/**
+ * [directo-fase] R2, as the despacho's parada_sostenida (comun.py): a stop needs a
+ * READABLE m:ss above 0:01. An unreadable clock («N/A», «--:--») is neither run
+ * out (R1) nor a stop: no wait and no stop, so the amber shows.
+ */
+function relojConTiempo(reloj: string | null | undefined): boolean {
+  const m = /^(\d+):(\d\d)$/.exec(reloj?.trim() ?? "");
+  return m != null && Number(m[1]) * 60 + Number(m[2]) > 1;
 }
 
 /** [n-7] El cuadro de «La noche» de un combate. */
