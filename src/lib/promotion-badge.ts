@@ -52,11 +52,43 @@ export type TitlePlate = {
 };
 
 /**
+ * [e-titulo-corto] (the owner, Ronda 3, 7-dic-2026): short names for the gold
+ * plate. ESPN writes the event's promotion as it likes («2022 PFL World
+ * Championship», «KSW 101 Le Classique», «Cage Fury Fighting Championhsips»):
+ * 73 of the 437 promotions with a title fight in fight_history_espn (199
+ * fights) did not fit the plate and were cut with «…». First match wins; the
+ * rest keep their name (and the CSS ellipsis, with the full name in title).
+ */
+const SHORT_PROMOTIONS: readonly (readonly [RegExp, string])[] = [
+  [/\bPFL\b/, "PFL"],
+  [/^Bellator\b/i, "Bellator"],
+  [/^(Cage Warriors\b|CWFC$)/i, "Cage Warriors"],
+  [/^KSW\b/i, "KSW"],
+  [/^LFA\b/i, "LFA"],
+  // not «One Pride MMA» (Trinidad): only ONE's own names
+  [/^ONE (Championship|FC|Fight Night|Friday Fight Nights|on Prime Video|on TNT)$/i, "ONE"],
+  [/^Strike ?Force\b/i, "Strikeforce"],
+  [/^Rizin\b/i, "Rizin"],
+  [/^Cage Fury Fighting Champion/i, "CFFC"],
+  [/^Urijah Faber's A1 Combat$/i, "A1 Combat"],
+  [/^Lights Out Xtreme Fighting$/i, "LXF"],
+];
+
+/** «… Fighting Championship(s)» / «… Fight Championship» → «… FC». */
+const FC_SUFFIX = /\s+(Fighting|Fight) Championships?$/i;
+
+function shortPromotion(promotion: string): string {
+  for (const [match, short] of SHORT_PROMOTIONS) if (match.test(promotion)) return short;
+  return promotion.replace(FC_SUFFIX, " FC");
+}
+
+/**
  * [b-regionales] (the owner, 7-dic): «Título» alone is the UFC belt. A belt of
- * another promotion in the ESPN history carries its name: «Título LFA».
+ * another promotion in the ESPN history carries its name: «Título LFA», short
+ * on the plate (SHORT_PROMOTIONS) and whole in its label.
  */
 export function titlePlate(fight: Pick<FighterHistoryItem, "origin" | "promotion">): TitlePlate {
   const promotion = fight.origin === "espn" ? fight.promotion?.trim() : "";
   if (!promotion) return { text: "Título", label: "Pelea por el título" };
-  return { text: `Título ${promotion}`, label: `Pelea por el título de ${promotion}` };
+  return { text: `Título ${shortPromotion(promotion)}`, label: `Pelea por el título de ${promotion}` };
 }

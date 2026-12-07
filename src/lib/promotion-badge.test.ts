@@ -83,3 +83,77 @@ describe("[b-regionales] titlePlate", () => {
     expect(titlePlate({ origin: "espn", promotion: "  " }).text).toBe("Título");
   });
 });
+
+// [e-titulo-corto] (the owner, Ronda 3, 7-dic-2026): «Título 2022 PFL World
+// Championship» was cut with «…». A table of short names for the belts of the
+// ESPN history. Real names of fight_history_espn (title fights, read on 7-dic:
+// 73 of 437 promotions, 199 fights, did not fit the plate at 1440 nor at 390).
+// The accessible name and tooltip keep the full name.
+describe("[e-titulo-corto] titlePlate: nombres cortos", () => {
+  const text = (promotion: string) => titlePlate({ origin: "espn", promotion }).text;
+
+  it("PFL: el año, la sede y la fase fuera", () => {
+    for (const p of [
+      "2022 PFL World Championship",
+      "2021 PFL World Championships",
+      "2025 PFL World Championships",
+      "2023 PFL Europe Championship",
+      "PFL Champions Series Dubai",
+      "PFL Champions vs. Bellator Champions",
+      "PFL Super Fights",
+      "PFL",
+    ]) {
+      expect(text(p), p).toBe("Título PFL");
+    }
+  });
+
+  it("el nombre entero sigue en su etiqueta y su title", () => {
+    expect(titlePlate({ origin: "espn", promotion: "2022 PFL World Championship" })).toEqual({
+      text: "Título PFL",
+      label: "Pelea por el título de 2022 PFL World Championship",
+    });
+  });
+
+  it("las grandes, con sus variantes de ESPN", () => {
+    const cases: [string, string][] = [
+      ["LFA", "Título LFA"],
+      ["Bellator", "Título Bellator"],
+      ["Cage Warriors", "Título Cage Warriors"],
+      ["CWFC", "Título Cage Warriors"],
+      ["KSW", "Título KSW"],
+      ["KSW 101 Le Classique", "Título KSW"],
+      ["ONE Championship", "Título ONE"],
+      ["ONE Friday Fight Nights", "Título ONE"],
+      ["ONE on Prime Video", "Título ONE"],
+      ["One FC", "Título ONE"],
+      ["Strikeforce/M-1 Global", "Título Strikeforce"],
+      ["StrikeForce-EliteXC", "Título Strikeforce"],
+      ["Rizin FF", "Título Rizin"],
+      ["RIZIN FF", "Título Rizin"],
+      ["Cage Fury Fighting Championships", "Título CFFC"],
+      ["Cage Fury Fighting Championship", "Título CFFC"],
+      ["Cage Fury Fighting Championhsips", "Título CFFC"],
+      ["Fury Fighting Championship", "Título Fury FC"],
+      ["Fury Fighting Championships", "Título Fury FC"],
+      ["Road Fighting Championship", "Título Road FC"],
+      ["Eagle Fighting Championship", "Título Eagle FC"],
+      ["Urijah Faber's A1 Combat", "Título A1 Combat"],
+      ["Lights Out Xtreme Fighting", "Título LXF"],
+    ];
+    for (const [p, want] of cases) expect(text(p), p).toBe(want);
+  });
+
+  it("«… Fighting Championship» de cualquier otra pasa a «… FC»", () => {
+    expect(text("Victory Extreme Fighting Championship")).toBe("Título Victory Extreme FC");
+    expect(text("Caged Steel Fighting Championship")).toBe("Título Caged Steel FC");
+    expect(text("Naiza Fighting Championship")).toBe("Título Naiza FC");
+    expect(text("Gomes Fight Championship")).toBe("Título Gomes FC");
+  });
+
+  it("no se inventa: One Pride (Trinidad) no es ONE, y lo corto se queda como está", () => {
+    expect(text("One Pride MMA Fight Night")).toBe("Título One Pride MMA Fight Night");
+    expect(text("Pancrase")).toBe("Título Pancrase");
+    expect(text("Invicta FC")).toBe("Título Invicta FC");
+    expect(text("Brave CF 96 & WFC")).toBe("Título Brave CF 96 & WFC");
+  });
+});
