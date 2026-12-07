@@ -279,3 +279,20 @@ describe("RankingDivisionCard: el campeón sin cuadro (d-8)", () => {
     expect(img).not.toMatch(/object-cover/);
   });
 });
+
+describe("RankingDivisionCard: el tamaño de la foto del campeón que se pide (Codex sobre d-8)", () => {
+  it("anuncia 190 px también en el móvil (se pinta hasta 190, antes se pedían 160)", () => {
+    const html = renderToStaticMarkup(
+      createElement(RankingDivisionCard, {
+        division: {
+          division: "flyweight",
+          label: "x",
+          champion: campeon({ headshotUrl: "https://a.espncdn.com/i/headshots/mma/players/full/5120301.png" }),
+          ranked: [],
+        },
+      }),
+    );
+    const img = html.match(/<img[^>]*alt="Foto de Kayla Harrison"[^>]*>/)?.[0] ?? "";
+    expect(img).toMatch(/sizes="\(max-width: 700px\) 190px, 198px"/);
+  });
+});

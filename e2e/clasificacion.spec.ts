@@ -1842,3 +1842,45 @@ for (const motor of ["chromium", "webkit"] as const) {
     }
   });
 }
+
+// Codex sobre d-8 (7-dic-2026): con la foto del campeón a 190 px fijos, a 320 px
+// el texto se quedaba con 82 px. Ahora la foto encoge con la pantalla; aquí se
+// mide con los campeones reales que no se sale nada del bloque ni se corta
+// ningún nombre dentro de una palabra.
+test("a 320 px, el bloque del campeón cabe entero: nada se sale y ningún apellido se parte", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/clasificacion");
+  await expect.poll(() => page.locator('main [data-testid="ranking-champion"]').count()).toBeGreaterThanOrEqual(8);
+  const fallos = await page.evaluate(() => {
+    const malos: string[] = [];
+    for (const bloque of document.querySelectorAll<HTMLElement>('main [data-testid="ranking-champion"]')) {
+      const caja = bloque.getBoundingClientRect();
+      const nombre = bloque.querySelector<HTMLElement>(".ch__name")?.textContent?.trim() ?? "?";
+      for (const el of bloque.querySelectorAll<HTMLElement>(".ch__txt *")) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.right > caja.right + 0.5) malos.push(`${nombre}: «${el.textContent?.trim()}» se sale ${Math.round(r.right - caja.right)} px`);
+      }
+      // Un apellido partido: alguna palabra del nombre ocupa dos líneas.
+      const enlace = bloque.querySelector<HTMLElement>(".ch__name");
+      if (enlace) {
+        const recorrido = document.createTreeWalker(enlace, NodeFilter.SHOW_TEXT);
+        for (let nodo = recorrido.nextNode(); nodo; nodo = recorrido.nextNode()) {
+          const texto = nodo.textContent ?? "";
+          let i = 0;
+          for (const palabra of texto.split(" ")) {
+            if (palabra) {
+              const rango = document.createRange();
+              rango.setStart(nodo, i);
+              rango.setEnd(nodo, i + palabra.length);
+              const tops = new Set([...rango.getClientRects()].filter((c) => c.width > 0).map((c) => Math.round(c.top)));
+              if (tops.size > 1) malos.push(`${nombre}: «${palabra}» partida en ${tops.size} líneas`);
+            }
+            i += palabra.length + 1;
+          }
+        }
+      }
+    }
+    return malos;
+  });
+  expect(fallos).toEqual([]);
+});

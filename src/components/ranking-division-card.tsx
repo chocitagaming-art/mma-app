@@ -29,7 +29,8 @@ import type { DivisionRanking, RankingEntry } from "@/lib/types";
 // The phone breakpoint is the CSS one (max-width: 700px), so `sizes` is exact.
 const ROW_PHOTO_SIZES = "(max-width: 700px) 86px, 93px";
 const P4P_ROW_PHOTO_SIZES = "(max-width: 700px) 80px, 132px";
-const CHAMPION_PHOTO_SIZES = "(max-width: 700px) 160px, 198px";
+// d-8: the champion's cut-out is painted up to 190 px wide on a phone too.
+const CHAMPION_PHOTO_SIZES = "(max-width: 700px) 190px, 198px";
 
 // The rows a phone shows before «Ver del 6 al 15».
 export const PHONE_VISIBLE_ROWS = 5;

@@ -27,3 +27,18 @@ describe("clasificacion.css: el campeón sin cuadro (d-8)", () => {
     expect(regla(".clasif .ch")).toMatch(/grid-template-columns:\s*190px minmax\(0, 1fr\)/);
   });
 });
+
+// Codex sobre d-8 (7-dic-2026): con 190 px fijos, a 320 px al texto del
+// campeón le quedaban 82 px. En el móvil la foto encoge con la pantalla: a 390
+// mide ~187 (como la maqueta) y a 320 deja ~118 px al nombre.
+describe("clasificacion.css: la foto del campeón encoge en pantallas estrechas", () => {
+  it("en el móvil, una columna que sigue al ancho de la pantalla con tope de 190 px", () => {
+    // La segunda regla «.clasif .ch {» es la del bloque @media (max-width: 700px).
+    const segunda = css.indexOf(".clasif .ch {", css.indexOf(".clasif .ch {") + 1);
+    expect(segunda).toBeGreaterThan(css.lastIndexOf("@media (max-width: 700px)", segunda));
+    expect(css.lastIndexOf("@media (max-width: 700px)", segunda)).toBeGreaterThan(0);
+    expect(regla(".clasif .ch", segunda)).toMatch(
+      /grid-template-columns:\s*clamp\(140px, 48vw, 190px\) minmax\(0, 1fr\)/,
+    );
+  });
+});
