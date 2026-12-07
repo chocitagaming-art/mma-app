@@ -1012,6 +1012,73 @@ describe("liveSignals", () => {
     expect(signals.closedIds.has(21254)).toBe(false);
   });
 
+  // Codex review of c1 (W1 + W2, 7-dic): one rule for the four ways the last
+  // round can end in the samples. A sample stands for a missing bell only if
+  // its clock is run out (≤ 0:01, m:ss): that is the only case the ingest's
+  // dedup (state, period, clock, stats; not status_name) can drop the bell.
+  describe("b-jueces · la regla de la campana perdida (KO, campana, dedup, hueco)", () => {
+    const rounds = new Map([[21254, 3]]);
+    const r2 = at("in", "STATUS_IN_PROGRESS", 2, "2026-12-05 15:40:00+00", "0:30");
+
+    it("KO con tiempo por correr: ni en «End R3» recién llegado ni en END_OF_FIGHT es espera de jueces (sella 10 min)", () => {
+      const series = [r2, at("in", "STATUS_IN_PROGRESS", 3, "2026-12-05 16:00:00+00", "2:06")];
+      const now = new Date("2026-12-05T16:01:00Z");
+      const end = liveSignals([row(21254, "STATUS_END_OF_ROUND", 3, "2:06")], new Map([[21254, series]]), now, rounds);
+      expect(end.lastRoundWait.has(21254)).toBe(false);
+      expect(end.inProgressIds.has(21254)).toBe(true);
+      const fight = liveSignals([row(21254, "STATUS_END_OF_FIGHT", 3, "2:06")], new Map([[21254, series]]), now, rounds);
+      expect(fight.lastRoundWait.has(21254)).toBe(false);
+      expect(fight.endedAt.get(21254)).toEqual(now);
+    });
+
+    it("campana muestreada: la espera cuenta desde la muestra de la campana, también tras END_OF_FIGHT", () => {
+      const series = [
+        r2,
+        at("in", "STATUS_IN_PROGRESS", 3, "2026-12-05 15:59:00+00", "0:30"),
+        at("in", "STATUS_END_OF_ROUND", 3, "2026-12-05 16:01:00+00", "-"),
+      ];
+      const now = new Date("2026-12-05T16:10:00Z");
+      const bell = liveSignals([row(21254, "STATUS_END_OF_ROUND", 3, "-")], new Map([[21254, series]]), now, rounds);
+      expect(bell.lastRoundWait.get(21254)).toEqual({ at: new Date("2026-12-05T16:01:00Z"), round: 3, judges: true });
+      const fight = liveSignals([row(21254, "STATUS_END_OF_FIGHT", 3, "-")], new Map([[21254, series]]), now, rounds);
+      expect(fight.lastRoundWait.get(21254)).toEqual({ at: new Date("2026-12-05T16:01:00Z"), round: 3, judges: true });
+    });
+
+    it("campana perdida por el dedup (IN_PROGRESS «0:01» → «End R3 · 0:01»): cuenta desde esa muestra, también tras END_OF_FIGHT", () => {
+      const series = [r2, at("in", "STATUS_IN_PROGRESS", 3, "2026-12-05 16:00:00+00", "0:01")];
+      const now = new Date("2026-12-05T16:10:00Z");
+      const bell = liveSignals([row(21254, "STATUS_END_OF_ROUND", 3, "0:01")], new Map([[21254, series]]), now, rounds);
+      expect(bell.lastRoundWait.get(21254)).toEqual({ at: new Date("2026-12-05T16:00:00Z"), round: 3, judges: true });
+      const fight = liveSignals([row(21254, "STATUS_END_OF_FIGHT", 3, "0:01")], new Map([[21254, series]]), now, rounds);
+      expect(fight.lastRoundWait.get(21254)).toEqual({ at: new Date("2026-12-05T16:00:00Z"), round: 3, judges: true });
+    });
+
+    it("W2 · hueco de muestreo (última muestra «4:45» a las 16:00, «End R3 · -» a las 16:23): cuenta desde `now`, no se da por terminado al instante", () => {
+      const series = [r2, at("in", "STATUS_IN_PROGRESS", 3, "2026-12-05 16:00:00+00", "4:45")];
+      const now = new Date("2026-12-05T16:23:00Z");
+      const signals = liveSignals([row(21254, "STATUS_END_OF_ROUND", 3, "-")], new Map([[21254, series]]), now, rounds);
+      expect(signals.lastRoundWait.get(21254)).toEqual({ at: now, round: 3, judges: true });
+      expect(signals.closedIds.has(21254)).toBe(false);
+    });
+
+    it("W1 · KO a falta de 1 s es indistinguible de la campana («0:01»): espera de jueces, igual que con «End R3 · 0:01» muestreado", () => {
+      const prior = at("in", "STATUS_IN_PROGRESS", 3, "2026-12-05 16:00:00+00", "0:01");
+      const now = new Date("2026-12-05T16:11:00Z");
+      const live = [row(21254, "STATUS_END_OF_FIGHT", 3, "0:01")];
+      const deduped = liveSignals(live, new Map([[21254, [r2, prior]]]), now, rounds);
+      const sampled = liveSignals(
+        live,
+        new Map([[21254, [r2, prior, at("in", "STATUS_END_OF_ROUND", 3, "2026-12-05 16:00:30+00", "0:01")]]]),
+        now,
+        rounds,
+      );
+      expect(deduped.lastRoundWait.get(21254)?.judges).toBe(true);
+      expect(sampled.lastRoundWait.get(21254)?.judges).toBe(true);
+      expect(deduped.closedIds.has(21254)).toBe(false);
+      expect(sampled.closedIds.has(21254)).toBe(false);
+    });
+  });
+
   it("b-jueces: llega el Final → fin de ESPN normal (endedAt = el Final) y la espera desaparece", () => {
     const signals = liveSignals(
       [stats(21254, "post", "STATUS_FINAL", 3)],

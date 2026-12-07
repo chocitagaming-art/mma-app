@@ -414,6 +414,16 @@ export function roundBell(statusName: string | null, displayClock: string | null
  */
 export const FROZEN_STOPPAGE_MS = 45_000;
 
+/**
+ * Codex c1 (W1/W2): a sample's clock run out (m:ss, ≤ 0:01), the only one that
+ * may stand for a bell the dedup dropped. A KO with 1 s left reads the same
+ * (W1): as with a sampled «End R3 · 0:01» (roundWentDistance), it is the bell.
+ */
+function clockRanOut(displayClock: string | null): boolean {
+  const clock = displayClock?.trim() ?? "";
+  return /^\d+:\d\d$/.test(clock) && roundWentDistance(END_OF_ROUND_STATUS, clock);
+}
+
 /** The last scheduled round, once the rounds seen are known: 5 if one over the stored count was seen. */
 function lastRoundOf(scheduled: number | undefined, seen: number): number | null {
   if (scheduled == null || !Number.isFinite(scheduled) || scheduled < 1) return null;
@@ -541,10 +551,16 @@ function lastRoundWaitOf(
     );
     // Codex c1: no bell sample (the ingest's dedup skips a bell that only
     // changes status_name). `now` would restart the 20 min cap every pass, so
-    // fall back to the last 'in' sample of the last round: stable, and a bit
-    // before the bell. Never one of an earlier round (the cap would come too soon).
-    const lastIn = at ? null : [...series].reverse().find((s) => s.state === "in" && s.period >= last);
-    return { at: at ?? parseEventTimestamp(lastIn?.sampledAt ?? null) ?? now, round: period, judges: true };
+    // the last sample stands for it, but only one of the last round with its
+    // clock run out: the one the dedup compared the bell with. One with time
+    // left is a sampling gap (W2: «4:45» 23 min ago would close at once), and
+    // one of an earlier round would bring the cap too soon: then `now`.
+    const lastSample = series[series.length - 1];
+    const stand =
+      !at && lastSample?.state === "in" && lastSample.period >= last && clockRanOut(lastSample.displayClock)
+        ? lastSample
+        : null;
+    return { at: at ?? parseEventTimestamp(stand?.sampledAt ?? null) ?? now, round: period, judges: true };
   }
   if (current.statusName !== END_OF_ROUND_STATUS) return null;
   const clock = current.displayClock?.trim() ?? "";
@@ -575,7 +591,6 @@ function waitBeforeFightEnd(
   // → END_OF_ROUND «0:01» → END_OF_FIGHT). A last-round sample with the clock
   // run out stands for it, as in lastRoundWaitOf: the judges' wait keeps its
   // time instead of restarting from `now`. A clock with time left (a KO) is not.
-  const clock = prior.displayClock?.trim() ?? "";
-  if (!/^\d+:\d\d$/.test(clock) || !roundWentDistance(END_OF_ROUND_STATUS, clock)) return null;
+  if (!clockRanOut(prior.displayClock)) return null;
   return lastRoundWaitOf({ ...prior, statusName: END_OF_ROUND_STATUS }, before, scheduled, now);
 }
