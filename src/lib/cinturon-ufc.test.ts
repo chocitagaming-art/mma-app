@@ -255,14 +255,17 @@ function cartelera(texto: string, filas: Fila[], fecha: string): Fila[] {
   const pideFinal = texto.includes(`${finalDeTorneoMarcadaSql("fi", "ev")} AS is_tournament_final`);
   // [bout-label-web] With a UFCStats label the query's CASE answers from the label
   // alone (its ILIKE clauses, read from the query TEXT), never from the deduction.
-  const mandaRotulo = (fila: Fila) => texto.includes("fi.bout_label IS NOT NULL THEN") && fila.bout_label != null;
+  // Codex review (R3): the THEN branch is read from the query text too, not rebuilt
+  // with cinturonPorRotuloSql: a «THEN FALSE» in the query must change the answer.
+  const entonces = /fi\.bout_label IS NOT NULL THEN (.*?) ELSE /.exec(texto)?.[1];
+  const mandaRotulo = (fila: Fila) => entonces != null && fila.bout_label != null;
   return filas.map((fila) => ({
     ...fila,
     ...(pideFinal ? { is_tournament_final: fila.is_title_fight && pre2001 && finalDeTorneo(fila) } : {}),
     is_title_fight: !conRegla
       ? fila.is_title_fight
       : mandaRotulo(fila)
-        ? evaluarRotulo(cinturonPorRotuloSql("fi"), fila.bout_label as string)
+        ? evaluarRotulo(entonces as string, fila.bout_label as string)
         : fila.is_title_fight &&
           (pre2001 || fila.scheduled_rounds !== 3 || salvados.includes(fila.fight_id)) &&
           !(pre2001 && finalDeTorneo(fila)),
@@ -485,6 +488,7 @@ function evaluarRotulo(fragmento: string, rotulo: string): boolean {
   const cuerpo = fragmento.replace(/^\(|\)$/g, "");
   const clausulas = cuerpo.split(/\s+AND\s+/);
   return clausulas.every((c) => {
+    if (/^(TRUE|FALSE)$/i.test(c)) return c.toUpperCase() === "TRUE";
     const m = c.match(/^\w+\.bout_label (NOT )?ILIKE '([^']*)'$/);
     if (!m) throw new Error(`Cláusula que el emulador no sabe leer: ${c}`);
     const cumple = ilike(rotulo, m[2].replace(/''/g, "'"));
