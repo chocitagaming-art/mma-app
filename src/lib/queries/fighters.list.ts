@@ -214,19 +214,29 @@ export async function getFighters(
     )`);
   }
 
+  if (filters.champions) {
+    // The same rule as the gold of the card (current-champion.ts): a correlated
+    // `exists` on `f`, so it works in the count query too (no `rel` there).
+    conditions.push(`${filters.champions === "exclude" ? "not " : ""}${currentChampionSql("f")}`);
+  }
+
   const whereClause = conditions.length ? `where ${conditions.join(" and ")}` : "";
   // Relevancia (default): rankeados primero (campeón=0, contendiente por posición),
   // luego por nº de peleas (leyendas/veteranos), y nombre como desempate.
   const relevanceOrder =
     "rel.best_rank asc nulls last, coalesce(fc.n, 0) desc, f.name asc";
-  const orderBy =
+  // luchadores-a: every order ends on the unique id. «Cargar 24 más» glues
+  // OFFSET pages together, and real homonyms (two Bruno Silva) tie on the name:
+  // without it Postgres may swap them between queries (one twice, one never).
+  const orderBy = `${
     sort === "wins"
       ? "f.wins desc, f.losses asc, f.name asc"
       : sort === "losses"
         ? "f.losses desc, f.wins desc, f.name asc"
         : sort === "name"
           ? "f.name asc"
-          : relevanceOrder;
+          : relevanceOrder
+  }, f.id asc`;
 
   const countRows = await sql<{ total: string }>(
     `select count(*)::text as total

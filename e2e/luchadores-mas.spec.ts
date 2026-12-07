@@ -1,0 +1,255 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
+
+// ── /fighters, opción A del dueño (luchadores-a, 7-dic-2026) ────────────────
+//
+// Lo que se vigila aquí (las tarjetas en sí, en luchadores.spec.ts y
+// campeones-oro.spec.ts):
+//   · La banda «Campeones» sobre la jaula, SOLO en la vista por defecto (sin
+//     búsqueda, filtros ni orden, primera página): 6 columnas en ordenador y 2
+//     en el móvil. Debajo «La plantilla», sin repetir a ningún campeón.
+//   · «Cargar 24 más» añade los 24 siguientes SIN recargar (el documento es el
+//     mismo), sin repetir a nadie, sin mover el scroll y con el foco en el
+//     botón; y respeta filtros y orden (los mismos que ?page=2).
+//   · Debajo, «Mostrando N de T · o ve por páginas»: enlaces ?page= de verdad.
+//     Sin JavaScript el botón está apagado y las páginas funcionan.
+//   · Volver atrás desde una ficha abierta de lo cargado: lo cargado sigue ahí.
+//
+// Un solo proyecto (escritorio-light): cada test pone sus anchos.
+
+const PLANTILLA = '[data-testid="roster-grid"] > li > a';
+const BANDA = '[data-testid="champions-grid"] > li > a';
+
+test.beforeEach(async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "escritorio-light", "cada test pone sus anchos: basta un proyecto");
+  await page.route("**/api/live/now", (route) => route.fulfill({ status: 200, json: { phase: "none" } }));
+});
+
+const hrefs = (page: Page, selector: string) =>
+  page.locator(selector).evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
+
+const columnas = (page: Page, testId: string) =>
+  page
+    .getByTestId(testId)
+    .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").filter(Boolean).length);
+
+test("la banda «Campeones» va sobre la jaula, en 6 columnas a 1440 y 2 a 390, y la plantilla no los repite", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/fighters");
+  const banda = page.locator("section.champs");
+  await expect(banda).toBeVisible();
+  // La banda de la jaula de la web (JaulaBand: .jaula con su foto de malla).
+  await expect(banda).toHaveClass(/(^|\s)jaula(\s|$)/);
+  const malla = await banda
+    .locator(".jaula__fondo")
+    .evaluate((el) => getComputedStyle(el, "::before").backgroundImage);
+  expect(malla, "la banda no lleva la foto de la malla").toMatch(/jaula-malla/);
+  await expect(banda.getByRole("heading", { level: 2, name: "Campeones" })).toBeVisible();
+  await expect(banda).toHaveAttribute("aria-labelledby", "h-campeones");
+
+  const campeones = await hrefs(page, BANDA);
+  expect(campeones.length, "campeones en la banda").toBeGreaterThanOrEqual(8);
+  await expect(banda.getByText(`Los ${campeones.length} que llevan cinturón ahora`)).toBeVisible();
+  // Todos con su placa dorada «Campeón · División» / «Campeona · División».
+  for (const placa of await banda.locator("[data-champion-badge]").allTextContents()) {
+    expect(placa).toMatch(/^Campe(ón|ona) · \S/);
+  }
+  expect(await columnas(page, "champions-grid")).toBe(6);
+
+  // «La plantilla», con su h2, 24 y ninguno de la banda.
+  await expect(page.getByRole("heading", { level: 2, name: "La plantilla" })).toBeVisible();
+  const plantilla = await hrefs(page, PLANTILLA);
+  expect(plantilla).toHaveLength(24);
+  expect(plantilla.filter((h) => campeones.includes(h)), "la plantilla repite campeones").toEqual([]);
+  await expect(page.locator(`${PLANTILLA}[data-champion]`)).toHaveCount(0);
+  expect(await columnas(page, "roster-grid")).toBe(4);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await columnas(page, "champions-grid")).toBe(2);
+  expect(await columnas(page, "roster-grid")).toBe(2);
+  await expectNoHorizontalOverflow(page, "/fighters a 390");
+});
+
+test("con búsqueda, filtro u orden, o en la página 2, no hay banda: la lista normal", async ({ page }) => {
+  for (const ruta of ["/fighters?sort=wins", "/fighters?q=silva", "/fighters?nationality=Brazil", "/fighters?page=2"]) {
+    await page.goto(ruta);
+    await expect(page.locator(PLANTILLA).first(), ruta).toBeVisible();
+    await expect(page.locator("section.champs"), `${ruta}: la banda sale`).toHaveCount(0);
+  }
+  // Con orden, los campeones vuelven a su sitio en la lista, con su placa dorada.
+  await page.goto("/fighters?q=van");
+  await expect(page.locator(`${PLANTILLA}[data-champion="true"] [data-champion-badge]`).first()).toHaveText(
+    /^Campe(ón|ona) · \S/,
+  );
+});
+
+async function marcarDocumento(page: Page) {
+  await page.evaluate(() => {
+    (window as unknown as { __mismoDoc?: boolean }).__mismoDoc = true;
+  });
+}
+const mismoDocumento = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __mismoDoc?: boolean }).__mismoDoc === true);
+
+test("«Cargar 24 más» añade los 24 siguientes sin recargar, sin saltar y con el foco en el botón", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/fighters");
+  await esperarHidratacion(page);
+  const boton = page.getByRole("button", { name: "Cargar 24 más" });
+  await expect(boton).toBeEnabled();
+  const antes = await hrefs(page, PLANTILLA);
+  const enBanda = await page.locator(BANDA).count();
+  expect(antes).toHaveLength(24);
+  await marcarDocumento(page);
+
+  // Lo que debe llegar: lo mismo que la página 2 de verdad.
+  const pagina2 = await page.request.get("/api/fighters/roster?page=2");
+  expect(pagina2.ok()).toBe(true);
+  const esperados = ((await pagina2.json()) as { items: { fighter: { id: number } }[] }).items.map(
+    (i) => `/fighters/${i.fighter.id}`,
+  );
+  expect(esperados).toHaveLength(24);
+
+  await boton.scrollIntoViewIfNeeded();
+  await boton.focus();
+  const scrollAntes = await page.evaluate(() => scrollY);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(PLANTILLA)).toHaveCount(48);
+
+  const despues = await hrefs(page, PLANTILLA);
+  expect(despues.slice(0, 24), "lo de antes se ha movido").toEqual(antes);
+  expect(despues.slice(24), "no son los de la página 2").toEqual(esperados);
+  expect(new Set(despues).size, "hay luchadores repetidos").toBe(48);
+  expect(await mismoDocumento(page), "la página se recargó").toBe(true);
+  await expect(page).toHaveURL(/\/fighters$/);
+  // El foco sigue en el botón y el scroll no salta.
+  await expect(boton).toBeFocused();
+  const scrollDespues = await page.evaluate(() => scrollY);
+  expect(Math.abs(scrollDespues - scrollAntes), "el scroll saltó al cargar").toBeLessThanOrEqual(2);
+  // Los dos contadores dicen lo mismo, con lo nuevo.
+  const total = enBanda + 48;
+  await expect(page.getByTestId("roster-more-count")).toHaveText(new RegExp(`^Mostrando ${total} de \\d`));
+  await expect(page.locator(".ffoot .count")).toHaveText(new RegExp(`^Mostrando ${total} de \\d`));
+  // Y las tarjetas nuevas son como las otras: un enlace, su línea y su placa.
+  const nueva = page.locator(PLANTILLA).nth(30);
+  await expect(nueva.locator(".fc__suelo")).toHaveCount(1);
+  await expect(nueva).toHaveAttribute("aria-labelledby", /roster-card-\d+-name/);
+});
+
+test("«Cargar 24 más» respeta los filtros y el orden", async ({ page }) => {
+  const ruta = "/fighters?nationality=Brazil&sort=wins";
+  await page.goto(ruta);
+  await esperarHidratacion(page);
+  const antes = await hrefs(page, PLANTILLA);
+  expect(antes).toHaveLength(24);
+  // Lo mismo que trae la página 2 de esa lista, sin JavaScript de por medio.
+  const otra = await page.context().newPage();
+  await otra.goto(`${ruta}&page=2`);
+  const pagina2 = await hrefs(otra, PLANTILLA);
+  await otra.close();
+  expect(pagina2.length).toBeGreaterThan(0);
+
+  await page.getByRole("button", { name: /^Cargar \d+ más$/ }).click();
+  await expect(page.locator(PLANTILLA)).toHaveCount(24 + pagina2.length);
+  expect((await hrefs(page, PLANTILLA)).slice(24)).toEqual(pagina2);
+  await expect(page).toHaveURL(/nationality=Brazil&sort=wins$/);
+});
+
+test("al llegar al final el botón desaparece y el foco pasa al primero de los nuevos", async ({ page }) => {
+  // Una lista de 2 páginas: el primer país con entre 25 y 48 (sin nombres
+  // fijos del todo: la base crece cada semana, se mira entre varios).
+  let pais = "";
+  let total = 0;
+  for (const candidato of ["Poland", "France", "China", "Mexico", "Australia", "Japan", "Canada", "England"]) {
+    const respuesta = await page.request.get(`/api/fighters/roster?nationality=${candidato}&page=1`);
+    const cuantos = ((await respuesta.json()) as { total: number }).total;
+    if (cuantos > 24 && cuantos <= 48) {
+      pais = candidato;
+      total = cuantos;
+      break;
+    }
+  }
+  expect(pais, "ningún país de la lista tiene dos páginas").not.toBe("");
+  await page.goto(`/fighters?nationality=${pais}`);
+  await esperarHidratacion(page);
+  const boton = page.getByRole("button", { name: `Cargar ${total - 24} más` });
+  await boton.click();
+  await expect(page.locator(PLANTILLA)).toHaveCount(total);
+  await expect(boton).toHaveCount(0);
+  await expect(page.locator(PLANTILLA).nth(24)).toBeFocused();
+});
+
+// 🪤 Sin JavaScript, /fighters (como toda ruta con loading.tsx) se queda en el
+// esqueleto: Next manda la página en trozos <div hidden id="S:n"> que solo un
+// script coloca. Pasa igual en producción (medido el 7-dic: 0 tarjetas visibles
+// en mmastatus.app/fighters con JS apagado). Lo que SÍ llega en el HTML, y es
+// lo que leen los buscadores, se mira aquí: el HTML tal cual sale del servidor.
+const enlacesDeFicha = (html: string) =>
+  [...html.matchAll(/data-testid="roster-card"[^>]*href="(\/fighters\/\d+)"/g)].map((m) => m[1]);
+
+test("sin JavaScript (el HTML del servidor): botón apagado y enlaces ?page= de verdad", async ({ page }) => {
+  const html = await (await page.request.get("/fighters")).text();
+  // El botón llega apagado: sin JavaScript no haría nada.
+  expect(html).toMatch(/<button type="button" class="more__btn" disabled=""[^>]*>Cargar 24 más<\/button>/);
+  // «o ve por páginas»: un <details> (se abre sin JavaScript) con enlaces reales.
+  expect(html).toMatch(/<details class="more__pages"><summary>o ve por páginas<\/summary><nav class="pag" aria-label="Páginas de la plantilla"/);
+  expect(html).toContain('aria-label="Ir a la página siguiente" href="/fighters?page=2"');
+  // Y ?page=2 trae a los 24 siguientes, sin repetir a nadie de la 1 (banda incluida).
+  const primera = enlacesDeFicha(html);
+  const segunda = enlacesDeFicha(await (await page.request.get("/fighters?page=2")).text());
+  expect(primera.length).toBeGreaterThan(24);
+  expect(segunda).toHaveLength(24);
+  expect(segunda.filter((h) => primera.includes(h)), "la página 2 repite a los de la 1").toEqual([]);
+  // Con filtros, las páginas los conservan.
+  const filtrada = await (await page.request.get("/fighters?nationality=Brazil&sort=wins")).text();
+  expect(filtrada).toContain('href="/fighters?nationality=Brazil&amp;sort=wins&amp;page=2"');
+});
+
+test("con JavaScript, «o ve por páginas» despliega las páginas y llevan a ?page=2", async ({ page }) => {
+  await page.goto("/fighters");
+  await esperarHidratacion(page);
+  const nav = page.getByRole("navigation", { name: "Páginas de la plantilla" });
+  await expect(nav).toBeHidden();
+  await page.getByText("o ve por páginas").click();
+  await expect(nav).toBeVisible();
+  await nav.getByRole("link", { name: "Ir a la página siguiente" }).click();
+  await page.waitForURL(/\/fighters\?page=2$/);
+  await expect(page.locator(PLANTILLA)).toHaveCount(24);
+  // En la página 2 las páginas ya vienen abiertas, y no hay banda.
+  await expect(page.getByRole("navigation", { name: "Páginas de la plantilla" })).toBeVisible();
+  await expect(page.locator("section.champs")).toHaveCount(0);
+});
+
+test("cargar más, abrir una ficha de lo cargado y volver atrás: lo cargado sigue ahí", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/fighters");
+  await esperarHidratacion(page);
+  await page.getByRole("button", { name: "Cargar 24 más" }).click();
+  await expect(page.locator(PLANTILLA)).toHaveCount(48);
+  const tarjeta = page.locator(PLANTILLA).nth(40);
+  const href = (await tarjeta.getAttribute("href"))!;
+  await tarjeta.scrollIntoViewIfNeeded();
+  await tarjeta.click();
+  await page.waitForURL((url) => url.pathname === href);
+  await expect(page.locator("main h1").first()).toBeVisible();
+
+  await page.goBack();
+  await page.waitForURL((url) => url.pathname === "/fighters");
+  await expect(page.locator(PLANTILLA)).toHaveCount(48);
+  await expect(page.locator(`${PLANTILLA}[href="${href}"]`)).toHaveCount(1);
+  // Y vuelve a la altura de la tarjeta: se ve.
+  await expect(page.locator(`${PLANTILLA}[href="${href}"]`)).toBeInViewport();
+
+  // Una visita nueva (una entrada nueva del historial, no «atrás») empieza
+  // limpia: 24. 🪤 No vale page.goto() a la MISMA URL: Chromium lo convierte en
+  // una recarga, que conserva history.state (y lo cargado, como el scroll).
+  await page.goto("/salon-de-la-fama");
+  await page.goto("/fighters");
+  await expect(page.locator(PLANTILLA).first()).toBeVisible();
+  await expect(page.locator(PLANTILLA)).toHaveCount(24);
+});

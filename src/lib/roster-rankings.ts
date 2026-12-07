@@ -38,3 +38,18 @@ export function countChampions(divisions: DivisionRanking[]): number {
   }
   return ids.size;
 }
+
+/**
+ * luchadores-a (7-dic-2026): the division of each current champion, short
+ * («Medio», «Mosca (F)»), for the gold plate «Campeón · Medio». A double
+ * champion keeps the first division the rankings list.
+ */
+export function rosterTitles(divisions: DivisionRanking[]): Map<number, string> {
+  const titles = new Map<number, string>();
+  for (const division of divisions) {
+    if (isPoundForPound(division.division)) continue;
+    const id = division.champion?.fighterId;
+    if (id != null && !titles.has(id)) titles.set(id, shortLabel(division.label));
+  }
+  return titles;
+}

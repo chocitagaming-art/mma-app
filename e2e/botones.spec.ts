@@ -211,16 +211,23 @@ test("las acentuadas en mayúscula las dibuja Saira", async ({ page }, testInfo)
   for (const ch of "ÁÉÍÓÚÑÜ") expect(cobertura[ch], `«${ch}» no está en Saira`).toBe(true);
 });
 
-test("/fighters: «Restablecer filtros» y la paginación, en la misma voz", async ({ page }, testInfo) => {
+test("/fighters: «Restablecer filtros», «Cargar 24 más» y la paginación, en la misma voz", async ({ page }, testInfo) => {
   // s22 (28-nov): «Restablecer filtros» is a link and only shows with a filter
   // or an order on (final/luchadores.html); before, a button that was always there.
   await abrir(page, "/fighters?sort=wins");
   const restablecer = page.getByRole("link", { name: /Restablecer filtros/ });
+  // luchadores-a (7-dic): las páginas esperan plegadas bajo «o ve por páginas»,
+  // y «Cargar 24 más» habla con la misma voz.
+  await expect(page.getByRole("button", { name: /^Cargar \d+ más$/ })).toBeEnabled();
+  await page.getByText("o ve por páginas").click();
+  const cargar = page.getByRole("button", { name: /^Cargar \d+ más$/ });
   const siguiente = page.getByRole("link", { name: "Ir a la página siguiente" });
   for (const ancho of anchosDe(testInfo.project.name)) {
     await page.setViewportSize({ width: ancho, height: 900 });
     await expectVozUfc(restablecer, `Restablecer filtros a ${ancho} px`);
     await expectVozUfc(siguiente, `Siguiente (paginación) a ${ancho} px`);
+    // La maqueta (Main.dc.html) lo pide a 14 px, en Saira 800 con 0,12 em de aire.
+    await expectVozUfc(cargar, `Cargar 24 más a ${ancho} px`, 14);
     await expectNoHorizontalOverflow(page, `/fighters a ${ancho} px`);
   }
 });

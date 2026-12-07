@@ -16,15 +16,25 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/fighters",
 }));
 
-const data: { list: FighterListResult; rankings: RankingsResult } = {
-  list: { fighters: [], total: 0, page: 1, pageSize: 24, totalPages: 1, filterOptions: { weightClasses: [], stances: [], nationalities: [] } },
+const EMPTY: FighterListResult = {
+  fighters: [],
+  total: 0,
+  page: 1,
+  pageSize: 24,
+  totalPages: 1,
+  filterOptions: { weightClasses: [], stances: [], nationalities: [] },
+};
+const data: { list: FighterListResult; champs: FighterListResult; rankings: RankingsResult } = {
+  list: EMPTY,
+  champs: EMPTY,
   rankings: { snapshotDate: null, divisions: [] },
 };
-const asked: unknown[] = [];
+const asked: { champions?: string }[] = [];
+// luchadores-a: the band of champions is its own query (champions: "only").
 vi.mock("@/lib/queries/fighters", () => ({
-  getFighters: async (filters: unknown) => {
+  getFighters: async (filters: { champions?: string }) => {
     asked.push(filters);
-    return data.list;
+    return filters.champions === "only" ? data.champs : data.list;
   },
 }));
 vi.mock("@/lib/queries/rankings", () => ({ getRankings: async () => data.rankings }));
@@ -84,45 +94,70 @@ const RANKINGS: RankingsResult = {
   ],
 };
 
-async function render(params: Record<string, string>, list: Partial<FighterListResult>, rankings = RANKINGS) {
-  data.list = { ...data.list, ...list };
+async function render(
+  params: Record<string, string>,
+  list: Partial<FighterListResult>,
+  rankings = RANKINGS,
+  champs: Partial<FighterListResult> = {},
+) {
+  data.list = { ...EMPTY, ...list };
+  data.champs = { ...EMPTY, ...champs };
   data.rankings = rankings;
+  asked.length = 0;
   return renderToStaticMarkup(await FightersPage({ searchParams: Promise.resolve(params) }));
 }
 
 describe("/fighters", () => {
-  it("sin filtros: un h1, «N de TOTAL llevan cinturón», las placas, 24 por página y sin «Restablecer»", async () => {
+  // luchadores-a (the owner's option A, 7-dic-2026): the default view puts the
+  // champions in their band over the cage and «La plantilla» without them.
+  it("sin filtros: un h1, «N de TOTAL llevan cinturón», la banda de campeones, la plantilla sin ellos y 24 por página", async () => {
     const html = await render(
       {},
+      { fighters: [fighter(2, "Manel Kape"), fighter(4, "Sin Ranking")], total: 2902, totalPages: 121 },
+      RANKINGS,
       {
         fighters: [
           fighter(1, "Joshua Van", { isChampion: true, nickname: "The Fearless" }),
-          fighter(2, "Manel Kape"),
-          fighter(4, "Sin Ranking"),
+          fighter(3, "Valentina Shevchenko", { isChampion: true, latestWeightClass: "Women's Flyweight" }),
         ],
-        total: 2904,
-        totalPages: 121,
+        total: 2,
       },
     );
     const t = texto(html);
-    expect(asked.at(-1)).toMatchObject({ page: 1, pageSize: 24 });
+    // The list leaves the champions out; the band asks for them alone.
+    expect(asked).toContainEqual(expect.objectContaining({ page: 1, pageSize: 24, champions: "exclude" }));
+    expect(asked).toContainEqual(expect.objectContaining({ champions: "only" }));
     expect(html.match(/<h1\b/g)).toHaveLength(1);
     expect(html).toMatch(/<h1 class="rotulo__t" id="h1">Luchadores<\/h1>/);
+    // The totals count everybody: 2.902 + the 2 champions.
     expect(t).toContain("2 de 2.904 llevan cinturón");
-    expect(t).toContain("Mostrando 3 de 2.904 luchadores");
+    expect(t).toContain("Mostrando 4 de 2.904 luchadores");
     expect(html).toContain('href="/salon-de-la-fama"');
     expect(t).not.toContain("Restablecer filtros");
     expect(html).not.toContain('class="chips"');
-    // Gold plate for the champion (and first in his description), grey for the
-    // ranked one, an empty spacer for the rest.
-    expect(html).toContain('data-champion="true"');
-    // banderas review (6-dic): the country (under the name) is part of the description too
-    expect(html).toMatch(/aria-describedby="roster-card-1-tag roster-card-1-nickname roster-card-1-country roster-card-1-details"/);
-    expect(t).toContain("Campeón");
-    expect(t).toContain("«The Fearless»");
-    expect(t).toContain("#2 · Mosca");
+    // The band: over the cage, its h2, the champions with «Campeón · División».
+    const banda = html.match(/<section class="band jaula air encendida champs"[\s\S]*?<\/section>/)?.[0] ?? "";
+    expect(banda).toContain('<h2 id="h-campeones">Campeones</h2>');
+    expect(texto(banda)).toContain("Los 2 que llevan cinturón ahora");
+    expect(banda.match(/data-testid="roster-card"/g)).toHaveLength(2);
+    expect(texto(banda)).toContain("Campeón · Mosca");
+    expect(texto(banda)).toContain("Campeona · Mosca (F)");
+    // no nickname in the band (the mock-up); the plate first in the description
+    expect(banda).not.toContain("The Fearless");
+    expect(banda).toMatch(/aria-describedby="roster-card-1-tag roster-card-1-country roster-card-1-details"/);
+    // «La plantilla»: the rest, without repeating the champions.
+    const plantilla = html.slice(html.indexOf('class="band roster"'));
+    expect(plantilla).toContain('<h2 id="h-plantilla">La plantilla</h2>');
+    expect(texto(plantilla)).toContain("2.902 luchadores · los n.º 1 primero");
+    expect(plantilla.match(/data-testid="roster-card"/g)).toHaveLength(2);
+    expect(plantilla).not.toContain('data-champion="true"');
+    expect(texto(plantilla)).toContain("#2 · Mosca");
     expect(html.match(/fc__tag--none/g)).toHaveLength(1);
-    // The pages: «Siguiente» is a link, «Anterior» is not (page 1).
+    // «Cargar 24 más» (disabled until hydrated) and «Mostrando N de T · o ve por páginas».
+    expect(plantilla).toMatch(/<button type="button" class="more__btn" disabled=""[^>]*>Cargar 24 más<\/button>/);
+    expect(texto(plantilla)).toContain("Mostrando 4 de 2.904 · o ve por páginas");
+    // The pages, folded (page 1): «Siguiente» is a link, «Anterior» is not.
+    expect(plantilla).toMatch(/<details class="more__pages"><summary>o ve por páginas<\/summary><nav class="pag"/);
     expect(html).toContain('aria-label="Páginas de la plantilla"');
     expect(html).toContain('aria-label="Ir a la página siguiente"');
     expect(html).toContain('href="/fighters?page=2"');
@@ -134,6 +169,40 @@ describe("/fighters", () => {
     expect(html.match(/<select/g)).toHaveLength(4);
     // Every rule of fighters.css hangs from .lucha (after the photos' preload links).
     expect(html.replace(/^(<link [^>]*\/>)+/, "")).toMatch(/^<div class="lucha">/);
+  });
+
+  it("vista por defecto, página 2: sin banda, la plantilla sigue sin campeones y las páginas abiertas", async () => {
+    const html = await render(
+      { page: "2" },
+      { fighters: [fighter(30, "Uno"), fighter(31, "Dos")], total: 2902, page: 2, totalPages: 121 },
+      RANKINGS,
+      { fighters: [fighter(1, "Joshua Van", { isChampion: true })], total: 2 },
+    );
+    expect(asked).toContainEqual(expect.objectContaining({ page: 2, champions: "exclude" }));
+    expect(html).not.toContain("h-campeones");
+    expect(html).toContain('<h2 id="h-plantilla">La plantilla</h2>');
+    expect(texto(html)).toContain("Mostrando 2 de 2.904");
+    expect(html).toContain('<details class="more__pages" open="">');
+    expect(html).toContain('aria-label="Ir a la página anterior"');
+  });
+
+  it("con búsqueda u orden: sin banda, la lista normal con los campeones en su sitio y su placa dorada", async () => {
+    for (const params of [{ q: "van" }, { sort: "wins" }] as Record<string, string>[]) {
+      const html = await render(params, {
+        fighters: [fighter(1, "Joshua Van", { isChampion: true }), fighter(2, "Manel Kape")],
+        total: 2,
+        totalPages: 1,
+      });
+      expect(asked.some((a) => a.champions), JSON.stringify(params)).toBe(false);
+      expect(html).not.toContain("h-campeones");
+      expect(html).not.toContain("h-plantilla");
+      expect(html).toContain('aria-label="Plantilla"');
+      expect(texto(html)).toContain("Campeón · Mosca");
+      // one page only: no button, no pages
+      expect(html).not.toContain("more__btn");
+      expect(html).not.toContain("more__pages");
+      expect(texto(html)).toContain("Mostrando 2 de 2");
+    }
   });
 
   it("con filtros: el titular dice cuántos, los chips quitan uno y «Restablecer» vuelve a /fighters", async () => {

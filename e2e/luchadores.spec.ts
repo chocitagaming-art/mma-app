@@ -15,15 +15,15 @@ import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
 //   · La tarjeta ENTERA es UN enlace a /fighters/<id>, con el nombre como
 //     nombre accesible y sin enlaces anidados; récord, división, país y
 //     guardia en la descripción; la foto, oculta al lector.
-//   · La foto en RELIEVE: llena el escenario de arriba abajo, se apoya en la
-//     base del marco y el marco empieza más abajo, así que la cabeza sale por
-//     encima. Los lados los recorta el escenario (overflow-x: clip).
+//   · Opción A (luchadores-a, 7-dic-2026), «Cromo sin caja»: sin recuadro. El
+//     luchador, recortado, se apoya en una línea de 2 px (.fc__suelo); la foto
+//     entera dentro de su zona (contain, abajo), sin salirse por los lados.
 //   · En el móvil (≤ 900 px) solo el buscador a la vista: los cuatro <select>
 //     detrás de «Filtros y orden», con aria-expanded de verdad.
 //   · «Mostrando 24 de 2.904», no «of 2904».
 //   · Sin desbordamiento horizontal de 360 a 1920.
-//   · Al pasar el ratón Y con el foco del teclado la foto sube y crece un poco
-//     y el marco se enciende; sin transición con prefers-reduced-motion.
+//   · Al pasar el ratón Y con el foco del teclado la foto sube 5 px y la línea
+//     se pone roja; sin transición con prefers-reduced-motion.
 //   · Las sugerencias del buscador no quedan cortadas por nada.
 //   · Si un nombre ocupa dos líneas, el récord de la fila sigue alineado.
 //   · Las fotos de cuerpo entero de ufc.com se recortan desde arriba.
@@ -290,13 +290,21 @@ for (const motor of ["chromium", "webkit"] as const) {
       );
     });
 
-    test("el resumen dice «de» con punto de millares, no «of»", async ({ pagina }) => {
+    test("el resumen dice «de» con punto de millares, no «of», y cuenta la banda y la plantilla", async ({
+      pagina,
+    }) => {
       await abrir(pagina, "/fighters", 1280);
       const resumen = pagina.locator("main p", { hasText: /^Mostrando/ });
       await expect(resumen).toHaveCount(1);
       const texto = ((await resumen.textContent()) ?? "").replace(/\s+/g, " ").trim();
       expect(texto).not.toMatch(/\bof\b/);
-      expect(texto).toMatch(/^Mostrando 24 de \d{1,3}(\.\d{3})+ luchadores$/);
+      // luchadores-a: en pantalla, los campeones de la banda + 24 de la plantilla.
+      const enPantalla = await pagina.locator('[data-testid="roster-card"]').count();
+      expect(enPantalla).toBeGreaterThan(POR_PAGINA);
+      expect(texto).toMatch(new RegExp(`^Mostrando ${enPantalla} de \\d{1,3}(\\.\\d{3})+ luchadores$`));
+      // El de debajo del botón dice lo mismo.
+      const total = texto.match(/de (\S+) luchadores/)![1];
+      await expect(pagina.getByTestId("roster-more-count")).toHaveText(`Mostrando ${enPantalla} de ${total}`);
     });
 
     test("sin desbordamiento horizontal de 360 a 1920, en claro y en oscuro", async ({ pagina }) => {
@@ -310,7 +318,7 @@ for (const motor of ["chromium", "webkit"] as const) {
       }
     });
 
-    test("la foto va en relieve: llena el escenario, se apoya en la base del marco y no se sale por los lados", async ({
+    test("sin recuadro: la foto entera se apoya en la línea de 2 px y no se sale por los lados", async ({
       pagina,
     }) => {
       // Ventana muy alta: las fotos van en lazy y tienen que cargar TODAS.
@@ -330,27 +338,32 @@ for (const motor of ["chromium", "webkit"] as const) {
         const medidas = await pagina.evaluate((selector) =>
           [...document.querySelectorAll<HTMLElement>(selector)].map((tarjeta) => {
             const escenario = tarjeta.querySelector<HTMLElement>('[data-testid="roster-card-photo"]');
-            const marco = escenario?.querySelector<HTMLElement>(".fc__frame");
+            const suelo = tarjeta.querySelector<HTMLElement>(".fc__suelo");
             const img = escenario?.querySelector("img");
-            if (!escenario || !marco || !img) return null;
+            if (!escenario || !suelo || !img) return null;
             const t = tarjeta.getBoundingClientRect();
             const e = escenario.getBoundingClientRect();
-            const m = marco.getBoundingClientRect();
+            const l = suelo.getBoundingClientRect();
             const c = img.getBoundingClientRect();
+            const estilo = getComputedStyle(tarjeta);
             return {
               cuerpoEntero: decodeURIComponent(img.src).includes("athlete_bio_full_body"),
-              recortaLados: getComputedStyle(escenario).overflowX,
               ajuste: getComputedStyle(img).objectFit,
               posicion: getComputedStyle(img).objectPosition,
-              tarjetaIzq: t.left,
-              tarjetaDer: t.right,
-              escenarioArriba: e.top,
-              marcoArriba: m.top,
-              marcoAbajo: m.bottom,
-              fotoArriba: c.top,
+              recorta: getComputedStyle(escenario).overflow,
+              escenarioAlto: e.height,
+              escenarioAbajo: e.bottom,
+              lineaArriba: l.top,
+              lineaAlto: l.height,
+              lineaAncho: l.width,
+              tarjetaAncho: t.width,
               fotoAbajo: c.bottom,
               fotoIzq: c.left,
               fotoDer: c.right,
+              tarjetaIzq: t.left,
+              tarjetaDer: t.right,
+              // sin recuadro: ni borde, ni sombra, ni fondo en la tarjeta
+              caja: [estilo.borderTopWidth, estilo.boxShadow, estilo.backgroundColor].join(" | "),
             };
           }),
         TARJETAS);
@@ -358,28 +371,26 @@ for (const motor of ["chromium", "webkit"] as const) {
         expect(medidas.length, `${ancho} px: tarjetas`).toBe(POR_PAGINA);
         for (const [i, m] of medidas.entries()) {
           const donde = `[${motor}] ${ancho} px, tarjeta ${i}`;
-          expect(m, `${donde}: sin escenario, marco o <img>`).not.toBeNull();
+          expect(m, `${donde}: sin zona de foto, línea o <img>`).not.toBeNull();
           const d = m!;
-          // The stage clips the sides: nothing of the photo paints outside the card.
-          expect(["clip", "hidden"], `${donde}: el escenario no recorta los lados`).toContain(d.recortaLados);
-          expect(d.ajuste, `${donde}: la foto no cubre su caja`).toBe("cover");
-          expect(
-            d.posicion,
-            `${donde}: posición de la foto`,
-          ).toMatch(d.cuerpoEntero ? /^50% 0(%|px)$/ : /^50% 100%$/);
-          // Standing on the frame's base…
-          expect(Math.abs(d.fotoAbajo - d.marcoAbajo), `${donde}: la foto no pisa la base del marco`).toBeLessThanOrEqual(1);
-          // …filling the stage from its top, which is ABOVE the frame: the relief.
-          expect(Math.abs(d.fotoArriba - d.escenarioArriba), `${donde}: la foto no llega arriba del escenario`).toBeLessThanOrEqual(1);
-          expect(d.marcoArriba - d.fotoArriba, `${donde}: la cabeza no sale por encima del marco`).toBeGreaterThanOrEqual(24);
-          // And inside the card side to side.
+          expect(d.caja, `${donde}: la tarjeta tiene recuadro`).toBe("0px | none | rgba(0, 0, 0, 0)");
+          // La maqueta: 200 px de foto en ordenador, 150 en el móvil.
+          expect(d.escenarioAlto, `${donde}: alto de la foto`).toBe(ancho <= 640 ? 150 : 200);
+          expect(d.ajuste, `${donde}: la foto no va entera`).toBe(d.cuerpoEntero ? "cover" : "contain");
+          expect(d.posicion, `${donde}: posición de la foto`).toMatch(d.cuerpoEntero ? /^50% 0(%|px)$/ : /^50% 100%$/);
+          expect(["hidden", "clip"], `${donde}: la zona no recorta`).toContain(d.recorta);
+          // De pie sobre la línea: la foto acaba donde empieza la línea, de 2 px y tan ancha como la tarjeta.
+          expect(Math.abs(d.fotoAbajo - d.escenarioAbajo), `${donde}: la foto no llega abajo`).toBeLessThanOrEqual(1);
+          expect(Math.abs(d.lineaArriba - d.escenarioAbajo), `${donde}: la línea no está bajo la foto`).toBeLessThanOrEqual(1);
+          expect(d.lineaAlto, `${donde}: grosor de la línea`).toBeCloseTo(2, 0);
+          expect(Math.abs(d.lineaAncho - d.tarjetaAncho), `${donde}: la línea no cruza la tarjeta`).toBeLessThanOrEqual(1);
           expect(d.fotoIzq, `${donde}: la foto se va por la izquierda`).toBeGreaterThanOrEqual(d.tarjetaIzq - 1);
           expect(d.fotoDer, `${donde}: la foto se va por la derecha`).toBeLessThanOrEqual(d.tarjetaDer + 1);
         }
       }
     });
 
-    test("al pasar el ratón y con el foco del teclado, la foto sube y el marco se enciende", async ({
+    test("al pasar el ratón y con el foco del teclado, la foto sube y la línea se pone roja", async ({
       pagina,
     }) => {
       await abrir(pagina, "/fighters", 1280);
@@ -387,23 +398,26 @@ for (const motor of ["chromium", "webkit"] as const) {
       const estado = () =>
         tarjeta.evaluate((a) => {
           const foto = a.querySelector<HTMLElement>('[data-testid="roster-card-photo"] .fc__img');
-          const marco = a.querySelector<HTMLElement>(".fc__frame");
-          const nombre = a.querySelector<HTMLElement>(".fc__name");
+          const suelo = a.querySelector<HTMLElement>(".fc__suelo");
+          const sonda = document.createElement("span");
+          sonda.style.color = "var(--acc)";
+          a.appendChild(sonda);
+          const rojo = getComputedStyle(sonda).color;
+          sonda.remove();
           return {
             foto: foto ? getComputedStyle(foto).transform : "sin caja",
-            marco: marco ? getComputedStyle(marco).boxShadow : "sin marco",
-            subrayado: nombre ? getComputedStyle(nombre).textDecorationLine : "sin nombre",
+            suelo: suelo ? getComputedStyle(suelo).backgroundColor : "sin línea",
+            rojo,
           };
         });
       const reposo = await estado();
       expect(reposo.foto).toBe("none");
-      expect(reposo.subrayado).toBe("none");
+      expect(reposo.suelo, "en reposo la línea ya es roja").not.toBe(reposo.rojo);
 
       await tarjeta.hover();
-      // translateY(-4px) scale(1.035) → matrix(1.035, 0, 0, 1.035, 0, -4).
-      await expect.poll(async () => (await estado()).foto).toMatch(/^matrix\(1\.035, 0, 0, 1\.035, 0, -4\)$/);
-      expect((await estado()).marco, "el marco no cambia al pasar el ratón").not.toBe(reposo.marco);
-      expect((await estado()).subrayado, "el nombre no se subraya").toBe("underline");
+      // translateY(-5px) → matrix(1, 0, 0, 1, 0, -5).
+      await expect.poll(async () => (await estado()).foto).toMatch(/^matrix\(1, 0, 0, 1, 0, -5\)$/);
+      await expect.poll(async () => (await estado()).suelo, { message: "la línea no se pone roja" }).toBe(reposo.rojo);
 
       await pagina.mouse.move(1, 1);
       await expect.poll(async () => (await estado()).foto).toBe("none");
@@ -413,22 +427,26 @@ for (const motor of ["chromium", "webkit"] as const) {
       await tarjeta.focus();
       await expect(tarjeta).toBeFocused();
       expect(await tarjeta.evaluate((a) => a.matches(":focus-visible")), "sin :focus-visible").toBe(true);
-      await expect.poll(async () => (await estado()).foto).toMatch(/^matrix\(1\.035, 0, 0, 1\.035, 0, -4\)$/);
-      await expect
-        .poll(async () => (await estado()).marco, { message: "el marco no cambia con el foco" })
-        .not.toBe(reposo.marco);
+      await expect.poll(async () => (await estado()).foto).toMatch(/^matrix\(1, 0, 0, 1, 0, -5\)$/);
+      await expect.poll(async () => (await estado()).suelo, { message: "con el foco la línea no se pone roja" }).toBe(reposo.rojo);
+      // El foco se ve: contorno sólido de 2 px separado de la tarjeta.
+      const contorno = await tarjeta.evaluate((a) => {
+        const e = getComputedStyle(a);
+        return [e.outlineStyle, e.outlineWidth, e.outlineOffset].join(" ");
+      });
+      expect(contorno).toBe("solid 2px 4px");
     });
 
-    test("con prefers-reduced-motion la foto y el marco no se animan", async ({ pagina }) => {
+    test("con prefers-reduced-motion la foto y la línea no se animan", async ({ pagina }) => {
       const medir = () =>
         pagina.locator(TARJETAS).first().evaluate((a) => {
           const foto = a.querySelector<HTMLElement>('[data-testid="roster-card-photo"] .fc__img');
-          const marco = a.querySelector<HTMLElement>(".fc__frame");
+          const suelo = a.querySelector<HTMLElement>(".fc__suelo");
           const segundos = (valor: string) =>
             Math.max(...valor.split(",").map((v) => (v.trim().endsWith("ms") ? parseFloat(v) / 1000 : parseFloat(v))));
           return {
             foto: foto ? segundos(getComputedStyle(foto).transitionDuration) : -1,
-            marco: marco ? segundos(getComputedStyle(marco).transitionDuration) : -1,
+            suelo: suelo ? segundos(getComputedStyle(suelo).transitionDuration) : -1,
           };
         });
 
@@ -447,6 +465,13 @@ for (const motor of ["chromium", "webkit"] as const) {
 
     test("si un nombre ocupa dos líneas, el récord de su fila sigue alineado", async ({ pagina }) => {
       await abrir(pagina, "/fighters", 360);
+      // luchadores-a: con los nombres de la maqueta (22 / 19 px, muy estrechos)
+      // ningún nombre de la primera página parte en dos. El caso se fuerza: la
+      // primera tarjeta lleva un nombre real de los largos de la base, repetido
+      // («Yoshihiro Akiyama Yoshihiro Akiyama», que parte a cualquier ancho).
+      await pagina.locator(`${TARJETAS} .fc__name`).first().evaluate((n) => {
+        n.textContent = "Yoshihiro Akiyama Yoshihiro Akiyama Yoshihiro Akiyama";
+      });
       let partidos = 0;
       for (const ancho of [360, 390, 768, 1024]) {
         await pagina.setViewportSize({ width: ancho, height: 900 });
@@ -498,6 +523,8 @@ for (const motor of ["chromium", "webkit"] as const) {
       await pagina.keyboard.press("/");
       await expect(buscador).toHaveValue("a/");
 
+      // Las páginas esperan plegadas bajo «o ve por páginas» (luchadores-a).
+      await pagina.locator(".more__pages > summary").click();
       // El lado sin destino: un span con la misma caja de 44 × 44 y su marco, apagado.
       const apagado = pagina.locator('.pag span.pag__s[aria-disabled="true"]');
       await expect(apagado).toHaveCount(1);
