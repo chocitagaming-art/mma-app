@@ -145,6 +145,30 @@ export function frozenForecastFor(
   return model || casas ? { model, casas } : null;
 }
 
+/**
+ * [pro] What of the frozen model may cross to the browser. The model pieces
+ * are client components: whatever the page passes them travels in the RSC
+ * payload, even what <ProOnly> does not draw (review of 7-dic, Codex: with the
+ * switch on, the HTML hid the figure and the payload carried it, with the
+ * factors). Off: the model as it is. On: only what is free (lib/pro.ts): the
+ * pick as 1 / 0,5 / 0 (so «Acertó/Falló» reads the same), the confidence tier
+ * and when it was stored; no figure, no factors, no method.
+ */
+export function frozenModelForClient(model: FrozenModel, enabled: boolean): FrozenModel {
+  if (!enabled) return model;
+  const pick = model.redProbability > model.blueProbability ? 1 : model.redProbability < model.blueProbability ? 0 : 0.5;
+  return {
+    redProbability: pick,
+    blueProbability: 1 - pick,
+    lowConfidence: model.lowConfidence,
+    topFeatures: [],
+    methodPrediction: null,
+    featureContributions: null,
+    modelTrainedAt: null,
+    frozenAt: model.frozenAt,
+  };
+}
+
 /** Did the pick (the corner over 50 %) win? null = «a la par» or no winner. */
 export function forecastHit(pRed: number, winner: "red" | "blue" | null): boolean | null {
   if (winner == null || pRed === 0.5) return null;

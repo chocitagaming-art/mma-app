@@ -19,9 +19,10 @@ import {
 } from "@/components/market-model-comparison";
 import { buildFightGripView } from "@/lib/fight-grip-view";
 import { buildFightTimeline } from "@/lib/fight-timeline";
-import { frozenForecastFor } from "@/lib/frozen-forecast";
+import { frozenForecastFor, frozenModelForClient } from "@/lib/frozen-forecast";
 import { lastKnownPass } from "@/lib/live-event";
 import { marketFavorite } from "@/lib/odds";
+import { PRO_GATE_ENABLED } from "@/lib/pro";
 import { getFightGripStats } from "@/lib/queries/fight-grip";
 import { getFightForecastRows } from "@/lib/queries/fight-forecast";
 import { getFightDetail, getFightRoundStats } from "@/lib/queries/fights";
@@ -131,6 +132,10 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   // a frozen model forecast gets its own band at the bottom, in place of the
   // odds line (it carries the odds as they were stored).
   const frozenBand = !showComparison && frozen?.model != null && fight.red.id != null && fight.blue.id != null;
+  // [pro] The model pieces are client components: what they get travels to the
+  // browser even where <ProOnly> draws the notice. With the switch on, only
+  // what is free crosses (lib/frozen-forecast.ts, frozenModelForClient).
+  const clientModel = frozen?.model ? frozenModelForClient(frozen.model, PRO_GATE_ENABLED) : null;
   const winnerCorner =
     fight.winnerId == null
       ? null
@@ -186,7 +191,7 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
           fightId={fightId}
           redFighterId={fight.red.id}
           blueFighterId={fight.blue.id}
-          frozen={frozen?.model ?? null}
+          frozen={clientModel}
           // A frozen forecast is compared with the odds frozen with it (review of 7-dic).
           frozenCasas={frozen?.casas ?? null}
         >
@@ -378,14 +383,14 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
       {/* final/pelea.html §6: the odds of a finished or cancelled fight, one
           line at the very bottom, «Favorito de las casas». An upcoming bout has
           them in its model block, at the top. */}
-      {frozenBand && frozen?.model && fight.red.id != null && fight.blue.id != null ? (
+      {frozenBand && clientModel && fight.red.id != null && fight.blue.id != null ? (
         <FrozenForecastBand
           redName={fight.red.name}
           blueName={fight.blue.name}
           redFighterId={fight.red.id}
           blueFighterId={fight.blue.id}
-          model={frozen.model}
-          casas={frozen.casas}
+          model={clientModel}
+          casas={frozen?.casas ?? null}
           closing={favorite}
           winner={winnerCorner}
         />
