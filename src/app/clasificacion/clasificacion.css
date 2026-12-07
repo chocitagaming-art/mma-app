@@ -645,9 +645,10 @@
       transform: rotate(180deg);
     }
     /* Codex on d-8: a fixed 190 px left the name 82 px at 320. The photo
-       follows the screen (~187 at 390, as the mockup; ~154 at 320). */
+       follows the screen and the text keeps 152 px from 320 to 390 (190 at
+       390, as the mockup; «Campeona» went 1 px out at 320 with 48vw). */
     .clasif .ch {
-      grid-template-columns: clamp(140px, 48vw, 190px) minmax(0, 1fr);
+      grid-template-columns: clamp(120px, calc(100vw - 200px), 190px) minmax(0, 1fr);
       padding: var(--s5) 0 0;
     }
     .clasif .ch__name {
