@@ -96,6 +96,19 @@ describe("NextBoutFaceOff (ficha)", () => {
     expect(sin).not.toContain("l3__rk");
   });
 
+  // e-apodo (the owner, 7-dic): «Do Bronxs» is about the NAME, so it goes on the name's plate,
+  // under it; the data plate keeps only country and record.
+  it("the nickname sits on the name's plate, not on the country's («Do Bronxs» under Charles Oliveira)", () => {
+    const red = { ...corner(1, "Charles Oliveira"), nickname: "Do Bronxs", nationality: "Brazil" };
+    const html = renderToStaticMarkup(createElement(NextBoutFaceOff, { fight: fight({ red }), count: 1 }));
+    const nombre = html.match(/<p class="l3__name">[\s\S]*?<\/p>/)?.[0] ?? "";
+    const datos = html.match(/<p class="l3__sub">[\s\S]*?<\/p>/)?.[0] ?? "";
+    expect(texto(nombre)).toBe("Charles Oliveira «Do Bronxs»");
+    expect(nombre).toContain('class="l3__nk"');
+    expect(datos).not.toContain("Do Bronxs");
+    expect(texto(datos)).toMatch(/^Brasil · 20-5-0$/);
+  });
+
   // Review of 29-nov: on the fighter page the face-off starts ~1.900 px down at
   // 390, and its two <img> loaded eagerly, competing with the hero's LCP.
   it("its photos load lazily: it sits far below the first screen", () => {

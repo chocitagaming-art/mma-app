@@ -138,15 +138,14 @@ function Corner({
           ) : (
             <span data-testid="face-off-name">{fighter.name}</span>
           )}
+          {/* e-apodo (the owner, 7-dic): the nickname belongs to the NAME, so it goes on the name's
+              plate, under it, in small ink; not on the country's. At every width (the owner chose A for
+              phones too). data-testid: e2e/careo-fotos.spec.ts writes long real nicknames here. */}
+          <span className="l3__nk">
+            <span data-testid="face-off-nickname">{nick}</span>
+          </span>
         </p>
         <p className="l3__sub">
-          {/* The nickname only on the desktop (.l3__nk hides under 901 px). */}
-          <span className="l3__nk">
-            {/* data-testid: e2e/careo-fotos.spec.ts writes long real nicknames here. */}
-            <span data-testid="face-off-nickname">{nick}</span>
-            {/* e-placa: the «·» apart, so a stacked plate (901-1279 px) can drop it. */}
-            {nick ? <span className="l3__sep">{" · "}</span> : null}
-          </span>
           {/* banderas (the owner, 6-dic, lifts r-6): the flag and the country in
               Spanish in EVERY variant and at every width, before the record
               (banderas.html §3.3). A corner still to be named has no country. */}

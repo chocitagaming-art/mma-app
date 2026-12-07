@@ -1216,6 +1216,10 @@ textarea.inp{min-height:216px;resize:vertical}
 .cara__c .l3__name a{display:inline-flex;align-items:center;min-height:32px;color:inherit;text-decoration:none}
 .cara__c .l3__name a:hover{text-decoration:underline;text-underline-offset:.12em}
 .cara__c .l3__sub small{display:block;margin-top:3px;font-size:.78rem;color:var(--air-ink-3)}
+/* e-apodo: the nickname on the name's plate, under the name, small, in the plate's own ink, at every width */
+.cara__c .l3__name .l3__nk{display:block;margin:.05em 0 .3em;font:500 .85rem/1.15 var(--f-text);font-stretch:100%;
+  text-transform:none;letter-spacing:0;color:var(--air-bg);opacity:.72}
+.cara__c .l3__name .l3__nk:has(>[data-testid="face-off-nickname"]:empty){display:none}
 .cara__mid .vs{margin:0 auto var(--s3);width:58px;height:58px}
 /* the winner's seal: ink, never red (under the blue corner a red «Gana» read as the red corner winning) */
 .plate--win{background:var(--air-ink);color:var(--air-bg)}
@@ -1305,8 +1309,9 @@ textarea.inp{min-height:216px;resize:vertical}
      final/v2/portada.html (≤ 900: .l3__nk hidden). An unscoped
      `.cara__c .l3__nk{display:inline}` (tanda 4) showed nickname and country:
      «The Last Stylebender» · Nigeria took 2-3 lines in one corner and «Bullet»
-     · Rusia one in the other. One line each, same height, in every FaceOff. */
-  .cara__c .l3__nk{display:none}
+     · Rusia one in the other. One line each, same height, in every FaceOff.
+     e-apodo (the owner, 7-dic) lifts it for the nickname: it now lives on the NAME's plate, under the
+     name, on phones too (the rule that shows it is `.cara__c .l3__name .l3__nk`, out of this block). */
   /* banderas (the owner, 6-dic, lifts r-6 for the country): flag + country before the record, out of
      .l3__nk; no «·» here. The country has its OWN line and the record its own, in both corners: with
      the record beside the country when it fitted, «México 24-10-2» took one line and «Estados Unidos»
@@ -1330,9 +1335,6 @@ textarea.inp{min-height:216px;resize:vertical}
 @media (min-width:901px) and (max-width:1279px){
   .cara__c .l3__sub{display:grid;grid-template-columns:auto auto;justify-content:start;align-items:center;gap:2px .3em}
   .cara__c--b .l3__sub{justify-content:end;justify-items:end}
-  .cara__c .l3__nk{grid-column:1/-1}
-  .cara__c .l3__nk:has(>[data-testid="face-off-nickname"]:empty){display:none}
-  .cara__c .l3__sep{display:none}
   .cara__c .l3__sub small{grid-column:1/-1}
 }
 @media (max-width:480px){.cara__c .cara__ph,.cara--res .cara__c .cara__ph{height:240px}.cara__c .l3__sub{font-size:.72rem}.cara .clock__u{min-width:48px}}
