@@ -228,7 +228,7 @@ function stateParts(
       if (!focus) return null;
       // ESPN's break is the TEXT «-», not null (fix 6-dic): only a running «m:ss» is a clock;
       // [b-descanso] 7-dic: «End of round» at the bell is the break, «Descanso» (lib/live-clock).
-      const { left: clock, rest, ended } = liveClock(period, focus.clock, focus.status ?? null);
+      const { left: clock, rest, ended } = liveClock(period, focus.clock, focus.status ?? null, null, focus.stopped);
       return {
         plates: (
           <Plate kind="tally">

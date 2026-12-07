@@ -216,11 +216,13 @@ export function fichaFilmClock(
   ongoing: false | { period: number; displayClock: string | null; statusName?: string | null } = false,
   /** Review 7-dic: the fight's scheduled rounds; after the last one there is no «Descanso» (filmClockOn). */
   scheduledRounds?: number | null,
+  /** [e-ko-mitad] ESPN has held its «End» clock (lib/live-event stoppageHeld). */
+  held = false,
 ): { round: number; clock: string; label: string; official: boolean; left: boolean; ended?: true } {
   const end = fichaFilmEndSeconds(endRound, endTime);
   if (end == null || endRound == null) {
     return ongoing
-      ? { ...filmClockOn(ongoing, scheduledRounds), official: false }
+      ? { ...filmClockOn(ongoing, scheduledRounds, held), official: false }
       : { ...filmClock(now), official: false, left: false };
   }
   const clock = filmMmss(end - (endRound - 1) * 300);

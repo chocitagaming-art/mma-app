@@ -106,9 +106,11 @@ export function filmClockOn(
   },
   /** Review 7-dic: the last scheduled round; at its bell the judges decide, no «Descanso» («R3 —»). */
   lastRound?: number | null,
+  /** [e-ko-mitad] ESPN has held this «End» clock (lib/live-event stoppageHeld). */
+  held = false,
 ): { round: number; clock: string; label: string; left: boolean; ended?: true } {
   // The scoreboard's own function (lib/live-clock.ts), so the two never disagree.
-  const now = liveClock(last.period, last.displayClock, last.statusName ?? null, lastRound);
+  const now = liveClock(last.period, last.displayClock, last.statusName ?? null, lastRound, held);
   if (now.left != null) {
     return { round: last.period, clock: now.left, label: `R${last.period}, quedan ${now.left}`, left: true };
   }

@@ -339,7 +339,7 @@ describe("LiveHead · the state line (.st), state by state", () => {
   // [e-ko-mitad] (the owner, 7-dic): this test kept ESPN's frozen clock («Asalto 2 · quedan 4:15»,
   // as if they kept fighting). Changed on purpose: «Fin del R2 · esperando a ESPN».
   it("e-ko-mitad: un KO parado en «End R2 · 4:15» → «Esperando a ESPN» + «Fin del R2», sin reloj ni descanso", () => {
-    const rows = nightRows({ onAir: { clock: "4:15", status: "STATUS_END_OF_ROUND" } });
+    const rows = nightRows({ onAir: { clock: "4:15", status: "STATUS_END_OF_ROUND", stopped: true } });
     const m = html(view("combate", rows[6], rows), { period: 2 });
     const st = text(block(m, "st"));
     // the wait in the label, which the phone keeps (its small line is hidden there)
@@ -347,6 +347,15 @@ describe("LiveHead · the state line (.st), state by state", () => {
     expect(st).not.toContain("quedan");
     expect(st).not.toContain("4:15");
     expect(st).not.toContain("Descanso");
+  });
+
+  // Review 7-dic: ESPN tags a round still being fought «End of round» (15409: R3 2:29 → 0:22, a decision).
+  it("e-ko-mitad: «End R3 · 1:58» sin sostener (siguen peleando, 15409) → «Asalto 3 · quedan 1:58», no «Esperando a ESPN»", () => {
+    const rows = nightRows({ onAir: { clock: "1:58", status: "STATUS_END_OF_ROUND" } });
+    const m = html(view("combate", rows[6], rows), { period: 3 });
+    expect(text(block(m, "st"))).toContain("Asalto 3 · quedan 1:58");
+    expect(text(m)).not.toContain("Esperando a ESPN");
+    expect(text(m)).not.toContain("Fin del R3");
   });
 
   // [b-jueces] (the owner, 7-dic): the long case of directo-1-sellando.html, «Fin del R3» + «A los jueces».

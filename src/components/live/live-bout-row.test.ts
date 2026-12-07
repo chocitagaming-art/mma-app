@@ -147,9 +147,15 @@ describe("LiveBoutRow: the five states, with their text and their .fr--*", () =>
   });
 
   // [e-ko-mitad] (the owner, 7-dic): a KO frozen at «End R2 · 4:15» is not «Asalto 2 · quedan 4:15».
-  it("e-ko-mitad: «End R2» with ESPN's clock left at 4:15 → «Fin del R2 · esperando a ESPN»", () => {
-    const m = html(row(bout(), { state: "live", confirmed: true, clock: "4:15", status: "STATUS_END_OF_ROUND" }), { round: 2 });
+  it("e-ko-mitad: «End R2» with ESPN's clock left at 4:15 and held (`stopped`) → «Fin del R2 · esperando a ESPN»", () => {
+    const m = html(row(bout(), { state: "live", confirmed: true, clock: "4:15", status: "STATUS_END_OF_ROUND", stopped: true }), { round: 2 });
     expect(stateText(m)).toBe("En curso Fin del R2 · esperando a ESPN");
+  });
+
+  // Review 7-dic: ESPN tags a round still being fought «End of round» (15409: R3 2:29 → 0:22).
+  it("e-ko-mitad: «End R3 · 1:58» not held (still fighting, 15409) → «Asalto 3 · quedan 1:58»", () => {
+    const m = html(row(bout(), { state: "live", confirmed: true, clock: "1:58", status: "STATUS_END_OF_ROUND" }), { round: 3 });
+    expect(stateText(m)).toBe("En curso Asalto 3 · quedan 1:58");
   });
 
   it("no clock (null) but a fight on (IN_PROGRESS) → still «Combate N de M», never «Asalto 1» / «Asalto 0»", () => {

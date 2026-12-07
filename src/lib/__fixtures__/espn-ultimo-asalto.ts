@@ -164,3 +164,29 @@ export const ESPN_21253 = series("2026-12-05", [
   ["in", "END_OF_ROUND", 3, "-", "15:38:31"],
   ["post", "FINAL", 3, "-", "15:40:30"],
 ]);
+
+// [e-ko-mitad] review (7-dic), an EARLIER round, as it really came:
+// - 21249 (5-dic, KO R2 0:44): ONE «End R2 · 4:15» sample (the ingest stores
+//   a sample only when something changes), END_OF_FIGHT 3,5 min later.
+// - 12872 (25-jul, U-DEC): ESPN tags the R2 «End of round» with the clock
+//   running (4:34 → 2:01) for 3 min, then IN_PROGRESS again.
+export const ESPN_21249_R2 = series("2026-12-05", [
+  ["in", "END_OF_ROUND", 2, "4:15", "19:06:38"],
+  ["in", "END_OF_FIGHT", 2, "4:15", "19:10:07"],
+  ["post", "FINAL", 2, "0:44", "19:10:51"],
+]);
+
+export const ESPN_12872_R2 = series("2026-07-25", [
+  ["in", "END_OF_ROUND", 2, "4:34", "13:49:15"],
+  ["in", "END_OF_ROUND", 2, "4:34", "13:49:40"],
+  ["in", "END_OF_ROUND", 2, "3:33", "13:50:04"],
+  ["in", "END_OF_ROUND", 2, "3:33", "13:50:28"],
+  ["in", "END_OF_ROUND", 2, "3:02", "13:50:53"],
+  ["in", "END_OF_ROUND", 2, "2:31", "13:51:18"],
+  ["in", "END_OF_ROUND", 2, "2:31", "13:51:42"],
+  ["in", "END_OF_ROUND", 2, "2:01", "13:52:07"],
+  ["in", "IN_PROGRESS_2", 2, "1:30", "13:52:31"],
+  ["in", "IN_PROGRESS_2", 2, "1:00", "13:52:56"],
+  ["in", "IN_PROGRESS_2", 2, "0:29", "13:53:20"],
+  ["in", "END_OF_ROUND", 2, "-", "13:54:33"],
+]);

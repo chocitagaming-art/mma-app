@@ -56,6 +56,12 @@ export type LiveRow = {
    * «End R{round}». Optional (7-dic): null or absent otherwise.
    */
   lastRound?: { round: number; judges: boolean } | null;
+  /**
+   * [e-ko-mitad] review 7-dic: ESPN has held a round ended with time left
+   * (stoppageHeld): lib/live-clock.ts says «Fin del R2 · esperando a ESPN».
+   * Optional: absent, a clock with time left is a clock.
+   */
+  stopped?: true;
 };
 
 export type LiveHeadline = { lead: string; strong: string | null; small: string | null };

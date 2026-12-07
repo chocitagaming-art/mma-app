@@ -15,6 +15,10 @@ import type { LiveRow } from "@/lib/live-view-types";
 // - [e-ko-mitad] 7-dic: «End of round» with time LEFT on the clock (a KO: 21249
 //   sat at «End R2 · 4:15» for minutes) is no clock and no break: «Fin del R2 ·
 //   esperando a ESPN». The bell (clock run out) is still «Descanso».
+//   Review 7-dic: only once ESPN has HELD it (`held`, lib/live-event
+//   stoppageHeld): ESPN also tags a round still being fought «End of round»
+//   with its clock running (15409: R3 2:29 → 0:22; 12872: R2). Not held, it is
+//   the clock, as before.
 
 export type LiveClock = {
   round: number | null;
@@ -22,7 +26,7 @@ export type LiveClock = {
   left: string | null;
   /** Between two rounds (roundBell: «End R1» at the bell, or IN_PROGRESS «-»), not after the last one. */
   rest: boolean;
-  /** [e-ko-mitad] ESPN ended the round with time left (a stoppage it has not closed yet). */
+  /** [e-ko-mitad] ESPN ended the round with time left and held it (a stoppage it has not closed yet). */
   ended?: true;
 };
 
@@ -41,13 +45,15 @@ export function liveClock(
   statusName: string | null,
   /** The fight's last scheduled round; at its bell there is no break. Unknown: any bell is one. */
   lastRound?: number | null,
+  /** [e-ko-mitad] ESPN has held this «End» clock (stoppageHeld); without it, a clock with time left is a clock. */
+  held = false,
 ): LiveClock {
   const round = period != null && Number.isFinite(period) ? period : null;
   if (roundBell(statusName, displayClock)) {
     const over = lastRound != null && round != null && round >= lastRound;
     return { round, left: null, rest: !over };
   }
-  if (statusName === "STATUS_END_OF_ROUND" && runningClockSeconds(displayClock) != null) {
+  if (held && statusName === "STATUS_END_OF_ROUND" && runningClockSeconds(displayClock) != null) {
     return { round, left: null, rest: false, ended: true };
   }
   return { round, left: runningClockSeconds(displayClock) != null ? displayClock!.trim() : null, rest: false };

@@ -23,6 +23,7 @@ import { filmHeadline } from "@/lib/fight-film-headline";
 import { displayLastName } from "@/lib/fight-headline";
 import { buildFightTimeline, type FightTimelineSample } from "@/lib/fight-timeline";
 import { ENDED_WAIT, REST_WORD } from "@/lib/live-clock";
+import { stoppageHeld } from "@/lib/live-event";
 import type { FightCompetitor } from "@/lib/types";
 
 // d-14 (d14-5) · «La película» of /fights/[id], the server piece (mock-up
@@ -69,6 +70,8 @@ export type FightFilmProps = {
    * Whole → the bars are the record's; missing or partial → ESPN's live count.
    */
   acta?: readonly FichaActaRound[];
+  /** [e-ko-mitad] The time to measure against how long ESPN has held a round ended with time left (stoppageHeld); default now. */
+  now?: Date;
 };
 
 type Corner = "r" | "b";
@@ -127,6 +130,7 @@ export function FightFilm({
   endTime,
   beside = false,
   acta = [],
+  now,
 }: FightFilmProps) {
   // Same condition as the page's hasFilm (fights/[id]/page.tsx): no timeline,
   // no film.
@@ -145,7 +149,14 @@ export function FightFilm({
   // (in the break, ESPN's «-»: «R2 —», as /en-vivo's scoreboard)
   const last = samples[samples.length - 1];
   const ongoing = last?.state === "in" ? last : false;
-  const clock = fichaFilmClock(timeline.totalSeconds, endRound, endTime, ongoing, scheduledRounds);
+  const clock = fichaFilmClock(
+    timeline.totalSeconds,
+    endRound,
+    endTime,
+    ongoing,
+    scheduledRounds,
+    ongoing ? stoppageHeld(samples, now) : false,
+  );
   // [pelicula] 6-dic: the bars per round under the chart (film-rounds.tsx, shared with /en-vivo).
   // [b-acta] 7-dic: from the official record when the page has it whole; ESPN's live count otherwise.
   const { rounds: roundStrikes, source: roundSource } = fichaFilmRoundStrikes(samples, acta, red.id, blue.id, endRound);

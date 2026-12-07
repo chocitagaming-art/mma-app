@@ -999,3 +999,36 @@ describe("screenOff: the off screen never reads the page state (P0-3)", () => {
     expect(liveSegmentAt(CANDIDATE, new Date(MAIN + MIN))).toBe("main");
   });
 });
+
+// [e-ko-mitad] review (7-dic): a round ESPN ended with time left is a stoppage
+// (the row's `stopped`) only once ESPN has held it 90 s (stoppageHeld): ESPN
+// also tags a round still being fought «End of round» (15409, 12872).
+describe("buildLiveView · e-ko-mitad: la fila sabe si ESPN sostiene el fin de asalto con tiempo", () => {
+  const KO = PRELIMS + 25 * MIN;
+  function koView(now: number) {
+    const bouts = afterOpener();
+    return buildLiveView(
+      snap({
+        now,
+        bouts,
+        live: [liveRow(byId(bouts, 102), "in", { period: 2, clock: "4:15", statusName: "STATUS_END_OF_ROUND" })],
+        samples: [
+          postSample(101, PRELIMS + 12 * MIN),
+          [102, [{ state: "in", statusName: "STATUS_END_OF_ROUND", period: 2, displayClock: "4:15", byFighter: {}, sampledAt: pg(KO) }]],
+        ],
+      }),
+    );
+  }
+
+  it("21249: «End R2 · 4:15» recién llegado → en curso y sin `stopped` (puede seguir el asalto)", () => {
+    const view = koView(KO + 30_000);
+    expect(view.state).toBe("combate");
+    expect(view.focus?.stopped ?? false).toBe(false);
+  });
+
+  it("21249: el mismo «End R2 · 4:15» 90 s después → `stopped` (Fin del R2 · esperando a ESPN)", () => {
+    const view = koView(KO + 90_000);
+    expect(view.state).toBe("combate");
+    expect(view.focus?.stopped).toBe(true);
+  });
+});
