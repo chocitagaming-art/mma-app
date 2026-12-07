@@ -232,6 +232,16 @@ describe("FrozenForecastBand (a finished fight with its frozen forecast)", () =>
     expect(t).toContain("cuotas de cierre");
   });
 
+  // Review of 7-dic (Codex): the closing odds were not stored with the
+  // forecast, so they get no «Acertó/Falló» beside the stored model's: the
+  // history has no measure of the odds for that fight either.
+  it("the closing odds get no hit or miss of their own (only the stored odds do)", () => {
+    const t = texto(band({ casas: null, closing: market, winner: "red" }));
+    expect(t).toContain("cuotas de cierre");
+    expect(t).toMatch(/Modelo\s*Falló/);
+    expect(t).not.toMatch(/Casas\s*(Acertó|Falló)/);
+  });
+
   it("low confidence: said, and no verdict against the odds", () => {
     const t = texto(band({ model: { ...frozen, lowConfidence: true } }));
     expect(t).toContain("Baja confianza");

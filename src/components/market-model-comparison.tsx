@@ -560,7 +560,9 @@ export function FrozenForecastBand({
   const frozenAt = formatFrozenAt(model.frozenAt);
   const market = casas ?? closing;
   const modelHit = forecastHit(model.redProbability, winner);
-  const casasHit = market ? forecastHit(market.redImplied, winner) : null;
+  // Only the odds stored WITH the forecast get a hit or miss: the closing ones
+  // were not part of it, and the history does not measure them either (review of 7-dic).
+  const casasHit = casas ? forecastHit(casas.redImplied, winner) : null;
   const comparison = market
     ? compareModelVsMarket(
         { redImplied: market.redImplied, blueImplied: market.blueImplied },
