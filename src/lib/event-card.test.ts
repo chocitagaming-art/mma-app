@@ -270,6 +270,29 @@ describe("mainBoutOf (which bout is the main event: only when it is known)", () 
     ).toBeNull();
     expect(mainBoutOf([])).toBeNull();
   });
+  // [b-pre2001] (revisión del 7-dic): la final de un torneo de una noche ya no
+  // es cinturón, pero en el UFC 10, el Ultimate Ultimate '95 y el '96 era el
+  // combate estelar, y sin bout_order era su ÚNICA marca de ufcstats. Sin esto
+  // las tres veladas se quedaban sin titular y sin la foto del ganador.
+  it("🔴 no bout_order, no belt and ONE tournament final (UFC 10) → the final, without becoming a title", () => {
+    const final = bout({ fightId: 11549, boutOrder: null, isTournamentFinal: true });
+    const main = mainBoutOf([bout({ fightId: 11540, boutOrder: null }), final, bout({ fightId: 11541, boutOrder: null })]);
+    expect(main).toBe(final);
+    expect(main?.isTitleFight).toBe(false);
+  });
+  it("one belt AND a tournament final (UFC 5) → the belt (the superfight), never the final", () => {
+    const superfight = bout({ fightId: 11605, boutOrder: null, isTitleFight: true });
+    const final = bout({ fightId: 11604, boutOrder: null, isTournamentFinal: true });
+    expect(mainBoutOf([final, superfight])).toBe(superfight);
+  });
+  it("two tournament finals and no belt (UFC 13: heavy and light) → unknown", () => {
+    expect(
+      mainBoutOf([
+        bout({ fightId: 11514, boutOrder: null, isTournamentFinal: true }),
+        bout({ fightId: 11515, boutOrder: null, isTournamentFinal: true }),
+      ]),
+    ).toBeNull();
+  });
 });
 
 describe("upcomingMainHeadline (the titular of an upcoming event, from its main event)", () => {

@@ -131,6 +131,8 @@ export function eventHeaderTitle(o: {
  * opened with Shamrock vs. Leopoldo; its main event was Mir vs. Sylvia): then
  * only the ONE title fight of the card says which it was. No title fight, or
  * two (UFC 306) → null: no headline and no winner photo rather than a false one.
+ * [b-pre2001] With no belt, the ONE tournament final of a pre-2001 card (UFC
+ * 10, Ultimate Ultimate '95 and '96): the main event, without its title plate.
  */
 export function mainBoutOf(bouts: EventBout[]): EventBout | null {
   let main: EventBout | null = null;
@@ -139,7 +141,11 @@ export function mainBoutOf(bouts: EventBout[]): EventBout | null {
   }
   if (main) return main;
   const titles = bouts.filter((b) => b.isTitleFight);
-  return titles.length === 1 ? titles[0] : null;
+  if (titles.length > 0) return titles.length === 1 ? titles[0] : null;
+  // [b-pre2001] No belt at all: a one-night tournament's final (UFC 10, the
+  // Ultimate Ultimates) was the main event, though it is not a title.
+  const finals = bouts.filter((b) => b.isTournamentFinal);
+  return finals.length === 1 ? finals[0] : null;
 }
 
 /**

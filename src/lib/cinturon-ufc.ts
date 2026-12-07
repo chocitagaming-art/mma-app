@@ -71,6 +71,22 @@ export function cinturonUfcSql(fight = "fi", event = "e"): string {
 }
 
 /**
+ * [b-pre2001] La otra cara de la regla: la final de un torneo de una noche que
+ * ufcstats marca como título (antes de 2001 y con alguno de los dos repitiendo
+ * esa noche). NO es un cinturón, pero sí el combate estelar de su velada: en el
+ * UFC 10 (11549), el Ultimate Ultimate '95 (11574) y el '96 (11531), sin
+ * bout_order, era su única marca, y sin esta columna `mainBoutOf` se quedaba
+ * sin estelar (revisión del 7-dic). Booleano SQL nunca NULL, para
+ * `AS is_tournament_final`.
+ */
+export function finalDeTorneoMarcadaSql(fight = "fi", event = "e"): string {
+  return (
+    `COALESCE(${fight}.is_title_fight AND ${event}.event_date < DATE '${ERA_CINTURON_DESDE}' ` +
+    `AND ${finalDeTorneoSql(fight)}, false)`
+  );
+}
+
+/**
  * La misma pregunta para el historial de ESPN (`fight_history_espn`). Ahí no
  * hay asaltos programados, pero sí la promotora y el nombre del evento: las
  * finales de la Season 2 del Road to UFC (3-feb-2024) no están en `fights` y

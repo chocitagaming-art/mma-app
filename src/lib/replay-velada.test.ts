@@ -75,7 +75,7 @@ function statesAt(t: Date) {
 const EVENT_BOUT_KEYS = {
   fightId: true, weightClass: true, method: true, endRound: true, endTime: true,
   scheduledRounds: true, winnerId: true, boutOrder: true, cardSegment: true,
-  status: true, isTitleFight: true, isFotn: true, oddsRed: true, oddsBlue: true,
+  status: true, isTitleFight: true, isTournamentFinal: true, isFotn: true, oddsRed: true, oddsBlue: true,
   red: true, blue: true,
 } satisfies Record<keyof EventBout, true>;
 const FIGHTER_KEYS = {
@@ -97,7 +97,11 @@ describe("velada-1100.json (the frozen event)", () => {
     expect(Object.keys(V.event).sort()).toEqual(Object.keys(EVENT_DETAIL_KEYS).sort());
     expect(V.event.bouts).toHaveLength(12);
     for (const bout of V.event.bouts) {
-      expect(Object.keys(bout).sort()).toEqual(Object.keys(EVENT_BOUT_KEYS).sort());
+      // isTournamentFinal ([b-pre2001], 7-dic) is optional and postdates the
+      // frozen card: a 2026 event has no pre-2001 tournament final.
+      expect(Object.keys(bout).filter((key) => key !== "isTournamentFinal").sort()).toEqual(
+        Object.keys(EVENT_BOUT_KEYS).filter((key) => key !== "isTournamentFinal").sort(),
+      );
       for (const side of [bout.red, bout.blue]) {
         const required = Object.keys(FIGHTER_KEYS).filter((key) => key !== "isPotn");
         // isPotn only travels when true (getEventDetail decorates it).

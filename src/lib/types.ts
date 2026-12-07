@@ -466,6 +466,11 @@ export type EventBout = {
   // BE9b + [d-titulo]: pelea por el cinturón UFC (cinturon-ufc.ts), no las
   // finales del TUF ni del Road to UFC que ufcstats marca igual.
   isTitleFight: boolean;
+  // [b-pre2001]: final de un torneo de una noche (antes de 2001) que ufcstats
+  // marca como título. No es cinturón (isTitleFight false), pero sí el estelar
+  // si la velada no tiene bout_order ni cinturón (mainBoutOf). Opcional: solo
+  // la cartelera de events.ts la rellena.
+  isTournamentFinal?: boolean;
   // BE3: bono "Pelea de la Noche" (FOTN). Opcional: solo getEventDetail.
   isFotn?: boolean;
   oddsRed: number | null;

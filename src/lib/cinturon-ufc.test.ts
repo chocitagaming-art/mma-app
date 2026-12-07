@@ -24,6 +24,7 @@ import {
   cinturonUfcEspnSql,
   cinturonUfcSql,
   ERA_CINTURON_DESDE,
+  finalDeTorneoMarcadaSql,
   finalDeTorneoSql,
 } from "@/lib/cinturon-ufc";
 import { sql } from "@/lib/db";
@@ -245,8 +246,11 @@ function cartelera(texto: string, filas: Fila[], fecha: string): Fila[] {
         otra.fight_id !== fila.fight_id &&
         [otra.red_id, otra.blue_id].some((id) => id === fila.red_id || id === fila.blue_id),
     );
+  // [b-pre2001] La columna de la final de torneo, solo si la consulta la pide.
+  const pideFinal = texto.includes(`${finalDeTorneoMarcadaSql("fi", "ev")} AS is_tournament_final`);
   return filas.map((fila) => ({
     ...fila,
+    ...(pideFinal ? { is_tournament_final: fila.is_title_fight && pre2001 && finalDeTorneo(fila) } : {}),
     is_title_fight: conRegla
       ? fila.is_title_fight &&
         (pre2001 || fila.scheduled_rounds !== 3 || salvados.includes(fila.fight_id)) &&
@@ -374,6 +378,51 @@ describe("[b-pre2001] los UFC de torneo: la final no es un cinturón, la superpe
   it("🔴 y por eso mainBoutOf encuentra el estelar de verdad", async () => {
     const evento = await getEventDetail(1057);
     expect(mainBoutOf(evento?.bouts ?? [])?.fightId).toBe(11605);
+  });
+});
+
+/**
+ * [b-pre2001] UFC 10 (1051), 12-jul-1996, sin bout_order: su ÚNICA marca de
+ * ufcstats es la final del torneo, Coleman-Frye (11549), que fue el combate
+ * estelar. Revisión del 7-dic: con la regla nueva deja de ser título y la
+ * velada se quedaba sin titular y sin foto del ganador (igual el Ultimate
+ * Ultimate '95, 11574, y el '96, 11531). Coleman y Frye ya habían peleado esa
+ * noche (semifinales).
+ */
+const UFC_10 = { ...UFC_325, id: 1051, name: "UFC 10: The Tournament", event_date: "1996-07-12" };
+const COLEMAN = 40;
+const FRYE = 41;
+
+describe("[b-pre2001] la final de un torneo sigue siendo el estelar, sin placa de título", () => {
+  beforeEach(() =>
+    base(UFC_10, [
+      pelea(11545, COLEMAN, 42, false),
+      pelea(11546, FRYE, 43, false),
+      pelea(11547, COLEMAN, 44, false),
+      pelea(11548, FRYE, 45, false),
+      pelea(11549, COLEMAN, FRYE, true),
+    ]),
+  );
+
+  it("🔴 Coleman-Frye no es título, pero sí la final del torneo", async () => {
+    const evento = await getEventDetail(1051);
+    const final = (evento?.bouts ?? []).find((b) => b.fightId === 11549);
+    expect(final?.isTitleFight).toBe(false);
+    expect(final?.isTournamentFinal).toBe(true);
+    expect((evento?.bouts ?? []).filter((b) => b.isTournamentFinal).map((b) => b.fightId)).toEqual([11549]);
+  });
+
+  it("🔴 y mainBoutOf la elige como estelar: el UFC 10 no pierde su titular", async () => {
+    const evento = await getEventDetail(1051);
+    expect(mainBoutOf(evento?.bouts ?? [])?.fightId).toBe(11549);
+  });
+});
+
+describe("finalDeTorneoMarcadaSql · la forma", () => {
+  it("la marca de ufcstats, antes de 2001 y con alguno de los dos repitiendo esa noche; nunca NULL", () => {
+    expect(finalDeTorneoMarcadaSql("fi", "ev")).toBe(
+      `COALESCE(fi.is_title_fight AND ev.event_date < DATE '2001-01-01' AND ${finalDeTorneoSql("fi")}, false)`,
+    );
   });
 });
 
