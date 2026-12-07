@@ -26,7 +26,7 @@ function Fila({ f, esquina }: { f: EstelarEsquina; esquina: "r" | "b" }) {
     <small>
       {f.bandera ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img className="p3e__flag" src={`https://flagcdn.com/${f.bandera}.svg`} alt="" width={20} height={15} loading="lazy" />
+        <img className="p3e__flag" src={`https://flagcdn.com/${f.bandera}.svg`} alt="" width={20} height={15} fetchPriority="low" decoding="async" />
       ) : null}
       {[conFoto ? null : f.nombre.slice(0, f.nombre.length - f.apellido.length).trim() || null, f.pais, f.puesto]
         .filter(Boolean)

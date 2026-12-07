@@ -8,6 +8,7 @@ import {
   nationalityToCountryCode,
   sameCountryValues,
 } from "@/lib/flags";
+import nacionalidades from "@/lib/__fixtures__/nacionalidades-fighters.json";
 
 describe("nationalityToCountryCode", () => {
   it("resolves aliases and demonyms to ISO2 codes", () => {
@@ -210,5 +211,48 @@ describe("banderas: the /fighters filter lists each country once, in Spanish", (
     expect(sameCountryValues("England", raw)).toEqual(["England"]);
     // a value not in the base still filters by itself
     expect(sameCountryValues("Atlantis", raw)).toEqual(["Atlantis"]);
+  });
+});
+
+// [banderas] (7-dic): every distinct `fighters.nationality` of the base
+// (read-only SELECT on 7-dic-2026: 113 values, 2,748 of 2,904 fighters), frozen
+// in __fixtures__/nacionalidades-fighters.json with the flag code and the
+// Spanish name each one must get (all 110 codes checked against flagcdn that
+// day: 200 and an SVG). A new spelling in the base that is not in the table
+// would show no flag and its English text: re-export the fixture when the base
+// grows and this test says which one is missing.
+//
+// Decisions, on purpose and not gaps:
+// - England, Scotland and Wales keep their own flag (gb-eng, gb-sct, gb-wls)
+//   and name, as the broadcast does (the owner, 6-dic); «United Kingdom» is
+//   the Union Jack. Northern Ireland is in the table (gb-nir) though no
+//   fighter has it yet.
+// - «Korea» is South Korea (every UFC fighter under it is); «Macedonia» is
+//   North Macedonia; Guam, Hong Kong, Aruba, Anguilla and Palestine are
+//   territories with a flag of their own on flagcdn and in the broadcast.
+describe("every nationality in the fighters table (7-dic-2026)", () => {
+  const rows = nacionalidades.rows;
+
+  it("the fixture is the whole base of that day", () => {
+    expect(rows).toHaveLength(113);
+    expect(rows.reduce((sum, row) => sum + row.fighters, 0)).toBe(nacionalidades.withNationality);
+  });
+
+  it.each(rows.map((row) => [row.nationality, row.code, row.es] as const))(
+    "%s → flag %s, «%s»",
+    (nationality, code, es) => {
+      expect(nationalityToCountryCode(nationality)).toBe(code);
+      expect(code).toMatch(/^[a-z]{2}(-[a-z]{3})?$/);
+      expect(countryNameEs(nationality)).toBe(es);
+    },
+  );
+
+  it("the home nations keep their own flag and Spanish name", () => {
+    expect(countryNameEs("England")).toBe("Inglaterra");
+    expect(nationalityToCountryCode("England")).toBe("gb-eng");
+    expect(nationalityToCountryCode("Scotland")).toBe("gb-sct");
+    expect(nationalityToCountryCode("Wales")).toBe("gb-wls");
+    expect(nationalityToCountryCode("United Kingdom")).toBe("gb");
+    expect(countryNameEs("United Kingdom")).toBe("Reino Unido");
   });
 });
