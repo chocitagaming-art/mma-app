@@ -21,7 +21,7 @@ vi.mock("next/cache", () => ({
 }));
 
 import { sql } from "@/lib/db";
-import { getEventForecasts, getModelForecasts } from "@/lib/queries/model-forecasts";
+import { getEventForecasts, getForecastHistory, getModelForecasts } from "@/lib/queries/model-forecasts";
 
 const sqlMock = vi.mocked(sql);
 
@@ -168,5 +168,51 @@ describe("getEventForecasts", () => {
     expect(await getEventForecasts(1097)).toEqual({ ours: [], model: [], casas: [] });
     sqlMock.mockRejectedValueOnce(new Error("permission denied for table fight_forecasts"));
     expect(await getEventForecasts(1098)).toBeNull();
+  });
+});
+
+describe("getForecastHistory", () => {
+  // [p-5] The history band: every event with forecasts frozen, with its
+  // non-cancelled fights and their results. Two reads, answered by their text.
+  // ONE test on purpose: the cached function takes no argument, so the fake
+  // cache above keeps the first value it returns for the whole file.
+  it("a failure is null and not kept; then it reads the frozen rows and the fights of their events, and measures them", async () => {
+    sqlMock.mockRejectedValue(new Error("timeout"));
+    expect(await getForecastHistory()).toBeNull();
+
+    sqlMock.mockReset();
+    sqlMock.mockImplementation(async (query: string) =>
+      /FROM fight_forecasts/.test(query) && !/FROM events/.test(query)
+        ? ([
+            { event_id: 1105, fight_id: 22315, source: "model", red_fighter_id: 7090, blue_fighter_id: 6271, p_red: "0.4287" },
+            { event_id: 1105, fight_id: 22315, source: "casas", red_fighter_id: 7090, blue_fighter_id: 6271, p_red: "0.605" },
+            { event_id: 1105, fight_id: 22315, source: "otra", red_fighter_id: 7090, blue_fighter_id: 6271, p_red: "0.5" },
+          ] as never)
+        : ([
+            {
+              event_id: 1105,
+              name: "UFC Fight Night: Adesanya vs. Kopylov",
+              event_date: new Date("2026-12-04T23:00:00.000Z"),
+              fight_id: 22315,
+              fighter_red_id: 7090,
+              fighter_blue_id: 6271,
+              winner_id: 6271,
+              method: "U-DEC",
+            },
+          ] as never),
+    );
+    const got = await getForecastHistory();
+    expect(got?.measured).toBe(1);
+    expect(got?.rows[0]).toMatchObject({
+      eventId: 1105,
+      name: "UFC Fight Night: Adesanya vs. Kopylov",
+      date: "2026-12-04T23:00:00.000Z",
+      scores: { model: { ok: 1, n: 1 }, casas: { ok: 0, n: 1 } },
+    });
+    expect(Object.keys(got!.rows[0].scores).sort()).toEqual(["casas", "model"]);
+    const queries = sqlMock.mock.calls.map(([q]) => q as string);
+    expect(queries).toHaveLength(2);
+    // The cancelled fights are not on the card (as /en-vivo's view and «medir»).
+    expect(queries.join(" ")).toMatch(/status IS DISTINCT FROM 'cancelled'/);
   });
 });

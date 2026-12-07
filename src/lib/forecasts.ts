@@ -241,3 +241,115 @@ export function buildForecastBlock(sections: BoutSection[], forecasts: EventFore
   }
   return { source, sections: views, total, tiers, withCasas, differsFromCasas, tally: n > 0 ? { ok, n } : null };
 }
+
+// ---------------------------------------------------------------------------
+// [p-5] «Historial de aciertos»: every event with something frozen, measured
+// against the official results with the rules above (and those of
+// congelar_pronosticos.py «medir»): «a la par» counts in n and is never a hit,
+// a draw or a no contest is left out, a fight with no result yet too. Brier
+// over the same n: the mean of (p for the winner's corner - 1)², i.e.
+// (p_red - [red won])². Only real data: a night with nothing decided is «sin
+// medir», never a zero.
+
+export type HistoryEvent = { eventId: number; name: string; date: string | null };
+/** A non-cancelled fight of an event with forecasts, with TODAY's corners and its result. */
+export type HistoryFight = {
+  eventId: number;
+  fightId: number;
+  redId: number | null;
+  blueId: number | null;
+  winnerId: number | null;
+  method: string | null;
+};
+export type HistoryForecast = ModelForecast & { source: ForecastSource; eventId: number };
+
+export type SourceScore = {
+  ok: number;
+  n: number;
+  /** Of `n`, the «a la par» ones (never a hit). */
+  even: number;
+  /** null with n = 0. */
+  brier: number | null;
+};
+
+export type HistoryRow = {
+  eventId: number;
+  name: string;
+  date: string | null;
+  /** Fights of the night with a forecast of any source. */
+  fights: number;
+  /** Some source has a decided fight. */
+  measured: boolean;
+  scores: Partial<Record<ForecastSource, SourceScore>>;
+};
+
+export type ForecastHistory = {
+  /** Newest first. */
+  rows: HistoryRow[];
+  /** Measured nights. */
+  measured: number;
+  totals: Partial<Record<ForecastSource, SourceScore>>;
+};
+
+type Acc = { ok: number; n: number; even: number; sq: number };
+
+function scoreOf(rows: TallyRow[], list: ModelForecast[]): Acc {
+  const pByFight = alignForecasts(rows, list);
+  const acc: Acc = { ok: 0, n: 0, even: 0, sq: 0 };
+  for (const row of rows) {
+    const p = pByFight.get(row.bout.fightId);
+    if (p == null || (row.outcome !== "red" && row.outcome !== "blue")) continue;
+    acc.n += 1;
+    if (p === 0.5) acc.even += 1;
+    else if ((p > 0.5 ? "red" : "blue") === row.outcome) acc.ok += 1;
+    acc.sq += (p - (row.outcome === "red" ? 1 : 0)) ** 2;
+  }
+  return acc;
+}
+
+const finish = (a: Acc): SourceScore => ({ ok: a.ok, n: a.n, even: a.even, brier: a.n > 0 ? a.sq / a.n : null });
+
+export function buildForecastHistory(
+  events: readonly HistoryEvent[],
+  fights: readonly HistoryFight[],
+  forecasts: readonly HistoryForecast[],
+): ForecastHistory {
+  const totals = new Map<ForecastSource, Acc>();
+  const rows: HistoryRow[] = [];
+  for (const ev of events) {
+    const tallyRows: TallyRow[] = fights
+      .filter((f) => f.eventId === ev.eventId)
+      .map((f) => ({
+        bout: { fightId: f.fightId, red: { id: f.redId }, blue: { id: f.blueId } },
+        outcome: boutOutcome({ winnerId: f.winnerId, method: f.method, redId: f.redId, blueId: f.blueId }),
+      }));
+    const mine = forecasts.filter((f) => f.eventId === ev.eventId);
+    if (mine.length === 0) continue;
+    const scores: Partial<Record<ForecastSource, SourceScore>> = {};
+    const covered = new Set<number>();
+    for (const source of ["ours", "model", "casas"] as const) {
+      const list = mine.filter((f) => f.source === source);
+      if (list.length === 0) continue;
+      for (const id of alignForecasts(tallyRows, list).keys()) covered.add(id);
+      const acc = scoreOf(tallyRows, list);
+      if (acc.n === 0) continue;
+      scores[source] = finish(acc);
+      const t = totals.get(source) ?? { ok: 0, n: 0, even: 0, sq: 0 };
+      totals.set(source, { ok: t.ok + acc.ok, n: t.n + acc.n, even: t.even + acc.even, sq: t.sq + acc.sq });
+    }
+    rows.push({
+      eventId: ev.eventId,
+      name: ev.name,
+      date: ev.date,
+      fights: covered.size,
+      measured: Object.keys(scores).length > 0,
+      scores,
+    });
+  }
+  rows.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || b.eventId - a.eventId);
+  return {
+    rows,
+    measured: rows.filter((r) => r.measured).length,
+    totals: Object.fromEntries([...totals].map(([s, a]) => [s, finish(a)])),
+  };
+}

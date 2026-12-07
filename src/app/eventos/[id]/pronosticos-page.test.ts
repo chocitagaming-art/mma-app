@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { EventForecasts, FrozenForecast } from "@/lib/forecasts";
+import type { EventForecasts, ForecastHistory, FrozenForecast } from "@/lib/forecasts";
 import type { EventBout, EventBoutFighter, EventDetail } from "@/lib/types";
 
 // [p-2] /eventos/[id] «Pronósticos de la velada»: the block of the forecasts
@@ -21,9 +21,14 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-const data: { detail: EventDetail | null; forecasts: () => Promise<EventForecasts | null> } = {
+const data: {
+  detail: EventDetail | null;
+  forecasts: () => Promise<EventForecasts | null>;
+  history: ForecastHistory | null;
+} = {
   detail: null,
   forecasts: async () => null,
+  history: null,
 };
 
 vi.mock("@/lib/queries/events", () => ({
@@ -41,7 +46,7 @@ vi.mock("@/lib/queries/main-fight-figures", () => ({
 }));
 vi.mock("@/lib/queries/model-forecasts", () => ({
   getEventForecasts: () => data.forecasts(),
-  getForecastHistory: async () => null,
+  getForecastHistory: async () => data.history,
 }));
 
 const { default: EventDetailPage } = await import("@/app/eventos/[id]/page");
@@ -168,6 +173,73 @@ afterEach(() => {
   vi.useRealTimers();
   data.detail = null;
   data.forecasts = async () => null;
+  data.history = null;
+});
+
+// The 1105 as the base measures it (7-dic): model 9 of 14, the bookmakers 9 of 14;
+// and the UFC 335 frozen on Friday 11 but not fought yet.
+const HISTORY: ForecastHistory = {
+  measured: 1,
+  rows: [
+    { eventId: 1097, name: "UFC 335: Oliveira vs. Lopes", date: "2026-12-11T23:00:00.000Z", fights: 13, measured: false, scores: {} },
+    {
+      eventId: 1105,
+      name: "UFC Fight Night: Adesanya vs. Kopylov",
+      date: "2026-12-04T23:00:00.000Z",
+      fights: 14,
+      measured: true,
+      scores: {
+        model: { ok: 9, n: 14, even: 0, brier: 0.2346 },
+        casas: { ok: 9, n: 14, even: 0, brier: 0.2412 },
+      },
+    },
+  ],
+  totals: {
+    model: { ok: 9, n: 14, even: 0, brier: 0.2346 },
+    casas: { ok: 9, n: 14, even: 0, brier: 0.2412 },
+  },
+};
+const history = (html: string) => html.match(/<section[^>]*id="historial"[\s\S]*?<\/section>/)?.[0] ?? null;
+
+describe("/eventos/[id] · Historial de aciertos", () => {
+  it("under the block: the model's hits in the measured nights, the bookmakers beside, and the night not measured yet", async () => {
+    setEvent();
+    data.forecasts = async () => FROZEN_1105;
+    data.history = HISTORY;
+    const html = await renderAt("2026-12-07T10:00:00Z");
+    const h = history(html);
+    expect(h).not.toBeNull();
+    const t = texto(h!);
+    expect(t).toContain("Historial de aciertos");
+    // One night: said as one, not inflated.
+    expect(t).toContain("El modelo acertó 9 de 14 en la única velada medida");
+    expect(t).toContain("1 velada medida");
+    expect(t).toContain("Favorito de las casas");
+    expect(t).toContain("Brier 0,2346");
+    expect(t).toContain("Adesanya vs. Kopylov");
+    expect(t).toContain("Oliveira vs. Lopes");
+    expect(t).toContain("Sin medir todavía");
+    // No «Pronóstico MMA Status» column: there is no «ours» frozen.
+    expect(t).not.toContain("Pronóstico MMA Status");
+    expect(divInsideP(html)).toEqual([]);
+  });
+
+  it("no block (nothing frozen for this event) → no history either", async () => {
+    setEvent();
+    data.forecasts = async () => ({ ours: [], model: [], casas: [] });
+    data.history = HISTORY;
+    const html = await renderAt("2026-12-07T10:00:00Z");
+    expect(history(html)).toBeNull();
+  });
+
+  it("the history read failed (null) → the block without the band", async () => {
+    setEvent();
+    data.forecasts = async () => FROZEN_1105;
+    data.history = null;
+    const html = await renderAt("2026-12-07T10:00:00Z");
+    expect(block(html)).not.toBeNull();
+    expect(history(html)).toBeNull();
+  });
 });
 
 describe("/eventos/[id] · Pronósticos de la velada", () => {

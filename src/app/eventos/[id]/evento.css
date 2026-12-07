@@ -1546,6 +1546,205 @@
     }
   }
 
+  /* history (#historial): the cards and the table by night. The table's
+     columns are the sources frozen (two today: model and bookmakers). */
+  .evd .hs__tot {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--s3);
+    margin: 0 0 var(--s6);
+    padding: 0;
+    list-style: none;
+  }
+  .evd .hs__k {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: var(--s4) var(--s5);
+    background: var(--plate);
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  .evd .hs__k--ours {
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+  .evd .hs__l {
+    font: 700 var(--t-xs)/1.15 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .evd .hs__k--ours .hs__l {
+    color: var(--ink);
+  }
+  .evd .hs__n {
+    display: flex;
+    align-items: baseline;
+    color: var(--ink);
+  }
+  .evd .hs__k:not(.hs__k--ours) .hs__n {
+    color: var(--ink-2);
+  }
+  .evd .hs__de {
+    font: 700 var(--n-l)/1 var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: -0.01em;
+    color: var(--ink-3);
+    margin-left: 0.06em;
+  }
+  .evd .hs__s {
+    font-size: 0.86rem;
+    line-height: 1.4;
+    color: var(--ink-3);
+  }
+  .evd .hs__t {
+    width: 100%;
+    border-collapse: collapse;
+    border-top: 2px solid var(--ink);
+    font-size: 0.95rem;
+  }
+  .evd .hs__t thead th {
+    padding: 10px var(--s3);
+    text-align: left;
+    font: 700 var(--t-xs)/1.15 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    border-bottom: 1px solid var(--rule);
+  }
+  .evd .hs__t thead th:nth-child(2) {
+    color: var(--ink);
+  }
+  .evd .hs__t tbody th {
+    padding: 14px var(--s3);
+    text-align: left;
+    font-weight: 400;
+    vertical-align: top;
+  }
+  .evd .hs__t th b {
+    display: block;
+    font: 800 1.12rem/1.1 var(--f-display);
+    font-stretch: 80%;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .evd .hs__t th small,
+  .evd .hs__c small,
+  .evd .hs__pend small {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.8rem;
+    line-height: 1.35;
+    color: var(--ink-3);
+  }
+  .evd .hs__t tr {
+    border-bottom: 1px solid var(--rule);
+  }
+  .evd .hs__c {
+    padding: 14px var(--s3);
+    vertical-align: top;
+    color: var(--ink-2);
+  }
+  .evd .hs__c .num {
+    color: var(--ink-2);
+  }
+  .evd .hs__o,
+  .evd .hs__o .num {
+    color: var(--ink);
+  }
+  .evd .hs__o .num {
+    font-weight: 800;
+  }
+  .evd .hs__par {
+    display: block;
+    margin-top: 4px;
+    font: 700 var(--t-xs)/1.2 var(--f-display);
+    font-stretch: 110%;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .evd .hs__pend {
+    padding: 14px var(--s3);
+    vertical-align: top;
+    color: var(--ink-2);
+  }
+  .evd .hs__pend > span:last-child {
+    display: inline-block;
+    vertical-align: top;
+    margin-left: 10px;
+  }
+  .evd .hs__pend .res {
+    vertical-align: top;
+  }
+  .evd .hs__pend b {
+    font-weight: 700;
+    color: var(--ink-2);
+  }
+  @media (max-width: 900px) {
+    .evd .hs__tot {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .evd .hs__k {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 14px;
+    }
+    .evd .hs__l {
+      flex-basis: 100%;
+    }
+  }
+  @media (max-width: 640px) {
+    .evd .hs__t thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+    .evd .hs__t,
+    .evd .hs__t tbody {
+      display: block;
+    }
+    .evd .hs__t tr {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+      gap: 6px 10px;
+      padding: 12px 0;
+    }
+    .evd .hs__t tbody th {
+      grid-column: 1 / -1;
+      padding: 0;
+    }
+    .evd .hs__c,
+    .evd .hs__pend {
+      padding: 0;
+    }
+    .evd .hs__pend {
+      grid-column: 1 / -1;
+      display: flex;
+      gap: 10px;
+    }
+    .evd .hs__pend > span:last-child {
+      margin-left: 0;
+    }
+    .evd .hs__c::before {
+      content: attr(data-l);
+      display: block;
+      margin-bottom: 4px;
+      font: 700 0.75rem/1.15 var(--f-display);
+      font-stretch: 108%;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+    .evd .hs__o::before {
+      color: var(--ink);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .evd .rh__win .rh__ph {
       animation: none;

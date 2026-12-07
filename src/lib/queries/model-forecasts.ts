@@ -1,7 +1,17 @@
 import { unstable_cache } from "next/cache";
 
 import { sql } from "@/lib/db";
-import type { EventForecasts, ForecastFactor, ForecastSource, FrozenForecast } from "@/lib/forecasts";
+import {
+  buildForecastHistory,
+  type EventForecasts,
+  type ForecastFactor,
+  type ForecastHistory,
+  type ForecastSource,
+  type FrozenForecast,
+  type HistoryEvent,
+  type HistoryFight,
+  type HistoryForecast,
+} from "@/lib/forecasts";
 import type { ModelForecast } from "@/lib/model-tally";
 
 // [la-noche] [p-2] The forecasts of one event frozen in fight_forecasts
@@ -109,6 +119,91 @@ export async function getModelForecasts(eventId: number): Promise<ModelForecast[
     return all.model.map(({ fightId, redId, blueId, pRed }) => ({ fightId, redId, blueId, pRed }));
   } catch (error) {
     console.error(`getModelForecasts(${eventId}) degraded to null:`, (error as { message?: string })?.message);
+    return null;
+  }
+}
+
+// [p-5] The history band of /eventos/[id]: every event with forecasts frozen,
+// measured by lib/forecasts.ts (buildForecastHistory). Two small reads (the
+// frozen rows; the non-cancelled fights of their events, with the result).
+// 5 minutes of cache: a result written on the night shows within 5 minutes.
+
+type HistoryForecastRow = {
+  event_id: number;
+  fight_id: number;
+  source: string;
+  red_fighter_id: number;
+  blue_fighter_id: number;
+  p_red: string | number;
+};
+type HistoryFightRow = {
+  event_id: number;
+  name: string;
+  event_date: Date | string | null;
+  fight_id: number;
+  fighter_red_id: number | null;
+  fighter_blue_id: number | null;
+  winner_id: number | null;
+  method: string | null;
+};
+
+const getForecastHistoryCached = unstable_cache(
+  async (): Promise<ForecastHistory> => {
+    const [frozen, fights] = await Promise.all([
+      sql<HistoryForecastRow>(
+        `SELECT f.event_id, ff.fight_id, ff.source, ff.red_fighter_id, ff.blue_fighter_id, ff.p_red
+         FROM fight_forecasts ff
+         JOIN fights f ON f.id = ff.fight_id`,
+      ),
+      sql<HistoryFightRow>(
+        `SELECT e.id AS event_id, e.name, e.event_date, f.id AS fight_id,
+                f.fighter_red_id, f.fighter_blue_id, f.winner_id, f.method
+         FROM events e
+         JOIN fights f ON f.event_id = e.id
+         WHERE e.id IN (SELECT f2.event_id FROM fight_forecasts ff2 JOIN fights f2 ON f2.id = ff2.fight_id)
+           AND f.status IS DISTINCT FROM 'cancelled'`,
+      ),
+    ]);
+    const forecasts: HistoryForecast[] = [];
+    for (const r of frozen) {
+      const source = SOURCES.find((s) => s === r.source);
+      const pRed = Number(r.p_red);
+      if (!source || !Number.isFinite(pRed) || pRed < 0 || pRed > 1) continue;
+      forecasts.push({
+        source,
+        eventId: r.event_id,
+        fightId: r.fight_id,
+        redId: r.red_fighter_id,
+        blueId: r.blue_fighter_id,
+        pRed,
+      });
+    }
+    const events = new Map<number, HistoryEvent>();
+    const list: HistoryFight[] = [];
+    for (const r of fights) {
+      const date = r.event_date instanceof Date ? r.event_date.toISOString() : (r.event_date ?? null);
+      if (!events.has(r.event_id)) events.set(r.event_id, { eventId: r.event_id, name: r.name, date });
+      list.push({
+        eventId: r.event_id,
+        fightId: r.fight_id,
+        redId: r.fighter_red_id,
+        blueId: r.fighter_blue_id,
+        winnerId: r.winner_id,
+        method: r.method,
+      });
+    }
+    return buildForecastHistory([...events.values()], list, forecasts);
+  },
+  ["forecast-history"],
+  { revalidate: 300, tags: ["model-forecasts"] },
+);
+
+/** The history of every frozen night. Never throws: a failure is null (no band). */
+export async function getForecastHistory(): Promise<ForecastHistory | null> {
+  try {
+    return await getForecastHistoryCached();
+  } catch (error) {
+    console.error("getForecastHistory degraded to null:", (error as { message?: string })?.message);
     return null;
   }
 }

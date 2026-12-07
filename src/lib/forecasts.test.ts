@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildForecastBlock,
+  buildForecastHistory,
   confidenceTier,
   FORECAST_LABEL,
   favoriteOf,
@@ -277,5 +278,91 @@ describe("forecastHeadline", () => {
     expect(FORECAST_LABEL.ours).toBe("Pronóstico MMA Status");
     expect(FORECAST_LABEL.model).toBe("Modelo MMA Status");
     expect(FORECAST_LABEL.casas).toBe("Favorito de las casas");
+  });
+});
+
+describe("buildForecastHistory", () => {
+  // [p-5] «Historial de aciertos»: every event with something frozen, measured
+  // against the official results with the same rules as the block and «medir».
+  const ev = (eventId: number, name: string, date: string) => ({ eventId, name, date });
+  const fight = (eventId: number, fightId: number, redId: number, blueId: number, winnerId: number | null, method: string | null = winnerId ? "U-DEC" : null) => ({
+    eventId,
+    fightId,
+    redId,
+    blueId,
+    winnerId,
+    method,
+  });
+  const h = (source: FrozenForecast["source"], eventId: number, fightId: number, redId: number, blueId: number, pRed: number) => ({
+    source,
+    eventId,
+    fightId,
+    redId,
+    blueId,
+    pRed,
+  });
+
+  it("one measured night: hits, n and Brier per source, and the totals equal it", () => {
+    const got = buildForecastHistory(
+      [ev(1105, "UFC Fight Night: Adesanya vs. Kopylov", "2026-12-04T23:00:00.000Z")],
+      [fight(1105, 1, 10, 11, 10), fight(1105, 2, 20, 21, 21)],
+      [h("model", 1105, 1, 10, 11, 0.6), h("model", 1105, 2, 20, 21, 0.7), h("casas", 1105, 1, 10, 11, 0.55), h("casas", 1105, 2, 20, 21, 0.4)],
+    );
+    expect(got.measured).toBe(1);
+    expect(got.rows).toHaveLength(1);
+    const row = got.rows[0];
+    expect(row).toMatchObject({ eventId: 1105, measured: true, fights: 2 });
+    // Model: 1 of 2. Brier = ((0.6-1)² + (0.7-0)²)/2 = (0.16 + 0.49)/2 = 0.325.
+    expect(row.scores.model).toMatchObject({ ok: 1, n: 2, even: 0 });
+    expect(row.scores.model!.brier).toBeCloseTo(0.325, 10);
+    // Bookmakers: 2 of 2. Brier = ((0.55-1)² + (0.4-0)²)/2 = (0.2025 + 0.16)/2.
+    expect(row.scores.casas).toMatchObject({ ok: 2, n: 2 });
+    expect(row.scores.casas!.brier).toBeCloseTo(0.18125, 10);
+    expect(row.scores.ours).toBeUndefined();
+    expect(got.totals.model).toEqual(row.scores.model);
+  });
+
+  it("«a la par» counts in n and never as a hit; a draw and a fight with no result yet are left out", () => {
+    const got = buildForecastHistory(
+      [ev(1, "A", "2026-10-17")],
+      [fight(1, 1, 10, 11, 10), fight(1, 2, 20, 21, null, "Draw"), fight(1, 3, 30, 31, null)],
+      [h("casas", 1, 1, 10, 11, 0.5), h("casas", 1, 2, 20, 21, 0.6), h("casas", 1, 3, 30, 31, 0.6)],
+    );
+    expect(got.rows[0].scores.casas).toMatchObject({ ok: 0, n: 1, even: 1, brier: 0.25 });
+  });
+
+  it("frozen but with no result yet (the Friday before): «sin medir», not counted in the totals", () => {
+    const got = buildForecastHistory(
+      [ev(1097, "UFC 335: Oliveira vs. Lopes", "2026-12-11T23:00:00.000Z"), ev(1105, "B", "2026-12-04T23:00:00.000Z")],
+      [fight(1097, 9, 90, 91, null), fight(1105, 1, 10, 11, 10)],
+      [h("model", 1097, 9, 90, 91, 0.6), h("model", 1105, 1, 10, 11, 0.6)],
+    );
+    expect(got.measured).toBe(1);
+    // Newest first.
+    expect(got.rows.map((r) => [r.eventId, r.measured])).toEqual([
+      [1097, false],
+      [1105, true],
+    ]);
+    expect(got.totals.model).toMatchObject({ ok: 1, n: 1 });
+  });
+
+  it("totals add up over the nights, and the total Brier is over all the fights (not a mean of means)", () => {
+    const got = buildForecastHistory(
+      [ev(1, "A", "2026-10-17"), ev(2, "B", "2026-10-24")],
+      [fight(1, 1, 10, 11, 10), fight(2, 2, 20, 21, 20), fight(2, 3, 30, 31, 30), fight(2, 4, 40, 41, 41)],
+      [h("model", 1, 1, 10, 11, 0.9), h("model", 2, 2, 20, 21, 0.6), h("model", 2, 3, 30, 31, 0.6), h("model", 2, 4, 40, 41, 0.6)],
+    );
+    expect(got.totals.model).toMatchObject({ ok: 3, n: 4 });
+    // (0.01 + 0.16 + 0.16 + 0.36) / 4 = 0.1725
+    expect(got.totals.model!.brier).toBeCloseTo(0.1725, 10);
+  });
+
+  it("the ids shuffled inside the event (i5): the forecast moves to the fight with its pair", () => {
+    const got = buildForecastHistory(
+      [ev(1, "A", "2026-10-17")],
+      [fight(1, 2, 10, 11, 11)],
+      [h("model", 1, 1, 10, 11, 0.3)],
+    );
+    expect(got.rows[0].scores.model).toMatchObject({ ok: 1, n: 1 });
   });
 });
