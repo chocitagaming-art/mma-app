@@ -735,6 +735,40 @@ describe("[e-umbral] decidir · el descanso de hasta 140 s no es una espera ni u
     expect(enDescanso({ ...KO_1105_C6, status_name: "STATUS_END_OF_FIGHT", status_detail: "Final" }, 30)).toBe(false);
     expect(enDescanso({ ...KO_1105_C6, status_name: "STATUS_IN_PROGRESS_2", status_detail: "R2, 1:25" }, 30)).toBe(false);
   });
+
+  // [directo-fase/e-umbral] Codex review (R3): the 54 false «End» measured (12872: «End R2 · 4:34» with the clock
+  // running on to 2:01) all had time on the clock; a real bell has it run out (≤ 0:01) or «-». Same rule as the
+  // despacho (comun.py): a break only with the clock run out or empty. And a negative time is never a break.
+  it("directo-fase: «End R2» con el reloj con tiempo (12872, falso) no es descanso; agotado o vacío, sí; duración negativa, no", () => {
+    for (const clock of ["4:34", "3:33", "2:01", "0:02"]) {
+      expect(enDescanso({ ...KO_1105_C6, display_clock: clock }, 100), clock).toBe(false);
+    }
+    for (const clock of ["-", "0:01", "0:00", "", null]) {
+      expect(enDescanso({ ...KO_1105_C6, display_clock: clock }, 100), String(clock)).toBe(true);
+    }
+    expect(enDescanso(KO_1105_C6, -5)).toBe(false);
+    expect(enDescanso({ ...KO_1105_C6, display_clock: "-" }, -1)).toBe(false);
+  });
+
+  it("directo-fase: 12872 a los 100 s con la grabación callada: el ámbar del silencio no se apaga", () => {
+    const fila = { ...KO_1105_C6, display_clock: "3:33" };
+    const r = decidir({
+      ventanaAbierta: true,
+      yaTermino: false,
+      muestras: 199,
+      ritmo: 8,
+      silencioSegundos: 100,
+      faltanSegundos: -3600,
+      asaltoRodando: true,
+      silencioVivasSegundos: 10,
+      combatesTotales: 14,
+      combatesResueltos: 5,
+      decision: null,
+      descanso: enDescanso(fila, 100) ? { asalto: 2, segundos: 100 } : null,
+    });
+    expect(r.nivel).toBe("atencion");
+    expect(r.parte.join(" ")).not.toMatch(/descanso/i);
+  });
 });
 
 describe("[b-ko-rojo] decidir · tras un KO, «esperando el resultado» y no rojo", () => {

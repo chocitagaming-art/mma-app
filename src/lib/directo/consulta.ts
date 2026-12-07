@@ -909,6 +909,8 @@ type FilaEspn = {
   status_detail: string | null;
   period: number | null;
   asaltosProgramados: number | null;
+  /** ESPN's clock («4:34», «0:01», «-»). Optional: only the break reads it (enDescanso). */
+  display_clock?: string | null;
 };
 
 /**
@@ -982,12 +984,24 @@ export function queSeEspera(f: FilaEspn, esperaSegundos: number | null): Espera 
 /**
  * [e-umbral] ¿El descanso entre dos asaltos? Un «End R» que no es el del último
  * asalto ni STATUS_END_OF_FIGHT, que dura DESCANSO_S como mucho. Sin saber
- * cuánto dura, no.
+ * cuánto dura, no; con una duración negativa, tampoco.
+ *
+ * [directo-fase] Y solo con el reloj agotado (≤ 0:01) o vacío («-», sin reloj):
+ * las 54 «End» falsas medidas (12872: «End R2 · 4:34» y el reloj siguió
+ * bajando) tenían tiempo en el reloj, y una campana de verdad no. La misma
+ * regla que el despacho (comun.py).
  */
 export function enDescanso(f: FilaEspn, esperaSegundos: number | null): boolean {
-  if (esperaSegundos == null || f.period == null || f.period < 1) return false;
+  if (esperaSegundos == null || esperaSegundos < 0 || f.period == null || f.period < 1) return false;
   if (!esFinDeAsalto(f) || esFinDelCombate(f) || esFinDelUltimoAsalto(f)) return false;
+  if (relojConTiempo(f.display_clock)) return false;
   return esperaSegundos <= DESCANSO_S;
+}
+
+/** [directo-fase] ESPN's clock reads m:ss with more than 1 s left (not run out, not «-», not empty). */
+function relojConTiempo(reloj: string | null | undefined): boolean {
+  const m = /^(\d+):(\d\d)$/.exec(reloj?.trim() ?? "");
+  return m != null && Number(m[1]) * 60 + Number(m[2]) > 1;
 }
 
 /** [n-7] El cuadro de «La noche» de un combate. */

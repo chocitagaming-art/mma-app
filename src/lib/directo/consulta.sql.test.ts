@@ -304,12 +304,28 @@ describe("[b-ko-rojo] obtenerDirecto · tras un KO, «esperando el resultado» y
     expect(fin.parte.join(" ")).toContain("ESPN ya da el combate por acabado: el resultado suele llegar");
   });
 
-  it("e-umbral: a los 100 s del «End R2» (17:15:36Z) sigue siendo el descanso: grabando, sin espera", async () => {
+  // [directo-fase] Codex review (R3): this «End R2» has «0:59» on the clock (the KO), so it is no break
+  // any more (a break only with the clock run out or «-», as the despacho). This test said «descanso,
+  // grabando» at 100 s; changed on purpose: 100 s without a sample is the silence's amber, not hidden.
+  it("e-umbral: a los 100 s del «End R2 · 0:59» (17:15:36Z) no es descanso: el silencio de 100 s es ámbar, sin espera", async () => {
+    const d = await a("2026-12-05T17:15:36Z");
+    expect(d.nivel).toBe("atencion");
+    expect(d.decision).toBeNull();
+    expect(d.parte.join(" ")).not.toMatch(/descanso/i);
+    expect(d.noche.find((c) => c.fightId === 21792)?.estado).toBe("live");
+  });
+
+  it("directo-fase: el mismo «End R2» con el reloj agotado («-», la campana) a los 100 s sí es el descanso: grabando", async () => {
+    sqlMock.mockImplementation((query: string) => {
+      const filas = velada1105(query);
+      return Promise.resolve((query.includes("AS desde_detalle")
+        ? filas.map((f) => ({ ...f, display_clock: "-" }))
+        : filas) as never);
+    });
     const d = await a("2026-12-05T17:15:36Z");
     expect(d.nivel).toBe("grabando");
     expect(d.decision).toBeNull();
     expect(d.parte.join(" ")).toMatch(/descanso/i);
-    expect(d.noche.find((c) => c.fightId === 21792)?.estado).toBe("live");
   });
 
   it("en el minuto de descanso normal (40 s) es un asalto más: grabando, sin espera", async () => {
