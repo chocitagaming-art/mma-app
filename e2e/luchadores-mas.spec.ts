@@ -350,3 +350,32 @@ test("Codex 2: si un lote trae a alguien que ya está en pantalla, no se repite"
   expect(avisos.filter((a) => /same key/.test(a)), "React avisa de keys repetidas").toEqual([]);
 });
 
+test("Codex 3: dos visitas a la misma URL no se pisan lo que cargó cada una", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/fighters");
+  await esperarHidratacion(page);
+  await page.getByRole("button", { name: "Cargar 24 más" }).click();
+  await expect(page.locator(PLANTILLA)).toHaveCount(48);
+
+  await page.goto("/salon-de-la-fama");
+  await page.goto("/fighters");
+  await esperarHidratacion(page);
+  await expect(page.locator(PLANTILLA)).toHaveCount(24);
+  await page.getByRole("button", { name: "Cargar 24 más" }).click();
+  await expect(page.locator(PLANTILLA)).toHaveCount(48);
+  await page.getByRole("button", { name: "Cargar 24 más" }).click();
+  await expect(page.locator(PLANTILLA)).toHaveCount(72);
+
+  // Atrás dos veces: la PRIMERA visita, que solo cargó un lote. Y se recarga,
+  // que es cuando se lee sessionStorage.
+  await page.goBack();
+  await page.waitForURL(/salon-de-la-fama/);
+  await page.goBack();
+  await page.waitForURL(/\/fighters$/);
+  await page.reload();
+  await esperarHidratacion(page);
+  await expect(page.locator(PLANTILLA).first()).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page.locator(PLANTILLA)).toHaveCount(48);
+});
+

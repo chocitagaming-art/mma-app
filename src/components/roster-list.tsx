@@ -29,11 +29,13 @@ import { freshItems, ROSTER_PAGE_SIZE, rosterApiHref, type RosterFilters } from 
 //
 // Back from a profile: the App Router mounts the page again from its cache, so
 // what was appended would be lost and the browser would give back a scroll the
-// shorter page cannot reach. The appended pages are kept in sessionStorage
-// under the list's URL, and THIS history entry is tagged (history.state, which
-// Next keeps when we replaceState: it copies its own fields in). On mount, an
-// entry with the tag gets them back BEFORE paint (useLayoutEffect); a fresh
-// visit is a new entry, without the tag, and starts clean.
+// shorter page cannot reach. THIS history entry is tagged (history.state, which
+// Next keeps when we replaceState: it copies its own fields in) with the list's
+// key and an id of its own, and the appended pages are kept in sessionStorage
+// under that id. On mount, an entry whose tag is for this list gets them back
+// BEFORE paint (useLayoutEffect); a fresh visit is a new entry, without the
+// tag, and starts clean. The id is per ENTRY, not per URL: two visits to the
+// same /fighters each get back what THEY loaded (Codex's review, 7-dic-2026).
 //
 // Another search WITHOUT reloading (a filter, a chip, the order) keeps this
 // component mounted: the App Router keeps the segment's state when only the
@@ -82,27 +84,36 @@ export function RosterShownCount() {
 
 const HISTORY_TAG = "mmaRoster";
 
-function entryTag(): string | null {
+/** The tag of a history entry: which list it showed, and its own id. */
+type EntryTag = { list: string; entry: string };
+
+function entryTag(): EntryTag | null {
   const state = window.history.state as Record<string, unknown> | null;
-  const tag = state?.[HISTORY_TAG];
-  return typeof tag === "string" ? tag : null;
+  const tag = state?.[HISTORY_TAG] as Partial<EntryTag> | undefined;
+  return typeof tag?.list === "string" && typeof tag.entry === "string" ? { list: tag.list, entry: tag.entry } : null;
 }
 
-function tagEntry(key: string) {
+function tagEntry(tag: EntryTag) {
   try {
-    window.history.replaceState({ ...(window.history.state ?? {}), [HISTORY_TAG]: key }, "");
+    window.history.replaceState({ ...(window.history.state ?? {}), [HISTORY_TAG]: tag }, "");
   } catch {
     // a browser that refuses: only the way back forgets
   }
 }
 
-const storageKey = (apiBase: string) => `mma:roster:${apiBase}`;
+function newEntryId(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+const storageKey = (entry: string) => `mma:roster:${entry}`;
 
 type Saved = { lastPage: number; items: RosterItem[] };
 
-function readSaved(apiBase: string): Saved | null {
+function readSaved(entry: string): Saved | null {
   try {
-    const raw = sessionStorage.getItem(storageKey(apiBase));
+    const raw = sessionStorage.getItem(storageKey(entry));
     if (!raw) return null;
     const saved = JSON.parse(raw) as Saved;
     return Array.isArray(saved.items) && Number.isInteger(saved.lastPage) ? saved : null;
@@ -111,10 +122,10 @@ function readSaved(apiBase: string): Saved | null {
   }
 }
 
-function writeSaved(apiBase: string, saved: Saved | null) {
+function writeSaved(entry: string, saved: Saved | null) {
   try {
-    if (saved) sessionStorage.setItem(storageKey(apiBase), JSON.stringify(saved));
-    else sessionStorage.removeItem(storageKey(apiBase));
+    if (saved) sessionStorage.setItem(storageKey(entry), JSON.stringify(saved));
+    else sessionStorage.removeItem(storageKey(entry));
   } catch {
     // private mode or full: the button still works, only the way back forgets
   }
@@ -183,8 +194,8 @@ export function RosterList({
   }, [listKey]);
 
   useLayoutEffect(() => {
-    const key = `${apiBase}&from=${page}`;
-    const saved = entryTag() === key ? readSaved(key) : null;
+    const tag = entryTag();
+    const saved = tag?.list === listKey ? readSaved(tag.entry) : null;
     if (saved && saved.lastPage > page) {
       // What this history entry had appended lives in sessionStorage, which the
       // server never sees: there is nothing to render it from before the
@@ -196,7 +207,7 @@ export function RosterList({
       setShown(initialShown + saved.items.length);
     }
     setReady(true);
-  }, [apiBase, page, initialShown, setShown]);
+  }, [listKey, page, initialShown, setShown]);
 
   useEffect(() => {
     const index = focusFirstNew.current;
@@ -233,9 +244,11 @@ export function RosterList({
       setItems(nextItems);
       setLastPage(nextLast);
       setShown(initialShown + nextItems.length);
-      const key = `${apiBase}&from=${page}`;
-      writeSaved(key, { lastPage: nextLast, items: nextItems });
-      tagEntry(key);
+      // This entry's own id (made on its first load): another visit to the same URL has another.
+      const tag = entryTag();
+      const entry = tag?.list === listKey ? tag.entry : newEntryId();
+      writeSaved(entry, { lastPage: nextLast, items: nextItems });
+      tagEntry({ list: listKey, entry });
       // The button goes away with the last page: the focus moves to the first new card.
       if (nextLast >= totalPages && added.length) focusFirstNew.current = before;
     } catch {
@@ -247,7 +260,7 @@ export function RosterList({
         setLoading(false);
       }
     }
-  }, [loading, lastPage, apiBase, filters, items, initialIds, totalPages, setShown, initialShown, page, listKey]);
+  }, [loading, lastPage, filters, items, initialIds, totalPages, setShown, initialShown, listKey]);
 
   return (
     <>
