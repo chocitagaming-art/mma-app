@@ -1405,6 +1405,10 @@ textarea.inp{min-height:216px;resize:vertical}
 .mm__p b{color:var(--ink)}
 .mm__note{margin:0;padding:var(--s3) var(--s4);border-left:3px solid var(--rule);font-size:.9rem;line-height:1.5;color:var(--ink-2)}
 .mm__note b{color:var(--ink)}
+/* [prox-1] who called it, in a finished fight's frozen forecast (FrozenForecastBand) */
+.mm__hits{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s5)}
+.mm__hits>span{display:inline-flex;align-items:center;gap:.5em}
+.mm__win{color:var(--ink-3)}
 .mm__sub{margin:0 0 var(--s3)}
 /* …in the face-off's centre panel (final/pelea.html `.panel.mm`): on the dark
    stage, so its inks are the «air» ones, and the red button fills the panel. */

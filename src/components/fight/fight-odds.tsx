@@ -73,7 +73,7 @@ export function FightOddsLine({
           <small>
             {cancelled
               ? "Las cuotas que había antes de la cancelación. Es el mercado, no el modelo."
-              : "Probabilidad implícita de las casas de apuestas, sin margen. Es el mercado, no el modelo: la predicción del modelo aún no se guarda antes de cada velada."}
+              : "Probabilidad implícita de las casas de apuestas, sin margen. Es el mercado, no el modelo."}
           </small>
         </div>
       </div>

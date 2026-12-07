@@ -12,12 +12,18 @@ import { FightOfficials } from "@/components/fight/officials";
 import { FightFilm } from "@/components/fight/fight-film";
 import { RoundByRound } from "@/components/fight/round-by-round";
 import { SkillRadar } from "@/components/fight/skill-radar";
-import { FightPredictionProvider, MarketModelComparison } from "@/components/market-model-comparison";
+import {
+  FightPredictionProvider,
+  FrozenForecastBand,
+  MarketModelComparison,
+} from "@/components/market-model-comparison";
 import { buildFightGripView } from "@/lib/fight-grip-view";
 import { buildFightTimeline } from "@/lib/fight-timeline";
+import { frozenForecastFor } from "@/lib/frozen-forecast";
 import { lastKnownPass } from "@/lib/live-event";
 import { marketFavorite } from "@/lib/odds";
 import { getFightGripStats } from "@/lib/queries/fight-grip";
+import { getFightForecastRows } from "@/lib/queries/fight-forecast";
 import { getFightDetail, getFightRoundStats } from "@/lib/queries/fights";
 import { getFightSampleSeries, getLiveFightStats } from "@/lib/queries/live";
 import { getSkillRadarEntries } from "@/lib/queries/skill-radar";
@@ -69,7 +75,7 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   // del directo (timeline, mig. 024) en paralelo: independientes entre sí; el
   // detalle ya está deduplicado con cache() frente a generateMetadata y los
   // percentiles vienen de unstable_cache (24 h).
-  const [fight, roundStats, radarEntries, sampleSeries, gripStats] =
+  const [fight, roundStats, radarEntries, sampleSeries, gripStats, forecastRows] =
     await Promise.all([
       getFightDetail(fightId),
       getFightRoundStats(fightId),
@@ -80,6 +86,9 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
       // SIN ACTA llega como 0 y es indistinguible de "no sujetó nadie". Son
       // 152 combates, toda la era 1995-1998. Aquí los nulos llegan vivos.
       getFightGripStats(fightId),
+      // [prox-1] The forecast frozen before the night (fight_forecasts): its
+      // own 5-minute cache, never null-throwing; null on a failure.
+      getFightForecastRows(fightId),
     ]);
 
   if (!fight) {
@@ -113,6 +122,23 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   // odds to the bottom, in one line (FightOddsLine). Until 29-nov the big
   // market card sat under the result of every fight that had odds.
   const showComparison = showsModelBlock(fight);
+
+  // [prox-1] (owner, 4-dic-2026: «Casas y modelo» was empty until a button was
+  // pressed). The forecast frozen before the night, for TODAY's corners (null
+  // for another pair). A cancelled fight shows none.
+  const frozen = isCancelled ? null : frozenForecastFor(forecastRows ?? [], fight.red.id, fight.blue.id);
+  // Without the upcoming block (a fight with a result, or with no odds today),
+  // a frozen model forecast gets its own band at the bottom, in place of the
+  // odds line (it carries the odds as they were stored).
+  const frozenBand = !showComparison && frozen?.model != null && fight.red.id != null && fight.blue.id != null;
+  const winnerCorner =
+    fight.winnerId == null
+      ? null
+      : fight.winnerId === fight.red.id
+        ? "red"
+        : fight.winnerId === fight.blue.id
+          ? "blue"
+          : null;
 
   // Fight stats as mirrored rows: only finished fights with a record (6.16).
   const statRows =
@@ -156,8 +182,13 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
       {showComparison && favorite && fight.red.id != null && fight.blue.id != null ? (
         // The face-off's centre panel (odds + «Predecir con el modelo») and the
         // band under it (the long reading) share ONE /api/predict call.
-        <FightPredictionProvider fightId={fightId} redFighterId={fight.red.id} blueFighterId={fight.blue.id}>
-          <FightPageFaceOff fight={fight} live={live} />
+        <FightPredictionProvider
+          fightId={fightId}
+          redFighterId={fight.red.id}
+          blueFighterId={fight.blue.id}
+          frozen={frozen?.model ?? null}
+        >
+          <FightPageFaceOff fight={fight} live={live} frozenForecast={frozen?.model != null} />
           <MarketModelComparison
             redFighterId={fight.red.id}
             blueFighterId={fight.blue.id}
@@ -341,7 +372,18 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
       {/* final/pelea.html §6: the odds of a finished or cancelled fight, one
           line at the very bottom, «Favorito de las casas». An upcoming bout has
           them in its model block, at the top. */}
-      {!isUpcoming ? (
+      {frozenBand && frozen?.model && fight.red.id != null && fight.blue.id != null ? (
+        <FrozenForecastBand
+          redName={fight.red.name}
+          blueName={fight.blue.name}
+          redFighterId={fight.red.id}
+          blueFighterId={fight.blue.id}
+          model={frozen.model}
+          casas={frozen.casas}
+          closing={favorite}
+          winner={winnerCorner}
+        />
+      ) : !isUpcoming ? (
         <FightOddsLine
           redName={fight.red.name}
           blueName={fight.blue.name}

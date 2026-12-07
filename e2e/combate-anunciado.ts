@@ -81,6 +81,10 @@ async function leerCuotas(conCuotas: boolean): Promise<number | null> {
           AND fi.fighter_red_id IS NOT NULL
           AND fi.fighter_blue_id IS NOT NULL
           AND ${conCuotas ? "fi.odds_red > 1 AND fi.odds_blue > 1" : "NOT (COALESCE(fi.odds_red, 0) > 1 AND COALESCE(fi.odds_blue, 0) > 1)"}
+          -- [prox-1] a bout whose model forecast is frozen draws it instead of
+          -- «Predecir con el modelo» (e2e/pronostico-congelado.spec.ts): these
+          -- specs measure the button, so they take a bout without one.
+          AND NOT EXISTS (SELECT 1 FROM fight_forecasts ff WHERE ff.fight_id = fi.id AND ff.source = 'model')
         ORDER BY e.event_date, fi.id
         LIMIT 1`,
     );

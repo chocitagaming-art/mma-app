@@ -260,8 +260,11 @@ function winnerCorner(fight: FightDetail): "red" | "blue" | null {
 export function FightPageFaceOff({
   fight,
   live = null,
+  frozenForecast = false,
 }: {
   fight: FightDetail;
+  /** [prox-1] The model's forecast was frozen before the night: the centre panel draws it, no button. */
+  frozenForecast?: boolean;
   /** Its live_fight_stats row (getLiveFightStats), only asked while it has no result. */
   live?: LiveFightStats | null;
 }) {
@@ -389,6 +392,11 @@ export function FightPageFaceOff({
       !canCompare ? (
         <p>
           El rival aún está <b>por confirmar</b>. Vuelve cuando se anuncie el emparejamiento completo.
+        </p>
+      ) : modelBlock && frozenForecast ? (
+        <p>
+          Las cuotas y la <b>predicción del modelo, guardada antes de la velada</b>, están en el centro del cara a
+          cara; debajo, si coinciden y por qué.
         </p>
       ) : modelBlock ? (
         <p>
