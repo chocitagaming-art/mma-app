@@ -524,10 +524,9 @@ for (const width of [1440, 390]) {
     await expect(rb.locator("small")).toHaveCount(0);
     // the same figures as «Asalto a asalto», and the sum is the big figure
     await expect(page.locator("#pelicula .pfilm__num")).toHaveText(["34", "41"]);
-    // …but not ESPN's line round by round (blue climbs 17 in R1 over a bar of 14): the note says it (revisión 7-dic)
-    await expect(page.locator("#pelicula .pfilm__nota")).toContainText(
-      "Las barras por asalto son del acta oficial; las líneas y la cifra grande, de ESPN, y no siempre cuadran.",
-    );
+    // …not ESPN's line round by round (blue climbs 17 in R1 over a bar of 14), but the sums agree: no note
+    // ([e-nota-acta] Ronda 3: only when the sum is off)
+    await expect(page.locator("#pelicula .pfilm__nota")).not.toContainText("Las barras por asalto son del acta oficial");
     const sufijo = rb.locator(".pfilm__rbh span");
     const caja = await sufijo.boundingBox();
     expect(caja, "«· acta oficial» se ve").not.toBeNull();

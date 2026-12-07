@@ -541,11 +541,13 @@ describe("fichaFilmActaMismatch (b-acta): ¿las barras del acta suman otra cosa 
   });
 });
 
-// [b-acta] 7-dic-2026, revisión: the sums can agree and the rounds not. 21254
-// adds up to the big figure (34 | 41), but ESPN's line climbs R1 14 · 17,
-// R2 17 · 11, R3 6 · 14 while the record's bars say 14 · 14, 13 · 17, 7 · 10:
-// the blue line rises 17 in R1 over a bar that says 14. The note must say it.
-describe("fichaFilmActaMismatch (b-acta): también asalto a asalto contra la línea de ESPN", () => {
+// [e-nota-acta] 7-dic-2026, Ronda 3: the round-by-round check put the note on
+// 212 of 238 films with a record, because ESPN's live line and UFCStats almost
+// never split a fight the same way. The owner wants it only when the SUM does
+// not add up (46 of 506 corners, about 25 films). 21254 adds up to the big
+// figure (34 | 41) though ESPN's line climbs R1 14 · 17, R2 17 · 11, R3 6 · 14
+// over bars of 14 · 14, 13 · 17, 7 · 10: no note.
+describe("fichaFilmActaMismatch (e-nota-acta): solo cuando la suma no cuadra", () => {
   const A = 9135;
   const O = 9130;
   const ACTA = [
@@ -563,26 +565,12 @@ describe("fichaFilmActaMismatch (b-acta): también asalto a asalto contra la lí
     ]);
   });
 
-  it("21254: las sumas cuadran (34 | 41) pero los asaltos no → sí", () => {
-    expect(fichaFilmActaMismatch(ACTA, { red: 34, blue: 41 }, espn)).toBe(true);
+  it("21254: las sumas cuadran (34 | 41) aunque los asaltos no → no", () => {
+    expect(fichaFilmActaMismatch(ACTA, { red: 34, blue: 41 })).toBe(false);
   });
 
-  it("asaltos y sumas iguales que la línea de ESPN → no", () => {
-    const same = espn.map((r) => ({ round: r.round, red: { ssl: r.red.ssl, tsl: null }, blue: { ssl: r.blue.ssl, tsl: null } }));
-    expect(fichaFilmActaMismatch(same, { red: 37, blue: 42 }, espn)).toBe(false);
-  });
-
-  it("una esquina que ESPN no midió (cifra null) no cuenta tampoco asalto a asalto", () => {
-    const blueOff = ACTA.map((r, i) => ({ ...r, red: { ssl: espn[i].red.ssl, tsl: null } }));
-    expect(fichaFilmActaMismatch(blueOff, { red: 37, blue: null }, espn)).toBe(false);
-  });
-
-  it("un asalto que ESPN no tiene (su línea acabó antes) no se compara: lo dice ya la suma", () => {
-    const twoRounds = [
-      { round: 1, red: { ssl: 14, tsl: null }, blue: { ssl: 17, tsl: null } },
-      { round: 2, red: { ssl: 0, tsl: null }, blue: { ssl: 0, tsl: null } },
-    ];
-    expect(fichaFilmActaMismatch(twoRounds, { red: 14, blue: 17 }, espn.slice(0, 1))).toBe(false);
+  it("21254 con la suma de una esquina distinta (azul 41 en el acta, 42 en ESPN) → sí", () => {
+    expect(fichaFilmActaMismatch(ACTA, { red: 34, blue: 42 })).toBe(true);
   });
 });
 
