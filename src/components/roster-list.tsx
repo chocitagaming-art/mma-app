@@ -224,13 +224,17 @@ export function RosterList({
       // server never sees: there is nothing to render it from before the
       // effect, and a layout effect puts it back before the first paint (and
       // before the browser gives the scroll back), like use-live-now.ts.
+      // The first page came fresh from the server and the saved ones are from
+      // another moment: if the list moved in between, they may repeat somebody
+      // already on it (second review, 7-dic-2026).
+      const restored = freshItems(saved.items, initialIds);
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setItems(saved.items);
+      setItems(restored);
       setLastPage(saved.lastPage);
-      setShown(initialShown + saved.items.length);
+      setShown(initialShown + restored.length);
     }
     setReady(true);
-  }, [listKey, page, initialShown, setShown]);
+  }, [listKey, page, initialShown, initialIds, setShown]);
 
   useEffect(() => {
     const target = focusAfter.current;

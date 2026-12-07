@@ -475,3 +475,37 @@ test("Codex 8: en la base, la banda son todos los campeones y solo ellos, y la p
   const todos = await paginaApi(page, "sort=name&page=1");
   expect(sin.total + campeones).toBe(todos.total);
 });
+
+// Segunda revisión (7-dic-2026). Al recargar, la página 1 sale nueva del
+// servidor y los lotes guardados son de otro momento: si la lista se movió
+// entre medias, lo guardado puede traer a alguien que ya está arriba.
+test("Revisión 1: al recargar, lo guardado que ya está en la página 1 no se repite", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const avisos: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error") avisos.push(m.text());
+  });
+  await page.goto("/fighters");
+  await esperarHidratacion(page);
+  const banda = await hrefs(page, BANDA);
+  await page.getByRole("button", { name: "Cargar 24 más" }).click();
+  await expect(page.locator(PLANTILLA)).toHaveCount(48);
+  const ultimoDeLaPrimera = Number((await hrefs(page, PLANTILLA))[23].split("/").pop());
+
+  // La lista se movió: el primero guardado es ahora alguien de la página 1.
+  await page.evaluate((id) => {
+    const tag = (history.state as { mmaRoster: { entry: string } }).mmaRoster;
+    const key = `mma:roster:${tag.entry}`;
+    const saved = JSON.parse(sessionStorage.getItem(key) ?? "null") as { items: { fighter: { id: number } }[] };
+    saved.items[0].fighter.id = id;
+    sessionStorage.setItem(key, JSON.stringify(saved));
+  }, ultimoDeLaPrimera);
+
+  await page.reload();
+  await esperarHidratacion(page);
+  await expect(page.locator(PLANTILLA)).toHaveCount(47);
+  const todas = await hrefs(page, PLANTILLA);
+  expect(new Set(todas).size, "hay luchadores repetidos").toBe(47);
+  await expect(page.getByTestId("roster-more-count")).toHaveText(new RegExp(`^Mostrando ${banda.length + 47} de`));
+  expect(avisos.filter((a) => /same key/.test(a)), "React avisa de keys repetidas").toEqual([]);
+});
