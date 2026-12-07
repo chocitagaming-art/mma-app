@@ -175,13 +175,17 @@ describe("FightFilm · la película de la ficha", () => {
     expect(textOf(scoreboard(html({ endRound: null, endTime: null })))).not.toContain("quedan");
   });
 
-  // [reloj] fix 6-dic (revisión): in the break (ESPN «-») /en-vivo's scoreboard says «Asalto 2» and
-  // «—»; the fight page said «R2 0:00 quedan». Same rule as /en-vivo: no running clock, no «quedan».
-  it("marcador sin acta y en el descanso (ESPN «-»): «R2 —», sin «quedan»", () => {
+  // [reloj] fix 6-dic (revisión): in the break (ESPN «-») the fight page said «R2 0:00 quedan». Same
+  // rule as /en-vivo: no running clock, no «quedan». [b-descanso] 7-dic: the same function as
+  // /en-vivo's scoreboard (lib/live-clock.ts), so the break is «R2 Descanso», not «R2 —».
+  it("marcador sin acta y en el descanso (ESPN «End R2», «-»): «R2 Descanso», sin «quedan»", () => {
     const rest = html({ samples: SAMPLES_14232.slice(0, 26), endRound: null, endTime: null }); // 25: END_OF_ROUND 2, «-»
-    expect(textOf(scoreboard(rest))).toMatch(/R2 —/);
+    expect(textOf(scoreboard(rest))).toMatch(/R2 Descanso/);
+    // smaller on the phone (retransmision.css), as /en-vivo's strip: «DESCANSO» is three times «1:59»
+    expect(rest).toContain('class="pfilm__clk pfilm__clk--rest"');
+    expect(html()).not.toContain("pfilm__clk--rest");
     expect(textOf(scoreboard(rest))).not.toContain("quedan");
-    expect(rest).toMatch(/aria-label="[^"]*en el asalto 2\. /);
+    expect(rest).toMatch(/aria-label="[^"]*en el asalto 2, en el descanso\. /);
     expect(rest).not.toMatch(/aria-label="[^"]*quedan/);
   });
 

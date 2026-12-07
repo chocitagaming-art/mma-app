@@ -807,7 +807,8 @@ async function bloquesEnVivo(page: Page): Promise<BloqueEnVivo[]> {
   );
 }
 
-const PLACA_EN_VIVO = /^(Finalizada|En curso|Sellando|A continuación|Por empezar)/;
+// [b-sellando-corta] 7-dic: the sealing row's plate is «Esperando» (it was «Sellando»).
+const PLACA_EN_VIVO = /^(Finalizada|En curso|Esperando|A continuación|Por empezar)/;
 // c4 (4-dic): 56 px desde 1240 px, como /eventos; 40 en medio y 36 en el móvil.
 const CARA_EN_VIVO = (ancho: number) => (ancho <= 480 ? 36 : ancho >= 1240 ? 56 : 40);
 

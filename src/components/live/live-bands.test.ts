@@ -465,6 +465,16 @@ describe("LiveNight: «La noche»", () => {
     expect(html).not.toContain('class="methods"');
   });
 
+  // [b-sellando-corta] (the owner, 7-dic): the short word is «Esperando», as the rows.
+  it("b-sellando-corta: the sealing node says «Esperando», never «Sellando»", () => {
+    const view = viewOf("sellando", 6, "sealing");
+    const track = block(nightHtml(view, { prelims: new Date("2026-11-21T15:00:00Z"), main: new Date("2026-11-21T18:00:00Z") }), "track");
+    expect(count(track, /class="nd nd--seal"/g)).toBe(1);
+    expect(text(track)).toContain("7 Esperando");
+    expect(track).toContain('aria-label="Combate 7: Aleksandre Topuria contra Santiago Luna, esperando al ganador"');
+    expect(track).not.toMatch(/sellando/i);
+  });
+
   it("the track: one node per fight, by slot, with its state, code and an aria-label", () => {
     const view = viewOf("combate", 6, "live", { confirmed: true });
     const html = nightHtml(view, { prelims: new Date("2026-11-21T15:00:00Z"), main: new Date("2026-11-21T18:00:00Z") });

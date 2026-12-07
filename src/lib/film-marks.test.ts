@@ -246,6 +246,21 @@ describe("filmClockOn: el reloj de la película en curso = el del marcador (la �
     });
     expect(filmClockOn({ period: 2, displayClock: "-" })).toEqual({ round: 2, clock: "—", label: "R2", left: false });
   });
+  // [b-descanso] (the owner, 7-dic): the break says so, as the scoreboard's «Asalto 1 · Descanso».
+  it("b-descanso: «End R1» con «-» → «R1 Descanso»; un KO parado en «End R2 · 4:15» sigue con su reloj", () => {
+    expect(filmClockOn({ period: 1, displayClock: "-", statusName: "STATUS_END_OF_ROUND" })).toEqual({
+      round: 1,
+      clock: "Descanso",
+      label: "R1, descanso",
+      left: false,
+    });
+    expect(filmClockOn({ period: 2, displayClock: "4:15", statusName: "STATUS_END_OF_ROUND" })).toEqual({
+      round: 2,
+      clock: "4:15",
+      label: "R2, quedan 4:15",
+      left: true,
+    });
+  });
 });
 
 describe("filmRoundStrikes: las barritas por asalto (sig. y totales de cada esquina)", () => {

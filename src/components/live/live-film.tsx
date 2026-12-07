@@ -24,6 +24,7 @@ import {
   type FilmMark,
   type FilmMarkKind,
 } from "@/lib/film-marks";
+import { REST_WORD } from "@/lib/live-clock";
 import type { EventBoutFighter } from "@/lib/types";
 
 // «LA PELÍCULA» OF /en-vivo (B6, tanda 6b; mock-up final/v2/directo.html,
@@ -280,7 +281,8 @@ export function LiveFilm({
         <span className="mk mk--r" aria-hidden="true" />
         <span className="film__nm">{names.red}</span> <CountUp className="num" value={totals.red.ssl} />
       </div>
-      <p className="film__clk" aria-hidden="true">
+      {/* [b-descanso]: «Descanso» is three times «1:59»; --rest stacks it under «R2» on the phone */}
+      <p className={live && clock.clock === REST_WORD ? "film__clk film__clk--rest" : "film__clk"} aria-hidden="true">
         R{clock.round}
         <b>{clock.clock}</b>
         {clockWord ? <small>{clockWord}</small> : null}

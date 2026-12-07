@@ -36,6 +36,10 @@ export const EN_VIVO_FIXTURE_STATES = [
   "resultado",
   "entre",
   "terminado",
+  // [b-jueces] / [b-descanso] 7-dic: two more instants of the same night (the page
+  // states are still seven: «jueces» is a «sellando», «descanso» a «combate»).
+  "jueces",
+  "descanso",
 ] as const;
 export type EnVivoFixtureState = (typeof EN_VIVO_FIXTURE_STATES)[number];
 

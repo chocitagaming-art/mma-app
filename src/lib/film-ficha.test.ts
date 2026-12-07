@@ -160,6 +160,16 @@ describe("fichaFilmTotals", () => {
     expect(fichaFilmLabel({ red: "A", blue: "B" }, t, { round: 3, clock: "5:00" })).toContain("A 8 golpes, 1 derribo");
   });
 
+  // [b-descanso] 7-dic: the ficha's live film shares filmClockOn, so its break says «Descanso» too.
+  it("b-descanso: en directo y en el descanso, «R2 Descanso», y la etiqueta dice «en el descanso»", () => {
+    const clock = fichaFilmClock(600, null, null, { period: 2, displayClock: "-", statusName: "STATUS_END_OF_ROUND" });
+    expect(clock).toMatchObject({ round: 2, clock: "Descanso", left: false, official: false });
+    const t = { red: { ssl: 8, td: 0, sub: 0, kd: 0, ctrl: 0 }, blue: { ssl: 6, td: 0, sub: 0, kd: 0, ctrl: 0 } };
+    const label = fichaFilmLabel({ red: "A", blue: "B" }, t, clock);
+    expect(label).toContain("hasta la última muestra, en el asalto 2, en el descanso. ");
+    expect(label).not.toContain("Descanso");
+  });
+
   it("derribos: el tope nunca sube (tdl final mayor que el de las marcas → se queda lo de las marcas)", () => {
     const samples = [
       sample(1, "4:30", { ssl: 4 }, { ssl: 2 }),

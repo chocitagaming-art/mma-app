@@ -103,7 +103,7 @@ function nodeLabel(row: LiveRow, kind: NodeKind, modelHit: boolean | null | unde
     case "live":
       return `${head}en curso`;
     case "seal":
-      return `${head}sellando resultado`;
+      return `${head}esperando al ganador`;
     case "next":
       return `${head}a continuación`;
     case "pend":
@@ -135,7 +135,7 @@ function nodeName(row: LiveRow, kind: NodeKind): string {
     const w = winnerOf(row);
     return w ? lastName(w.name) : row.outcome === "draw" ? "Empate" : row.outcome === "nc" ? "Sin resultado" : " ";
   }
-  return kind === "live" ? "Ahora" : kind === "seal" ? "Sellando" : kind === "next" ? "Siguiente" : " ";
+  return kind === "live" ? "Ahora" : kind === "seal" ? "Esperando" : kind === "next" ? "Siguiente" : " ";
 }
 
 function Group({ slot, rows, at, model }: { slot: Slot; rows: LiveRow[]; at: string | null; model: ModelTally }) {

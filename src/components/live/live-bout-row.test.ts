@@ -120,17 +120,29 @@ describe("LiveBoutRow: the five states, with their text and their .fr--*", () =>
     expect(stateText(m)).toBe("Finalizada Provisional");
   });
 
-  it("live and confirmed → fr--live, «● En curso» + «Asalto 3 · 2:41»", () => {
+  // [b-quedan-filas] (the owner, 7-dic): the row says what is LEFT, as the scoreboard and the film.
+  it("live and confirmed → fr--live, «● En curso» + «Asalto 3 · quedan 2:41»", () => {
     const m = html(row(bout(), { state: "live", confirmed: true, clock: "2:41" }), { round: 3 });
     expect(classesOf(rowTag(m))).toEqual(expect.arrayContaining(["fr", "fr--live"]));
-    expect(stateText(m)).toBe("En curso Asalto 3 · 2:41");
+    expect(stateText(m)).toBe("En curso Asalto 3 · quedan 2:41");
     // The red tally plate with its dot (the dot is decoration).
     expect(m).toMatch(/<span class="plate plate--tally"><span class="dot" aria-hidden="true"><\/span>En curso<\/span>/);
   });
 
-  it("live without the round → the clock alone; without the clock → «Combate N de M»", () => {
-    expect(stateText(html(row(bout(), { state: "live", confirmed: true, clock: "2:41" })))).toBe("En curso 2:41");
+  it("live without the round → «Quedan 2:41»; without the clock → «Combate N de M»", () => {
+    expect(stateText(html(row(bout(), { state: "live", confirmed: true, clock: "2:41" })))).toBe("En curso Quedan 2:41");
     expect(stateText(html(row(bout(), { state: "live", confirmed: true })))).toBe("En curso Combate 7 de 12");
+  });
+
+  // [b-descanso] (the owner, 7-dic): «Asalto 1 · Descanso», never «Asalto 1 · -».
+  it("b-descanso: «End R1» with ESPN's «-» → «Asalto 1 · Descanso»", () => {
+    const m = html(row(bout(), { state: "live", confirmed: true, clock: "-", status: "STATUS_END_OF_ROUND" }), { round: 1 });
+    expect(stateText(m)).toBe("En curso Asalto 1 · Descanso");
+  });
+
+  it("a «-» that is not the break (no status) → «Asalto 1» alone, never «Asalto 1 · -»", () => {
+    const m = html(row(bout(), { state: "live", confirmed: true, clock: "-" }), { round: 1 });
+    expect(stateText(m)).toBe("En curso Asalto 1");
   });
 
   it("amendment 2: a live row ESPN has not confirmed reads «A continuación», never «En curso»", () => {
@@ -140,11 +152,20 @@ describe("LiveBoutRow: the five states, with their text and their .fr--*", () =>
     expect(stateText(m)).toBe("A continuación Combate 7 de 12");
   });
 
-  it("sealing → fr--seal, the outline plate «Sellando» + «Final · sin ganador aún»", () => {
+  // [b-sellando-corta] (the owner, 7-dic): «Esperando», as the duel's «Esperando al ganador».
+  it("sealing → fr--seal, the outline plate «Esperando» + «Final · sin ganador aún»", () => {
     const m = html(row(bout(), { state: "sealing", endedAt: new Date() }));
     expect(classesOf(rowTag(m))).toEqual(expect.arrayContaining(["fr", "fr--seal"]));
-    expect(stateText(m)).toBe("Sellando Final · sin ganador aún");
-    expect(m).toContain('<span class="plate plate--line">Sellando</span>');
+    expect(stateText(m)).toBe("Esperando Final · sin ganador aún");
+    expect(m).toContain('<span class="plate plate--line">Esperando</span>');
+    expect(m).not.toContain("Sellando");
+  });
+
+  it("b-jueces: sealing at the end of the last round → «Esperando» + «Fin R3 · a los jueces» (or «sin ganador aún»)", () => {
+    const judges = html(row(bout(), { state: "sealing", endedAt: new Date(), lastRound: { round: 3, judges: true } }));
+    expect(stateText(judges)).toBe("Esperando Fin R3 · a los jueces");
+    const stop = html(row(bout(), { state: "sealing", endedAt: new Date(), lastRound: { round: 3, judges: false } }));
+    expect(stateText(stop)).toBe("Esperando Fin R3 · sin ganador aún");
   });
 
   it("next → fr--next, «A continuación» + «Combate 7 de 12»", () => {
@@ -400,7 +421,7 @@ describe("LiveBoutRow: the mark's slot is the same in every row (5-dic)", () => 
     ["Por empezar", html(row(bout()))],
     ["A continuación", html(row(bout(), { state: "next" }))],
     ["En curso", html(row(bout(), { state: "live", confirmed: true, clock: "3:12" }))],
-    ["Sellando", html(row(bout(), { state: "sealing" }))],
+    ["Esperando", html(row(bout(), { state: "sealing" }))],
     ["Finalizada (V/D)", html(row(decided, { state: "finished" }))],
     ["Finalizada (empate)", html(row(bout({ method: "Decision - Majority", winnerId: null }), { state: "finished", outcome: "draw" }))],
     ["Finalizada (sin ganador aún)", html(row(bout(), { state: "finished", endedAt: new Date() }))],

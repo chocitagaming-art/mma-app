@@ -150,6 +150,10 @@
        it, the two lines it had before. «R2» is a bare text node: an anonymous cell of this grid. */
     .dir .film__clk{display:grid;grid-template-columns:auto auto;column-gap:.35em;row-gap:3px;align-items:baseline;justify-items:center}
     .dir .film__clk small{grid-column:1 / -1}
+    /* [b-descanso] 7-dic: «R2 DESCANSO» on one line reached the «142» at 320: «R2» over a smaller
+       «Descanso», the two lines «R2 1:59» / «quedan» take */
+    .dir .film__clk--rest{grid-template-columns:auto}
+    .dir .film__clk--rest b{font-size:.75rem}
   }
   /* the narrowest phones: a little less width per letter, so 13-15 letter surnames
      («Magomedsharipov») still fit on one line at 320 without going under 12 px */

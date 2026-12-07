@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { favoriteTally } from "@/lib/event-card";
 import { computeBoutStates, isMainEventFinished, liveSignals } from "@/lib/live-event";
 import type { LiveSnapshot } from "@/lib/live-snapshot";
+import { buildLiveView } from "@/lib/live-view";
 import { RESULT_MAX_MS } from "@/lib/live-view-types";
 import type { LiveEventCandidate } from "@/lib/queries/live";
 import type { EventDetail } from "@/lib/types";
@@ -360,10 +361,35 @@ describe("loadLiveSnapshot · canned mode", () => {
     process.env.EN_VIVO_FIXTURE = "1";
   });
 
-  it("the seven states of the page, no more", () => {
+  // 7-dic: + «jueces» (a «sellando») and «descanso» (a «combate»), two more instants of the night.
+  it("the seven states of the page, plus the judges' wait and the break", () => {
     expect([...EN_VIVO_FIXTURE_STATES].sort()).toEqual(
-      ["combate", "entre", "previa", "resultado", "sellando", "sin", "terminado"],
+      ["combate", "descanso", "entre", "jueces", "previa", "resultado", "sellando", "sin", "terminado"],
     );
+  });
+
+  it("jueces: ESPN at «End R3» (of 3) 90 s ago, 'in' and no Final → sealing at the judges, nothing on", async () => {
+    state.cookie = "jueces";
+    const snapshot = await loadLiveSnapshot(NOW);
+    const row = snapshot.liveStats.get(FOCUS)!;
+    expect(row.state).toBe("in");
+    expect(row.statusName).toBe("STATUS_END_OF_ROUND");
+    expect(row.period).toBe(3);
+    const view = buildLiveView(snapshot);
+    expect(view.state).toBe("sellando");
+    expect(view.focus?.bout.fightId).toBe(FOCUS);
+    expect(view.focus?.lastRound).toEqual({ round: 3, judges: true });
+    expect(NOW.getTime() - view.focus!.endedAt!.getTime()).toBe(90_000);
+  });
+
+  it("descanso: ESPN at «End R2» with «-», 30 s in → combate, the focus carries ESPN's status", async () => {
+    state.cookie = "descanso";
+    const snapshot = await loadLiveSnapshot(NOW);
+    const view = buildLiveView(snapshot);
+    expect(view.state).toBe("combate");
+    expect(view.focus?.clock).toBe("-");
+    expect(view.focus?.status).toBe("STATUS_END_OF_ROUND");
+    expect(snapshot.liveStats.get(FOCUS)?.period).toBe(2);
   });
 
   it("combate: the canned event, without touching the base or the queries", async () => {
