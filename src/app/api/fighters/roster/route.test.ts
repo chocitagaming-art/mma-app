@@ -67,6 +67,18 @@ describe("GET /api/fighters/roster", () => {
     expect(res.headers.get("Cache-Control")).toMatch(/s-maxage=/);
   });
 
+  it("caché corta: la página 1 se pinta sin caché, y la N no puede quedarse en otro orden mucho rato", async () => {
+    // Review of luchadores-a: with s-maxage=300 + swr=3600, after a fight night
+    // (new champion, new ranks) the live page 1 and a cached page N could sort
+    // differently for up to an hour: a fighter twice, or a new champion both in
+    // the band and in «La plantilla». A minute at most, either way.
+    preparar();
+    const cc = (await pedir("?page=2")).headers.get("Cache-Control") ?? "";
+    const seconds = (name: string) => Number(cc.match(new RegExp(`${name}=([0-9]+)`))?.[1] ?? NaN);
+    expect(seconds("s-maxage")).toBeLessThanOrEqual(60);
+    expect(seconds("stale-while-revalidate")).toBeLessThanOrEqual(60);
+  });
+
   it("con filtros y orden: la lista normal (los campeones en su sitio)", async () => {
     preparar(3, 4);
     await pedir("?nationality=Spain&sort=wins&page=3&q=%20to%20");

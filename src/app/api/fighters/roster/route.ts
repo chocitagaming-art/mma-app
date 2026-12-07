@@ -12,10 +12,13 @@ import type { FighterCardData } from "@/lib/types";
 // own band). Each item carries what its card paints: the grey plate «#3 ·
 // Gallo» (ranking) or the champion's division for «Campeón · Gallo» (title).
 //
-// Cached at the CDN like the search: the roster changes once a day. No rate
-// limit on purpose: it runs the very query of /fighters?page=N, which has none
-// either (a reader clicking «Cargar 24 más» 6 times in 10 s must not get a 429).
-const OK_CACHE_CONTROL = "public, s-maxage=300, stale-while-revalidate=3600";
+// Cached at the CDN, but SHORT: /fighters renders page 1 uncached, and a page N
+// cached in another order (after a fight night: new champion, new ranks) would
+// append a fighter twice or put a new champion in the band AND the list. A
+// minute at most. No rate limit on purpose: it runs the very query of
+// /fighters?page=N, which has none either (a reader clicking «Cargar 24 más»
+// 6 times in 10 s must not get a 429).
+const OK_CACHE_CONTROL = "public, s-maxage=60, stale-while-revalidate=60";
 
 export const runtime = "nodejs";
 
