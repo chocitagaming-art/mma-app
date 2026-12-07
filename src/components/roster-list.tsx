@@ -15,7 +15,15 @@ import type { RosterItem, RosterPageResponse } from "@/app/api/fighters/roster/r
 import { FighterRosterCard } from "@/components/fighter-roster-card";
 import { RosterPagination } from "@/components/roster-pagination";
 import { formatCount } from "@/lib/format";
-import { freshItems, ROSTER_PAGE_SIZE, rosterApiHref, rosterHref, type RosterFilters } from "@/lib/roster-view";
+import {
+  freshItems,
+  ROSTER_PAGE_SIZE,
+  ROSTER_SAVED_VISITS,
+  rosterApiHref,
+  rosterEntriesToDrop,
+  rosterHref,
+  type RosterFilters,
+} from "@/lib/roster-view";
 
 // luchadores-a (the owner's option A, 7-dic-2026): «Cargar 24 más» is the way
 // down /fighters, the pages are the plan B. The button asks
@@ -125,9 +133,11 @@ function newEntryId(): string {
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
-const storageKey = (entry: string) => `mma:roster:${entry}`;
+const STORAGE_PREFIX = "mma:roster:";
+const storageKey = (entry: string) => `${STORAGE_PREFIX}${entry}`;
 
-type Saved = { lastPage: number; items: RosterItem[] };
+/** `at`: when it was written, to keep only the latest visits (none before 7-dic-2026). */
+type Saved = { lastPage: number; items: RosterItem[]; at?: number };
 
 function readSaved(entry: string): Saved | null {
   try {
@@ -140,12 +150,42 @@ function readSaved(entry: string): Saved | null {
   }
 }
 
-function writeSaved(entry: string, saved: Saved | null) {
+/**
+ * Removes the saved visits beyond the latest `keep` (this one never: it is
+ * written right after). One key per visit and nothing removed them: a busy tab
+ * would fill sessionStorage, and then every setItem of the site fails (second
+ * review, 7-dic-2026).
+ */
+function pruneSaved(current: string, keep: number) {
+  const others: { key: string; at: number }[] = [];
+  for (let i = 0; i < sessionStorage.length; i++) {
+    const key = sessionStorage.key(i);
+    if (!key?.startsWith(STORAGE_PREFIX) || key === storageKey(current)) continue;
+    let at = 0;
+    try {
+      const value = (JSON.parse(sessionStorage.getItem(key) ?? "null") as Saved | null)?.at;
+      if (typeof value === "number" && Number.isFinite(value)) at = value;
+    } catch {
+      // unreadable: the oldest
+    }
+    others.push({ key, at });
+  }
+  for (const key of rosterEntriesToDrop(others, keep)) sessionStorage.removeItem(key);
+}
+
+function writeSaved(entry: string, saved: Saved) {
+  const value = JSON.stringify({ ...saved, at: Date.now() });
   try {
-    if (saved) sessionStorage.setItem(storageKey(entry), JSON.stringify(saved));
-    else sessionStorage.removeItem(storageKey(entry));
+    pruneSaved(entry, ROSTER_SAVED_VISITS - 1);
+    sessionStorage.setItem(storageKey(entry), value);
   } catch {
-    // private mode or full: the button still works, only the way back forgets
+    // Full: the other visits go, this one is the one the reader is on.
+    try {
+      pruneSaved(entry, 0);
+      sessionStorage.setItem(storageKey(entry), value);
+    } catch {
+      // private mode or still full: the button still works, only the way back forgets
+    }
   }
 }
 

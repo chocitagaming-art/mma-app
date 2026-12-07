@@ -509,3 +509,33 @@ test("Revisión 1: al recargar, lo guardado que ya está en la página 1 no se r
   await expect(page.getByTestId("roster-more-count")).toHaveText(new RegExp(`^Mostrando ${banda.length + 47} de`));
   expect(avisos.filter((a) => /same key/.test(a)), "React avisa de keys repetidas").toEqual([]);
 });
+
+// Segunda revisión (7-dic-2026): una clave por visita y nada las borraba. Se
+// quedan las 10 últimas (ROSTER_SAVED_VISITS en src/lib/roster-view.ts).
+test("Revisión 2: lo guardado de /fighters no crece sin límite", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/fighters");
+  await esperarHidratacion(page);
+  // 30 visitas de antes: la mitad con fecha y la mitad como las guardaba el código viejo.
+  await page.evaluate(() => {
+    for (let i = 0; i < 30; i++) {
+      const saved = i % 2 ? { lastPage: 2, items: [], at: i } : { lastPage: 2, items: [] };
+      sessionStorage.setItem(`mma:roster:vieja-${i}`, JSON.stringify(saved));
+    }
+  });
+  await page.getByRole("button", { name: "Cargar 24 más" }).click();
+  await expect(page.locator(PLANTILLA)).toHaveCount(48);
+
+  const claves = await page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith("mma:roster:")));
+  expect(claves.length, "se acumulan las visitas guardadas").toBeLessThanOrEqual(10);
+  const propia = await page.evaluate(
+    () => `mma:roster:${(history.state as { mmaRoster: { entry: string } }).mmaRoster.entry}`,
+  );
+  expect(claves, "se ha borrado la de esta visita").toContain(propia);
+  expect(claves, "se ha quedado una vieja sin fecha en vez de una reciente").toContain("mma:roster:vieja-29");
+  // Y lo de otras partes del sitio no se toca.
+  await page.evaluate(() => sessionStorage.setItem("otra:cosa", "1"));
+  await page.getByRole("button", { name: "Cargar 24 más" }).click();
+  await expect(page.locator(PLANTILLA)).toHaveCount(72);
+  expect(await page.evaluate(() => sessionStorage.getItem("otra:cosa"))).toBe("1");
+});

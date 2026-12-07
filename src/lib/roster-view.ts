@@ -92,3 +92,23 @@ export function freshItems<T extends { fighter: { id: number } }>(incoming: T[],
     return true;
   });
 }
+
+/**
+ * How many visits to /fighters keep their loaded pages in sessionStorage (one
+ * key per history entry). A page of 24 is ~30 KB: ten visits stay far from the
+ * ~5 MB the browser gives the whole site (second review, 7-dic-2026: they were
+ * never removed, and a full sessionStorage breaks every setItem of the site).
+ */
+export const ROSTER_SAVED_VISITS = 10;
+
+/**
+ * The saved visits to remove so that only the `keep` most recent stay. `at` is
+ * when each was last written; those saved before it existed count as 0, the
+ * oldest.
+ */
+export function rosterEntriesToDrop(entries: { key: string; at: number }[], keep: number): string[] {
+  return [...entries]
+    .sort((a, b) => b.at - a.at)
+    .slice(Math.max(0, keep))
+    .map((entry) => entry.key);
+}
