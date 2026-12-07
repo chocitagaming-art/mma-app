@@ -288,6 +288,18 @@ describe("/eventos/[id] · Pronósticos de la velada", () => {
     expect(html).toContain('id="h1"');
   });
 
+  it("on the air (main event under way, no result yet) → neither the block nor the history band", async () => {
+    setEvent();
+    data.detail!.bouts = data.detail!.bouts.map((b) => ({ ...b, winnerId: null, method: null, endRound: null, endTime: null }));
+    data.forecasts = async () => FROZEN_1105;
+    data.history = HISTORY;
+    // Saturday 5, 22:00 UTC: one hour into the main card.
+    const html = await renderAt("2026-12-05T22:00:00Z");
+    expect(block(html)).toBeNull();
+    expect(history(html)).toBeNull();
+    expect(html).toContain('id="h1"');
+  });
+
   it("the read failed (null) → no block", async () => {
     setEvent();
     data.forecasts = async () => null;
