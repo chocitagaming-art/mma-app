@@ -898,6 +898,9 @@ describe("[directo-fase] decidir · un «End R» intermedio con tiempo en el rel
     expect(paradaSostenida(T, iso(T - 100_000), iso(T - 11_000))).toBe(false); // held 89 s
     expect(paradaSostenida(T, iso(T - 150_000), iso(T - 60_000))).toBe(true); // row at the freshness edge
     expect(paradaSostenida(T, iso(T - 150_000), iso(T - 61_000))).toBe(false); // writer quiet: amber
+    // Codex review (R3, 4th pass): held 90 s or more up to the last pass, but that pass is stale.
+    expect(paradaSostenida(T, iso(T - 250_000), iso(T - 100_000))).toBe(false); // held 150 s, row 100 s old
+    expect(paradaSostenida(T, iso(T - 200_000), iso(T - 70_000))).toBe(false); // held 130 s, row 70 s old
     expect(paradaSostenida(T, iso(T - 100_000), iso(T + 30_000))).toBe(true); // pass after now: up to now
     expect(paradaSostenida(T, iso(T - 8_000), iso(T - 5_000))).toBe(false); // 12872: samples coming in
     expect(paradaSostenida(T, null, iso(T - 5_000))).toBe(false);
