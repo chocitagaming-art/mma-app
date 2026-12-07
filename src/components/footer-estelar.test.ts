@@ -58,7 +58,10 @@ describe("FooterEstelar · the week before", () => {
     expect(flags.length).toBeGreaterThan(0);
     for (const flag of flags) {
       expect(flag).not.toContain('loading="lazy"');
+      // low priority: React hoists no <link rel=preload> per flag
+      expect(flag).toMatch(/fetchPriority="low"/i);
     }
+    expect(out).not.toContain("preload");
   });
 
   it("the face is a small lazy picture with an empty alt (the name is next to it)", () => {

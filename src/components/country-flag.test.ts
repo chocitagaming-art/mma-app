@@ -31,6 +31,8 @@ describe("Pais / CountryFlag: the flag is never left for later", () => {
     const html = renderToStaticMarkup(createElement(CountryFlag, { nationality: "England" }));
     expect(html).toContain('src="https://flagcdn.com/gb-eng.svg"');
     expect(html).not.toMatch(/loading="lazy"/);
+    expect(html).toMatch(/fetchPriority="low"/i);
+    expect(html).not.toContain("preload");
   });
 
   it("every nationality in the base renders its flag and its Spanish name", () => {
