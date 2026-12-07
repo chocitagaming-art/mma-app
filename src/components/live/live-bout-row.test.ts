@@ -140,6 +140,19 @@ describe("LiveBoutRow: the five states, with their text and their .fr--*", () =>
     expect(stateText(m)).toBe("En curso Asalto 1 · Descanso");
   });
 
+  // Codex c5 (7-dic): ESPN's clock can come empty (null); the head said «Descanso», the row did not.
+  it("b-descanso: «End R1» without a clock (null) → «Asalto 1 · Descanso», like the head", () => {
+    const m = html(row(bout(), { state: "live", confirmed: true, clock: null, status: "STATUS_END_OF_ROUND" }), { round: 1 });
+    expect(stateText(m)).toBe("En curso Asalto 1 · Descanso");
+  });
+
+  it("no clock (null) but a fight on (IN_PROGRESS) → still «Combate N de M», never «Asalto 1» / «Asalto 0»", () => {
+    const on = html(row(bout(), { state: "live", confirmed: true, clock: null, status: "STATUS_IN_PROGRESS" }), { round: 1 });
+    expect(stateText(on)).toBe("En curso Combate 7 de 12");
+    const zero = html(row(bout(), { state: "live", confirmed: true, clock: null, status: "STATUS_IN_PROGRESS" }), { round: 0 });
+    expect(stateText(zero)).toBe("En curso Combate 7 de 12");
+  });
+
   it("a «-» that is not the break (no status) → «Asalto 1» alone, never «Asalto 1 · -»", () => {
     const m = html(row(bout(), { state: "live", confirmed: true, clock: "-" }), { round: 1 });
     expect(stateText(m)).toBe("En curso Asalto 1");
