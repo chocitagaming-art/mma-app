@@ -97,8 +97,9 @@ function VerdictMark({ verdict }: { verdict: Verdict }) {
   );
 }
 
-function Row({ row, source }: { row: ForecastRow; source: ForecastBlock["source"] }) {
-  const { bout, main, model, casas, verdict } = row;
+function Row({ row }: { row: ForecastRow }) {
+  // [codex-4] The row's own source: the model where a fight lacks ours.
+  const { bout, source, main, model, casas, verdict } = row;
   const fav = backed(bout, main);
   const tier = TIER_PLATE[main.tier];
   const differs = (other: ForecastLine | null) =>
@@ -240,7 +241,7 @@ export function ForecastsBlock({
             </div>
             <ol className="pv2__l" aria-label={`Pronósticos: ${s.label}`}>
               {s.rows.map((row) => (
-                <Row key={row.bout.fightId} row={row} source={block.source} />
+                <Row key={row.bout.fightId} row={row} />
               ))}
             </ol>
           </div>

@@ -117,6 +117,23 @@ describe("confidenceTier", () => {
 });
 
 describe("buildForecastBlock", () => {
+  it("[codex-4] one «ours» among 14 «model» forecasts hides none: the rest fall back to the model, named as such", () => {
+    const bouts = Array.from({ length: 14 }, (_, i) => bout(i + 1, 100 + i, 200 + i, { winnerId: 100 + i, method: "KO/TKO" }));
+    const list = bouts.map((b) => fc("model", b.fightId, b.red.id!, b.blue.id!, 0.7));
+    list.push(fc("ours", 1, 100, 200, 0.4, { reason: "Lo vemos al revés" }));
+    const block = buildForecastBlock([section(bouts)], forecasts(list))!;
+    expect(block.source).toBe("ours");
+    const rows = block.sections.flatMap((s) => s.rows);
+    expect(rows).toHaveLength(14);
+    expect(block.total).toBe(14);
+    expect(rows[0]).toMatchObject({ source: "ours", main: { corner: "blue" }, model: { corner: "red" }, verdict: "miss" });
+    // The others: the model is the main pick of the row, with no «Modelo:» line under it (it would repeat it).
+    expect(rows.slice(1).every((r) => r.source === "model" && r.model == null && r.verdict === "hit")).toBe(true);
+    // The headline speaks of OUR forecast: only the row that has it.
+    expect(block.tally).toEqual({ ok: 0, n: 1 });
+    expect(block.tiers).toEqual({ alta: 0, media: 1, pareja: 0 });
+  });
+
   it("no forecast of the model nor ours fits the card → null (the page draws no block)", () => {
     expect(buildForecastBlock([section([bout(1, 10, 11)])], forecasts([]))).toBeNull();
     // Only the bookmakers: that is the card's own «Favorito de las casas», not a forecast.
@@ -344,6 +361,36 @@ describe("buildForecastHistory", () => {
       [1105, true],
     ]);
     expect(got.totals.model).toMatchObject({ ok: 1, n: 1 });
+  });
+
+  it("[codex-5] a night half way (one winner, the rest pending) is not measured yet and stays out of the totals", () => {
+    const got = buildForecastHistory(
+      [ev(1, "A", "2026-10-17")],
+      [fight(1, 1, 10, 11, 10), fight(1, 2, 20, 21, null), fight(1, 3, 30, 31, null)],
+      [h("model", 1, 1, 10, 11, 0.6), h("model", 1, 2, 20, 21, 0.6), h("model", 1, 3, 30, 31, 0.6)],
+    );
+    expect(got.rows[0]).toMatchObject({ measured: false, finished: false });
+    expect(got.measured).toBe(0);
+    expect(got.totals.model).toBeUndefined();
+  });
+
+  it("[codex-5] a night over with only draws or no contests is finished, with nothing to count: not «pending»", () => {
+    const got = buildForecastHistory(
+      [ev(1, "A", "2026-10-17")],
+      [fight(1, 1, 10, 11, null, "Draw"), fight(1, 2, 20, 21, null, "Overturned")],
+      [h("model", 1, 1, 10, 11, 0.6), h("model", 1, 2, 20, 21, 0.6)],
+    );
+    expect(got.rows[0]).toMatchObject({ measured: false, finished: true, scores: {} });
+    expect(got.measured).toBe(0);
+  });
+
+  it("a fight of the event with no forecast does not keep the night open", () => {
+    const got = buildForecastHistory(
+      [ev(1, "A", "2026-10-17")],
+      [fight(1, 1, 10, 11, 10), fight(1, 2, 20, 21, null)],
+      [h("model", 1, 1, 10, 11, 0.6)],
+    );
+    expect(got.rows[0]).toMatchObject({ measured: true, finished: true });
   });
 
   it("totals add up over the nights, and the total Brier is over all the fights (not a mean of means)", () => {

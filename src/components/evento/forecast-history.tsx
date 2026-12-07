@@ -44,17 +44,29 @@ function Cell({ score, source, main }: { score: SourceScore | undefined; source:
   );
 }
 
+const SUBJECT: Record<ForecastSource, string> = {
+  ours: "Nuestro pronóstico",
+  model: "El modelo",
+  casas: "El favorito de las casas",
+};
+
 export function ForecastHistoryBand({ history }: { history: ForecastHistory }) {
-  const sources = ORDER.filter((s) => history.totals[s] != null || history.rows.some((r) => r.scores[s]));
-  const main: ForecastSource | null = sources.includes("ours") ? "ours" : sources.includes("model") ? "model" : null;
+  // [codex-6] A column per source frozen in some night, measured or not: with
+  // every night pending there are still columns for the pending cell to span.
+  const sources = ORDER.filter((s) => history.rows.some((r) => r.sources.includes(s) || r.scores[s] != null));
+  // The headline's source: ours, else the model, else (only them measured) the bookmakers.
+  const main = ORDER.find((s) => history.totals[s] != null) ?? null;
   const top = main ? history.totals[main] : undefined;
   const nights = history.measured;
-  const pending = history.rows.filter((r) => !r.measured);
+  // The nights behind `top`: those measured with the headline's source, not every measured night.
+  const mainNights = main ? history.rows.filter((r) => r.measured && r.scores[main] != null).length : 0;
+  // [codex-5] Pending = the night is not over; a finished one with only draws or no contests is not.
+  const pending = history.rows.filter((r) => !r.finished);
   const casas = history.totals.casas;
-  const subject = main === "ours" ? "Nuestro pronóstico" : "El modelo";
-  const where = nights === 1 ? "en la única velada medida" : `en las ${nights} veladas medidas`;
+  const subject = main ? SUBJECT[main] : "";
+  const where = mainNights === 1 ? "en la única velada medida" : `en las ${mainNights} veladas medidas`;
   const lede = [
-    casas && main != null
+    casas && main != null && main !== "casas"
       ? `El favorito de las casas, en ${casas.ok} de ${casas.n}${casas.even > 0 ? ` (y ${casas.even} a la par, que no cuentan como acierto)` : ""}.`
       : null,
     pending.length > 0
@@ -76,7 +88,7 @@ export function ForecastHistoryBand({ history }: { history: ForecastHistory }) {
             </>
           }
         />
-        {top && nights > 0 ? (
+        {top && mainNights > 0 ? (
           <Titular secondary lede={lede || undefined}>
             {subject} acertó{" "}
             <b>
@@ -142,10 +154,17 @@ export function ForecastHistoryBand({ history }: { history: ForecastHistory }) {
                       <span className="res res--n" aria-hidden="true">
                         –
                       </span>
-                      <span>
-                        <b>Sin medir todavía</b>
-                        <small>El pronóstico está guardado; falta el resultado oficial.</small>
-                      </span>
+                      {r.finished ? (
+                        <span>
+                          <b>Sin ganador</b>
+                          <small>Todos los combates acabaron en empate o sin resultado: no hay nada que contar.</small>
+                        </span>
+                      ) : (
+                        <span>
+                          <b>Sin medir todavía</b>
+                          <small>El pronóstico está guardado; falta el resultado oficial.</small>
+                        </span>
+                      )}
                     </td>
                   )}
                 </tr>

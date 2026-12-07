@@ -83,6 +83,11 @@ export type Verdict = "hit" | "miss" | "even" | "nodecision";
 
 export type ForecastRow = {
   bout: EventBout;
+  /**
+   * Whose is `main`: the block's source, or the model on a fight that lacks
+   * ours (a night with ours on only some fights never hides the model's rest).
+   */
+  source: "ours" | "model";
   main: ForecastLine;
   /** The model under the main pick: only when the main pick is ours. */
   model: ForecastLine | null;
@@ -96,7 +101,9 @@ export type ForecastSectionView = { key: string; label: string; rows: ForecastRo
 export type ForecastBlock = {
   source: "ours" | "model";
   sections: ForecastSectionView[];
+  /** Every row, whoever's its main pick. */
   total: number;
+  /** The headline's figures (`tiers`, `tally`) count only the rows whose main pick is `source`'s. */
   tiers: Record<ConfidenceTier, number>;
   /** Fights with the bookmakers' forecast frozen too, and how many of them back the other corner. */
   withCasas: number;
@@ -215,18 +222,23 @@ export function buildForecastBlock(sections: BoutSection[], forecasts: EventFore
   for (const s of sections) {
     const list: ForecastRow[] = [];
     for (const bout of s.bouts) {
-      const main = mainLines.get(bout.fightId);
+      // [codex-4] A fight without ours falls back to the model: one ours never hides the rest.
+      const own = mainLines.get(bout.fightId);
+      const main = own ?? model.get(bout.fightId);
       if (!main) continue;
+      const rowSource: ForecastBlock["source"] = own ? source : "model";
       const c = casas.get(bout.fightId) ?? null;
       const verdict = verdictOf(outcomeById.get(bout.fightId)!, main);
       list.push({
         bout,
+        source: rowSource,
         main,
-        model: source === "ours" ? (model.get(bout.fightId) ?? null) : null,
+        model: rowSource === "ours" ? (model.get(bout.fightId) ?? null) : null,
         casas: c,
         verdict,
       });
       total += 1;
+      if (rowSource !== source) continue;
       tiers[main.tier] += 1;
       if (c) {
         withCasas += 1;
@@ -248,8 +260,9 @@ export function buildForecastBlock(sections: BoutSection[], forecasts: EventFore
 // congelar_pronosticos.py «medir»): «a la par» counts in n and is never a hit,
 // a draw or a no contest is left out, a fight with no result yet too. Brier
 // over the same n: the mean of (p for the winner's corner - 1)², i.e.
-// (p_red - [red won])². Only real data: a night with nothing decided is «sin
-// medir», never a zero.
+// (p_red - [red won])². Only real data: a night is measured once EVERY fight
+// with a forecast has its official result (a night half way is «sin medir» and
+// stays out of the totals), never a zero.
 
 export type HistoryEvent = { eventId: number; name: string; date: string | null };
 /** A non-cancelled fight of an event with forecasts, with TODAY's corners and its result. */
@@ -278,7 +291,15 @@ export type HistoryRow = {
   date: string | null;
   /** Fights of the night with a forecast of any source. */
   fights: number;
-  /** Some source has a decided fight. */
+  /** [codex-6] The sources frozen that night (measured or not), in ORDER: the band's columns come from here. */
+  sources: ForecastSource[];
+  /**
+   * [codex-5] Every fight with a forecast has its official result (a winner,
+   * a draw or a no contest): the night is over. Until then it is pending, even
+   * with some results in.
+   */
+  finished: boolean;
+  /** Finished, and some source has a decided fight to count. Only these enter the totals. */
   measured: boolean;
   scores: Partial<Record<ForecastSource, SourceScore>>;
 };
@@ -327,22 +348,34 @@ export function buildForecastHistory(
     if (mine.length === 0) continue;
     const scores: Partial<Record<ForecastSource, SourceScore>> = {};
     const covered = new Set<number>();
+    const accs = new Map<ForecastSource, Acc>();
+    const frozen: ForecastSource[] = [];
     for (const source of ["ours", "model", "casas"] as const) {
       const list = mine.filter((f) => f.source === source);
       if (list.length === 0) continue;
+      frozen.push(source);
       for (const id of alignForecasts(tallyRows, list).keys()) covered.add(id);
       const acc = scoreOf(tallyRows, list);
       if (acc.n === 0) continue;
+      accs.set(source, acc);
       scores[source] = finish(acc);
-      const t = totals.get(source) ?? { ok: 0, n: 0, even: 0, sq: 0 };
-      totals.set(source, { ok: t.ok + acc.ok, n: t.n + acc.n, even: t.even + acc.even, sq: t.sq + acc.sq });
+    }
+    const finished = tallyRows.every((r) => !covered.has(r.bout.fightId) || r.outcome != null);
+    const measured = finished && accs.size > 0;
+    if (measured) {
+      for (const [source, acc] of accs) {
+        const t = totals.get(source) ?? { ok: 0, n: 0, even: 0, sq: 0 };
+        totals.set(source, { ok: t.ok + acc.ok, n: t.n + acc.n, even: t.even + acc.even, sq: t.sq + acc.sq });
+      }
     }
     rows.push({
       eventId: ev.eventId,
       name: ev.name,
       date: ev.date,
       fights: covered.size,
-      measured: Object.keys(scores).length > 0,
+      sources: frozen,
+      finished,
+      measured,
       scores,
     });
   }
