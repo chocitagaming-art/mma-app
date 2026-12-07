@@ -178,7 +178,16 @@ function Row({ row, source }: { row: ForecastRow; source: ForecastBlock["source"
   );
 }
 
-export function ForecastsBlock({ block, past }: { block: ForecastBlock; past: boolean }) {
+export function ForecastsBlock({
+  block,
+  past,
+  historyHref,
+}: {
+  block: ForecastBlock;
+  past: boolean;
+  /** [d-12] Where «Predicciones pasadas» takes (the history band); none without one. */
+  historyHref?: string;
+}) {
   const h = forecastHeadline(block);
   const lede =
     block.source === "ours"
@@ -199,11 +208,18 @@ export function ForecastsBlock({ block, past }: { block: ForecastBlock; past: bo
             </>
           }
         />
-        <Titular secondary lede={lede}>
-          {h.pre}
-          <b>{h.figure}</b>
-          {h.post}
-        </Titular>
+        <div className="pv2__top">
+          <Titular secondary lede={lede}>
+            {h.pre}
+            <b>{h.figure}</b>
+            {h.post}
+          </Titular>
+          {historyHref ? (
+            <a className="pv2__chip" href={historyHref}>
+              Predicciones pasadas
+            </a>
+          ) : null}
+        </div>
         {block.sections.map((s) => (
           <div key={s.key} className="pv2__g" role="group" aria-label={s.label}>
             <div className="grp">

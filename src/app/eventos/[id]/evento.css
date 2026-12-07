@@ -1265,6 +1265,35 @@
   .evd .hs .titular {
     max-width: 34ch;
   }
+  /* [d-12] «Predicciones pasadas»: the chip beside the headline (under it on
+     a phone), to the history band. A link, 44 px tall, never red. */
+  .evd .pv2__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--s3) var(--s5);
+  }
+  .evd .pv2__chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 1.05em;
+    text-decoration: none;
+    box-shadow: inset 0 0 0 1px var(--rule);
+    color: var(--ink-2);
+    font: 600 0.82rem/1 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    transition:
+      box-shadow var(--d-fast),
+      color var(--d-fast);
+  }
+  .evd .pv2__chip:hover {
+    box-shadow: inset 0 0 0 1px var(--ink-3);
+    color: var(--ink);
+  }
   .evd .pv2__g + .pv2__g {
     margin-top: var(--s7);
   }

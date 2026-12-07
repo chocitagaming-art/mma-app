@@ -275,6 +275,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
       console.error(`forecast block of event ${event.id} skipped:`, (error as { message?: string })?.message);
     }
   }
+  const historyBand = forecastBlock && forecastHistory && forecastHistory.rows.length > 0 ? forecastHistory : null;
   const mainFigures =
     mainBout && mainRaw
       ? buildMainFigures({ bout: mainBout, raw: mainRaw, eventDate: event.eventDate, now: new Date() })
@@ -617,12 +618,17 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
 
       {/* 3 · [p-2] «Pronósticos de la velada» (final/ideas-next-fight/
           pronosticos-v2.html): only with forecasts frozen for this event. */}
-      {forecastBlock ? <ForecastsBlock block={forecastBlock} past={!isUpcoming} /> : null}
+      {forecastBlock ? (
+        <ForecastsBlock
+          block={forecastBlock}
+          past={!isUpcoming}
+          // [d-12] «Predicciones pasadas»: to the history band, when there is one.
+          historyHref={historyBand ? "#historial" : undefined}
+        />
+      ) : null}
       {/* [p-5] «Historial de aciertos»: with the block only, and only with
           some night frozen (the read failed → no band). */}
-      {forecastBlock && forecastHistory && forecastHistory.rows.length > 0 ? (
-        <ForecastHistoryBand history={forecastHistory} />
-      ) : null}
+      {historyBand ? <ForecastHistoryBand history={historyBand} /> : null}
 
       <div className="wrap evd__videos">
       {/* El directo de la UFC, entre las peleas y el pesaje. Va ANTES del careo

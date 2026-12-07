@@ -305,3 +305,27 @@ describe("/eventos/[id] · Pronósticos de la velada", () => {
     expect(html).toContain('id="h1"');
   });
 });
+
+describe("/eventos/[id] · chip «Predicciones pasadas» [d-12]", () => {
+  const chip = (html: string) => html.match(/<a[^>]*class="[^"]*\bpv2__chip\b[^"]*"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? null;
+
+  it("in the block's header, it takes to the history band below", async () => {
+    setEvent();
+    data.forecasts = async () => FROZEN_1105;
+    data.history = HISTORY;
+    const html = await renderAt("2026-12-07T10:00:00Z");
+    const c = chip(block(html)!);
+    expect(c).not.toBeNull();
+    expect(c).toMatch(/href="#historial"/);
+    expect(texto(c!)).toBe("Predicciones pasadas");
+    expect(history(html)).not.toBeNull();
+  });
+
+  it("no history band (the read failed) → no chip: it would lead nowhere", async () => {
+    setEvent();
+    data.forecasts = async () => FROZEN_1105;
+    data.history = null;
+    const html = await renderAt("2026-12-07T10:00:00Z");
+    expect(chip(html)).toBeNull();
+  });
+});
