@@ -56,7 +56,9 @@ export const metadata: Metadata = {
 // modal de vídeos (video-modal.tsx) y esas peleas están dentro del turnero: al
 // abrir uno se quita el reproductor que hubiera, también el que puso el
 // visitante (UFC TV). El careo, el pesaje y los combates, todavía no
-// (BACKLOG, tarea 8): por eso el texto los deja fuera de esa frase.
+// (BACKLOG, tarea 8): por eso el texto los deja fuera de esa frase. Salvo los
+// de /eventos/[id] desde el 8-dic-2026 ([d-6]: el reproductor de «Vídeos de la
+// velada» es un ClickToPlay); el texto no dice nada falso por no nombrarlos.
 //
 // Esas 8 páginas no incluían ninguna ficha de evento antiguo. Medido después,
 // el 30-sep-2026 en Chromium: /eventos/319 y /eventos/361 (carteles de

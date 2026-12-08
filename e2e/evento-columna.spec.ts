@@ -148,13 +148,33 @@ test(`${EVENTO} en móvil y tablet: una sola columna, a todo el ancho [d-6]`, as
 // and the weigh-in in the new .wi table (13.12: no rounded box, no grey header
 // row, one row per bout). The table and the ▶ must be there first, so an empty
 // band cannot give a green by construction.
+//
+// The player is the turn manager's (ClickToPlay, Codex's review of 8-dic): its
+// ▶ is the poster's link inside the turn's box ([data-turn] a, role=button
+// once hydrated). Before the ▶: no iframe and NO request to YouTube's player
+// (youtube.com/embed or youtube-nocookie.com/embed); after it, one iframe; a
+// swap in the list takes it back to a poster, again with no request.
+// Verified on the real HTML of the band with a throwaway page and no base (8-dic);
+// PENDIENTE de ejecutar en el megatest: needs the 1098 in the base.
 test(`${EVENTO}: un solo reproductor; la lista cambia el vídeo y el ▶ monta ESE vídeo [d-6]`, async ({ page }) => {
+  // Every request to YouTube's player, whoever answers it (fakeYouTubeEmbeds
+  // for -nocookie, the beforeEach's abort for the rest): this route is the
+  // last one registered, so it sees them first, and hands them on.
+  const embeds: string[] = [];
+  await page.route(/^https:\/\/www\.youtube(-nocookie)?\.com\/embed\//, (route) => {
+    embeds.push(route.request().url());
+    return route.fallback();
+  });
   await abrir(page);
   const banda = page.locator("section.evv");
   for (const viejo of ["Careo oficial", "Rueda de prensa", "Pesaje oficial"]) {
     await expect(page.getByRole("heading", { level: 2, name: viejo, exact: true }), `«${viejo}» sigue siendo una sección suelta`).toHaveCount(0);
   }
-  await expect(banda.locator("button[data-facade-play]")).toHaveCount(1);
+  const play = banda.locator(".evv__screen [data-turn] a");
+  await expect(play, "no hay un solo ▶ (el del turnero) en la banda").toHaveCount(1);
+  await expect(play).toHaveAttribute("role", "button");
+  await expect(banda.locator("iframe"), "hay un iframe de YouTube antes del ▶").toHaveCount(0);
+  expect(embeds, "se pidió el reproductor de YouTube antes del ▶").toEqual([]);
 
   // The weigh-in: sale encendido el último publicado (el pesaje, después del careo).
   // 🪤 Las entradas se buscan EN LA LISTA (.srcs .src), no por su nombre: el ▶
@@ -168,18 +188,46 @@ test(`${EVENTO}: un solo reproductor; la lista cambia el vídeo y el ▶ monta E
   await expect(pesaje, "la lista no tiene una sola entrada del pesaje").toHaveCount(1);
   await expect(pesaje).toHaveAttribute("aria-pressed", "true");
   await expect(careo).toHaveAttribute("aria-pressed", "false");
-  const play = banda.locator("button[data-facade-play]");
   await expect(play).toHaveAttribute("aria-label", /^Pesaje oficial: /);
 
   await careo.click();
   await expect(careo).toHaveAttribute("aria-pressed", "true");
   await expect(pesaje).toHaveAttribute("aria-pressed", "false");
   await expect(play).toHaveAttribute("aria-label", /^Careo oficial: /);
-  await expect(banda.locator("button[data-facade-play]")).toHaveCount(1);
+  await expect(play).toHaveCount(1);
+  await expect(banda.locator("iframe"), "cambiar de vídeo montó un iframe").toHaveCount(0);
+  expect(embeds, "cambiar de vídeo pidió el reproductor de YouTube").toEqual([]);
   const id = /\/vi\/([^/]+)\//.exec((await play.locator("img").getAttribute("src")) ?? "")?.[1];
   expect(id, "la portada del careo no lleva su id").toBeTruthy();
   await play.click();
-  await expect(banda.locator("iframe")).toHaveAttribute("src", `https://www.youtube-nocookie.com/embed/${id}?autoplay=1`);
+  const iframe = banda.locator("iframe");
+  await expect(iframe).toHaveCount(1);
+  await expect(iframe).toHaveAttribute("src", `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1`);
+  // 🪤 This is NOT «the live broadcast stops»: the 1098 is over, so its page
+  // has no broadcast at all (EventLiveEmbed paints nothing, eventOver) and
+  // this can only catch another YouTube iframe somewhere else on the page.
+  // The broadcast + ▶ pair is turn-controller.test.ts («the event page…»),
+  // and that the band's player is in the turn is event-videos.test.ts.
+  await expect(page.locator('iframe[src*="youtube"]'), "hay otro iframe de YouTube en la página, fuera de la banda").toHaveCount(1);
+
+  // A swap while it plays: back to the new video's poster, nothing of YouTube's
+  // player for it until its ▶.
+  const pedidos = embeds.length;
+  await pesaje.click();
+  await expect(pesaje).toHaveAttribute("aria-pressed", "true");
+  await expect(banda.locator("iframe"), "cambiar de vídeo dejó el iframe montado").toHaveCount(0);
+  await expect(play).toHaveAttribute("aria-label", /^Pesaje oficial: /);
+  expect(embeds.slice(pedidos), "cambiar de vídeo pidió el reproductor de YouTube").toEqual([]);
+
+  // The keyboard (Codex, 8-dic): the ▶ is before the list, so a keyboard pick
+  // moves the focus to the ▶ of the video picked; Tab goes back into the list.
+  await careo.focus();
+  await page.keyboard.press("Enter");
+  await expect(careo).toHaveAttribute("aria-pressed", "true");
+  await expect(play, "tras elegir con el teclado, el foco no está en el ▶ del careo").toBeFocused();
+  await expect(play).toHaveAttribute("aria-label", /^Careo oficial: /);
+  await page.keyboard.press("Tab");
+  await expect(careo, "el Tab desde el ▶ no vuelve a la lista").toBeFocused();
 
   // The table (13.12): one row per bout, never the old box or grey header.
   const wib = banda.locator(".wib");

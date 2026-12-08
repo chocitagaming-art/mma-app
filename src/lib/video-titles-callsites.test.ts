@@ -95,8 +95,15 @@ describe("el título real del vídeo del careo", () => {
   it("[d-6] la ficha se lo pasa a la lista, y el reproductor único lo pone en el ▶ y en su rótulo", () => {
     expect(llamadaVideos()).toContain("faceoffVideoTitle: event.faceoffVideoTitle");
     const src = leerFuente(REPRODUCTOR);
-    const marca = etiqueta(src, "FightVideoPlayer") ?? "";
-    expect(marca, `${REPRODUCTOR}: el ▶ no lleva el título real`).toContain("title={current.title ?? current.fallbackTitle}");
+    // Since Codex's review of 8-dic the player is a ClickToPlay (turn manager).
+    const marca = etiqueta(src, "ClickToPlay") ?? "";
+    expect(src, `${REPRODUCTOR}: el título del ▶ ya no es el real`).toContain(
+      "const title = current.title ?? current.fallbackTitle;",
+    );
+    expect(marca, `${REPRODUCTOR}: el ▶ no lleva el título real`).toContain("title={title}");
+    expect(marca, `${REPRODUCTOR}: el nombre del ▶ no lleva el título real`).toContain(
+      "linkLabel={facadePlayName(current.label, title)}",
+    );
     expect(src, `${REPRODUCTOR}: el rótulo de retransmisión no lleva el título real`).toContain(
       "<VideoBand brand={current.label} title={current.title}>",
     );

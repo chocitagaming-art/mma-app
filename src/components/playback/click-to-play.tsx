@@ -27,8 +27,9 @@ import { cn } from "@/lib/utils";
 // which mounts it with `startOnMount`: the tap that opened the modal is the
 // start, and the poster only stays if the turn manager refused it. Then it is
 // a plain link to the video on YouTube, announced as one (playsHere false): a
-// tap on it can only open YouTube. Built to serve the face-off and weigh-in
-// facades too (pass `poster` to show a thumbnail instead).
+// tap on it can only open YouTube. Also the event page's «Vídeos de la velada»
+// (evento/event-videos.tsx, [d-6]: the face-off, press conference and weigh-in,
+// with its own `poster`, sddefault with hqdefault as the fallback).
 //
 // 🪤 Two traps, both measured:
 //   · A useTurnBlocker around it refuses every start, the visitor's too

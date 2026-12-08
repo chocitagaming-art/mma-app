@@ -51,9 +51,11 @@ import { cn } from "@/lib/utils";
 // included, and that one does not come back on its own when the modal closes
 // (turn-controller.ts, "parked"). The modal is also a blocker
 // (useTurnBlocker, like the mobile menu): it covers the page, and nothing
-// automatic may play behind it; its own player is exempt (ownBlocker). Left
-// outside the turn: the face-off and weigh-in facades and the fight pages'
-// player (BACKLOG, task 8).
+// automatic may play behind it; its own player is exempt (ownBlocker). The
+// event page's «Vídeos de la velada» too ([d-6], 8-dic-2026: the face-off,
+// press conference and weigh-in player, under the live broadcast). Left
+// outside the turn: the face-off and weigh-in facades of /en-vivo and the
+// fight pages' player (BACKLOG, task 8).
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 

@@ -1,3 +1,4 @@
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -41,6 +42,9 @@ vi.mock("@/lib/queries/model-forecasts", () => ({
 }));
 
 const { default: EventDetailPage } = await import("@/app/eventos/[id]/page");
+// The list's player is in the turn manager (ClickToPlay): the page goes inside
+// its provider, as in app/layout.tsx.
+const { PlaybackTurnProvider } = await import("@/components/playback/playback-turn-provider");
 
 function fighter(id: number, name: string): EventBoutFighter {
   return {
@@ -114,7 +118,9 @@ function setEvent(videos: Partial<EventDetail>, eventDate = "2026-12-05") {
 async function render(at = "2026-12-08T21:00:00Z") {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(at));
-  return renderToStaticMarkup(await EventDetailPage({ params: Promise.resolve({ id: "1105" }) }));
+  return renderToStaticMarkup(
+    createElement(PlaybackTurnProvider, null, await EventDetailPage({ params: Promise.resolve({ id: "1105" }) })),
+  );
 }
 
 const h2s = (html: string) =>
@@ -149,7 +155,9 @@ describe("/eventos/[id] [d-6]: «Vídeos de la velada», one player", () => {
     for (const old of ["Careo oficial", "Rueda de prensa", "Pesaje oficial"]) {
       expect(headings, `«${old}» is still a loose section`).not.toContain(old);
     }
-    expect(html.match(/data-facade-play/g)).toHaveLength(1);
+    // ONE player: one box of the turn manager inside the band, on its poster.
+    const videos = html.slice(html.indexOf('aria-labelledby="videos-t"'));
+    expect(videos.match(/data-turn="clip-/g)).toHaveLength(1);
     expect(html).toContain('<ul class="srcs" aria-label="Qué ver en el reproductor">');
     // the weigh-in table goes inside the band
     const band = html.slice(html.indexOf('aria-labelledby="videos-t"'));
@@ -180,7 +188,7 @@ describe("/eventos/[id] [d-6]: «Vídeos de la velada», one player", () => {
     setEvent({});
     data.weighIns = WEIGH_INS;
     const html = await render();
-    expect(html).not.toContain("data-facade-play");
+    expect(html).not.toContain('data-turn="clip-');
     expect(h2s(html)).toContain("Pesaje oficial");
     expect(html).toContain('<table class="wi"');
   });
