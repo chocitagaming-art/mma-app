@@ -176,7 +176,7 @@ function Corner({
 }
 
 /** The one «tale of the tape»: red square = left fighter, blue square = right. */
-export function TaleTape({ rows, label }: { rows: TapeRow[]; label: string }) {
+export function TaleTape({ rows, label, extra }: { rows: TapeRow[]; label: string; extra?: ReactNode }) {
   // The CSS picks the columns from the width the tape has (§20, container
   // query): «wide» = every cell in one line (8, the fight's tape: two even
   // lines); «mid» = two even lines; narrower than that, a list.
@@ -201,6 +201,8 @@ export function TaleTape({ rows, label }: { rows: TapeRow[]; label: string }) {
           </span>
         </div>
       ))}
+      {/* [d-19] a wide row under the cells («Últimas 5»), across every column */}
+      {extra}
     </div>
   );
 }
@@ -213,6 +215,7 @@ export function FaceOff({
   head,
   panel,
   tape,
+  tapeExtra,
   actions,
   after,
   preference = "standing-first",
@@ -229,6 +232,8 @@ export function FaceOff({
   head: ReactNode;
   panel: ReactNode;
   tape: TapeRow[];
+  /** [d-19] A wide row at the end of the tape («Últimas 5»); nothing when it renders nothing. */
+  tapeExtra?: ReactNode;
   actions?: ReactNode;
   /** Free content at the end of the foot, under the tape and the actions (the event's poster and buttons). */
   after?: ReactNode;
@@ -287,6 +292,7 @@ export function FaceOff({
             <TaleTape
               rows={tape}
               label={`Cara a cara: ${red.name} a la izquierda (cuadro rojo), ${blue.name} a la derecha (cuadro azul)`}
+              extra={tapeExtra}
             />
           ) : null}
           {actions ? <div className="cara__acts">{actions}</div> : null}

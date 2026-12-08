@@ -5,6 +5,7 @@ import {
   getFighterComparisonDetail,
   getFighterSearchResultById,
 } from "@/lib/queries/fighters";
+import { getLastFive } from "@/lib/queries/fight-last-five";
 import { getSkillRadarEntries } from "@/lib/queries/skill-radar";
 import { buildFightRadar } from "@/lib/skill-radar";
 import type { FighterSearchResult } from "@/lib/types";
@@ -41,9 +42,15 @@ export default async function EnfrentamientoPage({
   // /enfrentamiento too, from the same percentiles as the fight page (24 h
   // cache, never throws). Read in parallel with the comparison.
   const pair = redId > 0 && blueId > 0 && redId !== blueId;
-  const [comparison, radarEntries] = pair
-    ? await Promise.all([getFighterComparisonDetail(redId, blueId), getSkillRadarEntries()])
-    : [null, []];
+  // [d-19] Slot 1's «Últimas 5»: today's comparison, so no date cut (only
+  // fights already fought). Never throws: a failed read is no row.
+  const [comparison, radarEntries, lastFive] = pair
+    ? await Promise.all([
+        getFighterComparisonDetail(redId, blueId),
+        getSkillRadarEntries(),
+        getLastFive({ redId, blueId, before: null, excludeFightId: null }),
+      ])
+    : [null, [], null];
   const radar = comparison ? buildFightRadar(radarEntries, comparison.fighterA.id, comparison.fighterB.id) : null;
 
   // If only one corner is present in the URL, preload just that fighter so the
@@ -79,6 +86,7 @@ export default async function EnfrentamientoPage({
       initialBlueFighter={initialBlueFighter}
       comparison={comparison}
       radar={radar}
+      lastFive={comparison ? lastFive : null}
     />
   );
 }

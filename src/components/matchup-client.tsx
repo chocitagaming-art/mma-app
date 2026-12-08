@@ -9,6 +9,7 @@ import { FoldOnPhone } from "@/components/fight/fold-on-phone";
 import { SkillRadar } from "@/components/fight/skill-radar";
 import { FightKeyBand } from "@/components/fight/fight-key-band";
 import { FightSilhouetteBand } from "@/components/fight/fight-silhouette";
+import { LastFiveCell } from "@/components/fight/last-five";
 import { HeadToHeadMeetings } from "@/components/fight/fight-head-to-head";
 import { VsGlove } from "@/components/vs-glove";
 import {
@@ -23,6 +24,7 @@ import {
   summarizeDirectMatchups,
 } from "@/lib/matchup-history";
 import type { PredictionResponse } from "@/lib/prediction";
+import type { LastFive } from "@/lib/queries/fight-last-five";
 import type { FighterComparisonDetail, FighterSearchResult } from "@/lib/types";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
@@ -63,6 +65,8 @@ type MatchupClientProps = {
   comparison: FighterComparisonDetail | null;
   /** pc-orden · slot 7: both corners' percentiles (buildFightRadar), built on the server. */
   radar?: FightSkillRadar | null;
+  /** [d-19] Slot 1, the tape's «Últimas 5» for the server's pair (getLastFive); null = no row. */
+  lastFive?: LastFive | null;
 };
 
 export function MatchupClient({
@@ -70,6 +74,7 @@ export function MatchupClient({
   initialBlueFighter,
   comparison,
   radar = null,
+  lastFive = null,
 }: MatchupClientProps) {
   const router = useRouter();
   const [redFighter, setRedFighter] = useState<FighterSearchResult | null>(
@@ -412,6 +417,15 @@ export function MatchupClient({
               </div>
             }
             tape={tapeRows}
+            // [d-19] «Últimas 5»: read for the server's pair, so only while
+            // the corners are still that pair (detail is null otherwise).
+            tapeExtra={
+              <LastFiveCell
+                lastFive={lastFive}
+                redName={detail.fighterA.name}
+                blueName={detail.fighterB.name}
+              />
+            }
           />
 
           {/* ─── HUECO 2 · La clave ─── (pc-clave) a headline and 3 big figures;

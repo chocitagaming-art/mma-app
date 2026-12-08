@@ -82,6 +82,18 @@ export function cinturonPorRotuloSql(fight = "fi"): string {
   );
 }
 
+/**
+ * [d-19] The BMF belt («UFC BMF Title Bout»): not a UFC belt (above), but the
+ * fight page's mock-up A gives it its own gold plate. The ONLY reliable field
+ * is UFCStats' label: `is_title_fight` is false on the 4 BMF bouts stored and
+ * nothing else in `fights` says it. Never guessed from the fighters (who holds
+ * it) nor from the event's name. NULL label (future bouts until UFCStats
+ * publishes it, or not backfilled) → false. SQL boolean, never NULL.
+ */
+export function bmfPorRotuloSql(fight = "fi"): string {
+  return `COALESCE(${fight}.bout_label ILIKE '%BMF%', false)`;
+}
+
 export function cinturonUfcSql(fight = "fi", event = "e"): string {
   return (
     `COALESCE(CASE WHEN ${fight}.bout_label IS NOT NULL THEN ${cinturonPorRotuloSql(fight)} ELSE ` +

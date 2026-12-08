@@ -2,7 +2,7 @@ import { unstable_cache } from "next/cache";
 import { cache } from "react";
 
 import { sql } from "@/lib/db";
-import { cinturonUfcSql } from "@/lib/cinturon-ufc";
+import { bmfPorRotuloSql, cinturonUfcSql } from "@/lib/cinturon-ufc";
 import { fightResultCaseSql } from "@/lib/fight-result";
 import type {
   FightCompetitorStats,
@@ -24,6 +24,7 @@ type FightRow = {
   weight_class: string | null;
   scheduled_rounds: number | null;
   is_title_fight?: boolean | null;
+  is_bmf_fight?: boolean | null;
   method: string | null;
   end_round: number | null;
   end_time: string | null;
@@ -236,6 +237,7 @@ async function getFightDetailUncached(
       fi.weight_class,
       fi.scheduled_rounds,
       ${cinturonUfcSql("fi", "e")} as is_title_fight,
+      ${bmfPorRotuloSql("fi")} as is_bmf_fight,
       fi.method,
       fi.end_round,
       fi.end_time,
@@ -367,6 +369,7 @@ async function getFightDetailUncached(
     weightClass: fight.weight_class,
     scheduledRounds: fight.scheduled_rounds,
     isTitleFight: fight.is_title_fight === true,
+    isBmfFight: fight.is_bmf_fight === true,
     method: fight.method,
     endRound: fight.end_round,
     endTime: fight.end_time,

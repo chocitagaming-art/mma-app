@@ -3,11 +3,13 @@ import { cache } from "react";
 import { FightHeadToHead } from "@/components/fight/fight-head-to-head";
 import { FightKeyBand } from "@/components/fight/fight-key-band";
 import { FightSilhouetteBand } from "@/components/fight/fight-silhouette";
+import { LastFiveCell } from "@/components/fight/last-five";
 import { metBefore } from "@/lib/fight-frame";
 import { buildCareerFightKey, buildPastFightKey } from "@/lib/fight-key";
 import { buildFightSilhouette } from "@/lib/fight-silhouette-view";
 import { getDirectMatchups } from "@/lib/queries/direct-matchups";
 import { getFightKeyCareer } from "@/lib/queries/fight-key-career";
+import { getFightLastFive } from "@/lib/queries/fight-last-five";
 import { getCareerStrikeZones, getFightStrikeZones } from "@/lib/queries/fight-strike-zones";
 import { getMainFightFigures } from "@/lib/queries/main-fight-figures";
 import type { DirectMatchupFight, FightDetail } from "@/lib/types";
@@ -36,6 +38,21 @@ const pairMeetings = cache((redId: number, blueId: number) => getDirectMatchups(
 
 function meetingsOf(fight: FightDetail): Promise<DirectMatchupFight[] | null> {
   return bothCorners(fight) ? pairMeetings(fight.red.id, fight.blue.id) : Promise.resolve([]);
+}
+
+/**
+ * HUECO 1 · «Últimas 5», the wide row of the face-off's tape ([d-19], mock-up
+ * A). Strictly before this fight's date (getFightLastFive); it never throws:
+ * a failed read is no row and the face-off stands.
+ */
+export async function FightLastFiveSlot({ fight, fightId }: SlotProps) {
+  const lastFive = await getFightLastFive({
+    id: fightId,
+    eventDate: fight.eventDate,
+    red: fight.red,
+    blue: fight.blue,
+  });
+  return <LastFiveCell lastFive={lastFive} redName={fight.red.name} blueName={fight.blue.name} />;
 }
 
 /** HUECO 2 · La clave: the official record of a finished fight, or both careers before it. */
