@@ -7,6 +7,7 @@ import { FightVideoPlayer } from "@/components/fight-video-player";
 import { VideoBand } from "@/components/playback/broadcast-band";
 import { FightClose } from "@/components/fight/fight-close";
 import { cardShortName, FightPageFaceOff, fightState, showsModelBlock } from "@/components/fight/fight-face-off";
+import { FightKeyBand } from "@/components/fight/fight-key-band";
 import { FightOddsLine } from "@/components/fight/fight-odds";
 import { FightGrip } from "@/components/fight/fight-grip";
 import { FightFilm } from "@/components/fight/fight-film";
@@ -22,6 +23,7 @@ import {
   MarketModelComparison,
 } from "@/components/market-model-comparison";
 import { buildFightGripView } from "@/lib/fight-grip-view";
+import { buildCareerFightKey, buildPastFightKey } from "@/lib/fight-key";
 import { buildFightTimeline } from "@/lib/fight-timeline";
 import { frozenForecastFor, frozenModelForClient } from "@/lib/frozen-forecast";
 import { firstSegmentStart, lastKnownPass } from "@/lib/live-event";
@@ -29,10 +31,12 @@ import { marketFavorite } from "@/lib/odds";
 import { getFightPreview, previewForClient, shouldAskPreview } from "@/lib/previews";
 import { PRO_GATE_ENABLED } from "@/lib/pro";
 import { getFightGripStats } from "@/lib/queries/fight-grip";
+import { getFightKeyCareer } from "@/lib/queries/fight-key-career";
 import { getFightForecastRows } from "@/lib/queries/fight-forecast";
 import { getDirectMatchups } from "@/lib/queries/direct-matchups";
 import { getFightDetail, getFightRoundStats } from "@/lib/queries/fights";
 import { getFightSampleSeries, getLiveFightStats } from "@/lib/queries/live";
+import { getMainFightFigures } from "@/lib/queries/main-fight-figures";
 import { getSkillRadarEntries } from "@/lib/queries/skill-radar";
 import { parseId } from "@/lib/route-params";
 import { estadoDesglose } from "@/lib/round-by-round";
@@ -125,7 +129,33 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   // /en-vivo: lib/fight-live.ts). Only asked here, so the ~8.800 finished
   // fights pay no extra query; it degrades to «no row» on any error and it is
   // not cached (getFightDetail keeps its 60 s, on purpose).
+  // «La clave» (hueco 2, mock-up A of 8-dic-2026): a finished fight reads its
+  // official record (else the last live sample) through getMainFightFigures
+  // (5 min, its own cache); an upcoming one reads both careers (30 min). Both
+  // never throw and run beside the live row; getFightDetail keeps its 60 s.
+  const keyRawRequest = !isUpcoming && !isCancelled ? getMainFightFigures(fightId) : Promise.resolve(null);
+  const keyCareerRequest =
+    isUpcoming && fight.red.id != null && fight.blue.id != null
+      ? getFightKeyCareer(fight.red.id, fight.blue.id)
+      : Promise.resolve(null);
   const live = isUpcoming ? ((await getLiveFightStats([fightId])).get(fightId) ?? null) : null;
+  const [keyRaw, keyCareer] = await Promise.all([keyRawRequest, keyCareerRequest]);
+  const fightKey = keyRaw
+    ? buildPastFightKey({
+        redId: fight.red.id,
+        blueId: fight.blue.id,
+        redName: fight.red.name,
+        blueName: fight.blue.name,
+        winnerId: fight.winnerId,
+        method: fight.method,
+        endRound: fight.endRound,
+        endTime: fight.endTime,
+        scheduledRounds: fight.scheduledRounds,
+        raw: keyRaw,
+      })
+    : keyCareer
+      ? buildCareerFightKey({ red: keyCareer.red, blue: keyCareer.blue, mode: "upcoming" })
+      : null;
   // Vídeo curado de YouTube -> reproductor embebido; si no, botón (#43, Fase 10).
   const youTubeId = isUpcoming ? null : parseYouTubeId(fight.videoUrl);
 
@@ -267,9 +297,8 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
         >
           {/* One line: fight-page-en-curso.test.ts reads this tag from the source. */}
           <FightPageFaceOff fight={fight} live={live} frozenForecast={frozen?.model != null} previewForecast={clientPreview != null} />
-          {/* ─── HUECO 2 · La clave ─── (its own piece, FightKeyBand: a
-              headline and 3 big figures). Not built here: it goes right here,
-              between the face-off and the forecast. */}
+          {/* ─── HUECO 2 · La clave ─── */}
+          <FightKeyBand fightKey={fightKey} />
           {/* ─── HUECO 3 · Pronóstico (upcoming) ─── */}
           <MarketModelComparison
             redName={fight.red.name}
@@ -284,7 +313,8 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
           {/* An upcoming bout without odds today but with its frozen forecast
               points to its band (slot 3) instead of «Predecir esta pelea». */}
           <FightPageFaceOff fight={fight} live={live} frozenForecast={frozenBand} />
-          {/* ─── HUECO 2 · La clave ─── (FightKeyBand, its own piece) goes here. */}
+          {/* ─── HUECO 2 · La clave ─── */}
+          <FightKeyBand fightKey={fightKey} />
           {/* ─── HUECO 3 · Pronóstico (finished, or no odds today) ───
               pc-orden: «¿Lo vimos venir?» rises from the bottom to slot 3, in
               the past fight too. Without a frozen forecast the slot vanishes
