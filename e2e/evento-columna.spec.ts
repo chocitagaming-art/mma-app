@@ -157,8 +157,15 @@ test(`${EVENTO}: un solo reproductor; la lista cambia el vídeo y el ▶ monta E
   await expect(banda.locator("button[data-facade-play]")).toHaveCount(1);
 
   // The weigh-in: sale encendido el último publicado (el pesaje, después del careo).
-  const careo = banda.getByRole("button", { name: /^Careo oficial/ });
-  const pesaje = banda.getByRole("button", { name: /^Pesaje oficial/ });
+  // 🪤 Las entradas se buscan EN LA LISTA (.srcs .src), no por su nombre: el ▶
+  // se llama «Pesaje oficial: <título>» y un getByRole(/^Pesaje oficial/) daba
+  // con dos botones y cortaba por modo estricto (lo cazó la revisión del 8-dic).
+  const entrada = (rotulo: string) =>
+    banda.locator(".srcs .src").filter({ has: page.locator("b", { hasText: rotulo }) });
+  const careo = entrada("Careo oficial");
+  const pesaje = entrada("Pesaje oficial");
+  await expect(careo, "la lista no tiene una sola entrada del careo").toHaveCount(1);
+  await expect(pesaje, "la lista no tiene una sola entrada del pesaje").toHaveCount(1);
   await expect(pesaje).toHaveAttribute("aria-pressed", "true");
   await expect(careo).toHaveAttribute("aria-pressed", "false");
   const play = banda.locator("button[data-facade-play]");
