@@ -94,9 +94,9 @@ describe("buildEventVideos: the one that plays first is the LAST published (2.2)
     expect(buildEventVideos(ALL).defaultKind).toBe("pesaje");
   });
 
-  it("a POST-fight press conference is published after the night: it goes last in the list and plays first", () => {
+  it("a POST-fight press conference is published after the night: it plays first, and the list keeps its order (as the maqueta)", () => {
     const v = buildEventVideos({ ...ALL, pressVideoTitle: "UFC 335: Post-Fight Press Conference" });
-    expect(v.sources.map((s) => s.kind)).toEqual(["careo", "pesaje", "prensa"]);
+    expect(v.sources.map((s) => s.kind)).toEqual(["careo", "prensa", "pesaje"]);
     expect(v.defaultKind).toBe("prensa");
   });
 });

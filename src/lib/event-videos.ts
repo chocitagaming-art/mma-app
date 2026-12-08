@@ -11,7 +11,8 @@
 // week's: the face-off (the week's press events), then the press conference,
 // then the weigh-in (the day before the night). The one exception the data can
 // prove is a POST-fight press conference: its title says so («Post-Fight Press
-// Conference»), and it is published after the night, so it goes last.
+// Conference»), and it is published after the night, so it plays first. The
+// LIST keeps the maqueta's order (careo, rueda de prensa, pesaje) either way.
 //
 // 3.1 «Vídeos de peleas» (a fight's own video) is not here: EventBout carries
 // no videoUrl and getEventDetail, the hot query of the live night, is not
@@ -34,7 +35,7 @@ export type EventVideoSource = {
 };
 
 export type EventVideos = {
-  /** In publication order. Empty: no player at all. */
+  /** Careo, rueda de prensa, pesaje (the week's order). Empty: no player at all. */
   sources: EventVideoSource[];
   /** The one the player shows first: the last published (null without any video). */
   defaultKind: EventVideoKind | null;
@@ -94,7 +95,7 @@ export function weighInDay(
   };
 }
 
-/** The videos of the night for the single player, in publication order, and the one to show first. */
+/** The videos of the night for the single player (careo, rueda de prensa, pesaje) and the one to show first: the last published. */
 export function buildEventVideos(input: EventVideosInput): EventVideos {
   const pesajeId = id(input.weighinVideoId);
   // The same id is never listed twice: the weigh-in wins, then the face-off
@@ -111,6 +112,7 @@ export function buildEventVideos(input: EventVideosInput): EventVideos {
     soon: null,
   });
 
+  // rank = when it was published; the list order is the kind's (careo, prensa, pesaje).
   const ranked: { rank: number; source: EventVideoSource }[] = [];
   if (careoId) ranked.push({ rank: 1, source: entry("careo", careoId, input.faceoffVideoTitle, "Careo oficial", "Careo") });
   if (prensaId) {
@@ -122,8 +124,7 @@ export function buildEventVideos(input: EventVideosInput): EventVideos {
   if (pesajeId) ranked.push({ rank: 3, source: entry("pesaje", pesajeId, input.weighinVideoTitle, "Pesaje oficial", "Pesaje") });
 
   if (ranked.length === 0) return { sources: [], defaultKind: null };
-  ranked.sort((a, b) => a.rank - b.rank);
-  const defaultKind = ranked[ranked.length - 1].source.kind;
+  const defaultKind = ranked.reduce((last, r) => (r.rank > last.rank ? r : last)).source.kind;
 
   // The weigh-in still to come: always the day before the night, so it can be
   // promised for an upcoming event (and only next to a video that exists).
@@ -133,7 +134,6 @@ export function buildEventVideos(input: EventVideosInput): EventVideos {
       rank: 3,
       source: { ...entry("pesaje", null, null, "Pesaje oficial", "Pesaje"), soon: `${day.corto} · aún no publicado` },
     });
-    ranked.sort((a, b) => a.rank - b.rank);
   }
 
   return { sources: ranked.map((r) => r.source), defaultKind };
