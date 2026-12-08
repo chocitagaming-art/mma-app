@@ -279,6 +279,20 @@ describe("FightPageFaceOff (pelea)", () => {
     expect(html.match(/class="pred__bar"/g) ?? []).toHaveLength(1);
   });
 
+  // Review of 8-dic-2026 (/fights/19243): «La clave» now sits right under the
+  // face-off, so the note points to «Quién gana» by name, not to «debajo».
+  it("🪤 upcoming with odds: the note says «más abajo, en «Quién gana»», never just «debajo»", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        FightPredictionProvider,
+        { fightId: 21245, redFighterId: 1, blueFighterId: 2 },
+        createElement(FightPageFaceOff, { fight: fight({ oddsRed: 1.62, oddsBlue: 2.35 }) }),
+      ),
+    );
+    expect(texto(html)).toContain("más abajo, en «Quién gana»");
+    expect(texto(html)).not.toMatch(/; debajo,/u);
+  });
+
   // [fights] 5-dic-2026, fight 22143: the header said «PREVIA · Aún no se ha
   // disputado» while the fight was on (the film under it drew 3 rounds).
   describe("on now (live_fight_stats 'in', a round under way)", () => {

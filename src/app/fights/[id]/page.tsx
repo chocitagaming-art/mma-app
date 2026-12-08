@@ -5,7 +5,7 @@ import { MirrorTable } from "@/components/broadcast/mirror-table";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { FightVideoPlayer } from "@/components/fight-video-player";
 import { VideoBand } from "@/components/playback/broadcast-band";
-import { FightClose } from "@/components/fight/fight-close";
+import { FightClose, previewDay } from "@/components/fight/fight-close";
 import { cardShortName, FightPageFaceOff, fightState, showsModelBlock } from "@/components/fight/fight-face-off";
 import { FightKeyBand } from "@/components/fight/fight-key-band";
 import { FightOddsLine } from "@/components/fight/fight-odds";
@@ -655,6 +655,19 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
         redId={fight.red.id}
         blueId={fight.blue.id}
         upcoming={isUpcoming}
+        // Mock-up A, upcoming variant: «Antes del domingo» and the model first
+        // (not while it is on: then the night's card is the way on).
+        preview={
+          barState === "upcoming" && fight.red.id != null && fight.blue.id != null
+            ? {
+                day: previewDay(barStart),
+                predictHref:
+                  showComparison && favorite
+                    ? "#prediccion"
+                    : `/enfrentamiento?red=${fight.red.id}&blue=${fight.blue.id}`,
+              }
+            : null
+        }
       />
     </div>
   );
