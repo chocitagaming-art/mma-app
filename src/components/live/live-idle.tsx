@@ -132,9 +132,24 @@ function Lights({ hero, now }: { hero: NextEventHero; now: Date }) {
           </>
         ) : null}
         <span className="sala__duon">
-          {both ? `${surname(main.red)} vs ${surname(main.blue)}` : hero.name}
+          {/* [d-20] The second way out of the old page, «Cara a cara del
+              estelar»: the names lead to the main event's fight page. */}
+          {both ? (
+            <Link
+              className="sala__duol"
+              href={`/fights/${main.fightId}`}
+              aria-label={`Cara a cara del estelar: ${main.red.name} contra ${main.blue.name}`}
+            >
+              {`${surname(main.red)} vs ${surname(main.blue)}`}
+            </Link>
+          ) : (
+            hero.name
+          )}
           <small>
-            {both ? "Estelar" : (ciudadDeLaSede(hero.location) ?? "Próxima velada")}
+            {/* [d-20] Where, too (the old lead said «… en Las Vegas»). */}
+            {both
+              ? `Estelar${ciudadDeLaSede(hero.location) ? ` · ${ciudadDeLaSede(hero.location)}` : ""}`
+              : (ciudadDeLaSede(hero.location) ?? "Próxima velada")}
             {mainAt ? ` · ${WHEN.format(mainAt).replace(/\./g, "").replace(",", "")}` : null}
           </small>
         </span>
@@ -375,6 +390,13 @@ function Recap({ event, sala, now, pro }: { event: LastEventResults; sala: SalaE
               </>
             ) : sala ? (
               <p className="sala__nota">El modelo no guardó pronóstico para esta velada.</p>
+            ) : null}
+            {/* [d-20] The last main event's own page (the old results table
+                linked every fight; «La sala» keeps the one that matters). */}
+            {main ? (
+              <Link className="sala__fight" href={`/fights/${main.fightId}`}>
+                Ver el combate estelar
+              </Link>
             ) : null}
             <Link className="btn btn--line sala__more" href={`/eventos/${event.id}`}>
               Ver el evento completo

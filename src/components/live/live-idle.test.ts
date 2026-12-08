@@ -399,3 +399,34 @@ describe("LiveIdle · «semana»: the week, the schedule, where to watch it and 
     expect(out.indexOf("Pesaje oficial")).toBeLessThan(out.indexOf('plate--tally">Rueda de prensa'));
   });
 });
+
+// [d-20] Inventory of 8-dic-2026 (/en-vivo with no event, «la esencia»): the
+// old page had two ways out («Ver la cartelera» and «Cara a cara del estelar»),
+// said WHERE the next night is, and linked the last night's main event. «La
+// sala» keeps its design; the link to the main event's fight, the city and the
+// way to the last main event come back inside it.
+describe("LiveIdle · what the inventory asked to keep", () => {
+  it("the next main event's names link to its fight page («Cara a cara del estelar»)", () => {
+    const out = render({ hero: hero(), last: LAST });
+    expect(links(out)).toContainEqual({ href: "/fights/20001", label: "Adesanya vs Magomedov" });
+    expect(out).toMatch(/<a [^>]*aria-label="Cara a cara del estelar: Israel Adesanya contra Shara Magomedov"[^>]*href="\/fights\/20001"|<a [^>]*href="\/fights\/20001"[^>]*aria-label="Cara a cara del estelar: Israel Adesanya contra Shara Magomedov"/);
+  });
+
+  it("a main event with a corner to be confirmed: no fight link", () => {
+    const tbd = hero();
+    const out = render({
+      hero: { ...tbd, mainEvent: { ...tbd.mainEvent!, blue: { ...tbd.mainEvent!.blue, id: null as never } } },
+      last: LAST,
+    });
+    expect(links(out).some((l) => l.href.startsWith("/fights/20001"))).toBe(false);
+  });
+
+  it("says where: the city of the next night, in Spanish", () => {
+    expect(text(render({ hero: hero(), last: LAST }))).toMatch(/Estelar · Riad/);
+  });
+
+  it("«Así acabó la última»: a link to the last main event's fight page", () => {
+    const out = render({ hero: hero(), last: LAST });
+    expect(links(out)).toContainEqual({ href: "/fights/30001", label: "Ver el combate estelar" });
+  });
+});
