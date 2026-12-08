@@ -254,6 +254,8 @@ export type ModelScore = {
   pips: Pip[];
   /** [d-20] The Brier of each over its decided fights (lib/forecasts.ts brierOf); null with none. */
   brier: { model: number | null; casas: number | null };
+  /** [d-20] The model and the bookmakers counted exactly the same fights (not only as many): the Brier phrase needs it. */
+  sameFights: boolean;
 };
 
 function tallyRows(sections: BoutSection[]): TallyRow[] {
@@ -282,11 +284,14 @@ export function modelScore(sections: BoutSection[], forecasts: EventForecasts): 
     const hit = model.hits.get(row.bout.fightId);
     pips.push(hit == null ? "even" : hit ? "hit" : "miss");
   }
+  // brierOf counts the same fights as modelTally (lib/forecasts.ts scoreOf): its keys are the Brier's fights too.
+  const sameFights = model.n === casas.n && [...model.hits.keys()].every((id) => casas.hits.has(id));
   return {
     model: { ok: model.ok, n: model.n },
     casas: { ok: casas.ok, n: casas.n },
     pips,
     brier: { model: brierOf(rows, forecasts.model), casas: brierOf(rows, forecasts.casas) },
+    sameFights,
   };
 }
 
@@ -300,11 +305,13 @@ const brier3 = (b: number) => b.toFixed(3).replace(".", ",");
  * lower is better). The Brier figures are compared as they are SHOWN (three
  * decimals), so «the same» is never two different printed numbers. Null when
  * there is nothing honest to say: no bookmakers or no model counted, or the
- * two counted over different fights (9 of 14 against 9 of 12 is not a tie).
+ * two counted over different fights (9 of 14 against 9 of 12 is not a tie,
+ * and 2 of 2 against 1 of 2 over fights 1-2 and 2-3 is not a head-to-head:
+ * sameFights compares the fights themselves, not only how many).
  */
 export function brierPhrase(score: ModelScore): string | null {
   const { model, casas, brier } = score;
-  if (model.n === 0 || casas.n === 0 || model.n !== casas.n) return null;
+  if (model.n === 0 || casas.n === 0 || model.n !== casas.n || !score.sameFights) return null;
   if (brier.model == null || brier.casas == null) return null;
   const bm = Math.round(brier.model * 1000);
   const bc = Math.round(brier.casas * 1000);

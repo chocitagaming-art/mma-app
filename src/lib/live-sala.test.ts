@@ -263,7 +263,27 @@ describe("modelScore · «El modelo acertó X de N», against the bookmakers", (
       casas: { ok: 2, n: 2 },
       pips: ["hit", "miss"],
       brier: { model: expect.closeTo(0.325, 10), casas: expect.closeTo(0.18125, 10) },
+      sameFights: true,
     });
+  });
+
+  it("[d-20 retoques] the same n over different fights is not the same fights (no Brier phrase)", () => {
+    // Three decided fights: the model froze 1 and 2, the bookmakers 2 and 3. Both count 2 of them.
+    const three = [
+      bout(1, "main", 1, "A Uno", "B Uno", { winnerId: 11, method: "KO/TKO" }),
+      bout(2, "main", 2, "A Dos", "B Dos", { winnerId: 21, method: "KO/TKO" }),
+      bout(3, "main", 3, "A Tres", "B Tres", { winnerId: 31, method: "KO/TKO" }),
+    ];
+    const forecasts: EventForecasts = {
+      ours: [],
+      model: [frozen("model", 11, 12, 0.9), frozen("model", 21, 22, 0.9)],
+      casas: [frozen("casas", 21, 22, 0.6), frozen("casas", 31, 32, 0.6)],
+    };
+    const score = modelScore(groupBoutsBySegment(three), forecasts)!;
+    expect(score.model.n).toBe(2);
+    expect(score.casas.n).toBe(2);
+    expect(score.sameFights).toBe(false);
+    expect(brierPhrase(score)).toBeNull();
   });
 
   it("nothing frozen, or nothing decided: null", () => {
@@ -438,6 +458,7 @@ const score = (model: [number, number, number | null], casas: [number, number, n
   casas: { ok: casas[0], n: casas[1] },
   pips: [],
   brier: { model: model[2], casas: casas[2] },
+  sameFights: model[1] === casas[1],
 });
 
 describe("[d-20 retoques] brierPhrase · the model against the bookmakers, in hits and in Brier", () => {
@@ -497,6 +518,10 @@ describe("[d-20 retoques] brierPhrase · the model against the bookmakers, in hi
 
   it("the two counted over different fights: no phrase (it would set 9 of 14 against 9 of 12)", () => {
     expect(brierPhrase(score([9, 14, 0.2], [9, 12, 0.25]))).toBeNull();
+  });
+
+  it("the same n but not the same fights: no phrase", () => {
+    expect(brierPhrase({ ...score([9, 14, 0.2], [9, 14, 0.25]), sameFights: false })).toBeNull();
   });
 });
 
