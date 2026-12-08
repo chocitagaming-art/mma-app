@@ -287,6 +287,56 @@ describe("EventWeighInsSection (13.12): the headline comes from the data", () =>
   });
 });
 
+// [d-6] 5.2 (the owner, 8-dic): a WHITE tick «dio el peso» per fighter and the
+// limit in kilos too («155 lb · 70,3 kg»). The table is the same in the room of
+// /en-vivo (live-idle.tsx), so the change is there as well.
+describe("EventWeighInsSection [d-6]: the tick and the limit in kilos (5.2)", () => {
+  const TICK = /<span class="wi__ok" title="Dio el peso">[\s\S]*?<span class="sr-only">dio el peso<\/span><\/span>/;
+
+  it("the limit in the middle goes in kilos too, one decimal and a comma", () => {
+    const [first, second] = bodyRows(paint({ weighIns: WEIGH_INS, bouts: BOUTS }));
+    expect(cells(first)[1]).toContain("<b>205 lb</b><i>93,0 kg</i>");
+    expect(cells(second)[1]).toContain("<b>155 lb</b><i>70,3 kg</i>");
+  });
+
+  it("no limit (catchweight): neither pounds nor kilos", () => {
+    const bouts = [bout(10, "Catchweight", fighter(1, "Jiri Prochazka"), fighter(2, "Carlos Ulberg"))];
+    const middle = cells(bodyRows(paint({ weighIns: WEIGH_INS.slice(0, 2), bouts }))[0])[1];
+    expect(middle).not.toContain("<b>");
+    expect(middle).not.toContain("kg");
+  });
+
+  it("whoever made the weight gets the tick, after the weight, with its text for a screen reader", () => {
+    const [left, , right] = cells(bodyRows(paint({ weighIns: WEIGH_INS, bouts: BOUTS }))[0]);
+    expect(left).toMatch(TICK);
+    expect(right).toMatch(TICK);
+    expect(left).toMatch(/204,5 lb<small>92,8 kg<\/small><span class="wi__ok"/);
+    // the drawing is decorative: the words are the sr-only text
+    expect(left).toMatch(/<svg[^>]*aria-hidden="true"/);
+  });
+
+  it("whoever missed it gets the plate, never the tick", () => {
+    const [left, , right] = cells(bodyRows(paint({ weighIns: WEIGH_INS, bouts: BOUTS }))[1]);
+    expect(left).not.toContain("wi__ok");
+    expect(left).toContain("No dio el peso");
+    expect(right).toMatch(TICK);
+  });
+
+  it("no weight recorded: no tick (nothing is claimed)", () => {
+    const [left] = cells(bodyRows(paint({ weighIns: [weighIn(10, 1, "Jiri Prochazka", null)], bouts: BOUTS }))[0]);
+    expect(left).not.toContain("wi__ok");
+  });
+
+  it("the tick is in ink, not a new green (5.2, not 5.1)", () => {
+    const css = readFileSync(fileURLToPath(new URL("./pesaje.css", import.meta.url)), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const at = css.indexOf(".wib .wi .wi__ok {");
+    expect(at, "no rule for the tick").toBeGreaterThan(-1);
+    const body = css.slice(at, css.indexOf("}", at));
+    expect(body).toMatch(/color:\s*var\(--ink\)/);
+    expect(css).not.toMatch(/#3fcf7a|--made\b/);
+  });
+});
+
 describe("divisionLimitLbs", () => {
   it("the UFC limits, women's included, the longest name first", () => {
     expect(divisionLimitLbs("Light Heavyweight")).toBe(205);

@@ -193,6 +193,16 @@ function Side({ weighIn, corner }: { weighIn: EventWeighIn | null; corner: "r" |
           <span className="wi__w">
             {isWeight(weighIn.weightLbs) ? `${lbsText(weighIn.weightLbs)} lb` : "—"}
             <small>{kgText(weighIn.weightLbs)}</small>
+            {/* [d-6] 5.2: a white tick for whoever made the weight (never colour
+                alone: the words are for a screen reader). */}
+            {isWeight(weighIn.weightLbs) && !weighIn.missedWeight ? (
+              <span className="wi__ok" title="Dio el peso">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M20 6.5 9.5 17 4 11.5" />
+                </svg>
+                <span className="sr-only">dio el peso</span>
+              </span>
+            ) : null}
           </span>
           {weighIn.missedWeight ? (
             <span className="plate" title="No alcanzó el límite de peso de su categoría">
@@ -211,7 +221,13 @@ function Division({ bout }: { bout: EventBout | null }) {
   return (
     <td className="wi__k">
       {name}
-      {limit != null ? <b>{`${limit} lb`}</b> : null}
+      {/* [d-6] 5.2: the limit in kilos too («155 lb · 70,3 kg»). */}
+      {limit != null ? (
+        <>
+          <b>{`${limit} lb`}</b>
+          <i>{kgText(limit)}</i>
+        </>
+      ) : null}
     </td>
   );
 }
