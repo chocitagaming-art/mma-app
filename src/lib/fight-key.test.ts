@@ -164,10 +164,108 @@ describe("buildPastFightKey · other endings", () => {
     expect(k.figures.find((f) => f.key === "td")).toMatchObject({ corner: "red", value: "4", small: "de", tail: "6" });
   });
 
-  it("no winner (a no contest): buildMainFigures' headline, no verdict line", () => {
+  it("no winner (a no contest): buildMainFigures' headline, and it says the result was overturned", () => {
     const k = buildPastFightKey(past({ winnerId: null, method: "Overturned" }))!;
     expect(text(k)).toBe("Topuria conectó 13 golpes más");
-    expect(k.headline.sub).toBe("4 de cada 5 golpes, a la cabeza");
+    expect(k.headline.sub).toBe("Y el resultado se anuló");
+    expect(k.meta).toBe("Lo que pasó en el combate · acta oficial");
+    expect(lede(k)).toBe("Oliveira buscó el derribo dos veces y no lo consiguió. El resultado se anuló después: no cuenta para ninguno.");
+  });
+
+  it("🪤 a draw (18659, Kareckaite-Gatto): says «empate», «Lo que pasó» and a lede", () => {
+    const k = buildPastFightKey(
+      past({
+        redName: "Manon Kareckaite",
+        blueName: "Gatto X",
+        winnerId: null,
+        method: "Decision - Split",
+        endRound: 3,
+        endTime: "5:00",
+        scheduledRounds: 3,
+        raw: raw(
+          { sig_strikes_landed: 50, sig_strikes_attempted: 100, sig_str_head_landed: 38, sig_str_body_landed: 6, sig_str_leg_landed: 6, control_time_seconds: 250 },
+          { sig_strikes_landed: 43, sig_strikes_attempted: 100, sig_str_head_landed: 20, control_time_seconds: 355 },
+        ),
+      }),
+    )!;
+    expect(k.meta).toBe("Lo que pasó en el combate · acta oficial");
+    expect(k.headline.sub).toBe("Y acabó en empate");
+    expect(lede(k)).toBe("Los jueces no dieron ganador.");
+    // 🪤 Kareckaite controlled LESS (4:10 against 5:55): that is not her key figure.
+    expect(k.figures.some((f) => f.key === "ctrl")).toBe(false);
+  });
+
+  it("a no contest (CNC): «Y acabó sin resultado»", () => {
+    const k = buildPastFightKey(past({ winnerId: null, method: "CNC" }))!;
+    expect(k.headline.sub).toBe("Y acabó sin resultado");
+    expect(lede(k)).toMatch(/ El combate quedó sin resultado: no cuenta para ninguno\.$/u);
+  });
+
+  it("control: only when the leader held MORE (by half a minute), said as «suelo o valla»", () => {
+    const k = buildPastFightKey(
+      past({
+        method: "Decision - Unanimous",
+        endRound: 3,
+        endTime: "5:00",
+        scheduledRounds: 3,
+        winnerId: OLI,
+        raw: raw(
+          { sig_strikes_landed: 60, sig_strikes_attempted: 150, sig_str_head_landed: 30, sig_str_body_landed: 10, sig_str_leg_landed: 20, control_time_seconds: 400 },
+          { sig_strikes_landed: 40, sig_strikes_attempted: 150, control_time_seconds: 100 },
+        ),
+      }),
+    )!;
+    expect(k.figures.find((f) => f.key === "ctrl")).toMatchObject({
+      corner: "red",
+      value: "6:40",
+      label: "De control (suelo o valla). Topuria, 1:40.",
+    });
+    const close = buildPastFightKey(
+      past({
+        method: "Decision - Unanimous",
+        endRound: 3,
+        endTime: "5:00",
+        scheduledRounds: 3,
+        winnerId: OLI,
+        raw: raw(
+          { sig_strikes_landed: 60, sig_strikes_attempted: 150, control_time_seconds: 120 },
+          { sig_strikes_landed: 40, sig_strikes_attempted: 150, control_time_seconds: 100 },
+        ),
+      }),
+    )!;
+    expect(close.figures.some((f) => f.key === "ctrl")).toBe(false);
+  });
+
+  it("🪤 a women's KO (18658-like): «la tumbó», never «lo»", () => {
+    const k = buildPastFightKey(past({ redName: "Julianna Peña", blueName: "Raquel Pennington", winnerId: OLI, weightClass: "Women's Bantamweight",
+      raw: raw(
+        { sig_strikes_landed: 21, sig_strikes_attempted: 29, knockdowns: 1, sig_str_head_landed: 17, sig_str_body_landed: 3, sig_str_leg_landed: 1 },
+        { sig_strikes_landed: 8, sig_strikes_attempted: 20, takedowns_landed: 0, takedowns_attempted: 2, sig_str_head_landed: 5, sig_str_body_landed: 2, sig_str_leg_landed: 1 },
+      ) }))!;
+    expect(text(k)).toBe("Peña la tumbó en 2:27");
+    expect(k.figures.find((f) => f.key === "td")?.label).toBe("Derribos: lo intentó dos veces y nunca la llevó al suelo.");
+    expect(lede(k)).toContain(", la tumbó una vez");
+    expect(lede(k)).not.toMatch(/\blo (tumbó|sometió|llevó)/u);
+  });
+
+  it("🪤 a women's submission (18260-like): «la sometió», and her takedowns «la llevó al suelo»", () => {
+    const k = buildPastFightKey(past({ redName: "Kayla Harrison", blueName: "Julianna Peña", winnerId: OLI, method: "Submission", endRound: 2, endTime: "3:23", weightClass: "Women's Bantamweight",
+      raw: raw({ sig_strikes_landed: 20, sig_strikes_attempted: 30, takedowns_landed: 3, takedowns_attempted: 4 }, { sig_strikes_landed: 5, sig_strikes_attempted: 20 }) }))!;
+    expect(text(k)).toBe("Harrison la sometió en el 2.º asalto");
+    expect(k.figures.find((f) => f.key === "td")?.label).toBe("Derribos: la llevó al suelo tres veces.");
+  });
+
+  it("🪤 a KO at 5:00 of the 1st (stopped at the bell: corner or doctor): never «lo tumbó en 5:00» nor «ni un asalto»", () => {
+    const k = buildPastFightKey(past({ endTime: "5:00", scheduledRounds: 3 }))!;
+    expect(text(k)).toBe("Topuria ganó al acabar el 1.er asalto");
+    expect(k.headline.parts.find((p) => p.text === "1.er")?.corner).toBe("blue");
+    expect(k.figures[0]).toMatchObject({ key: "time", value: "5:00" });
+    expect(k.figures[0].label).toBe("Lo que tardó en ganar: un asalto entero de los tres que había.");
+  });
+
+  it("a KO at 5:00 of a later round: «ganó al acabar el 2.º asalto»", () => {
+    const k = buildPastFightKey(past({ endRound: 2, endTime: "5:00", scheduledRounds: 3 }))!;
+    expect(text(k)).toBe("Topuria ganó al acabar el 2.º asalto");
   });
 
   it("only the live sample (no official record yet): meta says so", () => {
@@ -256,6 +354,27 @@ describe("buildCareerFightKey · other pairs", () => {
     })!;
     expect(text(k)).toBe("Los dos quieren el intercambio");
     expect(k.headline.sub).toBe("Holloway conecta casi el doble de golpes por pelea");
+  });
+
+  it("🪤 two grapplers: the second line is a whole sentence, not «Ortega, 8»", () => {
+    const k = buildCareerFightKey({
+      red: OLIVEIRA,
+      blue: career({ name: "Brian Ortega", wins: 16, winsByKo: 2, winsBySubmission: 8, fights: 15, sslPerFight: 20, kdPerFight: 0.1, tdPerFight: 1.3 }),
+      mode: "upcoming",
+    })!;
+    expect(text(k)).toBe("Los dos quieren el suelo");
+    expect(k.headline.sub).toBe("Oliveira ha ganado 22 de 37 por sumisión; Ortega, 8 de 16");
+  });
+
+  it("🪤 two strikers with only their KOs: a whole sentence, not «Dos, 6»", () => {
+    const d = { fights: 0, sslPerFight: 0, kdPerFight: 0, tdPerFight: 0, winsBySubmission: 0 };
+    const k = buildCareerFightKey({
+      red: career({ ...d, name: "A Uno", wins: 12, winsByKo: 9 }),
+      blue: career({ ...d, name: "B Dos", wins: 10, winsByKo: 6 }),
+      mode: "upcoming",
+    })!;
+    expect(text(k)).toBe("Los dos quieren el intercambio");
+    expect(k.headline.sub).toBe("Uno ha ganado 9 de 12 por KO; Dos, 6 de 10");
   });
 
   it("no style contrast and nothing that stands out: no piece", () => {

@@ -175,6 +175,7 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
         endTime: fight.endTime,
         scheduledRounds: fight.scheduledRounds,
         raw: keyRaw,
+        weightClass: fight.weightClass,
       })
     : keyCareer
       ? buildCareerFightKey({ red: keyCareer.red, blue: keyCareer.blue, mode: "upcoming" })

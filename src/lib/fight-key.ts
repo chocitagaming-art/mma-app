@@ -8,6 +8,7 @@ import {
   type MainFightRaw,
 } from "@/lib/event-figures";
 import { displayLastName } from "@/lib/fight-headline";
+import { isNoContestMethod } from "@/lib/fight-result";
 import type { DirectMatchupFight, EventBout, EventBoutFighter, FighterComparisonProfile } from "@/lib/types";
 
 // «La clave» (hueco 2 of the fight page; mock-up A «Retransmisión» with
@@ -121,7 +122,12 @@ export type PastKeyInput = {
   endTime: string | null;
   scheduledRounds: number | null;
   raw: MainFightRaw;
+  /** «Women's Bantamweight» → the rival is «la», not «lo». Optional: unknown → «lo». */
+  weightClass?: string | null;
 };
+
+/** Below this control-time edge the leader's control is not «the key». */
+const MIN_CTRL_EDGE = 30;
 
 const ZONES = [
   { key: "hl", words: "a la cabeza", noun: "la cabeza" },
@@ -198,13 +204,34 @@ export function buildPastFightKey(input: PastKeyInput): FightKey | null {
   const elapsed = elapsedSeconds(input.endRound, input.endTime);
   const zone = dominantZone(fig[lead]);
   const main = buildMainFigures({ bout: asBout(input), raw: input.raw, eventDate: null, now: new Date(0) });
+  // 🪤 967 women's fights: the rival is «la» (la tumbó, la llevó al suelo).
+  const pro = /\bwomen/iu.test(input.weightClass ?? "") ? "la" : "lo";
+  // 🪤 A stoppage logged at 5:00 (the bell: the corner or the doctor, 27 fights)
+  // was not a knockdown at 5:00: «ganó al acabar el 1.er asalto».
+  const atBell = elapsed != null && input.endRound != null && elapsed >= input.endRound * 300;
+  // Without a winner, what happened instead of who won (review of 8-dic-2026).
+  const noWinner =
+    winner == null && input.method != null
+      ? isNoContestMethod(input.method)
+        ? /^overturn/iu.test(input.method.trim())
+          ? ("overturned" as const)
+          : ("nc" as const)
+        : kind === "other" && /decision|^[ums]-dec$/iu.test(input.method.trim())
+          ? ("draw" as const)
+          : null
+      : null;
 
   // Headline.
   let headline: KeyHeadline;
   if (finish && input.endRound != null && elapsed != null) {
-    const verb = kind === "ko" ? "lo tumbó" : "lo sometió";
-    const parts: KeyPart[] =
-      input.endRound === 1
+    const verb = kind === "ko" ? `${pro} tumbó` : `${pro} sometió`;
+    const parts: KeyPart[] = atBell
+      ? [
+          { text: `${name[lead]} ganó al acabar el ` },
+          { text: ordinal(input.endRound), em: true, corner: lead },
+          { text: " asalto" },
+        ]
+      : input.endRound === 1
         ? [{ text: `${name[lead]} ${verb} en ` }, { text: (input.endTime ?? "").trim(), em: true, corner: lead }]
         : [
             { text: `${name[lead]} ${verb} en el ` },
@@ -225,6 +252,9 @@ export function buildPastFightKey(input: PastKeyInput): FightKey | null {
       sub = h.figure && winner === more ? `Y ganó a los puntos${split}` : `${name[winner]} ganó a los puntos${split}`;
     } else if (winner) {
       sub = null;
+    } else if (noWinner) {
+      sub =
+        noWinner === "draw" ? "Y acabó en empate" : noWinner === "nc" ? "Y acabó sin resultado" : "Y el resultado se anuló";
     } else if (zone) {
       sub = zone.line;
     }
@@ -239,7 +269,7 @@ export function buildPastFightKey(input: PastKeyInput): FightKey | null {
     const sched = input.scheduledRounds;
     const label =
       input.endRound === 1
-        ? `Lo que tardó en ganar: ${elapsed < 150 ? "ni medio asalto" : "ni un asalto"}${
+        ? `Lo que tardó en ganar: ${elapsed < 150 ? "ni medio asalto" : elapsed >= 300 ? "un asalto entero" : "ni un asalto"}${
             sched && sched > 1 ? ` de los ${NUMBER_WORDS[sched] ?? sched} que había` : ""
           }.`
         : `Lo que tardó en ganar: ${Math.floor(elapsed / 60)} minutos de pelea, en el ${ordinal(input.endRound)} asalto${
@@ -276,7 +306,7 @@ export function buildPastFightKey(input: PastKeyInput): FightKey | null {
       value: "0",
       small: "de",
       tail: String(L.tda),
-      label: `Derribos: lo intentó ${timesWords(L.tda!)} y nunca lo llevó al suelo.`,
+      label: `Derribos: lo intentó ${timesWords(L.tda!)} y nunca ${pro} llevó al suelo.`,
     });
   } else if ((W.tdl ?? 0) >= 1) {
     figures.push({
@@ -285,18 +315,20 @@ export function buildPastFightKey(input: PastKeyInput): FightKey | null {
       who: name[lead],
       value: String(W.tdl),
       ...(W.tda != null ? { small: "de", tail: String(W.tda) } : {}),
-      label: `Derribos: lo llevó al suelo ${timesWords(W.tdl!)}.`,
+      label: `Derribos: ${pro} llevó al suelo ${timesWords(W.tdl!)}.`,
     });
   } else if ((W.kd ?? 0) >= 1) {
-    figures.push({ key: "kd", corner: lead, who: name[lead], value: String(W.kd), label: "Veces que lo tumbó." });
+    figures.push({ key: "kd", corner: lead, who: name[lead], value: String(W.kd), label: `Veces que ${pro} tumbó.` });
   }
-  if (figures.length < 3 && (W.ctrl ?? 0) >= 60) {
+  // 🪤 Only when the leader held MORE (18659: 4:10 against 5:55 is not her key
+  // figure). The record's control counts the cage too, not just the ground.
+  if (figures.length < 3 && (W.ctrl ?? 0) >= 60 && (W.ctrl ?? 0) - (L.ctrl ?? 0) >= MIN_CTRL_EDGE) {
     figures.push({
       key: "ctrl",
       corner: lead,
       who: name[lead],
       value: clock(W.ctrl!),
-      label: `De control en el suelo. ${name[loser]}, ${clock(L.ctrl ?? 0)}.`,
+      label: `De control (suelo o valla). ${name[loser]}, ${clock(L.ctrl ?? 0)}.`,
     });
   }
   if (figures.length === 0) return null;
@@ -309,15 +341,26 @@ export function buildPastFightKey(input: PastKeyInput): FightKey | null {
   if (finish && input.endRound != null) {
     lede.push({ text: `${name[lead]} acertó ` });
     lede.push({ text: `${W.ssl ?? 0} de sus ${W.ssa ?? W.ssl ?? 0} golpes`, strong: true });
-    if ((W.kd ?? 0) >= 1 && kind === "ko") lede.push({ text: `, lo tumbó ${timesWords(W.kd!)}` });
+    if ((W.kd ?? 0) >= 1 && kind === "ko") lede.push({ text: `, ${pro} tumbó ${timesWords(W.kd!)}` });
     lede.push({ text: ` y acabó en el ${ORDINAL_WORDS[input.endRound] ?? ordinal(input.endRound)} asalto.` });
   } else if (main?.lede) {
     lede.push({ text: main.lede });
+  } else if (noWinner) {
+    lede.push({
+      text:
+        noWinner === "draw"
+          ? "Los jueces no dieron ganador."
+          : noWinner === "nc"
+            ? "El combate quedó sin resultado: no cuenta para ninguno."
+            : "El resultado se anuló después: no cuenta para ninguno.",
+    });
   }
 
   return {
     mode: "past",
-    meta: `Lo que decidió el combate · ${stats.source === "official" ? "acta oficial" : "datos del directo"}`,
+    meta: `${noWinner ? "Lo que pasó en el combate" : "Lo que decidió el combate"} · ${
+      stats.source === "official" ? "acta oficial" : "datos del directo"
+    }`,
     headline,
     lede: lede.length > 0 ? trimLede(lede) : null,
     figures: figures.slice(0, 3),
@@ -391,7 +434,15 @@ export function styleOf(c: CareerInput): Style | null {
 
 const METRIC_ORDER: KeyFigure["key"][] = ["sub", "ko", "ssl", "kd", "td"];
 
-type Candidate = KeyFigure & { strength: number; clause: LedePart[]; headline: KeyPart[]; sub: string };
+type Candidate = KeyFigure & {
+  strength: number;
+  clause: LedePart[];
+  headline: KeyPart[];
+  /** The second line under its OWN headline (a fragment: «Ortega, 8»). */
+  sub: string;
+  /** A whole sentence with both, for the line under «Los dos quieren el …». */
+  pair: string;
+};
 
 /** A career finish share worth a plate. */
 const MIN_FINISH_SHARE = 0.4;
@@ -423,6 +474,11 @@ function careerCandidates(red: CareerInput, blue: CareerInput, styles: Record<Ke
         clause: [{ text: `ha ganado por ${how} ` }, { text: `${by} de sus ${f.wins} victorias`, strong: true }],
         headline: [{ text: `${n[corner]} ha ganado por ${how} ` }, { text: String(by), em: true, corner }, { text: ` de ${f.wins}` }],
         sub: `${n[corner === "red" ? "blue" : "red"]}, ${(kind === "sub" ? c[corner === "red" ? "blue" : "red"].winsBySubmission : c[corner === "red" ? "blue" : "red"].winsByKo) ?? 0}`,
+        pair: (() => {
+          const o = corner === "red" ? "blue" : "red";
+          const oBy = (kind === "sub" ? c[o].winsBySubmission : c[o].winsByKo) ?? 0;
+          return `${n[corner]} ha ganado ${by} de ${f.wins} por ${how}; ${n[o]}, ${oBy} de ${c[o].wins}`;
+        })(),
       });
     }
   }
@@ -459,6 +515,9 @@ function careerCandidates(red: CareerInput, blue: CareerInput, styles: Record<Ke
             ? [{ text: `${n[lead]} conecta ` }, { text: mult, em: true, corner: lead }, { text: " de golpes" }]
             : [{ text: `${n[lead]} conecta ` }, { text: A, em: true, corner: lead }, { text: " golpes por pelea" }],
           sub: mult ? `${n[lead]} conecta ${mult} de golpes por pelea` : `${n[trail]}, ${B}`,
+          pair: mult
+            ? `${n[lead]} conecta ${mult} de golpes por pelea`
+            : `${n[lead]} conecta ${A} golpes por pelea; ${n[trail]}, ${B}`,
         });
       } else if (key === "kd") {
         out.push({
@@ -472,6 +531,7 @@ function careerCandidates(red: CareerInput, blue: CareerInput, styles: Record<Ke
             ? [{ text: `${n[lead]} tumba al rival ` }, { text: mult, em: true, corner: lead }, { text: " de veces" }]
             : [{ text: `${n[lead]} tumba al rival ` }, { text: A, em: true, corner: lead }, { text: " veces por pelea" }],
           sub: `${n[trail]}, ${B} veces por pelea`,
+          pair: `${n[lead]} tumba al rival ${A} veces por pelea; ${n[trail]}, ${B}`,
         });
       } else {
         out.push({
@@ -483,6 +543,7 @@ function careerCandidates(red: CareerInput, blue: CareerInput, styles: Record<Ke
             : [{ text: "derriba " }, { text: `${A} veces por pelea`, strong: true }],
           headline: [{ text: `${n[lead]} derriba ` }, { text: A, em: true, corner: lead }, { text: " veces por pelea" }],
           sub: `${n[trail]}, ${B}`,
+          pair: `${n[lead]} derriba ${A} veces por pelea; ${n[trail]}, ${B}`,
         });
       }
     };
@@ -537,7 +598,8 @@ export function buildCareerFightKey(input: {
   } else if (styles.red && styles.red === styles.blue) {
     const keys = styles.red === "intercambio" ? ["ssl", "kd", "ko"] : ["sub", "td"];
     const edge = keys.map((k) => all.find((x) => x.key === k)).find(Boolean);
-    headline = { parts: [{ text: "Los dos quieren el " }, { text: styles.red, em: true, corner: null }], sub: edge?.sub ?? null };
+    // 🪤 Its own sentence: a candidate's `sub` only reads under its own headline.
+    headline = { parts: [{ text: "Los dos quieren el " }, { text: styles.red, em: true, corner: null }], sub: edge?.pair ?? null };
   } else {
     const top = all[0];
     headline = { parts: top.headline, sub: top.sub };
