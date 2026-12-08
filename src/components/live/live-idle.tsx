@@ -13,6 +13,7 @@ import { FightVideoPlayer } from "@/components/fight-video-player";
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { EventCountdown } from "@/components/home/event-countdown";
 import { FilmRounds } from "@/components/live/film-rounds";
+import { LivePorra, LivePorraResult } from "@/components/live/live-porra";
 import { VideoBand } from "@/components/playback/broadcast-band";
 import { ProOnly } from "@/components/pro-only";
 import { mainBoutOf, mainResultHeadline, splitEventName } from "@/lib/event-card";
@@ -27,6 +28,7 @@ import { buildFightTimeline } from "@/lib/fight-timeline";
 import { TIER_ALTA_MIN, TIER_MEDIA_MIN, type ConfidenceTier } from "@/lib/forecasts";
 import { formatRecord, formatWeightClass } from "@/lib/format";
 import { firstSegmentStart } from "@/lib/live-event";
+import { porraBouts, porraDeadline, porraResultBouts } from "@/lib/live-porra";
 import {
   modelScore,
   previaView,
@@ -60,13 +62,20 @@ import type { EventBout, EventBoutFighter, EventDetail, LastEventResults, NextEv
 //     time, where to watch it and the model's preview of each fight (frozen >
 //     this morning's), with the Pro trim. On the day before the night and on
 //     its own day («Pesaje y pronóstico») that preview is drawn as the
-//     mock-up's Friday cards (PreviaCard); on Thursday it stays as rows.
+//     mock-up's Friday cards (PreviaCard); on Thursday it stays as rows. Then
+//     the porra «¿Quién gana? Tú contra el modelo» (the picks live in the
+//     browser only: live-porra.tsx), whose result, «Tu porra», follows «Así
+//     acabó la última» on Sunday.
 // Phase 2 (two small pieces): «semana» adds «Listo para el sábado» to the head
 // (only the items lib/sala-listo.ts proves) and «Añadir al calendario» under
 // the schedule (lib/event-ics.ts, served by app/eventos/[id]/calendario.ics).
 // What a day lacks is not drawn (no gaps, no «aún no publicado»). Same order
 // on a desktop and a phone. Styles: app/en-vivo/directo-sin.css, under .dir.
-// No live region: the page's p.sr is the one (amendment 10). Server component:
+// No live region: the page's p.sr is the one (amendment 10); the only other is
+// the porra's hidden line, filled only from the visitor's own click (the
+// visible score is not a live region: live-porra.tsx). The porra closes when
+// the room gives way to the preview, 24 h before the night (porraDeadline).
+// Server component:
 // nothing here reads the database (loadLiveExtras does).
 
 const MADRID = "Europe/Madrid";
@@ -193,7 +202,7 @@ function Lights({ hero, now, ready }: { hero: NextEventHero; now: Date; ready: S
   );
 }
 
-function intro(hero: NextEventHero | null, last: LastEventResults | null, now: Date): ReactNode {
+function intro(hero: NextEventHero | null, last: LastEventResults | null, now: Date, porra: boolean): ReactNode {
   if (!hero) {
     return (
       <>
@@ -216,9 +225,22 @@ function intro(hero: NextEventHero | null, last: LastEventResults | null, now: D
     );
   }
   const days = diasHastaLaVelada(hero, now);
+  // [d-20] The porra is announced here, as in the mock-up's Friday pane, when it is drawn.
   return days != null && days <= 1 ? (
+    porra ? (
+      <>
+        El pesaje, el <b>horario en hora de España</b>, dónde verlo, el pronóstico del modelo de cada combate y tu
+        porra contra el modelo.
+      </>
+    ) : (
+      <>
+        El pesaje, el <b>horario en hora de España</b>, dónde verlo y el pronóstico del modelo de cada combate.
+      </>
+    )
+  ) : porra ? (
     <>
-      El pesaje, el <b>horario en hora de España</b>, dónde verlo y el pronóstico del modelo de cada combate.
+      Rueda de prensa, careo, <b>horario en hora de España</b>, dónde verlo, qué dice el modelo de cada combate y tu
+      porra contra el modelo.
     </>
   ) : (
     <>
@@ -232,12 +254,15 @@ function Head({
   last,
   now,
   ready = [],
+  porra = false,
 }: {
   hero: NextEventHero | null;
   last: LastEventResults | null;
   now: Date;
   /** [d-20] «Listo para el sábado»: only in «semana», from the next card's reads. */
   ready?: SalaReadyItem[];
+  /** The porra is drawn below: the Thursday/Friday intro announces it. */
+  porra?: boolean;
 }) {
   const week = salaWeek(hero, now);
   return (
@@ -254,7 +279,7 @@ function Head({
             <h1 className="sala__h" id="idle-h">
               La sala <span>{salaTitle(hero, now)}</span>
             </h1>
-            <p className="sala__p">{intro(hero, last, now)}</p>
+            <p className="sala__p">{intro(hero, last, now, porra)}</p>
             {hero ? null : (
               <div className="sala__act">
                 <Link className="btn btn--go" href="/eventos?view=proximos">
@@ -835,6 +860,34 @@ function Previa({
   );
 }
 
+// ── «¿Quién gana? Tú contra el modelo» (the porra, Fase 2) ───────────────────
+
+/**
+ * [d-20] Every fight of the next card with the model's favourite from the
+ * preview above (Pro: the favourite is free, no % leaves the server); the
+ * picks themselves live in the browser (components/live/live-porra.tsx).
+ */
+function Porra({ event, sala, pro, now }: { event: EventDetail; sala: NonNullable<SalaExtras["next"]>; pro: boolean; now: Date }) {
+  const sections = groupBoutsBySegment(event.bouts);
+  const bouts = porraBouts(sections, previaView(sections, sala.forecasts, sala.previews, pro));
+  if (bouts.length === 0) return null;
+  const deadline = porraDeadline(event);
+  return (
+    <LivePorra
+      eventId={event.id}
+      bouts={bouts}
+      deadline={deadline}
+      closedAtRender={deadline ? now.getTime() >= Date.parse(deadline.closesAt) : false}
+    />
+  );
+}
+
+/** [d-20] Sunday: the visitor's porra for the last night against its winners (nothing without picks). */
+function PorraResult({ event }: { event: LastEventResults }) {
+  const sections = event.sections.length > 0 ? event.sections : groupBoutsBySegment(event.bouts);
+  return <LivePorraResult eventId={event.id} eventName={event.name} bouts={porraResultBouts(sections)} />;
+}
+
 export function LiveIdle({
   hero,
   last,
@@ -858,9 +911,20 @@ export function LiveIdle({
   const days = hero ? diasHastaLaVelada(hero, now) : null;
   return (
     <div className="idle">
-      <Head hero={hero} last={last} now={now} ready={next ? salaReady(next) : []} />
+      <Head
+        hero={hero}
+        last={last}
+        now={now}
+        ready={next ? salaReady(next) : []}
+        porra={next != null && next.event.bouts.length > 0}
+      />
       {fallback ? <Watch event={hero} /> : null}
-      {(phase === "revive" || fallback) && last ? <Recap event={last} sala={sala?.last ?? null} now={now} pro={pro} /> : null}
+      {(phase === "revive" || fallback) && last ? (
+        <>
+          <Recap event={last} sala={sala?.last ?? null} now={now} pro={pro} />
+          <PorraResult event={last} />
+        </>
+      ) : null}
       {next ? (
         <>
           <Week event={next.event} weighIns={next.weighIns} days={days} />
@@ -868,6 +932,7 @@ export function LiveIdle({
           <Watch event={next.event} />
           {/* The same threshold as salaTitle's «Pesaje y pronóstico» (lib/live-sala.ts). */}
           <Previa event={next.event} sala={next} pro={pro} cards={days != null && days <= 1} />
+          <Porra event={next.event} sala={next} pro={pro} now={now} />
         </>
       ) : null}
     </div>

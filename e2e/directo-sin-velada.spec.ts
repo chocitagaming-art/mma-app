@@ -68,7 +68,7 @@ test("d-20: la sala del jueves, la semana, el horario, dónde verlo y la previa,
   await expect(page.locator(".dir .sala__pv")).not.toHaveCount(0);
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    expect(await blockOrder(page), `${width} px`).toEqual(["idle-h", "semana-t", "horario-t", "ver-t", "previa-t"]);
+    expect(await blockOrder(page), `${width} px`).toEqual(["idle-h", "semana-t", "horario-t", "ver-t", "previa-t", "porra-t"]);
     await expectNoHorizontalOverflow(page, `/en-vivo sala (jueves) a ${width} px`);
   }
   // the schedule: three cards in a row on a desktop, one column on a phone
@@ -78,4 +78,28 @@ test("d-20: la sala del jueves, la semana, el horario, dónde verlo y la previa,
   await page.setViewportSize({ width: 390, height: 844 });
   const lefts = await page.locator(".dir .sala__seg").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
   expect(new Set(lefts).size, "en el móvil, las tarjetas del horario una debajo de otra").toBe(1);
+});
+
+test("d-20: la porra «Tú contra el modelo» se guarda en el navegador y sobrevive a recargar", async ({ page, context, baseURL }) => {
+  await openRoom(page, context, baseURL, "sin-semana");
+  await page.evaluate(() => {
+    for (const k of Object.keys(localStorage)) if (k.startsWith("mmastatus:porra:")) localStorage.removeItem(k);
+  });
+  await page.reload();
+  const first = page.locator(".dir .sala__pq").first();
+  await expect(first).toHaveClass(/sala__pq--main/);
+  await expect(page.locator(".dir .sala__pscore .num")).toHaveText(/^0 \/ \d+$/);
+  const red = first.locator("button.r");
+  await red.click();
+  await expect(red).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".dir .sala__pscore .num")).toHaveText(/^1 \/ \d+$/);
+  // 44 px targets on a phone
+  await page.setViewportSize({ width: 390, height: 844 });
+  const box = await red.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await page.reload();
+  await expect(page.locator(".dir .sala__pq").first().locator("button.r")).toHaveAttribute("aria-pressed", "true");
+  const stored = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("mmastatus:porra:")));
+  expect(stored).toHaveLength(1);
+  await expectNoHorizontalOverflow(page, "/en-vivo porra a 390 px");
 });
