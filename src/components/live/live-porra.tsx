@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { JaulaBand } from "@/components/broadcast/jaula-band";
 import { Rotulo } from "@/components/broadcast/rotulo";
@@ -8,7 +8,9 @@ import {
   PORRA_PREFIX,
   isPorraClosed,
   parsePorra,
+  pickCorner,
   porraResult,
+  porraSyncKey,
   porraTally,
   porraText,
   porraVerdict,
@@ -17,6 +19,7 @@ import {
   withPick,
   writePorra,
   type PorraBout,
+  type PorraBoutIds,
   type PorraCorner,
   type PorraResult,
   type PorraResultBout,
@@ -42,7 +45,12 @@ import {
 //
 // The stored model picks follow the favourite the board shows while the porra
 // is open (withModelNow, in an effect), so Friday's line and Sunday's result
-// compare against the same pick.
+// compare against the same pick. 🪤 That effect is keyed by porraSyncKey (this
+// tab's own card data), NOT by the stored state: keyed by the state, two tabs
+// holding different favourites (one loaded before the frozen forecast) wrote
+// theirs back on each other's storage event, for ever (Codex review, d-20).
+// So a tab writes only on the visitor's own pick and when ITS card data
+// change (load, a refresh); another tab's write is only read.
 //
 // Display strings come from the server (lib/live-porra.ts). Behind Pro only
 // the model's favourite is here, never a % (lib/pro.ts).
@@ -84,14 +92,15 @@ const serverRaw = () => null;
 
 const currentRaw = (eventId: number) => memory.get(eventId) ?? readPorraRaw(localStore(), eventId);
 
-function usePorra(eventId: number): PorraState {
+function usePorra(eventId: number, bouts: readonly PorraBoutIds[]): PorraState {
   // A string snapshot: compared by value, so an unchanged storage never re-renders.
   const raw = useSyncExternalStore(
     subscribeStore,
     () => currentRaw(eventId),
     serverRaw,
   );
-  return useMemo(() => parsePorra(raw), [raw]);
+  // A stored v1 porra (corners only) is migrated with this card (lib/porra.ts parsePorra).
+  return useMemo(() => parsePorra(raw, bouts), [raw, bouts]);
 }
 
 /** Closed by the visitor's clock at the deadline; the server's answer until hydrated. */
@@ -143,21 +152,28 @@ export function LivePorra({
   /** Closed by the server's clock: the first render on both sides. */
   closedAtRender: boolean;
 }) {
-  const state = usePorra(eventId);
+  const state = usePorra(eventId, bouts);
   const closed = usePorraClosed(deadline?.closesAt ?? null, closedAtRender);
   // What the hidden live line says: only ever set from the click below.
   const [said, setSaid] = useState("");
-  // While open, the stored model picks follow the favourite shown now (nothing is written when they already do).
+  // While open, the stored model picks follow the favourite shown now (nothing is
+  // written when they already do). Only when THIS tab's card data change: see the
+  // header (no write in reaction to another tab's write).
+  // The stored state is NOT a dependency, and a new array with the same content
+  // (a refresh with the same data) is skipped by its key.
+  const synced = useRef<string | null>(null);
   useEffect(() => {
-    if (closed) return;
-    const fresh = withModelNow(parsePorra(currentRaw(eventId)), bouts);
+    const key = porraSyncKey(eventId, bouts, closed);
+    if (closed || synced.current === key) return;
+    synced.current = key;
+    const fresh = withModelNow(parsePorra(currentRaw(eventId), bouts), bouts);
     if (fresh) savePorra(eventId, fresh);
-  }, [state, bouts, closed, eventId]);
+  }, [bouts, closed, eventId]);
   const choose = (b: PorraBout, corner: PorraCorner) => {
     if (isPorraClosed(Date.now(), deadline?.closesAt ?? null)) return;
     const modelNow = b.model === "red" || b.model === "blue" ? b.model : null;
     // The latest stored state (another tab may have picked since this render).
-    const next = withPick(parsePorra(currentRaw(eventId)), b.fightId, corner, modelNow);
+    const next = withPick(parsePorra(currentRaw(eventId), bouts), b, corner, modelNow);
     savePorra(eventId, next);
     setSaid(porraAnnouncement(next, bouts));
   };
@@ -215,7 +231,7 @@ export function PorraBoard({
       </p>
       <div className="sala__porra">
         {bouts.map((b) => {
-          const pick = state.picks[String(b.fightId)];
+          const pick = pickCorner(state.picks[String(b.fightId)], b);
           const model = modelLine(b);
           return (
             <div
@@ -257,7 +273,7 @@ export function LivePorraResult({
   /** The last night's fights with their results (lib/live-porra.ts porraResultBouts). */
   bouts: PorraResultBout[];
 }) {
-  const state = usePorra(eventId);
+  const state = usePorra(eventId, bouts);
   // No picks for this night (or not hydrated yet): nothing at all, never an empty box.
   return <PorraResultView eventName={eventName} result={porraResult(state, bouts)} />;
 }

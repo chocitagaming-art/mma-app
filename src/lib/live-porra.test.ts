@@ -54,6 +54,8 @@ describe("live-porra · porraBouts", () => {
     expect(out.map((b) => b.fightId)).toEqual([1, 2, 3]);
     expect(out[0]).toMatchObject({ red: "Oliveira", blue: "Lopes", main: true, label: "Estelar · Peso Ligero" });
     expect(out[1]).toMatchObject({ main: false, label: "Peso Pesado" });
+    // [d-20] v2: each corner's fighter id goes with it (the porra stores the fighter, not the corner)
+    expect(out[0]).toMatchObject({ redId: 11, blueId: 12 });
   });
 
   it("the model's favourite from previaView; no row → null (no «Modelo»); 50 % → «even»", () => {
@@ -109,6 +111,6 @@ describe("live-porra · porraResultBouts", () => {
       [3, "nc"],
       [4, null],
     ]);
-    expect(out[0]).toMatchObject({ red: "Oliveira", blue: "Lopes" });
+    expect(out[0]).toMatchObject({ red: "Oliveira", blue: "Lopes", redId: 11, blueId: 12 });
   });
 });

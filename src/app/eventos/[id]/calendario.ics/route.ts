@@ -8,7 +8,7 @@ import { parseId } from "@/lib/route-params";
 // not raised), and no cache of its own on top (no CDN minute: the file is
 // never older than the event page).
 // 404 for an id that is not one, an event that does not exist, a card with no
-// time yet or a night already over.
+// time yet or a night well over (12 h after its last segment started).
 export const runtime = "nodejs";
 // Never pre-rendered at build time (it would query the database then).
 export const dynamic = "force-dynamic";

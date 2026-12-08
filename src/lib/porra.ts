@@ -2,10 +2,18 @@
 // «Fase 2»): the light porra of «La sala». The visitor picks a winner for each
 // fight of the next card; the room keeps, beside each pick, the model's pick AS
 // THE VISITOR LAST SAW IT while the porra was open (withPick stores it, and
-// withModelNow brings it up to date on each visit before the close), so the
-// Friday score line and Sunday's result always compare against the same
-// favourite. On Sunday «La sala» tells who got more right: the visitor or the
-// model.
+// withModelNow brings it up to date when a tab loads fresher card data before
+// the close), so the Friday score line and Sunday's result compare against the
+// same favourite. On Sunday «La sala» tells who got more right: the visitor or
+// the model.
+//
+// v2 (Codex review, d-20): a pick is the FIGHTER, not only the corner. A data
+// correction that swaps the corners of a fight (same fightId) used to flip the
+// score; now the pick and the model's favourite carry the fighter id and are
+// scored by the winner's id. The corner is kept beside it for the bouts whose
+// fighter ids are unknown (EventBoutFighter.id can be null). Stored v1 porras
+// (corners only) are still read: each corner is turned into its fighter with
+// the current bout at load (migrateV1), so nobody's picks are lost.
 //
 // No account, no server: localStorage only, under one key per event
 // («mmastatus:porra:<eventId>»). Every access is guarded (Safari's private
@@ -18,14 +26,20 @@
 
 export type PorraCorner = "red" | "blue";
 
+/** One pick: the fighter (null when the card does not know their id) and the corner they had when picked. */
+export type PorraPick = { corner: PorraCorner; fighter: number | null };
+
 /** What is kept in localStorage, one per event. */
 export type PorraState = {
-  v: 1;
+  v: 2;
   /** The visitor's pick per fight id. */
-  picks: Record<string, PorraCorner>;
+  picks: Record<string, PorraPick>;
   /** The model's pick per fight id, as the visitor last saw it while the porra was open. */
-  model: Record<string, PorraCorner>;
+  model: Record<string, PorraPick>;
 };
+
+/** The fighters of a bout, by corner (ids null or missing = unknown: the corner decides). */
+export type PorraBoutIds = { fightId: number; redId?: number | null; blueId?: number | null };
 
 export const PORRA_PREFIX = "mmastatus:porra:";
 
@@ -33,26 +47,71 @@ export function porraKey(eventId: number): string {
   return `${PORRA_PREFIX}${eventId}`;
 }
 
-export const EMPTY_PORRA: PorraState = Object.freeze({ v: 1, picks: Object.freeze({}), model: Object.freeze({}) }) as PorraState;
+export const EMPTY_PORRA: PorraState = Object.freeze({ v: 2, picks: Object.freeze({}), model: Object.freeze({}) }) as PorraState;
 
 const isCorner = (x: unknown): x is PorraCorner => x === "red" || x === "blue";
+const isFighterId = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x) && x > 0;
 
-function cornersOf(x: unknown): Record<string, PorraCorner> | null {
+/** The fighter in that corner of the bout, or null when unknown. */
+function fighterIn(b: PorraBoutIds | undefined, corner: PorraCorner): number | null {
+  const id = corner === "red" ? b?.redId : b?.blueId;
+  return id == null ? null : id;
+}
+
+/**
+ * Where a stored pick stands on the bout as it is NOW: the corner of the
+ * picked fighter (by id), so a corner swap does not flip it. Null when the
+ * picked fighter is not in the bout any more (a replacement: the pick is not
+ * counted). With no id on either side, the corner it was picked in.
+ */
+export function pickCorner(pick: PorraPick | undefined, b: PorraBoutIds): PorraCorner | null {
+  if (!pick) return null;
+  if (pick.fighter == null) return pick.corner;
+  const red = fighterIn(b, "red");
+  const blue = fighterIn(b, "blue");
+  if (red === pick.fighter) return "red";
+  if (blue === pick.fighter) return "blue";
+  // The bout's ids are not all known: the stored corner is the best there is.
+  if (red == null || blue == null) return pick.corner;
+  return null;
+}
+
+/** A pick of `corner` in bout `b`, with its fighter when the card knows it. */
+export function pickOf(b: PorraBoutIds, corner: PorraCorner): PorraPick {
+  return { corner, fighter: fighterIn(b, corner) };
+}
+
+function picksOf(x: unknown): Record<string, PorraPick> | null {
   if (x == null || typeof x !== "object" || Array.isArray(x)) return null;
-  const out: Record<string, PorraCorner> = {};
+  const out: Record<string, PorraPick> = {};
+  for (const [id, p] of Object.entries(x)) {
+    if (!/^\d+$/.test(id) || p == null || typeof p !== "object" || Array.isArray(p)) return null;
+    const { corner, fighter } = p as { corner?: unknown; fighter?: unknown };
+    if (!isCorner(corner) || !(fighter === null || isFighterId(fighter))) return null;
+    out[id] = { corner, fighter };
+  }
+  return out;
+}
+
+/** v1 stored corners only: each becomes the fighter in that corner of the current bout (unknown bout → by corner). */
+function migrateV1(x: unknown, byId: Map<string, PorraBoutIds>): Record<string, PorraPick> | null {
+  if (x == null || typeof x !== "object" || Array.isArray(x)) return null;
+  const out: Record<string, PorraPick> = {};
   for (const [id, c] of Object.entries(x)) {
     if (!/^\d+$/.test(id) || !isCorner(c)) return null;
-    out[id] = c;
+    out[id] = { corner: c, fighter: fighterIn(byId.get(id), c) };
   }
   return out;
 }
 
 /**
- * The stored porra, validated: anything odd (bad JSON, another version, a
- * corner that is not red/blue, a fight id that is not a number) is dropped
- * whole, never half trusted. Null or empty → the empty porra.
+ * The stored porra, validated: anything odd (bad JSON, an unknown version, a
+ * corner that is not red/blue, a fight id that is not a number, a fighter id
+ * that is not a positive integer) is dropped whole, never half trusted. Null
+ * or empty → the empty porra. A v1 porra is migrated with `bouts` (the card
+ * the caller shows): its corners become those bouts' fighters.
  */
-export function parsePorra(raw: string | null | undefined): PorraState {
+export function parsePorra(raw: string | null | undefined, bouts: readonly PorraBoutIds[] = []): PorraState {
   if (!raw) return EMPTY_PORRA;
   let parsed: unknown;
   try {
@@ -62,11 +121,18 @@ export function parsePorra(raw: string | null | undefined): PorraState {
   }
   if (parsed == null || typeof parsed !== "object" || Array.isArray(parsed)) return EMPTY_PORRA;
   const p = parsed as { v?: unknown; picks?: unknown; model?: unknown };
-  if (p.v !== 1) return EMPTY_PORRA;
-  const picks = cornersOf(p.picks ?? {});
-  const model = cornersOf(p.model ?? {});
+  let picks: Record<string, PorraPick> | null;
+  let model: Record<string, PorraPick> | null;
+  if (p.v === 2) {
+    picks = picksOf(p.picks ?? {});
+    model = picksOf(p.model ?? {});
+  } else if (p.v === 1) {
+    const byId = new Map(bouts.map((b) => [String(b.fightId), b] as const));
+    picks = migrateV1(p.picks ?? {}, byId);
+    model = migrateV1(p.model ?? {}, byId);
+  } else return EMPTY_PORRA;
   if (!picks || !model) return EMPTY_PORRA;
-  return { v: 1, picks, model };
+  return { v: 2, picks, model };
 }
 
 /**
@@ -75,12 +141,12 @@ export function parsePorra(raw: string | null | undefined): PorraState {
  * any older one for this fight is dropped: Sunday must not compare against a
  * pick the visitor did not see.
  */
-export function withPick(state: PorraState, fightId: number, corner: PorraCorner, modelNow: PorraCorner | null): PorraState {
-  const id = String(fightId);
+export function withPick(state: PorraState, b: PorraBoutIds, corner: PorraCorner, modelNow: PorraCorner | null): PorraState {
+  const id = String(b.fightId);
   const model = { ...state.model };
-  if (modelNow) model[id] = modelNow;
+  if (modelNow) model[id] = pickOf(b, modelNow);
   else delete model[id];
-  return { v: 1, picks: { ...state.picks, [id]: corner }, model };
+  return { v: 2, picks: { ...state.picks, [id]: pickOf(b, corner) }, model };
 }
 
 /**
@@ -97,8 +163,7 @@ export function isPorraClosed(nowMs: number, closesAt: string | null): boolean {
 // ── Friday: the score line ──────────────────────────────────────────────────
 
 /** One fight of the porra, as the server hands it to the client. */
-export type PorraBout = {
-  fightId: number;
+export type PorraBout = PorraBoutIds & {
   /** Surnames, as the room prints them. */
   red: string;
   blue: string;
@@ -112,25 +177,44 @@ export type PorraBout = {
 /** The favourite a bout's model line shows, as a stored pick: a corner, or null («a la par», no forecast). */
 const modelCorner = (m: PorraBout["model"]): PorraCorner | null => (m === "red" || m === "blue" ? m : null);
 
+const samePick = (a: PorraPick | undefined, b: PorraPick | null) =>
+  a == null ? b == null : b != null && a.corner === b.corner && a.fighter === b.fighter;
+
 /**
  * The stored model picks brought up to the favourite the board shows NOW, for
  * the fights already picked (called while the porra is open). Null when
  * nothing changes, so the caller writes nothing. Without this, a favourite that
  * moved after the pick (this morning's preview, then the frozen forecast) made
  * Friday's line and Sunday's result compare against different picks.
+ *
+ * 🪤 Call it only when THIS tab's card data change (LivePorra: on load and on
+ * a refresh, keyed by porraSyncKey), never in reaction to the stored state
+ * changing: two tabs holding different favourites would each write theirs back
+ * on the other's storage event, for ever.
  */
 export function withModelNow(state: PorraState, bouts: readonly PorraBout[]): PorraState | null {
-  let model: Record<string, PorraCorner> | null = null;
+  let model: Record<string, PorraPick> | null = null;
   for (const b of bouts) {
     const id = String(b.fightId);
     if (!state.picks[id]) continue;
-    const now = modelCorner(b.model);
-    if ((state.model[id] ?? null) === now) continue;
+    const m = modelCorner(b.model);
+    const now = m ? pickOf(b, m) : null;
+    if (samePick(state.model[id], now)) continue;
     model ??= { ...state.model };
     if (now) model[id] = now;
     else delete model[id];
   }
-  return model ? { v: 1, picks: state.picks, model } : null;
+  return model ? { v: 2, picks: state.picks, model } : null;
+}
+
+/**
+ * What the model sync depends on: the event, the open/closed switch and the
+ * favourites (with their fighters) THIS tab shows. Equal content → equal key,
+ * so a re-render (another tab's write, a refresh with the same data) does not
+ * sync again.
+ */
+export function porraSyncKey(eventId: number, bouts: readonly PorraBout[], closed: boolean): string {
+  return `${eventId}|${closed ? 1 : 0}|${bouts.map((b) => `${b.fightId}:${b.model ?? "-"}:${b.redId ?? "-"}:${b.blueId ?? "-"}`).join(",")}`;
 }
 
 export type PorraTally = {
@@ -148,7 +232,7 @@ export function porraTally(state: PorraState, bouts: readonly PorraBout[]): Porr
   let comparable = 0;
   let same = 0;
   for (const b of bouts) {
-    const pick = state.picks[String(b.fightId)];
+    const pick = pickCorner(state.picks[String(b.fightId)], b);
     if (!pick) continue;
     picked++;
     const m = modelCorner(b.model);
@@ -181,7 +265,7 @@ export function porraText(t: PorraTally, closed: boolean): string {
 export type PorraOutcome = "red" | "blue" | "draw" | "nc" | null;
 
 /** One fight of the last night with its result, as the server hands it to the client. */
-export type PorraResultBout = { fightId: number; red: string; blue: string; outcome: PorraOutcome };
+export type PorraResultBout = PorraBoutIds & { red: string; blue: string; outcome: PorraOutcome };
 
 export type PorraAgainst = {
   fightId: number;
@@ -189,6 +273,7 @@ export type PorraAgainst = {
   blue: string;
   /** The winner's surname. */
   winner: string;
+  /** Where the visitor's and the model's fighters stand on Sunday's card. */
   you: PorraCorner;
   model: PorraCorner;
   /** Who was right: exactly one of the two (the picks differ and there is a winner). */
@@ -206,9 +291,12 @@ export type PorraResult = {
 };
 
 /**
- * The visitor's picks against the real winners. Only fights with a winner
- * count; a draw or a no contest is out (and said); a fight with no result yet,
- * or not on the card any more, is left out. Null with no pick on this card.
+ * The visitor's picks against the real winners, by FIGHTER (pickCorner: the
+ * picked fighter's corner on Sunday's card, so a corner corrected after the
+ * pick does not flip the score). Only fights with a winner count; a draw or a
+ * no contest is out (and said); a fight with no result yet, not on the card
+ * any more, or whose picked fighter is no longer in it, is left out. Null with
+ * no pick on this card.
  */
 export function porraResult(state: PorraState, bouts: readonly PorraResultBout[]): PorraResult | null {
   let any = false;
@@ -218,9 +306,10 @@ export function porraResult(state: PorraState, bouts: readonly PorraResultBout[]
   const against: PorraAgainst[] = [];
   for (const b of bouts) {
     const id = String(b.fightId);
-    const pick = state.picks[id];
-    if (!pick) continue;
+    if (!state.picks[id]) continue;
     any = true;
+    const pick = pickCorner(state.picks[id], b);
+    if (!pick) continue;
     if (b.outcome === "draw" || b.outcome === "nc") {
       excluded++;
       continue;
@@ -228,7 +317,7 @@ export function porraResult(state: PorraState, bouts: readonly PorraResultBout[]
     if (b.outcome !== "red" && b.outcome !== "blue") continue;
     you.n++;
     if (pick === b.outcome) you.ok++;
-    const m = state.model[id];
+    const m = pickCorner(state.model[id], b);
     if (!m) continue;
     model.n++;
     if (m === b.outcome) model.ok++;

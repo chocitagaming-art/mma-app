@@ -14,7 +14,7 @@ import {
 } from "@/components/live/live-revive";
 import { groupBoutsBySegment } from "@/lib/event-sections";
 import type { EventForecasts, FrozenForecast } from "@/lib/forecasts";
-import { fightSeconds, type ReviveFight } from "@/lib/live-revive";
+import { fightSeconds, reviveCardKey, reviveFits, type ReviveFight } from "@/lib/live-revive";
 import type { SalaExtras } from "@/lib/live-view-types";
 import type { CardRoundRow } from "@/lib/queries/card-round-stats";
 import type { EventBout, EventBoutFighter, LastEventResults, NextEventHero } from "@/lib/types";
@@ -374,6 +374,44 @@ describe("RevivePlayer · its texts", () => {
     expect(text(out)).toContain("Volver a empezar");
     const first = renderToStaticMarkup(createElement(RevivePlayer, { fights: [fight] }));
     expect(first.match(/aria-disabled="false"/g)).toHaveLength(2);
+  });
+
+  // [d-20] Codex review: IdleRefresh reloads the page data; a card that shrank
+  // while the player was on fight 2 left fights[idx] undefined (a TypeError
+  // that broke /en-vivo). The player is keyed by the card (reviveCardKey) and,
+  // defensively, a state that does not fit the card starts over.
+  it("[codex] a state that does not fit the card (it shrank on a refresh): starts over, never a TypeError", () => {
+    const two = { idx: 1, t: 30, done: [true, false], playing: true, hold: 0 };
+    const out = renderToStaticMarkup(createElement(RevivePlayer, { fights: [fight], initial: two }));
+    expect(text(out)).toContain("Combate 1 de 1");
+    expect(text(out)).toContain("Aún no ha empezado");
+  });
+
+  it("[codex] the same length in another order: the finished results are not carried to other fights", () => {
+    expect(reviveFits({ idx: 0, t: 0, done: [true, false], playing: false, hold: 0 }, [fight, { ...fight, fightId: 2 }])).toBe(true);
+    expect(reviveCardKey([fight, { ...fight, fightId: 2 }])).not.toBe(reviveCardKey([{ ...fight, fightId: 2 }, fight]));
+    expect(reviveCardKey([fight])).toBe(reviveCardKey([{ ...fight }]));
+  });
+
+  // [d-20] Codex review: the takedowns were only in the aria-hidden film.
+  it("[codex] the rounds' accessible text says the takedowns when there are any («2 derribos», «1 derribo»)", () => {
+    const td: ReviveFight = {
+      ...fight,
+      scheduledRounds: 2,
+      endRound: 2,
+      endSeconds: 300,
+      rounds: [
+        { red: 10, blue: 4, redTd: 2, blueTd: 1 },
+        { red: 7, blue: 9, redTd: 0, blueTd: 0 },
+      ],
+    };
+    const end = { idx: 0, t: fightSeconds(td), done: [true], playing: false, hold: 0 };
+    const out = renderToStaticMarkup(createElement(RevivePlayer, { fights: [td], initial: end }));
+    const rounds = text(out.slice(out.indexOf("rv__rounds"), out.indexOf("</ol>", out.indexOf("rv__rounds"))));
+    expect(rounds).toContain("10 Adesanya, 2 derribos");
+    expect(rounds).toContain("4 Kopylov, 1 derribo");
+    expect(rounds).not.toContain("0 derribos");
+    expect(rounds.match(/derribo/g)).toHaveLength(2);
   });
 
   it("[pro] no % in the markup of the room with the switch on", () => {
