@@ -505,6 +505,10 @@ describe("LiveIdle · «Pesaje y pronóstico»: the preview as cards", () => {
     expect(cards["40002"].text).toContain("Confianza alta");
     expect(cardsOf(on)).toContain("sala__meter--off");
     expect(part).toContain("Disponible en MMA Status Pro");
+    // raw markup, not through text(): the notice never runs into the names
+    // («Rojo vs AzulDisponible…»); the small card keeps the « · » before it
+    expect(cardsOf(on)).not.toMatch(/sala__pcvs">[^<]*[^\s·]<span class="pro-lock">/);
+    expect(cardsOf(on)).toContain('Rojo vs Azul · <span class="pro-lock">');
   });
 
   it("a fight without odds: «casas: sin cuota», never a made-up figure", () => {

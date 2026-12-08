@@ -675,9 +675,10 @@ function PreviaCard({ row, main, pro }: { row: PreviaRow; main: boolean; pro: bo
         </>
       ) : (
         <p className="sala__pcvs">
-          {vs}
+          {/* the « · » sits outside the gate: with Pro on, the notice must not run into the names */}
+          {`${vs} · `}
           <ProOnly enabled={pro}>
-            {" · casas: "}
+            {"casas: "}
             {casas ? <b>{casas}</b> : "sin cuota"}
           </ProOnly>
         </p>
