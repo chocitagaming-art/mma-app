@@ -1080,6 +1080,22 @@ describe("buildLiveView · [t6-4] la frase de los golpes en el titular del resul
     });
   });
 
+  // Review 8-dic (Codex, finding 1): the R3's last sample 3 minutes before the
+  // bell and then the official result: the R3 has no close, so no sentence
+  // with its half figures («tras dominar los tres asaltos: 21 a 16»).
+  it("el R3 sin cierre (su última muestra a 3:00 del final, sin campana ni 'post'): el titular de siempre", () => {
+    const open = [smp(1, "0:00", 4, 9, end - 16 * MIN), smp(2, "0:00", 7, 20, end - 10 * MIN), smp(3, "3:00", 8, 24, end - 3 * MIN)];
+    const view = buildLiveView(
+      snap({ now: end + 2 * MIN, bouts, live: [liveRow(byId(bouts, 102), "post")], samples: [postSample(101, PRELIMS + 12 * MIN), [102, open]] }),
+    );
+    expect(view.state).toBe("resultado");
+    expect(view.headline).toEqual({
+      lead: "Luna gana a Topuria",
+      strong: "a los puntos",
+      small: "Decisión unánime tras 3 asaltos. Las casas iban con Topuria, al 71 %.",
+    });
+  });
+
   it("sin las muestras de todos los asaltos: el titular de siempre", () => {
     const view = buildLiveView(
       snap({ now: end + 2 * MIN, bouts, live: [liveRow(byId(bouts, 102), "post")], samples: [postSample(102, end)] }),

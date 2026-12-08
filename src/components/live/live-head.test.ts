@@ -19,6 +19,7 @@ import { cardPick, favoriteTally } from "@/lib/event-card";
 import { boutOutcome } from "@/lib/fight-result";
 import type { LivePageState, LiveRow, LiveView } from "@/lib/live-view-types";
 import type { EventBout, EventBoutFighter } from "@/lib/types";
+import type { RoundCall } from "@/lib/live-round-winner";
 
 // THE HEADER OF /en-vivo (tanda 6b, piece B8; final/v2/directo.html, `.ev` and
 // `.st`): the event (h1, date, slots, venue; never a pay platform: D4), its side
@@ -905,7 +906,7 @@ describe("[t6-4] las pastillas de los asaltos, pintadas de quien hizo más golpe
     winner,
     by,
   });
-  const head = (calls: ReturnType<typeof call>[] | null, period = 3) => {
+  const head = (calls: RoundCall[] | null, period = 3) => {
     const { rows, focus } = onAir();
     return renderToStaticMarkup(
       createElement(LiveHead, { view: view("combate", focus, rows), event: EVENT, now: NOW, period, rounds: calls }),
@@ -918,14 +919,25 @@ describe("[t6-4] las pastillas de los asaltos, pintadas de quien hizo más golpe
     expect(out).toMatch(/<li class="rd rd--done rd--b rd--tb" aria-label="Asalto 2: terminado; R2: 7 a 7; desempata 1 derribo de [^"]+"/);
     expect(out).toMatch(/<li class="rd rd--live" aria-label="Asalto 3: en curso">R3<\/li>/);
     const legend = block(out, "rd-l");
-    expect(text(legend)).toMatch(/^Más golpes: \S+ 1 · \S+ 1 R2: 7 a 7, desempata 1 derribo · no es la tarjeta de los jueces$/);
+    // Review 8-dic (Codex, finding 6): the R2 was not «más golpes» (7 a 7): apart, and whose in the note
+    expect(text(legend)).toMatch(/^Más golpes: \S+ 1 · \S+ 0 · 1 desempatado R2: 7 a 7, desempata 1 derribo de \S+ · no es la tarjeta de los jueces$/);
     expect(legend).toContain('<b class="rd-l__r">');
     expect(legend).toContain('<b class="rd-l__b">');
   });
 
-  it("en el descanso, el asalto que acaba de cerrarse (aún el periodo de ESPN) también se pinta", () => {
+  // Review 8-dic (Codex, finding 6): and it is said «terminado», never «en curso».
+  it("en el descanso, el asalto que acaba de cerrarse (aún el periodo de ESPN) también se pinta, y está terminado", () => {
     const out = head([call(1, "red", "ssl"), call(2, "red", "ssl"), call(3, "blue", "ssl", 4, 9)], 3);
-    expect(out).toMatch(/<li class="rd rd--live rd--b" aria-label="Asalto 3: en curso; R3, más golpes: [^"]+"/);
+    expect(out).toMatch(/<li class="rd rd--done rd--b" aria-label="Asalto 3: terminado; R3, más golpes: [^"]+"/);
+    expect(out).not.toContain("en curso");
+  });
+
+  it("un desempate pendiente (falta el dato): sin color, no «igualado», y la línea lo cuenta aparte", () => {
+    const pending = { ...call(1, null, null, 6, 6), red: { ssl: 6, td: null, ctrl: 0 }, pending: "td" as const };
+    const out = head([pending], 2);
+    expect(out).toMatch(/<li class="rd rd--done" aria-label="Asalto 1: terminado; R1: 6 a 6; sin datos de derribos para desempatar"/);
+    expect(text(block(out, "rd-l"))).toContain("· 1 sin desempatar");
+    expect(text(block(out, "rd-l"))).not.toContain("igualado");
   });
 
   it("un asalto igualado: sin color y lo dice", () => {

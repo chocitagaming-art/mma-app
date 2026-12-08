@@ -62,19 +62,24 @@ describe("closedThrough: solo asaltos CERRADOS, nunca a mitad", () => {
   });
 });
 
-describe("roundsLegend: «Más golpes: Adesanya 3 · Kopylov 1», y el aviso", () => {
+// Review 8-dic (Codex, finding 6): «Más golpes» counts only the rounds won in
+// strikes; the maqueta's «Kopylov 1» was his R4, 26 a 26 broken by a takedown,
+// which was not «más golpes»: now apart («1 desempatado»), whose in the note.
+describe("roundsLegend: «Más golpes: Adesanya 3 · Kopylov 0», el desempatado aparte, y el aviso", () => {
   it("descanso tras el R4 del estelar (la maqueta)", () => {
     expect(roundsLegend(calls(4), "Israel Adesanya", "Roman Kopylov")).toEqual({
       red: { name: "Adesanya", n: 3 },
-      blue: { name: "Kopylov", n: 1 },
+      blue: { name: "Kopylov", n: 0 },
+      tieBroken: 1,
       even: 0,
-      note: "R4: 26 a 26, desempata 1 derribo · no es la tarjeta de los jueces",
+      pending: 0,
+      note: "R4: 26 a 26, desempata 1 derribo de Kopylov · no es la tarjeta de los jueces",
     });
   });
 
-  it("al acabar: Adesanya 4 · Kopylov 1, aunque los jueces dieron ganador a Kopylov", () => {
+  it("al acabar: Adesanya 4 · Kopylov 0 (y su R4 desempatado), aunque los jueces dieron ganador a Kopylov", () => {
     const l = roundsLegend(calls(5), "Israel Adesanya", "Roman Kopylov");
-    expect([l?.red.n, l?.blue.n]).toEqual([4, 1]);
+    expect([l?.red.n, l?.blue.n, l?.tieBroken]).toEqual([4, 0, 1]);
   });
 
   it("sin desempates: solo el aviso, con mayúscula", () => {
@@ -89,7 +94,7 @@ describe("roundsLegend: «Más golpes: Adesanya 3 · Kopylov 1», y el aviso", (
     );
     expect(l?.even).toBe(1);
     expect(l?.note).toBe(
-      "R1: 10 a 10, desempata el control (1:20 a 0:45) · R2: 5 a 5, desempatan los derribos (2 a 1) · R3: 4 a 4, igualado en todo · no es la tarjeta de los jueces",
+      "R1: 10 a 10, desempata el control de Topuria (1:20 a 0:45) · R2: 5 a 5, desempatan los derribos de Topuria (2 a 1) · R3: 4 a 4, igualado en todo · no es la tarjeta de los jueces",
     );
   });
 
@@ -129,6 +134,8 @@ function sample(period: number, clock: string, red: Record<string, number>, blue
 }
 
 describe("closedRoundCalls: de las muestras de ESPN a los asaltos cerrados", () => {
+  // These samples carry no `tdl` nor `ctrl`: unknown, never 0 (review 8-dic).
+  const u = (ssl: number) => ({ ssl, td: null, ctrl: null });
   const night = [
     sample(1, "3:00", { ssl: 8 }, { ssl: 3 }),
     sample(1, "-", { ssl: 19 }, { ssl: 7 }), // the break: closes R1 with its burst
@@ -136,11 +143,13 @@ describe("closedRoundCalls: de las muestras de ESPN a los asaltos cerrados", () 
   ];
 
   it("con el R2 en marcha solo sale el R1 (el R2 va a medias)", () => {
-    expect(closedRoundCalls(night, 1, 2, 1)).toEqual([roundWinner(1, c(19), c(7))]);
+    expect(closedRoundCalls(night, 1, 2, 1)).toEqual([roundWinner(1, u(19), u(7))]);
   });
 
-  it("nunca más asaltos de los que hay en las muestras, y nada sin muestras o sin ids", () => {
-    expect(closedRoundCalls(night, 1, 2, 5)).toHaveLength(2);
+  // Review 8-dic (Codex, finding 1): before, the R2 at 4:00 (one minute in) came
+  // out as a round too; with no close it is half a round.
+  it("nunca más asaltos de los que hay CERRADOS en las muestras, y nada sin muestras o sin ids", () => {
+    expect(closedRoundCalls(night, 1, 2, 5)).toHaveLength(1);
     expect(closedRoundCalls([], 1, 2, 3)).toEqual([]);
     expect(closedRoundCalls(night, null, 2, 1)).toEqual([]);
   });
@@ -182,7 +191,7 @@ describe("closedRoundCalls: de las muestras de ESPN a los asaltos cerrados", () 
       oneSide(2, "0:00", 30), // only red in the whole R2
       sample(3, "0:00", { ssl: 40 }, { ssl: 20 }),
     ];
-    expect(closedRoundCalls(gap, 1, 2, 3)).toEqual([roundWinner(1, c(19), c(7))]);
+    expect(closedRoundCalls(gap, 1, 2, 3)).toEqual([roundWinner(1, u(19), u(7))]);
   });
 });
 
@@ -269,10 +278,12 @@ describe("resultStory: la frase del titular al caer el resultado", () => {
     expect(story("red", "KO/TKO - Punches", [[c(20), c(5)], [c(3), c(9)]], ["Ana Uno", "Bea Dos"])?.strong).toBe("20 a 5");
   });
 
-  it("regla 5 · KO en el R3 tras ganar el R1 y el R2 (1 a 4 en el R3): su mejor asalto anterior", () => {
+  // Review 8-dic (Codex, finding 5): rule 2 counts the COMPLETE rounds only, so
+  // a KO in the R3 after winning the R1 and the R2 is «los dos primeros».
+  it("regla 2 · KO en el R3 tras ganar el R1 y el R2 (1 a 4 en el R3): «tras dominar los dos primeros asaltos: 27 a 13»", () => {
     expect(story("red", "KO/TKO - Punches", [[c(12), c(8)], [c(15), c(5)], [c(1), c(4)]], ["Ana Uno", "Bea Dos"])).toEqual({
-      text: " tras dominar el 2.º asalto:",
-      strong: "15 a 5",
+      text: " tras dominar los dos primeros asaltos:",
+      strong: "27 a 13",
       tail: "en golpes",
     });
   });
@@ -317,5 +328,157 @@ describe("resultStory: la frase del titular al caer el resultado", () => {
     expect(
       resultStory({ winner: "red", method: "U-DEC", endRound: 3, calls: [roundWinner(1, c(5), c(1))], redName: "A B", blueName: "C D" }),
     ).toBeNull();
+  });
+});
+
+// ── Review (Codex, 8-dic) ───────────────────────────────────────────────────
+// A round counts (its colour, its figures in the headline) only with its
+// STATISTICAL CLOSE: a sample of BOTH corners that proves the round is over and
+// is cut in it — the bell (End of round with the clock run out, or «-»), a
+// running clock at 0:00, ESPN's 'post' or End of fight, or a sample of the next
+// round within its first FILM_LATE_BURST_SECONDS (its own clock says so).
+function raw(
+  period: number,
+  clock: string | null,
+  red: Record<string, number> | null,
+  blue: Record<string, number> | null,
+  { status, state = "in" }: { status?: string; state?: "in" | "post" } = {},
+): FightTimelineSample {
+  const stats: Record<string, Record<string, number>> = {};
+  if (red) stats[1] = red;
+  if (blue) stats[2] = blue;
+  const s = mapFightTimelineSample({
+    state,
+    status_name: status ?? (state === "post" ? "STATUS_FINAL" : "STATUS_IN_PROGRESS_2"),
+    period,
+    display_clock: clock,
+    stats,
+    sampled_at: "2026-12-12 22:00:00+00",
+  });
+  if (!s) throw new Error("bad sample");
+  return s;
+}
+const BELL = { status: "STATUS_END_OF_ROUND" };
+const k = (ssl: number, tdl = 0, ctrl = 0) => ({ ssl, tdl, ctrl });
+
+describe("[review 8-dic] closedRoundCalls: un asalto solo cuenta con su cierre estadístico", () => {
+  it("hallazgo 1: la última muestra del R3 llega a 3:00 del final y entra el resultado: el R3 no se pinta (y la frase no tiene los tres)", () => {
+    const night = [
+      raw(1, "-", k(7), k(5), BELL),
+      raw(2, "-", k(14), k(11), BELL),
+      raw(3, "3:00", k(21), k(16)), // 2 min into the R3: 3 minutes still to come
+    ];
+    const through = closedThrough({ state: "resultado", period: 3, rest: false, endRound: 3 });
+    expect(closedRoundCalls(night, 1, 2, through).map((x) => x.round)).toEqual([1, 2]);
+    expect(
+      resultStory({
+        winner: "red",
+        method: "U-DEC",
+        endRound: 3,
+        calls: closedRoundCalls(night, 1, 2, through),
+        redName: "Ana Roja",
+        blueName: "Bea Azul",
+      }),
+    ).toBeNull();
+  });
+
+  it("la campana del R3 («-» o 0:00) o la 'post' lo cierran", () => {
+    const base = [raw(1, "-", k(7), k(5), BELL), raw(2, "-", k(14), k(11), BELL), raw(3, "3:00", k(21), k(16))];
+    expect(closedRoundCalls([...base, raw(3, "-", k(30), k(18), BELL)], 1, 2, 3)).toHaveLength(3);
+    expect(closedRoundCalls([...base, raw(3, "0:00", k(30), k(18))], 1, 2, 3)).toHaveLength(3);
+    expect(closedRoundCalls([...base, raw(3, "5:00", k(30), k(18), { state: "post" })], 1, 2, 3)).toHaveLength(3);
+  });
+
+  it("sin campana, una muestra del asalto siguiente en sus 10 primeros segundos cierra el anterior; una de más tarde no (el anterior iría a medias)", () => {
+    const early = [raw(1, "3:00", k(4), k(2)), raw(2, "4:55", k(9), k(6))];
+    expect(closedRoundCalls(early, 1, 2, 1)).toEqual([roundWinner(1, c(9), c(6))]);
+    const late = [raw(1, "3:00", k(4), k(2)), raw(2, "2:00", k(15), k(9))];
+    expect(closedRoundCalls(late, 1, 2, 1)).toEqual([]);
+  });
+
+  it("«End of round» con tiempo por delante (ESPN lo pone a mitad de asalto, 15409) no cierra nada hasta la 'post'", () => {
+    const night = [raw(1, "-", k(7), k(5), BELL), raw(2, "2:29", k(12), k(9), BELL)];
+    expect(closedRoundCalls(night, 1, 2, 2)).toHaveLength(1);
+    expect(closedRoundCalls([...night, raw(2, "2:31", k(12), k(9), { state: "post" })], 1, 2, 2)).toHaveLength(2);
+  });
+
+  it("el cierre necesita a los DOS rincones: la campana con uno solo no basta", () => {
+    const night = [raw(1, "3:00", k(4), k(2)), raw(1, "-", k(9), null, BELL)];
+    expect(closedRoundCalls(night, 1, 2, 1)).toEqual([]);
+  });
+});
+
+describe("[review 8-dic] hallazgo 2: un dato que falta no es un cero", () => {
+  it("golpes 10 a 10, un derribo azul y el rojo sin dato de derribos: desempate pendiente, sin color", () => {
+    const call = roundWinner(1, { ssl: 10, td: null, ctrl: 0 }, { ssl: 10, td: 1, ctrl: 0 });
+    expect(call).toMatchObject({ winner: null, by: null, pending: "td" });
+  });
+
+  it("y si los golpes ya deciden, el dato que falta da igual", () => {
+    expect(roundWinner(1, { ssl: 12, td: null, ctrl: null }, { ssl: 10, td: 1, ctrl: 9 })).toMatchObject({ winner: "red", by: "ssl" });
+  });
+
+  it("de las muestras: el rojo sin `tdl` en el cierre del R1 → pendiente; con el texto que lo dice", () => {
+    const night = [raw(1, "3:00", { ssl: 4 }, k(2, 0)), raw(1, "-", { ssl: 10 }, k(10, 1), BELL)];
+    const [r1] = closedRoundCalls(night, 1, 2, 1);
+    expect(r1).toMatchObject({ winner: null, by: null, pending: "td" });
+    expect(roundCallTitle(r1, "Ana Roja", "Bea Azul")).toBe("R1: 10 a 10; sin datos de derribos para desempatar");
+    const l = roundsLegend([r1], "Ana Roja", "Bea Azul");
+    expect(l).toMatchObject({ red: { n: 0 }, blue: { n: 0 }, even: 0, pending: 1 });
+    expect(l?.note).toBe("R1: 10 a 10, sin datos de derribos para desempatar · no es la tarjeta de los jueces");
+  });
+});
+
+describe("[review 8-dic] hallazgo 5: el asalto de la finalización no es un asalto dominado", () => {
+  const story = (method: string, rounds: [ReturnType<typeof c>, ReturnType<typeof c>][]) =>
+    resultStory({
+      winner: "red",
+      method,
+      endRound: rounds.length,
+      calls: rounds.map(([r, b], i) => roundWinner(i + 1, r, b)),
+      redName: "Ana Uno",
+      blueName: "Bea Dos",
+    });
+
+  it("KO en el R2 tras ganar el R1 20 a 5 y un 1 a 0 en los segundos del R2: «tras dominar el 1.er asalto: 20 a 5», nunca «los dos asaltos»", () => {
+    expect(story("KO/TKO - Punches", [[c(20), c(5)], [c(1), c(0)]])).toEqual({
+      text: " tras dominar el 1.er asalto:",
+      strong: "20 a 5",
+      tail: "en golpes",
+    });
+  });
+
+  it("KO en el R3 tras ganar el R1 y el R2: «tras dominar los dos primeros asaltos», con las cifras de esos dos", () => {
+    expect(story("KO/TKO - Punches", [[c(12), c(8)], [c(15), c(5)], [c(3), c(0)]])).toEqual({
+      text: " tras dominar los dos primeros asaltos:",
+      strong: "27 a 13",
+      tail: "en golpes",
+    });
+  });
+
+  it("con una finalización, el asalto final no necesita estar en las muestras (no se cuenta)", () => {
+    expect(
+      resultStory({
+        winner: "red",
+        method: "SUB - Rear Naked Choke",
+        endRound: 3,
+        calls: [roundWinner(1, c(12), c(8)), roundWinner(2, c(15), c(5))],
+        redName: "Ana Uno",
+        blueName: "Bea Dos",
+      })?.text,
+    ).toBe(" tras dominar los dos primeros asaltos:");
+  });
+});
+
+describe("[review 8-dic] hallazgo 6: «Más golpes» cuenta solo los asaltos ganados en golpes", () => {
+  it("el estelar en el descanso del R4: Adesanya 3 · Kopylov 0, y el R4 aparte, desempatado por el derribo de Kopylov", () => {
+    expect(roundsLegend(calls(4), "Israel Adesanya", "Roman Kopylov")).toEqual({
+      red: { name: "Adesanya", n: 3 },
+      blue: { name: "Kopylov", n: 0 },
+      tieBroken: 1,
+      even: 0,
+      pending: 0,
+      note: "R4: 26 a 26, desempata 1 derribo de Kopylov · no es la tarjeta de los jueces",
+    });
   });
 });
