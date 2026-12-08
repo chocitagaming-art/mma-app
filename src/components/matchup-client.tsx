@@ -7,7 +7,8 @@ import { useEffect, useMemo, useState } from "react";
 import { FighterSearchCombobox } from "@/components/fighter-search-combobox";
 import { FoldOnPhone } from "@/components/fight/fold-on-phone";
 import { SkillRadar } from "@/components/fight/skill-radar";
-import { StrikeSilhouette } from "@/components/fighter/strike-silhouette";
+import { FightKeyBand } from "@/components/fight/fight-key-band";
+import { FightSilhouetteBand } from "@/components/fight/fight-silhouette";
 import { VsGlove } from "@/components/vs-glove";
 import {
   formatDate,
@@ -32,6 +33,8 @@ import { MirrorTable } from "@/components/broadcast/mirror-table";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { requestPrediction } from "@/components/market-model-comparison";
 import { PredictionSection } from "@/components/matchup/prediction-section";
+import { buildCareerFightKey, careerInputOf } from "@/lib/fight-key";
+import { buildFightSilhouette } from "@/lib/fight-silhouette-view";
 import { buildPredictRequestBody } from "@/lib/predict-request";
 import type { FightSkillRadar } from "@/lib/skill-radar";
 import { buildAverageRows, buildTapeRows, skillRadarNotice } from "@/lib/tale-tape";
@@ -163,6 +166,46 @@ export function MatchupClient({
         ? splitDirectMatchups(detail.directMatchups)
         : { completed: [], scheduled: [] },
     [detail],
+  );
+
+  // pc-clave · hueco 2 «La clave»: written from both careers (pure, so it runs
+  // here too); «Ya se vieron» + «Ver esa pelea» when they already met.
+  const fightKey = useMemo(
+    () =>
+      detail
+        ? buildCareerFightKey({
+            red: careerInputOf(detail.fighterA),
+            blue: careerInputOf(detail.fighterB),
+            mode: "matchup",
+            direct: detail.directMatchups,
+            redId: detail.fighterA.id,
+            blueId: detail.fighterB.id,
+          })
+        : null,
+    [detail],
+  );
+
+  // d-11 · hueco 6 «Dónde pega cada uno»: the career split of both, face to
+  // face (the same sums the old StrikeSilhouette drew). null without zone data.
+  const silhouette = useMemo(
+    () =>
+      detail
+        ? buildFightSilhouette({
+            mode: "career",
+            red: {
+              name: detail.fighterA.name,
+              strikes: detail.fighterA.strikeProfile.offense,
+              fights: detail.fighterA.aggregateStats.totalFightStats,
+            },
+            blue: {
+              name: detail.fighterB.name,
+              strikes: detail.fighterB.strikeProfile.offense,
+              fights: detail.fighterB.aggregateStats.totalFightStats,
+            },
+            metBefore: directHistory.completed.length > 0,
+          })
+        : null,
+    [detail, directHistory],
   );
 
   // Divisiones distintas → enfrentamiento hipotético: no se daría en la
@@ -370,9 +413,9 @@ export function MatchupClient({
             tape={tapeRows}
           />
 
-          {/* ─── HUECO 2 · La clave ─── its own piece (FightKeyBand: a headline
-              and 3 big figures; «Ya se vieron» when they met) goes right here.
-              Not built here. */}
+          {/* ─── HUECO 2 · La clave ─── (pc-clave) a headline and 3 big figures;
+              «Ya se vieron» when they met. Nothing to say: nothing drawn. */}
+          <FightKeyBand fightKey={fightKey} />
 
           {/* ─── HUECO 3 · Predicción ─── on demand (slow Python model), right
               under the face-off (7.11-7.18; 7.14 lives inside PredictionSection). */}
@@ -395,39 +438,9 @@ export function MatchupClient({
             </div>
           </section>
 
-          {/* ─── HUECO 6 · Silueta ─── the old silhouettes (7.7) stay until the
-              new two-fighter one arrives (owner, 8-dic-2026; its own piece,
-              StrikeSilhouetteAir). Then this section is replaced in place. */}
-          <section className="band" id="silueta" aria-labelledby="sl-t">
-            <div className="wrap">
-              <Rotulo
-                id="sl-t"
-                title="Silueta de golpes"
-                meta={
-                  <>
-                    <b>Dónde conecta y dónde recibe</b> cada uno · por zona y
-                    posición
-                  </>
-                }
-              />
-              <div className="enf-sil">
-                <div>
-                  <p className="plate plate--tally">{detail.fighterA.name}</p>
-                  <StrikeSilhouette
-                    profile={detail.fighterA.strikeProfile}
-                    showHeader={false}
-                  />
-                </div>
-                <div>
-                  <p className="plate plate--blue">{detail.fighterB.name}</p>
-                  <StrikeSilhouette
-                    profile={detail.fighterB.strikeProfile}
-                    showHeader={false}
-                  />
-                </div>
-              </div>
-            </div>
-          </section>
+          {/* ─── HUECO 6 · Dónde pega ─── (d-11, pc-silueta) where each one hits,
+              career, two figures face to face (mock-up option A). */}
+          {silhouette ? <FightSilhouetteBand view={silhouette} /> : null}
 
           {/* ─── HUECO 7 · Radar ─── pc-orden: new here, the same block as the
               fight page (percentiles by division). With one side it draws that

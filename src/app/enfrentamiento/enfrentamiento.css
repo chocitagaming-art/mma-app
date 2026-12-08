@@ -4,7 +4,7 @@
       two corners (.pick__c: plate + search box §9 + suggestions .sugg), with the
       glove between them; the «hipotético» note (.hipo), neutral, no amber.
    2. The face-off, the prediction, the comparison (system pieces).
-   3. The silhouettes (.enf-sil) and the direct history (.hd__*): the scheduled
+   3. The direct history (.hd__*; the silhouette is pelea-silueta.css): the scheduled
       bout (.prog), the score and one row per shared fight.
    4. The empty state (.enf-void): two empty corners (.slot) that focus their box.
    Every rule hangs from .enf. */
@@ -339,15 +339,7 @@
     }
   }
 
-  /* 3 · silhouettes and direct history */
-  .enf .enf-sil {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--s5);
-  }
-  .enf .enf-sil > div > .plate {
-    margin: 0 0 var(--s3);
-  }
+  /* 3 · direct history */
   .enf .prog {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -564,9 +556,6 @@
     }
     .enf .pick__c > .plate {
       margin-bottom: 6px;
-    }
-    .enf .enf-sil {
-      grid-template-columns: 1fr;
     }
     .enf .hd__r {
       grid-template-columns: minmax(0, 1fr) auto;

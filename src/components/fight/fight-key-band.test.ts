@@ -114,3 +114,13 @@ describe("/fights/[id] draws «La clave» right under the face-off (hueco 2)", (
     expect(q).not.toMatch(/revalidate:\s*(?!60\b)\d+/);
   });
 });
+
+describe("/enfrentamiento draws «La clave» right under the face-off (hueco 2)", () => {
+  const client = readFileSync("src/components/matchup-client.tsx", "utf8");
+  it("built from both careers in matchup mode, with the direct history for «Ya se vieron»", () => {
+    expect(client).toMatch(/<FightKeyBand fightKey=\{fightKey\} \/>/);
+    expect(client).toMatch(/buildCareerFightKey\(\{[\s\S]*?mode: "matchup"[\s\S]*?direct: detail\.directMatchups/);
+    expect(client.indexOf("<FightKeyBand")).toBeGreaterThan(client.indexOf("<FaceOff"));
+    expect(client.indexOf("<FightKeyBand")).toBeLessThan(client.indexOf('id="prediccion"'));
+  });
+});

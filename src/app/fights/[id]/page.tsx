@@ -17,6 +17,7 @@ import { FightHeadToHead } from "@/components/fight/fight-head-to-head";
 import { FightStickyBar } from "@/components/fight/fight-sticky-bar";
 import { FoldOnPhone } from "@/components/fight/fold-on-phone";
 import { JudgePlates } from "@/components/fight/judge-plates";
+import { FightSilhouetteBand } from "@/components/fight/fight-silhouette";
 import { RoundByRound } from "@/components/fight/round-by-round";
 import { SkillRadar } from "@/components/fight/skill-radar";
 import {
@@ -27,6 +28,7 @@ import {
 import { actaGripRounds, buildActaFilm } from "@/lib/acta-film";
 import { buildFightGripView } from "@/lib/fight-grip-view";
 import { buildCareerFightKey, buildPastFightKey } from "@/lib/fight-key";
+import { buildFightSilhouette } from "@/lib/fight-silhouette-view";
 import { buildFightTimeline } from "@/lib/fight-timeline";
 import { frozenForecastFor, frozenModelForClient } from "@/lib/frozen-forecast";
 import { firstSegmentStart, lastKnownPass } from "@/lib/live-event";
@@ -37,6 +39,7 @@ import { getFightGripStats } from "@/lib/queries/fight-grip";
 import { getFightKeyCareer } from "@/lib/queries/fight-key-career";
 import { getFightForecastRows } from "@/lib/queries/fight-forecast";
 import { getDirectMatchups } from "@/lib/queries/direct-matchups";
+import { getCareerStrikeZones, getFightStrikeZones } from "@/lib/queries/fight-strike-zones";
 import { getFightDetail, getFightRoundStats } from "@/lib/queries/fights";
 import { getFightSampleSeries, getLiveFightStats } from "@/lib/queries/live";
 import { getMainFightFigures } from "@/lib/queries/main-fight-figures";
@@ -48,6 +51,7 @@ import { buildFightStatRows, skillRadarNotice } from "@/lib/tale-tape";
 import { parseYouTubeId } from "@/lib/video";
 
 import "../../combate-marco.css";
+import "@/app/pelea-silueta.css";
 
 type FightDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -92,7 +96,7 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   // del directo (timeline, mig. 024) en paralelo: independientes entre sí; el
   // detalle ya está deduplicado con cache() frente a generateMetadata y los
   // percentiles vienen de unstable_cache (24 h).
-  const [fight, roundStats, radarEntries, sampleSeries, gripStats, forecastRows, meetings] =
+  const [fight, roundStats, radarEntries, sampleSeries, gripStats, forecastRows, meetings, fightStrikeZones] =
     await Promise.all([
       getFightDetail(fightId),
       getFightRoundStats(fightId),
@@ -112,6 +116,9 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
       getFightDetail(fightId).then((f) =>
         f && f.red.id != null && f.blue.id != null ? getDirectMatchups(f.red.id, f.blue.id) : [],
       ),
+      // d-11 «Dónde pegó»: strikes by zone of THIS fight, its own small query
+      // (getFightDetail and its 60 s are not touched). null on any error.
+      getFightStrikeZones(fightId),
     ]);
 
   if (!fight) {
@@ -292,6 +299,31 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   // line of the close (slot 10) is not (it carries the odds as they were stored).
   const showFrozenBand = frozenBand && clientModel != null && fight.red.id != null && fight.blue.id != null;
 
+  // d-11 · hueco 6 «Dónde pegó» (mock-up option A): a fight with a result draws
+  // the strikes of THAT fight; an upcoming one (or one on now), the career of
+  // both. A cancelled fight, a TBD corner or no zone data at all → no band.
+  const careerZones =
+    isUpcoming && fight.red.id != null && fight.blue.id != null
+      ? await getCareerStrikeZones(fight.red.id, fight.blue.id)
+      : null;
+  const silhouette = isCancelled
+    ? null
+    : !isUpcoming
+      ? fightStrikeZones
+        ? buildFightSilhouette({
+            mode: "fight",
+            red: { name: fight.red.name, strikes: fightStrikeZones.red },
+            blue: { name: fight.blue.name, strikes: fightStrikeZones.blue },
+          })
+        : null
+      : careerZones
+        ? buildFightSilhouette({
+            mode: "career",
+            red: { name: fight.red.name, ...careerZones.red },
+            blue: { name: fight.blue.name, ...careerZones.blue },
+          })
+        : null;
+
   return (
     <div>
       <FightStickyBar
@@ -441,9 +473,9 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
         </JaulaBand>
       ) : null}
 
-      {/* ─── HUECO 6 · Dónde pegó (silueta de ESTA pelea) ─── its own piece
-          (StrikeSilhouetteAir with fight_stats by zone) goes here, between the
-          fight and the radar. Not built here. */}
+      {/* ─── HUECO 6 · Dónde pegó ─── (d-11, pc-silueta) where the strikes of
+          THIS fight landed (or both careers, upcoming), right after the fight. */}
+      {silhouette ? <FightSilhouetteBand view={silhouette} /> : null}
 
       {/* ─── HUECO 7 · Radar ─── (percentiles by division, 6.17), risen from
           the bottom (pc-orden). With one side it draws that side and says what

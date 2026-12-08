@@ -118,9 +118,9 @@ describe("/enfrentamiento: el mismo orden", () => {
     ordered(client, [
       'className="pick',
       "<FaceOff",
-      "HUECO 2",
+      "<FightKeyBand",
       'id="prediccion"',
-      'id="silueta"',
+      "<FightSilhouetteBand",
       'id="radar"',
       'id="comparativa"',
       'id="previos"',
