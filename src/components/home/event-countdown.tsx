@@ -25,20 +25,21 @@ function subscribeReduced(onChange: () => void) {
 }
 const reducedNow = () => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia(REDUCED).matches : false);
 
-// «16:00» in the visitor's zone once mounted; UTC in SSR and on hydration (same
-// rule as event-start-time.tsx), so server and client agree.
-function hourMinute(date: Date, mounted: boolean): string {
+// «16:00» in `zone`: the caller's fixed zone if it gave one; else the visitor's
+// zone once mounted (undefined) and UTC in SSR and on hydration (same rule as
+// event-start-time.tsx), so server and client agree.
+function hourMinute(date: Date, zone: string | undefined): string {
   return new Intl.DateTimeFormat("es-ES", {
     hour: "2-digit",
     minute: "2-digit",
-    ...(mounted ? {} : { timeZone: "UTC" }),
+    ...(zone ? { timeZone: zone } : {}),
   }).format(date);
 }
-function zoneName(date: Date, mounted: boolean): string {
+function zoneName(date: Date, zone: string | undefined): string {
   const part = new Intl.DateTimeFormat("es-ES", {
     hour: "2-digit",
     timeZoneName: "short",
-    ...(mounted ? {} : { timeZone: "UTC" }),
+    ...(zone ? { timeZone: zone } : {}),
   })
     .formatToParts(date)
     .find((p) => p.type === "timeZoneName");
@@ -79,6 +80,7 @@ export function EventCountdown({
   prelimsTime = null,
   earlyPrelimsTime = null,
   look = "boxes",
+  timeZone,
 }: {
   startTime: string | null;
   eventDate: string | null;
@@ -90,6 +92,11 @@ export function EventCountdown({
   // broadcast face-off of the fighter page (retransmision.css §10 `.clock`,
   // final/ficha.html §2), with the segment times under it.
   look?: "boxes" | "clock";
+  // A fixed zone for every visible hour and the timer's name, from the FIRST
+  // render (server and client agree, so no mismatch). «La sala» passes
+  // "Europe/Madrid" under its «Hora de España» (review of 8-dic-2026, finding
+  // 6). Without it: UTC on the server, the visitor's zone once mounted.
+  timeZone?: string;
 }) {
   const mounted = useSyncExternalStore(
     emptySubscribe,
@@ -125,7 +132,7 @@ export function EventCountdown({
     return (
       <ClockLook
         remaining={remaining}
-        mounted={mounted}
+        zone={timeZone ?? (mounted ? undefined : "UTC")}
         times={{ earlyPrelimsTime, prelimsTime, startTime }}
       />
     );
@@ -194,29 +201,29 @@ const SEGMENTS = [
 ] as const;
 
 // «sábado 5 de diciembre», with the same zone rule as hourMinute.
-function dayName(date: Date, mounted: boolean): string {
+function dayName(date: Date, zone: string | undefined): string {
   const parts = new Intl.DateTimeFormat("es-ES", {
     weekday: "long",
     day: "numeric",
     month: "long",
-    ...(mounted ? {} : { timeZone: "UTC" }),
+    ...(zone ? { timeZone: zone } : {}),
   }).formatToParts(date);
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
   return `${part("weekday")} ${part("day")} de ${part("month")}`;
 }
 
-function timerName(segment: { target: string; date: Date } | undefined, mounted: boolean): string {
+function timerName(segment: { target: string; date: Date } | undefined, zone: string | undefined): string {
   if (!segment) return "Cuenta atrás para el evento";
-  return `Cuenta atrás hasta ${segment.target} del ${dayName(segment.date, mounted)} a las ${hourMinute(segment.date, mounted)}`;
+  return `Cuenta atrás hasta ${segment.target} del ${dayName(segment.date, zone)} a las ${hourMinute(segment.date, zone)}`;
 }
 
 function ClockLook({
   remaining,
-  mounted,
+  zone,
   times,
 }: {
   remaining: number | null;
-  mounted: boolean;
+  zone: string | undefined;
   times: { earlyPrelimsTime: string | null; prelimsTime: string | null; startTime: string | null };
 }) {
   const segments = SEGMENTS.flatMap(({ key, label, target }) => {
@@ -229,10 +236,10 @@ function ClockLook({
         {segments.map((segment, i) => (
           <span key={segment.label}>
             {i > 0 ? " · " : null}
-            {segment.label} <b>{hourMinute(segment.date, mounted)}</b>
+            {segment.label} <b>{hourMinute(segment.date, zone)}</b>
           </span>
         ))}{" "}
-        ({zoneName(segments[0].date, mounted)})
+        ({zoneName(segments[0].date, zone)})
       </p>
     ) : null;
 
@@ -260,7 +267,7 @@ function ClockLook({
         role="timer"
         aria-label={timerName(
           segments.reduce<(typeof segments)[number] | undefined>((min, s) => (!min || s.date < min.date ? s : min), undefined),
-          mounted,
+          zone,
         )}
       >
         {units.map((unit, i) => (

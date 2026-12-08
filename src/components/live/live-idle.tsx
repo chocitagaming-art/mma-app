@@ -114,6 +114,8 @@ function Lights({ hero, now }: { hero: NextEventHero; now: Date }) {
       {lights ? (
         <EventCountdown
           look="clock"
+          // «Hora de España» above it: Madrid's hours from the first render (finding 6).
+          timeZone="Europe/Madrid"
           eventDate={null}
           startTime={hero.startTime}
           prelimsTime={hero.prelimsTime}
