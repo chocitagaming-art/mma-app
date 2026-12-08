@@ -151,7 +151,13 @@ describe("buildEventVideos: the weigh-in still to come («Pronto», as the maque
 
 describe("weighInDay: the day before the night, at the venue", () => {
   it("Saturday 12 Dec 2026 → Friday 11", () => {
-    expect(weighInDay("2026-12-12")).toEqual({ corto: "vie 11 dic", largo: "viernes 11 de diciembre", dia: "viernes 11" });
+    expect(weighInDay("2026-12-12")).toEqual({
+      corto: "vie 11 dic",
+      largo: "viernes 11 de diciembre",
+      dia: "viernes 11",
+      mes: "dic",
+      mesLargo: "diciembre",
+    });
   });
 
   it("across a month: Saturday 1 Aug → Friday 31 Jul", () => {

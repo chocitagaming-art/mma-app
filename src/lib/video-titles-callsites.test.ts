@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { buildEventVideos } from "@/lib/event-videos";
+
 // 🪤 EL RÓTULO NO SE INVENTA, Y ESO HAY QUE CABLEARLO EN CADA SITIO.
 //
 // El 18-sep-2026 el matcher de careos casó para el UFC 331 (id 1090) un short de
@@ -57,14 +59,28 @@ function etiqueta(src: string, componente: string): string | null {
 }
 
 const PAGINAS_CON_CAREO = ["app/en-vivo/page.tsx", "app/eventos/[id]/page.tsx"];
+// [d-6] (8-dic) The event page no longer paints the face-off, the press conference and the
+// weigh-in in three sections: it hands their ids and REAL titles to buildEventVideos, and ONE
+// player (components/evento/event-videos.tsx) puts the title of the one that is on in its band.
+const FICHA = "app/eventos/[id]/page.tsx";
+const REPRODUCTOR = "components/evento/event-videos.tsx";
+const BANDA = "components/evento/event-videos-band.tsx";
+
+/** The `buildEventVideos({…})` call of the event page. */
+function llamadaVideos(): string {
+  const src = leerFuente(FICHA);
+  const inicio = src.indexOf("buildEventVideos({");
+  expect(inicio, `${FICHA} ya no arma la lista de vídeos de la velada`).toBeGreaterThan(-1);
+  return src.slice(inicio, src.indexOf("})", inicio));
+}
 // [d-20] (8-dic) «La sala» de /en-vivo, sin velada: su «Semana de la velada» enseña la rueda de
 // prensa, el careo y el pesaje de la próxima. Es un tercer sitio a propósito, y lleva el título
 // real igual que los otros dos: se comprueba abajo, en «la sala…».
 const SALA = "components/live/live-idle.tsx";
 
 describe("el título real del vídeo del careo", () => {
-  it("las dos páginas se lo pasan al reproductor en vez del rótulo a mano", () => {
-    for (const ruta of PAGINAS_CON_CAREO) {
+  it("/en-vivo se lo pasa al reproductor en vez del rótulo a mano", () => {
+    for (const ruta of ["app/en-vivo/page.tsx"]) {
       const src = leerFuente(ruta);
       const marca = etiqueta(src, "FightVideoPlayer");
       expect(marca, `${ruta} ya no pinta el careo`).not.toBeNull();
@@ -76,13 +92,24 @@ describe("el título real del vídeo del careo", () => {
     }
   });
 
+  it("[d-6] la ficha se lo pasa a la lista, y el reproductor único lo pone en el ▶ y en su rótulo", () => {
+    expect(llamadaVideos()).toContain("faceoffVideoTitle: event.faceoffVideoTitle");
+    const src = leerFuente(REPRODUCTOR);
+    const marca = etiqueta(src, "FightVideoPlayer") ?? "";
+    expect(marca, `${REPRODUCTOR}: el ▶ no lleva el título real`).toContain("title={current.title ?? current.fallbackTitle}");
+    expect(src, `${REPRODUCTOR}: el rótulo de retransmisión no lleva el título real`).toContain(
+      "<VideoBand brand={current.label} title={current.title}>",
+    );
+  });
+
   it("y además lo enseñan en pantalla, no solo en el texto accesible", () => {
     // El texto accesible del reproductor lo lee un lector de pantalla; el que
     // mira la ficha necesita VER de qué vídeo se trata. Son dos usos distintos
     // del mismo dato y el segundo es el que cazó el short del UFC 331. Desde
     // t1/careo-marco (3-dic) se ve en el rótulo de retransmisión, debajo del
-    // reproductor: <VideoBand title={…faceoffVideoTitle}>.
-    for (const ruta of PAGINAS_CON_CAREO) {
+    // reproductor: <VideoBand title={…faceoffVideoTitle}>. En la ficha, desde
+    // [d-6], lo cubre el test de arriba (un solo reproductor para los tres).
+    for (const ruta of ["app/en-vivo/page.tsx"]) {
       const src = leerFuente(ruta);
       const inicio = src.indexOf('<VideoBand brand="Careo oficial"');
       expect(inicio, `${ruta} ya no pone el careo en su rótulo de retransmisión`).toBeGreaterThan(-1);
@@ -102,8 +129,16 @@ describe("el título real del vídeo del careo", () => {
 });
 
 describe("el vídeo del pesaje", () => {
-  it("las dos páginas se lo pasan a la sección de pesaje", () => {
-    for (const ruta of PAGINAS_CON_CAREO) {
+  it("[d-6] la ficha pasa el vídeo del pesaje y su título a la lista, y los pesos a la banda", () => {
+    const llamada = llamadaVideos();
+    expect(llamada).toContain("weighinVideoId: event.weighinVideoId");
+    expect(llamada, "el vídeo del pesaje va sin su título").toContain("weighinVideoTitle: event.weighinVideoTitle");
+    const banda = etiqueta(leerFuente(FICHA), "EventVideosBand") ?? "";
+    expect(banda, "la ficha ya no pinta la tabla del pesaje").toContain("weighIns={weighIns}");
+  });
+
+  it("/en-vivo se lo pasa a la sección de pesaje", () => {
+    for (const ruta of ["app/en-vivo/page.tsx"]) {
       const marca = etiqueta(leerFuente(ruta), "EventWeighInsSection");
       expect(marca, `${ruta} ya no pinta el pesaje`).not.toBeNull();
       expect(marca, `${ruta} pinta el pesaje sin el vídeo`).toContain(
@@ -119,7 +154,12 @@ describe("el vídeo del pesaje", () => {
     const sitios = [...recorrerTsx("app/"), ...recorrerTsx("components/")]
       .filter((ruta) => leerFuente(ruta).includes("<EventWeighInsSection"))
       .sort();
-    expect(sitios).toEqual([...PAGINAS_CON_CAREO, SALA].sort());
+    expect(sitios).toEqual(["app/en-vivo/page.tsx", SALA].sort());
+    // [d-6] la tabla sin vídeo, a dos columnas: solo en la banda de la ficha
+    const bloque = [...recorrerTsx("app/"), ...recorrerTsx("components/")].filter((ruta) =>
+      leerFuente(ruta).includes("<EventWeighInsBlock"),
+    );
+    expect(bloque).toEqual([BANDA]);
   });
 
   it("la sección no afirma que la señal sea de la UFC", () => {
@@ -132,25 +172,35 @@ describe("el vídeo del pesaje", () => {
   });
 });
 
-// LA RUEDA DE PRENSA (migración 033 de mma-ingesta). Lo que se pinta lo juzga
-// `components/event-press-conference.test.ts`; aquí, que la ficha lo cablee en
-// su sitio y que no se cuele en ningún otro.
+// LA RUEDA DE PRENSA (migración 033 de mma-ingesta). Desde [d-6] (8-dic) va en el
+// reproductor único de la ficha: lo que se pinta lo juzgan lib/event-videos.test.ts y
+// components/evento/event-videos.test.ts; aquí, que la ficha lo cablee y que no se cuele
+// en ningún otro sitio.
 describe("el vídeo de la rueda de prensa", () => {
-  const FICHA = "app/eventos/[id]/page.tsx";
+  const BASE = {
+    eventName: "UFC 333",
+    eventDate: "2026-10-31",
+    upcoming: false,
+    faceoffVideoId: "careo",
+    faceoffVideoTitle: null,
+    pressVideoId: "rueda",
+    pressVideoTitle: null,
+    weighinVideoId: "pesaje",
+    weighinVideoTitle: null,
+  };
 
-  it("la ficha le pasa el vídeo y su título real a la sección", () => {
-    const marca = etiqueta(leerFuente(FICHA), "EventPressConferenceSection");
-    expect(marca, `${FICHA} no pinta la rueda de prensa`).not.toBeNull();
-    expect(marca).toContain("videoId={event.pressVideoId}");
-    expect(marca, "sin su título, la sección rotularía un vídeo que no sabe nombrar").toContain(
-      "videoTitle={event.pressVideoTitle}",
+  it("la ficha le pasa el vídeo y su título real a la lista", () => {
+    const llamada = llamadaVideos();
+    expect(llamada).toContain("pressVideoId: event.pressVideoId");
+    expect(llamada, "sin su título, el reproductor rotularía un vídeo que no sabe nombrar").toContain(
+      "pressVideoTitle: event.pressVideoTitle",
     );
   });
 
   it("y no repite un vídeo que la ficha ya enseña como careo o como pesaje", () => {
-    const marca = etiqueta(leerFuente(FICHA), "EventPressConferenceSection") ?? "";
-    expect(marca).toContain("event.faceoffVideoId");
-    expect(marca).toContain("event.weighinVideoId");
+    const tipos = (input: typeof BASE) => buildEventVideos(input).sources.map((s) => s.kind);
+    expect(tipos({ ...BASE, pressVideoId: "careo" })).toEqual(["careo", "pesaje"]);
+    expect(tipos({ ...BASE, pressVideoId: "pesaje" })).toEqual(["careo", "pesaje"]);
   });
 
   it("el directo detectado tampoco repite la rueda de prensa", () => {
@@ -163,37 +213,24 @@ describe("el vídeo de la rueda de prensa", () => {
     expect(llamada).toContain("event.pressVideoId");
   });
 
-  it("va justo después del careo y antes del pesaje", () => {
-    const src = leerFuente(FICHA);
-    const careo = src.indexOf("{event.faceoffVideoId ? (");
-    const rueda = src.indexOf("<EventPressConferenceSection");
-    const pesaje = src.indexOf("<EventWeighInsSection");
-    expect(careo, "no encuentro el bloque del careo").toBeGreaterThan(-1);
-    expect(rueda, "la rueda de prensa no va después del careo").toBeGreaterThan(careo);
-    expect(pesaje, "la rueda de prensa no va antes del pesaje").toBeGreaterThan(rueda);
-    // «Justo después»: del careo a la rueda, la única sección es la del careo y
-    // no se pinta ningún otro bloque del evento (directo, pesaje...).
-    const tramo = src.slice(careo, rueda);
-    expect(tramo.match(/<section\b/g), "hay otra sección entre el careo y la rueda").toHaveLength(1);
-    expect(tramo, "hay otro bloque del evento entre el careo y la rueda").not.toMatch(/<Event\w+/);
+  it("va en la lista justo después del careo y antes del pesaje (orden de publicación)", () => {
+    expect(buildEventVideos(BASE).sources.map((s) => s.kind)).toEqual(["careo", "prensa", "pesaje"]);
   });
 
-  it("la sección no afirma que el vídeo sea de la UFC", () => {
+  it("nada afirma que el vídeo sea de la UFC", () => {
     // La rueda del UFC 333 que eligió el dueño es una resubida del canal «MMA
     // Español», no la conferencia de la UFC (esa es DHLdj5yFWmw, en inglés).
     // Mismo aviso que el pesaje de TheMacLife: un «oficial» aquí sería falso.
-    const src = leerFuente("components/event-press-conference.tsx");
-    expect(src).not.toContain("canal oficial");
-    expect(src).not.toMatch(/Rueda de prensa oficial/i);
-    expect(src, "el título real del vídeo dejó de pintarse").toContain("videoTitle");
+    for (const ruta of [REPRODUCTOR, BANDA, "lib/event-videos.ts"]) {
+      const src = leerFuente(ruta);
+      expect(src, ruta).not.toContain("canal oficial");
+      expect(src, ruta).not.toMatch(/Rueda de prensa oficial/i);
+    }
   });
 
   it("solo la pintan la ficha del evento y la sala de /en-vivo sin velada (d-20); la portada no", () => {
     const sitios = [...recorrerTsx("app/"), ...recorrerTsx("components/")]
-      .filter((ruta) => {
-        const src = leerFuente(ruta);
-        return src.includes("<EventPressConferenceSection") || src.includes("pressVideo");
-      })
+      .filter((ruta) => leerFuente(ruta).includes("pressVideo"))
       .sort();
     expect(sitios).toEqual([FICHA, SALA].sort());
   });

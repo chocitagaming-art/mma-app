@@ -73,7 +73,9 @@ const MONTH_LONG = fmt({ month: "long" });
 const DAY = fmt({ day: "numeric" });
 
 /** The weigh-in day: the day before the night, at the venue («vie 11 dic», «viernes 11 de diciembre»). */
-export function weighInDay(eventDate: string | null): { corto: string; largo: string; dia: string } | null {
+export function weighInDay(
+  eventDate: string | null,
+): { corto: string; largo: string; dia: string; mes: string; mesLargo: string } | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(eventDate ?? "");
   if (!m) return null;
   const at = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) - 1, 12));
@@ -81,10 +83,14 @@ export function weighInDay(eventDate: string | null): { corto: string; largo: st
   const clean = (s: string) => s.replace(/\.$/, "");
   const day = DAY.format(at);
   const weekday = WEEKDAY_LONG.format(at);
+  const mes = clean(MONTH_SHORT.format(at));
+  const mesLargo = MONTH_LONG.format(at);
   return {
-    corto: `${clean(WEEKDAY_SHORT.format(at))} ${day} ${clean(MONTH_SHORT.format(at))}`,
-    largo: `${weekday} ${day} de ${MONTH_LONG.format(at)}`,
+    corto: `${clean(WEEKDAY_SHORT.format(at))} ${day} ${mes}`,
+    largo: `${weekday} ${day} de ${mesLargo}`,
     dia: `${weekday} ${day}`,
+    mes,
+    mesLargo,
   };
 }
 

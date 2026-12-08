@@ -99,10 +99,10 @@ describe("VideoBand: the band under the on-demand players", () => {
 describe("every big on-demand player is in the band (source)", () => {
   const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
   const SITES = [
-    "../app/eventos/[id]/page.tsx",
+    // [d-6] the event page's face-off, press conference and weigh-in: one player
+    "./evento/event-videos.tsx",
     "../app/en-vivo/page.tsx",
     "../app/fights/[id]/page.tsx",
-    "./event-press-conference.tsx",
     "./event-weigh-ins.tsx",
   ];
   for (const site of SITES) {
