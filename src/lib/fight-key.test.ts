@@ -144,6 +144,40 @@ describe("buildPastFightKey · other endings", () => {
     expect(k.figures.some((f) => f.key === "zone")).toBe(false);
   });
 
+  // Review of 8-dic-2026, finding 9: a card scored level is not a card for the
+  // loser. 29-28, 29-28 and 28-28 read «2 tarjetas a 1» before.
+  describe("a decision with a card scored level: the drawn card is counted apart", () => {
+    const decision = (cards: [number, number][]) =>
+      buildPastFightKey(
+        past({
+          method: "Decision - Majority",
+          endRound: 3,
+          endTime: "5:00",
+          scheduledRounds: 3,
+          winnerId: TOP,
+          raw: raw(
+            { sig_strikes_landed: 60, sig_strikes_attempted: 150, sig_str_head_landed: 30, sig_str_body_landed: 10, sig_str_leg_landed: 20 },
+            { sig_strikes_landed: 98, sig_strikes_attempted: 190, sig_str_head_landed: 40, sig_str_body_landed: 18, sig_str_leg_landed: 40 },
+            { scorecards: cards.map(([r, b], i) => ({ judgeName: `J${i}`, redScore: r, blueScore: b })) },
+          ),
+        }),
+      )!;
+
+    it("two for the winner and one level: «dos tarjetas a favor y una empatada»", () => {
+      expect(decision([[28, 29], [28, 29], [28, 28]]).headline.sub).toBe("Y ganó a los puntos: dos tarjetas a favor y una empatada");
+    });
+
+    it("one for, one against, one level: each said", () => {
+      expect(decision([[28, 29], [29, 28], [28, 28]]).headline.sub).toBe(
+        "Y ganó a los puntos: una tarjeta a favor, una en contra y una empatada",
+      );
+    });
+
+    it("without a level card the split keeps its words («2 tarjetas a 1»)", () => {
+      expect(decision([[27, 30], [28, 29], [29, 28]]).headline.sub).toBe("Y ganó a los puntos: 2 tarjetas a 1");
+    });
+  });
+
   it("a decision lost by who landed more: «Pero ganó X a los puntos»", () => {
     const k = buildPastFightKey(
       past({

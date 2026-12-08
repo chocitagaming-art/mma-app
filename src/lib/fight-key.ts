@@ -56,6 +56,30 @@ const lastName = (name: string) => displayLastName(name) || name;
 
 const NUMBER_WORDS = ["cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"];
 const ORDINAL_WORDS = ["", "primer", "segundo", "tercer", "cuarto", "quinto"];
+// «tarjeta» is feminine: «una tarjeta», «dos tarjetas».
+const CARD_WORDS = ["ninguna", "una", "dos", "tres", "cuatro", "cinco"];
+
+/**
+ * How the cards split for the winner of a decision, after «ganó a los puntos».
+ * Review of 8-dic-2026, finding 9: a card scored level is NOT a card for the
+ * loser, so the three kinds are counted apart. Without a level card the split
+ * keeps its old words («: 2 tarjetas a 1»); with one, «: dos tarjetas a favor y
+ * una empatada». Every card for the winner (or none at all) → "".
+ */
+function cardsSplit(cards: { redScore: number; blueScore: number }[], winner: "red" | "blue"): string {
+  const mine = (c: { redScore: number; blueScore: number }) => (winner === "red" ? c.redScore : c.blueScore);
+  const theirs = (c: { redScore: number; blueScore: number }) => (winner === "red" ? c.blueScore : c.redScore);
+  const forW = cards.filter((c) => mine(c) > theirs(c)).length;
+  const against = cards.filter((c) => mine(c) < theirs(c)).length;
+  const level = cards.length - forW - against;
+  if (cards.length === 0 || forW === cards.length) return "";
+  if (level === 0) return `: ${forW} tarjetas a ${against}`;
+  const words = (n: number) => CARD_WORDS[n] ?? String(n);
+  const parts = [`${words(forW)} ${forW === 1 ? "tarjeta" : "tarjetas"} a favor`];
+  if (against > 0) parts.push(`${words(against)} en contra`);
+  const tail = `${words(level)} ${level === 1 ? "empatada" : "empatadas"}`;
+  return `: ${parts.join(", ")} y ${tail}`;
+}
 
 /** 1 → «una vez», 2 → «dos veces», 12 → «12 veces». */
 export function timesWords(n: number): string {
@@ -246,9 +270,7 @@ export function buildPastFightKey(input: PastKeyInput): FightKey | null {
       : [{ text: h.pre }];
     let sub: string | null = null;
     if (winner && kind === "dec") {
-      const cards = input.raw.scorecards;
-      const forWinner = cards.filter((c) => (winner === "red" ? c.redScore > c.blueScore : c.blueScore > c.redScore)).length;
-      const split = cards.length > 0 && forWinner < cards.length ? `: ${forWinner} tarjetas a ${cards.length - forWinner}` : "";
+      const split = cardsSplit(input.raw.scorecards, winner);
       sub = h.figure && winner === more ? `Y ganó a los puntos${split}` : `${name[winner]} ganó a los puntos${split}`;
     } else if (winner) {
       sub = null;
