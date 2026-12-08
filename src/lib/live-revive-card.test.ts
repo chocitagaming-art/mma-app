@@ -221,3 +221,27 @@ describe("reviveCard", () => {
     expect(reviveCard(event([PENDING]), [], null, false)).toBeNull();
   });
 });
+
+// [d-20 retoques] Each fight carries its segment's start in Spain's time, for the card list's groups.
+describe("reviveCard · the segment's hour", () => {
+  it("from the last night's own times, in Madrid; the main event takes the main card's", () => {
+    const timed: LastEventResults = {
+      ...CARD,
+      prelimsTime: "2026-12-05T15:00:00+00:00",
+      startTime: "2026-12-05T18:00:00+00:00",
+      earlyPrelimsTime: null,
+    };
+    const card = reviveCard(timed, RECORD, FORECASTS, false)!;
+    expect(card.map((f) => [f.segment, f.hour])).toEqual([
+      ["Preliminares", "16:00"],
+      ["Preliminares", "16:00"],
+      ["Cartelera estelar", "19:00"],
+      ["Estelar", "19:00"],
+    ]);
+  });
+
+  it("no times (an old event, or a read that brought none): null, never a guess", () => {
+    const card = reviveCard(CARD, RECORD, FORECASTS, false)!;
+    expect(card.every((f) => f.hour === null)).toBe(true);
+  });
+});

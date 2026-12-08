@@ -4,6 +4,7 @@ import { mainBoutOf } from "@/lib/event-card";
 import { displayLastName } from "@/lib/fight-headline";
 import { boutOutcome } from "@/lib/fight-result";
 import {
+  brierOf,
   buildForecastBlock,
   confidenceTier,
   favoriteOf,
@@ -47,11 +48,30 @@ export function salaPhase(times: LiveEventTimes | null, now: Date): SalaPhase {
   return days != null && days >= 0 && days <= SEMANA_FROM_DAYS ? "semana" : "revive";
 }
 
-/** The h1's second line: what the room is today. */
-export function salaTitle(times: LiveEventTimes | null, now: Date): string {
+/**
+ * [d-20] The day before the night and the night's own day («Pesaje y
+ * pronóstico»): the ONE threshold of the h1, the week's block title, the
+ * weigh-in first and the preview as cards (components/live/live-idle.tsx).
+ */
+export function salaPesaje(times: LiveEventTimes | null, now: Date): boolean {
+  if (salaPhase(times, now) !== "semana") return false;
   const days = daysLeft(times, now);
-  if (salaPhase(times, now) === "revive") return "Así acabó la última";
-  return days != null && days <= 1 ? "Pesaje y pronóstico" : "Semana de la velada";
+  return days != null && days <= 1;
+}
+
+/**
+ * What the room shows in «revive»: with the replay on the page (the card's
+ * record per round was read, so live-idle draws «Revive la última») its name;
+ * without it, only the recap («Así acabó la última»). The page knows it
+ * (reviveCard's result), so it is passed in: this stays pure.
+ */
+export type SalaOptions = { replay?: boolean };
+const reviveWhat = (opts: SalaOptions) => (opts.replay ? "Revive la última" : "Así acabó la última");
+
+/** The h1's second line: what the room is today. */
+export function salaTitle(times: LiveEventTimes | null, now: Date, opts: SalaOptions = {}): string {
+  if (salaPhase(times, now) === "revive") return reviveWhat(opts);
+  return salaPesaje(times, now) ? "Pesaje y pronóstico" : "Semana de la velada";
 }
 
 const MADRID = "Europe/Madrid";
@@ -125,7 +145,7 @@ export type SalaDay = { key: string; day: string; what: string; today: boolean }
  * room shows each day, named from the night's own logical day (a Saturday
  * night: Dom-mié, Jueves, Viernes, Sábado), today marked.
  */
-export function salaWeek(times: LiveEventTimes | null, now: Date): SalaDay[] {
+export function salaWeek(times: LiveEventTimes | null, now: Date, opts: SalaOptions = {}): SalaDay[] {
   const key = times ? diaLogicoDeVelada(times) : null;
   if (!key || !times) return [];
   const days = daysLeft(times, now);
@@ -140,7 +160,7 @@ export function salaWeek(times: LiveEventTimes | null, now: Date): SalaDay[] {
     ? `Directo, desde ${lights.hour.startsWith("01:") ? "la" : "las"} ${lights.hour}${isMadrugada(lights.hour) ? ` del ${WEEKDAY.format(firstSegmentStart(times)!)}` : ""}`
     : "Directo";
   return [
-    { key: "revive", day: `${short(6)}-${short(3).toLowerCase()}`, what: "Así acabó la última", today: days != null && days >= 3 },
+    { key: "revive", day: `${short(6)}-${short(3).toLowerCase()}`, what: reviveWhat(opts), today: days != null && days >= 3 },
     { key: "semana", day: long(2), what: "Semana de la velada", today: days === 2 },
     { key: "pesaje", day: long(1), what: "Pesaje y pronóstico", today: days === 1 },
     { key: "directo", day: long(0), what: live, today: days === 0 },
@@ -193,6 +213,15 @@ export function sectionsEarliestFirst(sections: BoutSection[]): BoutSection[] {
   return [...sections].filter((s) => s.bouts.length > 0).sort((a, b) => order(a.key) - order(b.key));
 }
 
+/**
+ * [d-20] A segment's start in Spain's time («23:00»), null without it: the
+ * schedule's hour, and the replay's card groups (lib/live-revive-card.ts).
+ */
+export function segmentHour(key: string, times: LiveEventTimes): string | null {
+  const at = segmentStart(key, times);
+  return at ? HOUR.format(at) : null;
+}
+
 /** The schedule by segments, earliest first, each with its hour and day in Spain. */
 export function scheduleCards(sections: BoutSection[], times: LiveEventTimes): ScheduleCard[] {
   return sectionsEarliestFirst(sections)
@@ -202,7 +231,7 @@ export function scheduleCards(sections: BoutSection[], times: LiveEventTimes): S
       return {
         key: s.key,
         label: segmentLabel(s),
-        hour: at ? HOUR.format(at) : null,
+        hour: segmentHour(s.key, times),
         day: at ? cap(SHORT_DAY.format(at).replace(".", "").replace(",", "")) : null,
         main,
         bouts: s.bouts.map((b, i) => ({
@@ -219,7 +248,13 @@ export function scheduleCards(sections: BoutSection[], times: LiveEventTimes): S
 // ── «El modelo acertó X de N» ────────────────────────────────────────────────
 
 export type Pip = "hit" | "miss" | "even";
-export type ModelScore = { model: { ok: number; n: number }; casas: { ok: number; n: number }; pips: Pip[] };
+export type ModelScore = {
+  model: { ok: number; n: number };
+  casas: { ok: number; n: number };
+  pips: Pip[];
+  /** [d-20] The Brier of each over its decided fights (lib/forecasts.ts brierOf); null with none. */
+  brier: { model: number | null; casas: number | null };
+};
 
 function tallyRows(sections: BoutSection[]): TallyRow[] {
   return sections.flatMap((s) =>
@@ -247,7 +282,72 @@ export function modelScore(sections: BoutSection[], forecasts: EventForecasts): 
     const hit = model.hits.get(row.bout.fightId);
     pips.push(hit == null ? "even" : hit ? "hit" : "miss");
   }
-  return { model: { ok: model.ok, n: model.n }, casas: { ok: casas.ok, n: casas.n }, pips };
+  return {
+    model: { ok: model.ok, n: model.n },
+    casas: { ok: casas.ok, n: casas.n },
+    pips,
+    brier: { model: brierOf(rows, forecasts.model), casas: brierOf(rows, forecasts.casas) },
+  };
+}
+
+/** «0,216»: three decimals, the Spanish comma. */
+const brier3 = (b: number) => b.toFixed(3).replace(".", ",");
+
+/**
+ * [d-20] The sentence under the model's and the bookmakers' bars in «Así acabó
+ * la última» (the owner's pick on maqueta-envivo, 8-dic-2026): who hit more,
+ * and who was less wrong with their % (Brier: the mean of (p - outcome)²,
+ * lower is better). The Brier figures are compared as they are SHOWN (three
+ * decimals), so «the same» is never two different printed numbers. Null when
+ * there is nothing honest to say: no bookmakers or no model counted, or the
+ * two counted over different fights (9 of 14 against 9 of 12 is not a tie).
+ */
+export function brierPhrase(score: ModelScore): string | null {
+  const { model, casas, brier } = score;
+  if (model.n === 0 || casas.n === 0 || model.n !== casas.n) return null;
+  if (brier.model == null || brier.casas == null) return null;
+  const bm = Math.round(brier.model * 1000);
+  const bc = Math.round(brier.casas * 1000);
+  const figures = `(Brier ${brier3(bm / 1000)} contra ${brier3(bc / 1000)})`;
+  const less = `el modelo se equivocó menos con sus % ${figures}`;
+  const more = `el modelo se equivocó más con sus % ${figures}`;
+  if (model.ok === casas.ok) {
+    if (bm === bc) return `Empate con las casas en aciertos y en Brier (${brier3(bm / 1000)}).`;
+    return `Empate con las casas en aciertos, pero ${bm < bc ? less : more}.`;
+  }
+  const hits = model.ok > casas.ok ? "Más" : "Menos";
+  const lead = `${hits} aciertos que las casas (${model.ok} contra ${casas.ok})`;
+  if (bm === bc) return `${lead}, con el mismo Brier (${brier3(bm / 1000)}).`;
+  // The Brier backs the hits («y además») or goes against them («pero»).
+  const agrees = (model.ok > casas.ok) === (bm < bc);
+  return `${lead}, ${agrees ? "y además" : "pero"} ${bm < bc ? less : more}.`;
+}
+
+// ── When the forecast was frozen ─────────────────────────────────────────────
+
+const FROZEN_DAY = new Intl.DateTimeFormat("es-ES", { timeZone: MADRID, weekday: "short", day: "numeric", month: "short" });
+
+/**
+ * [d-20] The latest freeze of the event's frozen rows (fight_forecasts.frozen_at,
+ * any source: every figure the block shows was frozen by then); null with no
+ * readable mark.
+ */
+export function latestFrozenAt(forecasts: EventForecasts | null): string | null {
+  if (!forecasts) return null;
+  let latest: number | null = null;
+  for (const f of [...forecasts.ours, ...forecasts.model, ...forecasts.casas]) {
+    const t = f.frozenAt ? Date.parse(f.frozenAt) : Number.NaN;
+    if (Number.isFinite(t) && (latest == null || t > latest)) latest = t;
+  }
+  return latest == null ? null : new Date(latest).toISOString();
+}
+
+/** «Guardado el vie 11 dic · 18:00 · ya no se mueve» in Spain's time; without a mark, the words of before. */
+export function frozenMeta(frozenAt: string | null): string {
+  const at = frozenAt ? new Date(frozenAt) : null;
+  if (!at || Number.isNaN(at.getTime())) return "Guardado antes de la velada · ya no se mueve";
+  const day = FROZEN_DAY.format(at).replace(/\./g, "").replace(",", "");
+  return `Guardado el ${day} · ${HOUR.format(at)} · ya no se mueve`;
 }
 
 // ── The model's preview of the next card ─────────────────────────────────────

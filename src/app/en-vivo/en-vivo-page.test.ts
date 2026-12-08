@@ -191,7 +191,9 @@ describe("/en-vivo · estados-directo (the seven states, canned 1100)", () => {
     const html = await render("sin");
     expect(html).toMatch(/^<div class="dir"[^>]*data-en-vivo-fixture="sin"/);
     expect(count(html, /<h1[ >]/)).toBe(1);
-    expect(html).toMatch(/<h1 class="sala__h" id="idle-h">La sala <span>Así acabó la última<\/span><\/h1>/);
+    // [d-20 retoques] the canned «sin» has the card's record per round, so the replay is on the
+    // page and the h1 says «Revive la última» (the owner's pick, 8-dic); the recap keeps its rótulo.
+    expect(html).toMatch(/<h1 class="sala__h" id="idle-h">La sala <span>Revive la última<\/span><\/h1>/);
     expect(texto(html)).toContain("Se enciende sola el");
     // the last night told as the live page: its figures, the main event's film, the model's hits
     expect(html).toContain('data-cifra="methods"');

@@ -9,6 +9,7 @@ import {
   ReviveFilm,
   ReviveRoom,
   RevivePlayer,
+  cardGroups,
   filmSize,
   reviveMethodText,
   reviveModelText,
@@ -444,5 +445,72 @@ describe("ReviveAfterReveal · holds its children until the replay is uncovered"
       createElement(ReviveRoom, null, createElement("section", { id: "s" }), createElement(ReviveAfterReveal, null, child)),
     );
     expect(out).toBe('<section id="s"></section>');
+  });
+});
+
+// ── [d-20] Retoques de «La sala» (the owner's picks on maqueta-envivo, 8-dic-2026) ──
+
+describe("[d-20 retoques] the h1 and the strip say «Revive la última» when the player is on the page", () => {
+  const h1 = (html: string) => text(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)![1]);
+  const firstDay = (html: string) => text(/<ol class="sala__week"[^>]*>\s*<li[^>]*>([\s\S]*?)<\/li>/.exec(html)![1]);
+
+  it("with the player: «La sala Revive la última», and the strip's Dom-mié too", () => {
+    const html = render(sala(CARD_ROUNDS));
+    expect(h1(html)).toBe("La sala Revive la última");
+    expect(firstDay(html)).toBe("Dom-mié Hoy Revive la última");
+  });
+
+  it("no player (no record per round): «Así acabó la última», as before", () => {
+    const html = render(sala(null));
+    expect(h1(html)).toBe("La sala Así acabó la última");
+    expect(firstDay(html)).toBe("Dom-mié Hoy Así acabó la última");
+  });
+});
+
+describe("[d-20 retoques] cardGroups · each group with its segment's start in Spain's time", () => {
+  const f = (fightId: number, segment: string, hour: string | null | undefined): ReviveFight => ({
+    fightId,
+    segment,
+    hour,
+    weightClass: null,
+    division: null,
+    red: { name: "A", fullName: "A A", headshotUrl: null, meta: "" },
+    blue: { name: "B", fullName: "B B", headshotUrl: null, meta: "" },
+    scheduledRounds: 3,
+    outcome: "red",
+    method: null,
+    endRound: 3,
+    endSeconds: 300,
+    rounds: [],
+    model: null,
+  });
+
+  it("«Preliminares · 01:00», «Cartelera estelar · 03:00»; the main event stays under the main card", () => {
+    const card = [f(1, "Preliminares", "01:00"), f(2, "Preliminares", "01:00"), f(3, "Cartelera estelar", "03:00"), f(4, "Estelar", "03:00")];
+    expect(cardGroups(card)).toEqual(["Preliminares · 01:00", null, "Cartelera estelar · 03:00", null]);
+  });
+
+  it("an «Estelar» heading of its own (a card with no segments) does not repeat the hour already said", () => {
+    const card = [f(1, "Cartelera", "23:00"), f(2, "Estelar", "23:00")];
+    expect(cardGroups(card)).toEqual(["Cartelera · 23:00", "Estelar"]);
+  });
+
+  it("no hour for the segment: only its name", () => {
+    const card = [f(1, "Preliminares", null), f(2, "Cartelera estelar", undefined), f(3, "Estelar", undefined)];
+    expect(cardGroups(card)).toEqual(["Preliminares", "Cartelera estelar", null]);
+  });
+});
+
+describe("[d-20 retoques] the replay's card list carries the hours (server markup)", () => {
+  it("«Preliminares · 22:00» and «Estelar · 01:00» from the last night's times, in Madrid", () => {
+    const last: LastEventResults = {
+      ...LAST,
+      prelimsTime: "2026-12-05T21:00:00+00:00",
+      startTime: "2026-12-06T00:00:00+00:00",
+      earlyPrelimsTime: null,
+    };
+    const html = renderToStaticMarkup(createElement(LiveIdle, { hero: HERO, last, sala: sala(CARD_ROUNDS), now: TUESDAY, pro: false }));
+    const list = /<div class="rv__card">([\s\S]*?)<\/ol>/.exec(html)![1];
+    expect(text(list)).toMatch(/Preliminares · 22:00 1 Daniyalbekov vs Bryczek Ahora Estelar · 01:00 2 Adesanya vs Kopylov/);
   });
 });

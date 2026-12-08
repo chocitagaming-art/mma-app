@@ -31,9 +31,13 @@ import { formatRecord, formatWeightClass } from "@/lib/format";
 import { firstSegmentStart } from "@/lib/live-event";
 import { porraBouts, porraDeadline, porraResultBouts } from "@/lib/live-porra";
 import {
+  brierPhrase,
+  frozenMeta,
+  latestFrozenAt,
   modelScore,
   previaView,
   salaLights,
+  salaPesaje,
   salaPhase,
   salaTitle,
   salaWeek,
@@ -47,7 +51,6 @@ import type { SalaExtras } from "@/lib/live-view-types";
 import { PRO_GATE_ENABLED } from "@/lib/pro";
 import { salaReady, type SalaReadyItem } from "@/lib/sala-listo";
 import { ciudadDeLaSede, sedeEs } from "@/lib/sede";
-import { diasHastaLaVelada } from "@/lib/ufc-today";
 import { WATCH_OPTIONS_NOTE, buildWatchOptions } from "@/lib/watch-options";
 import type { EventBout, EventBoutFighter, EventDetail, LastEventResults, NextEventHero, NextEventHeroFighter } from "@/lib/types";
 
@@ -155,6 +158,8 @@ function Lights({ hero, now, ready }: { hero: NextEventHero; now: Date; ready: S
           look="clock"
           // «Hora de España» above it: Madrid's hours from the first render (finding 6).
           timeZone="Europe/Madrid"
+          // [d-20] never «00 días» in the room (the home keeps its four boxes).
+          hideZeroDays
           eventDate={null}
           startTime={hero.startTime}
           prelimsTime={hero.prelimsTime}
@@ -240,9 +245,8 @@ function intro(
       </>
     );
   }
-  const days = diasHastaLaVelada(hero, now);
   // [d-20] The porra is announced here, as in the mock-up's Friday pane, when it is drawn.
-  return days != null && days <= 1 ? (
+  return salaPesaje(hero, now) ? (
     porra ? (
       <>
         El pesaje, el <b>horario en hora de España</b>, dónde verlo, el pronóstico del modelo de cada combate y tu
@@ -283,7 +287,8 @@ function Head({
   /** «Revive la última» is on the page: the intro announces the replay, not the recap (covered below it). */
   replay?: boolean;
 }) {
-  const week = salaWeek(hero, now);
+  // [d-20] «Revive la última» in the h1 and the strip when the replay is on the page.
+  const week = salaWeek(hero, now, { replay });
   return (
     <section className="sala air" aria-labelledby="idle-h">
       <div className="wrap">
@@ -296,7 +301,7 @@ function Head({
               <span className="plate plate--dim">{cap(TODAY.format(now).replace(/\./g, "").replace(",", ""))}</span>
             </div>
             <h1 className="sala__h" id="idle-h">
-              La sala <span>{salaTitle(hero, now)}</span>
+              La sala <span>{salaTitle(hero, now, { replay })}</span>
             </h1>
             <p className="sala__p">{intro(hero, last, now, porra, replay)}</p>
             {hero ? null : (
@@ -408,6 +413,7 @@ function Recap({
   const figures = main && sala?.mainRaw ? buildMainFigures({ bout: main, raw: sala.mainRaw, eventDate: event.eventDate, now }) : null;
   const night = buildNightFigures(all);
   const score = sala?.forecasts ? modelScore(sections, sala.forecasts) : null;
+  const brier = score ? brierPhrase(score) : null;
   const film = main && sala ? mainFilm(main, sala) : null;
   const lede = figures ? (
     <>
@@ -489,6 +495,8 @@ function Recap({
                       </>
                     ) : null}
                   </div>
+                  {/* [d-20] The model against the bookmakers in hits and in Brier: behind Pro with the bars. */}
+                  {brier ? <p className="sala__brier">{brier}</p> : null}
                 </ProOnly>
                 <p className="sala__nota">
                   El % del modelo y el de las casas se guardaron antes de la velada. Un «a la par» nunca cuenta como
@@ -566,7 +574,16 @@ function Video({ id, title, label, fallback }: { id: string; title: string | nul
   );
 }
 
-function Week({ event, weighIns, days }: { event: EventDetail; weighIns: NonNullable<SalaExtras["next"]>["weighIns"]; days: number | null }) {
+function Week({
+  event,
+  weighIns,
+  pesajeDay,
+}: {
+  event: EventDetail;
+  weighIns: NonNullable<SalaExtras["next"]>["weighIns"];
+  /** [d-20] The day before the night and its day (salaPesaje, the h1's threshold): the weigh-in leads, and names the block. */
+  pesajeDay: boolean;
+}) {
   const press = event.pressVideoId && event.pressVideoId !== event.faceoffVideoId && event.pressVideoId !== event.weighinVideoId ? event.pressVideoId : null;
   const careo = event.faceoffVideoId && event.faceoffVideoId !== event.weighinVideoId ? event.faceoffVideoId : null;
   const pesaje = weighIns.length > 0 || Boolean(event.weighinVideoId);
@@ -584,14 +601,14 @@ function Week({ event, weighIns, days }: { event: EventDetail; weighIns: NonNull
     </div>
   ) : null;
   // From the Friday the weigh-in is the news: it goes first.
-  const weighFirst = days != null && days <= 1;
+  const weighFirst = pesajeDay;
   return (
     <section className="band sala-semana" aria-labelledby="semana-t">
       <div className="wrap">
         <Rotulo
           id="semana-t"
           major
-          title="Semana de la velada"
+          title={pesajeDay ? "Pesaje y pronóstico" : "Semana de la velada"}
           meta={
             <>
               {series ? <b>{series}</b> : null}
@@ -883,7 +900,8 @@ function Previa({
           title={view.frozen ? "El pronóstico, congelado" : view.mixed ? "El pronóstico del modelo" : "La previa del modelo"}
           meta={
             view.frozen
-              ? "Guardado antes de la velada · ya no se mueve"
+              ? // [d-20] When it was frozen, in Spain's time (the latest mark); none → the words of before.
+                frozenMeta(latestFrozenAt(sala.forecasts))
               : view.mixed
                 ? "Congelado o previa de la mañana, según el combate"
                 : "Se recalcula cada mañana · se congela el viernes"
@@ -978,7 +996,8 @@ export function LiveIdle({
   // «semana» whose next card could not be read: where to watch it (it needs no
   // read) and the last night, rather than a room with only its head.
   const fallback = phase === "semana" && !next && hero != null;
-  const days = hero ? diasHastaLaVelada(hero, now) : null;
+  // [d-20] ONE threshold (lib/live-sala.ts salaPesaje): the h1's «Pesaje y pronóstico», the week's block title, the cards.
+  const pesaje = hero ? salaPesaje(hero, now) : false;
   // [d-20] «Revive la última»: only in «revive», only with the card's record read (no read → no player, the recap as before).
   const revive = phase === "revive" && last && sala?.last ? reviveCard(last, sala.last.cardRounds ?? null, sala.last.forecasts, pro) : null;
   return (
@@ -1009,11 +1028,11 @@ export function LiveIdle({
       ) : null}
       {next ? (
         <>
-          <Week event={next.event} weighIns={next.weighIns} days={days} />
+          <Week event={next.event} weighIns={next.weighIns} pesajeDay={pesaje} />
           <Schedule event={next.event} />
           <Watch event={next.event} />
-          {/* The same threshold as salaTitle's «Pesaje y pronóstico» (lib/live-sala.ts). */}
-          <Previa event={next.event} sala={next} pro={pro} cards={days != null && days <= 1} />
+          {/* The same threshold as salaTitle's «Pesaje y pronóstico» (lib/live-sala.ts salaPesaje). */}
+          <Previa event={next.event} sala={next} pro={pro} cards={pesaje} />
           <Porra event={next.event} sala={next} pro={pro} now={now} />
         </>
       ) : null}

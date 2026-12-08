@@ -358,14 +358,23 @@ const VERDICT_WORD = { hit: "Acierto", miss: "Fallo", even: "A la par" } as cons
 /** «, 2 derribos» / «, 1 derribo» for the rounds' screen-reader text; nothing with none (the film's » are aria-hidden). */
 const takedownsSr = (n: number) => (n > 0 ? `, ${n} ${n === 1 ? "derribo" : "derribos"}` : "");
 
-/** The card list's group headings: a heading where the segment changes; the main event stays under «Cartelera estelar». */
+/**
+ * The card list's group headings: a heading where the segment changes; the
+ * main event stays under «Cartelera estelar». [d-20] Each heading carries its
+ * segment's start in Spain's time, as the room's «Horario» («Preliminares ·
+ * 01:00»), unless the heading before already said that hour (an «Estelar» of
+ * its own on a card with no segments); no hour, only the name.
+ */
 export function cardGroups(fights: readonly ReviveFight[]): (string | null)[] {
   let current = "";
+  let said: string | null = null;
   return fights.map((x) => {
     const group = x.segment === "Estelar" && current === "Cartelera estelar" ? current : x.segment;
     if (group === current) return null;
     current = group;
-    return group;
+    const hour = x.hour && x.hour !== said ? x.hour : null;
+    if (x.hour) said = x.hour;
+    return hour ? `${group} · ${hour}` : group;
   });
 }
 

@@ -9,6 +9,7 @@ import { favoriteOf, type EventForecasts } from "@/lib/forecasts";
 import { formatMethod, formatWeightClass } from "@/lib/format";
 import { modelTally, alignForecasts, type TallyRow } from "@/lib/model-tally";
 import type { CardRoundRow } from "@/lib/queries/card-round-stats";
+import { segmentHour } from "@/lib/live-sala";
 import { ROUND_SECONDS, type ReviveFight, type ReviveFighter, type ReviveRound } from "@/lib/live-revive";
 import type { EventBout, EventBoutFighter, LastEventResults } from "@/lib/types";
 
@@ -52,8 +53,8 @@ function fighterOf(f: EventBoutFighter): ReviveFighter {
   };
 }
 
-/** The card's bouts in the order they were fought, with their segment's label. */
-export function foughtOrder(sections: BoutSection[]): { bout: EventBout; segment: string }[] {
+/** The card's bouts in the order they were fought, with their segment's label (and key). */
+export function foughtOrder(sections: BoutSection[]): { bout: EventBout; segment: string; key: string }[] {
   const rank = (key: string) => {
     const i = EARLIEST_FIRST.indexOf(key);
     return i < 0 ? -1 : i; // an unknown segment goes first: never after the main event
@@ -63,7 +64,7 @@ export function foughtOrder(sections: BoutSection[]): { bout: EventBout; segment
     .flatMap((s) => {
       // The sections come by bout order (1 = the main event): reversed, the first fight first.
       const bouts = [...s.bouts].sort((a, b) => (b.boutOrder ?? -Infinity) - (a.boutOrder ?? -Infinity));
-      return bouts.map((bout) => ({ bout, segment: SEGMENT_LABEL[s.key] ?? s.label }));
+      return bouts.map((bout) => ({ bout, segment: SEGMENT_LABEL[s.key] ?? s.label, key: s.key }));
     });
 }
 
@@ -118,9 +119,16 @@ export function reviveCard(
   }));
   const pByFight = forecasts ? alignForecasts(tallyRows, forecasts.model) : new Map<number, number>();
   const hits = forecasts ? modelTally(tallyRows, forecasts.model).hits : new Map<number, boolean | null>();
+  // [d-20] The night's own times, when the read brought them (getLastEventResults): never a guess.
+  const times = {
+    eventDate: event.eventDate,
+    startTime: event.startTime ?? null,
+    prelimsTime: event.prelimsTime ?? null,
+    earlyPrelimsTime: event.earlyPrelimsTime ?? null,
+  };
 
   const fights: ReviveFight[] = [];
-  for (const { bout, segment } of foughtOrder(sections)) {
+  for (const { bout, segment, key } of foughtOrder(sections)) {
     const outcome = boutOutcome({ winnerId: bout.winnerId, method: bout.method, redId: bout.red.id, blueId: bout.blue.id });
     if (outcome == null) continue;
     const end = officialEnd(bout);
@@ -140,6 +148,7 @@ export function reviveCard(
     fights.push({
       fightId: bout.fightId,
       segment: main && bout.fightId === main.fightId ? "Estelar" : segment,
+      hour: segmentHour(key, times),
       weightClass: bout.weightClass ? formatWeightClass(bout.weightClass) : null,
       division: bout.weightClass ?? null,
       red: fighterOf(bout.red),

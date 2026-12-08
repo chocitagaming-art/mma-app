@@ -332,6 +332,8 @@
   .dir .sala__bar i { position: absolute; inset: 0 auto 0 0; background: var(--ink); }
   .dir .sala__bar--casas i { background: var(--ink-3); }
   .dir .sala__vs2 b { font: 800 1rem/1 var(--f-display); font-stretch: 118%; color: var(--ink); }
+  /* [d-20] the model against the bookmakers in hits and in Brier, under the bars */
+  .dir .sala__brier { margin: 10px 0 0; font: 400 .875rem/1.45 var(--f-text); color: var(--ink-2); }
   .dir .sala__more { margin-top: var(--s4); }
   .dir .sala__box--film .pfilm { margin: 0; }
 

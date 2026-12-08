@@ -747,3 +747,96 @@ describe("LiveIdle · «Listo para el sábado»", () => {
     expect(listo(out)).not.toMatch(/\d|%/);
   });
 });
+
+// ── [d-20] Retoques de «La sala» (the owner's picks on maqueta-envivo, 8-dic-2026) ──
+
+/** The text of a block's rótulo (its h2), by id. */
+const rotulo = (html: string, id: string) => {
+  const m = new RegExp(`<h2 class="rotulo__t" id="${id}">([\\s\\S]*?)</h2>`).exec(html);
+  return m ? text(m[1]) : null;
+};
+
+describe("[d-20 retoques] the Friday's block is «Pesaje y pronóstico», as the h1", () => {
+  const event = nextEvent({ pressVideoId: "pressId0001", weighinVideoId: "pesoId00001" });
+
+  it("Friday: the week's block is titled «Pesaje y pronóstico»", () => {
+    const out = render({ hero: hero(), last: null, now: FRIDAY, sala: semana(event) });
+    expect(h1s(out)).toEqual(["La sala Pesaje y pronóstico"]);
+    expect(rotulo(out, "semana-t")).toBe("Pesaje y pronóstico");
+  });
+
+  it("the night's own day too (the same threshold as the h1)", () => {
+    const out = render({ hero: hero(), last: null, now: SATURDAY_MORNING, sala: semana(event) });
+    expect(rotulo(out, "semana-t")).toBe("Pesaje y pronóstico");
+  });
+
+  it("Thursday keeps «Semana de la velada»", () => {
+    const out = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(event) });
+    expect(rotulo(out, "semana-t")).toBe("Semana de la velada");
+  });
+});
+
+describe("[d-20 retoques] the Brier phrase under the model and the bookmakers", () => {
+  // forecasts(): both main fights won by blue; the model 62 % red on both, the bookmakers 60 %:
+  // 0 of 2 each; Brier 0.62² = 0.3844 against 0.6² = 0.36.
+  const out = render({ hero: hero(), last: LAST, sala: { last: forecasts(), next: null } });
+  const recap = out.slice(out.indexOf('aria-labelledby="recap-t"'));
+
+  it("the honest sentence, under the bars, inside the recap", () => {
+    expect(text(recap)).toContain("Empate con las casas en aciertos, pero el modelo se equivocó más con sus % (Brier 0,384 contra 0,360).");
+    expect(recap.indexOf("sala__brier")).toBeGreaterThan(recap.indexOf("sala__bar--casas"));
+    expect(recap.indexOf("sala__brier")).toBeLessThan(recap.indexOf('class="sala__nota"'));
+  });
+
+  it("no bookmakers frozen: no phrase", () => {
+    const sala = forecasts()!;
+    const html = render({ hero: hero(), last: LAST, sala: { last: { ...sala, forecasts: { ...sala.forecasts!, casas: [] } }, next: null } });
+    expect(html).not.toContain("sala__brier");
+    expect(text(html)).not.toContain("Brier");
+  });
+
+  it("[pro] with the switch on: no phrase (it sets the model against the bookmakers)", () => {
+    const html = render({ hero: hero(), last: LAST, sala: { last: forecasts(), next: null }, pro: true });
+    expect(html).not.toContain("sala__brier");
+    expect(text(html)).not.toContain("Brier");
+  });
+});
+
+describe("[d-20 retoques] the frozen cards say when they were frozen", () => {
+  const at = (l: ReturnType<typeof line>, frozenAt: string | null) => ({ ...l, frozenAt });
+
+  it("«Guardado el vie 4 dic · 18:00 · ya no se mueve»: the latest mark, in Spain's time", () => {
+    const sala = withForecasts([at(line("model", 40001, 0.62), "2026-12-04T16:30:00.000Z"), at(line("model", 40002, 0.7), "2026-12-04T17:00:00.000Z")]);
+    const out = render({ hero: hero(), last: null, now: FRIDAY, sala });
+    expect(text(out)).toContain("El pronóstico, congelado");
+    expect(text(out)).toContain("Guardado el vie 4 dic · 18:00 · ya no se mueve");
+    expect(text(out)).not.toContain("Guardado antes de la velada");
+  });
+
+  it("no mark: today's words", () => {
+    const out = render({ hero: hero(), last: null, now: FRIDAY, sala: withForecasts([line("model", 40001, 0.62), line("model", 40002, 0.7)]) });
+    expect(text(out)).toContain("Guardado antes de la velada · ya no se mueve");
+  });
+});
+
+// [d-20 retoques] «La sala» never draws «00 días»: the countdown's hideZeroDays
+// (components/home/event-countdown.tsx clockUnits), passed by the room only.
+describe("only «La sala» hides the zero days", () => {
+  it("live-idle.tsx passes hideZeroDays to its clock; no other caller does", async () => {
+    const { readFileSync, readdirSync, statSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const src = readFileSync("src/components/live/live-idle.tsx", "utf8");
+    expect(src).toMatch(/<EventCountdown\s+look="clock"[\s\S]{0,300}hideZeroDays/);
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) walk(path);
+        else if (/\.tsx$/.test(name) && !/\.test\./.test(name)) files.push(path);
+      }
+    };
+    walk("src");
+    const users = files.filter((f) => /hideZeroDays/.test(readFileSync(f, "utf8"))).map((f) => f.split("\\").join("/"));
+    expect(users.sort()).toEqual(["src/components/home/event-countdown.tsx", "src/components/live/live-idle.tsx"]);
+  });
+});

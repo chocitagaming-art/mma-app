@@ -3,13 +3,19 @@ import { describe, expect, it } from "vitest";
 import type { EventForecasts, FrozenForecast } from "@/lib/forecasts";
 import { groupBoutsBySegment } from "@/lib/event-sections";
 import {
+  brierPhrase,
+  frozenMeta,
+  latestFrozenAt,
   modelScore,
   previaView,
   salaLights,
+  salaPesaje,
   salaPhase,
   salaTitle,
   salaWeek,
   scheduleCards,
+  segmentHour,
+  type ModelScore,
 } from "@/lib/live-sala";
 import type { FightPreview } from "@/lib/previews";
 import type { EventBout, EventBoutFighter, NextEventHero } from "@/lib/types";
@@ -250,7 +256,14 @@ describe("modelScore · «El modelo acertó X de N», against the bookmakers", (
       casas: [frozen("casas", 11, 12, 0.55), frozen("casas", 21, 22, 0.4)],
     };
     const score = modelScore(groupBoutsBySegment(done), forecasts);
-    expect(score).toEqual({ model: { ok: 1, n: 2 }, casas: { ok: 2, n: 2 }, pips: ["hit", "miss"] });
+    // [d-20 retoques] with the Brier of each over the same decided fights (the draw is out):
+    // model (0.6 - 1)² = 0.16 and (0.7 - 0)² = 0.49 → 0.325; casas 0.2025 and 0.16 → 0.18125.
+    expect(score).toEqual({
+      model: { ok: 1, n: 2 },
+      casas: { ok: 2, n: 2 },
+      pips: ["hit", "miss"],
+      brier: { model: expect.closeTo(0.325, 10), casas: expect.closeTo(0.18125, 10) },
+    });
   });
 
   it("nothing frozen, or nothing decided: null", () => {
@@ -363,5 +376,155 @@ describe("previaView · the model's preview of the next card (frozen > this morn
     const forecasts: EventForecasts = { ours: [], model: [frozen("model", 11, 12, 0.47), frozen("model", 21, 22, 0.8)], casas: [] };
     const view = previaView(groupBoutsBySegment(card), forecasts, {}, false)!;
     expect(view.headline).toMatchObject({ model: "Lopes", tier: "pareja" });
+  });
+});
+
+// ── [d-20] Retoques de «La sala» (the owner's picks on maqueta-envivo, 8-dic-2026) ──
+
+describe("[d-20 retoques] salaTitle / salaWeek · «Revive la última» when the replay is on the page", () => {
+  it("Sunday to Wednesday with the replay: «Revive la última»; without it (no record per round), the recap's words", () => {
+    expect(salaTitle(hero(), madridNoon(8), { replay: true })).toBe("Revive la última");
+    expect(salaTitle(hero(), madridNoon(8), { replay: false })).toBe("Así acabó la última");
+    expect(salaTitle(hero(), madridNoon(8))).toBe("Así acabó la última");
+    expect(salaTitle(null, madridNoon(8), { replay: true })).toBe("Revive la última");
+  });
+
+  it("the replay flag never changes the Thursday or the Friday", () => {
+    expect(salaTitle(hero(), madridNoon(10), { replay: true })).toBe("Semana de la velada");
+    expect(salaTitle(hero(), madridNoon(11), { replay: true })).toBe("Pesaje y pronóstico");
+  });
+
+  it("the strip's first day says the same as the h1", () => {
+    expect(salaWeek(hero(), madridNoon(8), { replay: true })[0]).toMatchObject({ key: "revive", what: "Revive la última", today: true });
+    expect(salaWeek(hero(), madridNoon(8), { replay: false })[0].what).toBe("Así acabó la última");
+    expect(salaWeek(hero(), madridNoon(8))[0].what).toBe("Así acabó la última");
+  });
+});
+
+describe("[d-20 retoques] salaPesaje · the day before the night and its own day, ONE threshold with salaTitle", () => {
+  it("Friday and Saturday yes; Thursday and the revive days no; no next event no", () => {
+    expect(salaPesaje(hero(), madridNoon(11))).toBe(true);
+    expect(salaPesaje(hero(), madridNoon(12))).toBe(true);
+    expect(salaPesaje(hero(), madridNoon(10))).toBe(false);
+    expect(salaPesaje(hero(), madridNoon(8))).toBe(false);
+    expect(salaPesaje(null, madridNoon(11))).toBe(false);
+  });
+
+  it("salaTitle says «Pesaje y pronóstico» exactly on salaPesaje's days", () => {
+    for (let day = 1; day <= 12; day += 1) {
+      expect(salaTitle(hero(), madridNoon(day)) === "Pesaje y pronóstico", `día ${day}`).toBe(salaPesaje(hero(), madridNoon(day)));
+    }
+  });
+});
+
+describe("[d-20 retoques] segmentHour · a segment's start in Spain's time («23:00»), as the schedule draws it", () => {
+  it("each segment its own column; «cartelera» the first segment; none → null", () => {
+    expect(segmentHour("early_prelims", hero())).toBe("23:00");
+    expect(segmentHour("prelims", hero())).toBe("01:00");
+    expect(segmentHour("main", hero())).toBe("03:00");
+    expect(segmentHour("cartelera", hero())).toBe("23:00");
+    expect(segmentHour("prelims", hero({ prelimsTime: null }))).toBeNull();
+    expect(segmentHour("otra", hero())).toBeNull();
+  });
+
+  it("the schedule's cards carry the same hour", () => {
+    const cards = scheduleCards(groupBoutsBySegment(CARD), hero());
+    for (const c of cards) expect(c.hour).toBe(segmentHour(c.key, hero()));
+  });
+});
+
+const score = (model: [number, number, number | null], casas: [number, number, number | null]): ModelScore => ({
+  model: { ok: model[0], n: model[1] },
+  casas: { ok: casas[0], n: casas[1] },
+  pips: [],
+  brier: { model: model[2], casas: casas[2] },
+});
+
+describe("[d-20 retoques] brierPhrase · the model against the bookmakers, in hits and in Brier", () => {
+  it("the mock-up's 1105: same hits, a better Brier", () => {
+    expect(brierPhrase(score([9, 14, 0.2163], [9, 14, 0.2504]))).toBe(
+      "Empate con las casas en aciertos, pero el modelo se equivocó menos con sus % (Brier 0,216 contra 0,250).",
+    );
+  });
+
+  it("same hits, a worse Brier", () => {
+    expect(brierPhrase(score([9, 14, 0.262], [9, 14, 0.231]))).toBe(
+      "Empate con las casas en aciertos, pero el modelo se equivocó más con sus % (Brier 0,262 contra 0,231).",
+    );
+  });
+
+  it("same hits, the same Brier (to three decimals)", () => {
+    expect(brierPhrase(score([9, 14, 0.2312], [9, 14, 0.2309]))).toBe("Empate con las casas en aciertos y en Brier (0,231).");
+  });
+
+  it("more hits and a better Brier", () => {
+    expect(brierPhrase(score([10, 14, 0.2], [9, 14, 0.24]))).toBe(
+      "Más aciertos que las casas (10 contra 9), y además el modelo se equivocó menos con sus % (Brier 0,200 contra 0,240).",
+    );
+  });
+
+  it("more hits but a worse Brier", () => {
+    expect(brierPhrase(score([10, 14, 0.26], [9, 14, 0.24]))).toBe(
+      "Más aciertos que las casas (10 contra 9), pero el modelo se equivocó más con sus % (Brier 0,260 contra 0,240).",
+    );
+  });
+
+  it("more hits, the same Brier", () => {
+    expect(brierPhrase(score([10, 14, 0.24], [9, 14, 0.24]))).toBe("Más aciertos que las casas (10 contra 9), con el mismo Brier (0,240).");
+  });
+
+  it("fewer hits but a better Brier", () => {
+    expect(brierPhrase(score([8, 14, 0.22], [9, 14, 0.24]))).toBe(
+      "Menos aciertos que las casas (8 contra 9), pero el modelo se equivocó menos con sus % (Brier 0,220 contra 0,240).",
+    );
+  });
+
+  it("fewer hits and a worse Brier", () => {
+    expect(brierPhrase(score([8, 14, 0.26], [9, 14, 0.24]))).toBe(
+      "Menos aciertos que las casas (8 contra 9), y además el modelo se equivocó más con sus % (Brier 0,260 contra 0,240).",
+    );
+  });
+
+  it("fewer hits, the same Brier", () => {
+    expect(brierPhrase(score([8, 14, 0.24], [9, 14, 0.24]))).toBe("Menos aciertos que las casas (8 contra 9), con el mismo Brier (0,240).");
+  });
+
+  it("nothing of the bookmakers (or of the model) to set against: no phrase", () => {
+    expect(brierPhrase(score([9, 14, 0.2], [0, 0, null]))).toBeNull();
+    expect(brierPhrase(score([9, 14, null], [9, 14, 0.2]))).toBeNull();
+    expect(brierPhrase(score([0, 0, null], [9, 14, 0.2]))).toBeNull();
+  });
+
+  it("the two counted over different fights: no phrase (it would set 9 of 14 against 9 of 12)", () => {
+    expect(brierPhrase(score([9, 14, 0.2], [9, 12, 0.25]))).toBeNull();
+  });
+});
+
+describe("[d-20 retoques] latestFrozenAt / frozenMeta · when the forecast was frozen, in Spain's time", () => {
+  const withAt = (at: string | null | undefined, source: "model" | "casas" | "ours" = "model") =>
+    ({ ...frozen(source, 11, 12, 0.6), frozenAt: at }) as FrozenForecast;
+
+  it("the latest of every frozen row (any source); none → null", () => {
+    const forecasts: EventForecasts = {
+      ours: [],
+      model: [withAt("2026-12-11T16:30:00.000Z"), withAt("2026-12-11T17:00:00.000Z")],
+      casas: [withAt("2026-12-11T16:45:00.000Z", "casas"), withAt(null, "casas")],
+    };
+    expect(latestFrozenAt(forecasts)).toBe("2026-12-11T17:00:00.000Z");
+    expect(latestFrozenAt({ ours: [], model: [withAt(undefined)], casas: [] })).toBeNull();
+    expect(latestFrozenAt({ ours: [], model: [withAt("no es una fecha")], casas: [] })).toBeNull();
+    expect(latestFrozenAt(null)).toBeNull();
+  });
+
+  it("«Guardado el vie 11 dic · 18:00 · ya no se mueve» (Madrid, UTC+1 in December)", () => {
+    expect(frozenMeta("2026-12-11T17:00:00.000Z")).toBe("Guardado el vie 11 dic · 18:00 · ya no se mueve");
+  });
+
+  it("a summer freeze: Madrid is UTC+2", () => {
+    expect(frozenMeta("2026-08-07T16:05:00.000Z")).toBe("Guardado el vie 7 ago · 18:05 · ya no se mueve");
+  });
+
+  it("no mark: today's words", () => {
+    expect(frozenMeta(null)).toBe("Guardado antes de la velada · ya no se mueve");
   });
 });

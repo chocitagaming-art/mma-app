@@ -41,9 +41,10 @@ async function blockOrder(page: Page): Promise<string[]> {
   );
 }
 
-test("d-20: la sala del martes, «Así acabó la última», sin el cara a cara de la portada", async ({ page, context, baseURL }) => {
+test("d-20: la sala del martes, «Revive la última», sin el cara a cara de la portada", async ({ page, context, baseURL }) => {
   await openRoom(page, context, baseURL, "sin");
-  await expect(page.locator("h1")).toHaveText(/La sala\s*Así acabó la última/);
+  // [d-20 retoques] the canned Tuesday has the replay: the h1 says «Revive la última»
+  await expect(page.locator("h1")).toHaveText(/La sala\s*Revive la última/);
   await expect(page.locator(".dir .sala__ont")).toContainText(
     /Se enciende sola (el \p{L}+( \d+ de \p{L}+)? a las? \d\d:\d\d|en la madrugada del .+, a las? \d\d:\d\d)/u,
   );
