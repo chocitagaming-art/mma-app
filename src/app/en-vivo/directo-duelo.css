@@ -626,3 +626,66 @@
     .dir .sealing__s { font-size: .78rem; }
   }
 }
+
+/* ---------- [t6-4] Mejora 2: «Casas y modelo», the odds bar with two needles ----------
+   maqueta-t6-4-directo-4-mejoras.html (.mc__*, option 3), as the fight page's forecast board:
+   grey the bookmakers (tag under the bar), white the model (tag over it). Only with the model's
+   forecast frozen before the night (LivePrediction's ModelBar). Nothing here moves. */
+@layer components {
+  .dir .mc__h { align-items: center; margin-bottom: 24px; }
+  .dir .mc__ne {
+    display: inline-flex; align-items: center; gap: .35em; padding: .32em .6em;
+    font: 700 .72rem/1 var(--f-display); font-stretch: 112%; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink-2); white-space: nowrap;
+  }
+  .dir .mc__ne i { font-style: normal; font-size: 1.05rem; line-height: .6; }
+  .dir .mc__bar { position: relative; display: flex; height: 30px; }
+  .dir .mc__bar::before {
+    content: ""; flex: 1;
+    background: linear-gradient(90deg, var(--tally-fill), color-mix(in srgb, var(--tally-fill) 35%, var(--bg)) 50%, color-mix(in srgb, var(--blue-fill) 35%, var(--bg)) 50%, var(--blue-fill));
+  }
+  .dir .mc__mid { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: color-mix(in srgb, var(--ink) 35%, transparent); }
+  .dir .ndl { position: absolute; top: -7px; bottom: -7px; width: 4px; margin-left: -2px; box-shadow: 0 0 0 2px var(--bg); }
+  .dir .ndl--m { background: var(--ink); }
+  .dir .ndl--c { background: var(--ink-3); }
+  .dir .ndl b {
+    position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap;
+    font: 700 .66rem/1 var(--f-display); font-stretch: 112%; letter-spacing: .05em; text-transform: uppercase;
+  }
+  .dir .ndl--m b { top: -17px; color: var(--ink); }
+  .dir .ndl--c b { bottom: -17px; color: var(--ink-2); }
+  .dir .pr--mc .pred__n { margin-top: 22px; }
+  .dir .mc__l { display: grid; gap: 5px; margin: 10px 0 0; padding: 0; list-style: none; }
+  .dir .mc__l li { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--ink-2); }
+  .dir .mc__l li > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; flex: 1; min-width: 0; }
+  .dir .mc__l b { color: var(--ink); }
+  .dir .mc__k { flex: none; width: 4px; height: 14px; }
+  .dir .mc__k--m { background: var(--ink); }
+  .dir .mc__k--c { background: var(--ink-3); }
+  .dir .mc__ok {
+    margin-left: auto; white-space: nowrap;
+    font: 800 .75rem/1 var(--f-display); font-stretch: 112%; letter-spacing: .05em; text-transform: uppercase;
+  }
+  .dir .mc__ok--si { color: var(--win-hot); }
+  .dir .mc__ok--no { color: var(--tally-hot); }
+  .dir .pr__pro { margin: var(--s2) 0 0; font-size: .86rem; color: var(--ink-3); }
+}
+
+/* ---------- [t6-4] Mejora 1: «Por qué el modelo va con X» (LiveWhy), under the bar ----------
+   maqueta-t6-4-directo-4-mejoras.html (.why, option 1): three lines, each with the mark and
+   colour of the corner it pushes towards. Inside .pr (the AHORA cell; on phones after the
+   player). Static. */
+@layer components {
+  .dir .why { margin: var(--s3) 0 0; padding-top: var(--s3); border-top: 1px solid var(--rule); }
+  .dir .why__h { margin: 0 0 6px; }
+  .dir .why__l { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  .dir .why__l li {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 9px; align-items: baseline;
+    font-size: .9rem; line-height: 1.35; color: var(--ink-2);
+  }
+  .dir .why .mk { display: inline-block; width: .62em; height: .62em; background: currentColor; position: relative; top: .05em; }
+  .dir .why .mk--r { border-radius: 50%; color: var(--tally-hot); }
+  .dir .why .mk--b { transform: rotate(45deg) scale(.86); color: var(--blue-hot); }
+  .dir .why__l b { color: var(--ink); }
+  .dir .why__f { margin: 8px 0 0; font-size: .76rem; color: var(--ink-3); }
+}

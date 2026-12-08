@@ -312,7 +312,7 @@ function FilmColumn({ row, film }: { row: LiveRow; film: ReactNode }) {
 }
 
 function Headline({ view }: { view: LiveView }) {
-  const { lead, strong, small } = view.headline;
+  const { lead, strong, tail, small } = view.headline;
   return (
     <h3 className="titular">
       {lead}
@@ -322,6 +322,8 @@ function Headline({ view }: { view: LiveView }) {
           <b>{strong}</b>
         </>
       ) : null}
+      {/* [t6-4] Mejora 4: «… <b>83 a 15</b> en golpes» */}
+      {tail ? ` ${tail}` : null}
       {small ? <small>{small}</small> : null}
     </h3>
   );

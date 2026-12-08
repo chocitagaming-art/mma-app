@@ -313,3 +313,66 @@
     .dir .st .dot { animation: none; }
   }
 }
+
+/* ---------- [t6-4] Mejora 3: the pills painted by who landed more, and the line beside them ----------
+   maqueta-t6-4-directo-4-mejoras.html (.rd--r/.rd--b/.rd--tb, .rd-l; option 3 + 3b-2: «no añade ni
+   un píxel»). Only the CLOSED rounds take a colour (LiveHead's Rounds). P0-4: the line is always
+   there (hidden, .rd-l--hold, until a round closes), each of its two lines ONE line cut with an
+   ellipsis, so .st is as tall in every state and the player never moves:
+   - desktop: under the pills, in the height ESPN's three lines already give .st__r;
+   - 601-900 px: between the pills and ESPN's figure, in the row they already have (two short
+     lines fit its 2.125rem). A third row pushed the player at 768 × 900 under half visible, and
+     the turn manager (lib/playback-turn.ts) unmounted it;
+   - ≤ 600 px: no room at all (at 390 the player must start above 700 px): hidden here, and the
+     page puts a copy in the film's strip, right under the player (LiveFilm part="strip").
+   Nothing here moves. */
+@layer components {
+  .dir .rwrap { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 0; }
+  .dir .rd--r, .dir .rd--b { color: var(--ink); }
+  .dir .rd--r::before { background: var(--tally-fill); box-shadow: none; }
+  .dir .rd--b::before { background: var(--blue-fill); box-shadow: none; }
+  .dir .rd--tb::after {
+    content: ""; position: absolute; top: 3px; right: 3px; width: 0; height: 0;
+    border-left: 7px solid transparent; border-top: 7px solid var(--ink);
+  }
+  .dir .rd-l {
+    margin: 0; max-width: 26rem; min-width: 0; text-align: right;
+    font: 500 .74rem/1.3 var(--f-text); color: var(--ink-2);
+  }
+  .dir .rd-l > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dir .rd-l__n { color: var(--ink-3); }
+  .dir .rd-l b {
+    font: 800 .8rem/1 var(--f-display); font-stretch: 112%; text-transform: uppercase; letter-spacing: .03em;
+  }
+  .dir .rd-l__r { color: var(--tally-hot); }
+  .dir .rd-l__b { color: var(--blue-hot); }
+  .dir .rd-l--hold { visibility: hidden; }
+
+  @media (max-width: 900px) {
+    .dir .st__r {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas: "lb lb lb" "rd lg n";
+    }
+    /* no pills, no line: the two columns of before (same specificity as .st__r, so restated after it) */
+    .dir .st__r--solo {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "lb n" "lb n";
+    }
+    .dir .rwrap { display: contents; }
+    .dir .st .rd-l { grid-area: lg; max-width: none; text-align: left; font-size: .7rem; line-height: 1.2; }
+    .dir .st .rd-l b { font-size: .72rem; }
+  }
+  @media (max-width: 600px) {
+    /* the state line's grid of before (the phone block above) */
+    .dir .st__r {
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-areas: "lb lb" "rd n";
+    }
+    .dir .st__r--solo {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "lb n" "lb n";
+    }
+    .dir .st .rd-l { display: none; }
+    .dir .fstrip .rd-l { max-width: none; text-align: left; margin-top: var(--s2); }
+  }
+}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { ResultMark } from "@/components/broadcast/result-mark";
 import { Pais } from "@/components/country-flag";
@@ -9,7 +10,9 @@ import { displayLastName } from "@/lib/fight-headline";
 import { countryNameEs } from "@/lib/flags";
 import { formatMethod, formatRecord, formatWeightClass } from "@/lib/format";
 import { liveClock, liveClockLine } from "@/lib/live-clock";
+import { rowModelMark, type RowModelMark } from "@/lib/live-model";
 import type { LiveRow } from "@/lib/live-view-types";
+import { PRO_GATE_ENABLED } from "@/lib/pro";
 import type { EventBoutFighter } from "@/lib/types";
 
 // ONE ROW of the card on /en-vivo (tanda 6b, piece B7; final/v2/directo.html,
@@ -187,7 +190,25 @@ function Corner({
 const CHECK = "M20 6.5 9.5 17 4 11.5";
 const CROSS = "M17 7 7 17M7 7l10 10";
 
-function Pick({ pick }: { pick: CardPick }) {
+/**
+ * [t6-4] Mejora 2, option 3: the model's mark, only when its frozen pick and
+ * the bookmakers' favourite are different fighters. «≠ Modelo: X» before a
+ * winner; «✓ Acertó el modelo» / «✗ Falló el modelo» once there is one.
+ */
+function ModelMark({ mark, title }: { mark: RowModelMark; title: string | undefined }) {
+  const [icon, words] =
+    mark.kind === "differ" ? ["≠", `Modelo: ${mark.name}`] : mark.kind === "hit" ? ["✓", "Acertó el modelo"] : ["✗", "Falló el modelo"];
+  return (
+    <span className="fr__mm" title={title}>
+      <i className={`fr__mm-i fr__mm-i--${mark.kind}`} aria-hidden="true">
+        {icon}
+      </i>
+      {words}
+    </span>
+  );
+}
+
+function Pick({ pick, model = null }: { pick: CardPick; model?: ReactNode }) {
   if (pick.kind === "none") return <span className={LIVE_ROW_LAYOUT.pick}>Sin cuotas</span>;
   if (pick.kind === "even") {
     return (
@@ -200,8 +221,9 @@ function Pick({ pick }: { pick: CardPick }) {
   const who = `${lastName(pick.name)} ${pick.pct} %`;
   if (pick.hit == null) {
     return (
-      <span className={LIVE_ROW_LAYOUT.pick} title={title}>
-        Favorito: <b>{who}</b>
+      <span className={LIVE_ROW_LAYOUT.pick} title={model ? undefined : title}>
+        {model ? <span title={title}>Favorito: <b>{who}</b></span> : <>Favorito: <b>{who}</b></>}
+        {model}
       </span>
     );
   }
@@ -214,11 +236,12 @@ function Pick({ pick }: { pick: CardPick }) {
         {pick.hit ? "Favorito" : "Sorpresa"}
         <small>{who}</small>
       </span>
+      {model}
     </span>
   );
 }
 
-function Info({ row, kind }: { row: LiveRow; kind: RowKind }) {
+function Info({ row, kind, model }: { row: LiveRow; kind: RowKind; model: ReactNode }) {
   const { bout, outcome } = row;
   const weight = division(bout.weightClass);
   if (kind === "fin" && outcome != null) {
@@ -232,7 +255,7 @@ function Info({ row, kind }: { row: LiveRow; kind: RowKind }) {
           <small>{weight}</small>
         </span>
         <span className={LIVE_ROW_LAYOUT.time}>{time || "—"}</span>
-        <Pick pick={row.pick} />
+        <Pick pick={row.pick} model={model} />
       </span>
     );
   }
@@ -246,7 +269,7 @@ function Info({ row, kind }: { row: LiveRow; kind: RowKind }) {
       <span className={`${LIVE_ROW_LAYOUT.time} fr__t--0`} aria-hidden="true">
         —
       </span>
-      <Pick pick={row.pick} />
+      <Pick pick={row.pick} model={model} />
     </span>
   );
 }
@@ -254,14 +277,28 @@ function Info({ row, kind }: { row: LiveRow; kind: RowKind }) {
 export function LiveBoutRow({
   row,
   round = null,
+  model = null,
+  proEnabled = PRO_GATE_ENABLED,
 }: {
   row: LiveRow;
   /** The round ESPN says is on (live_fight_stats.period), for «Asalto N · m:ss». */
   round?: number | null;
+  /** [t6-4] The model's frozen p for today's red corner; null without one. */
+  model?: number | null;
+  /** [t6-4] The Pro switch (lib/pro.ts): on, the model's mark is not sent at all. */
+  proEnabled?: boolean;
 }) {
   const kind = rowKind(row);
   const finished = kind === "fin";
   const { bout } = row;
+  // A row closed with no winner yet (D8) is still «before the winner».
+  const mark = proEnabled ? null : rowModelMark({ bout, outcome: finished ? row.outcome : null }, model);
+  const backed = (corner: "red" | "blue") => (corner === "red" ? bout.red.name : bout.blue.name);
+  const markTitle =
+    mark && row.pick.kind === "fav"
+      ? `El modelo va con ${backed(row.pick.corner === "red" ? "blue" : "red")} y las casas con ${row.pick.name}`
+      : undefined;
+  const modelMark = mark ? <ModelMark mark={mark} title={markTitle} /> : null;
   return (
     <li data-fight={bout.fightId}>
       <Link
@@ -274,7 +311,7 @@ export function LiveBoutRow({
         <Corner row={row} fighter={bout.red} side="r" finished={finished} />
         <span className={LIVE_ROW_LAYOUT.vs}>vs</span>
         <Corner row={row} fighter={bout.blue} side="b" finished={finished} />
-        <Info row={row} kind={kind} />
+        <Info row={row} kind={kind} model={modelMark} />
       </Link>
     </li>
   );

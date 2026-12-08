@@ -3,13 +3,17 @@ import type { CSSProperties, ReactNode } from "react";
 import { SplitBar } from "@/components/broadcast/split-bar";
 import { Pais } from "@/components/country-flag";
 import { FighterFullBody } from "@/components/fighter/fighter-full-body";
+import { ProOnly } from "@/components/pro-only";
 import { VsGlove } from "@/components/vs-glove";
 import { displayLastName } from "@/lib/fight-headline";
 import { countryNameEs } from "@/lib/flags";
 import { formatMethod, formatRecord, isDecisionMethod } from "@/lib/format";
 import { sealingClosed, sealingTitle } from "@/lib/live-clock";
+import { needleX } from "@/lib/forecast-board";
+import { modelVsCasas, type ModelVsCasas } from "@/lib/live-model";
 import type { LivePageState, LiveRow } from "@/lib/live-view-types";
 import { marketFavorite } from "@/lib/odds";
+import { PRO_GATE_ENABLED } from "@/lib/pro";
 import type { WinnerBody } from "@/lib/queries/event-form";
 import type { EventBoutFighter } from "@/lib/types";
 
@@ -601,16 +605,110 @@ export function openerNoOddsNote(opener: LiveRow): string | null {
   return `El combate que abre la noche, ${displayLastName(opener.bout.red.name)} contra ${displayLastName(opener.bout.blue.name)}, no tiene cuotas.`;
 }
 
+/** A needle's left offset, to a tenth of a percent (needleX: red is the left end). */
+const needleLeft = (pRed: number) => `${Math.round(needleX(pRed) * 10) / 10}%`;
+
+/** «Adesanya 60 %», or «A la par». */
+const pickWords = (line: ModelVsCasas["model"]) => (line.corner ? `${line.name} ${line.pct}${NBSP}%` : "A la par");
+
+function HitMark({ hit }: { hit: boolean | null }) {
+  if (hit == null) return null;
+  return hit ? <span className="mc__ok mc__ok--si">✓ Acertó</span> : <span className="mc__ok mc__ok--no">✗ Falló</span>;
+}
+
+/**
+ * [t6-4] Mejora 2, option 3: «Casas y modelo», the odds bar with two needles
+ * (grey the bookmakers, white the model: the fight page's forecast board), the
+ * «≠ No coinciden» plate, and each one's pick in words; once someone won, «✓
+ * Acertó» / «✗ Falló» on each line takes the verdict box's place. No wait line:
+ * the two lines already say what will be judged.
+ */
+function ModelBar({
+  fase,
+  row,
+  about,
+  v,
+  why,
+  noteLine,
+}: {
+  fase: DuelPhase;
+  row: LiveRow;
+  about: string | null;
+  v: ModelVsCasas;
+  why: ReactNode;
+  noteLine: ReactNode;
+}) {
+  const { red, blue } = row.bout;
+  const who = (line: ModelVsCasas["model"]) =>
+    line.corner ? `a ${line.corner === "red" ? red.name : blue.name} un ${line.pct}${NBSP}%` : "a los dos a la par";
+  const done = decided(fase);
+  return (
+    <div className="pr pr--mc">
+      <p className="pred__h mc__h">
+        <span className="lbl">Casas y modelo{about ? ` · ${about}` : ""}</span>
+        {v.differ ? (
+          <span className="mc__ne">
+            <i aria-hidden="true">≠</i>No coinciden
+          </span>
+        ) : null}
+      </p>
+      <div
+        className="mc__bar"
+        role="img"
+        aria-label={`Las casas dan ${who(v.casas)}; el modelo, ${who(v.model)}`}
+      >
+        <span className="mc__mid" aria-hidden="true"></span>
+        <span className="ndl ndl--c" style={{ left: needleLeft(v.casas.pRed) }} aria-hidden="true">
+          <b>Casas</b>
+        </span>
+        <span className="ndl ndl--m" style={{ left: needleLeft(v.model.pRed) }} aria-hidden="true">
+          <b>Modelo</b>
+        </span>
+      </div>
+      <p className="pred__n">
+        <span>{displayLastName(red.name)}</span>
+        <span>{displayLastName(blue.name)}</span>
+      </p>
+      <ul className="mc__l">
+        <li>
+          <i className="mc__k mc__k--c" aria-hidden="true"></i>
+          <span>
+            Las casas: <b>{pickWords(v.casas)}</b>
+            {done ? <HitMark hit={v.casasHit} /> : null}
+          </span>
+        </li>
+        <li>
+          <i className="mc__k mc__k--m" aria-hidden="true"></i>
+          <span>
+            El modelo: <b>{pickWords(v.model)}</b>
+            {done ? <HitMark hit={v.modelHit} /> : null}
+          </span>
+        </li>
+      </ul>
+      {why}
+      {noteLine}
+    </div>
+  );
+}
+
 /**
  * The «.pr» cell under the player (amendment 5): «Favorito de las casas» with
  * the odds bar (SplitBar, from the odds without the margin, never the model)
  * and the verdict. A 50/50 line names nobody.
+ *
+ * [t6-4] With the model's FROZEN forecast (`model`, p for today's red corner)
+ * and odds, «Casas y modelo» instead (ModelBar); behind the Pro switch, as in
+ * the fight page: switched on, today's bar and the Pro notice. `why` (mejora 1)
+ * goes under the bar, inside the cell: on the phone that is after the player.
  */
 export function LivePrediction({
   fase,
   row,
   aside,
   note = null,
+  model = null,
+  why = null,
+  proEnabled = PRO_GATE_ENABLED,
 }: {
   fase: DuelPhase;
   /** The fight the bar is about (the focus; in the previa, whatever the page chooses). */
@@ -619,6 +717,11 @@ export function LivePrediction({
   aside?: string;
   /** A line under the bar (the previa's openerNoOddsNote). */
   note?: string | null;
+  /** [t6-4] The model's frozen p for today's red corner; null without one. */
+  model?: number | null;
+  /** [t6-4] Mejora 1: «¿Por qué?» of the model, drawn under the bar. */
+  why?: ReactNode;
+  proEnabled?: boolean;
 }) {
   const share = redShare(row);
   const red = displayLastName(row.bout.red.name);
@@ -628,6 +731,18 @@ export function LivePrediction({
   const waitLine = waitLineOf(fase, row);
   const pick = row.pick;
   const noteLine = note ? <p className="pr__note">{note}</p> : null;
+  const v = model == null ? null : modelVsCasas(row, model);
+  if (v && !proEnabled) {
+    return <ModelBar fase={fase} row={row} about={about} v={v} why={why} noteLine={noteLine} />;
+  }
+  // Pro on: the model's extra (its figure and its «why») is not sent; its notice says where it went.
+  const hasWhy = why != null && why !== false;
+  const whyShown = proEnabled ? null : why;
+  const proNotice = (v || hasWhy) && proEnabled ? (
+    <p className="pr__pro">
+      <ProOnly enabled={proEnabled} />
+    </p>
+  ) : null;
 
   if (share == null || pick.kind === "none") {
     return (
@@ -638,7 +753,9 @@ export function LivePrediction({
         <p className="pr__none">
           Sin cuotas para {red} contra {blue}.
         </p>
+        {whyShown}
         {noteLine}
+        {proNotice}
       </div>
     );
   }
@@ -671,7 +788,9 @@ export function LivePrediction({
           </p>
         </div>
       ) : null}
+      {whyShown}
       {noteLine}
+      {proNotice}
     </div>
   );
 }

@@ -545,8 +545,10 @@ describe("fichaFilmActaMismatch (b-acta): ¿las barras del acta suman otra cosa 
 // 212 of 238 films with a record, because ESPN's live line and UFCStats almost
 // never split a fight the same way. The owner wants it only when the SUM does
 // not add up (46 of 506 corners, about 25 films). 21254 adds up to the big
-// figure (34 | 41) though ESPN's line climbs R1 14 · 17, R2 17 · 11, R3 6 · 14
-// over bars of 14 · 14, 13 · 17, 7 · 10: no note.
+// figure (34 | 41) though ESPN's line climbs R1 14 · 17, R2 18 · 17, R3 5 · 8
+// over bars of 14 · 14, 13 · 17, 7 · 10: no note. ([t6-4] review 8-dic: it said
+// R2 17 · 11, R3 6 · 14 before Osmanli's R2 burst, dropped 4 s into the R3,
+// went to the R2: film-marks FILM_LATE_BURST_SECONDS.)
 describe("fichaFilmActaMismatch (e-nota-acta): solo cuando la suma no cuadra", () => {
   const A = 9135;
   const O = 9130;
@@ -557,11 +559,11 @@ describe("fichaFilmActaMismatch (e-nota-acta): solo cuando la suma no cuadra", (
   ];
   const espn = filmRoundStrikes(FILM_21254, A, O);
 
-  it("21254: la línea de ESPN sube R1 14 · 17, R2 17 · 11, R3 6 · 14 (lo que dibuja la gráfica)", () => {
+  it("21254: la línea de ESPN sube R1 14 · 17, R2 18 · 17, R3 5 · 8 (la ráfaga del R2 que llegó a 4:56 del R3, en el R2)", () => {
     expect(espn.map((r) => [r.red.ssl, r.blue.ssl])).toEqual([
       [14, 17],
-      [17, 11],
-      [6, 14],
+      [18, 17],
+      [5, 8],
     ]);
   });
 

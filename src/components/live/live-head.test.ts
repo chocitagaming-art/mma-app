@@ -887,3 +887,67 @@ describe("ESPN's label: the method's detail never cuts «en directo» on a phone
     expect(WIDE).not.toMatch(/\.lbl__d/);
   });
 });
+
+// [t6-4] Mejora 3, option 3 + 3b-2: the pills R1-R5 that are already there take
+// the colour of whoever landed more significant strikes in each CLOSED round
+// (lib/live-round-winner.ts); a corner marks a tie-break, the line under says
+// «Más golpes: X n · Y m» and the warning. Without `rounds`, today's markup.
+describe("[t6-4] las pastillas de los asaltos, pintadas de quien hizo más golpes", () => {
+  const onAir = () => {
+    const rows = nightRows();
+    const focus = rows.find((r) => r.state === "live")!;
+    return { rows, focus };
+  };
+  const call = (round: number, winner: "red" | "blue" | null, by: "ssl" | "td" | "ctrl" | null, r = 10, b = 5) => ({
+    round,
+    red: { ssl: r, td: 0, ctrl: 0 },
+    blue: { ssl: b, td: by === "td" ? 1 : 0, ctrl: 0 },
+    winner,
+    by,
+  });
+  const head = (calls: ReturnType<typeof call>[] | null, period = 3) => {
+    const { rows, focus } = onAir();
+    return renderToStaticMarkup(
+      createElement(LiveHead, { view: view("combate", focus, rows), event: EVENT, now: NOW, period, rounds: calls }),
+    );
+  };
+
+  it("R1 por golpes (rojo), R2 desempatado por un derribo (azul, con esquinita), R3 en curso", () => {
+    const out = head([call(1, "red", "ssl"), call(2, "blue", "td", 7, 7)]);
+    expect(out).toMatch(/<li class="rd rd--done rd--r" aria-label="Asalto 1: terminado; R1, más golpes: [^"]+" title="R1, más golpes: [^"]+">R1<\/li>/);
+    expect(out).toMatch(/<li class="rd rd--done rd--b rd--tb" aria-label="Asalto 2: terminado; R2: 7 a 7; desempata 1 derribo de [^"]+"/);
+    expect(out).toMatch(/<li class="rd rd--live" aria-label="Asalto 3: en curso">R3<\/li>/);
+    const legend = block(out, "rd-l");
+    expect(text(legend)).toMatch(/^Más golpes: \S+ 1 · \S+ 1 R2: 7 a 7, desempata 1 derribo · no es la tarjeta de los jueces$/);
+    expect(legend).toContain('<b class="rd-l__r">');
+    expect(legend).toContain('<b class="rd-l__b">');
+  });
+
+  it("en el descanso, el asalto que acaba de cerrarse (aún el periodo de ESPN) también se pinta", () => {
+    const out = head([call(1, "red", "ssl"), call(2, "red", "ssl"), call(3, "blue", "ssl", 4, 9)], 3);
+    expect(out).toMatch(/<li class="rd rd--live rd--b" aria-label="Asalto 3: en curso; R3, más golpes: [^"]+"/);
+  });
+
+  it("un asalto igualado: sin color y lo dice", () => {
+    const out = head([call(1, null, null, 6, 6)], 2);
+    expect(out).toMatch(/<li class="rd rd--done rd--even" aria-label="Asalto 1: terminado; R1: 6 a 6; igualado en golpes, derribos y control"/);
+    expect(text(block(out, "rd-l"))).toContain("· 1 igualado");
+  });
+
+  it("con el R1 en marcha (ninguno cerrado): la línea de debajo está reservada y oculta (P0-4)", () => {
+    const out = head([], 1);
+    expect(out).toContain('<p class="rd-l rd-l--hold" aria-hidden="true">');
+    expect(out).not.toMatch(/rd--r|rd--b"/);
+  });
+
+  it("sin `rounds` (null): las pastillas de siempre, byte a byte", () => {
+    const { rows, focus } = onAir();
+    const before = renderToStaticMarkup(createElement(LiveHead, { view: view("combate", focus, rows), event: EVENT, now: NOW, period: 3 }));
+    expect(head(null)).toBe(before);
+    expect(before).not.toContain("rd-l");
+  });
+
+  it("nunca dice «ganó» ni «asalto para»", () => {
+    expect(text(head([call(1, "red", "ssl"), call(2, "blue", "td", 7, 7)]))).not.toMatch(/gan[óo] el asalto|asalto para/i);
+  });
+});

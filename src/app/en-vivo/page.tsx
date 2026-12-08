@@ -10,7 +10,8 @@ import { VideoBand } from "@/components/playback/broadcast-band";
 import { LiveBoutRow } from "@/components/live/live-bout-row";
 import { LiveDuel, LivePrediction, openerNoOddsNote } from "@/components/live/live-duel";
 import { LiveFilm } from "@/components/live/live-film";
-import { LiveHead, LiveTicker, type LiveHeadEvent } from "@/components/live/live-head";
+import { LiveHead, LiveTicker, RoundsLegendLine, type LiveHeadEvent } from "@/components/live/live-head";
+import { LiveWhy } from "@/components/live/live-why";
 import { LiveIdle } from "@/components/live/live-idle";
 import { IdleRefresh } from "@/components/live/idle-refresh";
 import { LiveNight } from "@/components/live/live-night";
@@ -21,9 +22,13 @@ import { parseEventTimestamp } from "@/lib/event-time";
 import { cardHeading } from "@/lib/live-card-heading";
 import type { LiveFightStats } from "@/lib/live-stats";
 import { idleWakeAt } from "@/lib/idle-refresh";
+import { liveClock } from "@/lib/live-clock";
 import { loadLiveExtras } from "@/lib/live-extras";
+import { closedRoundCalls, closedThrough } from "@/lib/live-round-winner";
+import { modelWhyFor } from "@/lib/live-why";
 import { LIVE_PLAYER_COLUMN } from "@/lib/live-player-column";
 import { loadLiveSnapshot, withFixtureSignal } from "@/lib/live-snapshot";
+import { alignForecasts } from "@/lib/model-tally";
 import { getModelForecasts } from "@/lib/queries/model-forecasts";
 import { buildLiveView, liveSegmentAt, screenOff, type ScreenOffReason } from "@/lib/live-view";
 import type { LiveRow, LiveView } from "@/lib/live-view-types";
@@ -243,10 +248,13 @@ export default async function LivePage() {
   const over = view.state === "terminado";
 
   // [la-noche] The model's forecasts frozen before the night, for «La noche»
-  // (lib/model-tally.ts). Started now, awaited below beside YouTube's. Never
-  // throws (null on a failure: no counter and no note); canned mode never
-  // touches the base ([]: as before, the note).
-  const modelForecastsP = fixture ? Promise.resolve([]) : getModelForecasts(event.id);
+  // (lib/model-tally.ts) and [t6-4] the model against the bookmakers (AHORA's
+  // bar and the rows' mark). Started now, awaited below beside YouTube's.
+  // Never throws (null on a failure: no counter, no note, no model pieces).
+  // Canned mode never touches the base: its made-up frozen forecasts.
+  const modelForecastsP = fixture
+    ? import("@/lib/__fixtures__/en-vivo-estados").then((m) => m.enVivoFixtureModel(event.bouts))
+    : getModelForecasts(event.id);
 
   // The broadcast: the id written by hand in events.live_video_id if there is
   // one (the column rules, and 'off' switches it all off), else the live UFC TV
@@ -268,6 +276,9 @@ export default async function LivePage() {
   );
   const off = screenOff(eventVideo, over, liveSegmentAt(candidate, now));
   const modelForecasts = await modelForecastsP;
+  // [t6-4] fight id → the model's frozen p for TODAY's red corner (swapped
+  // corners and «pareja barajada» reconciled, as «La noche» counts them).
+  const modelRed = alignForecasts(view.rows, modelForecasts ?? []);
 
   const slots: SlotTimes = {
     early_prelims: parseEventTimestamp(candidate.earlyPrelimsTime),
@@ -287,6 +298,23 @@ export default async function LivePage() {
   const focus = view.focus;
   const focusStats = focus ? liveStats.get(focus.bout.fightId) : undefined;
   const period = focusStats?.period ?? null;
+
+  // [t6-4] Mejora 3: who landed more in each CLOSED round of the focus, for the
+  // pills of the state line. Never a round half way: in combate the ones
+  // before ESPN's period, and that one too from the break's first pass.
+  const roundCalls = focus
+    ? closedRoundCalls(
+        sampleSeries.get(focus.bout.fightId) ?? [],
+        focus.bout.red.id,
+        focus.bout.blue.id,
+        closedThrough({
+          state: view.state,
+          period,
+          rest: liveClock(period, focusStats?.displayClock ?? null, focusStats?.statusName ?? null).rest,
+          endRound: focus.bout.endRound,
+        }),
+      )
+    : null;
 
   // The odds bar: the fight in focus; in the previa, the main event (the
   // mock-up's «Favorito de las casas · estelar, 19:00»), with a note when the
@@ -323,6 +351,16 @@ export default async function LivePage() {
         }
       : null;
   const film = filmProps ? <LiveFilm {...filmProps} /> : null;
+  // [t6-4] Mejora 1: why the model goes with someone, from the factors frozen with its pick
+  // (same read and cache as «La noche»; never /api/predict). The bar's fight, whichever state.
+  const predictionWhy = prediction
+    ? modelWhyFor(view.rows, modelForecasts ?? [], prediction.row.bout)
+    : null;
+  // [t6-4] On phones the pills' line goes in the strip, under the player (no room above it).
+  const stripLegend =
+    filmProps && roundCalls && roundCalls.length > 0 ? (
+      <RoundsLegendLine calls={roundCalls} redName={filmProps.red.name} blueName={filmProps.blue.name} />
+    ) : null;
 
   const groups = cardGroups(view.rows, slots);
   const hasWeighIns = weighIns.length > 0 || Boolean(event.weighinVideoId);
@@ -339,7 +377,7 @@ export default async function LivePage() {
       {/* AHORA: the event, the state line, the duel, the player and the odds. */}
       <section className="ahora air" aria-labelledby="ev-h">
         <div className="wrap ahora__g">
-          <LiveHead view={view} event={headEvent} now={now} period={period} />
+          <LiveHead view={view} event={headEvent} now={now} period={period} rounds={roundCalls} />
           {focus ? (
             <LiveDuel
               fase={view.state}
@@ -380,9 +418,16 @@ export default async function LivePage() {
               wider and, on phones, hides the same two in «Combate a combate»,
               whose legend and note stay there. Below the player on purpose: it
               grows and shrinks with the fight and must never push it (P0-4). */}
-          {filmProps ? <LiveFilm {...filmProps} part="strip" /> : null}
+          {filmProps ? <LiveFilm {...filmProps} part="strip" roundsLegend={stripLegend} /> : null}
           {prediction ? (
-            <LivePrediction fase={view.state} row={prediction.row} aside={prediction.aside} note={prediction.note} />
+            <LivePrediction
+              fase={view.state}
+              row={prediction.row}
+              aside={prediction.aside}
+              note={prediction.note}
+              model={modelRed.get(prediction.row.bout.fightId) ?? null}
+              why={predictionWhy ? <LiveWhy why={predictionWhy} /> : null}
+            />
           ) : null}
         </div>
       </section>
@@ -417,6 +462,7 @@ export default async function LivePage() {
                       key={row.bout.fightId}
                       row={row}
                       round={row.confirmed ? (liveStats.get(row.bout.fightId)?.period ?? null) : null}
+                      model={modelRed.get(row.bout.fightId) ?? null}
                     />
                   ))}
                 </ol>

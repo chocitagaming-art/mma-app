@@ -21,6 +21,11 @@ export type ForecastSource = "ours" | "model" | "casas";
 
 /** One reason of the model (detail.topFeatures), pointing at the FIGHTER it favours. */
 export type ForecastFactor = { name: string; fighterId: number; weight: number };
+/**
+ * [t6-4] A model's factor with the value it saw (red minus blue AT THE FREEZE),
+ * for the sentences of «Por qué el modelo va con X» on /en-vivo (lib/live-why.ts).
+ */
+export type WhyFactor = ForecastFactor & { value: number | null };
 
 /** A frozen forecast with what the block shows besides p (reason, few data, factors). */
 export type FrozenForecast = ModelForecast & {
@@ -30,6 +35,8 @@ export type FrozenForecast = ModelForecast & {
   /** The model's lowConfidence (fewer than 3 prior UFC fights on a side). */
   lowConfidence: boolean;
   factors: ForecastFactor[];
+  /** [t6-4] Every factor frozen (up to 5), by weight, with its value: only the model's, only /en-vivo reads it. */
+  why?: WhyFactor[];
   /**
    * [d-20] When it was frozen (fight_forecasts.frozen_at, an ISO instant); null
    * when the read did not bring it. Optional: a forecast built by hand has none.

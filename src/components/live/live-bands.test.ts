@@ -740,3 +740,28 @@ describe("vocabulario: the bands never speak for the model", () => {
     });
   }
 });
+
+// [t6-4] Mejora 4: the result's headline can end after the bold figure («… 83 a 15 en golpes»).
+describe("LiveStatsBand · [t6-4] el titular con cola tras la cifra", () => {
+  it("«… tras dominar los tres asaltos: <b>83 a 15</b> en golpes», y la entradilla debajo", () => {
+    const base = viewOf("resultado", 6, "finished");
+    const view = {
+      ...base,
+      headline: {
+        lead: "Daniyalbekov gana a Bryczek a los puntos tras dominar los tres asaltos:",
+        strong: "83 a 15",
+        tail: "en golpes",
+        small: "Decisión unánime tras 3 asaltos.",
+      },
+    };
+    expect(band(view, { stats: statsOf(view) })).toContain(
+      '<h3 class="titular">Daniyalbekov gana a Bryczek a los puntos tras dominar los tres asaltos: <b>83 a 15</b> en golpes<small>Decisión unánime tras 3 asaltos.</small></h3>',
+    );
+  });
+
+  it("sin cola, el titular de siempre (sin espacio de más)", () => {
+    const base = viewOf("resultado", 6, "finished");
+    const view = { ...base, headline: { lead: "Luna gana a Topuria", strong: "a los puntos", small: null } };
+    expect(band(view, { stats: statsOf(view) })).toContain('<h3 class="titular">Luna gana a Topuria <b>a los puntos</b></h3>');
+  });
+});

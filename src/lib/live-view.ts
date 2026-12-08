@@ -2,6 +2,7 @@ import { cardPick, favoriteTally, mainBoutOf, mainResultHeadline } from "@/lib/e
 import { parseEventTimestamp } from "@/lib/event-time";
 import { displayLastName } from "@/lib/fight-headline";
 import { boutOutcome } from "@/lib/fight-result";
+import type { FightTimelineSample } from "@/lib/fight-timeline";
 import { formatMethod } from "@/lib/format";
 import {
   computeBoutStates,
@@ -21,6 +22,7 @@ import {
   type LiveView,
 } from "@/lib/live-view-types";
 import { sealingTitle } from "@/lib/live-clock";
+import { closedRoundCalls, resultStory } from "@/lib/live-round-winner";
 import type { EventBout } from "@/lib/types";
 import type { EventVideo } from "@/lib/ufc-tv";
 import { diasHastaLaVelada } from "@/lib/ufc-today";
@@ -222,12 +224,34 @@ function statsHeadline(row: LiveRow, stats: LiveFightStats | undefined): LiveHea
   };
 }
 
-/** mainResultHeadline split so the sentence ends on the strong part. */
-function resultHeadline(b: EventBout): LiveHeadline {
+/**
+ * mainResultHeadline split so the sentence ends on the strong part. [t6-4]
+ * Mejora 4: with the samples of every round, the sentence that best tells the
+ * fight (resultStory) is added and its figure becomes the strong part.
+ */
+function resultHeadline(b: EventBout, samples: readonly FightTimelineSample[] = []): LiveHeadline {
   const h = mainResultHeadline(b);
   if (!h) return { lead: vs(b), strong: null, small: null };
+  const story = storyOf(b, samples);
+  if (story) {
+    const lead = `${h.pre}${h.figure}${h.post}`.trim();
+    return { lead: `${lead}${story.text}`, strong: story.strong, ...(story.tail ? { tail: story.tail } : {}), small: h.lede || null };
+  }
   const strong = `${h.figure}${h.post}`.trim();
   return { lead: h.pre.trim(), strong: strong || null, small: h.lede || null };
+}
+
+function storyOf(b: EventBout, samples: readonly FightTimelineSample[]) {
+  const winner = b.winnerId == null ? null : b.winnerId === b.red.id ? "red" : b.winnerId === b.blue.id ? "blue" : null;
+  if (!winner || b.endRound == null) return null;
+  return resultStory({
+    winner,
+    method: b.method,
+    endRound: b.endRound,
+    calls: closedRoundCalls(samples, b.red.id, b.blue.id, b.endRound),
+    redName: b.red.name,
+    blueName: b.blue.name,
+  });
 }
 
 /** «entre»: the last result, and whether the bookmakers' favourite fell. */
@@ -451,7 +475,9 @@ export function buildLiveView(s: LiveSnapshot, now: Date = s.now): LiveView {
     return view(
       "terminado",
       focus,
-      focus ? resultHeadline(focus.bout) : { lead: "Velada terminada", strong: null, small: null },
+      focus
+        ? resultHeadline(focus.bout, s.sampleSeries.get(focus.bout.fightId))
+        : { lead: "Velada terminada", strong: null, small: null },
       `Velada terminada: ${resolved} de ${total} combates resueltos.`,
       null,
     );
@@ -522,7 +548,13 @@ export function buildLiveView(s: LiveSnapshot, now: Date = s.now): LiveView {
   const next = nextAfter(byPosition, lastEnded);
   if (lastEnded.outcome != null && fresh) {
     return {
-      ...view("resultado", lastEnded, resultHeadline(lastEnded.bout), resultMessage(lastEnded), 20),
+      ...view(
+        "resultado",
+        lastEnded,
+        resultHeadline(lastEnded.bout, s.sampleSeries.get(id)),
+        resultMessage(lastEnded),
+        20,
+      ),
       upNext: next,
     };
   }

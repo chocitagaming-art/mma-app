@@ -4,7 +4,9 @@ import { mapFightTimelineSample, type FightTimelineSample } from "@/lib/fight-ti
 // 5-dic-2026: the 43 rows of live_fight_stat_samples, read with a SELECT on
 // 6-dic-2026 (only ssl/tsl kept, the rest of each sample is not needed here).
 // It is the fight of the mock-ups directo-2-pelicula.html (the bars per round:
-// R1 14/24 · 17/72, R2 17/26 · 11/51, R3 6/16 · 14/39) and directo-3-reloj.html
+// R1 14/24 · 17/72, R2 17/26 · 11/51, R3 6/16 · 14/39; since the review of
+// 8-dic, R2 18/27 · 17/57 and R3 5/15 · 8/33: Osmanli's R2 burst came at
+// row 28, 4 s into the R3, see film-marks FILM_LATE_BURST_SECONDS) and directo-3-reloj.html
 // (row 34, 16:03:12Z: period 3, display_clock 1:48, 35 | 39).
 //
 // 🪤 Row 42 is ESPN's correction two hours later (18:18:39Z, 34 | 41). The
