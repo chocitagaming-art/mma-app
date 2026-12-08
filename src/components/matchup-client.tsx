@@ -9,15 +9,14 @@ import { FoldOnPhone } from "@/components/fight/fold-on-phone";
 import { SkillRadar } from "@/components/fight/skill-radar";
 import { FightKeyBand } from "@/components/fight/fight-key-band";
 import { FightSilhouetteBand } from "@/components/fight/fight-silhouette";
+import { HeadToHeadMeetings } from "@/components/fight/fight-head-to-head";
 import { VsGlove } from "@/components/vs-glove";
 import {
   formatDate,
-  formatMethod,
   formatRecord,
   formatWeightClass,
 } from "@/lib/format";
 import {
-  classifyDirectMatchup,
   describeMatchupTies,
   isHypotheticalMatchup,
   splitDirectMatchups,
@@ -505,26 +504,12 @@ export function MatchupClient({
             </section>
           </FoldOnPhone>
 
-          {/* ─── HUECO 9 · Enfrentamientos previos ─── direct history (7.8-7.10): the scheduled bout, the score and
-              every fight they shared, with result, method and round. */}
-          <section
-            className="band band--2"
-            id="previos"
-            aria-labelledby="hd-t"
-          >
-            <div className="wrap">
-              <Rotulo
-                id="hd-t"
-                title="Enfrentamientos previos"
-                meta={
-                  <>
-                    <b>Historial directo</b> · cada pelea en la que
-                    compartieron jaula
-                  </>
-                }
-              />
-              {/* Combates futuros ya anunciados entre ambos: su propia línea,
-                  sin contaminar el marcador ni la lista de resultados. */}
+          {/* ─── HUECO 9 · Sus peleas entre ellos ─── direct history (7.8-7.10), the fight page's
+              template (mock-up A, side by side on 8-dic): the scheduled bout on its own line, then the
+              headline and every fight they shared (HeadToHeadMeetings, shared with /fights/[id]). */}
+          <JaulaBand id="previos" labelledBy="pv-t">
+            <>
+              <Rotulo id="pv-t" title="Sus peleas entre ellos" meta={<b>En la UFC</b>} />
               {directHistory.scheduled.map((fight) => (
                 <Link
                   key={fight.fightId}
@@ -545,79 +530,15 @@ export function MatchupClient({
                   </span>
                 </Link>
               ))}
-              {matchupSummary && directHistory.completed.length ? (
-                <p className="hd__score">
-                  <span className="hd__n">{detail.fighterA.name}</span>
-                  <span className="num num-l">
-                    {matchupSummary.redWins}–{matchupSummary.blueWins}
-                  </span>
-                  <span className="hd__n hd__n--b">{detail.fighterB.name}</span>
-                  <small>{describeMatchupTies(matchupSummary)}</small>
-                </p>
-              ) : null}
               {directHistory.completed.length ? (
-                <ol className="hd__list">
-                  {directHistory.completed.map((fight) => {
-                    // 🪤 NI ROJO NI AZUL: «redWin» means "the fighter in the
-                    // form's red slot won" (?red=, matchup-history.ts), not the
-                    // real corner of that night, which does not even travel.
-                    // Who won is told by the text; the plate only says whether
-                    // there was a winner (ink) or not (dim).
-                    const desenlace = classifyDirectMatchup(
-                      fight,
-                      detail.fighterA.id,
-                      detail.fighterB.id,
-                    );
-                    const TEXTO: Record<typeof desenlace, string> = {
-                      redWin: `Ganó ${detail.fighterA.name}`,
-                      blueWin: `Ganó ${detail.fighterB.name}`,
-                      draw: "Empate",
-                      nc: "Sin resultado",
-                      scheduled: "Aún no disputada",
-                    };
-                    const won =
-                      desenlace === "redWin" || desenlace === "blueWin";
-                    return (
-                      <li key={fight.fightId}>
-                        <Link
-                          className="hd__r"
-                          href={`/fights/${fight.fightId}`}
-                        >
-                          <span
-                            className={
-                              won ? "plate plate--win" : "plate plate--dim"
-                            }
-                          >
-                            {TEXTO[desenlace]}
-                          </span>
-                          <span className="hd__ev">
-                            <b>{fight.eventName ?? "Evento desconocido"}</b>
-                            <small>
-                              {formatDate(fight.eventDate)}
-                              {fight.weightClass
-                                ? ` · ${formatWeightClass(fight.weightClass)}`
-                                : ""}
-                            </small>
-                          </span>
-                          <span className="hd__m">
-                            {fight.method
-                              ? formatMethod(fight.method)
-                              : "Método no disponible"}
-                            <small>
-                              Asalto {fight.endRound ?? "—"} ·{" "}
-                              {fight.endTime ?? "—"}
-                            </small>
-                          </span>
-                          {/* pc-orden: a visible button-plate, not loose text. */}
-                          <span className="btn btn--go hd__go">
-                            Ver la pelea
-                            <ArrowIcon />
-                          </span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ol>
+                <HeadToHeadMeetings
+                  red={{ id: detail.fighterA.id, name: detail.fighterA.name, headshotUrl: detail.fighterA.headshotUrl }}
+                  blue={{ id: detail.fighterB.id, name: detail.fighterB.name, headshotUrl: detail.fighterB.headshotUrl }}
+                  rows={[...directHistory.completed].sort(
+                    (x, y) => (y.eventDate ?? "").localeCompare(x.eventDate ?? "") || y.fightId - x.fightId,
+                  )}
+                  currentId={null}
+                />
               ) : detail.directMatchups.length === 0 ? (
                 // Solo cuando no hay NADA (ni disputados ni programados): si
                 // existe un combate programado, su línea ya cuenta la historia.
@@ -629,8 +550,8 @@ export function MatchupClient({
                   </small>
                 </p>
               ) : null}
-            </div>
-          </section>
+            </>
+          </JaulaBand>
         </>
       ) : (
         // 7.19: the empty state. Each empty corner focuses its search box.

@@ -39,6 +39,33 @@ export function FightHeadToHead({
   const rows = [...(fought ? [current] : []), ...others].sort(
     (a, b) => (b.eventDate ?? "").localeCompare(a.eventDate ?? "") || b.fightId - a.fightId,
   );
+  return (
+    <JaulaBand id="previos" labelledBy="pv-t">
+      <>
+        <Rotulo id="pv-t" title="Sus peleas entre ellos" meta={<b>En la UFC</b>} />
+        <HeadToHeadMeetings red={red} blue={blue} rows={rows} currentId={fightId} />
+      </>
+    </JaulaBand>
+  );
+}
+
+/**
+ * The headline and the rows of «Sus peleas entre ellos», shared by the fight
+ * page (slot 9, THIS fight marked «Este combate») and /enfrentamiento (no
+ * current fight: `currentId` null), so both pages draw one template.
+ */
+export function HeadToHeadMeetings({
+  red,
+  blue,
+  rows,
+  currentId,
+}: {
+  red: Pair;
+  blue: Pair;
+  /** Every meeting with a result, newest first. */
+  rows: DirectMatchupFight[];
+  currentId: number | null;
+}) {
   const summary = summarizeDirectMatchups(rows, red.id, blue.id);
   const n = rows.length;
   // One fighter won every meeting: the headline says who (the mock-up's «y ganó Topuria»).
@@ -56,9 +83,7 @@ export function FightHeadToHead({
         ? `, y van ${hi}-${lo}`
         : `, y ${name(summary.redWins > summary.blueWins ? red.name : blue.name)} lleva ${hi}-${lo}`;
   return (
-    <JaulaBand id="previos" labelledBy="pv-t">
-      <>
-        <Rotulo id="pv-t" title="Sus peleas entre ellos" meta={<b>En la UFC</b>} />
+    <>
         <Titular
           secondary
           lede={
@@ -76,7 +101,7 @@ export function FightHeadToHead({
             const outcome = classifyDirectMatchup(m, red.id, blue.id);
             const winnerPair = outcome === "redWin" ? red : outcome === "blueWin" ? blue : null;
             const winner = winnerPair?.name ?? null;
-            const here = m.fightId === fightId;
+            const here = currentId != null && m.fightId === currentId;
             return (
               <li key={m.fightId}>
                 <div className="hd__res">
@@ -114,7 +139,6 @@ export function FightHeadToHead({
             );
           })}
         </ol>
-      </>
-    </JaulaBand>
+    </>
   );
 }

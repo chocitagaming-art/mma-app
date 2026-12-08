@@ -499,13 +499,20 @@ describe("badges de desenlace: sólidos, y por eso inmunes al hover", () => {
   // --plate-2), so it measures the same two things on them: solid plates, and
   // never a corner colour on the outcome.
   it("y el componente los consume: placas opacas, nada de tinte transparente", () => {
-    const src = readFileSync(
+    // 8-dic-2026: /enfrentamiento draws its rows with the fight page's
+    // HeadToHeadMeetings (one template), so the row measured is that one.
+    const client = readFileSync(
       fileURLToPath(new URL("../components/matchup-client.tsx", import.meta.url)),
       "utf8",
     );
-    const start = src.indexOf('className="hd__r"');
-    expect(start, "la fila del historial directo (.hd__r)").toBeGreaterThan(-1);
-    const row = src.slice(start, src.indexOf("</Link>", start));
+    expect(client).toContain("<HeadToHeadMeetings");
+    const src = readFileSync(
+      fileURLToPath(new URL("../components/fight/fight-head-to-head.tsx", import.meta.url)),
+      "utf8",
+    );
+    const start = src.indexOf('<ol className="hd">');
+    expect(start, "la fila del historial directo (.hd)").toBeGreaterThan(-1);
+    const row = src.slice(start, src.indexOf("</ol>", start));
     expect(row).toContain('"plate plate--win"');
     expect(row).toContain('"plate plate--dim"');
     expect(row).not.toMatch(/bg-\w+\/\d+/);

@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { FightHeadToHead } from "@/components/fight/fight-head-to-head";
+import { FightHeadToHead, HeadToHeadMeetings } from "@/components/fight/fight-head-to-head";
 import type { DirectMatchupFight } from "@/lib/types";
 
 // Slot 9 «Sus peleas entre ellos» (mock-up A): a cage band, the winner's face
@@ -58,5 +58,23 @@ describe("FightHeadToHead", () => {
     expect(out.match(/class="hd__face"/g) ?? []).toHaveLength(2);
     expect(out).toContain("ade.png");
     expect(out).toContain("per.png");
+  });
+});
+
+// Final side-by-side check (8-dic-2026): /enfrentamiento?red=6493&blue=5828
+// must share the fight page's template, and its «Enfrentamientos previos» was
+// the old list (score + plain rows). The rows and the headline now come from
+// ONE piece, HeadToHeadMeetings, with no «Este combate» (no current fight).
+describe("HeadToHeadMeetings (/enfrentamiento)", () => {
+  it("one meeting: «Se han cruzado 1 vez, y ganó Topuria», the winner's face and «Ver la pelea»", () => {
+    const top = { id: 5828, name: "Ilia Topuria", headshotUrl: "https://example.com/top.png" };
+    const oli = { id: 6493, name: "Charles Oliveira", headshotUrl: null };
+    const out = renderToStaticMarkup(
+      createElement(HeadToHeadMeetings, { red: oli, blue: top, rows: [m(3422, 5828, "2025-06-28")], currentId: null }),
+    );
+    expect(text(out)).toContain("Se han cruzado 1 vez, y ganó Topuria");
+    expect(out.match(/class="hd__face"/g) ?? []).toHaveLength(1);
+    expect(out).toMatch(/<a class="btn btn--go hd__go" href="\/fights\/3422">Ver la pelea/);
+    expect(out).not.toContain("Este combate");
   });
 });

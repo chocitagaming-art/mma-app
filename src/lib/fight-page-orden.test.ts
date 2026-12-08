@@ -142,7 +142,9 @@ describe("/enfrentamiento: el mismo orden", () => {
 
   it("el marcador del cara a cara lleva a #previos y «Ver la pelea» es un botón-placa", () => {
     expect(client).toContain('href="#previos"');
-    expect(client).toMatch(/className="btn btn--go hd__go"/);
+    // The rows are the fight page's (HeadToHeadMeetings): its «Ver la pelea» is the button-plate.
+    expect(client).toContain("<HeadToHeadMeetings");
+    expect(leer("../components/fight/fight-head-to-head.tsx")).toMatch(/className="btn btn--go hd__go"/);
   });
 });
 
