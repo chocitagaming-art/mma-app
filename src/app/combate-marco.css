@@ -89,3 +89,8 @@
 .cierre__p{margin:var(--s2) 0 0;max-width:52ch;color:var(--ink-2)}
 .cierre__acts{display:flex;flex-wrap:wrap;gap:var(--s4)}
 @media (max-width:767px){.cierre__acts{width:100%}.cierre__acts .btn{flex:1 1 100%;min-width:0;white-space:normal;line-height:1.15;text-align:center}}
+
+/* ── Slot 4 · the player's hint («Toca para ver») in the template's label
+   letter, not the old mono (review of 8-dic-2026). Fight page only: the
+   /en-vivo poster keeps its own. */
+#video [data-poster-hint]{font-family:var(--f-display);font-weight:600;font-stretch:118%;letter-spacing:.07em}

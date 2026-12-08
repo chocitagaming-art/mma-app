@@ -26,11 +26,13 @@ describe("/fights/[id]: el orden fijo de huecos", () => {
   it("1 cara a cara → 2 clave → 3 pronóstico → 4 vídeo → 5 la pelea → 6 silueta → 7 radar → 8 cifras → 9 entre ellos → 10 cierre", () => {
     ordered(page, [
       "<FightPageFaceOff",
-      "HUECO 2",
+      // the real components, not the «HUECO n» comments (review of 8-dic-2026:
+      // moving the JSX and leaving the comment behind stayed green)
+      "<FightKeyBand",
       "<FrozenForecastBand",
       'id="video"',
       'id="pelicula"',
-      "HUECO 6",
+      "<FightSilhouetteBand",
       'id="radar"',
       "<FoldOnPhone",
       "<RoundByRound",
@@ -166,5 +168,17 @@ describe("hueco 10 · el cierre no desborda en el móvil", () => {
     const phone = /@media \(max-width:767px\)\{([^@]*?)\}\s*$/m.exec(css.slice(css.indexOf(".cierre__acts{")))?.[1] ?? "";
     expect(phone).toMatch(/\.cierre__acts \.btn\{[^}]*white-space:normal/);
     expect(phone).toMatch(/\.cierre__acts \.btn\{[^}]*min-width:0/);
+  });
+});
+
+// Review of 8-dic-2026 (/fights/4573): «TOCA PARA VER» came out in IBM Plex
+// Mono inside slot 4. On the fight page only (the /en-vivo poster is not
+// touched), the hint takes the template's label letter.
+describe("hueco 4 · el rótulo del reproductor con la letra de la plantilla", () => {
+  const css = leer("../app/combate-marco.css");
+  const poster = leer("../components/playback/poster-art.tsx");
+  it("el aviso del póster lleva su asa y, en #video, la letra de rótulo (no monoespaciada)", () => {
+    expect(poster).toMatch(/data-poster-hint=""/);
+    expect(css).toMatch(/#video \[data-poster-hint\]\{[^}]*font-family:var\(--f-display\)/);
   });
 });

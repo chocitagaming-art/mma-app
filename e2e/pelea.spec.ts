@@ -65,7 +65,8 @@ test("pelea terminada (14232): el resultado arriba y la línea de cuotas al fina
   // pc-orden (option A, 8-dic-2026): the radar (slot 7) rises above the full
   // figures (slot 8: round by round, then the stats). Without a film the grip
   // is no longer a band of its own at the top: it goes into the figures.
-  const b = ["radar", "asaltos", "estadisticas"].map((id) => orden.indexOf(id));
+  // Review of 8-dic-2026: the silhouette (slot 6) is measured too, before the radar.
+  const b = ["silueta", "radar", "asaltos", "estadisticas"].map((id) => orden.indexOf(id));
   expect(b.every((i) => i > 0), `faltan bandas (orden: ${orden.join(", ")})`).toBe(true);
   expect([...b].sort((x, y) => x - y), `orden: ${orden.join(", ")}`).toEqual(b);
 
