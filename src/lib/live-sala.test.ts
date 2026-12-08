@@ -346,4 +346,22 @@ describe("previaView · the model's preview of the next card (frozen > this morn
   it("nothing for any fight: null", () => {
     expect(previaView(groupBoutsBySegment(CARD), null, {}, false)).toBeNull();
   });
+
+  // Review of 8-dic-2026, finding 5: the headline is the MAIN EVENT's line. With
+  // no forecast for it and one for the co-main, the first row was the co-main
+  // and became «En el estelar no coinciden» with Pereira's surname.
+  it("the main event without a forecast: the list stays, the headline is not the co-main's", () => {
+    const forecasts: EventForecasts = { ours: [], model: [frozen("model", 21, 22, 0.3)], casas: [frozen("casas", 21, 22, 0.6)] };
+    const view = previaView(groupBoutsBySegment(CARD), forecasts, {}, false)!;
+    expect(view.sections.flatMap((s) => s.rows).map((r) => r.bout.fightId)).toEqual([2]);
+    expect(view.headline).toBeNull();
+  });
+
+  it("the main event is found by its bout order on the whole card, not by the first row", () => {
+    // The card arrives with the co-main first; the main event (order 1) has its forecast.
+    const card = [CARD[1], CARD[0], CARD[2], CARD[3]];
+    const forecasts: EventForecasts = { ours: [], model: [frozen("model", 11, 12, 0.47), frozen("model", 21, 22, 0.8)], casas: [] };
+    const view = previaView(groupBoutsBySegment(card), forecasts, {}, false)!;
+    expect(view.headline).toMatchObject({ model: "Lopes", tier: "pareja" });
+  });
 });

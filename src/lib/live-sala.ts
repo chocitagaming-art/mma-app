@@ -1,5 +1,6 @@
 import type { BoutSection } from "@/lib/event-sections";
 import { parseEventTimestamp } from "@/lib/event-time";
+import { mainBoutOf } from "@/lib/event-card";
 import { displayLastName } from "@/lib/fight-headline";
 import { boutOutcome } from "@/lib/fight-result";
 import {
@@ -337,7 +338,26 @@ export function previaView(
     if (rows.length > 0) out.push({ key: s.key, label: s.label, rows });
   }
   if (out.length === 0) return null;
-  const first = out[0].rows[0];
+  // Review of 8-dic-2026, finding 5: the headline is the MAIN EVENT's line. It is
+  // found on the whole card (mainBoutOf: its bout order, else its belt), never as
+  // «the first row with a forecast»: with none for the main event that was the
+  // co-main, told as «En el estelar…». No row for it → the list, no headline.
+  const allBouts = sections.flatMap((s) => s.bouts);
+  const mainFightId = (mainBoutOf(allBouts) ?? allBouts[0] ?? null)?.fightId;
+  const first = out.flatMap((s) => s.rows).find((r) => r.bout.fightId === mainFightId) ?? null;
+  return {
+    frozen: allFrozen,
+    mixed: anyFrozen && !allFrozen,
+    sections: out,
+    headline: first ? mainHeadline(first, frozenRows, pro) : null,
+  };
+}
+
+function mainHeadline(
+  first: PreviaRow,
+  frozenRows: Map<number, { casas: ForecastLine | null }>,
+  pro: boolean,
+): NonNullable<PreviaView["headline"]> {
   const who = (corner: Corner | null) =>
     corner === "red" ? surname(first.bout.red.name) : corner === "blue" ? surname(first.bout.blue.name) : null;
   // Behind Pro the headline does not set the model against the bookmakers either
@@ -350,14 +370,9 @@ export function previaView(
     return market ? favoriteOf(market.redImplied).corner : null;
   })();
   return {
-    frozen: allFrozen,
-    mixed: anyFrozen && !allFrozen,
-    sections: out,
-    headline: {
-      model: who(first.corner),
-      casas: who(firstCasas),
-      differs: first.corner != null && firstCasas != null && first.corner !== firstCasas,
-      tier: first.tier,
-    },
+    model: who(first.corner),
+    casas: who(firstCasas),
+    differs: first.corner != null && firstCasas != null && first.corner !== firstCasas,
+    tier: first.tier,
   };
 }
