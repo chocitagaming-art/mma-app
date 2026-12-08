@@ -56,6 +56,16 @@ export async function expectNoHorizontalOverflow(page: Page, label: string): Pro
 // the served HTML (layout.tsx), so this only checks that the document is there
 // and dark: it was never more of a hydration gate than that script was.
 //
+// [d-9] It also waits until React has REVEALED every streamed Suspense boundary
+// it already holds. React 19.2 batches those reveals: content that streams in
+// after the fallback's first frame waits in a <div hidden id="S:n"> up to 300 ms
+// (`$RC` → `$RV`), often past the `load` that page.goto waits for. That script
+// of next-themes stalled the parser until the CSS arrived, so before d-9 the
+// content was revealed before the first paint and nobody saw the wait; without
+// it «/en-vivo (previa)» measured the root fallback (the home's skeleton) in 4
+// of 8 runs (e2e/esperar-hidratacion.spec.ts). A segment is only there while
+// its reveal is queued: React removes the div when it swaps the content in.
+//
 // Vivía dentro de interfaz.spec.ts; se trae aquí el 28-sep-2026 para que la
 // usen también las pestañas del libra por libra (portada-p4p.spec.ts).
 export async function esperarHidratacion(page: Page): Promise<void> {
@@ -63,7 +73,8 @@ export async function esperarHidratacion(page: Page): Promise<void> {
     .poll(() =>
       page.evaluate(() => {
         const clases = document.documentElement.classList;
-        return clases.contains("dark");
+        const sinRevelar = document.querySelector('div[hidden][id^="S:"]');
+        return clases.contains("dark") && sinRevelar === null;
       }),
     )
     .toBe(true);
