@@ -2,8 +2,10 @@ import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { SplitBar } from "@/components/broadcast/split-bar";
 import { HowItEnds, WhatWeighed } from "@/components/forecast/forecast-board";
+import { ProOnly } from "@/components/pro-only";
 import { formatModelDate, formatWeightClass } from "@/lib/format";
 import { LOW_CONFIDENCE_NOTE } from "@/lib/low-confidence";
+import { PRO_GATE_ENABLED } from "@/lib/pro";
 import type { PredictionResponse } from "@/lib/prediction";
 
 import { CornerSignals } from "./corner-cards";
@@ -27,6 +29,12 @@ type PredictionSectionProps = {
   // Divisiones distintas entre esquinas: el enfrentamiento es hipotético y la
   // predicción debe avisarlo (dueño, 11-jul).
   hypothetical?: boolean;
+  /**
+   * [d-19] The Pro switch (lib/pro.ts), as on the fight page: on, the exact
+   * figure and the «why» (factors, method, explanation) go behind <ProOnly>;
+   * who the model picks and the confidence stay free. Off: no change at all.
+   */
+  proEnabled?: boolean;
 };
 
 function pct(value: number): string {
@@ -42,6 +50,7 @@ export function PredictionSection({
   showPrediction,
   handlePredict,
   hypothetical = false,
+  proEnabled = PRO_GATE_ENABLED,
 }: PredictionSectionProps) {
   const shown = showPrediction && prediction ? prediction : null;
   const red = shown?.fighters.red.name ?? "";
@@ -97,7 +106,7 @@ export function PredictionSection({
               <i />
               <i />
             </span>
-            <span>Despertando el motor… la primera vez puede tardar hasta un minuto.</span>
+            <span>Despertando el motor… la primera vez puede tardar hasta medio minuto.</span>
           </p>
         ) : null}
         {unavailable ? (
@@ -146,11 +155,14 @@ export function PredictionSection({
                 <span className="lbl">{formatWeightClass(shown.context.weightClass)}</span>
               ) : null}
             </div>
-            <SplitBar red={redShare} label={(r, b) => `El modelo da a ${red} un ${r} % y a ${blue} un ${b} %`} />
-            <div className="pr__names" aria-hidden="true">
-              <span>{red}</span>
-              <span>{blue}</span>
-            </div>
+            {/* [d-19] [pro] the model's exact figure (as on the fight page). */}
+            <ProOnly enabled={proEnabled}>
+              <SplitBar red={redShare} label={(r, b) => `El modelo da a ${red} un ${r} % y a ${blue} un ${b} %`} />
+              <div className="pr__names" aria-hidden="true">
+                <span>{red}</span>
+                <span>{blue}</span>
+              </div>
+            </ProOnly>
           </div>
           {!shown.lowConfidence && favoriteName ? (
             <p className="pr__fav">
@@ -161,34 +173,39 @@ export function PredictionSection({
             </p>
           ) : null}
 
+          {/* [d-19] [pro] the «why»: method, factors and the explanation. The
+              signals per corner are each fighter's own record: free. */}
           <div className="predx">
-            {shown.methodPrediction ? (
-              <div className="predx__b">
-                {/* [pc-pronostico] three plates, the fight page's piece (no MethodBars). */}
-                <HowItEnds
-                  method={shown.methodPrediction}
-                  note={
-                    <>
-                      Probabilidad de cada final, gane quien gane. Base histórica UFC: decisión ~50 %, KO/TKO ~31 %,
-                      sumisión ~19 %. El método es lo más difícil de anticipar: el modelo acierta la etiqueta exacta{" "}
-                      {METHOD_ACCURACY_LABEL} de las veces. Léelo como tendencia.
-                    </>
-                  }
-                />
-              </div>
-            ) : null}
+            <ProOnly enabled={proEnabled}>
+              {shown.methodPrediction ? (
+                <div className="predx__b">
+                  {/* [pc-pronostico] three plates, the fight page's piece (no MethodBars). */}
+                  <HowItEnds
+                    method={shown.methodPrediction}
+                    note={
+                      <>
+                        Probabilidad de cada final, gane quien gane. Base histórica UFC: decisión ~50 %, KO/TKO ~31 %,
+                        sumisión ~19 %. El método es lo más difícil de anticipar: el modelo acierta la etiqueta exacta{" "}
+                        {METHOD_ACCURACY_LABEL} de las veces. Léelo como tendencia.
+                      </>
+                    }
+                  />
+                </div>
+              ) : null}
 
-            <div className="predx__b">
-              {/* [pc-pronostico] in plain words, the fight page's piece (no ShapBarsChart). */}
-              <WhatWeighed features={shown.topFeatures} redName={red} blueName={blue} />
-              <p className="predx__note">
-                En conjunto:{" "}
-                <b>
-                  {redShare >= 0.5 ? `${pct(shown.redProbability)} ${red}` : `${pct(shown.blueProbability)} ${blue}`}
-                </b>{" "}
-                · {redShare >= 0.5 ? `${pct(shown.blueProbability)} ${blue}` : `${pct(shown.redProbability)} ${red}`}
-              </p>
-            </div>
+              <div className="predx__b">
+                {/* [pc-pronostico] in plain words, the fight page's piece (no ShapBarsChart). */}
+                <WhatWeighed features={shown.topFeatures} redName={red} blueName={blue} />
+                <p className="predx__note">
+                  En conjunto:{" "}
+                  <b>
+                    {redShare >= 0.5 ? `${pct(shown.redProbability)} ${red}` : `${pct(shown.blueProbability)} ${blue}`}
+                  </b>{" "}
+                  · {redShare >= 0.5 ? `${pct(shown.blueProbability)} ${blue}` : `${pct(shown.redProbability)} ${red}`}
+                </p>
+              </div>
+
+            </ProOnly>
 
             {shown.context.redHistory && shown.context.blueHistory ? (
               <div className="predx__b">
@@ -209,10 +226,12 @@ export function PredictionSection({
               </div>
             ) : null}
 
-            <div className="predx__b">
-              <h3 className="sub">Explicación</h3>
-              <p className="expl">{shown.explanation}</p>
-            </div>
+            <ProOnly enabled={proEnabled}>
+              <div className="predx__b">
+                <h3 className="sub">Explicación</h3>
+                <p className="expl">{shown.explanation}</p>
+              </div>
+            </ProOnly>
           </div>
         </div>
       ) : null}

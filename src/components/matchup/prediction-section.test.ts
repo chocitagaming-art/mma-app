@@ -58,3 +58,73 @@ describe("PredictionSection (/enfrentamiento)", () => {
     expect(html).not.toContain("Probabilidad por método de victoria");
   });
 });
+
+// [d-19] Inventory of 8-dic-2026, finding 1: the waiting note promised «hasta
+// un minuto» while the client gave up at 15 s. Now it retries once by itself
+// after a timeout (two tries of PREDICT_TIMEOUT_MS), and the note says so.
+describe("PredictionSection: the wait says what the client really waits", () => {
+  it("«hasta medio minuto», never «un minuto»", async () => {
+    const { PREDICT_TIMEOUT_MS } = await import("@/components/market-model-comparison");
+    const html = renderToStaticMarkup(
+      createElement(PredictionSection, {
+        loading: true,
+        unavailable: false,
+        error: null,
+        prediction: null,
+        favorite: null,
+        showPrediction: false,
+        handlePredict: () => {},
+      }),
+    );
+    expect(texto(html)).toContain("la primera vez puede tardar hasta medio minuto");
+    expect(texto(html)).not.toContain("un minuto");
+    // two tries of 15 s = 30 s: «medio minuto» is the truth
+    expect(2 * PREDICT_TIMEOUT_MS).toBe(30_000);
+  });
+});
+
+// [d-19] Finding 2: /enfrentamiento gave the whole prediction away, with no
+// <ProOnly>. The same trim as the fight page (pro-gate-fight.test.ts): the
+// exact figure and the «why» (factors, method, explanation) are Pro; who the
+// model picks and the confidence stay free. With the switch off, nothing changes.
+describe("PredictionSection with the Pro switch", () => {
+  const renderPro = (proEnabled: boolean, p = prediction) =>
+    renderToStaticMarkup(
+      createElement(PredictionSection, {
+        loading: false,
+        unavailable: false,
+        error: null,
+        prediction: p,
+        favorite: "red",
+        showPrediction: true,
+        handlePredict: () => {},
+        proEnabled,
+      }),
+    );
+
+  it("on: no exact figure, no factors, no method, no explanation; the notice instead", () => {
+    const t = texto(renderPro(true));
+    expect(t).not.toMatch(/65 %|35 %/);
+    expect(t).not.toContain("Lo que más pesó");
+    expect(t).not.toMatch(/50 % Decisión/);
+    expect(t).not.toContain("Explicación.");
+    expect(t).toContain("Disponible en MMA Status Pro");
+  });
+
+  it("on: who the model picks stays free", () => {
+    const t = texto(renderPro(true));
+    expect(t).toContain("Favorito del modelo Charles Oliveira");
+  });
+
+  it("on: «Baja confianza» stays free", () => {
+    const t = texto(renderPro(true, { ...prediction, lowConfidence: true } as PredictionResponse));
+    expect(t).toContain("Baja confianza");
+  });
+
+  it("off: byte for byte the same as before (no wrapper, no notice)", () => {
+    const html = renderPro(false);
+    expect(html).toBe(render());
+    expect(texto(html)).toContain("Explicación.");
+    expect(texto(html)).not.toContain("Disponible en MMA Status Pro");
+  });
+});

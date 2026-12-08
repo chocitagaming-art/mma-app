@@ -150,6 +150,22 @@ export async function requestPrediction(
   }
 }
 
+/**
+ * [d-19] /enfrentamiento's call: one more try by itself after an «unavailable»
+ * (the model's cold start, inventory of 8-dic-2026: the first press timed out,
+ * the second answered in 265 ms). Never more than two tries, and an error with
+ * its message is not retried. Two tries of PREDICT_TIMEOUT_MS = «hasta medio
+ * minuto», what the waiting note says.
+ */
+export async function requestPredictionPatient(
+  body: unknown,
+  { request = (b: unknown) => requestPrediction(b) }: { request?: (body: unknown) => Promise<PredictionResult> } = {},
+): Promise<PredictionResult> {
+  const first = await request(body);
+  if (first.kind !== "unavailable") return first;
+  return request(body);
+}
+
 export function FightPredictionProvider({
   fightId,
   redFighterId,

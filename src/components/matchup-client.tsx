@@ -32,7 +32,7 @@ import { JaulaBand } from "@/components/broadcast/jaula-band";
 import { FaceOff, type FaceOffFighter } from "@/components/broadcast/face-off";
 import { MirrorTable } from "@/components/broadcast/mirror-table";
 import { Rotulo } from "@/components/broadcast/rotulo";
-import { requestPrediction } from "@/components/market-model-comparison";
+import { requestPredictionPatient } from "@/components/market-model-comparison";
 import { PredictionSection } from "@/components/matchup/prediction-section";
 import { buildCareerFightKey, careerInputOf } from "@/lib/fight-key";
 import { buildFightSilhouette } from "@/lib/fight-silhouette-view";
@@ -256,7 +256,8 @@ export function MatchupClient({
     // limit, a 503 or a timeout as «unavailable», and only our API's Spanish
     // message or a fixed one on screen. Until 29-nov this page parsed the body
     // itself and could show a parser's English message.
-    const result = await requestPrediction(
+    // [d-19] One more try by itself after a timeout (the model's cold start).
+    const result = await requestPredictionPatient(
       buildPredictRequestBody(redFighter.id, blueFighter.id),
     );
     setPrediction(result.kind === "ok" ? result.prediction : null);
