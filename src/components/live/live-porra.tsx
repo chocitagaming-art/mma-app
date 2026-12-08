@@ -211,6 +211,7 @@ export function PorraBoard({
   return (
     <JaulaBand className="sala-porra" labelledBy="porra-t">
       <Rotulo
+        major
         id="porra-t"
         title="¿Quién gana?"
         meta={
