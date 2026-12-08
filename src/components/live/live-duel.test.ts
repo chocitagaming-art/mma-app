@@ -1162,6 +1162,29 @@ describe("LivePrediction con el modelo congelado: «Casas y modelo», dos agujas
     expect(html).not.toContain("verdict");
   });
 
+  // Review 8-dic (Codex, finding 7): with the same figure (71 % and 71 %) the white
+  // needle covered the grey one. Within NEEDLE_NEAR points of each other they go
+  // side by side (ndl--lo / ndl--hi), never one on top of the other.
+  it("con la misma cifra (71 % y 71 %), las dos agujas lado a lado: la de las casas a la izquierda", () => {
+    const html = nb(pred("combate", row(bout()), { model: 0.71, proEnabled: false }));
+    expect(html).toMatch(/class="ndl ndl--c ndl--lo" style="left:29%"/);
+    expect(html).toMatch(/class="ndl ndl--m ndl--hi" style="left:29%"/);
+  });
+
+  it("cerca (1 punto), la que está más a la izquierda va a la izquierda; lejos, como siempre", () => {
+    const near = nb(pred("combate", row(bout()), { model: 0.72, proEnabled: false }));
+    expect(near).toMatch(/class="ndl ndl--c ndl--hi" style="left:29%"/);
+    expect(near).toMatch(/class="ndl ndl--m ndl--lo" style="left:28%"/);
+    const far = nb(pred("combate", row(bout()), { model: MODEL_RED, proEnabled: false }));
+    expect(far).not.toMatch(/ndl--lo|ndl--hi/);
+  });
+
+  it("el CSS separa la pareja: cada una a un lado de su sitio, sin que el anillo de una tape a la otra", () => {
+    const css = readFileSync(fileURLToPath(new URL("../../app/en-vivo/directo-duelo.css", import.meta.url)), "utf8");
+    expect(css).toMatch(/\.dir \.ndl--lo \{ margin-left: -5px; \}/);
+    expect(css).toMatch(/\.dir \.ndl--hi \{ margin-left: 1px; \}/);
+  });
+
   it("si coinciden, no hay placa", () => {
     const html = nb(pred("combate", row(bout()), { model: 0.66, proEnabled: false }));
     expect(html).toContain("Casas y modelo");
