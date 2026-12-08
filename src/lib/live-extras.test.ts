@@ -203,6 +203,29 @@ describe("loadLiveExtras · real path", () => {
     expect(extras.sala?.next).toMatchObject({ event: NEXT_DETAIL, weighIns: [], forecasts: null, previews: {} });
   });
 
+  it("estado sin («semana»), the snapshot already read the same event: its detail and weigh-in are reused, not asked again", async () => {
+    hero = HERO_SEMANA;
+    const weighIn = { fightId: 50001, fighterId: 1, fighterName: "A", headshotUrl: null, weightLbs: 185, missedWeight: false };
+    const s = {
+      ...snap(),
+      phase: "none",
+      candidate: { id: 1106 },
+      event: NEXT_DETAIL,
+      weighIns: [weighIn],
+    } as unknown as LiveSnapshot;
+    const extras = await loadLiveExtras(view("sin", null), s);
+    expect(calls.sort()).toEqual(["forecasts:1106", "hero", "last", "preview:50001"]);
+    expect(extras.sala?.next).toMatchObject({ event: NEXT_DETAIL, weighIns: [weighIn] });
+  });
+
+  it("estado sin («semana»), the snapshot's candidate is another event: the next one is read", async () => {
+    hero = HERO_SEMANA;
+    const s = { ...snap(), phase: "none", candidate: { id: 999 }, event: { id: 999, bouts: [] }, weighIns: [] } as unknown as LiveSnapshot;
+    await loadLiveExtras(view("sin", null), s);
+    expect(calls).toContain("detail:1106");
+    expect(calls).toContain("weighins:1106");
+  });
+
   it("estado sin: [d-20] the last winner's body photos are no longer asked for (the room draws no figure)", async () => {
     await loadLiveExtras(view("sin", null), snap());
     expect(calls.some((c) => c.startsWith("body:"))).toBe(false);

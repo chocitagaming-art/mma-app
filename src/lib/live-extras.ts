@@ -92,8 +92,9 @@ async function withCornerBodies(hero: NextEventHero | null): Promise<NextEventHe
 async function loadSala(
   nextHero: NextEventHero | null,
   lastEvent: LastEventResults | null,
-  now: Date,
+  snap: LiveSnapshot,
 ): Promise<SalaExtras> {
+  const now = snap.now;
   if (salaPhase(nextHero, now) === "revive") {
     if (!lastEvent) return { last: null, next: null };
     const main = mainBoutOf(lastEvent.sections?.length ? lastEvent.sections.flatMap((s) => s.bouts) : lastEvent.bouts);
@@ -109,9 +110,13 @@ async function loadSala(
     };
   }
   if (!nextHero) return { last: null, next: null };
+  // The snapshot already read the candidate's detail and weigh-in (on Thursday
+  // and Friday morning it IS the next night, still out of its 24 h window):
+  // reused, so the uncached weigh-in is not asked twice per request.
+  const same = snap.candidate?.id === nextHero.id && snap.event != null;
   const [event, weighIns, forecasts] = await Promise.all([
-    quietly("getEventDetail (next)", () => getEventDetail(nextHero.id)),
-    quietly("getEventWeighIns (next)", () => getEventWeighIns(nextHero.id)),
+    same ? snap.event : quietly("getEventDetail (next)", () => getEventDetail(nextHero.id)),
+    same ? snap.weighIns : quietly("getEventWeighIns (next)", () => getEventWeighIns(nextHero.id)),
     quietly("getEventForecasts (next)", () => getEventForecasts(nextHero.id)),
   ]);
   if (!event) return { last: null, next: null };
@@ -164,6 +169,6 @@ export async function loadLiveExtras(view: LiveView, snap: LiveSnapshot): Promis
     idle ? quietly("getLastEventResults", () => getLastEventResults()) : Promise.resolve(null),
   ]);
   const lastWinnerBody = null;
-  const sala = idle ? await loadSala(nextHero, lastEvent, snap.now) : null;
+  const sala = idle ? await loadSala(nextHero, lastEvent, snap) : null;
   return { bodies, nextHero, lastEvent, lastWinnerBody, sala };
 }
