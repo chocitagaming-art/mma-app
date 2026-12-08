@@ -9,6 +9,7 @@ import { displayLastName } from "@/lib/fight-headline";
 import { formatMethod, formatMethodCategory, formatWeightClass, isDecisionMethod } from "@/lib/format";
 import { endedWords, liveClock, REST_WORD, WAIT_TITLE } from "@/lib/live-clock";
 import type { LiveEventTimes } from "@/lib/live-event";
+import { roundCallTitle, roundsLegend, type RoundCall } from "@/lib/live-round-winner";
 import type { LiveRow, LiveView } from "@/lib/live-view-types";
 import { ciudadDeLaSede, sedeCorta } from "@/lib/sede";
 import type { EventBout } from "@/lib/types";
@@ -423,17 +424,102 @@ function sidePlate(view: LiveView, event: LiveHeadEvent, now: Date): ReactNode {
   );
 }
 
+/**
+ * [t6-4] The line under the pills: «Más golpes: X n · Y m» and the note. In
+ * the state line it is `hold` (there, hidden, before the first round closes:
+ * P0-4); on phones (≤ 600 px) the state line has no room for it without
+ * pushing the player, so the page puts a second one in the film's strip,
+ * under the player, and CSS shows one of the two.
+ */
+export function RoundsLegendLine({
+  calls,
+  redName,
+  blueName,
+  hold = false,
+}: {
+  calls: readonly RoundCall[];
+  redName: string;
+  blueName: string;
+  hold?: boolean;
+}) {
+  const legend = roundsLegend(calls, redName, blueName);
+  if (!legend) {
+    return hold ? (
+      <p className="rd-l rd-l--hold" aria-hidden="true">
+        <span className="rd-l__m">{HOLD}</span>
+        <span className="rd-l__n">{HOLD}</span>
+      </p>
+    ) : null;
+  }
+  return (
+    <p className="rd-l">
+      <span className="rd-l__m">
+        Más golpes: <b className="rd-l__r">{`${legend.red.name} ${legend.red.n}`}</b> ·{" "}
+        <b className="rd-l__b">{`${legend.blue.name} ${legend.blue.n}`}</b>
+        {legend.even > 0 ? ` · ${legend.even} ${legend.even === 1 ? "igualado" : "igualados"}` : null}
+      </span>
+      <span className="rd-l__n">{legend.note}</span>
+    </p>
+  );
+}
+
+/**
+ * [t6-4] Mejora 3: the pills and the line under them. Each CLOSED round in
+ * `calls` takes the colour of whoever landed more significant strikes (rd--r /
+ * rd--b; rd--tb marks a tie-break, rd--even «igualado»), and the line says
+ * «Más golpes: X n · Y m» with the tie-breaks and «no es la tarjeta de los
+ * jueces». With no closed round yet the line is there, hidden, so the state
+ * line keeps its height when the first round closes (P0-4).
+ */
+function Rounds({ marks, calls, focus }: { marks: RoundMark[]; calls: RoundCall[]; focus: LiveRow }) {
+  const { red, blue } = focus.bout;
+  const byRound = new Map(calls.map((c) => [c.round, c]));
+  return (
+    <div className="rwrap">
+      <ol className="rounds" aria-label="Asaltos: quién hizo más golpes en cada uno">
+        {marks.map((mark, i) => {
+          // In the break the round just closed is still ESPN's period («live»): it is closed, so it takes its colour too.
+          const c = mark === "done" || mark === "live" ? byRound.get(i + 1) : undefined;
+          const title = c ? roundCallTitle(c, red.name, blue.name) : undefined;
+          const cls = [
+            "rd",
+            `rd--${mark}`,
+            c ? (c.winner === "red" ? "rd--r" : c.winner === "blue" ? "rd--b" : "rd--even") : null,
+            c && c.winner != null && c.by !== "ssl" ? "rd--tb" : null,
+          ]
+            .filter(Boolean)
+            .join(" ");
+          return (
+            <li
+              key={i}
+              className={cls}
+              aria-label={`Asalto ${i + 1}: ${ROUND_WORDS[mark]}${title ? `; ${title}` : ""}`}
+              title={title}
+            >
+              R{i + 1}
+            </li>
+          );
+        })}
+      </ol>
+      <RoundsLegendLine calls={calls} redName={red.name} blueName={blue.name} hold />
+    </div>
+  );
+}
+
 export function LiveHead({
   view,
   event,
   now,
   period = null,
+  rounds = null,
 }: {
   view: LiveView;
   event: LiveHeadEvent;
   now: Date;
   /** ESPN's period of the fight in focus (liveStats.period), for «Asalto N» and the rounds. */
   period?: number | null;
+  /** [t6-4] The closed rounds' calls (lib/live-round-winner.ts); null draws today's plain pills. */
+  rounds?: RoundCall[] | null;
 }) {
   if (view.state === "sin") return null;
   const parts = stateParts(view, event, now, period);
@@ -504,7 +590,9 @@ export function LiveHead({
         </div>
         {/* With no rounds (previa, entre) the phone gives their room to ESPN's label (P0-4). */}
         <div className={marks ? "st__r" : "st__r st__r--solo"}>
-          {marks ? (
+          {marks && rounds && view.focus ? (
+            <Rounds marks={marks} calls={rounds} focus={view.focus} />
+          ) : marks ? (
             <ol className="rounds" aria-label="Asaltos">
               {marks.map((mark, i) => (
                 <li key={i} className={`rd rd--${mark}`} aria-label={`Asalto ${i + 1}: ${ROUND_WORDS[mark]}`}>

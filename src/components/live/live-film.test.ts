@@ -284,6 +284,32 @@ describe("LiveFilm · la tira del móvil (opción D)", () => {
     for (const r of refs) expect(ids(strip())).toContain(r);
   });
 
+  it("[t6-4] tira: lleva la línea de las pastillas («Más golpes: …») entre la gráfica y el enlace; la película entera, no", () => {
+    const line = createElement("p", { className: "rd-l" }, "Más golpes: Topuria 0 · Luna 2");
+    const html = strip({ roundsLegend: line });
+    expect(html).toMatch(/<\/figure><p class="rd-l">Más golpes: Topuria 0 · Luna 2<\/p><a class="fstrip__more"/);
+    expect(render({ roundsLegend: line })).not.toContain("rd-l");
+    // without it, the strip of always
+    expect(strip({ roundsLegend: null })).toBe(strip());
+  });
+
+  it("[t6-4] CSS: la línea de las pastillas no añade alto a la línea de estado en ningún ancho", () => {
+    const css = readFileSync(join(process.cwd(), "src/app/en-vivo/directo-cabecera.css"), "utf8");
+    // ≤ 600 px: hidden in the state line (the strip's copy, under the player, is the one shown)
+    for (const w of [600, 390, 360]) {
+      expect(cssDecl(css, ".dir .st .rd-l", "display", w), `a ${w}`).toBe("none");
+      expect(cssDecl(css, ".dir .st__r", "grid-template-areas", w), `a ${w}`).toBe('"lb lb" "rd n"');
+    }
+    // 601-900 px: in the pills' own row, between them and ESPN's figure
+    for (const w of [900, 768]) {
+      expect(cssDecl(css, ".dir .st__r", "grid-template-areas", w), `a ${w}`).toBe('"lb lb lb" "rd lg n"');
+      expect(cssDecl(css, ".dir .st .rd-l", "grid-area", w), `a ${w}`).toBe("lg");
+    }
+    // the same two rows everywhere: never a third one
+    for (const w of [900, 768, 600, 390]) expect(cssDecl(css, ".dir .st__r", "grid-template-rows", w), `a ${w}`).toBe(".9rem 2.125rem");
+    for (const w of [1440, 901]) expect(cssDecl(css, ".dir .st .rd-l", "display", w), `a ${w}`).toBeNull();
+  });
+
   it("tira sin muestras → null (no deja un título «La película» vacío bajo el vídeo)", () => {
     expect(strip({ samples: [] })).toBe("");
   });
@@ -331,7 +357,8 @@ describe("LiveFilm · la tira del móvil (opción D)", () => {
     const src = readFileSync(join(process.cwd(), "src/app/en-vivo/page.tsx"), "utf8");
     const grid = src.indexOf('<div className="wrap ahora__g">');
     const tvw = src.indexOf('<div className="tvw">', grid);
-    const stripAt = src.indexOf('<LiveFilm {...filmProps} part="strip" />', grid);
+    // [t6-4] the strip also carries the pills' line on phones (roundsLegend)
+    const stripAt = src.indexOf('<LiveFilm {...filmProps} part="strip" roundsLegend={stripLegend} />', grid);
     const odds = src.indexOf("<LivePrediction", grid);
     const sectionEnd = src.indexOf("</section>", grid);
     expect(grid).toBeGreaterThan(0);

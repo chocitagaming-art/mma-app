@@ -100,6 +100,8 @@ export type LiveFilmProps = {
    * its own; its SVG ids carry a suffix so the two never collide.
    */
   part?: "full" | "strip";
+  /** [t6-4] Only in the strip: the line of the pills («Más golpes: …»), which on phones has no room above the player. */
+  roundsLegend?: ReactNode;
   /**
    * [reloj] The record of the fight (bout.endRound / bout.endTime), when there is
    * one: once over, the film's clock is the official end with «final», as the
@@ -202,6 +204,7 @@ export function LiveFilm({
   live = false,
   weightClass,
   part = "full",
+  roundsLegend = null,
   endRound,
   endTime,
   now: pageNow,
@@ -428,6 +431,7 @@ export function LiveFilm({
           {chart}
           {roundBars}
         </figure>
+        {roundsLegend}
         <a className="fstrip__more" href={`#${FILM_DETAIL_ID}`}>
           Leyenda y detalle, más abajo ↓
         </a>

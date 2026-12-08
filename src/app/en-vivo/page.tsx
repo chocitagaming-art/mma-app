@@ -10,7 +10,7 @@ import { VideoBand } from "@/components/playback/broadcast-band";
 import { LiveBoutRow } from "@/components/live/live-bout-row";
 import { LiveDuel, LivePrediction, openerNoOddsNote } from "@/components/live/live-duel";
 import { LiveFilm } from "@/components/live/live-film";
-import { LiveHead, LiveTicker, type LiveHeadEvent } from "@/components/live/live-head";
+import { LiveHead, LiveTicker, RoundsLegendLine, type LiveHeadEvent } from "@/components/live/live-head";
 import { LiveIdle } from "@/components/live/live-idle";
 import { IdleRefresh } from "@/components/live/idle-refresh";
 import { LiveNight } from "@/components/live/live-night";
@@ -21,7 +21,9 @@ import { parseEventTimestamp } from "@/lib/event-time";
 import { cardHeading } from "@/lib/live-card-heading";
 import type { LiveFightStats } from "@/lib/live-stats";
 import { idleWakeAt } from "@/lib/idle-refresh";
+import { liveClock } from "@/lib/live-clock";
 import { loadLiveExtras } from "@/lib/live-extras";
+import { closedRoundCalls, closedThrough } from "@/lib/live-round-winner";
 import { LIVE_PLAYER_COLUMN } from "@/lib/live-player-column";
 import { loadLiveSnapshot, withFixtureSignal } from "@/lib/live-snapshot";
 import { alignForecasts } from "@/lib/model-tally";
@@ -295,6 +297,23 @@ export default async function LivePage() {
   const focusStats = focus ? liveStats.get(focus.bout.fightId) : undefined;
   const period = focusStats?.period ?? null;
 
+  // [t6-4] Mejora 3: who landed more in each CLOSED round of the focus, for the
+  // pills of the state line. Never a round half way: in combate the ones
+  // before ESPN's period, and that one too from the break's first pass.
+  const roundCalls = focus
+    ? closedRoundCalls(
+        sampleSeries.get(focus.bout.fightId) ?? [],
+        focus.bout.red.id,
+        focus.bout.blue.id,
+        closedThrough({
+          state: view.state,
+          period,
+          rest: liveClock(period, focusStats?.displayClock ?? null, focusStats?.statusName ?? null).rest,
+          endRound: focus.bout.endRound,
+        }),
+      )
+    : null;
+
   // The odds bar: the fight in focus; in the previa, the main event (the
   // mock-up's «Favorito de las casas · estelar, 19:00»), with a note when the
   // opener has no odds.
@@ -330,6 +349,11 @@ export default async function LivePage() {
         }
       : null;
   const film = filmProps ? <LiveFilm {...filmProps} /> : null;
+  // [t6-4] On phones the pills' line goes in the strip, under the player (no room above it).
+  const stripLegend =
+    filmProps && roundCalls && roundCalls.length > 0 ? (
+      <RoundsLegendLine calls={roundCalls} redName={filmProps.red.name} blueName={filmProps.blue.name} />
+    ) : null;
 
   const groups = cardGroups(view.rows, slots);
   const hasWeighIns = weighIns.length > 0 || Boolean(event.weighinVideoId);
@@ -346,7 +370,7 @@ export default async function LivePage() {
       {/* AHORA: the event, the state line, the duel, the player and the odds. */}
       <section className="ahora air" aria-labelledby="ev-h">
         <div className="wrap ahora__g">
-          <LiveHead view={view} event={headEvent} now={now} period={period} />
+          <LiveHead view={view} event={headEvent} now={now} period={period} rounds={roundCalls} />
           {focus ? (
             <LiveDuel
               fase={view.state}
@@ -387,7 +411,7 @@ export default async function LivePage() {
               wider and, on phones, hides the same two in «Combate a combate»,
               whose legend and note stay there. Below the player on purpose: it
               grows and shrinks with the fight and must never push it (P0-4). */}
-          {filmProps ? <LiveFilm {...filmProps} part="strip" /> : null}
+          {filmProps ? <LiveFilm {...filmProps} part="strip" roundsLegend={stripLegend} /> : null}
           {prediction ? (
             <LivePrediction
               fase={view.state}

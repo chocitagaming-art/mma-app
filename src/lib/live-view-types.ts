@@ -70,7 +70,13 @@ export type LiveRow = {
   stopped?: true;
 };
 
-export type LiveHeadline = { lead: string; strong: string | null; small: string | null };
+export type LiveHeadline = {
+  lead: string;
+  strong: string | null;
+  /** [t6-4] After the strong part («en golpes»); absent in every headline but the result's story. */
+  tail?: string;
+  small: string | null;
+};
 
 /** Everything the page needs to draw itself, computed on the server. */
 export type LiveView = {

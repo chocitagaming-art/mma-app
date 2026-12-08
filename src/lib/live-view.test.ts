@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { favoriteTally } from "@/lib/event-card";
-import type { FightTimelineSample } from "@/lib/fight-timeline";
+import { mapFightTimelineSample, type FightTimelineSample } from "@/lib/fight-timeline";
 import { resolveLivePhase, type LivePhase } from "@/lib/live-event";
 import type { LiveSnapshot } from "@/lib/live-snapshot";
 import type { LiveFightStats, LiveStatValues } from "@/lib/live-stats";
@@ -1037,5 +1037,57 @@ describe("buildLiveView · e-ko-mitad: la fila sabe si ESPN sostiene el fin de a
   it("la ingesta cae tras el «End R2 · 4:15» → sin `stopped` aunque pasen 5 min; viva, `stopped`", () => {
     expect(koView(KO + 5 * MIN, pg(KO + 10_000)).focus?.stopped ?? false).toBe(false);
     expect(koView(KO + 5 * MIN, pg(KO + 5 * MIN - 5_000)).focus?.stopped).toBe(true);
+  });
+});
+
+// [t6-4] Mejora 4: when the result falls, the headline adds the sentence with
+// the strikes per round (lib/live-round-winner.ts resultStory), from ESPN's
+// samples. Without every round in the samples, today's headline.
+describe("buildLiveView · [t6-4] la frase de los golpes en el titular del resultado", () => {
+  const at = (ms: number) => new Date(ms).toISOString().replace("T", " ").replace(/\.\d+Z$/, "+00");
+  const smp = (period: number, clock: string, red: number, blue: number, ms: number, state = "in") => {
+    const x = mapFightTimelineSample({
+      state,
+      status_name: state === "post" ? "STATUS_FINAL" : `STATUS_IN_PROGRESS`,
+      period,
+      display_clock: clock,
+      stats: { 3: { ssl: red }, 4: { ssl: blue } },
+      sampled_at: at(ms),
+    });
+    if (!x) throw new Error("bad sample");
+    return x;
+  };
+  const end = PRELIMS + 39 * MIN;
+  const bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision - Unanimous", endRound: 3, endTime: "5:00" });
+  // Luna (blue) lands more in every round: 30 a 10 in all.
+  const night = [
+    smp(1, "0:00", 4, 9, end - 16 * MIN),
+    smp(2, "0:00", 7, 20, end - 10 * MIN),
+    smp(3, "0:00", 10, 30, end - 4 * MIN),
+    smp(3, "0:00", 10, 30, end, "post"),
+  ];
+
+  it("resultado: «Luna gana a Topuria a los puntos tras dominar los tres asaltos: 30 a 10 en golpes»", () => {
+    const view = buildLiveView(
+      snap({ now: end + 2 * MIN, bouts, live: [liveRow(byId(bouts, 102), "post")], samples: [postSample(101, PRELIMS + 12 * MIN), [102, night]] }),
+    );
+    expect(view.state).toBe("resultado");
+    expect(view.headline).toEqual({
+      lead: "Luna gana a Topuria a los puntos tras dominar los tres asaltos:",
+      strong: "30 a 10",
+      tail: "en golpes",
+      small: "Decisión unánime tras 3 asaltos. Las casas iban con Topuria, al 71 %.",
+    });
+  });
+
+  it("sin las muestras de todos los asaltos: el titular de siempre", () => {
+    const view = buildLiveView(
+      snap({ now: end + 2 * MIN, bouts, live: [liveRow(byId(bouts, 102), "post")], samples: [postSample(102, end)] }),
+    );
+    expect(view.headline).toEqual({
+      lead: "Luna gana a Topuria",
+      strong: "a los puntos",
+      small: "Decisión unánime tras 3 asaltos. Las casas iban con Topuria, al 71 %.",
+    });
   });
 });
