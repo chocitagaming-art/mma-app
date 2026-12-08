@@ -1,14 +1,13 @@
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { SplitBar } from "@/components/broadcast/split-bar";
+import { HowItEnds, WhatWeighed } from "@/components/forecast/forecast-board";
 import { formatModelDate, formatWeightClass } from "@/lib/format";
 import { LOW_CONFIDENCE_NOTE } from "@/lib/low-confidence";
 import type { PredictionResponse } from "@/lib/prediction";
 
 import { CornerSignals } from "./corner-cards";
 import { METHOD_ACCURACY_LABEL, MODEL_ACCURACY_LABEL } from "./helpers";
-import { MethodBars } from "./method-bars";
-import { ShapBarsChart } from "./shap-bars";
 
 // /enfrentamiento's prediction band (s22, tanda 4; final/enfrentamiento.html §3
 // «Predicción del modelo»): the red button, its waiting and failure notes, and
@@ -165,28 +164,23 @@ export function PredictionSection({
           <div className="predx">
             {shown.methodPrediction ? (
               <div className="predx__b">
-                <h3 className="sub">¿Cómo acaba?</h3>
-                <p>
-                  Probabilidad de cada final, gane quien gane. Base histórica UFC: decisión ~50 %, KO/TKO ~31 %,
-                  sumisión ~19 %: lo interesante es cuánto se desvía este cruce.
-                </p>
-                <MethodBars method={shown.methodPrediction} lowConfidence={shown.lowConfidence} />
-                <p className="predx__note">
-                  El método es lo más difícil de anticipar: el modelo acierta la etiqueta exacta{" "}
-                  {METHOD_ACCURACY_LABEL} de las veces. Léelo como tendencia.
-                </p>
+                {/* [pc-pronostico] three plates, the fight page's piece (no MethodBars). */}
+                <HowItEnds
+                  method={shown.methodPrediction}
+                  note={
+                    <>
+                      Probabilidad de cada final, gane quien gane. Base histórica UFC: decisión ~50 %, KO/TKO ~31 %,
+                      sumisión ~19 %. El método es lo más difícil de anticipar: el modelo acierta la etiqueta exacta{" "}
+                      {METHOD_ACCURACY_LABEL} de las veces. Léelo como tendencia.
+                    </>
+                  }
+                />
               </div>
             ) : null}
 
             <div className="predx__b">
-              <h3 className="sub">Factores clave</h3>
-              <p>Qué inclina la predicción y hacia quién. Lo largo de la barra es cuánto empuja.</p>
-              <ShapBarsChart
-                topFeatures={shown.topFeatures}
-                featureContributions={shown.featureContributions}
-                redName={red}
-                blueName={blue}
-              />
+              {/* [pc-pronostico] in plain words, the fight page's piece (no ShapBarsChart). */}
+              <WhatWeighed features={shown.topFeatures} redName={red} blueName={blue} />
               <p className="predx__note">
                 En conjunto:{" "}
                 <b>

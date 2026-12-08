@@ -115,7 +115,7 @@ test("pelea por disputar con cuotas: casas y «Predecir» en el centro del cara 
   expect(await rotulos()).toEqual(["Favorito de las casas", "Predicción del modelo"]);
   await expect(bloque.locator('.pred__bar[aria-label^="Las casas de apuestas dan a "]')).toHaveCount(1);
   // The long reading stays in the band right under the face-off.
-  await expect(page.locator("#prediccion").getByText("Factores del modelo")).toBeVisible();
+  await expect(page.locator("#prediccion").getByText("Lo que más pesó")).toBeVisible();
 });
 
 for (const ancho of [1440, 390]) {
