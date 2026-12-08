@@ -9,19 +9,16 @@ import { Rotulo } from "@/components/broadcast/rotulo";
 import { Titular } from "@/components/broadcast/titular";
 import { EventBoutRow } from "@/components/event-bout-row";
 import { EventLiveEmbed } from "@/components/event-live-embed";
-import { EventPressConferenceSection } from "@/components/event-press-conference";
 import { EventScheduleLine, EventSectionTime } from "@/components/event-schedule";
 import { EventStartTime } from "@/components/event-start-time";
 import { EventWatchOptions } from "@/components/event-watch-options";
-import { EventWeighInsSection } from "@/components/event-weigh-ins";
 import { BonusPlate, EventCardRow } from "@/components/evento/card-row";
 import { MainFightFiguresPanel, NightFiguresPanel } from "@/components/evento/event-figures";
 import { FavoriteTallyBox } from "@/components/evento/favorite-tally";
 import { ForecastHistoryBand } from "@/components/evento/forecast-history";
 import { ForecastsBlock } from "@/components/evento/forecasts-block";
+import { EventVideosBand } from "@/components/evento/event-videos-band";
 import { EventMainFaceOff } from "@/components/fight/fight-face-off";
-import { FightVideoPlayer } from "@/components/fight-video-player";
-import { VideoBand } from "@/components/playback/broadcast-band";
 import { FighterFullBody } from "@/components/fighter/fighter-full-body";
 import {
   bonusSummary,
@@ -35,6 +32,7 @@ import {
   upcomingMainHeadline,
 } from "@/lib/event-card";
 import { buildMainFigures, buildNightFigures } from "@/lib/event-figures";
+import { buildEventVideos, madridToday } from "@/lib/event-videos";
 import { buildForecastBlock, type ForecastBlock } from "@/lib/forecasts";
 import { groupBoutsBySegment } from "@/lib/event-sections";
 import { listEs } from "@/lib/ficha-view";
@@ -630,95 +628,68 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           some night frozen (the read failed → no band). */}
       {historyBand ? <ForecastHistoryBand history={historyBand} /> : null}
 
-      <div className="wrap evd__videos">
-      {/* El directo de la UFC, entre las peleas y el pesaje. Va ANTES del careo
-          a propósito: el careo es de la víspera y esto es de esta noche, así que
-          lo más actual queda arriba. Si el evento no tiene directo, no se pinta
-          nada — ni un hueco ni un «no disponible». Con 'off' en la columna,
-          tampoco: resolveEventVideo devuelve 'off' y 'off' no es un vídeo. */}
+      {/* El directo de la UFC, entre las peleas y los vídeos de la velada. Va
+          ANTES a propósito: el careo y el pesaje son de la víspera y esto es de
+          esta noche, así que lo más actual queda arriba. Si el evento no tiene
+          directo, no se pinta nada — ni un hueco ni un «no disponible». Con
+          'off' en la columna, tampoco: resolveEventVideo devuelve 'off' y 'off'
+          no es un vídeo. [d-6]: su columna solo se pinta con directo, para no
+          dejar un hueco vacío encima de la banda. */}
       {eventVideo && eventVideo !== "off" ? (
-        <EventLiveEmbed
-          videoId={eventVideo.videoId}
-          videoTitle={eventVideo.title}
-          channel={eventVideo.channel}
-          state={eventVideo.state}
-          eventName={event.name}
-          // 🪤 NO BASTA CON isMainEventFinished, y lo cazó un control positivo:
-          // se puso el vídeo en UFC 306 (2024, completed) y la sección SE PINTÓ.
-          //
-          // El motivo es que esa función se rinde cuando ningún combate tiene
-          // `bout_order` —devuelve false porque no sabe cuál es el estelar— y en
-          // el histórico eso es lo normal: los 10 combates del 357 tienen método
-          // y ganador, y los 10 tienen bout_order a NULL. Está pensada para la
-          // ventana del directo, donde ESPN sí lo da.
-          //
-          // Así que se combinan las tres señales, que cubren momentos distintos:
-          //   · isMainEventFinished — la noche de la velada, cuando el estelar ya
-          //     cayó pero el cron todavía no ha marcado el evento;
-          //   · status 'completed'  — el estado normal de un evento pasado;
-          //   · livePhase 'none'    — sin ventana de directo abierta.
-          eventOver={eventOver || event.status === "completed" || livePhase === "none"}
-          className="mt-8"
-        />
+        <div className="wrap evd__videos">
+          <EventLiveEmbed
+            videoId={eventVideo.videoId}
+            videoTitle={eventVideo.title}
+            channel={eventVideo.channel}
+            state={eventVideo.state}
+            eventName={event.name}
+            // 🪤 NO BASTA CON isMainEventFinished, y lo cazó un control positivo:
+            // se puso el vídeo en UFC 306 (2024, completed) y la sección SE PINTÓ.
+            //
+            // El motivo es que esa función se rinde cuando ningún combate tiene
+            // `bout_order` —devuelve false porque no sabe cuál es el estelar— y en
+            // el histórico eso es lo normal: los 10 combates del 357 tienen método
+            // y ganador, y los 10 tienen bout_order a NULL. Está pensada para la
+            // ventana del directo, donde ESPN sí lo da.
+            //
+            // Así que se combinan las tres señales, que cubren momentos distintos:
+            //   · isMainEventFinished — la noche de la velada, cuando el estelar ya
+            //     cayó pero el cron todavía no ha marcado el evento;
+            //   · status 'completed'  — el estado normal de un evento pasado;
+            //   · livePhase 'none'    — sin ventana de directo abierta.
+            eventOver={eventOver || event.status === "completed" || livePhase === "none"}
+            className="mt-8"
+          />
+        </div>
       ) : null}
 
-      {/* Careo oficial (face-off): su propia sección, debajo de las peleas
-          canceladas y justo antes de la rueda de prensa y del pesaje. El video
-          id lo casa match_faceoffs (mma-ingesta) desde el RSS del canal de UFC
-          y se rellena solo por cron para los eventos futuros.
-
-          🪤 «Careo oficial» es el rótulo de la SECCIÓN, no del vídeo: debajo se
-          lee el TÍTULO REAL de lo que se va a reproducir (migración 029). El día
-          que el matcher casó un short de 17 s titulado «what are these faceoffs
-          saying?! #ufc331», la ficha del UFC 331 seguía diciendo «Careo oficial»
-          tan tranquila. Con el título a la vista, un vídeo equivocado se delata
-          solo. Los 29 careos casados antes de la migración no tienen título: ahí
-          se mantiene el comportamiento de siempre.
-
-          Tarea 9 (15-oct): la columna de 768 px va en la SECCIÓN, rótulo
-          incluido, igual que el directo y el póster. En escritorio el careo
-          empezaba 96 px a la izquierda del directo; centrar solo el vídeo
-          habría dejado «Careo oficial» pegado a la izquierda. */}
-      {event.faceoffVideoId ? (
-        <section className="mx-auto mt-8 w-full max-w-3xl">
-          {/* t1/careo-marco (3-dic): the heading in the page's rótulo (as the
-              weigh-in's) and the player in the live player's frame, with the
-              real title on the broadcast band under it (VideoBand). */}
-          <h2 className="mb-4 leading-none">
-            <span className="rotulo__t">Careo oficial</span>
-          </h2>
-          <VideoBand brand="Careo oficial" title={event.faceoffVideoTitle}>
-            <FightVideoPlayer
-              videoId={event.faceoffVideoId}
-              title={event.faceoffVideoTitle ?? `Careo · ${event.name}`}
-              label="Careo oficial"
-            />
-          </VideoBand>
-        </section>
-      ) : null}
-
-      {/* La rueda de prensa (migración 033), justo después del careo, que a
-          menudo sale de esa misma conferencia (el del UFC 333 se titula
-          «Careos de la Conferencia»). Se fija solo a mano y, sin vídeo, no
-          pinta nada. Si es el mismo vídeo que el careo o el pesaje, no se
-          repite. Fuera del turnero, como el careo y el pesaje (tarea 8). */}
-      <EventPressConferenceSection
-        videoId={event.pressVideoId}
-        videoTitle={event.pressVideoTitle}
-        eventName={event.name}
-        alreadyShown={[event.faceoffVideoId, event.weighinVideoId]}
-      />
-
-      {/* BE2: pesaje oficial (solo pinta si hay filas o vídeo). El vídeo del
-          pesaje (migración 029) viaja con la sección, encima de la tabla. */}
-      <EventWeighInsSection
+      {/* [d-6] «Vídeos de la velada» (maqueta-d-6-reproductor-pesaje.html): the
+          face-off, the press conference and the weigh-in in ONE player with
+          its list (the last published on first), and the weigh-in table
+          beside its headline, in a cage band. It replaces the three loose
+          sections of the 768 px column. The ids and the REAL titles go in here:
+          on screen the band reads the video's own title, never «Careo oficial»
+          alone (the UFC 331 short, migration 029). The same id is never listed
+          twice, and the press conference is set by hand only (migration 033). */}
+      <EventVideosBand
+        videos={buildEventVideos({
+          eventName: event.name,
+          eventDate: event.eventDate,
+          upcoming: isUpcoming,
+          faceoffVideoId: event.faceoffVideoId,
+          faceoffVideoTitle: event.faceoffVideoTitle,
+          pressVideoId: event.pressVideoId,
+          pressVideoTitle: event.pressVideoTitle,
+          weighinVideoId: event.weighinVideoId,
+          weighinVideoTitle: event.weighinVideoTitle,
+          today: madridToday(new Date()),
+          hasWeighIns: weighIns.length > 0,
+        })}
         weighIns={weighIns}
         bouts={event.bouts}
-        videoId={event.weighinVideoId}
-        videoTitle={event.weighinVideoTitle}
-        eventName={event.name}
+        eventDate={event.eventDate}
+        sede={sedeEs(event.location)}
       />
-      </div>
     </div>
   );
 }

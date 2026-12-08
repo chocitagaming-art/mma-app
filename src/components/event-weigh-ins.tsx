@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 
 import { FightVideoPlayer } from "@/components/fight-video-player";
@@ -193,6 +194,16 @@ function Side({ weighIn, corner }: { weighIn: EventWeighIn | null; corner: "r" |
           <span className="wi__w">
             {isWeight(weighIn.weightLbs) ? `${lbsText(weighIn.weightLbs)} lb` : "—"}
             <small>{kgText(weighIn.weightLbs)}</small>
+            {/* [d-6] 5.2: a white tick for whoever made the weight (never colour
+                alone: the words are for a screen reader). */}
+            {isWeight(weighIn.weightLbs) && !weighIn.missedWeight ? (
+              <span className="wi__ok" title="Dio el peso">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M20 6.5 9.5 17 4 11.5" />
+                </svg>
+                <span className="sr-only">dio el peso</span>
+              </span>
+            ) : null}
           </span>
           {weighIn.missedWeight ? (
             <span className="plate" title="No alcanzó el límite de peso de su categoría">
@@ -211,8 +222,93 @@ function Division({ bout }: { bout: EventBout | null }) {
   return (
     <td className="wi__k">
       {name}
-      {limit != null ? <b>{`${limit} lb`}</b> : null}
+      {/* [d-6] 5.2: the limit in kilos too («155 lb · 70,3 kg»). */}
+      {limit != null ? (
+        <>
+          <b>{`${limit} lb`}</b>
+          <i>{kgText(limit)}</i>
+        </>
+      ) : null}
     </td>
+  );
+}
+
+/** The rows: one per bout, red left, blue right, division and limit in the middle. */
+function WeighInTable({ rows }: { rows: WeighInRow[] }) {
+  return (
+    <table className="wi" aria-label="Pesos por combate: esquina roja a la izquierda, azul a la derecha">
+      <colgroup>
+        <col />
+        <col className="wi__col-k" />
+        <col />
+      </colgroup>
+      <thead>
+        <tr>
+          <th scope="col">
+            <span className="sr-only">Esquina roja</span>
+          </th>
+          <th scope="col">
+            <span className="sr-only">División y límite</span>
+          </th>
+          <th scope="col">
+            <span className="sr-only">Esquina azul</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr
+            key={row.key}
+            className={row.red?.missedWeight || row.blue?.missedWeight ? "miss" : undefined}
+          >
+            <Side weighIn={row.red} corner={row.bout ? "r" : "x"} />
+            <Division bout={row.bout} />
+            <Side weighIn={row.blue} corner={row.bout ? "b" : "x"} />
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function WeighInNote() {
+  return (
+    <p className="wi-note">
+      Peso en libras (lb) y kilos. En un combate sin título se permite 1 lb por encima del límite de la
+      división.
+    </p>
+  );
+}
+
+/**
+ * [d-6] The weigh-in of /eventos/[id], inside «Vídeos de la velada» (option
+ * 4.1 of maqueta-d-6): the heading, the headline and the note on the left and
+ * the table on the right in the wide band; one column on a phone (evento.css,
+ * .evv). No video here: it plays in the band's single player. null without rows.
+ */
+export function EventWeighInsBlock({
+  weighIns,
+  bouts,
+  heading,
+}: {
+  weighIns: EventWeighIn[];
+  bouts: EventBout[];
+  // The block's rótulo («Pesaje oficial» and its day), h3 under the band's h2.
+  heading: ReactNode;
+}) {
+  const rows = buildRows(weighIns, bouts);
+  if (rows.length === 0) return null;
+  return (
+    <div className="wib wib--dos">
+      <div className="wib__head">
+        {heading}
+        <Headline rows={rows} bouts={bouts} />
+        <WeighInNote />
+      </div>
+      <div className="wib__rows">
+        <WeighInTable rows={rows} />
+      </div>
+    </div>
   );
 }
 
@@ -264,42 +360,8 @@ export function EventWeighInsSection({
       {rows.length === 0 ? null : (
         <div className="wib__rows">
           <Headline rows={rows} bouts={bouts} />
-          <table className="wi" aria-label="Pesos por combate: esquina roja a la izquierda, azul a la derecha">
-            <colgroup>
-              <col />
-              <col className="wi__col-k" />
-              <col />
-            </colgroup>
-            <thead>
-              <tr>
-                <th scope="col">
-                  <span className="sr-only">Esquina roja</span>
-                </th>
-                <th scope="col">
-                  <span className="sr-only">División y límite</span>
-                </th>
-                <th scope="col">
-                  <span className="sr-only">Esquina azul</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr
-                  key={row.key}
-                  className={row.red?.missedWeight || row.blue?.missedWeight ? "miss" : undefined}
-                >
-                  <Side weighIn={row.red} corner={row.bout ? "r" : "x"} />
-                  <Division bout={row.bout} />
-                  <Side weighIn={row.blue} corner={row.bout ? "b" : "x"} />
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="wi-note">
-            Peso en libras (lb) y kilos. En un combate sin título se permite 1 lb por encima del límite de
-            la división.
-          </p>
+          <WeighInTable rows={rows} />
+          <WeighInNote />
         </div>
       )}
     </section>

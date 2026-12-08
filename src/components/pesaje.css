@@ -101,17 +101,43 @@
     text-decoration-thickness: 2px;
     text-underline-offset: 0.14em;
   }
+  /* [d-6] 5.2: pounds, kilos and the tick in one line; the blue side mirrors it
+     (the tick on the outer edge, as the name). */
   .wib .wi .wi__w {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
     flex: none;
     font: 700 0.98rem/1 var(--f-display);
     font-stretch: 112%;
     white-space: nowrap;
     color: var(--ink);
   }
+  .wib .wi .wi__c:last-child .wi__w {
+    flex-direction: row-reverse;
+  }
   .wib .wi .wi__w small {
-    margin-left: 3px;
     font: 500 0.75rem var(--f-text);
     color: var(--ink-3);
+  }
+  /* [d-6] 5.2 «dio el peso»: a tick in INK, no new colour (the system is red,
+     blue and gold; 27 or 28 green ticks would drown the one who missed). */
+  .wib .wi .wi__ok {
+    display: inline-grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    align-self: center;
+    color: var(--ink);
+  }
+  .wib .wi .wi__ok svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
   .wib .wi .wi__miss {
     display: flex;
@@ -139,6 +165,17 @@
     font-weight: 700;
     color: var(--ink-2);
   }
+  /* [d-6] 5.2: the limit in kilos, under the pounds */
+  .wib .wi .wi__k i {
+    display: block;
+    margin-top: 2px;
+    font: 600 0.72rem/1.1 var(--f-display);
+    font-stretch: 100%;
+    font-style: normal;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    color: var(--ink-3);
+  }
   .wib .wi .wi__none {
     color: var(--ink-3);
   }
@@ -162,6 +199,9 @@
     .wib .wi .wi__k {
       font-stretch: 75%;
       letter-spacing: 0.02em;
+    }
+    .wib .wi .wi__k i {
+      font-stretch: 75%;
     }
     .wib .wi .plate {
       max-width: 100%;
@@ -189,9 +229,20 @@
       overflow-wrap: break-word;
       font-size: 0.95rem;
     }
+    /* the kilos on their own line, under «lb ✓» ([d-6]) */
+    .wib .wi .wi__w {
+      flex-wrap: wrap;
+      row-gap: 3px;
+    }
     .wib .wi .wi__w small {
-      display: block;
-      margin: 3px 0 0;
+      flex-basis: 100%;
+      order: 2;
+    }
+    .wib .wi .wi__ok {
+      order: 1;
+    }
+    .wib .wi .wi__c:last-child .wi__w small {
+      text-align: right;
     }
   }
 }

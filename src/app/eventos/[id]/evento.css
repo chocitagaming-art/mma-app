@@ -958,6 +958,132 @@
     padding-bottom: var(--s8);
   }
 
+  /* ---------- [d-6] «Vídeos de la velada» (maqueta-d-6, final/v2 §3) ----------
+     ONE player (1.7fr) and its list beside it (≥ 300 px) in the cage band; under
+     them the weigh-in: headline and note on the left, the table on the right
+     (option 4.1). One column below 1000 px (player) and 1100 px (weigh-in), as
+     the mock-up. The table's own rules are pesaje.css (.wib), shared with
+     /en-vivo: only its placement is set here. No transition (this sheet moves
+     transform/opacity only): the pressed entry changes at once. */
+  .evd .evv__vw {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+    gap: var(--s6);
+    align-items: start;
+  }
+  .evd .evv .srcs {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 2px solid var(--ink);
+  }
+  .evd .evv .src {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    gap: var(--s3);
+    align-items: center;
+    width: 100%;
+    min-height: 76px;
+    padding: var(--s3) var(--s2);
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+    background: none;
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+  }
+  .evd .evv .src:hover {
+    background: var(--plate);
+  }
+  .evd .evv .src[aria-pressed="true"] {
+    background: var(--plate-2);
+    box-shadow: inset 0 0 0 1px var(--ink-3);
+  }
+  .evd .evv .src[aria-pressed="true"] b {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.16em;
+  }
+  .evd .evv .src:disabled {
+    cursor: default;
+    background: none;
+  }
+  .evd .evv .src:disabled b {
+    color: var(--ink-2);
+  }
+  .evd .evv .src > svg {
+    width: 24px;
+    height: 24px;
+    color: var(--ink-2);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .evd .evv .src b {
+    display: block;
+    font: 800 1.25rem/1 var(--f-display);
+    font-stretch: 74%;
+    text-transform: uppercase;
+  }
+  /* the video's real title, two lines at most */
+  .evd .evv .src__s {
+    display: -webkit-box;
+    margin-top: 4px;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 0.84rem;
+    line-height: 1.3;
+    color: var(--ink-3);
+    overflow-wrap: anywhere;
+  }
+  .evd .evv .wib {
+    margin-top: var(--s7);
+    padding-top: var(--s6);
+    border-top: 1px solid var(--rule);
+  }
+  /* the weigh-in alone (no video): it opens the band */
+  .evd .evv > .wrap > .wib:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+  .evd .evv .wib--dos {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    gap: var(--s6);
+    align-items: start;
+  }
+  .evd .evv .wib .titular {
+    margin-bottom: var(--s3);
+    max-width: 22ch;
+  }
+  .evd .evv .wib:not(.wib--dos) .titular {
+    max-width: 34ch;
+  }
+  .evd .evv .wib .wi-note {
+    max-width: 46ch;
+  }
+  @media (max-width: 1100px) {
+    .evd .evv .wib--dos {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s4);
+    }
+  }
+  @media (max-width: 1000px) {
+    .evd .evv__vw {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s5);
+    }
+  }
+  @media (max-width: 640px) {
+    .evd .evv .src b {
+      font-size: 1.15rem;
+    }
+  }
+
   /* ---------- the desktop rows (≥ 1101 px): one line per fight ---------- */
   @media (min-width: 1101px) {
     .evd .board .fr {

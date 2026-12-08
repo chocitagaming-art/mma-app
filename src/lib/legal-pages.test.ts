@@ -277,6 +277,19 @@ describe("/privacidad cuenta lo que hace el reproductor de YouTube", () => {
     expect(vineta).toMatch(/pesaje/);
   });
 
+  // [d-6] (8-dic-2026, revisión) La rueda de prensa también es un reproductor
+  // de YouTube con miniatura de i.ytimg.com: en la ficha del evento, dentro de
+  // «Vídeos de la velada» con el careo y el pesaje, y en la sala de /en-vivo.
+  // Faltaba en la lista desde que entró (22-oct).
+  it("[d-6] cuenta la rueda de prensa entre los vídeos, y que espera al clic", () => {
+    const inicio = texto.indexOf("Los vídeos: YouTube.");
+    const parrafo = texto.slice(inicio, texto.indexOf("se ven con el reproductor", inicio));
+    expect(inicio).toBeGreaterThan(-1);
+    expect(parrafo).toMatch(/rueda de prensa/);
+    const vineta = texto.slice(texto.indexOf("Lo que espera a que pulses."), texto.indexOf("Lo que hace el reproductor"));
+    expect(vineta).toMatch(/rueda de prensa/);
+  });
+
   it("en Chrome, lo del reproductor se borra con los datos de mmastatus.app", () => {
     // La maqueta se midió con la partición de terceros desactivada: no se
     // puede atribuir a «Chrome» sin más.
@@ -300,7 +313,8 @@ describe("/privacidad cuenta lo que hace el reproductor de YouTube", () => {
     // 28-nov (s22 + c3) el canal para ejercer los derechos pasa del correo,
     // que rebota (mmastatus.app no tiene MX), al formulario de /contacto. El
     // 2-dic, los pósters de los reproductores pasan a ser la miniatura real.
-    expect(texto).toContain("Última actualización: 2 de diciembre de 2026");
+    // El 8-dic [d-6], la rueda de prensa entra en la lista de vídeos.
+    expect(texto).toContain("Última actualización: 8 de diciembre de 2026");
   });
 
   // 2-dic-2026 (el dueño): el póster de las peleas del Salón, de UFC TV y del
@@ -370,6 +384,12 @@ describe("/aviso-legal dice con qué reproductor van los vídeos", () => {
     expect(texto).toMatch(/\/tendencias/);
   });
 
+  it("[d-6] cuenta la rueda de prensa entre los vídeos incrustados", () => {
+    const inicio = texto.indexOf("Los vídeos de YouTube que se ven aquí");
+    const parrafo = texto.slice(inicio, texto.indexOf("reproductor oficial de YouTube", inicio));
+    expect(parrafo).toMatch(/rueda de prensa/);
+  });
+
   // BEFORE it counted the shorts among the embedded videos. NOW (s22, tanda 5)
   // they open on YouTube: out of that list, and said apart.
   it("los shorts de la portada ya no cuentan entre los vídeos incrustados: se abren en YouTube", () => {
@@ -386,8 +406,9 @@ describe("/aviso-legal dice con qué reproductor van los vídeos", () => {
 
   it("lleva la fecha del cambio", () => {
     // Era el 18-oct; el 28-nov (s22 + c3) el contacto de los puntos 1, 3 y 7
-    // pasa del correo, que rebota, al formulario.
-    expect(texto).toContain("Última actualización: 29 de noviembre de 2026");
+    // pasa del correo, que rebota, al formulario. El 8-dic [d-6], la rueda de
+    // prensa entra en la lista de vídeos incrustados.
+    expect(texto).toContain("Última actualización: 8 de diciembre de 2026");
   });
 });
 
