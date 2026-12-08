@@ -146,6 +146,8 @@ describe("[sedes-es] dónde se pinta la sede", () => {
         "components/eventos/week-card.tsx",
         "components/fight/fight-face-off.tsx",
         "components/home/last-event-section.tsx",
+        // [d-20] «La sala» de /en-vivo: la sede de la velada, en la cabecera de «Semana de la velada»
+        "components/live/live-idle.tsx",
         "components/search-hero.tsx",
       ].sort(),
     );

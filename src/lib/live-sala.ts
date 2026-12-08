@@ -1,0 +1,363 @@
+import type { BoutSection } from "@/lib/event-sections";
+import { parseEventTimestamp } from "@/lib/event-time";
+import { displayLastName } from "@/lib/fight-headline";
+import { boutOutcome } from "@/lib/fight-result";
+import {
+  buildForecastBlock,
+  confidenceTier,
+  favoriteOf,
+  type ConfidenceTier,
+  type Corner,
+  type EventForecasts,
+  type ForecastLine,
+} from "@/lib/forecasts";
+import { firstSegmentStart, type LiveEventTimes } from "@/lib/live-event";
+import { modelTally, type TallyRow } from "@/lib/model-tally";
+import { marketFavorite } from "@/lib/odds";
+import type { FightPreview } from "@/lib/previews";
+import type { EventBout } from "@/lib/types";
+import { HORA_CORTE_MADRUGADA, diaLogicoDeVelada, diasHastaLaVelada } from "@/lib/ufc-today";
+
+// [d-20] «La sala»: /en-vivo with no event (phase 1 of the mock-up approved on
+// 8-dic-2026, maqueta-envivo). The page stops looking like the home: a short
+// head («Se enciende sola el sábado a las 23:00», the countdown, the next main
+// event's faces) and, under it, what TODAY is for:
+//   · «revive» (3 days or more to the night, Sunday to Wednesday for a
+//     Saturday): «Así acabó la última», the last night told as the live page
+//     tells it (its figures, the main event's film, the model's hits);
+//   · «semana» (2 days or fewer: Thursday and Friday): the next night's week
+//     (press conference, face-off, weigh-in), its schedule in Spain's time,
+//     where to watch it and the model's preview of each fight.
+// The days are counted on Spain's LOGICAL day of the night (diasHastaLaVelada:
+// the 03:00 main event of a Las Vegas card is still «Saturday»).
+// Pure: the data in, what to draw out (components/live/live-idle.tsx draws it).
+
+export type SalaPhase = "revive" | "semana";
+
+/** From this many days to the night (inclusive) the room is the week of the night. */
+export const SEMANA_FROM_DAYS = 2;
+
+function daysLeft(times: LiveEventTimes | null, now: Date): number | null {
+  return times ? diasHastaLaVelada(times, now) : null;
+}
+
+export function salaPhase(times: LiveEventTimes | null, now: Date): SalaPhase {
+  const days = daysLeft(times, now);
+  return days != null && days >= 0 && days <= SEMANA_FROM_DAYS ? "semana" : "revive";
+}
+
+/** The h1's second line: what the room is today. */
+export function salaTitle(times: LiveEventTimes | null, now: Date): string {
+  const days = daysLeft(times, now);
+  if (salaPhase(times, now) === "revive") return "Así acabó la última";
+  return days != null && days <= 1 ? "Pesaje y pronóstico" : "Semana de la velada";
+}
+
+const MADRID = "Europe/Madrid";
+const WEEKDAY = new Intl.DateTimeFormat("es-ES", { timeZone: MADRID, weekday: "long" });
+const HOUR = new Intl.DateTimeFormat("es-ES", { timeZone: MADRID, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const SHORT_DAY = new Intl.DateTimeFormat("es-ES", { timeZone: MADRID, weekday: "short", day: "numeric" });
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** «a las 23:00», «a la 01:00» (RAE: «a la una»). */
+function atHour(hour: string): string {
+  return hour.startsWith("01:") ? `a la ${hour}` : `a las ${hour}`;
+}
+
+const DAY_MS = 86_400_000;
+const WEEKDAY_UTC = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", weekday: "long" });
+const WEEKDAY_SHORT_UTC = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", weekday: "short" });
+const DAY_OF_MONTH_UTC = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", day: "numeric" });
+const MONTH_UTC = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", month: "long" });
+
+export type SalaLights = { day: string; hour: string; text: string };
+
+/** Beyond this many days the night is not «this week»: its text carries the date, and no strip. */
+export const SALA_WEEK_MAX_DAYS = 6;
+
+const DAY_OF_MONTH = new Intl.DateTimeFormat("es-ES", { timeZone: MADRID, day: "numeric" });
+const MONTH = new Intl.DateTimeFormat("es-ES", { timeZone: MADRID, month: "long" });
+
+/** Before 06:00 in Madrid the start belongs to the night before (lib/ufc-today.ts, /ufc-hoy). */
+function isMadrugada(hour: string): boolean {
+  return Number(hour.slice(0, 2)) < HORA_CORTE_MADRUGADA;
+}
+
+/**
+ * When the page turns into the live one by itself: the first segment's start,
+ * in Spain's time. The day is the night's LOGICAL day, as the strip and the
+ * countdown name it: a 02:00 start on Sunday is «en la madrugada del sábado al
+ * domingo, a las 02:00», never «el domingo». With `now` and the night more
+ * than a week away the text carries its date («el sábado 16 de enero a las
+ * 23:00»), so it is not read as this Saturday. Null with no time: never a guess.
+ */
+export function salaLights(times: LiveEventTimes | null, now?: Date): SalaLights | null {
+  const first = times ? firstSegmentStart(times) : null;
+  if (!first || !times) return null;
+  const hour = HOUR.format(first);
+  const key = diaLogicoDeVelada(times);
+  const day = key ? WEEKDAY_UTC.format(new Date(`${key}T00:00:00Z`)) : WEEKDAY.format(first);
+  const days = now ? diasHastaLaVelada(times, now) : null;
+  const far = days != null && days > SALA_WEEK_MAX_DAYS;
+  if (!isMadrugada(hour)) {
+    const date = far ? ` ${DAY_OF_MONTH.format(first)} de ${MONTH.format(first)}` : "";
+    return { day, hour, text: `el ${day}${date} ${atHour(hour)}` };
+  }
+  const civil = WEEKDAY.format(first);
+  if (!far || !key) return { day, hour, text: `en la madrugada del ${day} al ${civil}, ${atHour(hour)}` };
+  const eve = new Date(`${key}T12:00:00Z`);
+  const eveMonth = MONTH_UTC.format(eve);
+  const month = MONTH.format(first);
+  const eveDate = `${DAY_OF_MONTH_UTC.format(eve)}${eveMonth === month ? "" : ` de ${eveMonth}`}`;
+  return {
+    day,
+    hour,
+    text: `en la madrugada del ${day} ${eveDate} al ${civil} ${DAY_OF_MONTH.format(first)} de ${month}, ${atHour(hour)}`,
+  };
+}
+
+export type SalaDay = { key: string; day: string; what: string; today: boolean };
+
+/**
+ * The strip of four days under the head (the mock-up's «semana»): what the
+ * room shows each day, named from the night's own logical day (a Saturday
+ * night: Dom-mié, Jueves, Viernes, Sábado), today marked.
+ */
+export function salaWeek(times: LiveEventTimes | null, now: Date): SalaDay[] {
+  const key = times ? diaLogicoDeVelada(times) : null;
+  if (!key || !times) return [];
+  const days = daysLeft(times, now);
+  // A night more than a week away: the strip's «Hoy» would put it this week.
+  if (days != null && days > SALA_WEEK_MAX_DAYS) return [];
+  const night = Date.parse(`${key}T00:00:00Z`);
+  const at = (d: number) => new Date(night - d * DAY_MS);
+  const short = (d: number) => cap(WEEKDAY_SHORT_UTC.format(at(d)).replace(".", "").slice(0, 3));
+  const long = (d: number) => cap(WEEKDAY_UTC.format(at(d)));
+  const lights = salaLights(times);
+  const live = lights
+    ? `Directo, desde ${lights.hour.startsWith("01:") ? "la" : "las"} ${lights.hour}${isMadrugada(lights.hour) ? ` del ${WEEKDAY.format(firstSegmentStart(times)!)}` : ""}`
+    : "Directo";
+  return [
+    { key: "revive", day: `${short(6)}-${short(3).toLowerCase()}`, what: "Así acabó la última", today: days != null && days >= 3 },
+    { key: "semana", day: long(2), what: "Semana de la velada", today: days === 2 },
+    { key: "pesaje", day: long(1), what: "Pesaje y pronóstico", today: days === 1 },
+    { key: "directo", day: long(0), what: live, today: days === 0 },
+  ];
+}
+
+// ── The schedule ─────────────────────────────────────────────────────────────
+
+export type ScheduleBout = { fightId: number; red: string; blue: string; main: boolean; rounds: number | null };
+export type ScheduleCard = {
+  key: string;
+  label: string;
+  /** «23:00» in Madrid, null without the segment's time. */
+  hour: string | null;
+  /** «Sáb 12». */
+  day: string | null;
+  main: boolean;
+  bouts: ScheduleBout[];
+};
+
+const SEGMENT: Record<string, { label: string; time: keyof LiveEventTimes }> = {
+  early_prelims: { label: "Preliminares tempranas", time: "earlyPrelimsTime" },
+  prelims: { label: "Preliminares", time: "prelimsTime" },
+  main: { label: "Cartelera estelar", time: "startTime" },
+};
+const EARLIEST_FIRST = ["early_prelims", "prelims", "main"];
+
+const surname = (name: string) => displayLastName(name) || name;
+
+/** The schedule by segments, earliest first, each with its hour and day in Spain. */
+export function scheduleCards(sections: BoutSection[], times: LiveEventTimes): ScheduleCard[] {
+  const order = (key: string) => {
+    const i = EARLIEST_FIRST.indexOf(key);
+    return i < 0 ? EARLIEST_FIRST.length : i;
+  };
+  return [...sections]
+    .filter((s) => s.bouts.length > 0)
+    .sort((a, b) => order(a.key) - order(b.key))
+    .map((s) => {
+      const seg = SEGMENT[s.key];
+      const at = seg ? parseEventTimestamp(times[seg.time]) : s.key === "cartelera" ? firstSegmentStart(times) : null;
+      const main = s.key === "main" || s.key === "cartelera";
+      return {
+        key: s.key,
+        label: seg?.label ?? s.label,
+        hour: at ? HOUR.format(at) : null,
+        day: at ? cap(SHORT_DAY.format(at).replace(".", "").replace(",", "")) : null,
+        main,
+        bouts: s.bouts.map((b, i) => ({
+          fightId: b.fightId,
+          red: surname(b.red.name),
+          blue: surname(b.blue.name),
+          main: main && i === 0,
+          rounds: b.scheduledRounds,
+        })),
+      };
+    });
+}
+
+// ── «El modelo acertó X de N» ────────────────────────────────────────────────
+
+export type Pip = "hit" | "miss" | "even";
+export type ModelScore = { model: { ok: number; n: number }; casas: { ok: number; n: number }; pips: Pip[] };
+
+function tallyRows(sections: BoutSection[]): TallyRow[] {
+  return sections.flatMap((s) =>
+    s.bouts.map((bout) => ({
+      bout,
+      outcome: boutOutcome({ winnerId: bout.winnerId, method: bout.method, redId: bout.red.id, blueId: bout.blue.id }),
+    })),
+  );
+}
+
+/**
+ * The model's frozen forecasts against the night's results, with the
+ * bookmakers' frozen ones beside it: the same rules as the event's block and
+ * /en-vivo's «La noche» (lib/model-tally.ts: a draw or a no contest is out, «a
+ * la par» counts and is never a hit). Null with nothing decided.
+ */
+export function modelScore(sections: BoutSection[], forecasts: EventForecasts): ModelScore | null {
+  const rows = tallyRows(sections);
+  const model = modelTally(rows, forecasts.model);
+  if (model.n === 0) return null;
+  const casas = modelTally(rows, forecasts.casas);
+  const pips: Pip[] = [];
+  for (const row of rows) {
+    if (!model.hits.has(row.bout.fightId)) continue;
+    const hit = model.hits.get(row.bout.fightId);
+    pips.push(hit == null ? "even" : hit ? "hit" : "miss");
+  }
+  return { model: { ok: model.ok, n: model.n }, casas: { ok: casas.ok, n: casas.n }, pips };
+}
+
+// ── The model's preview of the next card ─────────────────────────────────────
+
+export type PreviaRow = {
+  bout: EventBout;
+  /** «congelado»: fight_forecasts (said before the night, it wins); «previa»: this morning's. */
+  source: "congelado" | "previa";
+  corner: Corner | null;
+  /** The favourite's %, null behind the Pro switch. */
+  pct: number | null;
+  /** The red corner's % for the meter, null behind the Pro switch. */
+  redPct: number | null;
+  tier: ConfidenceTier;
+  lowConfidence: boolean;
+  /** The bookmakers' favourite (frozen, or today's odds without the margin); null without odds or behind Pro. */
+  casas: { corner: Corner | null; pct: number } | null;
+  /** The bookmakers back the other corner. */
+  differs: boolean;
+};
+
+export type PreviaView = {
+  /** EVERY row is the frozen forecast: only then the block is «El pronóstico, congelado». */
+  frozen: boolean;
+  /** Some rows frozen and some from this morning: a neutral title. */
+  mixed: boolean;
+  sections: { key: string; label: string; rows: PreviaRow[] }[];
+  /** The main event's line (the first row of the first section), by surname. */
+  headline: { model: string | null; casas: string | null; differs: boolean; tier: ConfidenceTier } | null;
+};
+
+function lineOf(p: number, lowConfidence: boolean) {
+  const { corner, pct } = favoriteOf(p);
+  return { corner, pct, tier: confidenceTier(pct, lowConfidence) };
+}
+
+/**
+ * Per fight of the next card, the model's figure: the frozen one when there is
+ * one (fight_forecasts always wins), else this morning's preview
+ * (fight_previews); a fight with neither is left out. `pro` is the switch of
+ * lib/pro.ts: on, no figure leaves the server (the favourite and the tier are
+ * free, as frozenModelForClient keeps them).
+ */
+export function previaView(
+  sections: BoutSection[],
+  forecasts: EventForecasts | null,
+  previews: Record<number, FightPreview>,
+  pro: boolean,
+): PreviaView | null {
+  const block = forecasts ? buildForecastBlock(sections, forecasts) : null;
+  const frozenRows = new Map(block?.sections.flatMap((s) => s.rows.map((r) => [r.bout.fightId, r] as const)) ?? []);
+  let allFrozen = true;
+  let anyFrozen = false;
+  const out: PreviaView["sections"] = [];
+  for (const s of sections) {
+    const rows: PreviaRow[] = [];
+    for (const bout of s.bouts) {
+      const fr = frozenRows.get(bout.fightId);
+      let main: { corner: Corner | null; pct: number; tier: ConfidenceTier } | null = null;
+      let lowConfidence = false;
+      let redP: number | null = null;
+      let source: PreviaRow["source"] = "previa";
+      let casasLine: ForecastLine | null = null;
+      // A row of «ours» with no model under it is not the model's figure: this morning's preview instead.
+      const frozenModel = fr ? (fr.source === "model" ? fr.main : fr.model) : null;
+      if (fr && frozenModel) {
+        const line = frozenModel;
+        main = { corner: line.corner, pct: line.pct, tier: line.tier };
+        lowConfidence = line.lowConfidence;
+        redP = line.corner === "blue" ? 100 - line.pct : line.pct;
+        source = "congelado";
+        anyFrozen = true;
+        casasLine = fr.casas;
+      } else {
+        const pv = previews[bout.fightId];
+        if (!pv) continue;
+        allFrozen = false;
+        lowConfidence = pv.model.lowConfidence;
+        main = lineOf(pv.model.redProbability, lowConfidence);
+        redP = Math.round(pv.model.redProbability * 100);
+      }
+      let casas: PreviaRow["casas"] = casasLine ? { corner: casasLine.corner, pct: casasLine.pct } : null;
+      if (!casas) {
+        const market = marketFavorite(bout.oddsRed, bout.oddsBlue);
+        if (market) {
+          const f = favoriteOf(market.redImplied);
+          casas = { corner: f.corner, pct: f.pct };
+        }
+      }
+      // Behind Pro the bookmakers are not compared with the model at all (lib/pro.ts).
+      const differs = !pro && casas != null && casas.corner != null && main.corner != null && casas.corner !== main.corner;
+      rows.push({
+        bout,
+        source,
+        corner: main.corner,
+        pct: pro ? null : main.pct,
+        redPct: pro ? null : redP,
+        tier: main.tier,
+        lowConfidence,
+        casas: pro ? null : casas,
+        differs,
+      });
+    }
+    if (rows.length > 0) out.push({ key: s.key, label: s.label, rows });
+  }
+  if (out.length === 0) return null;
+  const first = out[0].rows[0];
+  const who = (corner: Corner | null) =>
+    corner === "red" ? surname(first.bout.red.name) : corner === "blue" ? surname(first.bout.blue.name) : null;
+  // Behind Pro the headline does not set the model against the bookmakers either
+  // (that comparison is what lib/pro.ts keeps for Pro): no «las casas», no «coinciden».
+  const firstCasas = (() => {
+    if (pro) return null;
+    const fr = frozenRows.get(first.bout.fightId);
+    if (fr?.casas) return fr.casas.corner;
+    const market = marketFavorite(first.bout.oddsRed, first.bout.oddsBlue);
+    return market ? favoriteOf(market.redImplied).corner : null;
+  })();
+  return {
+    frozen: allFrozen,
+    mixed: anyFrozen && !allFrozen,
+    sections: out,
+    headline: {
+      model: who(first.corner),
+      casas: who(firstCasas),
+      differs: first.corner != null && firstCasas != null && first.corner !== firstCasas,
+      tier: first.tier,
+    },
+  };
+}

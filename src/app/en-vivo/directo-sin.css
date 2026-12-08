@@ -5,162 +5,428 @@
    loaded after a client navigation, and .ev, .more, .lb, .st… already mean
    something on other pages. Keyframes are global: name them dir-*.
    Tokens: only those of retransmision.css (contrast-retransmision.test).
-   Motion: transform/opacity only, still under prefers-reduced-motion, and
-   never on [data-turn], [data-live-slot], .tvw or .screen.
-   Guarded by src/lib/directo-css.test.ts.
+   Motion: none here. Guarded by src/lib/directo-css.test.ts.
 
-   Nothing moves here: the stage is the system's .cara (FaceOff, §11/§20) and
-   the recap takes the home's .hres rules; these are only the idle view's own
-   words (final/v2/directo.html «no event on air») and the «Automático» note of
-   the error page (final/errores.html, state «envivo»). */
+   [d-20] «La sala» (maqueta-envivo, phase 1, approved 8-dic-2026): the head
+   (.sala, always on air), «Así acabó la última» (.sala-acabo), the week of the
+   night (.sala-semana), the schedule (.sala-horario), where to watch it
+   (.sala-ver) and the model's preview (.sala-previa). The live states draw
+   none of these classes: the Saturday is not touched. */
 
 @layer components {
-  /* the h1 and its line, centred over the two corners */
-  .dir .idle__top { max-width: 760px; margin: 0 auto; text-align: center; }
-  .dir .idle__h {
-    margin: 0 0 var(--s3);
-    font: 800 var(--t-display)/.9 var(--f-display);
+  /* ---------- the head ---------- */
+  .dir .sala {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    padding: var(--s6) 0 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .dir .sala::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    background: var(--img-malla) center 30% / cover no-repeat;
+    opacity: .16;
+    -webkit-mask-image: linear-gradient(#000 40%, transparent);
+    mask-image: linear-gradient(#000 40%, transparent);
+  }
+  .dir .sala::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(90deg, rgba(210, 10, 10, .18), transparent 30%, transparent 70%, rgba(10, 95, 194, .18));
+  }
+  .dir .sala__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: var(--s5) var(--s7);
+    align-items: end;
+  }
+  .dir .sala__grid--solo { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--s6); }
+  .dir .sala__k { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-bottom: var(--s3); }
+  .dir .sala__air {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    padding: .38em .9em .34em .7em;
+    font: 700 .8125rem/1 var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    background: var(--plate-2);
+    color: var(--ink-2);
+    clip-path: var(--cut-plate);
+  }
+  .dir .sala__air i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
+  .dir .sala .plate { font-size: .8125rem; }
+  .dir .sala__h {
+    margin: 0;
+    font: 800 clamp(2.4rem, 4.6vw, 4rem)/.9 var(--f-display);
     font-stretch: 64%;
     text-transform: uppercase;
-    letter-spacing: -.01em;
-    text-wrap: balance;
-    color: var(--air-ink);
+    letter-spacing: -.005em;
+    color: var(--ink);
   }
-  .dir .idle__h span { display: block; color: var(--air-ink-2); }
-  .dir .idle__p { margin: 0 auto; max-width: 40ch; font-size: 1rem; color: var(--air-ink-2); }
-  .dir .idle__p b { color: var(--air-ink); }
+  .dir .sala__h span { display: block; color: var(--tally-hot); font-stretch: 70%; }
+  .dir .sala__p { margin: var(--s3) 0 0; max-width: 56ch; color: var(--ink-2); }
+  .dir .sala__p b { color: var(--ink); }
+  .dir .sala__act { margin-top: var(--s4); }
 
-  /* the buttons under the countdown, in the centre panel */
-  .dir .idle__act {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: var(--s3) var(--s5);
-    margin-top: var(--s4);
+  /* «Se enciende sola»: the panel with the countdown and the next main event */
+  .dir .sala__on {
+    position: relative;
+    background: var(--air-panel);
+    border: 1px solid var(--rule);
+    padding: var(--s4) 18px 14px;
+    box-shadow: 0 30px 60px rgba(0, 0, 0, .5);
+    min-width: 0;
   }
-  .dir .idle__notime {
-    margin: 0 0 var(--s3);
-    padding-bottom: var(--s3);
-    border-bottom: 1px solid var(--air-rule);
-    text-align: center;
-    font: 700 var(--t-xs)/1 var(--f-display);
+  .dir .sala__ontop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); }
+  .dir .sala__ont {
+    margin: 0;
+    font: 800 1.15rem/1.05 var(--f-display);
+    font-stretch: 80%;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .dir .sala__ont b { color: var(--tally-hot); }
+  .dir .sala__ontop .lbl { font-size: .8125rem; }
+  .dir .sala__on .clock { margin: 10px 0 0; text-align: left; }
+  .dir .sala__on .clock__row { justify-content: flex-start; }
+  .dir .sala__on .clock__u { min-width: 0; }
+  .dir .sala__on .clock__u small { font-size: .8125rem; }
+  .dir .sala__on .clock__sub { font-size: .8125rem; color: var(--ink-2); }
+  .dir .sala__notime {
+    margin: 10px 0 0;
+    font: 700 .8125rem/1 var(--f-display);
     font-stretch: 118%;
     letter-spacing: .1em;
     text-transform: uppercase;
-    color: var(--air-ink-2);
+    color: var(--ink-2);
+  }
+  .dir .sala__duo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: var(--s3);
+    padding-top: var(--s3);
+    border-top: 1px solid var(--rule);
+  }
+  .dir .sala__face {
+    position: relative;
+    width: 48px;
+    height: 48px;
+    flex: none;
+    clip-path: var(--cut-oct);
+    background: var(--plate-2);
+    overflow: hidden;
+  }
+  .dir .sala__face--r { box-shadow: inset 0 0 0 2px var(--tally-fill); }
+  .dir .sala__face--b { box-shadow: inset 0 0 0 2px var(--blue-fill); }
+  .dir .sala__vs { font: 700 .8125rem/1 var(--f-display); color: var(--ink-3); }
+  .dir .sala__duon {
+    min-width: 0;
+    flex: 1;
+    font: 800 1.05rem/1.05 var(--f-display);
+    font-stretch: 72%;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .dir .sala__duon small {
+    display: block;
+    margin-top: 3px;
+    font: 500 .8125rem/1.2 var(--f-text);
+    text-transform: none;
+    color: var(--ink-3);
+  }
+  .dir .sala__card {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    font: 700 .95rem/1 var(--f-cond);
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .dir .sala__card:hover { color: var(--tally-hot); }
+
+  /* the four days of the week */
+  .dir .sala__week {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 26px 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--rule);
+  }
+  .dir .sala__week li { position: relative; padding: var(--s3) 14px 14px; border-left: 1px solid var(--rule); color: var(--ink-3); }
+  .dir .sala__week li:first-child { border-left: 0; }
+  .dir .sala__week b {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    font: 800 1rem/1 var(--f-display);
+    font-stretch: 72%;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .dir .sala__week li > span { display: block; margin-top: 4px; font: 500 .8125rem/1.3 var(--f-text); }
+  .dir .sala__week li.is-today { background: linear-gradient(180deg, rgba(210, 10, 10, .22), rgba(210, 10, 10, 0)); color: var(--ink-2); }
+  .dir .sala__week li.is-today::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -1px;
+    height: 3px;
+    background: var(--tally-fill);
+  }
+  .dir .sala__week li.is-today b { color: var(--ink); }
+  .dir .sala__hoy {
+    padding: 2px 6px;
+    font: 700 .8125rem/1 var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: .06em;
+    background: var(--tally-fill);
+    color: #fff;
   }
 
-  /* no main event to draw (or no next event): the stage with the head and the panel */
-  .dir .idle__solo { padding: var(--s8) var(--gut) var(--s7); }
-  .dir .idle__solo .panel { max-width: 500px; margin: var(--s6) auto 0; background: var(--air-panel); }
-  .dir .idle__solo > .idle__act { margin-top: var(--s6); }
-
-  /* the recap's titular sits next to the box, the box never squeezes it */
-  .dir .idle__recap .res-top .titular { max-width: 28ch; }
-
-  /* ---------- h-13 (2-dic, option 3 of maqueta-h7/variantes/h13-sin-velada.js) ----------
-     The next main event at the home hero's size (retransmision.css §21, .cara--portada), on
-     /en-vivo's own stage: from 901 px the corners run the whole stage (700 px tall, as the home's,
-     never above the bio cut's own 700) and the h1 and the panel share the middle column; at
-     601-900 px, 320 px as the home; on a phone, today's 240-300 px (already taller than the
-     home's 200: they do not shrink). Scoped to the idle view's face-off (.idle > .cara): the
-     event page's data-face-off="event" never sits under .dir, and the live states draw no .idle,
-     so the player's reserved heights (P0-4) are not touched. 4+ classes: they win over
-     retransmision.css's .cara__c .cara__ph media rules whatever the order the sheets load in. */
-
-  /* the line under the h1 sat on the cage's top rail and was hard to read: a dark plate behind it */
-  .dir .idle__p {
-    background: rgba(8, 8, 10, .78);
-    padding: .45em .9em;
-    box-shadow: 0 0 24px 8px rgba(8, 8, 10, .55);
+  /* ---------- shared by the blocks under the head ---------- */
+  .dir .sala__box { background: var(--plate); border: 1px solid var(--rule); padding: var(--s4); min-width: 0; }
+  .dir .sala__box h3 {
+    margin: 0 0 var(--s3);
+    font: 800 1.2rem/1 var(--f-display);
+    font-stretch: 72%;
+    text-transform: uppercase;
+    color: var(--ink);
   }
+  .dir .sala__nota { margin: var(--s3) 0 0; font: 400 .8125rem/1.45 var(--f-text); color: var(--ink-3); }
+  .dir .sala__nota b { color: var(--ink-2); }
 
-  @media (min-width: 901px) {
-    .dir .idle > .cara[data-face-off="event"] {
-      --stage: clamp(600px, calc(100svh - var(--cabecera-h)), 860px);
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(430px, 500px) minmax(0, 1fr);
-      grid-template-rows: auto 1fr auto;
-    }
-    .dir .idle > .cara[data-face-off="event"] > .cara__head {
-      grid-column: 2;
-      grid-row: 1;
-      position: relative;
-      z-index: 6;
-      width: 100%;
-      max-width: none;
-      padding: var(--s5) 0 0;
-    }
-    .dir .idle > .cara[data-face-off="event"] > .cara__grid { display: contents; }
-    .dir .idle > .cara[data-face-off="event"] .cara__c { grid-row: 1 / 3; z-index: 1; }
-    .dir .idle > .cara[data-face-off="event"] .cara__c--r { grid-column: 1; }
-    .dir .idle > .cara[data-face-off="event"] .cara__c--b { grid-column: 3; }
-    .dir .idle > .cara[data-face-off="event"] .cara__mid {
-      grid-column: 2;
-      grid-row: 2;
-      align-self: end;
-      padding: var(--s3) 0 var(--s5);
-    }
-    .dir .idle > .cara[data-face-off="event"] > .cara__base { grid-column: 1 / -1; grid-row: 3; }
-    .dir .idle > .cara[data-face-off="event"] .cara__c .cara__ph { height: min(var(--stage), 700px); }
-    /* the bio portrait at its own proportion, against the centre (the home's rule).
-       !important: FighterFullBody sets w-full as a Tailwind utility, a later layer */
-    .dir .idle > .cara[data-face-off="event"] .cara__ph[data-photo-kind="bio"] > img {
-      width: auto !important;
-      max-width: none;
-      flex: none;
-    }
-    .dir .idle > .cara[data-face-off="event"] .cara__mid .vs { width: 48px; height: 48px; margin-bottom: var(--s2); }
-    /* the h1 in a 500 px column: the home headline's size. Only on the three-column stage: the
-       solo stage (.idle__solo, no corners) keeps its 760 px head and --t-display */
-    .dir .idle > .cara[data-face-off="event"] .idle__h { font-size: clamp(2.6rem, 4.4vw, 4.2rem); }
-    /* with the winner in the middle, the home's 22ch (portada-resultados.css), set here too so
-       the 28ch above cannot win by load order */
-    .dir .idle__recap .res-top.res-top--win .titular { max-width: 22ch; }
+  /* ---------- «Así acabó la última» ---------- */
+  .dir .sala-acabo__t { max-width: 30ch; }
+  .dir .sala-acabo__t small { max-width: 62ch; }
+  .dir .sala__cifras {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    margin: var(--s2) 0 0;
+    padding: 0;
+    list-style: none;
   }
-  @media (min-width: 601px) and (max-width: 900px) {
-    .dir .idle > .cara[data-face-off="event"] .cara__c .cara__ph { height: 320px; }
+  .dir .sala__cifra { min-width: 0; }
+  .dir .sala__cifrap {
+    display: block;
+    position: relative;
+    padding: .12em .42em .08em .3em;
+    color: #fff;
+    clip-path: polygon(.28em 0, 100% 0, calc(100% - .28em) 100%, 0 100%);
+    font-size: clamp(2rem, 3.2vw, 2.8rem);
+    overflow: hidden;
+    background: linear-gradient(100deg, var(--air-plate-2) 60%, #16161b);
   }
+  .dir .sala__cifra--r .sala__cifrap { background: linear-gradient(100deg, var(--tally-fill) 60%, #8f0707); }
+  .dir .sala__cifra--b .sala__cifrap { background: linear-gradient(100deg, var(--blue-fill) 60%, #073f82); }
+  .dir .sala__cifrap .num { display: block; font-size: 1em; white-space: nowrap; }
+  .dir .sala__cifra > b {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    margin-top: 10px;
+    font: 800 1.05rem/1.1 var(--f-display);
+    font-stretch: 72%;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .dir .sala__cifra > b::before { content: ""; width: 10px; height: 10px; transform: skewX(-12deg); background: var(--ink-3); flex: none; }
+  .dir .sala__cifra--r > b::before { background: var(--tally-fill); }
+  .dir .sala__cifra--b > b::before { background: var(--blue-fill); }
+  .dir .sala__cifra p { margin: 4px 0 0; font-size: .9rem; color: var(--ink-2); }
+  .dir .sala-acabo__g {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 28px;
+    margin-top: 36px;
+    align-items: start;
+  }
+  .dir .sala-acabo__g--uno { grid-template-columns: minmax(0, 1fr); max-width: 640px; }
+  .dir .sala__mark {
+    margin: var(--s2) 0 0;
+    font: 800 clamp(1.8rem, 3vw, 2.6rem)/.95 var(--f-display);
+    font-stretch: 68%;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .dir .sala__mark b { font-stretch: 118%; }
+  .dir .sala__pips {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14px, 1fr));
+    gap: 3px;
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .dir .sala__pips li { height: 14px; background: var(--plate-2); transform: skewX(-12deg); }
+  .dir .sala__pips li.is-hit { background: var(--win-hot); }
+  .dir .sala__pips li.is-miss { background: #5a1d22; }
+  .dir .sala__pips li.is-even { background: var(--ink-3); }
+  .dir .sala__vs2 {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 6px var(--s3);
+    align-items: center;
+    margin-top: 14px;
+    font-size: .92rem;
+    color: var(--ink-2);
+  }
+  .dir .sala__bar { height: 10px; background: var(--plate-2); position: relative; }
+  .dir .sala__bar i { position: absolute; inset: 0 auto 0 0; background: var(--ink); }
+  .dir .sala__bar--casas i { background: var(--ink-3); }
+  .dir .sala__vs2 b { font: 800 1rem/1 var(--f-display); font-stretch: 118%; color: var(--ink); }
+  .dir .sala__more { margin-top: var(--s4); }
+  .dir .sala__box--film .pfilm { margin: 0; }
 
-  /* the last event's winner: the home hides him up to 900 px (portada-resultados.css); here he
-     stays, a row of photo and caption above the box. No motion (the rise is only from 901 px). */
-  @media (max-width: 900px) {
-    .dir .idle__recap .rh__win {
-      display: grid;
-      grid-template-columns: 112px minmax(0, 1fr);
-      align-items: end;
-      gap: var(--s3);
-      margin: 0 0 var(--s4);
-      border-bottom: 1px solid var(--rule);
-    }
-    .dir .idle__recap .rh__win .rh__ph {
-      height: 150px;
-      -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent);
-      mask-image: linear-gradient(to bottom, #000 78%, transparent);
-    }
-    /* no body photo: FighterFullBody falls back to the headshot, 144 px at sm and 176 at md,
-       wider and taller than this 112×150 box. max-* because its size-* are Tailwind utilities
-       (a later layer) that set only width and height */
-    .dir .idle__recap .rh__win .rh__ph[data-photo-kind="headshot"] [data-testid="face-off-photo"] > div {
-      max-width: 112px;
-      max-height: 112px;
-    }
-    .dir .idle__recap .rh__win figcaption {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 6px;
-      padding-bottom: var(--s3);
-      font: 500 .85rem/1.2 var(--f-text);
-      color: var(--ink-2);
-    }
-    .dir .idle__recap .rh__win figcaption b {
-      font: 800 1.3rem/1 var(--f-display);
-      font-stretch: 85%;
-      text-transform: uppercase;
-      color: var(--ink);
-    }
+  /* ---------- «Semana de la velada» ---------- */
+  .dir .sala__vids { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s5); }
+  .dir .sala__vids--uno { grid-template-columns: minmax(0, 1fr); max-width: 768px; }
+  .dir .sala__vid { min-width: 0; }
+  .dir .sala__vidk { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-bottom: 10px; }
+  .dir .sala__pesaje { margin: var(--s5) 0; }
+  .dir .sala__pesaje .wib { margin-top: 0; margin-left: 0; }
+
+  /* ---------- the schedule ---------- */
+  /* as many columns as segments (2 or 3), never an empty third */
+  .dir .sala__horario { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s4); }
+  .dir .sala__seg { position: relative; background: var(--plate); border: 1px solid var(--rule); padding: var(--s4) var(--s4) 14px; min-width: 0; }
+  .dir .sala__seg--main { border-color: #4a1015; background: linear-gradient(180deg, rgba(210, 10, 10, .14), var(--plate) 60%); }
+  .dir .sala__seg .lbl { color: var(--ink-2); font-size: .8125rem; }
+  .dir .sala__segh { display: flex; align-items: baseline; gap: 10px; margin: var(--s2) 0 2px; }
+  .dir .sala__segh .num { font-size: var(--n-l); color: var(--ink); }
+  .dir .sala__segd {
+    font: 700 1rem/1.1 var(--f-display);
+    font-stretch: 90%;
+    text-transform: uppercase;
+    color: var(--ink);
   }
+  .dir .sala__segtbd { font: 700 1rem/1.1 var(--f-display); text-transform: uppercase; color: var(--ink-2); }
+  .dir .sala__seg ul {
+    margin: var(--s3) 0 0;
+    padding: 10px 0 0;
+    border-top: 1px solid var(--rule);
+    list-style: none;
+    font-size: .9rem;
+    color: var(--ink-2);
+  }
+  .dir .sala__seg li { padding: 3px 0; }
+  .dir .sala__seg li b { color: var(--ink); font-weight: 600; }
+
+  /* ---------- where to watch it ---------- */
+  .dir .sala__watch {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--s3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .dir .sala__watch a {
+    display: grid;
+    gap: var(--s2);
+    align-content: start;
+    height: 100%;
+    min-height: 44px;
+    padding: 14px;
+    background: var(--plate);
+    border: 1px solid var(--rule);
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .dir .sala__watch a:hover { border-color: var(--ink-3); }
+  .dir .sala__watch .plate { justify-self: start; }
+  .dir .sala__watch b {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font: 800 1.1rem/1 var(--f-display);
+    font-stretch: 80%;
+    text-transform: uppercase;
+  }
+  .dir .sala__watch b .ico { width: 14px; height: 14px; color: var(--ink-3); }
+  .dir .sala__watchd { font-size: .88rem; color: var(--ink-2); }
+
+  /* ---------- the model's preview ---------- */
+  .dir .sala-previa__t { max-width: 30ch; }
+  .dir .sala-previa__t b { color: var(--blue); }
+  .dir .sala__pvg + .sala__pvg { margin-top: var(--s4); }
+  .dir .sala__pvgh {
+    margin: 0 0 6px;
+    font: 600 .8125rem/1.2 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .dir .sala__pvl { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
+  .dir .sala__pv {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(160px, 1.4fr) minmax(0, 1fr) 250px;
+    gap: 14px;
+    align-items: center;
+    padding: var(--s3) 14px;
+    background: var(--plate);
+    border: 1px solid var(--rule);
+  }
+  .dir .sala__pv--main { border-color: #4a1015; background: linear-gradient(90deg, rgba(210, 10, 10, .12), var(--plate) 40%, var(--plate) 60%, rgba(10, 95, 194, .12)); }
+  .dir .sala__pvf {
+    min-width: 0;
+    font: 800 1.1rem/1 var(--f-display);
+    font-stretch: 70%;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+  }
+  .dir .sala__pvf.is-fav { color: var(--ink); }
+  .dir .sala__pvf--b { text-align: right; }
+  .dir .sala__pvf small { display: block; margin-top: 3px; font: 500 .8125rem/1.2 var(--f-text); text-transform: none; color: var(--ink-3); }
+  .dir .sala__meter { position: relative; height: 22px; display: flex; background: var(--plate-2); }
+  .dir .sala__meter i { display: block; height: 100%; }
+  .dir .sala__meter .r { background: var(--tally-fill); }
+  .dir .sala__meter .b { background: var(--blue-fill); }
+  .dir .sala__meter > span {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    font: 800 .8125rem/1 var(--f-display);
+    font-stretch: 118%;
+    color: #fff;
+  }
+  .dir .sala__meter .pl { left: 8px; }
+  .dir .sala__meter .pr { right: 8px; }
+  .dir .sala__meter::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: rgba(255, 255, 255, .45); }
+  .dir .sala__meter--off::after { background: var(--rule); }
+  .dir .sala__pvm { display: grid; gap: 4px; justify-items: end; font-size: .8125rem; color: var(--ink-3); text-align: right; }
+  .dir .sala__pvm b { color: var(--ink-2); font-weight: 600; }
+  .dir .sala__dif { color: var(--nc-hot); white-space: nowrap; }
+  .dir .sala__conf {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font: 700 .8125rem/1 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .dir .sala__conf i { display: inline-flex; gap: 2px; }
+  .dir .sala__conf i span { display: block; width: 7px; height: 10px; background: var(--plate-2); transform: skewX(-12deg); }
+  .dir .sala__conf i span.on { background: var(--ink); }
 
   /* error.tsx: «Automático», the note under the buttons */
   .dir .auto {
@@ -176,11 +442,29 @@
   }
   .dir .auto .plate .ico { width: 14px; height: 14px; margin-right: .35em; }
 
-  @media (max-width: 900px) {
-    .dir .idle__solo { padding: var(--s6) 0 var(--s7); }
+  /* ---------- the same order on every width; only the columns fold ---------- */
+  @media (max-width: 1100px) {
+    .dir .sala__watch { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dir .sala__pv { grid-template-columns: minmax(0, 1fr) minmax(120px, 1.2fr) minmax(0, 1fr); }
+    .dir .sala__pvm { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 4px var(--s4); text-align: left; }
   }
-  /* two buttons a row each on the phone: neither label is cut */
-  @media (max-width: 480px) {
-    .dir .idle__act .btn { flex: 1 1 100%; }
+  @media (max-width: 900px) {
+    .dir .sala__grid, .dir .sala-acabo__g { grid-template-columns: minmax(0, 1fr); }
+    .dir .sala__cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dir .sala__horario, .dir .sala__vids { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 600px) {
+    .dir .sala__week { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dir .sala__week li:nth-child(3) { border-left: 0; }
+    .dir .sala__week li:nth-child(n + 3) { border-top: 1px solid var(--rule); }
+    .dir .sala__watch { grid-template-columns: minmax(0, 1fr); }
+    .dir .sala__pv { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s2) 10px; }
+    .dir .sala__pv .sala__meter { grid-column: 1 / -1; grid-row: 2; }
+    .dir .sala__pvm { grid-row: 3; }
+    .dir .sala__duo { flex-wrap: wrap; }
+    .dir .sala__duon { flex-basis: calc(100% - 140px); }
+    .dir .sala__act .btn { flex: 1 1 100%; }
+    /* «3 h 10 min» in a half-width box: never cut */
+    .dir .sala__cifrap { font-size: clamp(1.3rem, 6.4vw, 2rem); }
   }
 }

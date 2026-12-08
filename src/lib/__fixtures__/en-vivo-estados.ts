@@ -2,10 +2,15 @@ import velada1100 from "@/lib/__fixtures__/velada-1100.json";
 import { groupBoutsBySegment } from "@/lib/event-sections";
 import { parseEventTimestamp } from "@/lib/event-time";
 import type { EnVivoFixtureState, LiveSnapshot } from "@/lib/live-snapshot";
-import type { LiveExtras } from "@/lib/live-view-types";
+import { mainBoutOf } from "@/lib/event-card";
+import { mapFightTimelineSample } from "@/lib/fight-timeline";
+import type { EventForecasts, FrozenForecast } from "@/lib/forecasts";
+import type { LiveExtras, SalaExtras } from "@/lib/live-view-types";
+import { marketFavorite } from "@/lib/odds";
+import type { FightPreview } from "@/lib/previews";
 import type { WinnerBody } from "@/lib/queries/event-form";
 import { replayVelada, type VeladaGuardada } from "@/lib/replay-velada";
-import type { EventDetail, LastEventResults, NextEventHero } from "@/lib/types";
+import type { EventBout, EventDetail, EventWeighIn, LastEventResults, NextEventHero } from "@/lib/types";
 
 // The /en-vivo states with canned data (EN_VIVO_FIXTURE=1 + the
 // `en_vivo_fixture` cookie, see lib/live-snapshot.ts).
@@ -70,6 +75,7 @@ const INSTANTS: Record<EnVivoFixtureState, number> = {
   terminado: ms(POST_18718) + 5 * MINUTE,
   // Past getLiveEventCandidate's window (start + 10 h): no event at all.
   sin: ms("2026-11-21 18:00:00+00") + 11 * 60 * MINUTE,
+  "sin-semana": ms("2026-11-21 18:00:00+00") + 11 * 60 * MINUTE,
 };
 
 /** The instant of the 1100 each canned state plays (for tests that replay it). */
@@ -177,11 +183,16 @@ const NO_BODY: WinnerBody = {
   standingBodyUrlR: null,
 };
 
+/** The 1100 with its main card `days` ahead of `now` (the next event of «sin»). */
+function aheadVelada(now: Date, days: number): VeladaGuardada {
+  return shiftVelada(V, now.getTime() + days * 24 * 60 * MINUTE - ms(V.event.startTime as string));
+}
+
 // «Sin velada»: the next event is the same 1100 placed four days ahead (its
 // main event, pre-fight), and the last one is the 1100 as it ended (its main
 // card with the results). Canned, like everything here.
-function nextHero(now: Date): NextEventHero {
-  const ahead = shiftVelada(V, now.getTime() + 4 * 24 * 60 * MINUTE - ms(V.event.startTime as string));
+function nextHero(now: Date, days = 4): NextEventHero {
+  const ahead = aheadVelada(now, days);
   const main = V.event.bouts.find((bout) => bout.boutOrder === 1) ?? null;
   const corner = (fighter: NonNullable<typeof main>["red"]) => ({
     ...fighter,
@@ -221,17 +232,104 @@ function lastEvent(): LastEventResults {
   };
 }
 
+// ── [d-20] «La sala», canned ────────────────────────────────────────────────
+// The forecasts are made up from the odds (no base here): the model a few points
+// off the bookmakers, one way or the other, so the night has hits and misses.
+function cannedForecast(source: "model" | "casas", bout: EventBout, i: number): FrozenForecast[] {
+  const market = marketFavorite(bout.oddsRed, bout.oddsBlue);
+  if (!market || bout.red.id == null || bout.blue.id == null) return [];
+  const tilt = source === "casas" ? 0 : [0.08, -0.12, 0.05, -0.2, 0.1][i % 5];
+  const pRed = Math.min(0.85, Math.max(0.15, market.redImplied + tilt));
+  return [
+    { source, fightId: bout.fightId, redId: bout.red.id, blueId: bout.blue.id, pRed, reason: null, lowConfidence: false, factors: [] },
+  ];
+}
+
+function cannedForecasts(bouts: EventBout[], only?: (b: EventBout) => boolean): EventForecasts {
+  const list = only ? bouts.filter(only) : bouts;
+  return {
+    ours: [],
+    model: list.flatMap((b, i) => cannedForecast("model", b, i)),
+    casas: list.flatMap((b, i) => cannedForecast("casas", b, i)),
+  };
+}
+
+function cannedPreviewOf(bout: EventBout, i: number, at: Date): FightPreview {
+  const pRed = [0.62, 0.41, 0.55, 0.7, 0.36, 0.5][i % 6];
+  const computedAt = at.toISOString();
+  return {
+    computedAt,
+    model: {
+      redProbability: pRed,
+      blueProbability: 1 - pRed,
+      lowConfidence: i % 4 === 3,
+      topFeatures: [],
+      methodPrediction: null,
+      featureContributions: null,
+      modelTrainedAt: null,
+      frozenAt: computedAt,
+    },
+  };
+}
+
+/** «revive»: the 1100's main event (its last sample as the figures' source, no record) and made-up forecasts. */
+function cannedSalaRevive(): SalaExtras {
+  const main = mainBoutOf(V.event.bouts);
+  const samples = main ? V.samples.filter((row) => row.fight_id === main.fightId) : [];
+  const last = samples[samples.length - 1];
+  return {
+    last: {
+      mainRaw: last ? { official: [], sample: last.stats, scorecards: [] } : null,
+      samples: samples.map(mapFightTimelineSample).filter((x): x is NonNullable<typeof x> => x != null),
+      acta: [],
+      forecasts: cannedForecasts(V.event.bouts),
+    },
+    next: null,
+  };
+}
+
+/** «semana»: the 1100 two days ahead with no results, its weigh-in, the main event frozen and the rest as previews. */
+function cannedSalaSemana(now: Date): SalaExtras {
+  const ahead = aheadVelada(now, 2).event;
+  const bouts = ahead.bouts.map((b) => ({ ...b, winnerId: null, method: null, endRound: null, endTime: null }));
+  const event: EventDetail = { ...ahead, status: "upcoming", bouts, 
+    // Made-up ids (no such videos): the e2e fake YouTube, and the facade mounts no iframe until played.
+    pressVideoId: "fixturePres",
+    pressVideoTitle: "Rueda de prensa | UFC Fight Night: Prochazka vs. Stirling",
+    faceoffVideoId: "fixtureCare",
+    faceoffVideoTitle: "Careos | UFC Fight Night: Prochazka vs. Stirling",
+  };
+  const main = mainBoutOf(bouts);
+  const previews: Record<number, FightPreview> = {};
+  bouts
+    .filter((b) => b !== main)
+    .forEach((b, i) => {
+      previews[b.fightId] = cannedPreviewOf(b, i, now);
+    });
+  return {
+    last: null,
+    next: {
+      event,
+      weighIns: ((V as unknown as { weighIns?: EventWeighIn[] }).weighIns ?? []) as EventWeighIn[],
+      forecasts: cannedForecasts(bouts, (b) => b === main),
+      previews,
+    },
+  };
+}
+
 export function enVivoFixtureExtras(
   state: EnVivoFixtureState,
   hasFocus: boolean,
   now: Date,
 ): LiveExtras {
-  const idle = state === "sin";
+  const idle = state === "sin" || state === "sin-semana";
+  const semana = state === "sin-semana";
   return {
     bodies: hasFocus ? { red: NO_BODY, blue: NO_BODY } : null,
-    nextHero: idle ? nextHero(now) : null,
+    nextHero: idle ? nextHero(now, semana ? 2 : 4) : null,
     lastEvent: idle ? lastEvent() : null,
     // The 1100's main event has a winner: his figure is drawn from his headshot (no base, no network).
     lastWinnerBody: idle ? NO_BODY : null,
+    sala: idle ? (semana ? cannedSalaSemana(now) : cannedSalaRevive()) : null,
   };
 }

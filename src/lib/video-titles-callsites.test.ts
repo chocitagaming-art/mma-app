@@ -57,6 +57,10 @@ function etiqueta(src: string, componente: string): string | null {
 }
 
 const PAGINAS_CON_CAREO = ["app/en-vivo/page.tsx", "app/eventos/[id]/page.tsx"];
+// [d-20] (8-dic) «La sala» de /en-vivo, sin velada: su «Semana de la velada» enseña la rueda de
+// prensa, el careo y el pesaje de la próxima. Es un tercer sitio a propósito, y lleva el título
+// real igual que los otros dos: se comprueba abajo, en «la sala…».
+const SALA = "components/live/live-idle.tsx";
 
 describe("el título real del vídeo del careo", () => {
   it("las dos páginas se lo pasan al reproductor en vez del rótulo a mano", () => {
@@ -93,7 +97,7 @@ describe("el título real del vídeo del careo", () => {
     const sitios = [...recorrerTsx("app/"), ...recorrerTsx("components/")]
       .filter((ruta) => leerFuente(ruta).includes("faceoffVideoId"))
       .sort();
-    expect(sitios).toEqual(PAGINAS_CON_CAREO);
+    expect(sitios).toEqual([...PAGINAS_CON_CAREO, SALA].sort());
   });
 });
 
@@ -115,7 +119,7 @@ describe("el vídeo del pesaje", () => {
     const sitios = [...recorrerTsx("app/"), ...recorrerTsx("components/")]
       .filter((ruta) => leerFuente(ruta).includes("<EventWeighInsSection"))
       .sort();
-    expect(sitios).toEqual(PAGINAS_CON_CAREO);
+    expect(sitios).toEqual([...PAGINAS_CON_CAREO, SALA].sort());
   });
 
   it("la sección no afirma que la señal sea de la UFC", () => {
@@ -184,13 +188,31 @@ describe("el vídeo de la rueda de prensa", () => {
     expect(src, "el título real del vídeo dejó de pintarse").toContain("videoTitle");
   });
 
-  it("solo la pinta la ficha del evento: ni /en-vivo ni la portada", () => {
+  it("solo la pintan la ficha del evento y la sala de /en-vivo sin velada (d-20); la portada no", () => {
     const sitios = [...recorrerTsx("app/"), ...recorrerTsx("components/")]
       .filter((ruta) => {
         const src = leerFuente(ruta);
         return src.includes("<EventPressConferenceSection") || src.includes("pressVideo");
       })
       .sort();
-    expect(sitios).toEqual([FICHA]);
+    expect(sitios).toEqual([FICHA, SALA].sort());
+  });
+});
+
+// [d-20] La sala cablea el título REAL de los tres vídeos, no un rótulo a mano.
+describe("la sala de /en-vivo sin velada (d-20)", () => {
+  it("la rueda de prensa y el careo van con su título real, y el pesaje con su vídeo y su título", () => {
+    const src = leerFuente(SALA);
+    expect(src).toContain("title={event.pressVideoTitle}");
+    expect(src).toContain("title={event.faceoffVideoTitle}");
+    const marca = etiqueta(src, "EventWeighInsSection") ?? "";
+    expect(marca).toContain("videoId={event.weighinVideoId}");
+    expect(marca).toContain("videoTitle={event.weighinVideoTitle}");
+  });
+
+  it("y no repite el mismo vídeo dos veces (rueda = careo o pesaje → se calla la rueda)", () => {
+    const src = leerFuente(SALA);
+    expect(src).toMatch(/event\.pressVideoId !== event\.faceoffVideoId && event\.pressVideoId !== event\.weighinVideoId/);
+    expect(src).toMatch(/event\.faceoffVideoId !== event\.weighinVideoId/);
   });
 });

@@ -341,7 +341,7 @@ test("/en-vivo sin velada: «Ver la cartelera» o «Ver próximos eventos»", as
     page.locator('[data-en-vivo-fixture="sin"]'),
     "el servidor no está en modo de datos fijos (EN_VIVO_FIXTURE=1): esta prueba no mediría nada",
   ).toHaveCount(1);
-  const cta = page.getByRole("link", { name: /^(Ver la cartelera|Ver próximos eventos)/ });
+  const cta = page.getByRole("link", { name: /^(Ver la cartelera|Cartelera|Ver próximos eventos)/ });
   await expect(cta.first(), "/en-vivo sin velada: falta su botón («Ver la cartelera» o «Ver próximos eventos»)").toBeVisible();
   for (const ancho of anchosDe(testInfo.project.name)) {
     await page.setViewportSize({ width: ancho, height: 900 });

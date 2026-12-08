@@ -1,272 +1,649 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
+import { ExternalLink } from "lucide-react";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
-import { FaceOff, type FaceOffFighter } from "@/components/broadcast/face-off";
+import { Plate } from "@/components/broadcast/plate";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { Titular } from "@/components/broadcast/titular";
-import { EventCardRow } from "@/components/evento/card-row";
-import { FavoriteTallyBox } from "@/components/evento/favorite-tally";
+import { raiseOrdinals } from "@/components/evento/event-figures";
+import { EventWeighInsSection } from "@/components/event-weigh-ins";
+import { FightFilm } from "@/components/fight/fight-film";
+import { FightVideoPlayer } from "@/components/fight-video-player";
+import { FighterHeadshot } from "@/components/fighter-headshot";
 import { EventCountdown } from "@/components/home/event-countdown";
-import { LastWinnerFigure } from "@/components/home/last-winner-figure";
-import { favoriteTally, lastEventWinner, mainBoutOf, mainResultHeadline } from "@/lib/event-card";
+import { FilmRounds } from "@/components/live/film-rounds";
+import { VideoBand } from "@/components/playback/broadcast-band";
+import { ProOnly } from "@/components/pro-only";
+import { mainBoutOf, mainResultHeadline, splitEventName } from "@/lib/event-card";
+import { buildMainFigures, buildNightFigures, type NightBox } from "@/lib/event-figures";
+import { groupBoutsBySegment } from "@/lib/event-sections";
+import { parseEventTimestamp } from "@/lib/event-time";
+import { fichaFilmRoundStrikes } from "@/lib/film-ficha";
 import { displayLastName } from "@/lib/fight-headline";
-import { rankPlate } from "@/lib/fighter-rank";
-import { formatDate, formatRecord } from "@/lib/format";
+import { buildFightTimeline } from "@/lib/fight-timeline";
+import { TIER_ALTA_MIN, TIER_MEDIA_MIN, type ConfidenceTier } from "@/lib/forecasts";
+import { formatRecord } from "@/lib/format";
 import { firstSegmentStart } from "@/lib/live-event";
-import type { WinnerBody } from "@/lib/queries/event-form";
-import { ciudadDeLaSede } from "@/lib/sede";
-import { diaLogicoDeVelada } from "@/lib/ufc-today";
-import type { LastEventResults, NextEventHero, NextEventHeroFighter } from "@/lib/types";
+import {
+  modelScore,
+  previaView,
+  salaLights,
+  salaPhase,
+  salaTitle,
+  salaWeek,
+  scheduleCards,
+  type PreviaRow,
+  type PreviaView,
+} from "@/lib/live-sala";
+import type { SalaExtras } from "@/lib/live-view-types";
+import { PRO_GATE_ENABLED } from "@/lib/pro";
+import { ciudadDeLaSede, sedeEs } from "@/lib/sede";
+import { diasHastaLaVelada } from "@/lib/ufc-today";
+import { WATCH_OPTIONS_NOTE, buildWatchOptions } from "@/lib/watch-options";
+import type { EventBout, EventBoutFighter, EventDetail, LastEventResults, NextEventHero, NextEventHeroFighter } from "@/lib/types";
 
-// «SIN VELADA» on /en-vivo (tanda 6b, piece B10; final/v2/directo.html, the
-// `idle` view, and its styles in app/en-vivo/directo-sin.css under .dir).
-//
-// - «Ahora no hay velada en directo», then the next main event face to face
-//   over the cage: the system's FaceOff (face-off.tsx is not touched, it is
-//   used as is), so the two 460 px figures keep the heights §20 already
-//   measures at 390 px. The h1 and its line go in the head; the countdown
-//   (EventCountdown, the clock look) and the buttons in the centre panel.
-// - «Ver la cartelera» is THE red button; «Cara a cara del estelar» goes to the
-//   fight. Without a known main event, the same words with no corners; without
-//   any next event, «Ver próximos eventos».
-// - «Así acabó la última»: the home's «Resultados» pieces (headline from the
-//   main event, FavoriteTallyBox, EventCardRow, «Ver el evento completo»),
-//   inside .hres so they take the home's own rules. favoriteTally as is.
-//   h-13 (2-dic): with the main event's winner, his full-body figure between
-//   the headline and the box, the home's own (LastWinnerFigure, laid out by
-//   portada-resultados.css from 901 px); unlike the home, also on a phone and
-//   a tablet, as a small row (directo-sin.css).
-// - No live region: the page's p.sr is the one (amendment 10).
-// Server component: the extras (getNextEventHero / getLastEventResults) come
-// from loadLiveExtras; nothing here reads the database.
+// [d-20] «LA SALA»: /en-vivo with no event (phase 1 of the mock-up approved by
+// the owner on 8-dic-2026, maqueta-envivo). It stops looking like the home: no
+// giant face-off, but a short head (what the room is today, when it lights up
+// by itself in Spain's time, the countdown, the next main event's small faces
+// and its card) and, under it, what today is for (lib/live-sala.ts):
+//   · «revive» (Sunday to Wednesday for a Saturday night): «Así acabó la
+//     última», told as the live page tells it: the night's figures, the main
+//     event's film and the model's hits against the bookmakers. The home's
+//     results table is NOT repeated here.
+//   · «semana» (Thursday, Friday): the week of the night (press conference,
+//     face-off, weigh-in, each only if it exists), the schedule in Spain's
+//     time, where to watch it and the model's preview of each fight (frozen >
+//     this morning's), with the Pro trim.
+// What a day lacks is not drawn (no gaps, no «aún no publicado»). Same order
+// on a desktop and a phone. Styles: app/en-vivo/directo-sin.css, under .dir.
+// No live region: the page's p.sr is the one (amendment 10). Server component:
+// nothing here reads the database (loadLiveExtras does).
 
-const DAY = new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-const SPAIN_HOUR = new Intl.DateTimeFormat("es-ES", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/Madrid" });
+const MADRID = "Europe/Madrid";
+const TODAY = new Intl.DateTimeFormat("es-ES", { timeZone: MADRID, weekday: "long", day: "numeric", month: "short" });
+const WHEN = new Intl.DateTimeFormat("es-ES", {
+  timeZone: MADRID,
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+const HOUR = new Intl.DateTimeFormat("es-ES", { timeZone: MADRID, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
-export type IdleLead = {
-  /** «Adesanya vs. Magomedov», or the event's name when a corner is unknown. */
-  who: string;
-  /** «sábado 5 de diciembre»: the velada's day in Spain, as the countdown counts it. */
-  day: string | null;
-  /** «Riad». */
-  city: string | null;
-  /** «esa tarde», «esa noche» (it starts at 21:00 or later in Spain) or «ese día» (no time yet). */
-  when: "esa tarde" | "esa noche" | "ese día";
-};
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const surname = (f: { name: string }) => displayLastName(f.name) || f.name;
+const known = (f: { id: number | null }) => f.id != null;
 
-/** The line under the h1, from the data (nothing fixed from the mock-up). */
-export function idleLead(hero: NextEventHero): IdleLead {
-  const main = hero.mainEvent;
-  const known = main != null && main.red.id != null && main.blue.id != null;
-  const who = known
-    ? `${displayLastName(main.red.name) || main.red.name} vs. ${displayLastName(main.blue.name) || main.blue.name}`
-    : hero.name;
-  const key = diaLogicoDeVelada(hero);
-  const first = firstSegmentStart(hero);
-  let when: IdleLead["when"] = "ese día";
-  if (first) {
-    const hour = Number(SPAIN_HOUR.format(first));
-    when = hour >= 21 || hour < 6 ? "esa noche" : "esa tarde";
-  }
-  return {
-    who,
-    day: key ? DAY.format(new Date(`${key}T00:00:00Z`)).replace(",", "") : null,
-    city: ciudadDeLaSede(hero.location),
-    when,
-  };
+// ── The head ─────────────────────────────────────────────────────────────────
+
+function Face({ fighter, division, corner }: { fighter: NextEventHeroFighter | EventBoutFighter; division: string | null; corner: "r" | "b" }) {
+  return (
+    <span className={`sala__face sala__face--${corner}`} aria-hidden="true">
+      <FighterHeadshot
+        name={fighter.name}
+        headshotUrl={fighter.headshotUrl}
+        division={division}
+        size="sm"
+        sizes="48px"
+        quality="base"
+        className="size-full rounded-none border-0 bg-transparent"
+        imageClassName="object-[50%_12%]"
+      />
+    </span>
+  );
 }
 
-function Head({ hero }: { hero: NextEventHero | null }) {
-  const lead = hero ? idleLead(hero) : null;
+function Lights({ hero, now }: { hero: NextEventHero; now: Date }) {
+  const lights = salaLights(hero, now);
+  const main = hero.mainEvent;
+  const both = main != null && known(main.red) && known(main.blue);
+  const mainAt = parseEventTimestamp(hero.startTime);
   return (
-    <div className="idle__top">
-      <h1 className="idle__h" id="idle-h">
-        Ahora no hay <span>velada en directo</span>
-      </h1>
-      <p className="idle__p">
-        {lead ? (
+    <div className="sala__on">
+      <div className="sala__ontop">
+        <p className="sala__ont">
+          Se enciende sola {lights ? <b>{lights.text}</b> : "el día de la velada"}
+        </p>
+        <span className="lbl">Hora de España</span>
+      </div>
+      {lights ? (
+        <EventCountdown
+          look="clock"
+          eventDate={null}
+          startTime={hero.startTime}
+          prelimsTime={hero.prelimsTime}
+          earlyPrelimsTime={hero.earlyPrelimsTime}
+        />
+      ) : (
+        <p className="sala__notime">Horario por confirmar</p>
+      )}
+      <div className="sala__duo">
+        {both ? (
           <>
-            La próxima, <b>{lead.who}</b>
-            {lead.day ? (
-              <>
-                , el <b>{lead.day}</b>
-              </>
-            ) : null}
-            {lead.city ? ` en ${lead.city}` : null}. Esta página se enciende sola {lead.when}.
+            <Face fighter={main.red} division={main.weightClass} corner="r" />
+            <span className="sala__vs" aria-hidden="true">
+              vs
+            </span>
+            <Face fighter={main.blue} division={main.weightClass} corner="b" />
           </>
-        ) : (
-          <>El día de cada velada, esta página sigue la cartelera en directo: el combate que está en la jaula y cada resultado según cae.</>
-        )}
-      </p>
+        ) : null}
+        <span className="sala__duon">
+          {both ? `${surname(main.red)} vs ${surname(main.blue)}` : hero.name}
+          <small>
+            {both ? "Estelar" : (ciudadDeLaSede(hero.location) ?? "Próxima velada")}
+            {mainAt ? ` · ${WHEN.format(mainAt).replace(/\./g, "").replace(",", "")}` : null}
+          </small>
+        </span>
+        <Link className="sala__card" href={`/eventos/${hero.id}`}>
+          Cartelera
+          <ArrowIcon />
+        </Link>
+      </div>
     </div>
   );
 }
 
-/** The countdown (only with a real time: without one it would count to a guess) and the buttons. */
-function Panel({ hero }: { hero: NextEventHero }) {
-  const times = { startTime: hero.startTime, prelimsTime: hero.prelimsTime, earlyPrelimsTime: hero.earlyPrelimsTime };
-  const hasTime = firstSegmentStart({ eventDate: null, ...times }) != null;
-  const main = hero.mainEvent;
-  return (
-    <>
-      {hasTime ? (
-        <EventCountdown look="clock" eventDate={null} {...times} />
-      ) : (
-        <p className="idle__notime">Horario por confirmar</p>
-      )}
-      <div className="idle__act">
-        <Link className="btn btn--go" href={`/eventos/${hero.id}`}>
-          Ver la cartelera
-          <ArrowIcon />
-        </Link>
-        {main && main.red.id != null && main.blue.id != null ? (
-          <Link className="btn btn--line" href={`/fights/${main.fightId}`}>
-            Cara a cara del estelar
-            <ArrowIcon />
-          </Link>
+function intro(hero: NextEventHero | null, last: LastEventResults | null, now: Date): ReactNode {
+  if (!hero) {
+    return (
+      <>
+        Cuando la UFC anuncie la próxima velada, esta página la seguirá <b>en directo</b>: el combate que está en la
+        jaula y cada resultado según cae.
+      </>
+    );
+  }
+  if (salaPhase(hero, now) === "revive") {
+    return (
+      <>
+        Entre semana, esta página no se queda vacía: cada día enseña lo que toca.
+        {last ? (
+          <>
+            {" "}
+            Hoy, cómo acabó la última velada, <b>{last.name}</b>.
+          </>
         ) : null}
-      </div>
+      </>
+    );
+  }
+  const days = diasHastaLaVelada(hero, now);
+  return days != null && days <= 1 ? (
+    <>
+      El pesaje, el <b>horario en hora de España</b>, dónde verlo y el pronóstico del modelo de cada combate.
+    </>
+  ) : (
+    <>
+      Rueda de prensa, careo, <b>horario en hora de España</b>, dónde verlo y qué dice el modelo de cada combate.
     </>
   );
 }
 
-/** A corner of the next main event; one still to be named is «Por confirmar», with no photo and no link. */
-function corner(f: NextEventHeroFighter, division: string | null): FaceOffFighter {
-  if (f.id == null) {
-    return { id: null, name: "Por confirmar", record: "—", headshotUrl: null, division, rank: null };
-  }
-  // The home hero's rule (home-hero.tsx): ufc.com's head-to-waist bio cut
-  // (460×700, the mock-up's portrait) wins over the small standing figure.
-  const bio = f.fullBodyUrl?.includes("athlete_bio_full_body") ?? false;
-  return {
-    id: f.id,
-    name: f.name,
-    nickname: f.nickname,
-    nationality: f.nationality,
-    record: formatRecord(f.wins, f.losses, f.draws),
-    rank: rankPlate(f.rank),
-    headshotUrl: f.headshotUrl,
-    fullBodyUrl: f.fullBodyUrl,
-    standingBodyUrl: bio ? null : f.standingBodyUrl,
-    standingBodyUrlL: bio ? null : (f.standingBodyUrlL ?? null),
-    standingBodyUrlR: bio ? null : (f.standingBodyUrlR ?? null),
-    division,
-  };
-}
-
-function Stage({ hero }: { hero: NextEventHero | null }) {
-  const main = hero?.mainEvent ?? null;
-  if (hero && main && (main.red.id != null || main.blue.id != null)) {
-    return (
-      <FaceOff
-        variant="evento"
-        labelledBy="idle-h"
-        loading="eager"
-        red={corner(main.red, main.weightClass)}
-        blue={corner(main.blue, main.weightClass)}
-        head={<Head hero={hero} />}
-        panel={<Panel hero={hero} />}
-        tape={[]}
-      />
-    );
-  }
-  // No face-off to draw: the same stage with the head and, with an event, its panel.
+function Head({ hero, last, now }: { hero: NextEventHero | null; last: LastEventResults | null; now: Date }) {
+  const week = salaWeek(hero, now);
   return (
-    <section className="cara air" aria-labelledby="idle-h">
-      <div className="cara__fondo" aria-hidden="true"></div>
-      <div className="cara__velo" aria-hidden="true"></div>
-      <div className="wrap idle__solo">
-        <Head hero={hero} />
-        {hero ? (
-          <div className="panel">
-            <Panel hero={hero} />
+    <section className="sala air" aria-labelledby="idle-h">
+      <div className="wrap">
+        <div className={hero ? "sala__grid" : "sala__grid sala__grid--solo"}>
+          <div>
+            <div className="sala__k">
+              <span className="sala__air">
+                <i aria-hidden="true"></i>Sala de la velada · sin directo
+              </span>
+              <span className="plate plate--dim">{cap(TODAY.format(now).replace(/\./g, "").replace(",", ""))}</span>
+            </div>
+            <h1 className="sala__h" id="idle-h">
+              La sala <span>{salaTitle(hero, now)}</span>
+            </h1>
+            <p className="sala__p">{intro(hero, last, now)}</p>
+            {hero ? null : (
+              <div className="sala__act">
+                <Link className="btn btn--go" href="/eventos?view=proximos">
+                  Ver próximos eventos
+                  <ArrowIcon />
+                </Link>
+              </div>
+            )}
           </div>
-        ) : (
-          <div className="idle__act">
-            <Link className="btn btn--go" href="/eventos?view=proximos">
-              Ver próximos eventos
-              <ArrowIcon />
-            </Link>
-          </div>
-        )}
+          {hero ? <Lights hero={hero} now={now} /> : null}
+        </div>
+        {week.length > 0 ? (
+          <ol className="sala__week" aria-label="Qué enseña la sala cada día">
+            {week.map((d) => (
+              <li key={d.key} className={d.today ? "is-today" : undefined} aria-current={d.today ? "date" : undefined}>
+                <b>
+                  {d.day}
+                  {d.today ? <span className="sala__hoy">Hoy</span> : null}
+                </b>
+                <span>{d.what}</span>
+              </li>
+            ))}
+          </ol>
+        ) : null}
       </div>
     </section>
   );
 }
 
-function Recap({ event, winnerBody }: { event: LastEventResults; winnerBody: WinnerBody | null }) {
-  const main = mainBoutOf(event.bouts);
-  const winner = lastEventWinner(event);
-  const headline = main ? mainResultHeadline(main) : null;
-  const tally = favoriteTally(event.bouts);
-  const cardLabel = event.bouts.some((b) => b.cardSegment === "main") ? "Cartelera estelar" : "Cartelera";
-  // getLastEventResults cuts the main card: no total of fights is stated (it would lie).
-  const meta = [event.eventDate ? formatDate(event.eventDate) : null, ciudadDeLaSede(event.location), cardLabel].filter(
-    Boolean,
-  );
+// ── «Así acabó la última» ────────────────────────────────────────────────────
+
+const NIGHT_BOX: Record<NightBox["key"], { title: string; tone: string | null }> = {
+  methods: { title: "Cómo acabaron", tone: null },
+  fastest: { title: "La más rápida", tone: "b" },
+  upset: { title: "La mayor sorpresa", tone: "r" },
+  time: { title: "En la jaula", tone: null },
+};
+
+function Figures({ boxes }: { boxes: NightBox[] }) {
   return (
-    <section className="band band--2 hres idle__recap" aria-labelledby="recap-t">
+    <ul className="sala__cifras" aria-label="La noche, en cifras">
+      {boxes.map((box) => {
+        const k = NIGHT_BOX[box.key];
+        return (
+          <li key={box.key} className={k.tone ? `sala__cifra sala__cifra--${k.tone}` : "sala__cifra"} data-cifra={box.key}>
+            <span className="sala__cifrap">
+              <span className="num">{box.figure}</span>
+            </span>
+            <b>{k.title}</b>
+            <p>{raiseOrdinals(cap(box.text))}</p>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** The main event's film, or null (called as a function: the box is drawn only with something in it). */
+function mainFilm(bout: EventBout, sala: NonNullable<SalaExtras["last"]>): ReactNode {
+  if (buildFightTimeline(sala.samples, bout.red.id, bout.blue.id)) {
+    return (
+      <FightFilm
+        samples={sala.samples}
+        red={bout.red}
+        blue={bout.blue}
+        scheduledRounds={bout.scheduledRounds}
+        weightClass={bout.weightClass}
+        endRound={bout.endRound}
+        endTime={bout.endTime}
+        acta={sala.acta}
+      />
+    );
+  }
+  // No live samples: the bars per round from the official record, when it is whole.
+  const { rounds, source } = fichaFilmRoundStrikes([], sala.acta, bout.red.id, bout.blue.id, bout.endRound);
+  if (rounds.length === 0) return null;
+  return (
+    <div className="pfilm">
+      <FilmRounds rounds={rounds} names={{ red: surname(bout.red), blue: surname(bout.blue) }} prefix="pfilm" source={source} />
+    </div>
+  );
+}
+
+function Recap({ event, sala, now, pro }: { event: LastEventResults; sala: SalaExtras["last"]; now: Date; pro: boolean }) {
+  const sections = event.sections.length > 0 ? event.sections : groupBoutsBySegment(event.bouts);
+  const all = sections.flatMap((s) => s.bouts);
+  const main = mainBoutOf(all);
+  const headline = main ? mainResultHeadline(main) : null;
+  const figures = main && sala?.mainRaw ? buildMainFigures({ bout: main, raw: sala.mainRaw, eventDate: event.eventDate, now }) : null;
+  const night = buildNightFigures(all);
+  const score = sala?.forecasts ? modelScore(sections, sala.forecasts) : null;
+  const film = main && sala ? mainFilm(main, sala) : null;
+  const lede = figures ? (
+    <>
+      {figures.headline.pre}
+      {figures.headline.figure ? <b>{figures.headline.figure}</b> : null}
+      {figures.headline.post}
+      {figures.lede ? <>: {raiseOrdinals(figures.lede)}</> : "."}
+    </>
+  ) : (
+    headline?.lede || undefined
+  );
+  const where = [ciudadDeLaSede(event.location)].filter(Boolean);
+  return (
+    <section className="band band--2 sala-acabo" aria-labelledby="recap-t">
       <div className="wrap">
         <Rotulo
-          major
           id="recap-t"
           title="Así acabó la última"
           meta={
             <>
-              <b>{event.name}</b> · {meta.join(" · ")}
+              <b>{event.name}</b>
+              {where.length ? ` · ${where.join(" · ")}` : null} · el resumen de la noche
             </>
           }
         />
-        {headline || tally ? (
-          <div
-            className={["res-top", tally ? null : "res-top--solo", winner ? "res-top--win" : null].filter(Boolean).join(" ")}
-          >
-            {headline ? (
-              <Titular secondary lede={headline.lede || undefined}>
-                {headline.pre}
-                {headline.figure ? <b>{headline.figure}</b> : null}
-                {headline.post}
-              </Titular>
-            ) : (
-              <span />
-            )}
-            {winner ? (
-              <LastWinnerFigure
-                winner={winner}
-                body={winnerBody}
-                method={main?.method ?? null}
-                division={main?.weightClass ?? null}
-                captionId="recap-win-c"
-              />
+        {headline ? (
+          <Titular lede={lede} className="sala-acabo__t">
+            {headline.pre}
+            {headline.figure ? <b>{headline.figure}</b> : null}
+            {headline.post}
+          </Titular>
+        ) : null}
+        {night ? <Figures boxes={night.boxes} /> : null}
+        <div className={film && score ? "sala-acabo__g" : "sala-acabo__g sala-acabo__g--uno"}>
+          {film ? (
+            <div className="sala__box sala__box--film">
+              <h3>La película del estelar</h3>
+              {film}
+            </div>
+          ) : null}
+          <div className="sala__box">
+            {score ? (
+              <>
+                <span className="lbl">Pronósticos de la velada</span>
+                <p className="sala__mark">
+                  El modelo acertó{" "}
+                  <b>
+                    {score.model.ok} de {score.model.n}
+                  </b>
+                </p>
+                <ol className="sala__pips" aria-label="Combate a combate: acierto o fallo del modelo">
+                  {score.pips.map((p, i) => (
+                    <li key={i} className={`is-${p}`}>
+                      <span className="sr">{p === "hit" ? "Acierto" : p === "miss" ? "Fallo" : "A la par"}</span>
+                    </li>
+                  ))}
+                </ol>
+                <ProOnly enabled={pro}>
+                  <div className="sala__vs2">
+                    <span>El modelo</span>
+                    <span className="sala__bar">
+                      <i style={{ width: `${Math.round((1000 * score.model.ok) / score.model.n) / 10}%` }} />
+                    </span>
+                    <b>
+                      {score.model.ok}/{score.model.n}
+                    </b>
+                    {score.casas.n > 0 ? (
+                      <>
+                        <span>Las casas</span>
+                        <span className="sala__bar sala__bar--casas">
+                          <i style={{ width: `${Math.round((1000 * score.casas.ok) / score.casas.n) / 10}%` }} />
+                        </span>
+                        <b>
+                          {score.casas.ok}/{score.casas.n}
+                        </b>
+                      </>
+                    ) : null}
+                  </div>
+                </ProOnly>
+                <p className="sala__nota">
+                  El % del modelo y el de las casas se guardaron antes de la velada. Un «a la par» nunca cuenta como
+                  acierto; un empate o un sin resultado no entra en la cuenta.
+                </p>
+              </>
+            ) : sala ? (
+              <p className="sala__nota">El modelo no guardó pronóstico para esta velada.</p>
             ) : null}
-            {tally ? (
-              <FavoriteTallyBox tally={tally} sections={[{ key: "main", label: cardLabel, bouts: event.bouts }]} />
-            ) : null}
+            <Link className="btn btn--line sala__more" href={`/eventos/${event.id}`}>
+              Ver el evento completo
+              <ArrowIcon />
+            </Link>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ── «Semana de la velada» ────────────────────────────────────────────────────
+
+function Video({ id, title, label, fallback }: { id: string; title: string | null; label: string; fallback: string }) {
+  return (
+    <div className="sala__vid">
+      <div className="sala__vidk">
+        <Plate variant={label === "Rueda de prensa" ? "tally" : "dim"}>{label}</Plate>
+      </div>
+      <VideoBand brand={label} title={title}>
+        <FightVideoPlayer videoId={id} title={title ?? fallback} label={label} />
+      </VideoBand>
+    </div>
+  );
+}
+
+function Week({ event, weighIns, days }: { event: EventDetail; weighIns: NonNullable<SalaExtras["next"]>["weighIns"]; days: number | null }) {
+  const press = event.pressVideoId && event.pressVideoId !== event.faceoffVideoId && event.pressVideoId !== event.weighinVideoId ? event.pressVideoId : null;
+  const careo = event.faceoffVideoId && event.faceoffVideoId !== event.weighinVideoId ? event.faceoffVideoId : null;
+  const pesaje = weighIns.length > 0 || Boolean(event.weighinVideoId);
+  if (!press && !careo && !pesaje) return null;
+  const { series, title } = splitEventName(event.name);
+  const weigh = pesaje ? (
+    <div className="sala__pesaje">
+      <EventWeighInsSection
+        weighIns={weighIns}
+        bouts={event.bouts}
+        videoId={event.weighinVideoId}
+        videoTitle={event.weighinVideoTitle}
+        eventName={event.name}
+      />
+    </div>
+  ) : null;
+  // From the Friday the weigh-in is the news: it goes first.
+  const weighFirst = days != null && days <= 1;
+  return (
+    <section className="band sala-semana" aria-labelledby="semana-t">
+      <div className="wrap">
+        <Rotulo
+          id="semana-t"
+          major
+          title="Semana de la velada"
+          meta={
+            <>
+              {series ? <b>{series}</b> : null}
+              {series ? " · " : null}
+              {title}
+              {event.location ? ` · ${sedeEs(event.location)}` : null}
+            </>
+          }
+        />
+        {weighFirst ? weigh : null}
+        {press || careo ? (
+          <div className={press && careo ? "sala__vids" : "sala__vids sala__vids--uno"}>
+            {press ? <Video id={press} title={event.pressVideoTitle} label="Rueda de prensa" fallback={`Rueda de prensa · ${event.name}`} /> : null}
+            {careo ? <Video id={careo} title={event.faceoffVideoTitle} label="Careo oficial" fallback={`Careo · ${event.name}`} /> : null}
           </div>
         ) : null}
-        <ol className="board" aria-label={cardLabel}>
-          {event.bouts.map((bout) => (
-            <EventCardRow
-              key={bout.fightId}
-              bout={bout}
-              past
-              showRanks={false}
-              eventDate={event.eventDate}
-              form={null}
-              formCutoff={null}
-              fold={false}
-            />
+        {weighFirst ? null : weigh}
+      </div>
+    </section>
+  );
+}
+
+function Schedule({ event }: { event: EventDetail }) {
+  const cards = scheduleCards(groupBoutsBySegment(event.bouts), event);
+  if (cards.length === 0) return null;
+  const n = event.bouts.length;
+  return (
+    <section className="band band--2 sala-horario" aria-labelledby="horario-t">
+      <div className="wrap">
+        <Rotulo id="horario-t" title="Horario" meta={`Hora peninsular · ${n === 1 ? "1 combate" : `${n} combates`}`} />
+        <div className="sala__horario">
+          {cards.map((card) => (
+            <div key={card.key} className={card.main ? "sala__seg sala__seg--main" : "sala__seg"}>
+              <span className="lbl">{card.label}</span>
+              <div className="sala__segh">
+                {card.hour ? <span className="num">{card.hour}</span> : <span className="sala__segtbd">Hora por confirmar</span>}
+                {card.day ? <span className="sala__segd">{card.day}</span> : null}
+              </div>
+              <ul>
+                {card.bouts.map((b) => (
+                  <li key={b.fightId}>
+                    {b.main ? (
+                      <>
+                        <b>
+                          {b.red} vs {b.blue}
+                        </b>
+                        {b.rounds ? ` · ${b.rounds} asaltos` : null}
+                      </>
+                    ) : (
+                      <>
+                        <b>{b.red}</b> vs {b.blue}
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </ol>
-        <div className="res-foot">
-          <p className="meta">
-            El % es lo que las casas de apuestas daban a su favorito: es el mercado, no el modelo.
-          </p>
-          <Link className="btn btn--line" href={`/eventos/${event.id}`}>
-            Ver el evento completo
-            <ArrowIcon />
-          </Link>
         </div>
+      </div>
+    </section>
+  );
+}
+
+function Watch({ event }: { event: Pick<EventDetail, "earlyPrelimsTime"> }) {
+  return (
+    <section className="band sala-ver" aria-labelledby="ver-t">
+      <div className="wrap">
+        <Rotulo id="ver-t" title="Dónde verlo en España" meta="Gratis y de pago" />
+        <ul className="sala__watch">
+          {buildWatchOptions({ hasEarlyPrelims: Boolean(event.earlyPrelimsTime) }).map((o) => (
+            <li key={o.label}>
+              <a href={o.url} target="_blank" rel="noopener noreferrer">
+                <span className={o.kind === "free" ? "plate" : "plate plate--line"}>{o.kind === "free" ? "Gratis" : "De pago"}</span>
+                <b>
+                  {o.label}
+                  <ExternalLink className="ico" aria-hidden />
+                </b>
+                <span className="sala__watchd">{o.detail}</span>
+                <span className="sr"> (se abre en otra pestaña)</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p className="sala__nota">{WATCH_OPTIONS_NOTE} MMA STATUS no cobra por ninguno.</p>
+      </div>
+    </section>
+  );
+}
+
+const TIER: Record<ConfidenceTier, { label: string; bars: number }> = {
+  alta: { label: "Alta", bars: 3 },
+  media: { label: "Media", bars: 2 },
+  pareja: { label: "Pareja", bars: 1 },
+};
+
+function Conf({ tier }: { tier: ConfidenceTier }) {
+  const t = TIER[tier];
+  return (
+    <span className={`sala__conf sala__conf--${tier}`}>
+      <i aria-hidden="true">
+        {[1, 2, 3].map((n) => (
+          <span key={n} className={n <= t.bars ? "on" : undefined} />
+        ))}
+      </i>
+      {t.label}
+      <span className="sr"> confianza</span>
+    </span>
+  );
+}
+
+function PreviaLine({ row, main, pro }: { row: PreviaRow; main: boolean; pro: boolean }) {
+  const { bout } = row;
+  const backed = (corner: "red" | "blue" | null) => (corner === "red" ? surname(bout.red) : corner === "blue" ? surname(bout.blue) : "A la par");
+  const side = (f: EventBoutFighter, corner: "red" | "blue") => (
+    <span className={`sala__pvf sala__pvf--${corner === "red" ? "r" : "b"}${row.corner === corner ? " is-fav" : ""}`}>
+      {surname(f)}
+      <small>{formatRecord(f.wins, f.losses, f.draws)}</small>
+    </span>
+  );
+  return (
+    <li className={main ? "sala__pv sala__pv--main" : "sala__pv"} data-fight={bout.fightId} data-src={row.source}>
+      {side(bout.red, "red")}
+      {row.redPct != null ? (
+        <span className="sala__meter" aria-hidden="true">
+          <i className="r" style={{ width: `${row.redPct}%` }} />
+          <i className="b" style={{ width: `${100 - row.redPct}%` }} />
+          <span className="pl">{row.redPct} %</span>
+          <span className="pr">{100 - row.redPct} %</span>
+        </span>
+      ) : (
+        <span className="sala__meter sala__meter--off" aria-hidden="true" />
+      )}
+      {side(bout.blue, "blue")}
+      <span className="sala__pvm">
+        <Conf tier={row.tier} />
+        <span>
+          {row.source === "congelado" ? "Congelado" : "Previa"}: <b>{backed(row.corner)}</b>
+          {row.pct != null && row.corner ? ` ${row.pct} %` : null}
+          {row.lowConfidence ? " · pocos datos" : null}
+        </span>
+        <ProOnly enabled={pro}>
+          <span>
+            Casas: {row.casas ? <b>{row.casas.corner ? `${backed(row.casas.corner)} ${row.casas.pct} %` : "A la par"}</b> : "sin cuota"}
+            {row.differs ? <span className="sala__dif"> · ≠ otro favorito</span> : null}
+          </span>
+        </ProOnly>
+      </span>
+    </li>
+  );
+}
+
+function headlineOf(view: PreviaView): { pre: string; fig: string; post: string; lede: string } | null {
+  const h = view.headline;
+  if (!h) return null;
+  const tier =
+    h.tier === "pareja" ? "Para el modelo es casi a cara o cruz." : h.tier === "media" ? "Para el modelo, confianza media." : "Para el modelo, un combate claro.";
+  if (!h.model) return { pre: "Para el modelo, el estelar está ", fig: "a la par", post: "", lede: tier };
+  if (h.casas && h.differs)
+    return { pre: "El modelo va con ", fig: h.model, post: `; las casas, con ${h.casas}`, lede: `En el estelar no coinciden. ${tier}` };
+  if (h.casas) return { pre: "El modelo y las casas van con ", fig: h.model, post: "", lede: `En el estelar coinciden. ${tier}` };
+  return { pre: "El modelo va con ", fig: h.model, post: "", lede: tier };
+}
+
+function Previa({ event, sala, pro }: { event: EventDetail; sala: NonNullable<SalaExtras["next"]>; pro: boolean }) {
+  const view = previaView(groupBoutsBySegment(event.bouts), sala.forecasts, sala.previews, pro);
+  if (!view) return null;
+  const h = headlineOf(view);
+  const times: Record<string, string | null> = {
+    main: event.startTime,
+    prelims: event.prelimsTime,
+    early_prelims: event.earlyPrelimsTime,
+    cartelera: firstSegmentStart(event)?.toISOString() ?? null,
+  };
+  return (
+    <section className="band band--2 sala-previa" aria-labelledby="previa-t">
+      <div className="wrap">
+        <Rotulo
+          id="previa-t"
+          title={view.frozen ? "El pronóstico, congelado" : view.mixed ? "El pronóstico del modelo" : "La previa del modelo"}
+          meta={
+            view.frozen
+              ? "Guardado antes de la velada · ya no se mueve"
+              : view.mixed
+                ? "Congelado o previa de la mañana, según el combate"
+                : "Se recalcula cada mañana · se congela el viernes"
+          }
+        />
+        {h ? (
+          <Titular lede={h.lede} className="sala-previa__t">
+            {h.pre}
+            <b>{h.fig}</b>
+            {h.post}
+          </Titular>
+        ) : null}
+        {view.sections.map((s, si) => {
+          const at = parseEventTimestamp(times[s.key] ?? null);
+          return (
+            <div key={s.key} className="sala__pvg" role="group" aria-label={s.label}>
+              <p className="sala__pvgh">
+                {s.label}
+                {at ? ` · ${HOUR.format(at)}` : null}
+              </p>
+              <ol className="sala__pvl">
+                {s.rows.map((row, ri) => (
+                  <PreviaLine key={row.bout.fightId} row={row} main={si === 0 && ri === 0} pro={pro} />
+                ))}
+              </ol>
+            </div>
+          );
+        })}
+        <p className="sala__nota">
+          Confianza <b>Alta</b>: {TIER_ALTA_MIN} % o más · <b>Media</b>: del {TIER_MEDIA_MIN} al {TIER_ALTA_MIN - 1} % ·{" "}
+          <b>Pareja</b>: {TIER_MEDIA_MIN - 1} % o menos. «Congelado» es la cifra guardada antes de la velada, que ya no
+          cambia; «Previa», la que el modelo recalcula cada mañana.{pro ? null : " Las casas, sin su margen."}
+        </p>
       </div>
     </section>
   );
@@ -275,17 +652,36 @@ function Recap({ event, winnerBody }: { event: LastEventResults; winnerBody: Win
 export function LiveIdle({
   hero,
   last,
-  lastWinnerBody = null,
+  sala = null,
+  now,
+  pro = PRO_GATE_ENABLED,
 }: {
   hero: NextEventHero | null;
   last: LastEventResults | null;
-  /** The body photos of last's main event winner (loadLiveExtras); null falls back to his headshot. */
-  lastWinnerBody?: WinnerBody | null;
+  /** [d-20] The room's reads (loadLiveExtras); null draws only what needs no read. */
+  sala?: SalaExtras | null;
+  now: Date;
+  /** The Pro switch (lib/pro.ts); a prop so the tests can turn it on, as ProOnly's `enabled`. */
+  pro?: boolean;
 }) {
+  const phase = salaPhase(hero, now);
+  const next = phase === "semana" ? (sala?.next ?? null) : null;
+  // «semana» whose next card could not be read: where to watch it (it needs no
+  // read) and the last night, rather than a room with only its head.
+  const fallback = phase === "semana" && !next && hero != null;
   return (
     <div className="idle">
-      <Stage hero={hero} />
-      {last ? <Recap event={last} winnerBody={lastWinnerBody} /> : null}
+      <Head hero={hero} last={last} now={now} />
+      {fallback ? <Watch event={hero} /> : null}
+      {(phase === "revive" || fallback) && last ? <Recap event={last} sala={sala?.last ?? null} now={now} pro={pro} /> : null}
+      {next ? (
+        <>
+          <Week event={next.event} weighIns={next.weighIns} days={hero ? diasHastaLaVelada(hero, now) : null} />
+          <Schedule event={next.event} />
+          <Watch event={next.event} />
+          <Previa event={next.event} sala={next} pro={pro} />
+        </>
+      ) : null}
     </div>
   );
 }

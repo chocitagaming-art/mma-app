@@ -362,9 +362,10 @@ describe("loadLiveSnapshot · canned mode", () => {
   });
 
   // 7-dic: + «jueces» (a «sellando») and «descanso» (a «combate»), two more instants of the night.
-  it("the seven states of the page, plus the judges' wait and the break", () => {
+  // [d-20] 8-dic: + «sin-semana», «La sala» on its Thursday (a «sin»).
+  it("the seven states of the page, plus the judges' wait, the break and the room's Thursday", () => {
     expect([...EN_VIVO_FIXTURE_STATES].sort()).toEqual(
-      ["combate", "descanso", "entre", "jueces", "previa", "resultado", "sellando", "sin", "terminado"],
+      ["combate", "descanso", "entre", "jueces", "previa", "resultado", "sellando", "sin", "sin-semana", "terminado"],
     );
   });
 

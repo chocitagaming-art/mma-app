@@ -16,7 +16,7 @@ const MADRID = "Europe/Madrid";
 // el instante pertenece al día natural anterior. Caso real: el evento 1087
 // (event_date 2026-08-08) arranca el domingo 9 a las 02:00 hora de Madrid; sin
 // esta regla la página diría NO el sábado por la tarde, que es cuando preguntan.
-const HORA_CORTE_MADRUGADA = 6;
+export const HORA_CORTE_MADRUGADA = 6;
 
 // hourCycle "h23" y no `hour12: false`: con hour12 algunos motores devuelven
 // "24" para la medianoche, y 24 nunca es menor que HORA_CORTE_MADRUGADA.
