@@ -727,6 +727,9 @@ export type FightDetail = {
   location: string | null;
   weightClass: string | null;
   scheduledRounds: number | null;
+  // [d-titulo] UFC belt bout (cinturonUfcSql), for the gold plate of the
+  // fight page's hero (mock-up A). Optional: fixtures built before it.
+  isTitleFight?: boolean;
   method: string | null;
   endRound: number | null;
   endTime: string | null;

@@ -81,15 +81,31 @@ function weightPlate(fight: FightDetail): ReactNode {
   return fight.weightClass ? <span className="plate plate--line">{formatWeightClass(fight.weightClass)}</span> : null;
 }
 
+/** Mock-up A: «Cinturón del peso ligero», gold, on a UFC belt bout (cinturon-ufc.ts). */
+function beltPlate(fight: FightDetail): ReactNode {
+  if (!fight.isTitleFight) return null;
+  const division = fight.weightClass ? formatWeightClass(fight.weightClass) : null;
+  const label = division && division !== "—" ? `Cinturón del ${division.toLowerCase()}` : "Combate por el cinturón";
+  return <span className="plate plate--gold">{label}</span>;
+}
+
+/** «2:27 de 25:00» with the scheduled rounds (mock-up A); without them, «2:27 en total». */
+export function fightClockLabel(fight: Pick<FightDetail, "endRound" | "endTime" | "scheduledRounds">): string | null {
+  const total = totalTime(fight.endRound, fight.endTime);
+  if (!total) return null;
+  return fight.scheduledRounds ? `${total} de ${formatControlTime(fight.scheduledRounds * 300)}` : `${total} en total`;
+}
+
 function ResultPanel({ fight }: { fight: FightDetail }) {
   // Went to the cards and nobody won: a draw, and it has to be said (59 fights).
   const esEmpate = fight.winnerId == null && isDecisionMethod(fight.method);
-  const total = totalTime(fight.endRound, fight.endTime);
+  const total = fightClockLabel(fight);
   return (
     <div className="fin">
       <div className="fin__m">
         <span className="plate plate--tally">Final</span>
         {weightPlate(fight)}
+        {beltPlate(fight)}
       </div>
       {fight.endTime ? <span className="num num-xl fin__t">{fight.endTime}</span> : null}
       <p className="fin__r">
@@ -105,19 +121,41 @@ function ResultPanel({ fight }: { fight: FightDetail }) {
         </div>
         <div>
           <dt>Combate</dt>
-          <dd>{total ? `${total} en total` : "—"}</dd>
+          <dd>{total ?? "—"}</dd>
         </div>
       </dl>
     </div>
   );
 }
 
-function PreviewPanel({ fight }: { fight: FightDetail }) {
+function PreviewPanel({ fight, countdown = false }: { fight: FightDetail; countdown?: boolean }) {
+  // Mock-up A, «Combate próximo»: with the card's real times, the centre panel
+  // counts down (EventCountdown, the fighter page's clock) instead of the date.
+  const times = {
+    startTime: fight.startTime ?? null,
+    prelimsTime: fight.prelimsTime ?? null,
+    earlyPrelimsTime: fight.earlyPrelimsTime ?? null,
+  };
+  if (countdown && firstSegmentStart({ eventDate: null, ...times }) != null) {
+    return (
+      <div className="fin">
+        <div className="fin__m">
+          <span className="plate plate--dim">
+            {fight.scheduledRounds ? `Previa · ${fight.scheduledRounds} asaltos` : "Previa"}
+          </span>
+          {weightPlate(fight)}
+          {beltPlate(fight)}
+        </div>
+        <EventCountdown look="clock" eventDate={null} {...times} />
+      </div>
+    );
+  }
   return (
     <div className="fin">
       <div className="fin__m">
         <span className="plate plate--dim">Previa</span>
         {weightPlate(fight)}
+        {beltPlate(fight)}
       </div>
       <p className="fin__r fin__t">{formatDate(fight.eventDate)}</p>
       <p className="fin__p">
@@ -262,8 +300,11 @@ export function FightPageFaceOff({
   live = null,
   frozenForecast = false,
   previewForecast = false,
+  ranks,
 }: {
   fight: FightDetail;
+  /** «N.º 3 ligero» per corner (fighterRankNote), after the record (mock-up A). */
+  ranks?: { red: string | null; blue: string | null };
   /**
    * [prox-1] The model's forecast was frozen before the night: with odds the
    * centre panel draws it; without them it is in the band at the bottom. No button.
@@ -279,23 +320,12 @@ export function FightPageFaceOff({
 }) {
   const state = fightState(fight, live);
   const phase = state === "live" || state === "sealing" ? fightLivePhase(live, fight.scheduledRounds) : null;
-  const red = fightCompetitorToFaceOff(fight.red, fight.weightClass);
-  const blue = fightCompetitorToFaceOff(fight.blue, fight.weightClass);
+  const red = { ...fightCompetitorToFaceOff(fight.red, fight.weightClass), rankNote: ranks?.red ?? null };
+  const blue = { ...fightCompetitorToFaceOff(fight.blue, fight.weightClass), rankNote: ranks?.blue ?? null };
   const canCompare = fight.red.id != null && fight.blue.id != null;
   // Official YouTube video → it is embedded under the face-off; otherwise the
   // button searches for it (functions 6.9 and 6.10).
   const embedded = state === "finished" && parseYouTubeId(fight.videoUrl) != null;
-  const sub =
-    state === "cancelled"
-      ? "Este combate fue cancelado y no llegó a disputarse."
-      : state === "live"
-        ? "En directo: el resultado oficial sale aquí en cuanto se anuncie."
-        : state === "sealing"
-          ? "El combate ha terminado: el resultado oficial sale aquí en cuanto se anuncie."
-        : state === "upcoming"
-        ? "Cara a cara y comparativa de ambos luchadores antes del combate."
-        : "Resultado oficial y comparación lado a lado de las estadísticas registradas.";
-
   const card = cardShortName(fight.eventName, fight.location, fight.eventDate);
   const market = marketFavorite(fight.oddsRed, fight.oddsBlue);
   const modelBlock = showsModelBlock(fight) && market != null;
@@ -311,7 +341,8 @@ export function FightPageFaceOff({
       <BackLink href={backHref} label={backLabel} />
       <Rotulo
         as="p"
-        major={state === "finished"}
+        // Mock-up A: the big plate in every state («Resultado», «Previa»…).
+        major
         title={
           state === "finished"
             ? "Resultado"
@@ -331,17 +362,27 @@ export function FightPageFaceOff({
         }
       />
       <h1 className="dh__h" id="h1">
-        {fight.red.name} vs {fight.blue.name}
+        {fight.red.name} <em className="dh__vs">vs</em> {fight.blue.name}
       </h1>
-      <p className="dh__sub">{sub}</p>
     </div>
   );
 
   const videoLabel = fight.videoUrl ? "Ver combate" : "Buscar el combate en YouTube";
+  // Mock-up A, «Combate próximo»: with the model in the centre panel, the foot
+  // keeps the way to compare them («Compararlos», as in a finished bout).
+  const compare = canCompare ? (
+    <div>
+      <Link className="btn btn--line" href={`/enfrentamiento?red=${fight.red.id}&blue=${fight.blue.id}`}>
+        Compararlos
+        <ArrowIcon />
+      </Link>
+    </div>
+  ) : null;
   const actions =
     state === "finished" ? (
       <>
         <p>
+          Récord, edad y última pelea son los de hoy.{" "}
           {embedded ? (
             <>
               El <b>vídeo oficial</b> del combate está justo debajo.
@@ -403,20 +444,29 @@ export function FightPageFaceOff({
           El rival aún está <b>por confirmar</b>. Vuelve cuando se anuncie el emparejamiento completo.
         </p>
       ) : modelBlock && frozenForecast ? (
-        <p>
-          Las cuotas y la <b>predicción del modelo, guardada antes de la velada</b>, están en el centro del cara a
-          cara; más abajo, en «Quién gana», si coinciden y por qué.
-        </p>
+        <>
+          <p>
+            Las cuotas y la <b>predicción del modelo, guardada antes de la velada</b>, están en el centro del cara a
+            cara; más abajo, en «Quién gana», si coinciden y por qué.
+          </p>
+          {compare}
+        </>
       ) : modelBlock && previewForecast ? (
-        <p>
-          Las cuotas y la <b>predicción provisional del modelo</b>, que se recalcula cada mañana, están en el centro
-          del cara a cara; más abajo, en «Quién gana», si coinciden y por qué.
-        </p>
+        <>
+          <p>
+            Las cuotas y la <b>predicción provisional del modelo</b>, que se recalcula cada mañana, están en el centro
+            del cara a cara; más abajo, en «Quién gana», si coinciden y por qué.
+          </p>
+          {compare}
+        </>
       ) : modelBlock ? (
-        <p>
-          Las cuotas y el botón <b>Predecir con el modelo</b> están en el centro del cara a cara; más abajo, en «Quién gana», si el modelo
-          coincide con las casas y por qué.
-        </p>
+        <>
+          <p>
+            Las cuotas y el botón <b>Predecir con el modelo</b> están en el centro del cara a cara; más abajo, en «Quién gana», si el modelo
+            coincide con las casas y por qué.
+          </p>
+          {compare}
+        </>
       ) : frozenForecast ? (
         // No odds today, but the forecast was frozen: it is in its band at the
         // bottom (FrozenForecastBand, #prediccion); computing another one here
@@ -460,7 +510,11 @@ export function FightPageFaceOff({
           <ResultPanel fight={fight} />
         ) : state === "upcoming" || state === "live" || state === "sealing" ? (
           <>
-            {phase && live ? <LivePanel fight={fight} phase={phase} live={live} /> : <PreviewPanel fight={fight} />}
+            {phase && live ? (
+              <LivePanel fight={fight} phase={phase} live={live} />
+            ) : (
+              <PreviewPanel fight={fight} countdown={state === "upcoming"} />
+            )}
             {/* final/pelea.html «futura»: the odds and «Predecir con el modelo»
                 in the centre of the face-off (it shares its state with the
                 band #prediccion, FightPredictionProvider in the page). A bout

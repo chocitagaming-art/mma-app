@@ -32,6 +32,8 @@ export type FaceOffFighter = {
   recordNote?: string;
   /** «#9» or «C», after «Esquina roja» in the plate. */
   rank?: string | null;
+  /** «N.º 3 ligero», after the record on the country's line (mock-up A of the fight page). */
+  rankNote?: string | null;
   headshotUrl: string | null;
   fullBodyUrl?: string | null;
   standingBodyUrl?: string | null;
@@ -158,6 +160,14 @@ function Corner({
             </span>
           ) : null}
           <b>{fighter.record}</b>
+          {fighter.rankNote ? (
+            <>
+              <span className="l3__dot" aria-hidden="true">
+                {" · "}
+              </span>
+              <span className="l3__rn">{fighter.rankNote}</span>
+            </>
+          ) : null}
           {fighter.recordNote ? <small>{fighter.recordNote}</small> : null}
         </p>
       </div>

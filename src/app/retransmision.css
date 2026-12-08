@@ -410,6 +410,7 @@
 .l3--b .l3__name{padding:.12em .4em .02em .5em}
 .l3__sub{margin:0;padding:.5em .8em;background:var(--air-plate);color:var(--air-ink-2);font:500 .9rem/1.2 var(--f-text)}
 .l3__sub b{white-space:nowrap;color:var(--air-ink);font:700 .95rem/1 var(--f-display);font-stretch:110%}
+.l3__rn{white-space:nowrap}
 .vs{display:block;width:58px;height:auto}
 @media (max-width:1100px){
   .ctape{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -585,6 +586,8 @@
 .dh .rotulo{margin:var(--s2) 0 var(--s3)}
 .dh__h{margin:0;max-width:24ch;font:800 clamp(2.4rem,4.4vw,4.2rem)/.9 var(--f-display);font-stretch:66%;text-transform:uppercase;letter-spacing:-.01em;text-wrap:balance;color:var(--ink)}
 .dh__h b{font-stretch:118%;letter-spacing:-.02em}
+/* mock-up A of the fight page: the «vs» between the names, small and in the third ink */
+.dh__vs{font-style:normal;color:var(--ink-3);font-stretch:60%;font-size:.7em;margin:0 .12em}
 .dh__sub{margin:var(--s3) 0 0;max-width:62ch;font:400 1.05rem/1.5 var(--f-text);color:var(--ink-2);text-wrap:pretty}
 @media (max-width:640px){.dh__h{font-size:clamp(2rem,10vw,2.8rem);font-stretch:60%}}
 

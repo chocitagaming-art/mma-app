@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fighterRankLabel, rankPlate } from "@/lib/fighter-rank";
+import { fighterRankLabel, fighterRankNote, rankPlate } from "@/lib/fighter-rank";
 import type { DivisionRanking, RankingEntry, RankingsResult } from "@/lib/types";
 
 // s22, tanda 4 «cara-a-cara»: the plate «Esquina roja · #9» of the fighter
@@ -67,5 +67,26 @@ describe("rankPlate (a stored rank number → the same plate)", () => {
     expect(rankPlate(9)).toBe("#9");
     expect(rankPlate(null)).toBeNull();
     expect(rankPlate(undefined)).toBeNull();
+  });
+});
+
+// Mock-up A of the fight page (8-dic-2026): the rank in words after the record,
+// «Brasil · 37-11-0 · N.º 3 ligero», with the division it belongs to (Lopes,
+// up from featherweight: «N.º 2 pluma»).
+describe("fighterRankNote", () => {
+  it("«N.º N <división>» for a ranked fighter, in the division where he is ranked", () => {
+    expect(fighterRankNote(RANKINGS, 3, "Middleweight")).toBe("N.º 14 medio");
+    expect(fighterRankNote(RANKINGS, 2, "Light Heavyweight")).toBe("N.º 12 semipesado");
+    expect(fighterRankNote(RANKINGS, 2, "Catch Weight")).toBe("N.º 9 medio");
+  });
+
+  it("«Campeón del peso …» for a champion", () => {
+    expect(fighterRankNote(RANKINGS, 1, "Middleweight")).toBe("Campeón del peso medio");
+  });
+
+  it("nothing for an unranked fighter, a TBD rival or empty rankings", () => {
+    expect(fighterRankNote(RANKINGS, 99, "Middleweight")).toBeNull();
+    expect(fighterRankNote(RANKINGS, null, "Middleweight")).toBeNull();
+    expect(fighterRankNote({ snapshotDate: null, divisions: [] }, 1, "Middleweight")).toBeNull();
   });
 });

@@ -1,3 +1,4 @@
+import { formatDivision } from "@/lib/format";
 import type { RankingsResult } from "@/lib/types";
 
 // The plate of a corner in the face-off: «Esquina roja · #9» or «· C»
@@ -29,6 +30,31 @@ export function fighterRankLabel(
     if (d.champion?.fighterId === fighterId) return "C";
     const hit = d.ranked.find((e) => e.fighterId === fighterId);
     if (hit) return `#${hit.rankPosition}`;
+  }
+  return null;
+}
+
+/**
+ * Mock-up A of the fight page: the rank in words after the record, with the
+ * division it belongs to («N.º 3 ligero», «N.º 2 pluma», «Campeón del peso
+ * medio»). Same search as fighterRankLabel (the bout's division first).
+ */
+export function fighterRankNote(
+  rankings: RankingsResult,
+  fighterId: number | null,
+  weightClass: string | null,
+): string | null {
+  if (fighterId == null) return null;
+  const divisional = rankings.divisions.filter((d) => !d.division.endsWith("pound_for_pound"));
+  const wanted = weightClass ? slugOf(weightClass) : null;
+  const ordered = wanted
+    ? [...divisional.filter((d) => d.division === wanted), ...divisional.filter((d) => d.division !== wanted)]
+    : divisional;
+  for (const d of ordered) {
+    const label = formatDivision(d.division).toLowerCase();
+    if (d.champion?.fighterId === fighterId) return `Campeón del ${label}`;
+    const hit = d.ranked.find((e) => e.fighterId === fighterId);
+    if (hit) return `N.º ${hit.rankPosition} ${label.replace(/^peso /, "")}`;
   }
   return null;
 }

@@ -118,7 +118,9 @@ describe("cinturonUfcSql · dónde se usa", () => {
     expect(FUENTES).toContain("lib/queries/events.ts");
   });
 
-  it("🔴 en las tres consultas que leen is_title_fight de fights: la cartelera, el historial y el radar", () => {
+  // 8-dic-2026: la cuarta, la ficha del combate (getFightDetail), por la placa
+  // dorada «Cinturón del peso …» del cara a cara (maqueta A).
+  it("🔴 en las cuatro consultas que leen is_title_fight de fights: la cartelera, el historial, el radar y la ficha del combate", () => {
     const reparto: Record<string, number> = {};
     for (const ruta of FUENTES) {
       if (ruta === "lib/cinturon-ufc.ts") continue;
@@ -128,6 +130,7 @@ describe("cinturonUfcSql · dónde se usa", () => {
     expect(reparto).toEqual({
       "lib/queries/events.ts": 1,
       "lib/queries/fighters.detail.ts": 1,
+      "lib/queries/fights.ts": 1,
       "lib/queries/skill-radar.ts": 1,
     });
   });

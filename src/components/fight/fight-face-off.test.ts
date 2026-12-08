@@ -402,3 +402,86 @@ describe("FightPageFaceOff (pelea)", () => {
     expect(texto(html)).not.toContain("Predecir");
   });
 });
+
+// Final side-by-side check against mock-up A (8-dic-2026, «Combate pasado» and
+// «Combate próximo»): the hero of the build still had the old header (a full
+// size «VS», a lede the mock-up does not carry, «Previa» as a small rótulo) and
+// lacked pieces the mock-up draws from data we have.
+describe("FightPageFaceOff · hero as mock-up A", () => {
+  const finished = () => fight({ winnerId: 2, method: "KO/TKO", endRound: 1, endTime: "2:27", scheduledRounds: 5 });
+
+  it("the h1 carries a small «vs» between the names, in both states", () => {
+    for (const f of [finished(), fight()]) {
+      const html = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: f }));
+      expect(html).toMatch(/<h1 class="dh__h" id="h1">Israel Adesanya <em class="dh__vs">vs<\/em> Shara Magomedov<\/h1>/);
+    }
+  });
+
+  it("no lede under the h1 (the mock-up goes from the h1 to the stage)", () => {
+    for (const f of [finished(), fight()]) {
+      const html = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: f }));
+      expect(html).not.toContain('class="dh__sub"');
+    }
+  });
+
+  it("«Previa» is the big plate, like «Resultado»", () => {
+    for (const f of [finished(), fight()]) {
+      const html = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: f }));
+      expect(html).toMatch(/<header class="rotulo rotulo--major">/);
+    }
+  });
+
+  it("«Combate» says how long of how long: «2:27 de 25:00»; without the scheduled rounds, «en total»", () => {
+    const html = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: finished() }));
+    expect(texto(html)).toContain("Combate 2:27 de 25:00");
+    const sinAsaltos = renderToStaticMarkup(
+      createElement(FightPageFaceOff, { fight: fight({ winnerId: 2, method: "KO/TKO", endRound: 2, endTime: "1:00", scheduledRounds: null }) }),
+    );
+    expect(texto(sinAsaltos)).toContain("Combate 6:00 en total");
+  });
+
+  it("a UFC belt bout carries the gold plate «Cinturón del peso medio»; any other bout, none", () => {
+    const belt = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: { ...finished(), isTitleFight: true } }));
+    expect(belt).toContain('<span class="plate plate--gold">Cinturón del peso medio</span>');
+    const upcomingBelt = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: { ...fight(), isTitleFight: true } }));
+    expect(upcomingBelt).toContain('<span class="plate plate--gold">Cinturón del peso medio</span>');
+    const plain = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: finished() }));
+    expect(plain).not.toContain("plate--gold");
+  });
+
+  it("a finished bout's note says the record, age and last fight are today's", () => {
+    const html = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: finished() }));
+    expect(texto(html)).toContain("Récord, edad y última pelea son los de hoy.");
+    const upcoming = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: fight() }));
+    expect(texto(upcoming)).not.toContain("son los de hoy");
+  });
+
+  it("upcoming with odds: «Compararlos» towards /enfrentamiento sits by the note, as in the mock-up", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        FightPredictionProvider,
+        { fightId: 21245, redFighterId: 1, blueFighterId: 2 },
+        createElement(FightPageFaceOff, { fight: fight({ oddsRed: 1.62, oddsBlue: 2.35 }) }),
+      ),
+    );
+    expect(html).toMatch(/<a class="btn btn--line" href="\/enfrentamiento\?red=1&amp;blue=2">Compararlos/);
+  });
+
+  it("the rank goes after the record on the country's line («Brasil · 37-11-0 · N.º 3 ligero»)", () => {
+    const html = renderToStaticMarkup(
+      createElement(FightPageFaceOff, { fight: fight(), ranks: { red: "N.º 3 medio", blue: null } }),
+    );
+    expect(html).toMatch(/<span class="l3__rn"[^>]*>N\.º 3 medio<\/span>/);
+    expect(html.match(/class="l3__rn"/g) ?? []).toHaveLength(1);
+  });
+
+  it("upcoming with the event's times: the centre panel has the countdown, not just the date", () => {
+    const html = renderToStaticMarkup(
+      createElement(FightPageFaceOff, {
+        fight: fight({ startTime: "2026-12-13 02:00:00+00", prelimsTime: "2026-12-13 00:00:00+00", earlyPrelimsTime: null }),
+      }),
+    );
+    expect(html).toContain('role="timer"');
+    expect(texto(html)).not.toContain("Aún no se ha disputado");
+  });
+});

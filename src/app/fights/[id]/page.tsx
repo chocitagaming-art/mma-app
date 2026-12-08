@@ -32,6 +32,7 @@ import { buildFightGripView } from "@/lib/fight-grip-view";
 import { buildCareerFightKey, buildPastFightKey } from "@/lib/fight-key";
 import { buildFightSilhouette } from "@/lib/fight-silhouette-view";
 import { buildFightTimeline } from "@/lib/fight-timeline";
+import { fighterRankNote } from "@/lib/fighter-rank";
 import { formatRecord } from "@/lib/format";
 import { frozenForecastFor, frozenModelForClient } from "@/lib/frozen-forecast";
 import { firstSegmentStart, lastKnownPass } from "@/lib/live-event";
@@ -46,6 +47,7 @@ import { getCareerStrikeZones, getFightStrikeZones } from "@/lib/queries/fight-s
 import { getFightDetail, getFightRoundStats } from "@/lib/queries/fights";
 import { getFightSampleSeries, getLiveFightStats } from "@/lib/queries/live";
 import { getMainFightFigures } from "@/lib/queries/main-fight-figures";
+import { getRankings } from "@/lib/queries/rankings";
 import { getSkillRadarEntries } from "@/lib/queries/skill-radar";
 import { parseId } from "@/lib/route-params";
 import { estadoDesglose } from "@/lib/round-by-round";
@@ -100,7 +102,7 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   // del directo (timeline, mig. 024) en paralelo: independientes entre sí; el
   // detalle ya está deduplicado con cache() frente a generateMetadata y los
   // percentiles vienen de unstable_cache (24 h).
-  const [fight, roundStats, radarEntries, sampleSeries, gripStats, forecastRows, meetings, fightStrikeZones] =
+  const [fight, roundStats, radarEntries, sampleSeries, gripStats, forecastRows, meetings, fightStrikeZones, rankings] =
     await Promise.all([
       getFightDetail(fightId),
       getFightRoundStats(fightId),
@@ -123,6 +125,9 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
       // d-11 «Dónde pegó»: strikes by zone of THIS fight, its own small query
       // (getFightDetail and its 60 s are not touched). null on any error.
       getFightStrikeZones(fightId),
+      // Mock-up A: «N.º 3 ligero» after each record in the face-off. The
+      // rankings' own 1-hour cache; without them the face-off just has no rank.
+      getRankings().catch(() => null),
     ]);
 
   if (!fight) {
@@ -159,6 +164,14 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
     isUpcoming && fight.red.id != null && fight.blue.id != null
       ? getCareerStrikeZones(fight.red.id, fight.blue.id)
       : Promise.resolve(null);
+  // Only before the fight (mock-up A, «Combate próximo»): on a finished one
+  // today's rank would read as the rank they fought with.
+  const ranks = rankings && isUpcoming
+    ? {
+        red: fighterRankNote(rankings, fight.red.id, fight.weightClass),
+        blue: fighterRankNote(rankings, fight.blue.id, fight.weightClass),
+      }
+    : undefined;
   const live = isUpcoming ? ((await getLiveFightStats([fightId])).get(fightId) ?? null) : null;
   const [keyRaw, keyCareer, careerZones] = await Promise.all([
     keyRawRequest,
@@ -396,7 +409,7 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
           preview={clientPreview}
         >
           {/* One line: fight-page-en-curso.test.ts reads this tag from the source. */}
-          <FightPageFaceOff fight={fight} live={live} frozenForecast={frozen?.model != null} previewForecast={clientPreview != null} />
+          <FightPageFaceOff fight={fight} live={live} frozenForecast={frozen?.model != null} previewForecast={clientPreview != null} ranks={ranks} />
           {/* ─── HUECO 2 · La clave ─── */}
           <FightKeyBand fightKey={fightKey} />
           {/* ─── HUECO 3 · Pronóstico (upcoming) ─── */}
@@ -412,7 +425,7 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
         <>
           {/* An upcoming bout without odds today but with its frozen forecast
               points to its band (slot 3) instead of «Predecir esta pelea». */}
-          <FightPageFaceOff fight={fight} live={live} frozenForecast={frozenBand} />
+          <FightPageFaceOff fight={fight} live={live} frozenForecast={frozenBand} ranks={ranks} />
           {/* ─── HUECO 2 · La clave ─── */}
           <FightKeyBand fightKey={fightKey} />
           {/* ─── HUECO 3 · Pronóstico (finished, or no odds today) ───
