@@ -27,6 +27,7 @@ import {
 } from "@/components/market-model-comparison";
 import { actaGripRounds, buildActaFilm } from "@/lib/acta-film";
 import { metBefore, stickyBarCorner } from "@/lib/fight-frame";
+import { fightDescription } from "@/lib/fight-meta";
 import { buildFightGripView } from "@/lib/fight-grip-view";
 import { buildCareerFightKey, buildPastFightKey } from "@/lib/fight-key";
 import { buildFightSilhouette } from "@/lib/fight-silhouette-view";
@@ -77,7 +78,8 @@ export async function generateMetadata({
 
   return {
     title: `${fight.red.name} vs ${fight.blue.name}`,
-    description: `Resultado de la pelea y comparación de estadísticas para ${fight.red.name} vs ${fight.blue.name}.`,
+    // [d-19] By state: an upcoming bout is a preview, not a «resultado».
+    description: fightDescription(fight),
     // Canónica con el id NUMÉRICO ya parseado, no con el texto de la ruta:
     // /fights/03821 sirve el mismo combate con un 200. Estas fichas NO llevan
     // datos estructurados todavía (son 8.800 páginas y ni siquiera están en el
