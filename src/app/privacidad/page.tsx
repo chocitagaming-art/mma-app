@@ -87,7 +87,7 @@ export default function PrivacidadPage() {
     <LegalPage
       doc="privacidad"
       titulo="Privacidad"
-      actualizado="2 de diciembre de 2026"
+      actualizado="8 de diciembre de 2026"
       entradilla={
         <>
           Resumen: <strong>no hay cuentas, esta web no usa cookies y no se vende
@@ -250,7 +250,7 @@ export default function PrivacidadPage() {
         </p>
         <p>
           <strong>Los vídeos: YouTube.</strong> UFC TV, el directo de la velada, el careo
-          oficial y el vídeo del pesaje (en /en-vivo y en la página de
+          oficial, la rueda de prensa y el vídeo del pesaje (en /en-vivo y en la página de
           cada evento), /videos, /tendencias, las noticias y vídeos de la portada,
           los vídeos de cada combate y las peleas del Ala de Combate del Salón de
           la Fama se ven con el reproductor de{" "}
@@ -287,8 +287,8 @@ export default function PrivacidadPage() {
             no se carga ningún reproductor hasta que lo pulses.
           </li>
           <li>
-            <strong>Lo que espera a que pulses.</strong> En el careo oficial y en el vídeo del
-            pesaje (en /en-vivo y en la página de cada evento), en /videos, en
+            <strong>Lo que espera a que pulses.</strong> En el careo oficial, en la rueda de
+            prensa y en el vídeo del pesaje (en /en-vivo y en la página de cada evento), en /videos, en
             /tendencias, en las noticias y vídeos de la portada, en los vídeos de
             cada combate y en las peleas del Ala de Combate del Salón de la Fama
             se ve primero una miniatura, y el reproductor solo se carga cuando
