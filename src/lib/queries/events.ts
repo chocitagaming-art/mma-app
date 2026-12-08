@@ -987,6 +987,9 @@ type LastEventRow = {
   name: string;
   event_date: string | null;
   location: string | null;
+  start_time: string | null;
+  prelims_time: string | null;
+  early_prelims_time: string | null;
 };
 
 // FE10: el último evento con resultados (el de fecha más reciente) con las 5
@@ -996,7 +999,10 @@ type LastEventRow = {
 // "Último evento" al instante, en cuanto getNextEventHero lo saca de "Próximo".
 async function getLastEventResultsUncached(): Promise<LastEventResults | null> {
   const rows = await sql<LastEventRow>(
-    `SELECT e.id, e.name, e.event_date::text AS event_date, e.location
+    `SELECT e.id, e.name, e.event_date::text AS event_date, e.location,
+            -- [d-20] Las horas de los tramos: «Revive la última» las pone en sus grupos.
+            e.start_time::text AS start_time, e.prelims_time::text AS prelims_time,
+            e.early_prelims_time::text AS early_prelims_time
      FROM events e
      -- Los paréntesis del OR son obligatorios: sin ellos el AND del tier se
      -- ataría solo a la segunda rama y un Road To UFC recién terminado podría
@@ -1035,6 +1041,9 @@ async function getLastEventResultsUncached(): Promise<LastEventResults | null> {
     name: event.name,
     eventDate: event.event_date,
     location: event.location,
+    startTime: event.start_time ?? null,
+    prelimsTime: event.prelims_time ?? null,
+    earlyPrelimsTime: event.early_prelims_time ?? null,
     bouts: mainCard.slice(0, 5),
     // portada-res: the whole card from the same rows (cancelled bouts are
     // already out), so the home's box counts what /eventos/[id] counts.

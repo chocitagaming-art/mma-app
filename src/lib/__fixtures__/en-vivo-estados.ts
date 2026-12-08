@@ -247,6 +247,10 @@ function lastEvent(): LastEventResults {
     name: V.event.name,
     eventDate: V.event.eventDate,
     location: V.event.location,
+    // [d-20] the segments' times, as getLastEventResults reads them (the replay's group hours)
+    startTime: V.event.startTime,
+    prelimsTime: V.event.prelimsTime,
+    earlyPrelimsTime: V.event.earlyPrelimsTime,
     bouts: V.event.bouts.filter((bout) => bout.cardSegment === "main"),
     // The whole card by section, as getLastEventResults builds it (D1, portada-res).
     sections: groupBoutsBySegment(V.event.bouts),
@@ -372,14 +376,17 @@ function cannedSalaRevive(): SalaExtras {
 // [d-20] «sin-viernes»: EVERY fight frozen, so the block is «El pronóstico, congelado» (cards
 // on the Friday). The model's figure for a fight with no odds (21570) is a fixed made-up 0.58;
 // the bookmakers' line only where there are odds.
-function cannedFrozenAll(bouts: EventBout[]): EventForecasts {
+function cannedFrozenAll(bouts: EventBout[], now: Date): EventForecasts {
   const model = bouts.flatMap((b, i) => {
     const fromOdds = cannedForecast("model", b, i);
     if (fromOdds.length > 0 || b.red.id == null || b.blue.id == null) return fromOdds;
     const pRed = 0.58;
     return [{ source: "model" as const, fightId: b.fightId, redId: b.red.id, blueId: b.blue.id, pRed, reason: null, lowConfidence: false, factors: [] }];
   });
-  return { ours: [], model, casas: bouts.flatMap((b, i) => cannedForecast("casas", b, i)) };
+  // [d-20] «Guardado el … · ya no se mueve»: frozen an hour before the canned now, to the minute.
+  const frozenAt = new Date(Math.floor((now.getTime() - 3_600_000) / 60_000) * 60_000).toISOString();
+  const stamp = (f: FrozenForecast): FrozenForecast => ({ ...f, frozenAt });
+  return { ours: [], model: model.map(stamp), casas: bouts.flatMap((b, i) => cannedForecast("casas", b, i)).map(stamp) };
 }
 
 /**
@@ -409,7 +416,7 @@ function cannedSalaSemana(now: Date, days = 2, frozenAll = false): SalaExtras {
     next: {
       event,
       weighIns: ((V as unknown as { weighIns?: EventWeighIn[] }).weighIns ?? []) as EventWeighIn[],
-      forecasts: frozenAll ? cannedFrozenAll(bouts) : cannedForecasts(bouts, (b) => b === main),
+      forecasts: frozenAll ? cannedFrozenAll(bouts, now) : cannedForecasts(bouts, (b) => b === main),
       previews,
     },
   };

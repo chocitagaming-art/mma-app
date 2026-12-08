@@ -30,6 +30,11 @@ export type FrozenForecast = ModelForecast & {
   /** The model's lowConfidence (fewer than 3 prior UFC fights on a side). */
   lowConfidence: boolean;
   factors: ForecastFactor[];
+  /**
+   * [d-20] When it was frozen (fight_forecasts.frozen_at, an ISO instant); null
+   * when the read did not bring it. Optional: a forecast built by hand has none.
+   */
+  frozenAt?: string | null;
 };
 
 export type EventForecasts = Record<ForecastSource, FrozenForecast[]>;
@@ -314,7 +319,7 @@ export type ForecastHistory = {
 
 type Acc = { ok: number; n: number; even: number; sq: number };
 
-function scoreOf(rows: TallyRow[], list: ModelForecast[]): Acc {
+function scoreOf(rows: readonly TallyRow[], list: readonly ModelForecast[]): Acc {
   const pByFight = alignForecasts(rows, list);
   const acc: Acc = { ok: 0, n: 0, even: 0, sq: 0 };
   for (const row of rows) {
@@ -329,6 +334,15 @@ function scoreOf(rows: TallyRow[], list: ModelForecast[]): Acc {
 }
 
 const finish = (a: Acc): SourceScore => ({ ok: a.ok, n: a.n, even: a.even, brier: a.n > 0 ? a.sq / a.n : null });
+
+/**
+ * [d-20] The Brier of one source over a card's decided fights, with the same
+ * rules as the history (and as model-tally's count: the same n). Null with
+ * none decided. «La sala» sets the model's against the bookmakers' with it.
+ */
+export function brierOf(rows: readonly TallyRow[], list: readonly ModelForecast[]): number | null {
+  return finish(scoreOf(rows, list)).brier;
+}
 
 export function buildForecastHistory(
   events: readonly HistoryEvent[],

@@ -1,6 +1,7 @@
 import { unstable_cache } from "next/cache";
 
 import { sql } from "@/lib/db";
+import { parseEventTimestamp } from "@/lib/event-time";
 import {
   buildForecastHistory,
   type EventForecasts,
@@ -42,7 +43,16 @@ type Row = {
   reason?: string | null;
   low_confidence?: unknown;
   top_features?: unknown;
+  /** timestamptz: pg gives a Date (or a text, depending on the driver's parser). */
+  frozen_at?: Date | string | null;
 };
+
+/** [d-20] frozen_at as an ISO instant; null when absent or unreadable (never a made-up time). */
+function frozenAtOf(raw: Date | string | null | undefined): string | null {
+  if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? null : raw.toISOString();
+  if (typeof raw === "string") return parseEventTimestamp(raw)?.toISOString() ?? null;
+  return null;
+}
 
 const SOURCES: readonly ForecastSource[] = ["ours", "model", "casas"];
 /** How many of the model's reasons the block's breakdown shows. */
@@ -66,7 +76,9 @@ const getEventForecastsCached = unstable_cache(
     const rows = await sql<Row>(
       `SELECT ff.fight_id, ff.source, ff.red_fighter_id, ff.blue_fighter_id, ff.p_red, ff.reason,
               ff.detail->'lowConfidence' AS low_confidence,
-              ff.detail->'topFeatures' AS top_features
+              ff.detail->'topFeatures' AS top_features,
+              -- [d-20] «Guardado el vie 11 dic · 18:00»: when each row was frozen.
+              ff.frozen_at
        FROM fight_forecasts ff
        JOIN fights f ON f.id = ff.fight_id
        WHERE f.event_id = $1`,
@@ -88,6 +100,7 @@ const getEventForecastsCached = unstable_cache(
         reason: typeof r.reason === "string" && r.reason.trim() ? r.reason.trim() : null,
         lowConfidence: r.low_confidence === true,
         factors: factorsOf(r.top_features, r.red_fighter_id, r.blue_fighter_id),
+        frozenAt: frozenAtOf(r.frozen_at),
       } satisfies FrozenForecast);
     }
     return out;

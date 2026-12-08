@@ -131,6 +131,8 @@ describe("getEventForecasts", () => {
           { name: "sig_strikes_absorbed_per_fight_diff", fighterId: 6191, weight: 0.1713 },
           { name: "takedowns_landed_per_fight_diff", fighterId: 6191, weight: 0.1455 },
         ],
+        // [d-20 retoques] the row brought no frozen_at: null, never a made-up time
+        frozenAt: null,
       },
     ]);
     expect(got?.casas).toEqual([
@@ -142,6 +144,19 @@ describe("getEventForecasts", () => {
     expect(query).toMatch(/detail->'lowConfidence'/);
     expect(query).toMatch(/detail->'topFeatures'/);
     expect(query).not.toMatch(/ff\.detail\b(?!\s*->)/);
+  });
+
+  it("[d-20 retoques] frozen_at travels as an ISO instant (pg gives a Date, or a text); unreadable → null", async () => {
+    sqlMock.mockResolvedValueOnce([
+      { fight_id: 1, source: "model", red_fighter_id: 10, blue_fighter_id: 11, p_red: "0.6", frozen_at: new Date("2026-12-11T17:00:00.000Z") },
+      { fight_id: 2, source: "model", red_fighter_id: 20, blue_fighter_id: 21, p_red: "0.6", frozen_at: "2026-12-11 17:05:00+00" },
+      { fight_id: 3, source: "casas", red_fighter_id: 30, blue_fighter_id: 31, p_red: "0.6", frozen_at: "no es una fecha" },
+    ] as never);
+    const got = await getEventForecasts(6);
+    expect(got?.model.map((f) => f.frozenAt)).toEqual(["2026-12-11T17:00:00.000Z", "2026-12-11T17:05:00.000Z"]);
+    expect(got?.casas[0].frozenAt).toBeNull();
+    const [query] = sqlMock.mock.calls[0];
+    expect(query).toMatch(/ff\.frozen_at/);
   });
 
   it("a malformed factor or an unknown source is dropped, not drawn", async () => {

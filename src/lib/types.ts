@@ -631,6 +631,12 @@ export type LastEventResults = {
   // «· N peleas» of its meta count from here; `bouts` stays the main card's 5
   // (the board, the results ticker and the fighter page read it).
   sections: BoutSection[];
+  // [d-20] The segments' start times (events.start_time, prelims_time,
+  // early_prelims_time): «Revive la última» heads its card groups with them.
+  // Optional: a value built by hand (tests, fixtures) may have none.
+  startTime?: string | null;
+  prelimsTime?: string | null;
+  earlyPrelimsTime?: string | null;
   // A6 review: the model's forecast for this event is frozen (fight_forecasts,
   // p-1). Then the home's box drops its «cuando guardemos la predicción del
   // modelo…» note: it would promise something already done.

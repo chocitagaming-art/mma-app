@@ -39,6 +39,11 @@ export type ReviveFight = {
   fightId: number;
   /** «Preliminares», «Cartelera estelar», «Estelar». */
   segment: string;
+  /**
+   * [d-20] Its segment's start in Spain's time («01:00»), for the card list's
+   * group headings; null without it. Optional: a fight built by hand has none.
+   */
+  hour?: string | null;
   /** «Peso medio», null when the card does not say. */
   weightClass: string | null;
   /** The raw weight class («Women's Strawweight»): the silhouette's gender when there is no headshot. */
