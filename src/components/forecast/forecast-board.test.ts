@@ -43,9 +43,12 @@ describe("ForecastBoard", () => {
     expect(html).toContain("data-forecast-meter");
   });
 
-  it("upcoming: «se sabrá el domingo»; the pick, the tier (Pareja) and the odds in words", () => {
+  // Review of 8-dic-2026, finding 7: not «el domingo» (a Saturday-afternoon card
+  // is settled that same day): when it is settled is «tras el combate».
+  it("upcoming: «Se sabrá tras el combate»; the pick, the tier (Pareja) and the odds in words", () => {
     const t = texto(board());
-    expect(t).toContain("Acertó o falló: se sabrá el domingo");
+    expect(t).toContain("Se sabrá tras el combate");
+    expect(t).not.toContain("domingo");
     expect(t).toContain("A quién elige el modelo");
     expect(t).toMatch(/Lopes , por un pelo/);
     expect(t).toContain("Pareja");
@@ -158,5 +161,14 @@ describe("BoardLede (the small line under the titular-frase)", () => {
   });
   it("no model yet: only the odds", () => {
     expect(lede({ model: null })).toBe("Las casas ven favorito a Oliveira (57 %).");
+  });
+});
+
+describe("MarketModelComparison: no verdict plate while there is no forecast to judge (finding 7)", () => {
+  it("the upcoming board asks «pending» only with a prediction; else «none»", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/components/market-model-comparison.tsx", "utf8");
+    expect(src).toContain('verdict={prediction ? "pending" : "none"}');
+    expect(src).not.toContain('verdict="pending"');
   });
 });

@@ -534,7 +534,7 @@ describe("a stored forecast is compared with the odds stored with it", () => {
 describe("[pc-pronostico] the board of maqueta A", () => {
   const method = { probabilities: { decision: 0.44, ko: 0.32, submission: 0.24 }, predicted: "decision" as const, trainedAt: null };
 
-  it("upcoming with nothing stored: «Quién gana», the odds' needle alone and «se sabrá el domingo»", () => {
+  it("upcoming with nothing stored: «Quién gana», the odds' needle alone and NO verdict plate (finding 7)", () => {
     const html = conEstado(createElement(MarketModelComparison, { ...names, market }));
     const t = texto(html);
     expect(html).toContain("data-forecast-board");
@@ -542,7 +542,9 @@ describe("[pc-pronostico] the board of maqueta A", () => {
     expect(t).not.toContain("Casas y modelo");
     expect(html).toContain("fb-needle--casas");
     expect(html).not.toContain("fb-needle--modelo");
-    expect(t).toContain("se sabrá el domingo");
+    // Nothing to judge yet: no «Se sabrá…» (review of 8-dic-2026, finding 7).
+    expect(t).not.toContain("Se sabrá");
+    expect(t).not.toContain("domingo");
   });
 
   it("upcoming with the frozen forecast: both needles, the tier and the titular-frase", () => {
@@ -555,6 +557,8 @@ describe("[pc-pronostico] the board of maqueta A", () => {
     expect(t).toContain("Media");
     // Frozen odds absent: compared with today's (59 % Adesanya) → apart.
     expect(t).toContain("El modelo y las casas no se ponen de acuerdo");
+    // A forecast to judge: when, without promising a day (finding 7).
+    expect(t).toContain("Se sabrá tras el combate");
     // Never the old bars.
     expect(html).not.toContain("Barras de contribución");
     expect(html).not.toContain('class="pred__bar"');

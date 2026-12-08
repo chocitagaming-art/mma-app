@@ -564,7 +564,8 @@ export function MarketModelComparison({
         model={prediction}
         casasRed={against.redImplied}
         casasAside={kind === "stored" ? "al guardarla · sin margen" : "cuotas de hoy · sin margen"}
-        verdict="pending"
+        // No plate while there is no forecast to judge (finding 7).
+        verdict={prediction ? "pending" : "none"}
         modelNote={
           // [prox-1] Not empty: honestly, that the model's is not stored yet.
           forecastUnreadable ? (

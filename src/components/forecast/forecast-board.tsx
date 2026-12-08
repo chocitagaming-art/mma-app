@@ -14,8 +14,8 @@ import "./forecast-board.css";
 
 // [pc-pronostico] The forecast «tablero» of maqueta A (opcion-a.html, hueco 3,
 // chosen by the owner on 8-dic-2026): ONE red|blue bar with the model's white
-// needle and the odds' grey one, a verdict plate (Acertó / Falló, or «se sabrá
-// el domingo»), and under it who the model picks, its confidence tier (the one
+// needle and the odds' grey one, a verdict plate (Acertó / Falló, or «Se sabrá
+// tras el combate»), and under it who the model picks, its confidence tier (the one
 // of «Pronósticos de la velada») and the odds in words. «Lo que más pesó» and
 // «Cómo acaba» (WhatWeighed, HowItEnds) replace ShapBarsChart and MethodBars.
 // No hooks: the fight page's client band and /enfrentamiento draw it alike.
@@ -65,7 +65,8 @@ function Cross() {
 
 function VerdictPlate({ verdict }: { verdict: BoardVerdict }) {
   if (verdict === "none") return null;
-  if (verdict === "pending") return <Plate variant="dim">Acertó o falló: se sabrá el domingo</Plate>;
+  // Finding 7 (8-dic-2026): not «el domingo», a Saturday-afternoon card is settled that day.
+  if (verdict === "pending") return <Plate variant="dim">Se sabrá tras el combate</Plate>;
   return verdict === "hit" ? (
     <span className="plate fb-verdict fb-verdict--ok">
       <Check />
