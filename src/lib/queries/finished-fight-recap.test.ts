@@ -35,11 +35,22 @@ const SAMPLE_ROW = {
   sampled_at: "2026-12-06T04:00:00+00:00",
 };
 
+const ACTA_ROW = {
+  fighter_id: 7090,
+  round: 1,
+  sig_strikes_landed: 10,
+  sig_strikes_attempted: 20,
+  takedowns_landed: 0,
+  takedowns_attempted: 1,
+};
+
 describe("getFinishedFightRecap", () => {
-  it("has a cache of its own: 5 minutes, revalidated with the events", () => {
-    const entry = cacheCalls.find((c) => c.keys.includes("finished-fight-recap"));
-    expect(entry?.options.revalidate).toBe(300);
-    expect(entry?.options.tags).toContain("events");
+  it("each read has a cache of its own: 5 minutes, revalidated with the events", () => {
+    for (const key of ["finished-fight-recap-samples", "finished-fight-recap-acta"]) {
+      const entry = cacheCalls.find((c) => c.keys.includes(key));
+      expect(entry?.options.revalidate, key).toBe(300);
+      expect(entry?.options.tags, key).toContain("events");
+    }
   });
 
   it("returns the samples as an ARRAY (a Map would not survive the cache's JSON) and the record per round", async () => {
@@ -65,12 +76,42 @@ describe("getFinishedFightRecap", () => {
     error.mockRestore();
   });
 
-  it("a failing sample read is a failure, never an empty film cached for 5 minutes", async () => {
+  // Codex, review 2 of 8-dic-2026, finding 1: one Promise.all lost BOTH reads
+  // when ONE failed. Each one now stands on its own.
+  it("a failing sample read keeps the record per round (and it is not kept: the next call reads again)", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     sqlMock.mockImplementation((async (text: string) => {
       if (text.includes("live_fight_stat_samples")) throw new Error("timeout");
-      return [];
+      return [ACTA_ROW];
     }) as never);
+    const recap = await getFinishedFightRecap(30001);
+    expect(recap?.samples).toEqual([]);
+    expect(recap?.acta).toHaveLength(1);
+    expect(error).toHaveBeenCalled();
+    sqlMock.mockImplementation((async (text: string) => {
+      if (text.includes("live_fight_stat_samples")) return [SAMPLE_ROW];
+      return [ACTA_ROW];
+    }) as never);
+    expect((await getFinishedFightRecap(30001))?.samples).toHaveLength(1);
+    error.mockRestore();
+  });
+
+  it("a failing record read keeps the film's samples", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    sqlMock.mockImplementation((async (text: string) => {
+      if (text.includes("live_fight_stat_samples")) return [SAMPLE_ROW];
+      throw new Error("timeout");
+    }) as never);
+    const recap = await getFinishedFightRecap(30001);
+    expect(recap?.samples).toHaveLength(1);
+    expect(recap?.acta).toEqual([]);
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it("only when BOTH fail is it null", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    sqlMock.mockRejectedValue(new Error("pool exhausted"));
     await expect(getFinishedFightRecap(30001)).resolves.toBeNull();
     error.mockRestore();
   });
