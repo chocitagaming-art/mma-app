@@ -223,11 +223,14 @@ describe("/en-vivo · estados-directo (the seven states, canned 1100)", () => {
     expect(texto(html)).not.toMatch(/El modelo acertó/);
     expect(srMessages(html)).toEqual(["Ahora no hay velada en directo."]);
     expect(pace(html)).toBeNull();
-    // The page's own region, plus the porra's score: it only speaks when the visitor picks
-    // (a reply to their own click, never a broadcast of the night).
-    const porraScore = (tag: string) => tag.startsWith('<div class="sala__pscore"');
-    expect(liveRegions(html).filter((tag) => !porraScore(tag))).toHaveLength(1);
-    expect(liveRegions(html).filter(porraScore)).toHaveLength(1);
+    // The page's own region, plus the porra's hidden line: empty on the server (and so on
+    // hydration), filled only from the visitor's click. The visible score is not a live region:
+    // it changes with no click (the stored picks after hydration, the closing timer).
+    const porraLine = (tag: string) => tag.startsWith('<p class="sr-only" aria-live="polite"');
+    expect(liveRegions(html).filter((tag) => !porraLine(tag))).toHaveLength(1);
+    expect(liveRegions(html).filter(porraLine)).toHaveLength(1);
+    expect(html).toContain('<p class="sr-only" aria-live="polite"></p>');
+    expect(html).not.toMatch(/class="sala__pscore"[^>]*aria-live/);
   });
 
   it("previa: the event's h1, «Previa», «La velada empieza hoy a las 16:00.» and 90 s", async () => {
@@ -240,6 +243,8 @@ describe("/en-vivo · estados-directo (the seven states, canned 1100)", () => {
     expect(srMessages(html)).toEqual(["La velada empieza hoy a las 16:00."]);
     expect(pace(html)).toBe(90);
     expect(liveRegions(html)).toHaveLength(2);
+    // [d-20] The preview is the broadcast, not «La sala»: no porra here (it closed when the room went).
+    expect(html).not.toContain("porra-t");
     // The Spanish preview is on before the first slot: the player plays.
     expect(html).toContain('data-turn="evento"');
     expect(html).not.toContain("screen__off");

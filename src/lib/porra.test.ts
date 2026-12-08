@@ -10,6 +10,7 @@ import {
   porraText,
   porraVerdict,
   readPorraRaw,
+  withModelNow,
   withPick,
   writePorra,
   type PorraBout,
@@ -113,7 +114,7 @@ describe("porra · a pick", () => {
   });
 });
 
-describe("porra · closing at the first segment", () => {
+describe("porra · closing at its deadline", () => {
   const at = "2026-12-12T22:00:00.000Z";
   it("open before, closed at and after the start", () => {
     expect(isPorraClosed(Date.parse(at) - 1, at)).toBe(false);
@@ -159,12 +160,50 @@ describe("porra · the Friday score line", () => {
   });
 
   it("closed: says so, with or without picks", () => {
-    expect(porraText(porraTally(EMPTY_PORRA, bouts), true)).toBe("La porra se cerró al empezar la velada.");
+    expect(porraText(porraTally(EMPTY_PORRA, bouts), true)).toBe("La porra ya está cerrada.");
     expect(porraText(porraTally(state({ "1": "red" }), bouts), true)).toMatch(/^Porra cerrada: elegiste 1 de 4\./);
   });
 
   it("picks of fights no longer on the card are not counted", () => {
     expect(porraTally(state({ "99": "red" }), bouts).picked).toBe(0);
+  });
+});
+
+// [d-20] review: the favourite moved after the pick (this morning's preview →
+// the frozen forecast). Friday's line uses the board's favourite and Sunday
+// the stored one: withModelNow keeps them the same while the porra is open.
+describe("porra · the stored model pick follows the board's favourite (one source for Friday and Sunday)", () => {
+  it("stored red, the board now says blue: refreshed to blue, so Friday and Sunday agree", () => {
+    const s = state({ "1": "blue" }, { "1": "red" });
+    const fresh = withModelNow(s, bouts)!;
+    expect(fresh).toEqual(state({ "1": "blue" }, { "1": "blue" }));
+    // Friday: «vais juntos» on fight 1…
+    expect(porraTally(fresh, bouts)).toMatchObject({ comparable: 1, same: 1 });
+    // …and Sunday says the same: fight 1 is not «contra el modelo»
+    expect(porraResult(fresh, [{ fightId: 1, red: "Oliveira", blue: "Lopes", outcome: "red" }])!.against).toEqual([]);
+  });
+
+  it("picked with no forecast, the model has a favourite now: it is added (Sunday gets a verdict)", () => {
+    const fresh = withModelNow(state({ "3": "blue" }), bouts)!;
+    expect(fresh.model).toEqual({ "3": "red" });
+    const r = porraResult(fresh, [{ fightId: 3, red: "Moreno", blue: "Johnson", outcome: "red" }])!;
+    expect(porraVerdict(r)).toBe("Esta vez ganó el modelo.");
+  });
+
+  it("the favourite went away («a la par», no forecast): the stored one is dropped", () => {
+    expect(withModelNow(state({ "4": "red" }, { "4": "blue" }), bouts)!.model).toEqual({});
+  });
+
+  it("nothing changed, or only unpicked fights: null (nothing is written)", () => {
+    expect(withModelNow(state({ "1": "red", "3": "red" }, { "1": "blue", "3": "red" }), bouts)).toBeNull();
+    expect(withModelNow(EMPTY_PORRA, bouts)).toBeNull();
+    expect(withModelNow(state({ "4": "red" }), bouts)).toBeNull();
+  });
+
+  it("does not mutate the stored state", () => {
+    const s = state({ "1": "blue" }, { "1": "red" });
+    withModelNow(s, bouts);
+    expect(s.model).toEqual({ "1": "red" });
   });
 });
 

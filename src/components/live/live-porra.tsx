@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { JaulaBand } from "@/components/broadcast/jaula-band";
 import { Rotulo } from "@/components/broadcast/rotulo";
@@ -13,6 +13,7 @@ import {
   porraText,
   porraVerdict,
   readPorraRaw,
+  withModelNow,
   withPick,
   writePorra,
   type PorraBout,
@@ -31,6 +32,17 @@ import {
 // picks and the visitor's clock come in through useSyncExternalStore, whose
 // server snapshot is that empty state. So nothing mismatches, and Sunday's
 // band, which needs the picks to say anything, renders nothing on the server.
+//
+// 🪤 Live region (amendment 10: the page's p.sr is the one that speaks on its
+// own): the visible score is NOT a live region, because it changes with no
+// click (the stored picks arriving after hydration, the closing timer, another
+// tab). The porra speaks through its own visually hidden line, empty on the
+// server and on hydration and filled ONLY from the click handler: it answers
+// the visitor's own pick and nothing else.
+//
+// The stored model picks follow the favourite the board shows while the porra
+// is open (withModelNow, in an effect), so Friday's line and Sunday's result
+// compare against the same pick.
 //
 // Display strings come from the server (lib/live-porra.ts). Behind Pro only
 // the model's favourite is here, never a % (lib/pro.ts).
@@ -82,7 +94,7 @@ function usePorra(eventId: number): PorraState {
   return useMemo(() => parsePorra(raw), [raw]);
 }
 
-/** Closed by the visitor's clock once the night starts; the server's answer until hydrated. */
+/** Closed by the visitor's clock at the deadline; the server's answer until hydrated. */
 function usePorraClosed(closesAt: string | null, closedAtRender: boolean): boolean {
   const subscribe = useCallback(
     (cb: () => void) => {
@@ -133,13 +145,29 @@ export function LivePorra({
 }) {
   const state = usePorra(eventId);
   const closed = usePorraClosed(deadline?.closesAt ?? null, closedAtRender);
+  // What the hidden live line says: only ever set from the click below.
+  const [said, setSaid] = useState("");
+  // While open, the stored model picks follow the favourite shown now (nothing is written when they already do).
+  useEffect(() => {
+    if (closed) return;
+    const fresh = withModelNow(parsePorra(currentRaw(eventId)), bouts);
+    if (fresh) savePorra(eventId, fresh);
+  }, [state, bouts, closed, eventId]);
   const choose = (b: PorraBout, corner: PorraCorner) => {
     if (isPorraClosed(Date.now(), deadline?.closesAt ?? null)) return;
     const modelNow = b.model === "red" || b.model === "blue" ? b.model : null;
     // The latest stored state (another tab may have picked since this render).
-    savePorra(eventId, withPick(parsePorra(currentRaw(eventId)), b.fightId, corner, modelNow));
+    const next = withPick(parsePorra(currentRaw(eventId)), b.fightId, corner, modelNow);
+    savePorra(eventId, next);
+    setSaid(porraAnnouncement(next, bouts));
   };
-  return <PorraBoard bouts={bouts} deadline={deadline} state={state} closed={closed} onPick={choose} />;
+  return <PorraBoard bouts={bouts} deadline={deadline} state={state} closed={closed} onPick={choose} announcement={said} />;
+}
+
+/** What the hidden live line says after a pick: the count and the line under it. */
+export function porraAnnouncement(state: PorraState, bouts: readonly PorraBout[]): string {
+  const t = porraTally(state, bouts);
+  return `${t.picked} de ${t.total}. ${porraText(t, false)}`;
 }
 
 /** The porra as drawn, from a given state (pure: the render tests draw it with picks). */
@@ -149,12 +177,15 @@ export function PorraBoard({
   state,
   closed,
   onPick,
+  announcement = "",
 }: {
   bouts: PorraBout[];
   deadline: Deadline | null;
   state: PorraState;
   closed: boolean;
   onPick?: (b: PorraBout, corner: PorraCorner) => void;
+  /** The hidden live line: empty until the visitor picks (LivePorra fills it from the click). */
+  announcement?: string;
 }) {
   if (bouts.length === 0) return null;
   const tally = porraTally(state, bouts);
@@ -169,16 +200,19 @@ export function PorraBoard({
         meta={
           <>
             <b>Tú contra el modelo</b>
-            {deadline ? (closed ? " · cerrada al empezar la velada" : ` · elige antes de ${deadline.text}`) : null}
+            {deadline ? (closed ? " · cerrada" : ` · elige antes de ${deadline.text}`) : null}
           </>
         }
       />
-      <div className="sala__pscore" aria-live="polite">
+      <div className="sala__pscore">
         <span className="num">
           {tally.picked} / {tally.total}
         </span>
         <p>{porraText(tally, closed)}</p>
       </div>
+      <p className="sr-only" aria-live="polite">
+        {announcement}
+      </p>
       <div className="sala__porra">
         {bouts.map((b) => {
           const pick = state.picks[String(b.fightId)];
@@ -246,6 +280,8 @@ export function PorraResultView({ eventName, result }: { eventName: string; resu
             </>
           }
         />
+        {/* Every picked fight ended in a draw or a no contest: no score at all, only the note below says why. */}
+        {you.n === 0 && excluded > 0 ? null : (
         <div className="sala__pscore">
           {you.n > 0 ? (
             <p className="sala__pres">
@@ -268,6 +304,7 @@ export function PorraResultView({ eventName, result }: { eventName: string; resu
           )}
           {verdict ? <p>{verdict}</p> : null}
         </div>
+        )}
         {against.length > 0 ? (
           <div className="sala__pvs">
             <h3>Dónde ibas contra el modelo</h3>

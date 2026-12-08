@@ -1,9 +1,11 @@
 // [d-20] «¿Quién gana? Tú contra el modelo» (maqueta-envivo, Friday pane,
 // «Fase 2»): the light porra of «La sala». The visitor picks a winner for each
 // fight of the next card; the room keeps, beside each pick, the model's pick AS
-// IT WAS when it was made (so Sunday compares against what the visitor saw,
-// even if the forecast moves later). On Sunday «La sala» tells who got more
-// right: the visitor or the model.
+// THE VISITOR LAST SAW IT while the porra was open (withPick stores it, and
+// withModelNow brings it up to date on each visit before the close), so the
+// Friday score line and Sunday's result always compare against the same
+// favourite. On Sunday «La sala» tells who got more right: the visitor or the
+// model.
 //
 // No account, no server: localStorage only, under one key per event
 // («mmastatus:porra:<eventId>»). Every access is guarded (Safari's private
@@ -21,7 +23,7 @@ export type PorraState = {
   v: 1;
   /** The visitor's pick per fight id. */
   picks: Record<string, PorraCorner>;
-  /** The model's pick per fight id, as it was when the visitor chose. */
+  /** The model's pick per fight id, as the visitor last saw it while the porra was open. */
   model: Record<string, PorraCorner>;
 };
 
@@ -81,7 +83,11 @@ export function withPick(state: PorraState, fightId: number, corner: PorraCorner
   return { v: 1, picks: { ...state.picks, [id]: corner }, model };
 }
 
-/** Picks close when the night starts (its first segment). No time known: never closed by the clock. */
+/**
+ * Picks close at closesAt (lib/live-porra.ts porraDeadline: when /en-vivo
+ * stops being the room and becomes the night's preview). No time known: never
+ * closed by the clock.
+ */
 export function isPorraClosed(nowMs: number, closesAt: string | null): boolean {
   if (!closesAt) return false;
   const at = Date.parse(closesAt);
@@ -103,6 +109,30 @@ export type PorraBout = {
   model: PorraCorner | "even" | null;
 };
 
+/** The favourite a bout's model line shows, as a stored pick: a corner, or null («a la par», no forecast). */
+const modelCorner = (m: PorraBout["model"]): PorraCorner | null => (m === "red" || m === "blue" ? m : null);
+
+/**
+ * The stored model picks brought up to the favourite the board shows NOW, for
+ * the fights already picked (called while the porra is open). Null when
+ * nothing changes, so the caller writes nothing. Without this, a favourite that
+ * moved after the pick (this morning's preview, then the frozen forecast) made
+ * Friday's line and Sunday's result compare against different picks.
+ */
+export function withModelNow(state: PorraState, bouts: readonly PorraBout[]): PorraState | null {
+  let model: Record<string, PorraCorner> | null = null;
+  for (const b of bouts) {
+    const id = String(b.fightId);
+    if (!state.picks[id]) continue;
+    const now = modelCorner(b.model);
+    if ((state.model[id] ?? null) === now) continue;
+    model ??= { ...state.model };
+    if (now) model[id] = now;
+    else delete model[id];
+  }
+  return model ? { v: 1, picks: state.picks, model } : null;
+}
+
 export type PorraTally = {
   /** Fights picked (of this card). */
   picked: number;
@@ -121,9 +151,10 @@ export function porraTally(state: PorraState, bouts: readonly PorraBout[]): Porr
     const pick = state.picks[String(b.fightId)];
     if (!pick) continue;
     picked++;
-    if (b.model === "red" || b.model === "blue") {
+    const m = modelCorner(b.model);
+    if (m) {
       comparable++;
-      if (b.model === pick) same++;
+      if (m === pick) same++;
     }
   }
   return { picked, total: bouts.length, comparable, same };
@@ -134,7 +165,7 @@ const SUNDAY = "El domingo, la sala te dice quién acertó más: tú o el modelo
 /** The line under «N / total» (the mock-up's #po-t). */
 export function porraText(t: PorraTally, closed: boolean): string {
   if (closed) {
-    if (t.picked === 0) return "La porra se cerró al empezar la velada.";
+    if (t.picked === 0) return "La porra ya está cerrada.";
     return `Porra cerrada: elegiste ${t.picked} de ${t.total}. ${SUNDAY}`;
   }
   if (t.picked === 0) return `Elige un ganador en cada combate. ${SUNDAY}`;

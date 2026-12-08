@@ -417,12 +417,13 @@ describe("LiveIdle · «semana»: the week, the schedule, where to watch it and 
 // 2): after the preview in «semana», every fight of the next card; its Sunday
 // result renders nothing on the server (the picks are in the browser).
 describe("LiveIdle · the porra", () => {
-  it("«semana»: after the preview, every fight of the next card, the main event first, closing at the first segment", () => {
+  it("«semana»: after the preview, every fight of the next card, the main event first, closing when the room gives way to the preview", () => {
     const out = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(nextEvent(), { 40001: PREVIEW(0.47) }) });
     const ids = sectionIds(out);
     expect(ids.indexOf("porra-t")).toBe(ids.indexOf("previa-t") + 1);
     const porra = out.slice(out.indexOf('aria-labelledby="porra-t"'));
-    expect(text(porra)).toContain("¿Quién gana? Tú contra el modelo · elige antes de las 16:00 del sábado");
+    // the first segment is Saturday 15:00Z: the room (and the porra) go 24 h before
+    expect(text(porra)).toContain("¿Quién gana? Tú contra el modelo · elige antes de las 16:00 del viernes");
     expect(porra.match(/class="sala__pq[ "]/g)).toHaveLength(2);
     expect(porra).toMatch(/sala__pq--main" role="group" aria-label="Adesanya contra Magomedov"/);
     // the model's favourite where the preview has one, nothing where it has none
@@ -444,12 +445,30 @@ describe("LiveIdle · the porra", () => {
     expect(porra).not.toMatch(/%|53|47/);
   });
 
-  it("Saturday, after the first segment started (still no live event): drawn closed", () => {
+  it("past its deadline (the room still drawn, e.g. no live event found): drawn closed", () => {
     const after = new Date("2026-12-05T15:30:00Z");
     const out = render({ hero: hero(), last: null, now: after, sala: semana(nextEvent()) });
     const porra = out.slice(out.indexOf('aria-labelledby="porra-t"'));
     expect(porra.match(/disabled=""/g)).toHaveLength(4);
-    expect(text(porra)).toContain("La porra se cerró al empezar la velada.");
+    expect(text(porra)).toContain("La porra ya está cerrada.");
+    expect(text(porra)).toContain("Tú contra el modelo · cerrada");
+  });
+
+  // [d-20] review: the head lists what the day shows; the porra is announced as in the mock-up's Friday pane.
+  it("the head announces «tu porra contra el modelo» when the porra is drawn (Thursday and Friday)", () => {
+    const thu = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(nextEvent()) });
+    expect(text(thu)).toContain("Rueda de prensa, careo, horario en hora de España, dónde verlo, qué dice el modelo de cada combate y tu porra contra el modelo.");
+    const fri = render({ hero: hero(), last: null, now: new Date("2026-12-04T11:00:00Z"), sala: semana(nextEvent()) });
+    expect(text(fri)).toContain("El pesaje, el horario en hora de España, dónde verlo, el pronóstico del modelo de cada combate y tu porra contra el modelo.");
+  });
+
+  it("no porra (the next card unread, or with no fights): the head does not announce it", () => {
+    const unread = render({ hero: hero(), last: null, now: THURSDAY, sala: null });
+    expect(text(unread)).not.toContain("porra");
+    const empty = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(nextEvent({ bouts: [] })) });
+    expect(empty).not.toContain("porra-t");
+    expect(text(empty)).toContain("dónde verlo y qué dice el modelo de cada combate.");
+    expect(text(empty)).not.toContain("tu porra");
   });
 
   it("«revive»: no porra, and Sunday's «Tu porra» draws nothing on the server", () => {

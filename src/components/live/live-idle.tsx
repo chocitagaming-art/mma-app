@@ -64,7 +64,10 @@ import type { EventBout, EventBoutFighter, EventDetail, LastEventResults, NextEv
 // What a day lacks is not drawn (no gaps, no «aún no publicado»). Same order
 // on a desktop and a phone. Styles: app/en-vivo/directo-sin.css, under .dir.
 // No live region: the page's p.sr is the one (amendment 10); the only other is
-// the porra's score, which speaks only in reply to the visitor's own pick. Server component:
+// the porra's hidden line, filled only from the visitor's own click (the
+// visible score is not a live region: live-porra.tsx). The porra closes when
+// the room gives way to the preview, 24 h before the night (porraDeadline).
+// Server component:
 // nothing here reads the database (loadLiveExtras does).
 
 const MADRID = "Europe/Madrid";
@@ -170,7 +173,7 @@ function Lights({ hero, now }: { hero: NextEventHero; now: Date }) {
   );
 }
 
-function intro(hero: NextEventHero | null, last: LastEventResults | null, now: Date): ReactNode {
+function intro(hero: NextEventHero | null, last: LastEventResults | null, now: Date, porra: boolean): ReactNode {
   if (!hero) {
     return (
       <>
@@ -193,9 +196,22 @@ function intro(hero: NextEventHero | null, last: LastEventResults | null, now: D
     );
   }
   const days = diasHastaLaVelada(hero, now);
+  // [d-20] The porra is announced here, as in the mock-up's Friday pane, when it is drawn.
   return days != null && days <= 1 ? (
+    porra ? (
+      <>
+        El pesaje, el <b>horario en hora de España</b>, dónde verlo, el pronóstico del modelo de cada combate y tu
+        porra contra el modelo.
+      </>
+    ) : (
+      <>
+        El pesaje, el <b>horario en hora de España</b>, dónde verlo y el pronóstico del modelo de cada combate.
+      </>
+    )
+  ) : porra ? (
     <>
-      El pesaje, el <b>horario en hora de España</b>, dónde verlo y el pronóstico del modelo de cada combate.
+      Rueda de prensa, careo, <b>horario en hora de España</b>, dónde verlo, qué dice el modelo de cada combate y tu
+      porra contra el modelo.
     </>
   ) : (
     <>
@@ -204,7 +220,7 @@ function intro(hero: NextEventHero | null, last: LastEventResults | null, now: D
   );
 }
 
-function Head({ hero, last, now }: { hero: NextEventHero | null; last: LastEventResults | null; now: Date }) {
+function Head({ hero, last, now, porra }: { hero: NextEventHero | null; last: LastEventResults | null; now: Date; porra: boolean }) {
   const week = salaWeek(hero, now);
   return (
     <section className="sala air" aria-labelledby="idle-h">
@@ -220,7 +236,7 @@ function Head({ hero, last, now }: { hero: NextEventHero | null; last: LastEvent
             <h1 className="sala__h" id="idle-h">
               La sala <span>{salaTitle(hero, now)}</span>
             </h1>
-            <p className="sala__p">{intro(hero, last, now)}</p>
+            <p className="sala__p">{intro(hero, last, now, porra)}</p>
             {hero ? null : (
               <div className="sala__act">
                 <Link className="btn btn--go" href="/eventos?view=proximos">
@@ -734,7 +750,7 @@ export function LiveIdle({
   const fallback = phase === "semana" && !next && hero != null;
   return (
     <div className="idle">
-      <Head hero={hero} last={last} now={now} />
+      <Head hero={hero} last={last} now={now} porra={next != null && next.event.bouts.length > 0} />
       {fallback ? <Watch event={hero} /> : null}
       {(phase === "revive" || fallback) && last ? (
         <>

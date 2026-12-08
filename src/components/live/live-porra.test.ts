@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { LivePorra, LivePorraResult, PorraBoard, PorraResultView } from "@/components/live/live-porra";
+import { LivePorra, LivePorraResult, PorraBoard, PorraResultView, porraAnnouncement } from "@/components/live/live-porra";
 import { EMPTY_PORRA, porraResult, type PorraBout, type PorraResultBout, type PorraState } from "@/lib/porra";
 
 // [d-20] The porra «¿Quién gana? Tú contra el modelo» and Sunday's «Tu porra»,
@@ -35,8 +35,8 @@ describe("LivePorra · the server render (= the first client render)", () => {
     expect(text(out)).toContain("¿Quién gana? Tú contra el modelo · elige antes de las 23:00 del sábado");
   });
 
-  it("empty: «0 / 3», the invitation, every button unpressed, in a polite live region", () => {
-    expect(out).toMatch(/<div class="sala__pscore" aria-live="polite"><span class="num">0 \/ 3<\/span>/);
+  it("empty: «0 / 3», the invitation, every button unpressed", () => {
+    expect(out).toMatch(/<div class="sala__pscore"><span class="num">0 \/ 3<\/span>/);
     expect(text(out)).toContain("Elige un ganador en cada combate. El domingo, la sala te dice quién acertó más: tú o el modelo.");
     expect(out.match(/aria-pressed="false"/g)).toHaveLength(6);
     expect(out).not.toContain('aria-pressed="true"');
@@ -62,13 +62,22 @@ describe("LivePorra · the server render (= the first client render)", () => {
   it("closed by the server's clock: the buttons are disabled and it says so", () => {
     const closed = renderToStaticMarkup(createElement(LivePorra, { eventId: 1097, bouts: BOUTS, deadline: DEADLINE, closedAtRender: true }));
     expect(closed.match(/disabled=""/g)).toHaveLength(6);
-    expect(text(closed)).toContain("La porra se cerró al empezar la velada.");
-    expect(text(closed)).toContain("Tú contra el modelo · cerrada al empezar la velada");
+    expect(text(closed)).toContain("La porra ya está cerrada.");
+    expect(text(closed)).toContain("Tú contra el modelo · cerrada 0 / 3");
   });
 
   it("no time for the night: no «elige antes de…» made up", () => {
     const html = renderToStaticMarkup(createElement(LivePorra, { eventId: 1097, bouts: BOUTS, deadline: null, closedAtRender: false }));
     expect(text(html)).not.toContain("elige antes");
+  });
+
+  // [d-20] review: the visible score changes with no click (the stored picks right after
+  // hydration, the closing timer, another tab), so it is NOT a live region; the porra speaks
+  // through a hidden line that is empty here (= on hydration) and filled only from the click.
+  it("no unprompted speech: the score has no aria-live; the hidden polite line is empty", () => {
+    expect(out).not.toMatch(/sala__pscore"[^>]*aria-live/);
+    expect(out.match(/aria-live=/g)).toHaveLength(1);
+    expect(out).toContain('<p class="sr-only" aria-live="polite"></p>');
   });
 
   it("no fights: nothing", () => {
@@ -87,6 +96,20 @@ describe("PorraBoard · with picks", () => {
   it("«2 / 3» and the comparison with the model", () => {
     expect(out).toContain('<span class="num">2 / 3</span>');
     expect(text(out)).toContain("Coincides con el modelo en 0 de 1. En 1 vas contra él: ahí se decide la porra.");
+  });
+
+  it("with stored picks (after hydration) the hidden line stays empty: nothing is announced", () => {
+    expect(out).toContain('<p class="sr-only" aria-live="polite"></p>');
+  });
+
+  it("the line a pick announces (what LivePorra puts in the hidden line from the click)", () => {
+    expect(porraAnnouncement(st({ "1": "red", "3": "blue" }), BOUTS)).toBe(
+      "2 de 3. Coincides con el modelo en 0 de 1. En 1 vas contra él: ahí se decide la porra.",
+    );
+    const said = renderToStaticMarkup(
+      createElement(PorraBoard, { bouts: BOUTS, deadline: DEADLINE, state: st({ "1": "red" }), closed: false, announcement: "1 de 3. Algo." }),
+    );
+    expect(said).toContain('<p class="sr-only" aria-live="polite">1 de 3. Algo.</p>');
   });
 
   it("an empty storage after a reload draws the same as the server (EMPTY_PORRA)", () => {
@@ -126,6 +149,22 @@ describe("LivePorraResult · Sunday", () => {
 
   it("the draw is out, and said", () => {
     expect(text(out)).toContain("Un combate que elegiste acabó en empate o sin resultado: no cuenta.");
+  });
+
+  // [d-20] review: every picked fight ended in a draw or a no contest. «Aún no hay ganador»
+  // read as «results pending» and contradicted the note right below it.
+  it("only draws / no contests picked: no «Aún no hay ganador», no empty score, just the note", () => {
+    const r = porraResult(st({ "3": "red" }, { "3": "blue" }), RESULTS);
+    const html = renderToStaticMarkup(createElement(PorraResultView, { eventName: "UFC 335", result: r }));
+    expect(text(html)).not.toContain("Aún no hay ganador");
+    expect(html).not.toContain("sala__pscore");
+    expect(text(html)).toContain("Un combate que elegiste acabó en empate o sin resultado: no cuenta.");
+  });
+
+  it("picked fights with no result yet: «Aún no hay ganador en los combates que elegiste.»", () => {
+    const r = porraResult(st({ "1": "red" }), [{ fightId: 1, red: "Oliveira", blue: "Lopes", outcome: null }]);
+    const html = renderToStaticMarkup(createElement(PorraResultView, { eventName: "UFC 335", result: r }));
+    expect(text(html)).toContain("Aún no hay ganador en los combates que elegiste.");
   });
 
   it("all with the model: no list, a line instead", () => {

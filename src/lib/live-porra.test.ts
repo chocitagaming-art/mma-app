@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { groupBoutsBySegment } from "@/lib/event-sections";
+import { resolveLivePhase } from "@/lib/live-event";
 import { porraBouts, porraDeadline, porraResultBouts } from "@/lib/live-porra";
 import { previaView } from "@/lib/live-sala";
 import type { EventBout, EventBoutFighter } from "@/lib/types";
@@ -70,14 +71,24 @@ describe("live-porra · porraBouts", () => {
 });
 
 describe("live-porra · porraDeadline (Spain's time, the civil day)", () => {
-  it("«las 23:00 del sábado» for an early prelims start at 22:00 UTC", () => {
+  // [d-20] review: /en-vivo stops being the room PRE_WINDOW_MS (24 h) before
+  // the first segment (resolveLivePhase → "pre" → the preview broadcast, with
+  // no porra), so the porra closes then and says that time, not the night's.
+  it("early prelims at 22:00 UTC on Saturday: closes 24 h before, «las 23:00 del viernes»", () => {
     const d = porraDeadline({ eventDate: "2026-12-12", earlyPrelimsTime: "2026-12-12T22:00:00Z", prelimsTime: "2026-12-13T00:00:00Z", startTime: "2026-12-13T02:00:00Z" });
-    expect(d).toEqual({ closesAt: "2026-12-12T22:00:00.000Z", text: "las 23:00 del sábado" });
+    expect(d).toEqual({ closesAt: "2026-12-11T22:00:00.000Z", text: "las 23:00 del viernes" });
   });
 
-  it("«la 01:00 del domingo» (RAE: «a la una»)", () => {
+  it("closes exactly when the page turns into the preview (resolveLivePhase says \"pre\")", () => {
+    const times = { eventDate: "2026-12-12", earlyPrelimsTime: "2026-12-12T22:00:00Z", prelimsTime: null, startTime: "2026-12-13T02:00:00Z" };
+    const at = Date.parse(porraDeadline(times)!.closesAt);
+    expect(resolveLivePhase(times, new Date(at - 1))).toBe("none");
+    expect(resolveLivePhase(times, new Date(at))).toBe("pre");
+  });
+
+  it("a madrugada card: «la 01:00 del sábado» (RAE: «a la una»)", () => {
     const d = porraDeadline({ eventDate: "2026-12-12", earlyPrelimsTime: null, prelimsTime: null, startTime: "2026-12-13T00:00:00Z" });
-    expect(d?.text).toBe("la 01:00 del domingo");
+    expect(d?.text).toBe("la 01:00 del sábado");
   });
 
   it("no time known: null, never a made-up deadline", () => {

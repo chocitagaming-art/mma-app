@@ -3,7 +3,7 @@ import type { BoutSection } from "@/lib/event-sections";
 import { displayLastName } from "@/lib/fight-headline";
 import { boutOutcome } from "@/lib/fight-result";
 import { formatWeightClass } from "@/lib/format";
-import { firstSegmentStart, type LiveEventTimes } from "@/lib/live-event";
+import { PRE_WINDOW_MS, firstSegmentStart, type LiveEventTimes } from "@/lib/live-event";
 import type { PreviaView } from "@/lib/live-sala";
 import type { PorraBout, PorraResultBout } from "@/lib/porra";
 import type { EventBout } from "@/lib/types";
@@ -49,20 +49,28 @@ export function porraBouts(sections: BoutSection[], view: PreviaView | null): Po
 }
 
 export type PorraDeadline = {
-  /** The first segment's start (ISO): picks close then. */
+  /** When the picks close (ISO): PRE_WINDOW_MS before the first segment. */
   closesAt: string;
-  /** «las 23:00 del sábado», «la 01:00 del domingo» (Spain's time, the civil day). */
+  /** «las 23:00 del viernes», «la 01:00 del sábado» (Spain's time, the civil day). */
   text: string;
 };
 
-/** When the picks close: the night's first segment, in Spain's time. Null with no time (no deadline is made up). */
+/**
+ * When the picks close, in Spain's time. NOT the first segment: from
+ * PRE_WINDOW_MS (24 h) before it, resolveLivePhase says "pre" and /en-vivo is
+ * the night's preview broadcast, which has no porra (Saturday's page does not
+ * change). So the porra closes when the room goes, and says so: promising
+ * «las 23:00 del sábado» on a page that is gone by Friday at 23:00 was false
+ * by a whole day. Null with no time (no deadline is made up).
+ */
 export function porraDeadline(times: LiveEventTimes): PorraDeadline | null {
   const first = firstSegmentStart(times);
   if (!first) return null;
-  const hour = HOUR.format(first);
+  const at = new Date(first.getTime() - PRE_WINDOW_MS);
+  const hour = HOUR.format(at);
   return {
-    closesAt: first.toISOString(),
-    text: `${hour.startsWith("01:") ? "la" : "las"} ${hour} del ${WEEKDAY.format(first)}`,
+    closesAt: at.toISOString(),
+    text: `${hour.startsWith("01:") ? "la" : "las"} ${hour} del ${WEEKDAY.format(at)}`,
   };
 }
 
