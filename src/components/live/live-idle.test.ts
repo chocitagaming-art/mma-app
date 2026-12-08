@@ -453,10 +453,12 @@ const listo = (s: string) => {
 };
 
 describe("LiveIdle · «Añadir al calendario» (.ics)", () => {
-  it("under the schedule: a download of /eventos/<id>/calendario.ics and its line", () => {
+  it("under the schedule: a link to /eventos/<id>/calendario.ics (no `download`: iOS opens it in Calendar) and its line", () => {
     const out = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(nextEvent()) });
     expect(links(out)).toContainEqual({ href: "/eventos/1105/calendario.ics", label: "Añadir al calendario" });
-    expect(out).toMatch(/<a [^>]*href="\/eventos\/1105\/calendario\.ics"[^>]*download="ufc-fight-night-adesanya-vs-magomedov\.ics"/);
+    const a = /<a [^>]*href="\/eventos\/1105\/calendario\.ics"[^>]*>/.exec(out)?.[0];
+    expect(a).toBeDefined();
+    expect(a).not.toContain("download");
     expect(out).toContain("<p>Un archivo .ics con los tramos, para el móvil.</p>");
     // inside the schedule's band, after its segments
     const horario = out.slice(out.indexOf('aria-labelledby="horario-t"'), out.indexOf('aria-labelledby="ver-t"'));
@@ -489,49 +491,44 @@ describe("LiveIdle · «Añadir al calendario» (.ics)", () => {
 describe("LiveIdle · «Listo para el sábado»", () => {
   const ALL = { 40001: PREVIEW(0.53), 40002: PREVIEW(0.7) };
 
-  it("every piece proven: Marcador, Vídeo, Modelo, under the head's main event, named for the night's day", () => {
+  it("every piece proven: Vídeo, Modelo, under the head's main event, named for the night's day", () => {
     const out = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(nextEvent({ liveVideoId: "dQw4w9WgXcQ" }), ALL) });
-    expect(listo(out)).toBe("Listo para el sábado: Marcador, Vídeo, Modelo");
+    expect(listo(out)).toBe("Listo para el sábado: Vídeo, Modelo");
     const head = out.slice(out.indexOf('class="sala__on"'), out.indexOf('class="sala__week"'));
     expect(head).toContain('class="sala__listo"');
     expect(head.indexOf("sala__listo")).toBeGreaterThan(head.indexOf("sala__duo"));
-    expect(out.match(/class="sala__listoi"/g)).toHaveLength(3);
+    expect(out.match(/class="sala__listoi"/g)).toHaveLength(2);
   });
 
-  it("only what is ready: no broadcast fixed and a fight without a figure → «Marcador» alone", () => {
-    const out = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(nextEvent(), { 40001: PREVIEW(0.53) }) });
-    expect(listo(out)).toBe("Listo para el sábado: Marcador");
+  it("[review] never «Marcador»: a card fully linked, ordered and timed proves nothing about ESPN's feed", () => {
+    // nextEvent(): every fighter linked, every bout_order set, the night timed — what the old check read.
+    const out = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(nextEvent({ liveVideoId: "dQw4w9WgXcQ" }), ALL) });
+    expect(text(out)).not.toContain("Marcador");
+    const noModel = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(nextEvent(), { 40001: PREVIEW(0.53) }) });
+    expect(noModel).not.toContain("sala__listo");
+  });
+
+  it("only what is ready: no broadcast fixed → «Modelo» alone; a fight without a figure → «Vídeo» alone", () => {
+    const out = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(nextEvent(), ALL) });
+    expect(listo(out)).toBe("Listo para el sábado: Modelo");
+    const partial = render({
+      hero: hero(),
+      last: null,
+      now: THURSDAY,
+      sala: semana(nextEvent({ liveVideoId: "dQw4w9WgXcQ" }), { 40001: PREVIEW(0.53) }),
+    });
+    expect(listo(partial)).toBe("Listo para el sábado: Vídeo");
   });
 
   it("«off» or a non-YouTube id in live_video_id is not a video", () => {
     for (const liveVideoId of ["off", "https://youtu.be/x"]) {
       const out = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(nextEvent({ liveVideoId }), ALL) });
-      expect(listo(out)).toBe("Listo para el sábado: Marcador, Modelo");
+      expect(listo(out)).toBe("Listo para el sábado: Modelo");
     }
   });
 
-  it("a fighter not linked to the base, or a fight with no place in the running order: no «Marcador»", () => {
-    const unlinked = nextEvent();
-    unlinked.bouts[1] = { ...unlinked.bouts[1], blue: { ...unlinked.bouts[1].blue, id: null as never } };
-    expect(listo(render({ hero: hero(), last: null, now: THURSDAY, sala: semana(unlinked, ALL) }))).toBe("Listo para el sábado: Modelo");
-    const unordered = nextEvent();
-    unordered.bouts[0] = { ...unordered.bouts[0], boutOrder: null };
-    expect(listo(render({ hero: hero(), last: null, now: THURSDAY, sala: semana(unordered, ALL) }))).toBe("Listo para el sábado: Modelo");
-  });
-
-  it("no start time on the card: no «Marcador»", () => {
-    const out = render({
-      hero: hero(),
-      last: null,
-      now: THURSDAY,
-      sala: semana(nextEvent({ startTime: null, prelimsTime: null, earlyPrelimsTime: null }), ALL),
-    });
-    expect(listo(out)).toBe("Listo para el sábado: Modelo");
-  });
-
   it("nothing ready: nothing drawn (no empty «Listo»)", () => {
-    const bare = nextEvent({ startTime: null, prelimsTime: null, earlyPrelimsTime: null });
-    const out = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(bare) });
+    const out = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(nextEvent()) });
     expect(out).not.toContain("sala__listo");
     expect(text(out)).not.toContain("Listo para");
   });
@@ -545,7 +542,7 @@ describe("LiveIdle · «Listo para el sábado»", () => {
 
   it("[pro] with the switch on, «Modelo» is a word: no % leaves the server in the signal", () => {
     const out = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(nextEvent(), ALL), pro: true });
-    expect(listo(out)).toBe("Listo para el sábado: Marcador, Modelo");
+    expect(listo(out)).toBe("Listo para el sábado: Modelo");
     expect(listo(out)).not.toMatch(/\d|%/);
   });
 });

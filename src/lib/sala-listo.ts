@@ -1,5 +1,4 @@
 import { groupBoutsBySegment } from "@/lib/event-sections";
-import { firstSegmentStart } from "@/lib/live-event";
 import { previaView } from "@/lib/live-sala";
 import type { SalaExtras } from "@/lib/live-view-types";
 import { resolveEventVideo } from "@/lib/ufc-tv";
@@ -8,15 +7,6 @@ import { resolveEventVideo } from "@/lib/ufc-tv";
 // what of Saturday's live page is ALREADY in place, said only when the data the
 // app holds proves it. Each item, and what it truthfully means:
 //
-//   · «Marcador»: OUR side of the live scoreboard is set. On the night the ESPN
-//     loop (mma-ingesta, espn_live_results) writes each fight's live row by
-//     matching ESPN's fighters to OUR fight (find_fight_id_by_fighters), and
-//     /en-vivo orders the night by bout_order and lights up at the first
-//     segment's time. So: every fight of the card has both fighters linked to
-//     the base, every fight has its place in the running order, and the night
-//     has a start time. It does NOT say ESPN has published the card: the app
-//     keeps no link to ESPN before the night (that check is mma-ingesta's
-//     scripts/event_readiness.py, run by hand).
 //   · «Vídeo»: the broadcast is fixed by hand in events.live_video_id with a
 //     real YouTube id (resolveEventVideo, the same rule /en-vivo uses: 'off'
 //     or an id with no YouTube shape is NOT a video). The automatic detection
@@ -26,18 +16,25 @@ import { resolveEventVideo } from "@/lib/ufc-tv";
 //     rows previaView draws. Only the word leaves the server, never a % (the
 //     Pro switch, lib/pro.ts, has nothing to trim here).
 //
+// NOT «Marcador» (review of 0e01e78): the live scoreboard depends on ESPN
+// publishing the card and on mma-ingesta's espn_live_results matching it
+// (find_fight_id_by_fighters), and the app keeps no link to ESPN before the
+// night. What it could check (fighters linked, bout_order, a start time) is
+// true of almost every published card, so the word would be green every week
+// whatever the real state: a claim, not a proof. It comes back only when the
+// app holds a datum that proves it (e.g. an ESPN event id or a check mark
+// written to events by mma-ingesta's scripts/event_readiness.py).
+//
 // Only the «semana» phase draws it (components/live/live-idle.tsx), and only
 // the items that are ready, in this order; none ready, nothing.
 
-export type SalaReadyItem = "Marcador" | "Vídeo" | "Modelo";
+export type SalaReadyItem = "Vídeo" | "Modelo";
 
 export function salaReady(next: NonNullable<SalaExtras["next"]>): SalaReadyItem[] {
   const { event, forecasts, previews } = next;
   const bouts = event.bouts;
   if (bouts.length === 0) return [];
   const out: SalaReadyItem[] = [];
-  const linked = bouts.every((b) => b.red.id != null && b.blue.id != null && b.boutOrder != null);
-  if (linked && firstSegmentStart(event) != null) out.push("Marcador");
   const video = resolveEventVideo(event.liveVideoId, event.liveVideoTitle, null);
   if (video != null && video !== "off") out.push("Vídeo");
   // `pro` true: only the count of rows matters here, and no figure is computed for it.

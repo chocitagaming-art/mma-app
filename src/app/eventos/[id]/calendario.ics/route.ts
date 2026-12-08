@@ -5,7 +5,8 @@ import { parseId } from "@/lib/route-params";
 // [d-20] /eventos/<id>/calendario.ics: «Añadir al calendario» of «La sala»
 // (/en-vivo, Thursday and Friday), the night's segments as an iCalendar file
 // (lib/event-ics.ts). Read-only: getEventDetail as is (🪤 its 60 s cache is
-// not raised), and the CDN keeps the file no longer than that same minute.
+// not raised), and no cache of its own on top (no CDN minute: the file is
+// never older than the event page).
 // 404 for an id that is not one, an event that does not exist, a card with no
 // time yet or a night already over.
 export const runtime = "nodejs";

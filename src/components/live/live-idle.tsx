@@ -19,7 +19,7 @@ import { mainBoutOf, mainResultHeadline, splitEventName } from "@/lib/event-card
 import { buildMainFigures, buildNightFigures, type NightBox } from "@/lib/event-figures";
 import { splitFigureUnits } from "@/lib/figure-units";
 import { groupBoutsBySegment } from "@/lib/event-sections";
-import { icsFilename, icsHref } from "@/lib/event-ics";
+import { icsHref } from "@/lib/event-ics";
 import { parseEventTimestamp } from "@/lib/event-time";
 import { fichaFilmRoundStrikes } from "@/lib/film-ficha";
 import { displayLastName } from "@/lib/fight-headline";
@@ -556,10 +556,13 @@ function Schedule({ event }: { event: EventDetail }) {
         </div>
         {/* [d-20] «Añadir al calendario» (maqueta-envivo .cal): only with at
             least one real time; the file has a VEVENT per timed segment
-            (lib/event-ics.ts). A plain <a>: a download, not a page. */}
+            (lib/event-ics.ts). A plain <a> with NO `download` attribute: the
+            route names the file (Content-Disposition), iOS Safari hands a
+            text/calendar navigation to the Calendar instead of saving it in
+            Files, and a 404 is never saved as a broken .ics. */}
         {cards.some((c) => c.hour != null) ? (
           <div className="sala__cal">
-            <a className="btn btn--line" href={icsHref(event.id)} download={icsFilename(event)}>
+            <a className="btn btn--line" href={icsHref(event.id)}>
               <CalendarPlus className="ico" aria-hidden />
               Añadir al calendario
             </a>

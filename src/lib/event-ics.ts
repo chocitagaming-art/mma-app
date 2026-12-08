@@ -30,8 +30,14 @@ const CRLF = "\r\n";
 export const LAST_SEGMENT_MS = 2 * 60 * 60 * 1000;
 const MAX_OCTETS = 75;
 
-/** The route's cache: the event detail's own 60 s, never longer (lib/queries/events.ts getEventDetail). */
-export const ICS_CACHE_CONTROL = "public, max-age=0, s-maxage=60";
+/**
+ * The route's cache: none of its own. getEventDetail already keeps the event
+ * up to 60 s (lib/queries/events.ts); a CDN minute ON TOP of it would let the
+ * file be up to ~120 s old while /eventos/<id> is at most 60 s old. So the
+ * browser and the CDN revalidate every time, and only the event detail's own
+ * 60 s applies.
+ */
+export const ICS_CACHE_CONTROL = "public, max-age=0, must-revalidate";
 
 /** Where the room's link points (app/eventos/[id]/calendario.ics/route.ts). */
 export function icsHref(eventId: number): string {

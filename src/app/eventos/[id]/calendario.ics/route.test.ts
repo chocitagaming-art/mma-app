@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // [d-20] /eventos/<id>/calendario.ics: the room's «Añadir al calendario». It
-// reads getEventDetail as is (its 60 s cache, never raised) and the CDN keeps
-// the file no longer than that minute. 404 when there is nothing to put in it.
+// reads getEventDetail as is (its 60 s cache, never raised) and adds no cache
+// of its own on top (a CDN minute would make it up to ~120 s old). 404 when there is nothing to put in it.
 const { detailMock } = vi.hoisted(() => ({ detailMock: vi.fn() }));
 
 vi.mock("@/lib/queries/events", () => ({ getEventDetail: detailMock }));
@@ -47,8 +47,10 @@ describe("GET /eventos/[id]/calendario.ics", () => {
     expect(res.headers.get("content-type")).toBe("text/calendar; charset=utf-8");
     expect(res.headers.get("content-disposition")).toBe('attachment; filename="ufc-335.ics"');
     const cache = res.headers.get("cache-control")!;
-    expect(cache).toContain("s-maxage=60");
-    expect(cache).not.toMatch(/stale-while-revalidate|s-maxage=(?!60\b)\d+|max-age=(?!0\b|60\b)\d+/);
+    // [review] no CDN layer on top of getEventDetail's 60 s: the only staleness is the event detail's own
+    expect(cache).toContain("max-age=0");
+    expect(cache).toContain("must-revalidate");
+    expect(cache).not.toMatch(/s-maxage|stale-while-revalidate|max-age=(?!0\b)\d+/);
     const body = await res.text();
     expect(body.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
     expect(body).toContain("SUMMARY:UFC 335 · Cartelera estelar\r\n");
