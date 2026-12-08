@@ -214,6 +214,64 @@ describe("resultStory: la frase del titular al caer el resultado", () => {
     expect(story("red", "U-DEC", [[c(10), c(10)], [c(5), c(5)]], ["Ana Roja", "Bea Azul"])).toBeNull();
   });
 
+  // Review 8-dic: the round of a KO or a submission is cut short, so it is never
+  // «the round he lost» (rule 4) nor «his best round» (rule 5): only the ones before.
+  it("regla 4 · sumisión en el R2 tras ganar el R1 y perder el trozo del R2: su mejor asalto ANTERIOR, nunca «tras perder el 2.º»", () => {
+    expect(story("red", "SUB - Arm Triangle", [[c(20), c(10)], [c(2), c(8)]], ["Ana Uno", "Bea Dos"])).toEqual({
+      text: " tras dominar el 1.er asalto:",
+      strong: "20 a 10",
+      tail: "en golpes",
+    });
+  });
+
+  it("regla 4 · KO en el R2 que iba perdiendo en golpes (20 a 5 y 3 a 9): «tras dominar el 1.er asalto: 20 a 5»", () => {
+    expect(story("red", "KO/TKO - Punches", [[c(20), c(5)], [c(3), c(9)]], ["Ana Uno", "Bea Dos"])?.strong).toBe("20 a 5");
+  });
+
+  it("regla 5 · KO en el R3 tras ganar el R1 y el R2 (1 a 4 en el R3): su mejor asalto anterior", () => {
+    expect(story("red", "KO/TKO - Punches", [[c(12), c(8)], [c(15), c(5)], [c(1), c(4)]], ["Ana Uno", "Bea Dos"])).toEqual({
+      text: " tras dominar el 2.º asalto:",
+      strong: "15 a 5",
+      tail: "en golpes",
+    });
+  });
+
+  it("regla 5 · KO en el R3 (25 a 3) con el R1 y el R2 igualados: nada, el asalto del KO no es «su mejor asalto»", () => {
+    expect(story("red", "KO/TKO - Punches", [[c(10), c(10)], [c(7), c(7)], [c(25), c(3)]], ["Ana Uno", "Bea Dos"])).toBeNull();
+  });
+
+  it("regla 4 · KO en el R3 tras perder el R2: ese, el anterior", () => {
+    expect(story("red", "KO/TKO - Punches", [[c(10), c(10)], [c(8), c(12)], [c(25), c(3)]], ["Ana Uno", "Bea Dos"])).toEqual({
+      text: " tras perder el 2.º en golpes:",
+      strong: "8 a 12",
+      tail: null,
+    });
+  });
+
+  it("regla 3 solo en una decisión: con DQ no dice «con 4 derribos, aunque…»; y sin método, nada", () => {
+    const rounds: [ReturnType<typeof c>, ReturnType<typeof c>][] = [
+      [c(20), c(10, 2)],
+      [c(20), c(12, 2)],
+    ];
+    expect(story("blue", "DQ", rounds, ["Ana Uno", "Bea Dos"])).toBeNull();
+    expect(
+      resultStory({
+        winner: "blue",
+        method: null,
+        endRound: 2,
+        calls: rounds.map(([r, b], i) => roundWinner(i + 1, r, b)),
+        redName: "Ana Uno",
+        blueName: "Bea Dos",
+      }),
+    ).toBeNull();
+  });
+
+  it("con DQ en el R3, su mejor asalto anterior, nunca el del final (cortado)", () => {
+    expect(story("red", "DQ", [[c(12), c(8)], [c(5), c(9)], [c(30), c(1)]], ["Ana Uno", "Bea Dos"])?.text).toBe(
+      " tras dominar el 1.er asalto:",
+    );
+  });
+
   it("sin todos los asaltos en las muestras, o sin ganador: nada (nunca una frase con cifras a medias)", () => {
     expect(
       resultStory({ winner: "red", method: "U-DEC", endRound: 3, calls: [roundWinner(1, c(5), c(1))], redName: "A B", blueName: "C D" }),

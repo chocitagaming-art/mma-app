@@ -149,13 +149,16 @@ export function roundCallTitle(call: RoundCall, redName: string, blueName: strin
 // rules, the FIRST that fits wins:
 //   1. it ended in the 1st round → nothing;
 //   2. the winner landed more in EVERY round → «tras dominar los N asaltos: X a Y en golpes»;
-//   3. the winner landed fewer in total → what he did do (takedowns, else
-//      control) «, aunque <the other> conectó más golpes: X a Y». Not after a KO
-//      or a submission: there the finish is what he did, and rule 4 tells it
-//      (the 1105's M. Santos, 12 a 43 in total, «tras perder el 1.º»);
-//   4. KO or submission after losing a round in strikes → «tras perder el N.º en golpes: X a Y»
-//      (the round he lost by most);
+//   3. a DECISION with fewer strikes in total → what he did do (takedowns, else
+//      control) «, aunque <the other> conectó más golpes: X a Y». Never after a
+//      KO, a submission or a DQ: there the finish is what he did, and rule 4
+//      tells it (the 1105's M. Santos, 12 a 43 in total, «tras perder el 1.º»);
+//   4. KO or submission after losing an EARLIER round in strikes → «tras perder
+//      el N.º en golpes: X a Y» (the round he lost by most);
 //   5. else his best round → «tras dominar el N.º asalto: X a Y en golpes»; if he won none, nothing.
+// Rules 4 and 5 never take the round of a finish (KO, submission, DQ…): it was
+// cut short, so its few strikes are neither «the round he lost» nor his best
+// (review 8-dic). With no method yet, nothing.
 // The figures are the rounds' ESPN live counts (the bars under the film): a
 // sentence only when every round of the fight is there, never with half figures.
 
@@ -190,31 +193,39 @@ export function resultStory({
 }): ResultStory | null {
   // 1. Ended in the 1st round (or no known end): nothing to tell.
   if (endRound == null || endRound <= 1 || calls.length !== endRound) return null;
+  // Review 8-dic: with no method we do not know whether the last round was cut short.
+  if (!method) return null;
   const loser: Side = winner === "red" ? "blue" : "red";
   const sum = (side: Side, key: keyof RoundCorner) => calls.reduce((n, c) => n + c[side][key], 0);
   const w = { ssl: sum(winner, "ssl"), td: sum(winner, "td"), ctrl: sum(winner, "ctrl") };
   const l = { ssl: sum(loser, "ssl"), td: sum(loser, "td"), ctrl: sum(loser, "ctrl") };
-  const finish = ["ko", "submission"].includes(bucketWinMethod(method));
+  const bucket = bucketWinMethod(method);
+  const decision = bucket === "decision";
+  const finish = bucket === "ko" || bucket === "submission";
   const lead = (c: RoundCall) => c[winner].ssl - c[loser].ssl;
+  // Review 8-dic: unless on the cards, the last round was cut short (KO,
+  // submission, DQ…): it is never «the round he lost» nor «his best round».
+  const before = decision ? calls : calls.filter((c) => c.round < endRound);
 
-  // 2. More strikes in every round.
+  // 2. More strikes in every round (the last one too, even cut short).
   if (calls.every((c) => lead(c) > 0)) {
     return { text: ` tras dominar los ${ROUNDS_WORD[calls.length] ?? calls.length} asaltos:`, strong: `${w.ssl} a ${l.ssl}`, tail: "en golpes" };
   }
-  // 3. Fewer strikes in total, on the cards: what he did do.
-  if (!finish && w.ssl < l.ssl) {
+  // 3. Fewer strikes in total, on the cards: what he did do. Only a decision
+  // (review 8-dic: a DQ «con 4 derribos, aunque…» told a false story).
+  if (decision && w.ssl < l.ssl) {
     const other = displayLastName(loser === "red" ? redName : blueName) || (loser === "red" ? redName : blueName);
     const did = w.td > l.td ? ` con ${derribos(w.td)}` : w.ctrl > l.ctrl ? ` con ${filmMmss(w.ctrl)} de control` : "";
     return { text: `${did}, aunque ${other} conectó más golpes:`, strong: `${l.ssl} a ${w.ssl}`, tail: null };
   }
-  // 4. A finish after losing a round in strikes: the round he lost by most.
-  const lost = calls.filter((c) => lead(c) < 0);
+  // 4. A finish after losing an EARLIER round in strikes: the one he lost by most.
+  const lost = before.filter((c) => lead(c) < 0);
   if (finish && lost.length > 0) {
     const worst = lost.reduce((a, b) => (lead(b) < lead(a) ? b : a));
     return { text: ` tras perder el ${worst.round}.º en golpes:`, strong: `${worst[winner].ssl} a ${worst[loser].ssl}`, tail: null };
   }
-  // 5. His best round, if he won one.
-  const won = calls.filter((c) => lead(c) > 0);
+  // 5. His best round, if he won one (before the finish).
+  const won = before.filter((c) => lead(c) > 0);
   if (won.length === 0) return null;
   const best = won.reduce((a, b) => (lead(b) > lead(a) ? b : a));
   return { text: ` tras dominar el ${beforeNoun(best.round)} asalto:`, strong: `${best[winner].ssl} a ${best[loser].ssl}`, tail: "en golpes" };
