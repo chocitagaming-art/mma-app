@@ -11,6 +11,7 @@ import { LiveBoutRow } from "@/components/live/live-bout-row";
 import { LiveDuel, LivePrediction, openerNoOddsNote } from "@/components/live/live-duel";
 import { LiveFilm } from "@/components/live/live-film";
 import { LiveHead, LiveTicker, RoundsLegendLine, type LiveHeadEvent } from "@/components/live/live-head";
+import { LiveWhy } from "@/components/live/live-why";
 import { LiveIdle } from "@/components/live/live-idle";
 import { IdleRefresh } from "@/components/live/idle-refresh";
 import { LiveNight } from "@/components/live/live-night";
@@ -24,6 +25,7 @@ import { idleWakeAt } from "@/lib/idle-refresh";
 import { liveClock } from "@/lib/live-clock";
 import { loadLiveExtras } from "@/lib/live-extras";
 import { closedRoundCalls, closedThrough } from "@/lib/live-round-winner";
+import { modelWhy } from "@/lib/live-why";
 import { LIVE_PLAYER_COLUMN } from "@/lib/live-player-column";
 import { loadLiveSnapshot, withFixtureSignal } from "@/lib/live-snapshot";
 import { alignForecasts } from "@/lib/model-tally";
@@ -349,6 +351,11 @@ export default async function LivePage() {
         }
       : null;
   const film = filmProps ? <LiveFilm {...filmProps} /> : null;
+  // [t6-4] Mejora 1: why the model goes with someone, from the factors frozen with its pick
+  // (same read and cache as «La noche»; never /api/predict). The bar's fight, whichever state.
+  const predictionWhy = prediction
+    ? modelWhy((modelForecasts ?? []).find((f) => f.fightId === prediction.row.bout.fightId), prediction.row.bout)
+    : null;
   // [t6-4] On phones the pills' line goes in the strip, under the player (no room above it).
   const stripLegend =
     filmProps && roundCalls && roundCalls.length > 0 ? (
@@ -419,6 +426,7 @@ export default async function LivePage() {
               aside={prediction.aside}
               note={prediction.note}
               model={modelRed.get(prediction.row.bout.fightId) ?? null}
+              why={predictionWhy ? <LiveWhy why={predictionWhy} /> : null}
             />
           ) : null}
         </div>

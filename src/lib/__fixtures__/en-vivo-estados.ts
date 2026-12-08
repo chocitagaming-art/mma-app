@@ -8,7 +8,7 @@ import { filmRoundStrikes, filmRoundTakedowns } from "@/lib/film-marks";
 import type { EventForecasts, FrozenForecast } from "@/lib/forecasts";
 import { PRE_WINDOW_MS, firstSegmentStart } from "@/lib/live-event";
 import type { LiveExtras, SalaExtras } from "@/lib/live-view-types";
-import type { ModelForecast } from "@/lib/model-tally";
+import type { ModelForecastWhy } from "@/lib/queries/model-forecasts";
 import { marketFavorite } from "@/lib/odds";
 import type { FightPreview } from "@/lib/previews";
 import type { CardRoundRow } from "@/lib/queries/card-round-stats";
@@ -444,10 +444,42 @@ const CANNED_MODEL_RED: Record<number, number> = {
   21570: 0.58,
 };
 
-export function enVivoFixtureModel(bouts: readonly EventBout[]): ModelForecast[] {
+/**
+ * [t6-4] Mejora 1: the factors frozen with the model's pick (fight_forecasts.detail
+ * → topFeatures: value = red minus blue, the corner it favours, by weight), for
+ * «Por qué el modelo va con X». The focus (18724, the model with Luna) and the
+ * next fight of «entre» (18721, with Cannonier); each carries one factor with no
+ * sentence written (sig_strike_defense), which must be skipped.
+ */
+const CANNED_WHY: Record<number, { name: string; value: number; side: "red" | "blue"; weight: number }[]> = {
+  18724: [
+    { name: "age_diff", value: 3.1, side: "blue", weight: 0.29 },
+    { name: "sig_strikes_landed_per_fight_diff", value: 12.4, side: "red", weight: 0.21 },
+    { name: "sig_strike_defense_diff", value: -0.05, side: "blue", weight: 0.17 },
+    { name: "reach_cm_diff", value: -8, side: "blue", weight: 0.12 },
+    { name: "wins_last_5_diff", value: 1, side: "red", weight: 0.08 },
+  ],
+  18721: [
+    { name: "total_prior_fights_diff", value: 14, side: "red", weight: 0.27 },
+    { name: "age_diff", value: 7.2, side: "blue", weight: 0.24 },
+    { name: "sig_strike_defense_diff", value: 0.03, side: "red", weight: 0.16 },
+    { name: "takedowns_landed_per_fight_diff", value: -1.4, side: "blue", weight: 0.13 },
+    { name: "sig_strikes_landed_per_fight_diff", value: 9.3, side: "red", weight: 0.09 },
+  ],
+};
+
+export function enVivoFixtureModel(bouts: readonly EventBout[]): ModelForecastWhy[] {
   return bouts.flatMap((b) => {
     const pRed = CANNED_MODEL_RED[b.fightId];
-    if (pRed == null || b.red.id == null || b.blue.id == null) return [];
-    return [{ fightId: b.fightId, redId: b.red.id, blueId: b.blue.id, pRed }];
+    const redId = b.red.id;
+    const blueId = b.blue.id;
+    if (pRed == null || redId == null || blueId == null) return [];
+    const why = (CANNED_WHY[b.fightId] ?? []).map(({ name, value, side, weight }) => ({
+      name,
+      value,
+      weight,
+      fighterId: side === "red" ? redId : blueId,
+    }));
+    return [{ fightId: b.fightId, redId, blueId, pRed, why }];
   });
 }

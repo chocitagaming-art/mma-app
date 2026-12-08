@@ -670,3 +670,22 @@
   .dir .mc__ok--no { color: var(--tally-hot); }
   .dir .pr__pro { margin: var(--s2) 0 0; font-size: .86rem; color: var(--ink-3); }
 }
+
+/* ---------- [t6-4] Mejora 1: «Por qué el modelo va con X» (LiveWhy), under the bar ----------
+   maqueta-t6-4-directo-4-mejoras.html (.why, option 1): three lines, each with the mark and
+   colour of the corner it pushes towards. Inside .pr (the AHORA cell; on phones after the
+   player). Static. */
+@layer components {
+  .dir .why { margin: var(--s3) 0 0; padding-top: var(--s3); border-top: 1px solid var(--rule); }
+  .dir .why__h { margin: 0 0 6px; }
+  .dir .why__l { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  .dir .why__l li {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 9px; align-items: baseline;
+    font-size: .9rem; line-height: 1.35; color: var(--ink-2);
+  }
+  .dir .why .mk { display: inline-block; width: .62em; height: .62em; background: currentColor; position: relative; top: .05em; }
+  .dir .why .mk--r { border-radius: 50%; color: var(--tally-hot); }
+  .dir .why .mk--b { transform: rotate(45deg) scale(.86); color: var(--blue-hot); }
+  .dir .why__l b { color: var(--ink); }
+  .dir .why__f { margin: 8px 0 0; font-size: .76rem; color: var(--ink-3); }
+}

@@ -735,8 +735,10 @@ export function LivePrediction({
   if (v && !proEnabled) {
     return <ModelBar fase={fase} row={row} about={about} v={v} why={why} noteLine={noteLine} />;
   }
-  // Pro on: the model's extra is not sent; its notice says where it went.
-  const proNotice = v ? (
+  // Pro on: the model's extra (its figure and its «why») is not sent; its notice says where it went.
+  const hasWhy = why != null && why !== false;
+  const whyShown = proEnabled ? null : why;
+  const proNotice = (v || hasWhy) && proEnabled ? (
     <p className="pr__pro">
       <ProOnly enabled={proEnabled} />
     </p>
@@ -751,7 +753,7 @@ export function LivePrediction({
         <p className="pr__none">
           Sin cuotas para {red} contra {blue}.
         </p>
-        {why}
+        {whyShown}
         {noteLine}
         {proNotice}
       </div>
@@ -786,7 +788,7 @@ export function LivePrediction({
           </p>
         </div>
       ) : null}
-      {why}
+      {whyShown}
       {noteLine}
       {proNotice}
     </div>

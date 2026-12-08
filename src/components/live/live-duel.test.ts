@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { LiveDuel, LivePrediction, openerNoOddsNote, waitLineOf, type DuelPhase } from "@/components/live/live-duel";
+import { LiveWhy } from "@/components/live/live-why";
 import { cardPick } from "@/lib/event-card";
 import { displayLastName } from "@/lib/fight-headline";
 import { boutOutcome } from "@/lib/fight-result";
@@ -1185,5 +1186,48 @@ describe("LivePrediction con el modelo congelado: «Casas y modelo», dos agujas
       proEnabled: false,
     }));
     expect(html).toContain("Casas y modelo · estelar, 19:00");
+  });
+});
+
+// [t6-4] Mejora 1, option 1: «Por qué el modelo va con X», three lines with the
+// corner each pushes towards (LiveWhy), inside the AHORA cell under the bar.
+describe("[t6-4] LiveWhy: por qué el modelo va con alguien", () => {
+  const WHY = {
+    pick: { side: "blue" as const, name: "Kopylov" },
+    lines: [
+      { side: "blue" as const, segs: [{ b: "Kopylov" }, " es unos 3 años más joven."] },
+      { side: "red" as const, segs: [{ b: "Adesanya" }, " conecta unos 16 golpes más por pelea."] },
+      { side: "blue" as const, segs: [{ b: "Kopylov" }, " ha ganado 2 peleas más de sus últimas 5."] },
+    ],
+  };
+  const why = () => renderToStaticMarkup(createElement(LiveWhy, { why: WHY }));
+
+  it("la cabecera, tres líneas con su marca de esquina y el nombre en negrita, y el pie", () => {
+    const html = why();
+    expect(html.startsWith('<div class="why">')).toBe(true);
+    expect(html).toContain('<p class="lbl why__h">Por qué el modelo va con Kopylov</p>');
+    expect(html).toContain(
+      '<li class="why--b"><i class="mk mk--b" aria-hidden="true"></i><span><b>Kopylov</b> es unos 3 años más joven.</span></li>',
+    );
+    expect(count(html, /<li class="why--r">/)).toBe(1);
+    expect(count(html, /<li class="why--b">/)).toBe(2);
+    expect(html).toContain('<p class="why__f">Lo que más pesó en el pronóstico guardado antes de la velada.</p>');
+  });
+
+  it("dentro de la barra «Casas y modelo», debajo de las dos líneas (no fuera de la celda AHORA)", () => {
+    const html = pred("combate", row(bout()), { model: 0.43, proEnabled: false, why: createElement(LiveWhy, { why: WHY }) });
+    expect(html.startsWith('<div class="pr pr--mc">')).toBe(true);
+    expect(html.indexOf('class="why"')).toBeGreaterThan(html.indexOf('class="mc__l"'));
+    expect(html.endsWith("</div>")).toBe(true);
+  });
+
+  it("con el interruptor Pro encendido: no se manda el porqué (va el aviso de Pro)", () => {
+    const html = pred("combate", row(bout()), { model: 0.43, proEnabled: true, why: createElement(LiveWhy, { why: WHY }) });
+    expect(html).not.toContain("why__h");
+    expect(html).toContain("Disponible en MMA Status Pro");
+    // and without odds or model, a «why» alone also gives way to the notice
+    const alone = pred("combate", row(bout()), { model: null, proEnabled: true, why: createElement(LiveWhy, { why: WHY }) });
+    expect(alone).not.toContain("why__h");
+    expect(alone).toContain("Disponible en MMA Status Pro");
   });
 });

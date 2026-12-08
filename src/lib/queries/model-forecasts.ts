@@ -9,11 +9,15 @@ import {
   type ForecastHistory,
   type ForecastSource,
   type FrozenForecast,
+  type WhyFactor,
   type HistoryEvent,
   type HistoryFight,
   type HistoryForecast,
 } from "@/lib/forecasts";
 import type { ModelForecast } from "@/lib/model-tally";
+
+/** [t6-4] The model's forecast with its frozen factors (lib/live-why.ts). */
+export type ModelForecastWhy = ModelForecast & { why: WhyFactor[] };
 
 // [la-noche] [p-2] The forecasts of one event frozen in fight_forecasts
 // (migration 035) before the night: «La noche» on /en-vivo reads the model's
@@ -58,17 +62,28 @@ const SOURCES: readonly ForecastSource[] = ["ours", "model", "casas"];
 /** How many of the model's reasons the block's breakdown shows. */
 const MAX_FACTORS = 3;
 
-function factorsOf(raw: unknown, redId: number, blueId: number): ForecastFactor[] {
+/** [t6-4] Every usable factor, by weight, with the value the model saw (null when absent). */
+function whyOf(raw: unknown, redId: number, blueId: number): WhyFactor[] {
   if (!Array.isArray(raw)) return [];
-  const out: ForecastFactor[] = [];
+  const out: WhyFactor[] = [];
   for (const item of raw) {
     if (item == null || typeof item !== "object") continue;
-    const { name, direction, contribution } = item as Record<string, unknown>;
+    const { name, direction, contribution, value } = item as Record<string, unknown>;
     if (typeof name !== "string" || typeof contribution !== "number" || !Number.isFinite(contribution)) continue;
     if (direction !== "red" && direction !== "blue") continue;
-    out.push({ name, fighterId: direction === "red" ? redId : blueId, weight: Math.abs(contribution) });
+    out.push({
+      name,
+      fighterId: direction === "red" ? redId : blueId,
+      weight: Math.abs(contribution),
+      value: typeof value === "number" && Number.isFinite(value) ? value : null,
+    });
   }
-  return out.sort((a, b) => b.weight - a.weight).slice(0, MAX_FACTORS);
+  return out.sort((a, b) => b.weight - a.weight);
+}
+
+/** The block's breakdown: the three that weigh most, without the value (the event page as it was). */
+function factorsOf(why: readonly WhyFactor[]): ForecastFactor[] {
+  return why.slice(0, MAX_FACTORS).map(({ name, fighterId, weight }) => ({ name, fighterId, weight }));
 }
 
 const getEventForecastsCached = unstable_cache(
@@ -91,6 +106,7 @@ const getEventForecastsCached = unstable_cache(
       // pg returns NUMERIC as a string.
       const pRed = Number(r.p_red);
       if (!Number.isFinite(pRed) || pRed < 0 || pRed > 1) continue;
+      const why = whyOf(r.top_features, r.red_fighter_id, r.blue_fighter_id);
       out[source].push({
         source,
         fightId: r.fight_id,
@@ -99,8 +115,10 @@ const getEventForecastsCached = unstable_cache(
         pRed,
         reason: typeof r.reason === "string" && r.reason.trim() ? r.reason.trim() : null,
         lowConfidence: r.low_confidence === true,
-        factors: factorsOf(r.top_features, r.red_fighter_id, r.blue_fighter_id),
+        factors: factorsOf(why),
         frozenAt: frozenAtOf(r.frozen_at),
+        // [t6-4] only the model's: the «why» of /en-vivo (the others carry no factors)
+        ...(source === "model" ? { why } : {}),
       } satisfies FrozenForecast);
     }
     return out;
@@ -126,10 +144,11 @@ export async function getEventForecasts(eventId: number): Promise<EventForecasts
  * The model's frozen forecasts of the event: [] when none was frozen. Never
  * throws: a failure is null (the band draws without the model and says nothing about it).
  */
-export async function getModelForecasts(eventId: number): Promise<ModelForecast[] | null> {
+export async function getModelForecasts(eventId: number): Promise<ModelForecastWhy[] | null> {
   try {
     const all = await getEventForecastsCached(eventId);
-    return all.model.map(({ fightId, redId, blueId, pRed }) => ({ fightId, redId, blueId, pRed }));
+    // [t6-4] with its frozen factors (same 5-min cache, same read): «Por qué el modelo va con X».
+    return all.model.map(({ fightId, redId, blueId, pRed, why }) => ({ fightId, redId, blueId, pRed, why: why ?? [] }));
   } catch (error) {
     console.error(`getModelForecasts(${eventId}) degraded to null:`, (error as { message?: string })?.message);
     return null;

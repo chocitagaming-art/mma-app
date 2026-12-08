@@ -41,8 +41,9 @@ describe("getModelForecasts", () => {
       { fight_id: 22315, source: "ours", red_fighter_id: 7090, blue_fighter_id: 6271, p_red: "0.55" },
     ] as never);
     expect(await getModelForecasts(1105)).toEqual([
-      { fightId: 22315, redId: 7090, blueId: 6271, pRed: 0.4287 },
-      { fightId: 21246, redId: 6232, blueId: 6191, pRed: 0.604 },
+      // [t6-4] with its frozen factors (none in these rows): the «why» of /en-vivo
+      { fightId: 22315, redId: 7090, blueId: 6271, pRed: 0.4287, why: [] },
+      { fightId: 21246, redId: 6232, blueId: 6191, pRed: 0.604, why: [] },
     ]);
     const [query, values] = sqlMock.mock.calls[0];
     expect(query).toMatch(/FROM fight_forecasts/);
@@ -55,7 +56,41 @@ describe("getModelForecasts", () => {
       { fight_id: 1, source: "model", red_fighter_id: 10, blue_fighter_id: 11, p_red: "abc" },
       { fight_id: 2, source: "model", red_fighter_id: 20, blue_fighter_id: 21, p_red: "0.55" },
     ] as never);
-    expect(await getModelForecasts(7)).toEqual([{ fightId: 2, redId: 20, blueId: 21, pRed: 0.55 }]);
+    expect(await getModelForecasts(7)).toEqual([{ fightId: 2, redId: 20, blueId: 21, pRed: 0.55, why: [] }]);
+  });
+
+  it("[t6-4] trae TODOS los factores congelados, por peso, con el valor que vio el modelo (null si falta)", async () => {
+    sqlMock.mockResolvedValueOnce([
+      {
+        fight_id: 22315,
+        source: "model",
+        red_fighter_id: 7090,
+        blue_fighter_id: 6271,
+        p_red: "0.4287",
+        top_features: [
+          { name: "wins_last_5_diff", value: -2, direction: "blue", contribution: -0.15 },
+          { name: "age_diff", value: 2.78, direction: "blue", contribution: -0.31 },
+          { name: "sig_strikes_landed_per_fight_diff", value: 16.26, direction: "red", contribution: 0.22 },
+          { name: "sig_strike_defense_diff", direction: "blue", contribution: -0.2 },
+          { name: "takedowns_landed_per_fight_diff", value: -0.79, direction: "blue", contribution: -0.1 },
+        ],
+      },
+    ] as never);
+    const [f] = (await getModelForecasts(3105)) ?? [];
+    expect(f.why.map((x) => [x.name, x.fighterId, x.value])).toEqual([
+      ["age_diff", 6271, 2.78],
+      ["sig_strikes_landed_per_fight_diff", 7090, 16.26],
+      ["sig_strike_defense_diff", 6271, null],
+      ["wins_last_5_diff", 6271, -2],
+      ["takedowns_landed_per_fight_diff", 6271, -0.79],
+    ]);
+    // the event page's breakdown is still the three that weigh most, without the value
+    const ev = await getEventForecasts(3105);
+    expect(ev?.model[0].factors).toEqual([
+      { name: "age_diff", fighterId: 6271, weight: 0.31 },
+      { name: "sig_strikes_landed_per_fight_diff", fighterId: 7090, weight: 0.22 },
+      { name: "sig_strike_defense_diff", fighterId: 6271, weight: 0.2 },
+    ]);
   });
 
   it("read fine but nothing frozen for the event → [] (not null)", async () => {
@@ -69,7 +104,7 @@ describe("getModelForecasts", () => {
       { fight_id: 3, source: "model", red_fighter_id: 30, blue_fighter_id: 31, p_red: "0.7" },
     ] as never);
     expect(await getModelForecasts(1106)).toBeNull();
-    expect(await getModelForecasts(1106)).toEqual([{ fightId: 3, redId: 30, blueId: 31, pRed: 0.7 }]);
+    expect(await getModelForecasts(1106)).toEqual([{ fightId: 3, redId: 30, blueId: 31, pRed: 0.7, why: [] }]);
     expect(sqlMock).toHaveBeenCalledTimes(2);
   });
 });
@@ -133,6 +168,13 @@ describe("getEventForecasts", () => {
         ],
         // [d-20 retoques] the row brought no frozen_at: null, never a made-up time
         frozenAt: null,
+        // [t6-4] and all of them, with the value the model saw, for /en-vivo's «why»
+        why: [
+          { name: "age_diff", fighterId: 6232, weight: 0.2895, value: -4.19 },
+          { name: "sig_strikes_absorbed_per_fight_diff", fighterId: 6191, weight: 0.1713, value: 34 },
+          { name: "takedowns_landed_per_fight_diff", fighterId: 6191, weight: 0.1455, value: -2.67 },
+          { name: "sig_strikes_landed_per_fight_diff", fighterId: 6232, weight: 0.1437, value: 54.5 },
+        ],
       },
     ]);
     expect(got?.casas).toEqual([
