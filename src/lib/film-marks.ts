@@ -298,7 +298,8 @@ function closesItsRound(sample: FightTimelineSample, round: number): boolean {
  * that proves the round is over (closesItsRound). Without it a round's figures
  * may be half the round (its last sample 3 minutes before the bell), so it is
  * neither painted nor told. The 10 s window stays for the burst ESPN drops
- * after the close.
+ * after the close. A finish inside that window leaves the round before it
+ * open (its burst and the finish's strikes are mixed).
  */
 export function filmRoundClosed(
   samples: readonly FightTimelineSample[],
@@ -310,13 +311,21 @@ export function filmRoundClosed(
   if (redId == null || blueId == null) return closed;
   const night = filmNight(samples);
   if (night.length === 0) return closed;
-  const cut = filmSampleRounds(night, timelineElapsed(night));
+  const elapsed = timelineElapsed(night);
+  const cut = filmSampleRounds(night, elapsed);
   night.forEach((sample, i) => {
     const p = cut[i];
     if (p > rounds) return;
     const both = sample.byFighter[String(redId)]?.ssl != null && sample.byFighter[String(blueId)]?.ssl != null;
     if (both && closesItsRound(sample, p)) closed[p - 1] = true;
   });
+  // Review 8-dic (second pass on finding 4): a finish inside the late-burst
+  // window keeps that round's strikes in it, and with them the late burst ESPN
+  // may drop of the round before: the two cannot be told apart. The round
+  // before keeps only its bell's figures, maybe without its burst (a colour or
+  // a sentence that flips who did more), so it is not closed.
+  const finish = finishInWindow(night, elapsed);
+  if (finish != null && finish - 2 >= 0 && finish - 2 < closed.length) closed[finish - 2] = false;
   return closed;
 }
 

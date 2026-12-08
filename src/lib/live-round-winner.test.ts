@@ -482,3 +482,48 @@ describe("[review 8-dic] hallazgo 6: «Más golpes» cuenta solo los asaltos gan
     });
   });
 });
+
+// Review 8-dic (second pass, on finding 4): a finish inside the first
+// FILM_LATE_BURST_SECONDS of a round keeps that round's strikes in it, but then
+// the late burst ESPN drops of the round BEFORE lands there too, and there is no
+// telling the two apart. The round before is closed with the bell's figures,
+// which may come before its burst: its colour and its sentence could flip.
+describe("[review 8-dic] KO en los 10 primeros segundos: el asalto anterior queda sin cerrar", () => {
+  const END = { status: "STATUS_END_OF_ROUND" };
+  const night = [
+    raw(1, "-", k(10), k(12), END), // the bell, BEFORE the R1's burst
+    raw(2, "4:57", k(15), k(12)), // the R1's burst (+5 red), 3 s into the R2
+    raw(2, "4:52", k(18), k(12)), // the KO's strikes
+    raw(2, "4:52", k(18), k(12), END), // ESPN freezes the clock
+    raw(2, "0:08", k(18), k(12), { state: "post" }),
+  ];
+
+  it("ni pastilla del R1 ni del R2 (no se sabe qué parte es ráfaga del R1 y qué es KO)", () => {
+    expect(closedRoundCalls(night, 1, 2, 2)).toEqual([]);
+  });
+
+  it("y la frase del titular no sale: nunca «tras perder el 1.º en golpes: 10 a 12»", () => {
+    const story = resultStory({
+      winner: "red",
+      method: "KO/TKO - Punches",
+      endRound: 2,
+      calls: closedRoundCalls(night, 1, 2, 2),
+      redName: "Ana Roja",
+      blueName: "Bea Azul",
+    });
+    expect(story).toBeNull();
+  });
+
+  it("un KO fuera de la ventana (R2 a 1:00) no cambia nada: el R1 se cierra con su campana", () => {
+    const later = [
+      raw(1, "-", k(10), k(12), END),
+      raw(2, "4:00", k(15), k(12)),
+      raw(2, "4:00", k(15), k(12), END),
+      raw(2, "1:00", k(15), k(12), { state: "post" }),
+    ];
+    expect(closedRoundCalls(later, 1, 2, 2).map((x) => [x.round, x.winner])).toEqual([
+      [1, "blue"],
+      [2, "red"],
+    ]);
+  });
+});
