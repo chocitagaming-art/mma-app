@@ -104,12 +104,15 @@ describe("fight-key.css", () => {
 describe("/fights/[id] draws «La clave» right under the face-off (hueco 2)", () => {
   const page = readFileSync("src/app/fights/[id]/page.tsx", "utf8");
   it("after BOTH face-offs (with and without the model block)", () => {
-    const faceOffThenKey = /<FightPageFaceOff [^>]*\/>\s*\{\/\*[^*]*\*\/\}\s*<FightKeyBand fightKey=\{fightKey\} \/>/g;
+    const faceOffThenKey =
+      /<FightPageFaceOff [^>]*\/>\s*\{\/\*[^*]*\*\/\}\s*<Suspense fallback=\{null\}>\s*<FightKeySlot \{\.\.\.slotProps\} \/>/g;
     expect(page.match(faceOffThenKey) ?? []).toHaveLength(2);
   });
   it("a finished fight reads its record; an upcoming one, the careers; never getFightDetail's cache", () => {
-    expect(page).toMatch(/!isUpcoming && !isCancelled \? getMainFightFigures\(fightId\)/);
-    expect(page).toMatch(/isUpcoming && fight\.red\.id != null && fight\.blue\.id != null\s*\?\s*getFightKeyCareer\(/);
+    // Finding 2 (8-dic-2026): read inside the streamed slot, never awaited by the page.
+    const slots = readFileSync("src/app/fights/[id]/fight-slots.tsx", "utf8");
+    expect(slots).toMatch(/if \(!isUpcoming\) \{\s*const raw = await getMainFightFigures\(fightId\)/);
+    expect(slots).toMatch(/const career = await getFightKeyCareer\(fight\.red\.id, fight\.blue\.id\)/);
     const q = readFileSync("src/lib/queries/fights.ts", "utf8");
     expect(q).not.toMatch(/revalidate:\s*(?!60\b)\d+/);
   });

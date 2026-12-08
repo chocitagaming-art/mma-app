@@ -27,17 +27,18 @@ describe("/fights/[id]: el orden fijo de huecos", () => {
     ordered(page, [
       "<FightPageFaceOff",
       // the real components, not the «HUECO n» comments (review of 8-dic-2026:
-      // moving the JSX and leaving the comment behind stayed green)
-      "<FightKeyBand",
+      // moving the JSX and leaving the comment behind stayed green). Slots 2,
+      // 6 and 9 stream in <Suspense> (fight-slots.tsx, finding 2 of 8-dic).
+      "<FightKeySlot",
       "<FrozenForecastBand",
       'id="video"',
       'id="pelicula"',
-      "<FightSilhouetteBand",
+      "<FightSilhouetteSlot",
       'id="radar"',
       "<FoldOnPhone",
       "<RoundByRound",
       'id="estadisticas"',
-      "<FightHeadToHead",
+      "<FightHeadToHeadSlot",
       "<FightOddsLine",
       "<FightClose",
     ]);

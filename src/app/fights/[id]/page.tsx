@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { MirrorTable } from "@/components/broadcast/mirror-table";
 import { Rotulo } from "@/components/broadcast/rotulo";
@@ -7,17 +8,14 @@ import { FightVideoPlayer } from "@/components/fight-video-player";
 import { VideoBand } from "@/components/playback/broadcast-band";
 import { FightClose, previewDay } from "@/components/fight/fight-close";
 import { cardShortName, FightPageFaceOff, fightState, showsModelBlock } from "@/components/fight/fight-face-off";
-import { FightKeyBand } from "@/components/fight/fight-key-band";
 import { FightOddsLine } from "@/components/fight/fight-odds";
 import { ActaFilm } from "@/components/fight/acta-film";
 import { GripTable } from "@/components/fight/grip-table";
 import { JaulaBand } from "@/components/broadcast/jaula-band";
 import { FightFilm } from "@/components/fight/fight-film";
-import { FightHeadToHead } from "@/components/fight/fight-head-to-head";
 import { FightStickyBar } from "@/components/fight/fight-sticky-bar";
 import { FoldOnPhone } from "@/components/fight/fold-on-phone";
 import { JudgePlates } from "@/components/fight/judge-plates";
-import { FightSilhouetteBand } from "@/components/fight/fight-silhouette";
 import { RoundByRound } from "@/components/fight/round-by-round";
 import { SkillRadar } from "@/components/fight/skill-radar";
 import {
@@ -26,11 +24,9 @@ import {
   MarketModelComparison,
 } from "@/components/market-model-comparison";
 import { actaGripRounds, buildActaFilm } from "@/lib/acta-film";
-import { metBefore, stickyBarCorner } from "@/lib/fight-frame";
+import { stickyBarCorner } from "@/lib/fight-frame";
 import { fightDescription } from "@/lib/fight-meta";
 import { buildFightGripView } from "@/lib/fight-grip-view";
-import { buildCareerFightKey, buildPastFightKey } from "@/lib/fight-key";
-import { buildFightSilhouette } from "@/lib/fight-silhouette-view";
 import { buildFightTimeline } from "@/lib/fight-timeline";
 import { fighterRankNote } from "@/lib/fighter-rank";
 import { formatRecord } from "@/lib/format";
@@ -40,13 +36,9 @@ import { marketFavorite } from "@/lib/odds";
 import { getFightPreview, previewForClient, shouldAskPreview } from "@/lib/previews";
 import { PRO_GATE_ENABLED } from "@/lib/pro";
 import { getFightGripStats } from "@/lib/queries/fight-grip";
-import { getFightKeyCareer } from "@/lib/queries/fight-key-career";
 import { getFightForecastRows } from "@/lib/queries/fight-forecast";
-import { getDirectMatchups } from "@/lib/queries/direct-matchups";
-import { getCareerStrikeZones, getFightStrikeZones } from "@/lib/queries/fight-strike-zones";
 import { getFightDetail, getFightRoundStats } from "@/lib/queries/fights";
 import { getFightSampleSeries, getLiveFightStats } from "@/lib/queries/live";
-import { getMainFightFigures } from "@/lib/queries/main-fight-figures";
 import { getRankings } from "@/lib/queries/rankings";
 import { getSkillRadarEntries } from "@/lib/queries/skill-radar";
 import { parseId } from "@/lib/route-params";
@@ -54,6 +46,8 @@ import { estadoDesglose } from "@/lib/round-by-round";
 import { buildFightRadar } from "@/lib/skill-radar";
 import { buildFightStatRows, skillRadarNotice } from "@/lib/tale-tape";
 import { parseYouTubeId } from "@/lib/video";
+
+import { FightHeadToHeadSlot, FightKeySlot, FightSilhouetteSlot } from "./fight-slots";
 
 import "../../combate-marco.css";
 import "@/app/pelea-silueta.css";
@@ -102,7 +96,11 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   // del directo (timeline, mig. 024) en paralelo: independientes entre sí; el
   // detalle ya está deduplicado con cache() frente a generateMetadata y los
   // percentiles vienen de unstable_cache (24 h).
-  const [fight, roundStats, radarEntries, sampleSeries, gripStats, forecastRows, meetings, fightStrikeZones, rankings] =
+  // 🪤 Only what the header and the film need is awaited here. The extras
+  // («La clave», «Dónde pegó», slot 9) read their own queries inside their
+  // <Suspense> (fight-slots.tsx): on a Saturday night they never hold the live
+  // film against a 3-connection pool (review of 8-dic-2026, finding 2).
+  const [fight, roundStats, radarEntries, sampleSeries, gripStats, forecastRows, rankings] =
     await Promise.all([
       getFightDetail(fightId),
       getFightRoundStats(fightId),
@@ -116,15 +114,6 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
       // [prox-1] The forecast frozen before the night (fight_forecasts): its
       // own 5-minute cache, never null-throwing; null on a failure.
       getFightForecastRows(fightId),
-      // pc-orden · slot 9: the pair's fights (its own 5-minute cache, never
-      // throws). Needs the corners, so it is chained on the detail (deduplicated
-      // with cache(), no second read; its 60 s TTL is not touched).
-      getFightDetail(fightId).then((f) =>
-        f && f.red.id != null && f.blue.id != null ? getDirectMatchups(f.red.id, f.blue.id) : [],
-      ),
-      // d-11 «Dónde pegó»: strikes by zone of THIS fight, its own small query
-      // (getFightDetail and its 60 s are not touched). null on any error.
-      getFightStrikeZones(fightId),
       // Mock-up A: «N.º 3 ligero» after each record in the face-off. The
       // rankings' own 1-hour cache; without them the face-off just has no rank.
       getRankings().catch(() => null),
@@ -148,22 +137,8 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   // /en-vivo: lib/fight-live.ts). Only asked here, so the ~8.800 finished
   // fights pay no extra query; it degrades to «no row» on any error and it is
   // not cached (getFightDetail keeps its 60 s, on purpose).
-  // «La clave» (hueco 2, mock-up A of 8-dic-2026): a finished fight reads its
-  // official record (else the last live sample) through getMainFightFigures
-  // (5 min, its own cache); an upcoming one reads both careers (30 min). Both
-  // never throw and run beside the live row; getFightDetail keeps its 60 s.
-  const keyRawRequest = !isUpcoming && !isCancelled ? getMainFightFigures(fightId) : Promise.resolve(null);
-  const keyCareerRequest =
-    isUpcoming && fight.red.id != null && fight.blue.id != null
-      ? getFightKeyCareer(fight.red.id, fight.blue.id)
-      : Promise.resolve(null);
-  // d-11 · hueco 6 «Dónde pegó» for an upcoming bout (or one on now): both
-  // careers, started HERE beside «La clave» so it never waits in series (its
-  // own 30-minute cache; never throws).
-  const careerZonesRequest =
-    isUpcoming && fight.red.id != null && fight.blue.id != null
-      ? getCareerStrikeZones(fight.red.id, fight.blue.id)
-      : Promise.resolve(null);
+  // «La clave» (hueco 2) and «Dónde pegó» (hueco 6) are NOT read here: they
+  // stream in their own <Suspense> (fight-slots.tsx, finding 2 of 8-dic-2026).
   // Only before the fight (mock-up A, «Combate próximo»): on a finished one
   // today's rank would read as the rank they fought with.
   const ranks = rankings && isUpcoming
@@ -173,28 +148,7 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
       }
     : undefined;
   const live = isUpcoming ? ((await getLiveFightStats([fightId])).get(fightId) ?? null) : null;
-  const [keyRaw, keyCareer, careerZones] = await Promise.all([
-    keyRawRequest,
-    keyCareerRequest,
-    careerZonesRequest,
-  ]);
-  const fightKey = keyRaw
-    ? buildPastFightKey({
-        redId: fight.red.id,
-        blueId: fight.blue.id,
-        redName: fight.red.name,
-        blueName: fight.blue.name,
-        winnerId: fight.winnerId,
-        method: fight.method,
-        endRound: fight.endRound,
-        endTime: fight.endTime,
-        scheduledRounds: fight.scheduledRounds,
-        raw: keyRaw,
-        weightClass: fight.weightClass,
-      })
-    : keyCareer
-      ? buildCareerFightKey({ red: keyCareer.red, blue: keyCareer.blue, mode: "upcoming" })
-      : null;
+  const slotProps = { fight, fightId, isUpcoming, isCancelled };
   // Vídeo curado de YouTube -> reproductor embebido; si no, botón (#43, Fase 10).
   const youTubeId = isUpcoming ? null : parseYouTubeId(fight.videoUrl);
 
@@ -328,30 +282,6 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   // line of the close (slot 10) is not (it carries the odds as they were stored).
   const showFrozenBand = frozenBand && clientModel != null && fight.red.id != null && fight.blue.id != null;
 
-  // d-11 · hueco 6 «Dónde pegó» (mock-up option A): a fight with a result draws
-  // the strikes of THAT fight; an upcoming one (or one on now), the career of
-  // both. A cancelled fight, a TBD corner or no zone data at all → no band.
-  const silhouette = isCancelled
-    ? null
-    : !isUpcoming
-      ? fightStrikeZones
-        ? buildFightSilhouette({
-            mode: "fight",
-            red: { name: fight.red.name, strikes: fightStrikeZones.red },
-            blue: { name: fight.blue.name, strikes: fightStrikeZones.blue },
-          })
-        : null
-      : careerZones
-        ? buildFightSilhouette({
-            mode: "career",
-            red: { name: fight.red.name, ...careerZones.red },
-            blue: { name: fight.blue.name, ...careerZones.blue },
-            // Slot 9's list (already read): «Aún no se han enfrentado» when empty.
-            // null when the read failed: «no se sabe», never «aún no se han enfrentado».
-            metBefore: metBefore(meetings, fightId),
-          })
-        : null;
-
   return (
     <div>
       <FightStickyBar
@@ -411,7 +341,9 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
           {/* One line: fight-page-en-curso.test.ts reads this tag from the source. */}
           <FightPageFaceOff fight={fight} live={live} frozenForecast={frozen?.model != null} previewForecast={clientPreview != null} ranks={ranks} />
           {/* ─── HUECO 2 · La clave ─── */}
-          <FightKeyBand fightKey={fightKey} />
+          <Suspense fallback={null}>
+            <FightKeySlot {...slotProps} />
+          </Suspense>
           {/* ─── HUECO 3 · Pronóstico (upcoming) ─── */}
           <MarketModelComparison
             redName={fight.red.name}
@@ -427,7 +359,9 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
               points to its band (slot 3) instead of «Predecir esta pelea». */}
           <FightPageFaceOff fight={fight} live={live} frozenForecast={frozenBand} ranks={ranks} />
           {/* ─── HUECO 2 · La clave ─── */}
-          <FightKeyBand fightKey={fightKey} />
+          <Suspense fallback={null}>
+            <FightKeySlot {...slotProps} />
+          </Suspense>
           {/* ─── HUECO 3 · Pronóstico (finished, or no odds today) ───
               pc-orden: «¿Lo vimos venir?» rises from the bottom to slot 3, in
               the past fight too. Without a frozen forecast the slot vanishes
@@ -523,7 +457,9 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
 
       {/* ─── HUECO 6 · Dónde pegó ─── (d-11, pc-silueta) where the strikes of
           THIS fight landed (or both careers, upcoming), right after the fight. */}
-      {silhouette ? <FightSilhouetteBand view={silhouette} /> : null}
+      <Suspense fallback={null}>
+        <FightSilhouetteSlot {...slotProps} />
+      </Suspense>
 
       {/* ─── HUECO 7 · Radar ─── (percentiles by division, 6.17), risen from
           the bottom (pc-orden). With one side it draws that side and says what
@@ -630,24 +566,9 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
 
       {/* ─── HUECO 9 · Sus peleas entre ellos ─── only when they met more
           than this once (pc-orden). */}
-      {fight.red.id != null && fight.blue.id != null ? (
-        <FightHeadToHead
-          fightId={fightId}
-          red={{ id: fight.red.id, name: fight.red.name, headshotUrl: fight.red.headshotUrl }}
-          blue={{ id: fight.blue.id, name: fight.blue.name, headshotUrl: fight.blue.headshotUrl }}
-          current={{
-            fightId,
-            eventName: fight.eventName,
-            eventDate: fight.eventDate,
-            winnerId: fight.winnerId,
-            method: fight.method,
-            endRound: fight.endRound,
-            endTime: fight.endTime,
-            weightClass: fight.weightClass,
-          }}
-          meetings={meetings ?? []}
-        />
-      ) : null}
+      <Suspense fallback={null}>
+        <FightHeadToHeadSlot fight={fight} fightId={fightId} />
+      </Suspense>
 
       {/* ─── HUECO 10 · Cierre ─── final/pelea.html §6: the odds of a finished
           or cancelled fight, one line at the very bottom, «Favorito de las

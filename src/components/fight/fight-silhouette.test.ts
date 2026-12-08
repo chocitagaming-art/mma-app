@@ -121,9 +121,12 @@ describe("wiring (d-11)", () => {
 
   it("/fights/[id] draws it from its own queries, not from getFightDetail", () => {
     expect(fightPage).toContain('import "@/app/pelea-silueta.css";');
-    expect(fightPage).toContain("getFightStrikeZones(fightId)");
-    expect(fightPage).toContain("getCareerStrikeZones(");
-    expect(fightPage).toContain("<FightSilhouetteBand");
+    // Finding 2 (8-dic-2026): its queries live in the streamed slot.
+    const slots = read("src/app/fights/[id]/fight-slots.tsx");
+    expect(slots).toContain("getFightStrikeZones(fightId)");
+    expect(slots).toContain("getCareerStrikeZones(");
+    expect(slots).toContain("<FightSilhouetteBand");
+    expect(fightPage).toMatch(/<Suspense fallback=\{null\}>\s*<FightSilhouetteSlot/);
   });
 
   it("/enfrentamiento: the new piece in, the old StrikeSilhouette gone (and its file)", () => {
@@ -137,7 +140,9 @@ describe("wiring (d-11)", () => {
   // upcoming fight can say «Aún no se han enfrentado» exactly, at no extra query.
   // metBefore (lib/fight-frame.ts): null when the read failed, «no se sabe».
   it("/fights/[id] upcoming: metBefore comes from the other meetings of the pair", () => {
-    expect(fightPage).toMatch(/mode: "career",[\s\S]{0,500}metBefore: metBefore\(meetings, fightId\)/);
+    expect(read("src/app/fights/[id]/fight-slots.tsx")).toMatch(
+      /mode: "career",[\s\S]{0,500}metBefore: metBefore\(meetings, fightId\)/,
+    );
   });
 
   it("the 60 s of getFightDetail stay as they are", () => {
