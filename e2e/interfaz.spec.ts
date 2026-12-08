@@ -37,27 +37,47 @@ const esEscritorio = (nombre: string) => nombre.startsWith("escritorio");
 const esOscuro = (page: Page) =>
   page.evaluate(() => document.documentElement.classList.contains("dark"));
 
-test("el botón de tema cambia el tema y el cambio sobrevive a recargar", async ({ page }) => {
+// d-9 «todo negro» (owner, 8-dic-2026): there is no light theme and no theme
+// button any more. The worst case is checked on purpose: the system asks for
+// light AND an old visitor kept «light» in localStorage from the old button.
+test("todo negro: con el sistema en claro y un «light» guardado, la web sale oscura y sin botón de tema", async ({
+  page,
+}, testInfo) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.addInitScript(() => localStorage.setItem("theme", "light"));
   await page.goto("/");
   await esperarHidratacion(page);
 
-  // Se asserta el CAMBIO respecto al estado inicial, nunca un valor fijo: los
-  // seis proyectos arrancan con `colorScheme` forzado, así que en los tres
-  // claros el clic lleva a oscuro y en los tres oscuros al revés. Y el icono del
-  // botón es FIJO: no sirve para deducir el tema.
-  const antes = await esOscuro(page);
+  expect(await esOscuro(page)).toBe(true);
+  expect(
+    await page.evaluate(() => document.documentElement.classList.contains("light")),
+  ).toBe(false);
+  // The page itself paints dark: the body's background is near black.
+  const fondo = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const [r, g, b] = (fondo.match(/\d+(\.\d+)?/g) ?? []).map(Number);
+  expect(Math.max(r, g, b), `fondo del body: ${fondo}`).toBeLessThan(40);
+  expect(
+    await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme),
+  ).toBe("dark");
 
-  await page.getByRole("button", { name: "Cambiar tema", exact: true }).click();
-  await expect.poll(() => esOscuro(page)).toBe(!antes);
+  // No theme button, neither on desktop nor on the phone bar.
+  await expect(page.getByRole("button", { name: "Cambiar tema" })).toHaveCount(0);
+  await expect(page.locator(".c1__tg-s")).toHaveCount(0);
 
-  // Y se queda escrito, que es lo que hace útil el botón.
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("theme"))).toBe(
-    antes ? "light" : "dark",
-  );
+  // And no empty slot where the phone's button was: the phone bar has three
+  // tracks (menu, mark, chip), not four.
+  if (!esEscritorio(testInfo.project.name)) {
+    const pistas = await page
+      .locator(".c1__bar")
+      .first()
+      .evaluate((el) => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
+    if ((page.viewportSize()?.width ?? 0) <= 980) expect(pistas).toBe(3);
+  }
 
+  // It stays dark after a reload too.
   await page.reload();
   await esperarHidratacion(page);
-  await expect.poll(() => esOscuro(page)).toBe(!antes);
+  expect(await esOscuro(page)).toBe(true);
 });
 
 test("el menú móvil se abre, se cierra con Escape y devuelve el foco", async ({ page }, testInfo) => {
@@ -157,7 +177,7 @@ test("el desplegable «Luchadores» es un botón que despliega enlaces normales"
 test("el modal de vídeo se abre, bloquea el scroll y se cierra con Escape", async ({
   page,
 }, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "el modal no depende del viewport");
+  test.skip(testInfo.project.name !== "escritorio-dark", "el modal no depende del viewport");
 
   // Se corta el iframe de terceros: lo que se prueba es NUESTRO modal, no que
   // YouTube responda. El atributo src sigue estando para poder asertarlo.
@@ -198,7 +218,7 @@ test("el modal de vídeo se abre, bloquea el scroll y se cierra con Escape", asy
 });
 
 test("las pestañas del Salón cambian de ala y la URL las recuerda", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "las pestañas no dependen del viewport");
+  test.skip(testInfo.project.name !== "escritorio-dark", "las pestañas no dependen del viewport");
 
   await page.goto("/salon-de-la-fama");
 
@@ -230,7 +250,7 @@ test("las pestañas del Salón cambian de ala y la URL las recuerda", async ({ p
 });
 
 test("el acordeón de la cartelera despliega la comparativa", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "el acordeón no depende del viewport");
+  test.skip(testInfo.project.name !== "escritorio-dark", "el acordeón no depende del viewport");
 
   await page.goto("/eventos/357");
 

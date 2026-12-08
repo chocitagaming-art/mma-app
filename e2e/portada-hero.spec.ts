@@ -13,8 +13,10 @@ import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } fro
 // Lo de antes:
 // El rediseño del 17-oct-2026, validado por el dueño sobre un prototipo
 // (docs ARCHIVO/planes/rediseno-2026-10-17, apartados 1-3):
-//   1. El hero va SIEMPRE en oscuro, también con el tema claro, con la foto
-//      del pabellón detrás; lo que viene después sigue el tema elegido.
+//   1. El hero va SIEMPRE en oscuro, con la foto del pabellón detrás. Desde
+//      d-9 («todo negro», 8-dic-2026) no hay tema claro: toda la web es oscura.
+//      `tema` es ahora lo que PIDE EL SISTEMA (prefers-color-scheme), y se
+//      sigue abriendo en claro a propósito: es el peor caso.
 //   2. La marca de agua del avatar (body::after) sale SOLO de la portada.
 //   3. En el móvil, los cuatro contadores en una fila de ~78 px (antes, 2×2 y
 //      250 px), y los miles con punto en todos los tamaños: 2.892, nunca
@@ -24,7 +26,7 @@ import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } fro
 //
 // Chromium Y WebKit: WebKit se lanza a mano (los proyectos de
 // playwright.config.ts son todos Chromium), como en careo-fotos.spec.ts. Cada
-// test abre sus propios tamaños y temas, así que basta UN proyecto.
+// test abre sus propios tamaños y lo que pide el sistema, así que basta UN proyecto.
 //
 // 🪤 Contextos con serviceWorkers: "block": el de la PWA sirve el CSS viejo y
 // se mediría la portada de antes.
@@ -92,8 +94,8 @@ const test = base.extend<{ motor: Motor; abrir: Abrir }, { abrirWebkit: () => Pr
 
 test.beforeEach(({}, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
-    "cada test abre sus propios tamaños y temas: basta un proyecto",
+    testInfo.project.name !== "escritorio-dark",
+    "cada test abre sus propios tamaños y esquemas del sistema: basta un proyecto",
   );
 });
 
@@ -137,14 +139,14 @@ for (const motor of ["chromium", "webkit"] as const) {
     // .dark (rgb 11,11,13). AHORA: la sección es .cara--portada (.air + .dark),
     // fondo de plató rgb(8, 8, 10), y la foto ORIGINAL del pabellón es la capa
     // .cara__fondo, con el velo .cara__velo encima. Lo demás se mide igual: la
-    // foto pedida es UNA y la de su tamaño, caché inmutable, y lo de después
-    // del hero sigue el tema elegido.
-    test("con el tema claro el hero sale oscuro, con el pabellón detrás, y lo de después sigue claro", async ({
+    // foto pedida es UNA y la de su tamaño, caché inmutable. d-9 (8-dic-2026):
+    // lo de después ya no «sigue el tema»: solo hay oscuro.
+    test("con el sistema en claro o en oscuro el hero sale oscuro, con el pabellón detrás", async ({
       abrir,
     }) => {
       for (const width of [390, 1280]) {
         for (const tema of ["light", "dark"] as const) {
-          const donde = `[${motor}] ${width} px, tema ${tema}`;
+          const donde = `[${motor}] ${width} px, sistema en ${tema}`;
           // The phone gets its own crop (≤ 640 px, retransmision.css --img-pabellon).
           const movil = width <= 640;
           const foto = movil ? "/hero/arena-movil.v" : "/hero/arena.v";
@@ -203,21 +205,16 @@ for (const motor of ["chromium", "webkit"] as const) {
           const respuesta = await page.request.get(pedida);
           expect(respuesta.headers()["cache-control"], `${donde}: caché de la foto`).toContain("immutable");
 
-          // Desde d-3 (1-dic-2026) el libra por libra es una banda de jaula, y las
-          // bandas de jaula van en el aire con los dos temas (DESIGN.md §2 y §7):
-          // texto claro sobre oscuro, también con el tema claro. Que el hero
-          // oscuro no arrastre a .dark lo de después lo mide su propio
-          // `dentroDeDark`: el libra por libra no cae dentro de .dark.
+          // Desde d-3 (1-dic-2026) el libra por libra es una banda de jaula, en
+          // el aire (DESIGN.md §2 y §7): texto claro sobre oscuro. (Su vieja
+          // comprobación «no cae dentro de .dark con el tema claro» se fue con
+          // el tema claro en d-9: ahora todo está dentro de .dark.)
           const p4p = await libraPorLibra(page).evaluate((el) => ({
             color: getComputedStyle(el.querySelector("h2") ?? el).color,
             enElAire: el.classList.contains("air"),
-            dentroDeDark: Boolean(el.closest(".dark")),
           }));
           expect(p4p.enElAire, `${donde}: el libra por libra no va en el aire`).toBe(true);
           expect(luminancia(p4p.color), `${donde}: texto del libra por libra`).toBeGreaterThan(0.8);
-          if (tema === "light") {
-            expect(p4p.dentroDeDark, `${donde}: el libra por libra cae dentro de .dark`).toBe(false);
-          }
           await page.context().close();
         }
       }
@@ -265,7 +262,7 @@ for (const motor of ["chromium", "webkit"] as const) {
         });
 
       for (const tema of ["light", "dark"] as const) {
-        const donde = `[${motor}] tema ${tema}`;
+        const donde = `[${motor}] sistema en ${tema}`;
         const page = await abrir(tema, 1280);
         await abrirPortada(page);
         expect((await marca(page)).display, `${donde}: avatar en la portada`).toBe("none");
@@ -328,7 +325,7 @@ for (const motor of ["chromium", "webkit"] as const) {
             expect(numero, `${donde}: «${numero}» sin el punto de miles`).toMatch(/^\d{1,3}(\.\d{3})+$/);
           }
         }
-        // Una banda de jaula: siempre en el aire, también con el tema claro.
+        // Una banda de jaula: siempre en el aire, también con el sistema en claro.
         expect(luminancia(medida.oscuro), `${donde}: fondo de la banda ${medida.oscuro}`).toBeLessThan(0.02);
         await page.context().close();
       }
@@ -444,7 +441,7 @@ for (const motor of ["chromium", "webkit"] as const) {
       };
 
       for (const width of [390, 1280]) {
-        const donde = `[${motor}] ${width} px, tema claro`;
+        const donde = `[${motor}] ${width} px, sistema en claro`;
         const page = await abrir("light", width);
         await page.route("**/api/search?*", (route) =>
           route.fulfill({ status: 200, json: resultados }),
@@ -487,12 +484,12 @@ for (const motor of ["chromium", "webkit"] as const) {
       }
     });
 
-    test("la portada no desborda en horizontal de 360 a 1920, en claro y oscuro", async ({ abrir }) => {
+    test("la portada no desborda en horizontal de 360 a 1920, con el sistema en claro y en oscuro", async ({ abrir }) => {
       for (const width of ANCHOS) {
         for (const tema of ["light", "dark"] as const) {
           const page = await abrir(tema, width);
           await abrirPortada(page);
-          await expectNoHorizontalOverflow(page, `[${motor}] portada a ${width} px, tema ${tema}`);
+          await expectNoHorizontalOverflow(page, `[${motor}] portada a ${width} px, sistema en ${tema}`);
           await page.context().close();
         }
       }

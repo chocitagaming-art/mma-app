@@ -266,7 +266,7 @@ test("la tabla de asaltos y el bloque de agarre nombran igual al mismo luchador"
 
   // 🪤 `textContent` Y NO `innerText`, y esto costó un rojo aprenderlo.
   //
-  // Con `innerText` este test salió FLAKY el 15-ago-2026 en tablet-light: fallaba
+  // Con `innerText` este test salió FLAKY el 15-ago-2026 en tablet-dark: fallaba
   // en 536 ms y pasaba al reintentar en 1,1 s. La causa es que `innerText`
   // depende del LAYOUT y cambia de comportamiento según el elemento esté
   // renderizado o no — dentro de un <details> cerrado devuelve el texto crudo,

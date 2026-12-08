@@ -24,7 +24,7 @@ import { esperarHidratacion, fakeYouTubeEmbeds } from "./helpers";
 // One project only: it is about the network, not about the layout.
 
 test.beforeEach(({}, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "s3 is about the network: one project is enough");
+  test.skip(testInfo.project.name !== "escritorio-dark", "s3 is about the network: one project is enough");
 });
 
 type Mode = "abort" | "504" | "ok";

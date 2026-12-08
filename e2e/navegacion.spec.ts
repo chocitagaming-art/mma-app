@@ -210,7 +210,7 @@ for (const ruta of PRIMER_NIVEL) {
     // No depende del viewport ni del tema: con una pasada basta y así no se
     // multiplican por 6 diez cargas más contra Neon.
     test.skip(
-      testInfo.project.name !== "escritorio-light",
+      testInfo.project.name !== "escritorio-dark",
       "la decisión de qué páginas llevan volver no depende del viewport",
     );
 

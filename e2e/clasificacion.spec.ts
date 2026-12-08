@@ -98,7 +98,7 @@ import { expectNoHorizontalOverflow } from "./helpers";
 //   · A 768 todo enlace y botón de <main> mide 32 px de alto o más.
 //
 // Corre en Chromium Y en WebKit (el dueño mira en un iPhone). Un solo proyecto
-// (escritorio-light): cada test fija su pantalla y su densidad de píxeles.
+// (escritorio-dark): cada test fija su pantalla y su densidad de píxeles.
 
 type Motor = "chromium" | "webkit";
 type Pantalla = {
@@ -163,7 +163,7 @@ const test = base.extend<{ motor: Motor; abrir: Abrir }, { abrirWebkit: () => Pr
     await ofrecer(async (pantalla) => {
       const contexto = await navegador.newContext({
         baseURL,
-        colorScheme: pantalla.tema ?? "light",
+        colorScheme: pantalla.tema ?? "dark",
         reducedMotion: pantalla.movimiento ?? "no-preference",
         viewport: { width: pantalla.width, height: pantalla.height },
         deviceScaleFactor: pantalla.dpr,
@@ -200,7 +200,7 @@ const test = base.extend<{ motor: Motor; abrir: Abrir }, { abrirWebkit: () => Pr
 
 test.beforeEach(({}, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "cada test fija su pantalla y recorre los dos motores: basta un proyecto",
   );
 });

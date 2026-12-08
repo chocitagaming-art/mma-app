@@ -47,7 +47,7 @@ import { esperarHidratacion, fakeYouTubeEmbeds } from "./helpers";
 // imagen: el borde de arriba de lo pintado es la altura de la cabeza.
 //
 // Corre en Chromium Y en WebKit: dónde parte un nombre depende del motor, y el
-// dueño lo vio en un iPhone. Un solo proyecto (escritorio-light): cada test
+// dueño lo vio en un iPhone. Un solo proyecto (escritorio-dark): cada test
 // recorre sus tamaños de pantalla y el tema no cambia ninguna medida.
 // 🪤 Aquí no hay barra de desplazamiento (Playwright la oculta, y un iPhone no
 // la tiene). En un Chrome de escritorio, una ventana de 390 deja 375 px de
@@ -130,7 +130,7 @@ const test = base.extend<{ motor: Motor; pagina: Page }, { abrirWebkit: () => Pr
     const navegador = motor === "webkit" ? await abrirWebkit() : browser;
     const contexto = await navegador.newContext({
       baseURL,
-      colorScheme: "light",
+      colorScheme: "dark",
       viewport: { width: 1280, height: 900 },
       serviceWorkers: "block",
     });
@@ -163,7 +163,7 @@ const test = base.extend<{ motor: Motor; pagina: Page }, { abrirWebkit: () => Pr
 
 test.beforeEach(({}, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "cada test recorre sus tamaños y el tema no cambia la geometría: basta un proyecto",
   );
 });

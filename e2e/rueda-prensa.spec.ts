@@ -39,7 +39,7 @@ test.use({ serviceWorkers: "block" });
 
 test.beforeEach(async ({ page, baseURL }, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "cada test fija su viewport y el tema no cambia la geometría: basta un proyecto",
   );
   await page.route("**/*", (route) => {

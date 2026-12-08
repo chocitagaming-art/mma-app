@@ -10,7 +10,7 @@ import { fakeYouTubeEmbeds } from "./helpers";
 // multiplicarlo por 6 solo multiplicaría la inestabilidad.
 test.beforeEach(({}, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "El service worker se verifica en un unico proyecto",
   );
 });

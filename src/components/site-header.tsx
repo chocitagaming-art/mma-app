@@ -8,7 +8,6 @@ import { LiveNavChip } from "@/components/live/live-nav-chip";
 import { useLiveNow } from "@/components/live/use-live-now";
 import { useTurnBlocker } from "@/components/playback/playback-turn-provider";
 import type { HeaderIcons } from "@/components/header-icons";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { useNow } from "@/components/use-now";
 import { cabeceraFundida } from "@/lib/cabecera-fundida";
 import { etiquetaFranja } from "@/lib/franja-velada";
@@ -176,8 +175,8 @@ function FightersNavFlyout({ pathname, chevron }: { pathname: string; chevron: R
 }
 
 /**
- * `logo` and `icons`: the static SVGs (BrandLogo, ArrowIcon, the theme's
- * half-sun-half-moon, the menu's three lines and its cross, the disclosure's
+ * `logo` and `icons`: the static SVGs (BrandLogo, ArrowIcon,
+ * the menu's three lines and its cross, the disclosure's
  * chevron: header-icons.tsx), rendered by the root layout, a Server Component,
  * and passed in as elements. They travel once in the HTML instead of in the
  * JavaScript every page downloads, the logo's ~4 KB of outlines above all
@@ -488,10 +487,8 @@ export function SiteHeader({
           </Link>
           <nav aria-label="Navegación secundaria" className="hdr__nav hdr__nav--r">
             {toolLinks.map(navLink)}
-            <ThemeToggle className="icon-btn" icon={icons.theme} />
           </nav>
           <LiveNavChip payload={payload} now={now} onNavigate={closeMenu} />
-          <ThemeToggle className="icon-btn c1__tg-s" icon={icons.theme} />
           {/* The line sits in its own clipping box: after a resize it keeps its old
               place until the resize handler moves it, and for that instant it
               stuck out of the screen (scrollWidth 1165 at 1024, megatest of 1-dic). */}

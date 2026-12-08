@@ -24,7 +24,7 @@ import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } fro
 // One project only: the widths are set by hand with setViewportSize.
 
 test.beforeEach(({}, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  test.skip(testInfo.project.name !== "escritorio-dark", "los anchos se ponen a mano: un proyecto basta");
 });
 
 async function openCombate(page: Page, context: BrowserContext, baseURL: string | undefined): Promise<void> {

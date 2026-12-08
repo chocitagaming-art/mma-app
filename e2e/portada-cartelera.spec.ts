@@ -141,7 +141,7 @@ test("portada: «Resultados» con su recuadro y una fila por combate, con su enl
 
 test("portada: el mismo barrido a 360, 414, 820, 1024, 1440 y 1920", async ({ page }, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "cada ancho se fija a mano y el tema no cambia la geometría: basta un proyecto",
   );
   await abrirPortada(page);
@@ -177,7 +177,7 @@ test("«Ver el evento completo» lleva a la ficha, con los mismos combates", asy
 test("portada-res: a 1280 la foto del ganador va entre el titular y la caja, dentro de la sección", async ({
   page,
 }, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "el ancho se fija a mano: basta un proyecto");
+  test.skip(testInfo.project.name !== "escritorio-dark", "el ancho se fija a mano: basta un proyecto");
   await page.setViewportSize({ width: 1280, height: 900 });
   const seccion = await abrirPortada(page);
   const figura = seccion.locator("figure.rh__win");
@@ -211,7 +211,7 @@ test("portada-res: a 1280 la foto del ganador va entre el titular y la caja, den
 test("movil-3: a 390 la foto del ganador va al lado del titular, dentro de la sección y sin crecer", async ({
   page,
 }, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "el ancho se fija a mano: basta un proyecto");
+  test.skip(testInfo.project.name !== "escritorio-dark", "el ancho se fija a mano: basta un proyecto");
   await page.setViewportSize({ width: 390, height: 844 });
   const seccion = await abrirPortada(page);
   const figura = seccion.locator("figure.rh__win");
@@ -265,7 +265,7 @@ test("movil-3: a 390 la foto del ganador va al lado del titular, dentro de la se
 });
 
 test("portada-res: a 820 la figura no se ve y no se pide su foto", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "cada ancho se fija a mano: basta un proyecto");
+  test.skip(testInfo.project.name !== "escritorio-dark", "cada ancho se fija a mano: basta un proyecto");
   for (const width of [820]) {
     await page.setViewportSize({ width, height: 900 });
     const pedidas: string[] = [];
@@ -306,7 +306,7 @@ test("portada-res: a 820 la figura no se ve y no se pide su foto", async ({ page
 // getEventDetail brings them and splits them itself): with a real event, odd
 // segments or card_segment NULL included, both must count the same night.
 test("portada-res: con la base real, la portada cuenta la velada igual que su ficha", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "son datos, no geometría: basta un proyecto");
+  test.skip(testInfo.project.name !== "escritorio-dark", "son datos, no geometría: basta un proyecto");
   const seccion = await abrirPortada(page);
   const meta = (await seccion.locator(".rotulo__m").first().textContent()) ?? "";
   const peleas = /(\d+) peleas?\b/.exec(meta);

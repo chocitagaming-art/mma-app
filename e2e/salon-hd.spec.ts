@@ -24,7 +24,7 @@ import { esperarHidratacion } from "./helpers";
 //
 // Imágenes externas ENLATADAS con su medida real; el original se reconoce por
 // la URL (un /images/ de ufc.com SIN /styles/), y si es .jpg es un retrato.
-// Chromium Y WebKit; un solo proyecto (escritorio-light): cada test fija su
+// Chromium Y WebKit; un solo proyecto (escritorio-dark): cada test fija su
 // pantalla y su densidad.
 
 type Motor = "chromium" | "webkit";
@@ -129,7 +129,7 @@ const test = base.extend<
 
 test.beforeEach(({}, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "cada test fija su pantalla y recorre los dos motores: basta un proyecto",
   );
 });

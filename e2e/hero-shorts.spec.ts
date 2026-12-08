@@ -65,7 +65,7 @@ const THIRD_SHORT = "fixShort-03";
 
 test.beforeEach(async ({ page, baseURL }, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "each test sets its own viewport and the theme changes nothing here: one project is enough",
   );
   // An external server (PLAYWRIGHT_BASE_URL) only counts when it was started

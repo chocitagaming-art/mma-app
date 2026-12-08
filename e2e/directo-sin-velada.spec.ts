@@ -13,10 +13,10 @@ import { expectNoHorizontalOverflow } from "./helpers";
 // skip, on a server without it. The 1100's main event has a winner; without the base his figure
 // falls back to his headshot, which still gives the figure its box.
 
-const PROJECTS = new Set(["escritorio-light", "movil-light"]);
+const PROJECTS = new Set(["escritorio-dark", "movil-dark"]);
 
 test.beforeEach(({}, testInfo) => {
-  test.skip(!PROJECTS.has(testInfo.project.name), "directo-sin-velada: escritorio-light and movil-light are enough");
+  test.skip(!PROJECTS.has(testInfo.project.name), "directo-sin-velada: escritorio-dark and movil-dark are enough");
 });
 
 async function openIdle(page: Page, context: BrowserContext, baseURL: string | undefined): Promise<void> {

@@ -6,7 +6,7 @@ import { Clock } from "lucide-react";
 // Hora de inicio de la cartelera en la zona horaria del VISITANTE (FE5a).
 // La zona del navegador no existe en SSR, así que el servidor (y el primer
 // render de hidratación) pintan la hora en UTC y, ya montados, se re-renderiza
-// en hora local. Mismo patrón useSyncExternalStore que theme-toggle.tsx:
+// en hora local. Patrón useSyncExternalStore:
 // getServerSnapshot=false garantiza que servidor y cliente coinciden al hidratar.
 const emptySubscribe = () => () => {};
 

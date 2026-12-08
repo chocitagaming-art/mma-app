@@ -65,7 +65,7 @@ const test = base.extend<
   { launchWebkit: () => Promise<Browser> }
 >({
   engine: ["chromium", { option: true }],
-  theme: ["light", { option: true }],
+  theme: ["dark", { option: true }],
   // WebKit is launched by hand, once per worker: the projects in
   // playwright.config.ts are all Chromium.
   launchWebkit: [
@@ -105,7 +105,7 @@ const test = base.extend<
 // (the megatest runs all six).
 test.beforeEach(({}, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "cada test fija su motor, su tema y sus anchos: basta un proyecto",
   );
 });
@@ -179,7 +179,8 @@ async function expectSocials(page: Page, fighter: Expected): Promise<void> {
 }
 
 for (const engine of ["chromium", "webkit"] as const) {
-  for (const theme of ["light", "dark"] as const) {
+  // d-9 (8-dic-2026): dark only; the «light» pass went with the light theme.
+  for (const theme of ["dark"] as const) {
     test.describe(`${engine} · ${theme}`, () => {
       test.use({ engine, theme });
 

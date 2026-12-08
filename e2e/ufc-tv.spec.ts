@@ -29,7 +29,7 @@ import { fakeYouTubeEmbeds } from "./helpers";
 
 test.beforeEach(({}, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "el src del reproductor no depende del viewport ni del tema: basta un proyecto",
   );
 });

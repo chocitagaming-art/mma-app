@@ -4,7 +4,7 @@ import { test, expect } from "@playwright/test";
 // proyecto de escritorio-claro) en vez de en los 6.
 test.beforeEach(({}, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "smoke de API: se corre solo en un proyecto",
   );
 });

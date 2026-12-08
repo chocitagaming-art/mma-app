@@ -266,7 +266,7 @@ test("las caras, de pie sobre la fila y nítidas; los campeones en oro; nada des
 // de 1.ª generación; 344: Galaxy Fold por fuera). La geometría no depende del
 // tema: un solo proyecto.
 test("a 320, 344, 360 y 375 px ningún nombre parte una palabra y nada desborda", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "movil-light", "geometría: basta un proyecto");
+  test.skip(testInfo.project.name !== "movil-dark", "geometría: basta un proyecto");
   const campeones = await campeonesPublicados(page);
   for (const ancho of [320, 344, 360, 375]) {
     await page.setViewportSize({ width: ancho, height: 800 });
@@ -282,7 +282,7 @@ test("a 320, 344, 360 y 375 px ningún nombre parte una palabra y nada desborda"
 // las dos columnas dejaban ~100 px al nombre, partían «MAKHACHE/V» y la placa
 // tapaba «Comparar»). La geometría no depende del tema: un solo proyecto.
 test("de 601 a 1180 px ningún nombre parte una palabra, la placa no pisa «Comparar» y nada desborda", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "geometría: basta un proyecto");
+  test.skip(testInfo.project.name !== "escritorio-dark", "geometría: basta un proyecto");
   const campeones = await campeonesPublicados(page);
   for (const ancho of [601, 700, 901, 960, 1024, 1100, 1101, 1180]) {
     await page.setViewportSize({ width: ancho, height: 900 });
@@ -299,7 +299,7 @@ test("de 601 a 1180 px ningún nombre parte una palabra, la placa no pisa «Comp
 // count), without moving its row. The CSS (padding + negative margin) is pinned
 // in src/app/portada-movil-css.test.ts; here, what the phone paints.
 test("a 320 y 390 px «Comparar» se toca en 44 × 44 px y deja 8 px al récord", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "movil-light", "geometría: basta un proyecto");
+  test.skip(testInfo.project.name !== "movil-dark", "geometría: basta un proyecto");
   for (const ancho of [320, 390]) {
     await page.setViewportSize({ width: ancho, height: 844 });
     const { panelM } = await abrirLibraPorLibra(page);
@@ -327,7 +327,7 @@ test("a 320 y 390 px «Comparar» se toca en 44 × 44 px y deja 8 px al récord"
 // side's line («… 17-2-0 VS» / «YAROSLAV AMOSOV»). On a phone it opens the blue
 // side's line. Only when the card has a co-main (the base is production's).
 test("a 390 px el «VS» del co-estelar abre la línea del azul", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "movil-light", "geometría: basta un proyecto");
+  test.skip(testInfo.project.name !== "movil-dark", "geometría: basta un proyecto");
   await page.goto("/");
   const co = page.locator(".co__m").first();
   test.skip((await co.count()) === 0, "la próxima velada no tiene co-estelar");

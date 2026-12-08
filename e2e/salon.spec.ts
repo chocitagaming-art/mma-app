@@ -108,7 +108,7 @@ const test = base.extend<
 
 test.beforeEach(({}, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "cada test fija su tamaño y su tema: basta un proyecto",
   );
 });
@@ -640,11 +640,13 @@ test.describe("Salón de la Fama · cada pelea enlaza a SU combate (fight_id)", 
     await expect(pagina).toHaveURL(/\/fights\/10222$/);
   });
 
-  // Until now only the reviewer's eye covered the new poster in the light
-  // theme and on a phone: here, at 390 and 768, the document does not scroll
-  // sideways, «Ir a la pelea» and «Ver el vídeo» are big enough to tap (44 px
-  // on the phone, 32 at 768) and there is still one h1.
-  test("tema claro a 390 y 768: sin desborde, táctiles del cartel ≥ 44 / ≥ 32 px y un solo h1", async ({ pagina }) => {
+  // Until now only the reviewer's eye covered the new poster on a phone: here,
+  // at 390 and 768, the document does not scroll sideways, «Ir a la pelea» and
+  // «Ver el vídeo» are big enough to tap (44 px on the phone, 32 at 768) and
+  // there is still one h1. d-9 (8-dic-2026): it measured the light theme; there
+  // is none now, so it measures the dark page with the SYSTEM asking for light
+  // (the worst case), and checks the page stays dark.
+  test("con el sistema en claro a 390 y 768: sigue oscuro, sin desborde, táctiles del cartel ≥ 44 / ≥ 32 px y un solo h1", async ({ pagina }) => {
     await pagina.emulateMedia({ colorScheme: "light" });
     for (const [ancho, minimo] of [
       [390, 44],
@@ -652,7 +654,7 @@ test.describe("Salón de la Fama · cada pelea enlaza a SU combate (fight_id)", 
     ] as const) {
       await pagina.setViewportSize({ width: ancho, height: 900 });
       await abrirSalon(pagina, "?wing=fight");
-      await expect(pagina.locator("html")).not.toHaveClass(/\bdark\b/);
+      await expect(pagina.locator("html")).toHaveClass(/\bdark\b/);
       await expect(pagina.locator("h1:visible"), `a ${ancho} px`).toHaveCount(1);
       const desborde = await pagina.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

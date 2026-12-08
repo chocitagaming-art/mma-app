@@ -17,13 +17,13 @@ import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
 //     usan: la página entera se queda en el esqueleto (ver más abajo).
 //   · Volver atrás desde una ficha abierta de lo cargado: lo cargado sigue ahí.
 //
-// Un solo proyecto (escritorio-light): cada test pone sus anchos.
+// Un solo proyecto (escritorio-dark): cada test pone sus anchos.
 
 const PLANTILLA = '[data-testid="roster-grid"] > li > a';
 const BANDA = '[data-testid="champions-grid"] > li > a';
 
 test.beforeEach(async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "cada test pone sus anchos: basta un proyecto");
+  test.skip(testInfo.project.name !== "escritorio-dark", "cada test pone sus anchos: basta un proyecto");
   await page.route("**/api/live/now", (route) => route.fulfill({ status: 200, json: { phase: "none" } }));
 });
 

@@ -24,7 +24,7 @@ import { test, expect } from "@playwright/test";
 
 test.beforeEach(({}, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "los filtros no dependen del viewport: un solo proyecto",
   );
 });

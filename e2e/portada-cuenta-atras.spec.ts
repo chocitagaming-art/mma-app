@@ -12,7 +12,7 @@ import { esperarHidratacion } from "./helpers";
 // hero draws no countdown: src/components/home/home-hero.test.ts (fixed data).
 
 test.beforeEach(({}, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "un proyecto basta: la prueba fija su zona y su reloj");
+  test.skip(testInfo.project.name !== "escritorio-dark", "un proyecto basta: la prueba fija su zona y su reloj");
 });
 
 test.use({ timezoneId: "Europe/Madrid", serviceWorkers: "block" });

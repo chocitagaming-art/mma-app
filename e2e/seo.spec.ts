@@ -21,7 +21,7 @@ import { aislarDeTerceros, fakeYouTubeEmbeds, observarViolacionesCsp } from "./h
 // Estos asertos no dependen del viewport ni del tema: se corren una sola vez.
 test.beforeEach(({}, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "asertos de SEO: se corren solo en un proyecto",
   );
 });

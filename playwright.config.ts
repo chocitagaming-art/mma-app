@@ -1,7 +1,8 @@
 import { defineConfig, type ReporterDescription } from "@playwright/test";
 
 // F6 (Tanda 4): suite E2E de aceptación. Barre las 18 rutas de página en 3
-// viewports × 2 temas (6 proyectos) + smoke de las 9 rutas API. Asertos DUROS:
+// viewports (3 proyectos, «*-dark») + smoke de las 9 rutas API. Hasta d-9
+// («todo negro», 8-dic-2026) eran 3 × 2 temas; el tema claro ya no existe. Asertos DUROS:
 // la página responde y no hay desbordamiento horizontal. Las fotos externas
 // (headshots ufc.com/espncdn) y las siluetas se cuentan como INFO/WARNING, nunca
 // como fallo (una silueta es intencional; una foto que no carga suele ser red
@@ -42,7 +43,6 @@ const VIEWPORTS = {
   escritorio: { width: 1280, height: 800 },
 } as const;
 
-const THEMES = ["light", "dark"] as const;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -61,14 +61,13 @@ export default defineConfig({
     // Da margen a las imágenes remotas antes de decidir "no carga".
     actionTimeout: 15_000,
   },
-  projects: THEMES.flatMap((theme) =>
-    Object.entries(VIEWPORTS).map(([name, viewport]) => ({
-      name: `${name}-${theme}`,
-      // next-themes usa defaultTheme="system" + enableSystem: emular
-      // prefers-color-scheme basta para forzar claro/oscuro sin localStorage.
-      use: { viewport, colorScheme: theme },
-    })),
-  ),
+  // The names keep their «-dark» suffix so the dark tests keep their ids (the
+  // megatest's per-test comparison, scripts/comparar-tests.mjs). The site
+  // ignores prefers-color-scheme since d-9; «dark» here is only the honest value.
+  projects: Object.entries(VIEWPORTS).map(([name, viewport]) => ({
+    name: `${name}-dark`,
+    use: { viewport, colorScheme: "dark" as const },
+  })),
   ...(useOwnServer
     ? {
         webServer: {
