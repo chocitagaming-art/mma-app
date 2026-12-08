@@ -16,6 +16,7 @@ import {
 import type { FrozenModel } from "@/lib/frozen-forecast";
 import { marketFavorite } from "@/lib/odds";
 import type { PredictionResponse } from "@/lib/prediction";
+import type { ClientPreview } from "@/lib/previews";
 
 // s22, tanda 4 · «rotulo-casas» (DESIGN.md decision 3, final/pelea.html
 // «futura»): the bar that comes from the odds says «Favorito de las casas»;
@@ -83,18 +84,20 @@ describe("ModelPanel (the face-off's centre, before predicting)", () => {
 });
 
 describe("MarketModelComparison (the band under the face-off)", () => {
-  const banda = () => conEstado(createElement(MarketModelComparison, { ...names, redFighterId: 7090, blueFighterId: 6914, market }));
+  const banda = () => conEstado(createElement(MarketModelComparison, { ...names, market }));
 
   // [prox-1] (owner, 4-dic): the band was empty («Pulsa Predecir…») until a
   // button was pressed. Without a frozen forecast it now says what there is
   // today (the odds, in words: their bar is in the face-off) and, honestly,
   // that the model's is not stored yet.
-  it("without a frozen forecast: today's odds in words, no bar of its own, and that the model's is not stored yet", () => {
+  it("without a frozen forecast nor a preview: today's odds in words, no bar of its own, and when the model's is stored", () => {
     const html = banda();
     expect(html).not.toContain('class="pred__bar"');
     const t = texto(html);
     expect(t).toMatch(/Las casas dan hoy de favorito a Israel Adesanya ?, con un 59 %/);
-    expect(t).toContain("aún no se ha guardado la predicción del modelo");
+    // Owner, 8-dic-2026: it says WHEN it is stored, not «aún no se ha guardado».
+    expect(t).toContain("La predicción del modelo se guarda tras el pesaje del viernes");
+    expect(t).not.toContain("aún no se ha guardado");
     expect(t).toContain("Predecir con el modelo");
     expect(html).not.toContain("<button");
   });
@@ -106,8 +109,6 @@ describe("MarketModelComparison (the band under the face-off)", () => {
       conEstado(
         createElement(MarketModelComparison, {
           ...names,
-          redFighterId: 7090,
-          blueFighterId: 6914,
           market,
           forecastUnreadable: true,
         }),
@@ -122,19 +123,22 @@ describe("MarketModelComparison (the band under the face-off)", () => {
   it("even odds (50/50): «Las casas los dan a la par», no favourite named", () => {
     const par = marketFavorite(1.91, 1.91)!;
     const t = texto(
-      conEstado(createElement(MarketModelComparison, { ...names, redFighterId: 7090, blueFighterId: 6914, market: par })),
+      conEstado(createElement(MarketModelComparison, { ...names, market: par })),
     );
     expect(t).toContain("Las casas los dan a la par");
     expect(t).not.toContain("de favorito a");
   });
 
-  it("keeps «Ver desglose completo» towards /enfrentamiento (function 6.5)", () => {
-    expect(banda()).toMatch(/href="\/enfrentamiento\?red=7090&amp;blue=6914"[^>]*>[^<]*Ver desglose completo/);
+  // Owner, 8-dic-2026: «Ver desglose completo» is gone from «Casas y modelo».
+  it("no «Ver desglose completo» link any more", () => {
+    const html = banda();
+    expect(texto(html)).not.toContain("Ver desglose completo");
+    expect(html).not.toContain("/enfrentamiento");
   });
 
   it("outside its provider it says so instead of drawing a button that does nothing", () => {
     expect(() =>
-      renderToStaticMarkup(createElement(MarketModelComparison, { ...names, redFighterId: 1, blueFighterId: 2, market })),
+      renderToStaticMarkup(createElement(MarketModelComparison, { ...names, market })),
     ).toThrow(/FightPredictionProvider/);
   });
 });
@@ -167,7 +171,7 @@ describe("with the forecast frozen before the night", () => {
 
   it("the band: the reading is there without pressing anything, and says it is the stored one", () => {
     const t = texto(
-      conCongelada(createElement(MarketModelComparison, { ...names, redFighterId: 7090, blueFighterId: 6914, market })),
+      conCongelada(createElement(MarketModelComparison, { ...names, market })),
     );
     expect(t).toContain("Guardada antes del combate");
     expect(t).toContain("vie 4 dic, 17:47");
@@ -193,6 +197,87 @@ describe("shouldFocusAnswer (the focus after «Predecir con el modelo»)", () =>
   it("nothing yet: no focus", () => {
     expect(shouldFocusAnswer({ hadLive: false, live: null, frozen: null })).toBe(false);
   });
+  // [prox-1] The morning preview is initial data, like the frozen one: drawn on
+  // the first render, it must not take the focus (that scrolled the page).
+  it("the morning preview on the first render does not move the focus", () => {
+    expect(shouldFocusAnswer({ hadLive: false, live: null, frozen: null, preview: preview.model })).toBe(false);
+  });
+  it("with a preview on screen nothing live can take the focus either (it is not a fresh answer to a press)", () => {
+    expect(shouldFocusAnswer({ hadLive: false, live, frozen: null, preview: preview.model })).toBe(false);
+  });
+});
+
+// [prox-1] The model's PROVISIONAL forecast of an upcoming fight, recomputed
+// every morning (fight_previews). Priority: frozen > preview > the button.
+const preview: ClientPreview = {
+  model: {
+    ...frozen,
+    redProbability: 0.62,
+    blueProbability: 0.38,
+    methodPrediction: { probabilities: { decision: 0.6, ko: 0.3, submission: 0.1 }, predicted: "decision", trainedAt: null },
+    frozenAt: "2026-12-08T06:00:00.000Z",
+  },
+  label: "Calculada hoy · 07:00",
+};
+const conPrevia = (child: ReactElement, extra: Record<string, unknown> = {}) =>
+  renderToStaticMarkup(createElement(FightPredictionProvider, { ...ids, preview, ...extra }, child));
+
+describe("with the morning preview (and nothing frozen)", () => {
+  it("ModelPanel: the model's bar (62/38) without pressing anything, «Calculada hoy · 07:00», no button", () => {
+    const html = conPrevia(createElement(ModelPanel, { ...names, market }));
+    const t = texto(html);
+    expect(html.match(/class="pred__bar"/g) ?? []).toHaveLength(2);
+    expect(html).toContain("El modelo da a Israel Adesanya un 62 % y a Shara Magomedov un 38 %");
+    expect(t).toContain("Calculada hoy · 07:00");
+    expect(t).not.toContain("guardada");
+    expect(html).not.toContain("<button");
+    // Against today's odds (59 % red): they agree, said in the present.
+    expect(t).toContain("Modelo y casas coinciden.");
+  });
+
+  it("the band: label with Spain's time, factors and how it ends, and that it is provisional until the weigh-in", () => {
+    const t = texto(conPrevia(createElement(MarketModelComparison, { ...names, market })));
+    expect(t).toContain("Calculada hoy · 07:00");
+    expect(t).toContain("hora de España");
+    expect(t).toContain("Factores del modelo");
+    expect(t).toContain("¿Cómo acaba?");
+    expect(t).toContain("tras el pesaje del viernes");
+    expect(t).not.toContain("Guardada antes del combate");
+    expect(t).not.toContain("Pulsa");
+    expect(t).not.toContain("Ver desglose completo");
+  });
+
+  it("another day: the label it is given («Calculada el lun 7 · 07:00»)", () => {
+    const t = texto(
+      conPrevia(createElement(ModelPanel, { ...names, market }), { preview: { ...preview, label: "Calculada el lun 7 · 07:00" } }),
+    );
+    expect(t).toContain("Calculada el lun 7 · 07:00");
+  });
+
+  it("low confidence: said beside the label, and no verdict against the odds", () => {
+    const t = texto(
+      conPrevia(createElement(ModelPanel, { ...names, market }), {
+        preview: { ...preview, model: { ...preview.model, lowConfidence: true } },
+      }),
+    );
+    expect(t).toContain("Calculada hoy · 07:00 · baja confianza");
+    expect(t).not.toMatch(/coinciden|discrepa/);
+  });
+
+  it("priority: a frozen forecast wins over the preview, in the face-off and in the band", () => {
+    const panel = texto(conPrevia(createElement(ModelPanel, { ...names, market }), { frozen }));
+    expect(panel).toContain("guardada el vie 4 dic, 17:47");
+    expect(panel).not.toContain("Calculada hoy");
+    const band = texto(conPrevia(createElement(MarketModelComparison, { ...names, market }), { frozen }));
+    expect(band).toContain("Guardada antes del combate");
+    expect(band).not.toContain("Calculada hoy");
+  });
+
+  it("priority: with neither, the button is back", () => {
+    const html = conEstado(createElement(ModelPanel, { ...names, market }));
+    expect(html).toContain("<button");
+    expect(texto(html)).not.toContain("Calculada");
+  });
 });
 
 describe("FrozenForecastBand (a finished fight with its frozen forecast)", () => {
@@ -202,8 +287,6 @@ describe("FrozenForecastBand (a finished fight with its frozen forecast)", () =>
       createElement(FrozenForecastBand, {
         redName: "Israel Adesanya",
         blueName: "Roman Kopylov",
-        redFighterId: 7090,
-        blueFighterId: 6271,
         model: frozen,
         casas,
         winner: "blue",
@@ -224,7 +307,9 @@ describe("FrozenForecastBand (a finished fight with its frozen forecast)", () =>
     expect(t).toMatch(/Modelo\s*Acertó/);
     expect(t).toMatch(/Casas\s*Falló/);
     expect(t).toContain("Factores del modelo");
-    expect(html).toMatch(/href="\/enfrentamiento\?red=7090&amp;blue=6271"/);
+    // Owner, 8-dic-2026: «Ver desglose completo» is gone from «Casas y modelo».
+    expect(t).not.toContain("Ver desglose completo");
+    expect(html).not.toContain("/enfrentamiento");
   });
 
   it("without frozen odds it uses the closing ones and says so", () => {
@@ -412,7 +497,7 @@ describe("a stored forecast is compared with the odds stored with it", () => {
 
   it("the band: no points against today's odds, and it says the odds are the stored ones", () => {
     const t = withStored(
-      createElement(MarketModelComparison, { ...names, redFighterId: 7090, blueFighterId: 6914, market: today }),
+      createElement(MarketModelComparison, { ...names, market: today }),
       storedCasas,
     );
     expect(t).toContain("frente a las casas al guardarla");
@@ -424,7 +509,7 @@ describe("a stored forecast is compared with the odds stored with it", () => {
     expect(panel).toContain("El modelo discrepa de las casas");
     expect(panel).toContain("con las cuotas de hoy: las de entonces no se guardaron");
     const band = withStored(
-      createElement(MarketModelComparison, { ...names, redFighterId: 7090, blueFighterId: 6914, market: today }),
+      createElement(MarketModelComparison, { ...names, market: today }),
       null,
     );
     expect(band).toContain("frente a las cuotas de hoy (las de entonces no se guardaron)");

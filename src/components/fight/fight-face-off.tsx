@@ -261,6 +261,7 @@ export function FightPageFaceOff({
   fight,
   live = null,
   frozenForecast = false,
+  previewForecast = false,
 }: {
   fight: FightDetail;
   /**
@@ -268,6 +269,11 @@ export function FightPageFaceOff({
    * centre panel draws it; without them it is in the band at the bottom. No button.
    */
   frozenForecast?: boolean;
+  /**
+   * [prox-1] Nothing frozen, but this morning's provisional forecast
+   * (fight_previews) is in the centre panel. No button.
+   */
+  previewForecast?: boolean;
   /** Its live_fight_stats row (getLiveFightStats), only asked while it has no result. */
   live?: LiveFightStats | null;
 }) {
@@ -400,6 +406,11 @@ export function FightPageFaceOff({
         <p>
           Las cuotas y la <b>predicción del modelo, guardada antes de la velada</b>, están en el centro del cara a
           cara; debajo, si coinciden y por qué.
+        </p>
+      ) : modelBlock && previewForecast ? (
+        <p>
+          Las cuotas y la <b>predicción provisional del modelo</b>, que se recalcula cada mañana, están en el centro
+          del cara a cara; debajo, si coinciden y por qué.
         </p>
       ) : modelBlock ? (
         <p>

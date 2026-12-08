@@ -1420,7 +1420,6 @@ textarea.inp{min-height:216px;resize:vertical}
 .mm--panel .btn[aria-disabled="true"]{cursor:progress}
 .mm__res:focus{outline:none}
 .mm__res:focus-visible{outline:2px solid var(--air-ink);outline-offset:4px}
-.mm__more{min-height:44px;display:inline-flex;align-items:center;gap:.5em;font:700 .9rem/1 var(--f-cond);letter-spacing:.06em;text-transform:uppercase;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
 
 /* ---------- 21. PORTADA «Cabecera C» (tanda 5, final/v2/portada.html §1) ----------
    components/home/home-hero.tsx: the §20 face-off (variant «portada», .cara--portada) over the

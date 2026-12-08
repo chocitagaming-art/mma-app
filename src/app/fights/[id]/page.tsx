@@ -22,6 +22,7 @@ import { buildFightTimeline } from "@/lib/fight-timeline";
 import { frozenForecastFor, frozenModelForClient } from "@/lib/frozen-forecast";
 import { lastKnownPass } from "@/lib/live-event";
 import { marketFavorite } from "@/lib/odds";
+import { getFightPreview, previewForClient } from "@/lib/previews";
 import { PRO_GATE_ENABLED } from "@/lib/pro";
 import { getFightGripStats } from "@/lib/queries/fight-grip";
 import { getFightForecastRows } from "@/lib/queries/fight-forecast";
@@ -136,6 +137,16 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   // browser even where <ProOnly> draws the notice. With the switch on, only
   // what is free crosses (lib/frozen-forecast.ts, frozenModelForClient).
   const clientModel = frozen?.model ? frozenModelForClient(frozen.model, PRO_GATE_ENABLED) : null;
+  // [prox-1] (8-dic-2026) With nothing frozen, this morning's PROVISIONAL
+  // forecast (fight_previews, lib/previews.ts) is drawn by itself in the same
+  // places. Only asked for an upcoming bout with its model block (odds and both
+  // corners): the ~8.800 finished fights pay no extra query. It never throws,
+  // and it goes through the same Pro trim as the frozen one (previewForClient).
+  const preview =
+    showComparison && !frozen?.model && fight.red.id != null && fight.blue.id != null
+      ? await getFightPreview(fightId, fight.red.id, fight.blue.id)
+      : null;
+  const clientPreview = preview ? previewForClient(preview) : null;
   const winnerCorner =
     fight.winnerId == null
       ? null
@@ -194,11 +205,11 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
           frozen={clientModel}
           // A frozen forecast is compared with the odds frozen with it (review of 7-dic).
           frozenCasas={frozen?.casas ?? null}
+          preview={clientPreview}
         >
-          <FightPageFaceOff fight={fight} live={live} frozenForecast={frozen?.model != null} />
+          {/* One line: fight-page-en-curso.test.ts reads this tag from the source. */}
+          <FightPageFaceOff fight={fight} live={live} frozenForecast={frozen?.model != null} previewForecast={clientPreview != null} />
           <MarketModelComparison
-            redFighterId={fight.red.id}
-            blueFighterId={fight.blue.id}
             redName={fight.red.name}
             blueName={fight.blue.name}
             market={favorite}
@@ -387,8 +398,6 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
         <FrozenForecastBand
           redName={fight.red.name}
           blueName={fight.blue.name}
-          redFighterId={fight.red.id}
-          blueFighterId={fight.blue.id}
           model={clientModel}
           casas={frozen?.casas ?? null}
           closing={favorite}

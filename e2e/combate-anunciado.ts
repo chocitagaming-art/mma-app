@@ -71,6 +71,16 @@ async function leerCuotas(conCuotas: boolean): Promise<number | null> {
   if (!url) throw new Error("Falta DATABASE_URL: el combate anunciado se lee de la base real.");
   const pool = new Pool({ connectionString: url, ssl: { rejectUnauthorized: true }, max: 1 });
   try {
+    // [prox-1] (8-dic-2026) Likewise a bout with this morning's preview
+    // (fight_previews, migration 037) draws it instead of the button. The
+    // table may not exist yet in the base: then there is nothing to leave out.
+    const { rows: tabla } = await pool.query<{ hay: boolean }>(
+      `SELECT to_regclass('public.fight_previews') IS NOT NULL AS hay`,
+    );
+    const sinPrevia = tabla[0]?.hay
+      ? `AND NOT EXISTS (SELECT 1 FROM fight_previews fp
+                          WHERE fp.fight_id = fi.id AND fp.computed_at > now() - interval '36 hours')`
+      : "";
     const { rows } = await pool.query<{ id: number }>(
       `SELECT fi.id
          FROM fights fi
@@ -85,6 +95,7 @@ async function leerCuotas(conCuotas: boolean): Promise<number | null> {
           -- «Predecir con el modelo» (e2e/pronostico-congelado.spec.ts): these
           -- specs measure the button, so they take a bout without one.
           AND NOT EXISTS (SELECT 1 FROM fight_forecasts ff WHERE ff.fight_id = fi.id AND ff.source = 'model')
+          ${sinPrevia}
         ORDER BY e.event_date, fi.id
         LIMIT 1`,
     );

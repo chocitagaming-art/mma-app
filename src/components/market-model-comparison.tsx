@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
@@ -15,6 +14,7 @@ import { LOW_CONFIDENCE_NOTE } from "@/lib/low-confidence";
 import { compareModelVsMarket, type MarketFavorite } from "@/lib/odds";
 import { buildPredictRequestBody } from "@/lib/predict-request";
 import type { PredictionResponse } from "@/lib/prediction";
+import type { ClientPreview } from "@/lib/previews";
 
 // s22, tanda 4 (final/pelea.html, «futura»): an upcoming fight's odds against
 // the model. Plan rule `rotulo-casas`: the bar from the odds says «Favorito de
@@ -23,9 +23,10 @@ import type { PredictionResponse } from "@/lib/prediction";
 // Two places, one state (review of 29-nov): the face-off's centre panel has
 // the odds bar and the red «Predecir con el modelo» (ModelPanel), as the
 // mock-up puts them, «en el centro del cara a cara»; the band #prediccion
-// under it has the long reading (points against the odds, factors, method,
-// «Ver desglose completo»). Until then the whole block was the band, 1,5
-// screens below the top at 1440 and 1,8 at 390.
+// under it has the long reading (points against the odds, factors, method).
+// Until then the whole block was the band, 1,5 screens below the top at 1440
+// and 1,8 at 390. «Ver desglose completo» (to /enfrentamiento) was dropped on
+// 8-dic-2026 by the owner.
 //
 // [prox-1] (owner, 4-dic-2026): the band was EMPTY until a button was pressed.
 // Now the forecast frozen before the night (fight_forecasts, read by the page)
@@ -33,6 +34,12 @@ import type { PredictionResponse } from "@/lib/prediction";
 // one and when; without one, the band says what there is today (the odds) and
 // that the model's is not stored yet. A finished fight with its frozen
 // forecast gets its own band (FrozenForecastBand), with who called it.
+//
+// [prox-1] (8-dic-2026) Between the two there is the model's PROVISIONAL
+// forecast, recomputed every morning (fight_previews, lib/previews.ts): with
+// nothing frozen it is drawn the same way, by itself, labelled «Calculada hoy
+// · 07:00». It is initial data like the frozen one, never a live answer: it
+// does not take the focus. Order: frozen > preview > the button.
 //
 // [pro] every exact model figure, the model against the odds and the
 // «why» (factors, method) go inside <ProOnly> (src/lib/pro.ts); whether the
@@ -60,6 +67,8 @@ type PredictionState = {
   frozen: FrozenModel | null;
   /** The odds frozen with it: a frozen forecast is compared with these, not today's. */
   frozenCasas: FrozenCasas | null;
+  /** This morning's provisional forecast (fight_previews): below the frozen one, over the button. */
+  preview: ClientPreview | null;
   loading: boolean;
   error: string | null;
   /** 503 (service down): a calm «unavailable» note, the odds stay (6.7). */
@@ -144,8 +153,14 @@ export function FightPredictionProvider({
   blueFighterId,
   frozen = null,
   frozenCasas = null,
+  preview = null,
   children,
-}: PredictionIds & { frozen?: FrozenModel | null; frozenCasas?: FrozenCasas | null; children?: ReactNode }) {
+}: PredictionIds & {
+  frozen?: FrozenModel | null;
+  frozenCasas?: FrozenCasas | null;
+  preview?: ClientPreview | null;
+  children?: ReactNode;
+}) {
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -167,7 +182,7 @@ export function FightPredictionProvider({
   }
 
   return (
-    <PredictionContext.Provider value={{ prediction, frozen, frozenCasas, loading, error, unavailable, predict: () => void predict() }}>
+    <PredictionContext.Provider value={{ prediction, frozen, frozenCasas, preview, loading, error, unavailable, predict: () => void predict() }}>
       {children}
     </PredictionContext.Provider>
   );
@@ -333,18 +348,37 @@ export function PredictionBreakdown({
 /**
  * Whether the model's answer takes the focus: only when /api/predict's answer
  * has just arrived (the button that had it goes away), never for a forecast
- * frozen before the night, which is drawn on the first render.
+ * frozen before the night nor for this morning's preview, both drawn on the
+ * first render (initial data, not an answer to a press).
  */
 export function shouldFocusAnswer({
   hadLive,
   live,
   frozen,
+  preview = null,
 }: {
   hadLive: boolean;
   live: ModelReading | null;
   frozen: FrozenModel | null;
+  preview?: FrozenModel | null;
 }): boolean {
-  return frozen == null && live != null && !hadLive;
+  return frozen == null && preview == null && live != null && !hadLive;
+}
+
+/**
+ * What the model pieces draw, in order: the frozen forecast, a live answer
+ * (only reachable with the button, so only without a preview) and this
+ * morning's preview.
+ */
+function readingOf(
+  frozen: FrozenModel | null,
+  live: ModelReading | null,
+  preview: ClientPreview | null,
+): { reading: ModelReading | null; showingPreview: boolean } {
+  if (frozen) return { reading: frozen, showingPreview: false };
+  if (live) return { reading: live, showingPreview: false };
+  if (preview) return { reading: preview.model, showingPreview: true };
+  return { reading: null, showingPreview: false };
 }
 
 /**
@@ -353,9 +387,10 @@ export function shouldFocusAnswer({
  * «Predecir con el modelo»; once it answers, the model's own bar.
  */
 export function ModelPanel({ redName, blueName, market }: { redName: string; blueName: string; market: MarketFavorite }) {
-  const { prediction: live, frozen, frozenCasas, loading, error, unavailable, predict } = usePrediction();
-  // [prox-1] The frozen forecast wins: it is THE forecast, said before the night.
-  const prediction: ModelReading | null = frozen ?? live;
+  const { prediction: live, frozen, frozenCasas, preview, loading, error, unavailable, predict } = usePrediction();
+  // [prox-1] The frozen forecast wins: it is THE forecast, said before the night;
+  // this morning's preview only when nothing else is there.
+  const { reading: prediction, showingPreview } = readingOf(frozen, live, preview);
   const frozenAt = frozen ? formatFrozenAt(frozen.frozenAt) : null;
   const { market: against, against: kind } = comparedWith(frozen, frozenCasas, market);
   const result = useRef<HTMLDivElement>(null);
@@ -367,9 +402,11 @@ export function ModelPanel({ redName, blueName, market }: { redName: string; blu
   // Only for /api/predict's answer: a frozen one is there on load, and taking
   // the focus then scrolled the page by itself (review of 7-dic).
   useEffect(() => {
-    if (shouldFocusAnswer({ hadLive: hadLive.current, live, frozen })) result.current?.focus();
+    if (shouldFocusAnswer({ hadLive: hadLive.current, live, frozen, preview: preview?.model ?? null })) {
+      result.current?.focus();
+    }
     hadLive.current = live != null;
-  }, [live, frozen]);
+  }, [live, frozen, preview]);
 
   return (
     <div className="mm mm--panel" data-model-panel>
@@ -381,6 +418,11 @@ export function ModelPanel({ redName, blueName, market }: { redName: string; blu
             <span className="lbl">
               {frozenAt ? `guardada el ${frozenAt}` : "guardada antes del combate"}
               {frozen.lowConfidence ? " · baja confianza" : ""}
+            </span>
+          ) : showingPreview && preview ? (
+            <span className="lbl">
+              {preview.label}
+              {preview.model.lowConfidence ? " · baja confianza" : ""}
             </span>
           ) : prediction ? (
             <span className="lbl">{prediction.lowConfidence ? "baja confianza" : "calculada ahora"}</span>
@@ -427,25 +469,21 @@ export function ModelPanel({ redName, blueName, market }: { redName: string; blu
   );
 }
 
-/** The band under the face-off: the long reading and «Ver desglose completo» (6.5). */
+/** The band under the face-off: the long reading (6.4-6.6). */
 export function MarketModelComparison({
-  redFighterId,
-  blueFighterId,
   redName,
   blueName,
   market,
   forecastUnreadable = false,
 }: {
-  redFighterId: number;
-  blueFighterId: number;
   redName: string;
   blueName: string;
   market: MarketFavorite;
   /** The read of fight_forecasts failed: whether one is stored is unknown, so it is not stated. */
   forecastUnreadable?: boolean;
 }) {
-  const { prediction: live, frozen, frozenCasas } = usePrediction();
-  const prediction: ModelReading | null = frozen ?? live;
+  const { prediction: live, frozen, frozenCasas, preview } = usePrediction();
+  const { reading: prediction, showingPreview } = readingOf(frozen, live, preview);
   const frozenAt = frozen ? formatFrozenAt(frozen.frozenAt) : null;
   const { market: against, against: kind } = comparedWith(frozen, frozenCasas, market);
   const favoriteName = market.favorite === "red" ? redName : blueName;
@@ -469,6 +507,10 @@ export function MarketModelComparison({
               <>
                 <b>Calculada ahora</b> · las cuotas frente a la estimación del modelo
               </>
+            ) : showingPreview && preview ? (
+              <>
+                <b>{preview.label}</b> (hora de España) · el modelo frente a las cuotas de hoy
+              </>
             ) : (
               <>
                 <b>Antes del combate</b> · las cuotas de hoy
@@ -478,7 +520,15 @@ export function MarketModelComparison({
         />
         <div className="mm">
           {prediction ? (
-            <PredictionBreakdown prediction={prediction} market={against} redName={redName} blueName={blueName} />
+            <>
+              <PredictionBreakdown prediction={prediction} market={against} redName={redName} blueName={blueName} />
+              {showingPreview ? (
+                <p className="mm__note">
+                  Es la previa del modelo, que se recalcula cada mañana. La predicción definitiva se guarda tras el
+                  pesaje del viernes y entonces sustituye a esta.
+                </p>
+              ) : null}
+            </>
           ) : (
             // [prox-1] Not empty: the odds of today in words (their bar is in
             // the face-off) and, honestly, that the model's is not stored yet.
@@ -502,19 +552,13 @@ export function MarketModelComparison({
                 </p>
               ) : (
                 <p className="mm__note">
-                  De este combate aún no se ha guardado la predicción del modelo: se guarda antes de cada velada. Si
-                  quieres verla ya, pulsa <b>Predecir con el modelo</b> en el cara a cara y aquí saldrá si coincide con
-                  las casas y por qué.
+                  La predicción del modelo se guarda tras el pesaje del viernes, antes de la velada. Si quieres verla
+                  ya, pulsa <b>Predecir con el modelo</b> en el cara a cara y aquí saldrá si coincide con las casas y
+                  por qué.
                 </p>
               )}
             </>
           )}
-          <div>
-            <Link className="mm__more" href={`/enfrentamiento?red=${redFighterId}&blue=${blueFighterId}`}>
-              Ver desglose completo
-              <ArrowIcon />
-            </Link>
-          </div>
         </div>
       </div>
     </section>
@@ -548,8 +592,6 @@ function HitMark({ hit }: { hit: boolean }) {
 export function FrozenForecastBand({
   redName,
   blueName,
-  redFighterId,
-  blueFighterId,
   model,
   casas,
   closing = null,
@@ -557,8 +599,6 @@ export function FrozenForecastBand({
 }: {
   redName: string;
   blueName: string;
-  redFighterId: number;
-  blueFighterId: number;
   model: FrozenModel;
   /** The odds frozen with it; without them, the closing ones (`closing`). */
   casas: FrozenCasas | null;
@@ -647,12 +687,6 @@ export function FrozenForecastBand({
           {!model.lowConfidence ? (
             <PredictionBreakdown prediction={model} market={marketForBreakdown} redName={redName} blueName={blueName} />
           ) : null}
-          <div>
-            <Link className="mm__more" href={`/enfrentamiento?red=${redFighterId}&blue=${blueFighterId}`}>
-              Ver desglose completo
-              <ArrowIcon />
-            </Link>
-          </div>
         </div>
       </div>
     </section>
