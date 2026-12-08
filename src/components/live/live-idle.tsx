@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
+import { CalendarPlus, ExternalLink } from "lucide-react";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { Plate } from "@/components/broadcast/plate";
@@ -19,6 +19,7 @@ import { mainBoutOf, mainResultHeadline, splitEventName } from "@/lib/event-card
 import { buildMainFigures, buildNightFigures, type NightBox } from "@/lib/event-figures";
 import { splitFigureUnits } from "@/lib/figure-units";
 import { groupBoutsBySegment } from "@/lib/event-sections";
+import { icsFilename, icsHref } from "@/lib/event-ics";
 import { parseEventTimestamp } from "@/lib/event-time";
 import { fichaFilmRoundStrikes } from "@/lib/film-ficha";
 import { displayLastName } from "@/lib/fight-headline";
@@ -39,6 +40,7 @@ import {
 } from "@/lib/live-sala";
 import type { SalaExtras } from "@/lib/live-view-types";
 import { PRO_GATE_ENABLED } from "@/lib/pro";
+import { salaReady, type SalaReadyItem } from "@/lib/sala-listo";
 import { ciudadDeLaSede, sedeEs } from "@/lib/sede";
 import { diasHastaLaVelada } from "@/lib/ufc-today";
 import { WATCH_OPTIONS_NOTE, buildWatchOptions } from "@/lib/watch-options";
@@ -57,6 +59,9 @@ import type { EventBout, EventBoutFighter, EventDetail, LastEventResults, NextEv
 //     face-off, weigh-in, each only if it exists), the schedule in Spain's
 //     time, where to watch it and the model's preview of each fight (frozen >
 //     this morning's), with the Pro trim.
+// Phase 2 (two small pieces): «semana» adds «Listo para el sábado» to the head
+// (only the items lib/sala-listo.ts proves) and «Añadir al calendario» under
+// the schedule (lib/event-ics.ts, served by app/eventos/[id]/calendario.ics).
 // What a day lacks is not drawn (no gaps, no «aún no publicado»). Same order
 // on a desktop and a phone. Styles: app/en-vivo/directo-sin.css, under .dir.
 // No live region: the page's p.sr is the one (amendment 10). Server component:
@@ -98,7 +103,27 @@ function Face({ fighter, division, corner }: { fighter: NextEventHeroFighter | E
   );
 }
 
-function Lights({ hero, now }: { hero: NextEventHero; now: Date }) {
+/**
+ * [d-20] «Listo para el sábado» (maqueta-envivo .listo): only the items the
+ * data proves (lib/sala-listo.ts says what each one means); none, nothing.
+ */
+function Ready({ items, day }: { items: SalaReadyItem[]; day: string | null }) {
+  if (items.length === 0) return null;
+  return (
+    <p className="sala__listo">
+      <b>{day ? `Listo para el ${day}` : "Listo para la velada"}</b>
+      <span className="sr">: </span>
+      {items.map((item, i) => (
+        <span key={item} className="sala__listoi">
+          {item}
+          {i < items.length - 1 ? <span className="sr">, </span> : null}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+function Lights({ hero, now, ready }: { hero: NextEventHero; now: Date; ready: SalaReadyItem[] }) {
   const lights = salaLights(hero, now);
   const main = hero.mainEvent;
   const both = main != null && known(main.red) && known(main.blue);
@@ -161,6 +186,7 @@ function Lights({ hero, now }: { hero: NextEventHero; now: Date }) {
           <ArrowIcon />
         </Link>
       </div>
+      <Ready items={ready} day={lights?.day ?? null} />
     </div>
   );
 }
@@ -199,7 +225,18 @@ function intro(hero: NextEventHero | null, last: LastEventResults | null, now: D
   );
 }
 
-function Head({ hero, last, now }: { hero: NextEventHero | null; last: LastEventResults | null; now: Date }) {
+function Head({
+  hero,
+  last,
+  now,
+  ready = [],
+}: {
+  hero: NextEventHero | null;
+  last: LastEventResults | null;
+  now: Date;
+  /** [d-20] «Listo para el sábado»: only in «semana», from the next card's reads. */
+  ready?: SalaReadyItem[];
+}) {
   const week = salaWeek(hero, now);
   return (
     <section className="sala air" aria-labelledby="idle-h">
@@ -225,7 +262,7 @@ function Head({ hero, last, now }: { hero: NextEventHero | null; last: LastEvent
               </div>
             )}
           </div>
-          {hero ? <Lights hero={hero} now={now} /> : null}
+          {hero ? <Lights hero={hero} now={now} ready={ready} /> : null}
         </div>
         {week.length > 0 ? (
           <ol className="sala__week" aria-label="Qué enseña la sala cada día">
@@ -517,6 +554,18 @@ function Schedule({ event }: { event: EventDetail }) {
             </div>
           ))}
         </div>
+        {/* [d-20] «Añadir al calendario» (maqueta-envivo .cal): only with at
+            least one real time; the file has a VEVENT per timed segment
+            (lib/event-ics.ts). A plain <a>: a download, not a page. */}
+        {cards.some((c) => c.hour != null) ? (
+          <div className="sala__cal">
+            <a className="btn btn--line" href={icsHref(event.id)} download={icsFilename(event)}>
+              <CalendarPlus className="ico" aria-hidden />
+              Añadir al calendario
+            </a>
+            <p>Un archivo .ics con los tramos, para el móvil.</p>
+          </div>
+        ) : null}
       </div>
     </section>
   );
@@ -701,7 +750,7 @@ export function LiveIdle({
   const fallback = phase === "semana" && !next && hero != null;
   return (
     <div className="idle">
-      <Head hero={hero} last={last} now={now} />
+      <Head hero={hero} last={last} now={now} ready={next ? salaReady(next) : []} />
       {fallback ? <Watch event={hero} /> : null}
       {(phase === "revive" || fallback) && last ? <Recap event={last} sala={sala?.last ?? null} now={now} pro={pro} /> : null}
       {next ? (

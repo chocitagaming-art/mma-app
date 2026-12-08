@@ -170,22 +170,38 @@ const EARLIEST_FIRST = ["early_prelims", "prelims", "main"];
 
 const surname = (name: string) => displayLastName(name) || name;
 
-/** The schedule by segments, earliest first, each with its hour and day in Spain. */
-export function scheduleCards(sections: BoutSection[], times: LiveEventTimes): ScheduleCard[] {
+/** The segment's own label («Preliminares tempranas»…), else the section's. */
+export function segmentLabel(section: Pick<BoutSection, "key" | "label">): string {
+  return SEGMENT[section.key]?.label ?? section.label;
+}
+
+/**
+ * When a segment of the card starts (a real instant, never a guess): its own
+ * column, or for a card with no segments («cartelera») the first segment's.
+ */
+export function segmentStart(key: string, times: LiveEventTimes): Date | null {
+  const seg = SEGMENT[key];
+  return seg ? parseEventTimestamp(times[seg.time]) : key === "cartelera" ? firstSegmentStart(times) : null;
+}
+
+/** The card's sections with fights, earliest segment first (the schedule's order, and the .ics's). */
+export function sectionsEarliestFirst(sections: BoutSection[]): BoutSection[] {
   const order = (key: string) => {
     const i = EARLIEST_FIRST.indexOf(key);
     return i < 0 ? EARLIEST_FIRST.length : i;
   };
-  return [...sections]
-    .filter((s) => s.bouts.length > 0)
-    .sort((a, b) => order(a.key) - order(b.key))
+  return [...sections].filter((s) => s.bouts.length > 0).sort((a, b) => order(a.key) - order(b.key));
+}
+
+/** The schedule by segments, earliest first, each with its hour and day in Spain. */
+export function scheduleCards(sections: BoutSection[], times: LiveEventTimes): ScheduleCard[] {
+  return sectionsEarliestFirst(sections)
     .map((s) => {
-      const seg = SEGMENT[s.key];
-      const at = seg ? parseEventTimestamp(times[seg.time]) : s.key === "cartelera" ? firstSegmentStart(times) : null;
+      const at = segmentStart(s.key, times);
       const main = s.key === "main" || s.key === "cartelera";
       return {
         key: s.key,
-        label: seg?.label ?? s.label,
+        label: segmentLabel(s),
         hour: at ? HOUR.format(at) : null,
         day: at ? cap(SHORT_DAY.format(at).replace(".", "").replace(",", "")) : null,
         main,
