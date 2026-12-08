@@ -223,7 +223,7 @@ test("con poca confianza las cifras de la barra siguen legibles (axe, tema claro
   expect(nodos, "texto de #prediccion por debajo del contraste mínimo").toEqual([]);
 });
 
-test("un factor sin valor (null) se pinta como «N/D» y no tumba la predicción", async ({ page }) => {
+test("un factor sin valor (null) sale en «Lo que más pesó» sin frase y no tumba la predicción", async ({ page }) => {
   // El servicio manda `value: null` cuando el valor de un factor no es finito
   // (JSON no tiene NaN). La barra sale de la contribución, que sí llega, y el
   // hueco se escribe «N/D», igual que «Calidad del rival» en «Señales por
@@ -239,15 +239,14 @@ test("un factor sin valor (null) se pinta como «N/D» y no tumba la predicción
   await page.goto(PAREJA);
   await page.getByRole("button", { name: "Predecir resultado" }).click();
 
-  const barras = page.getByRole("img", { name: /Barras de contribución por factor/ });
-  await expect(barras.getByText("valor N/D")).toBeVisible();
-  // El tooltip de la fila dice lo mismo, y la barra sigue empujando hacia azul.
-  await expect(
-    barras.locator('[title="Defensa de derribo · valor N/D · empuja 0.03 hacia Mateusz Gamrot"]'),
-  ).toHaveCount(1);
-  // Los otros factores conservan su número.
-  await expect(barras.getByText("valor 1.20")).toBeVisible();
-  await expect(barras).not.toContainText(/null|NaN/);
+  // [pc-pronostico] «Lo que más pesó» in plain words (no ShapBarsChart since
+  // 8-dic-2026): the factor without a value keeps its label and who it
+  // favours, with no sentence, and never «null» nor «NaN».
+  const factores = page.locator(".fb-fac");
+  await expect(factores.locator("li", { hasText: "Defensa de derribo" })).toContainText("A favor de Gamrot");
+  await expect(factores.locator("li", { hasText: "Defensa de derribo" }).locator("p")).toHaveCount(0);
+  await expect(factores).toContainText("Golpes significativos por pelea");
+  await expect(factores).not.toContainText(/null|NaN/);
 });
 
 test("un 200 que trae un error se enseña como error, no como predicción", async ({ page }) => {

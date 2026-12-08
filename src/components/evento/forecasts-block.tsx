@@ -5,6 +5,7 @@ import { Rotulo } from "@/components/broadcast/rotulo";
 import { Titular } from "@/components/broadcast/titular";
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { ProOnly } from "@/components/pro-only";
+import { TIER_PLATE } from "@/components/forecast/tier-plate";
 import { featureLabel } from "@/components/matchup/helpers";
 import { displayLastName } from "@/lib/fight-headline";
 import {
@@ -12,7 +13,6 @@ import {
   forecastHeadline,
   TIER_ALTA_MIN,
   TIER_MEDIA_MIN,
-  type ConfidenceTier,
   type ForecastBlock,
   type ForecastLine,
   type ForecastRow,
@@ -29,11 +29,6 @@ import { formatWeightClass } from "@/lib/format";
 // back the other corner. Never a red fill (DESIGN rule 3): the tiers are a
 // full plate, a grey one and an outline. Data: lib/forecasts.ts.
 
-const TIER_PLATE: Record<ConfidenceTier, { variant?: "dim" | "line"; label: string }> = {
-  alta: { label: "Confianza alta" },
-  media: { variant: "dim", label: "Confianza media" },
-  pareja: { variant: "line", label: "Pareja" },
-};
 
 function lastName(f: EventBoutFighter): string {
   return displayLastName(f.name) || f.name;

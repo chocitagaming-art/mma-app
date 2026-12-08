@@ -5,13 +5,16 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { CasasPred, SplitBar } from "@/components/broadcast/split-bar";
-import { MethodBars } from "@/components/matchup/method-bars";
+import { JaulaBand } from "@/components/broadcast/jaula-band";
+import { BoardLede, BoardTitular, BoardWhy, ForecastBoard, HowItEnds, WhatWeighed } from "@/components/forecast/forecast-board";
+import { MODEL_ACCURACY_LABEL } from "@/components/matchup/helpers";
 import { ProOnly } from "@/components/pro-only";
-import { ShapBarsChart } from "@/components/matchup/shap-bars";
 import { forecastHit, formatFrozenAt, type FrozenCasas, type FrozenModel } from "@/lib/frozen-forecast";
 import { displayLastName } from "@/lib/fight-headline";
 import { LOW_CONFIDENCE_NOTE } from "@/lib/low-confidence";
+import { boardHeadline } from "@/lib/forecast-board";
 import { compareModelVsMarket, type MarketFavorite } from "@/lib/odds";
+import { PRO_GATE_ENABLED } from "@/lib/pro";
 import { buildPredictRequestBody } from "@/lib/predict-request";
 import type { PredictionResponse } from "@/lib/prediction";
 import type { ClientPreview } from "@/lib/previews";
@@ -323,23 +326,13 @@ export function PredictionBreakdown({
           )}
         </p>
       ) : null}
-      {prediction.topFeatures.length > 0 ? (
-        <div>
-          <p className="lbl mm__sub">Factores del modelo</p>
-          <ShapBarsChart
-            compact
-            topFeatures={prediction.topFeatures}
-            featureContributions={prediction.featureContributions}
-            redName={redName}
-            blueName={blueName}
-          />
-        </div>
-      ) : null}
-      {prediction.methodPrediction ? (
-        <div>
-          <p className="lbl mm__sub">¿Cómo acaba?</p>
-          <MethodBars compact method={prediction.methodPrediction} lowConfidence={lowConfidence} />
-        </div>
+      {prediction.topFeatures.length > 0 || prediction.methodPrediction ? (
+        // [pc-pronostico] maqueta A: «Lo que más pesó» in plain words and
+        // «Cómo acaba» in three plates, instead of ShapBarsChart / MethodBars.
+        <BoardWhy>
+          <WhatWeighed features={prediction.topFeatures} redName={redName} blueName={blueName} />
+          <HowItEnds method={prediction.methodPrediction} />
+        </BoardWhy>
       ) : null}
     </ProOnly>
   );
@@ -475,7 +468,21 @@ export function ModelPanel({ redName, blueName, market }: { redName: string; blu
   );
 }
 
-/** The band under the face-off: the long reading (6.4-6.6). */
+/** The board's small print: how far to trust the model (the same figure as /enfrentamiento). */
+function BoardFoot({ children }: { children?: ReactNode }) {
+  return (
+    <p className="fb-foot">
+      El modelo acierta en torno al {MODEL_ACCURACY_LABEL.replace("~", "").replace("%", " %")} de las peleas en sus pruebas: es una
+      estimación, no una certeza.{children ? <> {children}</> : null}
+    </p>
+  );
+}
+
+/**
+ * The band under the face-off (6.4-6.6). [pc-pronostico] Its inside is the
+ * board of maqueta A (hueco 3, «Quién gana»); what it reads, and in which
+ * order (frozen > preview > the button), is the same as before.
+ */
 export function MarketModelComparison({
   redName,
   blueName,
@@ -492,89 +499,90 @@ export function MarketModelComparison({
   const { reading: prediction, showingPreview } = readingOf(frozen, live, preview);
   const frozenAt = frozen ? formatFrozenAt(frozen.frozenAt) : null;
   const { market: against, against: kind } = comparedWith(frozen, frozenCasas, market);
-  const favoriteName = market.favorite === "red" ? redName : blueName;
-  const favoritePct = Math.round((market.favorite === "red" ? market.redImplied : market.blueImplied) * 100);
+  const headline = boardHeadline({
+    redName,
+    blueName,
+    modelRed: prediction ? modelShare(prediction) : null,
+    casasRed: against.redImplied,
+    winner: null,
+    past: false,
+    lowConfidence: prediction?.lowConfidence ?? false,
+    proEnabled: PRO_GATE_ENABLED,
+  });
   return (
-    <section className="band band--2" id="prediccion" aria-labelledby="pr-t">
-      <div className="wrap">
-        <Rotulo
-          id="pr-t"
-          title="Casas y modelo"
-          meta={
-            frozen ? (
-              <>
-                <b>Guardada antes del combate</b>
-                {frozenAt ? ` · ${frozenAt} (hora de España)` : ""} ·{" "}
-                {kind === "stored"
-                  ? "el modelo frente a las casas al guardarla"
-                  : "el modelo frente a las cuotas de hoy (las de entonces no se guardaron)"}
-              </>
-            ) : live ? (
-              <>
-                <b>Calculada ahora</b> · las cuotas frente a la estimación del modelo
-              </>
-            ) : showingPreview && preview ? (
-              <>
-                <b>{preview.label}</b> (hora de España) · el modelo frente a las cuotas de hoy
-              </>
-            ) : (
-              <>
-                <b>Antes del combate</b> · las cuotas de hoy
-              </>
-            )
-          }
-        />
-        <div className="mm">
-          {prediction ? (
+    <JaulaBand id="prediccion" labelledBy="pr-t" className="fb-band">
+      <Rotulo
+        id="pr-t"
+        title="Quién gana"
+        meta={
+          frozen ? (
             <>
-              <PredictionBreakdown prediction={prediction} market={against} redName={redName} blueName={blueName} />
-              {showingPreview && forecastUnreadable ? (
-                // Defensive (review of 8-dic): the page does not ask for the
-                // preview when the frozen read failed, since a stored forecast
-                // may exist; if it ever gets here, it says so honestly.
-                <p className="mm__note">
-                  Es la previa del modelo, que se recalcula cada mañana. La predicción guardada no se puede leer ahora.
-                </p>
-              ) : showingPreview ? (
-                <p className="mm__note">
-                  Es la previa del modelo, que se recalcula cada mañana. La predicción definitiva se guarda tras el
-                  pesaje del viernes y entonces sustituye a esta.
-                </p>
-              ) : null}
+              <b>Guardada antes del combate</b>
+              {frozenAt ? ` · ${frozenAt} (hora de España)` : ""} ·{" "}
+              {kind === "stored"
+                ? "el modelo frente a las casas al guardarla"
+                : "el modelo frente a las cuotas de hoy (las de entonces no se guardaron)"}
+            </>
+          ) : live ? (
+            <>
+              <b>Calculada ahora</b> · las cuotas frente a la estimación del modelo
+            </>
+          ) : showingPreview && preview ? (
+            <>
+              <b>{preview.label}</b> (hora de España) · el modelo frente a las cuotas de hoy
             </>
           ) : (
-            // [prox-1] Not empty: the odds of today in words (their bar is in
-            // the face-off) and, honestly, that the model's is not stored yet.
             <>
-              <p className="mm__p">
-                {favoritePct === 50 ? (
-                  // Even odds: no favourite (marketFavorite says «red» on a tie).
-                  <>
-                    Las casas los dan a la par: <b>50 %</b> cada uno (sin su margen).
-                  </>
-                ) : (
-                  <>
-                    Las casas dan hoy de favorito a <b>{favoriteName}</b>, con un <b>{favoritePct} %</b> (sin su margen).
-                  </>
-                )}
-              </p>
-              {forecastUnreadable ? (
-                <p className="mm__note">
-                  La predicción guardada no se puede leer ahora. Si quieres ver la del modelo, pulsa{" "}
-                  <b>Predecir con el modelo</b> en el cara a cara y aquí saldrá si coincide con las casas y por qué.
-                </p>
-              ) : (
-                <p className="mm__note">
-                  La predicción del modelo se guarda tras el pesaje del viernes, antes de la velada. Si quieres verla
-                  ya, pulsa <b>Predecir con el modelo</b> en el cara a cara y aquí saldrá si coincide con las casas y
-                  por qué.
-                </p>
-              )}
+              <b>Antes del combate</b> · las cuotas de hoy, sin su margen
             </>
-          )}
-        </div>
-      </div>
-    </section>
+          )
+        }
+      />
+      <BoardTitular
+        headline={headline}
+        lede={<BoardLede redName={redName} blueName={blueName} model={prediction} casasRed={against.redImplied} winner={null} />}
+      />
+      <ForecastBoard
+        redName={redName}
+        blueName={blueName}
+        model={prediction}
+        casasRed={against.redImplied}
+        casasAside={kind === "stored" ? "al guardarla · sin margen" : "cuotas de hoy · sin margen"}
+        verdict="pending"
+        modelNote={
+          // [prox-1] Not empty: honestly, that the model's is not stored yet.
+          forecastUnreadable ? (
+            <>
+              La predicción guardada no se puede leer ahora. Si quieres ver la del modelo, pulsa{" "}
+              <b>Predecir con el modelo</b> en el cara a cara y aquí saldrá si coincide con las casas y por qué.
+            </>
+          ) : (
+            <>
+              La predicción del modelo se guarda tras el pesaje del viernes, antes de la velada. Si quieres verla ya,
+              pulsa <b>Predecir con el modelo</b> en el cara a cara y aquí saldrá si coincide con las casas y por qué.
+            </>
+          )
+        }
+      >
+        {prediction && showingPreview && forecastUnreadable ? (
+          // Defensive (review of 8-dic): the page does not ask for the
+          // preview when the frozen read failed, since a stored forecast
+          // may exist; if it ever gets here, it says so honestly.
+          <p className="mm__note">
+            Es la previa del modelo, que se recalcula cada mañana. La predicción guardada no se puede leer ahora.
+          </p>
+        ) : prediction && showingPreview ? (
+          <p className="mm__note">
+            Es la previa del modelo, que se recalcula cada mañana. La predicción definitiva se guarda tras el pesaje
+            del viernes y entonces sustituye a esta.
+          </p>
+        ) : null}
+      </ForecastBoard>
+      {prediction ? (
+        <PredictionBreakdown prediction={prediction} market={against} redName={redName} blueName={blueName} />
+      ) : null}
+      <BoardFoot />
+    </JaulaBand>
   );
 }
 
@@ -598,9 +606,10 @@ function HitMark({ hit }: { hit: boolean }) {
 
 /**
  * [prox-1] A fight that has been fought (or is being fought) and has its
- * forecast frozen before the night: «Casas y modelo» as they were stored, each
- * bar with its own label, the verdict and who called it. It takes the place of
- * the odds line at the bottom (FightOddsLine), which would say the odds twice.
+ * forecast frozen before the night: «¿Lo vimos venir?» as it was stored, the
+ * verdict and who called it. It takes the place of the odds line at the
+ * bottom (FightOddsLine), which would say the odds twice. [pc-pronostico] Its
+ * inside is the board of maqueta A, with the plate «Acertó» / «Falló».
  */
 export function FrozenForecastBand({
   redName,
@@ -634,74 +643,80 @@ export function FrozenForecastBand({
   const marketForBreakdown: MarketFavorite | null = market
     ? { favorite: market.redImplied >= market.blueImplied ? "red" : "blue", redImplied: market.redImplied, blueImplied: market.blueImplied }
     : null;
+  const headline = boardHeadline({
+    redName,
+    blueName,
+    modelRed: modelShare(model),
+    casasRed: market?.redImplied ?? null,
+    winner,
+    past: true,
+    lowConfidence: model.lowConfidence,
+    proEnabled: PRO_GATE_ENABLED,
+  });
   return (
-    <section className="band band--2" id="prediccion" aria-labelledby="pr-t">
-      <div className="wrap">
-        <Rotulo
-          id="pr-t"
-          title="Casas y modelo"
-          meta={
-            <>
-              <b>Guardada antes del combate</b>
-              {frozenAt ? ` · ${frozenAt} (hora de España)` : ""}
-            </>
-          }
-        />
-        <div className="mm">
-          {/* [pro] the model's exact figure; whether it called it stays free (below). */}
-          <div className="pred">
-            <div className="pred__h">
-              <span className="lbl">Predicción del modelo</span>
-              <span className="lbl">{model.lowConfidence ? "baja confianza" : "guardada antes del combate"}</span>
-            </div>
-            <ProOnly>
-              <SplitBar
-                red={modelShare(model)}
-                label={(r, b) => `El modelo da a ${redName} un ${r} % y a ${blueName} un ${b} %`}
-              />
-            </ProOnly>
-          </div>
-          {market ? (
-            <CasasPred
-              redImplied={market.redImplied}
-              redName={redName}
-              blueName={blueName}
-              aside={casas ? "al guardarla · sin margen" : "cuotas de cierre · sin margen"}
-            />
-          ) : null}
-          <div>
-            {model.lowConfidence ? (
-              <p className="mm__p">
-                <b>Baja confianza · datos insuficientes.</b> {LOW_CONFIDENCE_NOTE}
-              </p>
-            ) : comparison ? (
-              <ProOnly>
-                <p className="mm__p">
-                  <b>{comparison.agree ? "Modelo y casas coincidían." : "El modelo discrepaba de las casas."}</b>
-                </p>
-              </ProOnly>
+    <JaulaBand id="prediccion" labelledBy="pr-t" className="fb-band">
+      <Rotulo
+        id="pr-t"
+        title="¿Lo vimos venir?"
+        meta={
+          <>
+            <b>Guardada antes del combate</b>
+            {frozenAt ? ` · ${frozenAt} (hora de España)` : ""}
+            {market ? " · el modelo frente a las casas" : ""}
+          </>
+        }
+      />
+      <BoardTitular
+        headline={headline}
+        lede={
+          <BoardLede
+            redName={redName}
+            blueName={blueName}
+            model={model}
+            casasRed={market?.redImplied ?? null}
+            winner={winner}
+          />
+        }
+      />
+      <ForecastBoard
+        redName={redName}
+        blueName={blueName}
+        model={model}
+        casasRed={market?.redImplied ?? null}
+        casasAside={casas ? "al guardarla · sin margen" : "cuotas de cierre · sin margen"}
+        verdict={modelHit == null ? "none" : modelHit ? "hit" : "miss"}
+      >
+        {model.lowConfidence ? (
+          <p className="mm__p">
+            <b>Baja confianza · datos insuficientes.</b> {LOW_CONFIDENCE_NOTE}
+          </p>
+        ) : comparison ? (
+          <ProOnly>
+            <p className="mm__p">
+              <b>{comparison.agree ? "Modelo y casas coincidían." : "El modelo discrepaba de las casas."}</b>
+            </p>
+          </ProOnly>
+        ) : null}
+        {modelHit != null || casasHit != null ? (
+          <p className="mm__p mm__hits" data-forecast-hits>
+            {modelHit != null ? (
+              <span>
+                Modelo <HitMark hit={modelHit} />
+              </span>
             ) : null}
-            {modelHit != null || casasHit != null ? (
-              <p className="mm__p mm__hits" data-forecast-hits>
-                {modelHit != null ? (
-                  <span>
-                    Modelo <HitMark hit={modelHit} />
-                  </span>
-                ) : null}
-                {casasHit != null ? (
-                  <span>
-                    Casas <HitMark hit={casasHit} />
-                  </span>
-                ) : null}
-                {winner ? <span className="mm__win">Ganó {displayLastName(winner === "red" ? redName : blueName)}</span> : null}
-              </p>
+            {casasHit != null ? (
+              <span>
+                Casas <HitMark hit={casasHit} />
+              </span>
             ) : null}
-          </div>
-          {!model.lowConfidence ? (
-            <PredictionBreakdown prediction={model} market={marketForBreakdown} redName={redName} blueName={blueName} />
-          ) : null}
-        </div>
-      </div>
-    </section>
+            {winner ? <span className="mm__win">Ganó {displayLastName(winner === "red" ? redName : blueName)}</span> : null}
+          </p>
+        ) : null}
+      </ForecastBoard>
+      {!model.lowConfidence ? (
+        <PredictionBreakdown prediction={model} market={marketForBreakdown} redName={redName} blueName={blueName} />
+      ) : null}
+      <BoardFoot />
+    </JaulaBand>
   );
 }
