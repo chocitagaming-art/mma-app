@@ -150,8 +150,19 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
     isUpcoming && fight.red.id != null && fight.blue.id != null
       ? getFightKeyCareer(fight.red.id, fight.blue.id)
       : Promise.resolve(null);
+  // d-11 · hueco 6 «Dónde pegó» for an upcoming bout (or one on now): both
+  // careers, started HERE beside «La clave» so it never waits in series (its
+  // own 30-minute cache; never throws).
+  const careerZonesRequest =
+    isUpcoming && fight.red.id != null && fight.blue.id != null
+      ? getCareerStrikeZones(fight.red.id, fight.blue.id)
+      : Promise.resolve(null);
   const live = isUpcoming ? ((await getLiveFightStats([fightId])).get(fightId) ?? null) : null;
-  const [keyRaw, keyCareer] = await Promise.all([keyRawRequest, keyCareerRequest]);
+  const [keyRaw, keyCareer, careerZones] = await Promise.all([
+    keyRawRequest,
+    keyCareerRequest,
+    careerZonesRequest,
+  ]);
   const fightKey = keyRaw
     ? buildPastFightKey({
         redId: fight.red.id,
@@ -304,10 +315,6 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   // d-11 · hueco 6 «Dónde pegó» (mock-up option A): a fight with a result draws
   // the strikes of THAT fight; an upcoming one (or one on now), the career of
   // both. A cancelled fight, a TBD corner or no zone data at all → no band.
-  const careerZones =
-    isUpcoming && fight.red.id != null && fight.blue.id != null
-      ? await getCareerStrikeZones(fight.red.id, fight.blue.id)
-      : null;
   const silhouette = isCancelled
     ? null
     : !isUpcoming

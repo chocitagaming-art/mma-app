@@ -1,6 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db", () => ({ sql: vi.fn() }));
+// Records how each query is cached across requests (the Saturday night: no
+// extra uncached aggregate on fight_stats per visit).
+const cacheConfigs = vi.hoisted(() => [] as { key: string[]; opts: { revalidate?: number; tags?: string[] } }[]);
+vi.mock("next/cache", () => ({
+  unstable_cache: (fn: (...args: never[]) => unknown, key: string[], opts: { revalidate?: number; tags?: string[] }) => {
+    cacheConfigs.push({ key, opts });
+    return fn;
+  },
+}));
 
 import { sql } from "@/lib/db";
 import {
@@ -100,5 +109,13 @@ describe("the queries degrade, never throw (the page's Promise.all must not fall
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await getCareerStrikeZones(4, 8)).toBeNull();
     spy.mockRestore();
+  });
+});
+
+describe("cached between requests (not only per request with React cache())", () => {
+  it("the fight's zones: 5 minutes; the careers: 30 minutes with the «fighters» tag", () => {
+    const byKey = Object.fromEntries(cacheConfigs.map((c) => [c.key.join("/"), c.opts]));
+    expect(byKey["fight-strike-zones"]).toEqual({ revalidate: 300 });
+    expect(byKey["career-strike-zones"]).toEqual({ revalidate: 1800, tags: ["fighters"] });
   });
 });

@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { cache } from "react";
 
 import { sql } from "@/lib/db";
@@ -28,9 +29,11 @@ export function mapFightStrikeZoneRows(rows: FightStrikeZoneRow[]): FightStrikeZ
   return { red: mapStrikeBreakdown(red), blue: mapStrikeBreakdown(blue) };
 }
 
-/** A finished fight: what each corner landed in THAT fight. */
-export const getFightStrikeZones = cache(async (fightId: number): Promise<FightStrikeZones | null> => {
-  try {
+// Cached between requests (review of 8-dic-2026): on a Saturday night every
+// visit to a fight page ran this aggregate again against a 3-connection pool.
+// The failure is caught OUTSIDE unstable_cache so it is not kept for the TTL.
+const getFightStrikeZonesCached = unstable_cache(
+  async (fightId: number): Promise<FightStrikeZones | null> => {
     const rows = await sql<FightStrikeZoneRow>(
       `select
         case when s.fighter_id = f.fighter_red_id then 'red' else 'blue' end as corner,
@@ -43,6 +46,15 @@ export const getFightStrikeZones = cache(async (fightId: number): Promise<FightS
       [fightId],
     );
     return mapFightStrikeZoneRows(rows);
+  },
+  ["fight-strike-zones"],
+  { revalidate: 300 },
+);
+
+/** A finished fight: what each corner landed in THAT fight. */
+export const getFightStrikeZones = cache(async (fightId: number): Promise<FightStrikeZones | null> => {
+  try {
+    return await getFightStrikeZonesCached(fightId);
   } catch (error) {
     console.error("getFightStrikeZones degraded to null:", error);
     return null;
@@ -68,17 +80,27 @@ export function mapCareerStrikeRows(rows: CareerStrikeRow[], redId: number, blue
  * /enfrentamiento draws, getFighterComparisonDetail), with the number of
  * fights with stats behind them. One trip for both.
  */
+// 30 min and the «fighters» tag, as «La clave» (fight-key-career.ts): a career
+// only changes when he fights, and the ingest revalidates that tag then.
+const getCareerStrikeZonesCached = unstable_cache(
+  async (redId: number, blueId: number): Promise<CareerStrikeZones> => {
+    const rows = await sql<CareerStrikeRow>(
+      `select fighter_id, count(*)::text as fights, ${strikeBreakdownSelect("")}
+       from fight_stats
+       where fighter_id in ($1, $2)
+       group by fighter_id`,
+      [redId, blueId],
+    );
+    return mapCareerStrikeRows(rows, redId, blueId);
+  },
+  ["career-strike-zones"],
+  { revalidate: 1800, tags: ["fighters"] },
+);
+
 export const getCareerStrikeZones = cache(
   async (redId: number, blueId: number): Promise<CareerStrikeZones | null> => {
     try {
-      const rows = await sql<CareerStrikeRow>(
-        `select fighter_id, count(*)::text as fights, ${strikeBreakdownSelect("")}
-         from fight_stats
-         where fighter_id in ($1, $2)
-         group by fighter_id`,
-        [redId, blueId],
-      );
-      return mapCareerStrikeRows(rows, redId, blueId);
+      return await getCareerStrikeZonesCached(redId, blueId);
     } catch (error) {
       console.error("getCareerStrikeZones degraded to null:", error);
       return null;
