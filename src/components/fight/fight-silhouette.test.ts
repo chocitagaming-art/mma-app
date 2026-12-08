@@ -135,8 +135,9 @@ describe("wiring (d-11)", () => {
 
   // Integration: slot 9's meetings (pc-orden) already reach the page, so the
   // upcoming fight can say «Aún no se han enfrentado» exactly, at no extra query.
+  // metBefore (lib/fight-frame.ts): null when the read failed, «no se sabe».
   it("/fights/[id] upcoming: metBefore comes from the other meetings of the pair", () => {
-    expect(fightPage).toMatch(/mode: "career",[\s\S]{0,400}metBefore: otherMeetings\(meetings, fightId\)\.length > 0/);
+    expect(fightPage).toMatch(/mode: "career",[\s\S]{0,500}metBefore: metBefore\(meetings, fightId\)/);
   });
 
   it("the 60 s of getFightDetail stay as they are", () => {
