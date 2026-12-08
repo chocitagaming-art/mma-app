@@ -284,3 +284,49 @@ export function filmRoundStrikes(
   const plain = (c: FilmRoundCorner): FilmRoundCorner => (fake ? { ssl: c.ssl, tsl: null } : c);
   return red.map((r, i) => ({ round: i + 1, red: plain(r), blue: plain(blue[i]) }));
 }
+
+/**
+ * [t6-4] One cumulative ESPN figure of one fighter, cut per round 1..rounds with
+ * filmRoundStrikes' cut: the film's own X axis (the break sample closes its
+ * round), the series stopping at ESPN's FIRST 'post' (the re-count hours later
+ * never counts). A round with no sample of its own carries the count of the
+ * one before (0 in it); a correction that lowers the count gives 0, never a
+ * negative.
+ */
+function perRound(
+  samples: readonly FightTimelineSample[],
+  fighterId: number | null,
+  rounds: number,
+  pick: (side: { tdl: number | null; ctrl: number | null }) => number | null,
+): number[] {
+  const firstPost = samples.findIndex((s) => s.state === "post");
+  const night = firstPost < 0 ? samples : samples.slice(0, firstPost + 1);
+  const atEnd: (number | null)[] = Array(rounds + 1).fill(null);
+  if (fighterId != null && night.length > 0) {
+    const elapsed = timelineElapsed(night);
+    night.forEach((sample, i) => {
+      const side = sample.byFighter[String(fighterId)];
+      const value = side ? pick(side) : null;
+      const p = periodForSeconds(elapsed[i]);
+      if (value != null && p <= rounds) atEnd[p] = value;
+    });
+  }
+  const out: number[] = [];
+  let prev = 0;
+  for (let p = 1; p <= rounds; p++) {
+    const cur = atEnd[p] ?? prev;
+    out.push(Math.max(0, cur - prev));
+    prev = cur;
+  }
+  return out;
+}
+
+/** [t6-4] Takedowns landed in each round 1..rounds, from ESPN's cumulative `tdl`. */
+export function filmRoundTakedowns(samples: readonly FightTimelineSample[], fighterId: number | null, rounds: number): number[] {
+  return perRound(samples, fighterId, rounds, (s) => s.tdl);
+}
+
+/** [t6-4] Seconds of control in each round 1..rounds, from ESPN's cumulative `ctrl`. */
+export function filmRoundControl(samples: readonly FightTimelineSample[], fighterId: number | null, rounds: number): number[] {
+  return perRound(samples, fighterId, rounds, (s) => s.ctrl);
+}

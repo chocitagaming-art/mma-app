@@ -12,7 +12,9 @@ import {
   filmClockLeft,
   filmClockOn,
   filmMarks,
+  filmRoundControl,
   filmRoundStrikes,
+  filmRoundTakedowns,
   filmTotals,
 } from "@/lib/film-marks";
 
@@ -377,5 +379,44 @@ describe("filmRoundStrikes: las barritas por asalto (sig. y totales de cada esqu
 
   it("sin muestras: ninguna fila", () => {
     expect(filmRoundStrikes([], RED, BLUE)).toEqual([]);
+  });
+});
+
+// [t6-4] Mejora 3: who did more in each closed round needs takedowns and control
+// per round too. ESPN's `tdl` and `ctrl` are cumulative; they are cut with the
+// same round cut as filmRoundStrikes (the film's own X axis, the break sample
+// closing its round, the series stopping at the first 'post').
+describe("filmRoundTakedowns y filmRoundControl: derribos y control de cada asalto", () => {
+  const night = [
+    sample(1, "4:00", { ssl: 2, tdl: 0, ctrl: 0 }, { ssl: 1, tdl: 1, ctrl: 20 }),
+    sample(1, "-", { ssl: 10, tdl: 1, ctrl: 15 }, { ssl: 4, tdl: 1, ctrl: 45 }),
+    sample(2, "3:00", { ssl: 14, tdl: 1, ctrl: 15 }, { ssl: 9, tdl: 2, ctrl: 70 }),
+    sample(2, "-", { ssl: 20, tdl: 1, ctrl: 15 }, { ssl: 20, tdl: 3, ctrl: 105 }),
+    sample(3, "1:00", { ssl: 30, tdl: 2, ctrl: 50 }, { ssl: 22, tdl: 3, ctrl: 105 }),
+    sample(3, "5:00", { ssl: 31, tdl: 2, ctrl: 60 }, { ssl: 23, tdl: 3, ctrl: 105 }, "post"),
+    // ESPN's re-count hours later: never counted
+    sample(3, "5:00", { ssl: 31, tdl: 9, ctrl: 999 }, { ssl: 23, tdl: 9, ctrl: 999 }, "post"),
+  ];
+
+  it("derribos de cada asalto a partir del acumulado", () => {
+    expect(filmRoundTakedowns(night, RED, 3)).toEqual([1, 0, 1]);
+    expect(filmRoundTakedowns(night, BLUE, 3)).toEqual([1, 2, 0]);
+  });
+
+  it("segundos de control de cada asalto a partir del acumulado", () => {
+    expect(filmRoundControl(night, RED, 3)).toEqual([15, 0, 45]);
+    expect(filmRoundControl(night, BLUE, 3)).toEqual([45, 60, 0]);
+  });
+
+  it("un asalto sin muestra propia arrastra el anterior (0), y una corrección a la baja nunca da negativo", () => {
+    expect(filmRoundTakedowns(night.slice(0, 2), RED, 3)).toEqual([1, 0, 0]);
+    const down = [sample(1, "-", { tdl: 2, ctrl: 40 }), sample(2, "4:00", { tdl: 1, ctrl: 30 })];
+    expect(filmRoundTakedowns(down, RED, 2)).toEqual([2, 0]);
+    expect(filmRoundControl(down, RED, 2)).toEqual([40, 0]);
+  });
+
+  it("sin id o sin muestras: ceros", () => {
+    expect(filmRoundTakedowns(night, null, 2)).toEqual([0, 0]);
+    expect(filmRoundControl([], RED, 2)).toEqual([0, 0]);
   });
 });

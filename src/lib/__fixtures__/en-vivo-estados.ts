@@ -3,11 +3,12 @@ import { groupBoutsBySegment } from "@/lib/event-sections";
 import { parseEventTimestamp } from "@/lib/event-time";
 import type { EnVivoFixtureState, LiveSnapshot } from "@/lib/live-snapshot";
 import { mainBoutOf } from "@/lib/event-card";
-import { mapFightTimelineSample, periodForSeconds, timelineElapsed, type FightTimelineSample } from "@/lib/fight-timeline";
-import { filmRoundStrikes } from "@/lib/film-marks";
+import { mapFightTimelineSample, type FightTimelineSample } from "@/lib/fight-timeline";
+import { filmRoundStrikes, filmRoundTakedowns } from "@/lib/film-marks";
 import type { EventForecasts, FrozenForecast } from "@/lib/forecasts";
 import { PRE_WINDOW_MS, firstSegmentStart } from "@/lib/live-event";
 import type { LiveExtras, SalaExtras } from "@/lib/live-view-types";
+import type { ModelForecast } from "@/lib/model-tally";
 import { marketFavorite } from "@/lib/odds";
 import type { FightPreview } from "@/lib/previews";
 import type { CardRoundRow } from "@/lib/queries/card-round-stats";
@@ -305,27 +306,6 @@ function samplesOf(fightId: number): FightTimelineSample[] {
     .filter((x): x is FightTimelineSample => x != null);
 }
 
-/** Takedowns landed in each round 1..rounds, from ESPN's cumulative `tdl` (same round cut as filmRoundStrikes). */
-function takedownsPerRound(samples: readonly FightTimelineSample[], fighterId: number, rounds: number): number[] {
-  const firstPost = samples.findIndex((s) => s.state === "post");
-  const night = firstPost < 0 ? samples : samples.slice(0, firstPost + 1);
-  const elapsed = timelineElapsed(night);
-  const atEnd: (number | null)[] = Array(rounds + 1).fill(null);
-  night.forEach((sample, i) => {
-    const tdl = sample.byFighter[String(fighterId)]?.tdl;
-    const p = periodForSeconds(elapsed[i]);
-    if (tdl != null && p <= rounds) atEnd[p] = tdl;
-  });
-  const out: number[] = [];
-  let prev = 0;
-  for (let p = 1; p <= rounds; p++) {
-    const cur = atEnd[p] ?? prev;
-    out.push(Math.max(0, cur - prev));
-    prev = cur;
-  }
-  return out;
-}
-
 /**
  * [d-20] «Revive la última», canned: the record per round of the whole 1100
  * (what getCardRoundStats reads from fight_stats_rounds), DERIVED from the
@@ -344,7 +324,7 @@ export function cannedCardRounds(): CardRoundRow[] {
     const samples = samplesOf(bout.fightId);
     const rounds = filmRoundStrikes(samples, redId, blueId);
     if (rounds.length !== bout.endRound) continue;
-    const td = { red: takedownsPerRound(samples, redId, rounds.length), blue: takedownsPerRound(samples, blueId, rounds.length) };
+    const td = { red: filmRoundTakedowns(samples, redId, rounds.length), blue: filmRoundTakedowns(samples, blueId, rounds.length) };
     rounds.forEach((r, i) => {
       rows.push(
         { fightId: bout.fightId, fighterId: redId, round: r.round, sigStrikesLanded: r.red.ssl, takedownsLanded: td.red[i] },
@@ -439,4 +419,35 @@ export function enVivoFixtureExtras(
     lastWinnerBody: idle ? NO_BODY : null,
     sala: idle ? (semana ? cannedSalaSemana(now, days, days === 1) : cannedSalaRevive()) : null,
   };
+}
+
+// ── [t6-4] The model's forecast frozen before the night, canned ─────────────
+// The live canned states read no base: the model's frozen p is made up here
+// (p for each fight's red corner, as fight_forecasts stores it), so the page's
+// model pieces (mejora 2: «Casas y modelo», the row's mark) can be seen. It
+// disagrees with the bookmakers on four fights: the focus (18724, Luna, the
+// underdog who wins), 18722 (Teixeira, who wins: «✓ Acertó»), 21482 (Motta,
+// who loses: «✗ Falló») and 18721 (Cannonier, the fight after the focus, up
+// next in «entre»). The rest backs the bookmakers' favourite.
+const CANNED_MODEL_RED: Record<number, number> = {
+  18718: 0.38,
+  18719: 0.47,
+  18720: 0.63,
+  18725: 0.61,
+  18721: 0.52,
+  18724: 0.43,
+  18722: 0.45,
+  18726: 0.51,
+  18723: 0.6,
+  21482: 0.56,
+  21483: 0.66,
+  21570: 0.58,
+};
+
+export function enVivoFixtureModel(bouts: readonly EventBout[]): ModelForecast[] {
+  return bouts.flatMap((b) => {
+    const pRed = CANNED_MODEL_RED[b.fightId];
+    if (pRed == null || b.red.id == null || b.blue.id == null) return [];
+    return [{ fightId: b.fightId, redId: b.red.id, blueId: b.blue.id, pRed }];
+  });
 }
