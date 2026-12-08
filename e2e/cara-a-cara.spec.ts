@@ -225,9 +225,13 @@ test("enfrentamiento: la comparativa por pelea va en filas en espejo", async ({ 
 for (const url of ["/fights/14232", "/enfrentamiento?red=7090&blue=6914", "/enfrentamiento?red=1807&blue=6543"]) {
   test(`tablas en espejo (${url}): la etiqueta y las cifras caben en su columna a 390 y 768`, async ({ page }) => {
     await abrir(page, url);
-    await expect(page.locator(".mir__r").first()).toBeVisible();
+    await expect(page.locator(".mir__r").first()).toBeAttached();
     for (const width of [390, 768] as const) {
       await page.setViewportSize({ width, height: 900 });
+      // pc-orden (8-dic-2026): on the phone the full figures are folded; open them to measure.
+      for (const toggle of await page.locator('[data-fold-toggle][aria-expanded="false"]').all()) {
+        if (await toggle.isVisible()) await toggle.click();
+      }
       const malas = await page.locator(".mir__r").evaluateAll((filas) => {
         const ink = (el: Element) => {
           const range = document.createRange();

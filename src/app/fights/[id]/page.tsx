@@ -5,11 +5,15 @@ import { MirrorTable } from "@/components/broadcast/mirror-table";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { FightVideoPlayer } from "@/components/fight-video-player";
 import { VideoBand } from "@/components/playback/broadcast-band";
-import { FightPageFaceOff, showsModelBlock } from "@/components/fight/fight-face-off";
+import { FightClose } from "@/components/fight/fight-close";
+import { cardShortName, FightPageFaceOff, fightState, showsModelBlock } from "@/components/fight/fight-face-off";
 import { FightOddsLine } from "@/components/fight/fight-odds";
 import { FightGrip } from "@/components/fight/fight-grip";
-import { FightOfficials } from "@/components/fight/officials";
 import { FightFilm } from "@/components/fight/fight-film";
+import { FightHeadToHead } from "@/components/fight/fight-head-to-head";
+import { FightStickyBar } from "@/components/fight/fight-sticky-bar";
+import { FoldOnPhone } from "@/components/fight/fold-on-phone";
+import { JudgePlates } from "@/components/fight/judge-plates";
 import { RoundByRound } from "@/components/fight/round-by-round";
 import { SkillRadar } from "@/components/fight/skill-radar";
 import {
@@ -20,19 +24,23 @@ import {
 import { buildFightGripView } from "@/lib/fight-grip-view";
 import { buildFightTimeline } from "@/lib/fight-timeline";
 import { frozenForecastFor, frozenModelForClient } from "@/lib/frozen-forecast";
-import { lastKnownPass } from "@/lib/live-event";
+import { firstSegmentStart, lastKnownPass } from "@/lib/live-event";
 import { marketFavorite } from "@/lib/odds";
 import { getFightPreview, previewForClient, shouldAskPreview } from "@/lib/previews";
 import { PRO_GATE_ENABLED } from "@/lib/pro";
 import { getFightGripStats } from "@/lib/queries/fight-grip";
 import { getFightForecastRows } from "@/lib/queries/fight-forecast";
+import { getDirectMatchups } from "@/lib/queries/direct-matchups";
 import { getFightDetail, getFightRoundStats } from "@/lib/queries/fights";
 import { getFightSampleSeries, getLiveFightStats } from "@/lib/queries/live";
 import { getSkillRadarEntries } from "@/lib/queries/skill-radar";
 import { parseId } from "@/lib/route-params";
+import { estadoDesglose } from "@/lib/round-by-round";
 import { buildFightRadar } from "@/lib/skill-radar";
 import { buildFightStatRows, skillRadarNotice } from "@/lib/tale-tape";
 import { parseYouTubeId } from "@/lib/video";
+
+import "../../combate-marco.css";
 
 type FightDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -77,7 +85,7 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   // del directo (timeline, mig. 024) en paralelo: independientes entre sí; el
   // detalle ya está deduplicado con cache() frente a generateMetadata y los
   // percentiles vienen de unstable_cache (24 h).
-  const [fight, roundStats, radarEntries, sampleSeries, gripStats, forecastRows] =
+  const [fight, roundStats, radarEntries, sampleSeries, gripStats, forecastRows, meetings] =
     await Promise.all([
       getFightDetail(fightId),
       getFightRoundStats(fightId),
@@ -91,6 +99,12 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
       // [prox-1] The forecast frozen before the night (fight_forecasts): its
       // own 5-minute cache, never null-throwing; null on a failure.
       getFightForecastRows(fightId),
+      // pc-orden · slot 9: the pair's fights (its own 5-minute cache, never
+      // throws). Needs the corners, so it is chained on the detail (deduplicated
+      // with cache(), no second read; its 60 s TTL is not touched).
+      getFightDetail(fightId).then((f) =>
+        f && f.red.id != null && f.blue.id != null ? getDirectMatchups(f.red.id, f.blue.id) : [],
+      ),
     ]);
 
   if (!fight) {
@@ -194,16 +208,54 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   };
   const hasGrip = !isCancelled && buildFightGripView(gripInput) != null;
 
+  // pc-orden · the slim bar on top (owner, option A, 8-dic-2026): the same
+  // state as the face-off; the countdown from the card's first block.
+  const barState = fightState(fight, live);
+  const barStart = firstSegmentStart({
+    eventDate: null,
+    startTime: fight.startTime ?? null,
+    prelimsTime: fight.prelimsTime ?? null,
+    earlyPrelimsTime: fight.earlyPrelimsTime ?? null,
+  });
+
+  // pc-orden · slot 8 exists when there is something to fold: the round by
+  // round, the totals, the judges, or the grip that has no film beside it.
+  const hasStatsBand = !isUpcoming && !isCancelled && (statRows.length > 0 || fight.scorecards.length > 0);
+  const gripInFigures = hasGrip && !hasFilm;
+  // RoundByRound also draws an empty state for a fought bout without its record
+  // (estadoDesglose): that one keeps the slot alive too.
+  const hasRounds = !isCancelled && estadoDesglose(roundStats.length > 0, fight.method, fight.eventDate) !== "nada";
+  // Slot 3 for a fight without the upcoming block; when it is drawn, the odds
+  // line of the close (slot 10) is not (it carries the odds as they were stored).
+  const showFrozenBand = frozenBand && clientModel != null && fight.red.id != null && fight.blue.id != null;
+
   return (
     <div>
-      {/* s22 (tanda 4, «cara-a-cara-unico»): the result and the face-off in ONE
-          block, with the back link to ITS card (6.1: the useful parent of a
-          fight is its card, not the events list) and the page's only h1. The
-          same component draws the fighter page's next bout and /enfrentamiento
-          (components/broadcast/face-off.tsx). */}
+      <FightStickyBar
+        red={{ name: fight.red.name, headshotUrl: fight.red.headshotUrl, lost: winnerCorner === "blue" }}
+        blue={{ name: fight.blue.name, headshotUrl: fight.blue.headshotUrl, lost: winnerCorner === "red" }}
+        winner={winnerCorner}
+        center={{
+          state: barState,
+          winnerName: winnerCorner === "red" ? fight.red.name : winnerCorner === "blue" ? fight.blue.name : null,
+          method: fight.method,
+          endRound: fight.endRound,
+          endTime: fight.endTime,
+          start: barStart ? barStart.toISOString() : null,
+          eventDate: fight.eventDate,
+        }}
+      />
+
+      {/* ─── HUECO 1 · Cara a cara ───
+          pc-orden (owner, option A «Retransmisión», 8-dic-2026): every fight
+          page keeps the same slots in the same order; a slot without data
+          disappears whole, it never moves (lib/fight-page-orden.test.ts).
+          s22 (tanda 4, «cara-a-cara-unico»): the result and the face-off in ONE
+          block, with the back link to ITS card and the page's only h1. An
+          upcoming bout with a line carries slot 3 right here, inside the same
+          provider: the face-off's centre panel (odds + «Predecir con el
+          modelo») and the band under it share ONE /api/predict call. */}
       {showComparison && favorite && fight.red.id != null && fight.blue.id != null ? (
-        // The face-off's centre panel (odds + «Predecir con el modelo») and the
-        // band under it (the long reading) share ONE /api/predict call.
         <FightPredictionProvider
           fightId={fightId}
           redFighterId={fight.red.id}
@@ -215,6 +267,10 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
         >
           {/* One line: fight-page-en-curso.test.ts reads this tag from the source. */}
           <FightPageFaceOff fight={fight} live={live} frozenForecast={frozen?.model != null} previewForecast={clientPreview != null} />
+          {/* ─── HUECO 2 · La clave ─── (its own piece, FightKeyBand: a
+              headline and 3 big figures). Not built here: it goes right here,
+              between the face-off and the forecast. */}
+          {/* ─── HUECO 3 · Pronóstico (upcoming) ─── */}
           <MarketModelComparison
             redName={fight.red.name}
             blueName={fight.blue.name}
@@ -224,13 +280,30 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
           />
         </FightPredictionProvider>
       ) : (
-        // An upcoming bout without odds today but with its frozen forecast
-        // points to its band at the bottom instead of «Predecir esta pelea».
-        <FightPageFaceOff fight={fight} live={live} frozenForecast={frozenBand} />
+        <>
+          {/* An upcoming bout without odds today but with its frozen forecast
+              points to its band (slot 3) instead of «Predecir esta pelea». */}
+          <FightPageFaceOff fight={fight} live={live} frozenForecast={frozenBand} />
+          {/* ─── HUECO 2 · La clave ─── (FightKeyBand, its own piece) goes here. */}
+          {/* ─── HUECO 3 · Pronóstico (finished, or no odds today) ───
+              pc-orden: «¿Lo vimos venir?» rises from the bottom to slot 3, in
+              the past fight too. Without a frozen forecast the slot vanishes
+              and the odds keep their one line in the close (slot 10). */}
+          {showFrozenBand && clientModel ? (
+            <FrozenForecastBand
+              redName={fight.red.name}
+              blueName={fight.blue.name}
+              model={clientModel}
+              casas={frozen?.casas ?? null}
+              closing={favorite}
+              winner={winnerCorner}
+            />
+          ) : null}
+        </>
       )}
 
-      {/* Official video embedded (6.9). Without one, the face-off's button
-          searches YouTube (6.10). */}
+      {/* ─── HUECO 4 · Vídeo ─── Official video embedded (6.9). Without one,
+          the face-off's button searches YouTube (6.10). */}
       {!isUpcoming && !isCancelled && youTubeId ? (
         <section className="band band--tight" id="video" aria-label={`Vídeo del combate: ${fight.red.name} vs ${fight.blue.name}`}>
           <div className="wrap">
@@ -250,30 +323,24 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
         </section>
       ) : null}
 
-      {/* h-8, option B (final/maqueta-h8): the film and the grip in ONE band,
-          right under the result. On a wide screen side by side, the grip with
-          every round in sight; on the phone the grip right under the chart.
-          Without a film (most fights: it only exists since jul-2026) the grip
-          takes the whole width under its own heading. Neither → no band. */}
-      {hasFilm || hasGrip ? (
+      {/* ─── HUECO 5 · La pelea ─── h-8, option B (final/maqueta-h8): the film
+          and the grip in ONE band. On a wide screen side by side; on the phone
+          the grip right under the chart. pc-orden: without a film the grip is
+          no longer the first thing on screen; it goes down to the figures
+          (slot 8), until «la película del acta» (its own piece) fills this slot. */}
+      {hasFilm ? (
         <section className="band" id="pelicula" aria-labelledby="pe-t">
           <div className="wrap">
             <Rotulo
               id="pe-t"
-              title={hasFilm ? "La película del combate" : "Agarrados o de pie"}
+              title="La película del combate"
               meta={
-                hasFilm ? (
-                  <>
-                    <b>Golpes y agarre</b> · minuto a minuto
-                  </>
-                ) : (
-                  <>
-                    <b>Acta oficial</b> · UFCStats
-                  </>
-                )
+                <>
+                  <b>Golpes y agarre</b> · minuto a minuto
+                </>
               }
             />
-            <div className={hasFilm && hasGrip ? "pelea-film pelea-film--dos" : "pelea-film"}>
+            <div className={hasGrip ? "pelea-film pelea-film--dos" : "pelea-film"}>
               {hasFilm ? (
                 // d-14: the film of v2/directo.html (fight-film.tsx). The old
                 // FightTimeline was retired on 6-dic-2026.
@@ -294,83 +361,23 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
                   lastPass={isUpcoming ? lastKnownPass(live?.updatedAt ?? null, filmSamples) : null}
                 />
               ) : null}
-              {/* Sale del acta de ufcstats, no del directo, así que se pinta en
-                  casi todas las fichas. Tubería propia (getFightGripStats): los
-                  asaltos SIN ACTA llegan como null, no como 0. */}
+              {/* Sale del acta de ufcstats, no del directo. Tubería propia
+                  (getFightGripStats): los asaltos SIN ACTA llegan como null, no como 0. */}
               {hasGrip ? <FightGrip {...gripInput} /> : null}
             </div>
           </div>
         </section>
       ) : null}
 
-      {/* BE4 + fase 9: el desglose por asaltos (h-8: justo después de la
-          película y antes de las estadísticas). El componente pinta su propia
-          banda, #asaltos, y devuelve null cuando no hay nada que contar. El
-          método y el final marcan el asalto en el que se acabó; `eventDate`
-          decide el estado vacío (ver `estadoDesglose`). Una cancelada no pinta
-          desglose aunque le queden filas de asaltos. */}
-      {!isCancelled ? (
-        <RoundByRound
-          rounds={roundStats}
-          redId={fight.red.id}
-          blueId={fight.blue.id}
-          redName={fight.red.name}
-          blueName={fight.blue.name}
-          method={fight.method}
-          endRound={fight.endRound}
-          endTime={fight.endTime}
-          eventDate={fight.eventDate}
-        />
-      ) : null}
+      {/* ─── HUECO 6 · Dónde pegó (silueta de ESTA pelea) ─── its own piece
+          (StrikeSilhouetteAir with fight_stats by zone) goes here, between the
+          fight and the radar. Not built here. */}
 
-      {/* Fight stats (6.16) + the judges' cards (BE8, 6.13), under the result. */}
-      {!isUpcoming && !isCancelled && (statRows.length > 0 || fight.scorecards.length > 0) ? (
-        <section className="band" id="estadisticas" aria-labelledby="st-t">
-          <div className="wrap">
-            <Rotulo
-              id="st-t"
-              title="Estadísticas del combate"
-              meta={
-                <>
-                  <b>Acta oficial</b> · UFCStats
-                </>
-              }
-            />
-            {statRows.length > 0 ? (
-              <>
-                <MirrorTable
-                  rows={statRows}
-                  redName={fight.red.name}
-                  blueName={fight.blue.name}
-                  column="Dato"
-                  label={`Estadísticas del combate: ${fight.red.name} a la izquierda, ${fight.blue.name} a la derecha`}
-                />
-                <p className="mir__cap">
-                  <span>La barra más llena y la cifra en tinta marcan quién se llevó cada dato.</span>
-                  <span>Fuente: acta oficial (UFCStats).</span>
-                </p>
-              </>
-            ) : null}
-            {/* The referee is already in the face-off panel; here, the cards.
-                Without an official winner the source does not say which corner
-                each score went to (82 fights), so none is coloured. */}
-            {fight.scorecards.length > 0 ? (
-              <div className="mt-6">
-                <FightOfficials
-                  referee={null}
-                  scorecards={fight.scorecards}
-                  orientadas={fight.winnerId != null}
-                />
-              </div>
-            ) : null}
-          </div>
-        </section>
-      ) : null}
-
-      {/* Skill radar (percentiles by division, 6.17). With one side it draws
-          that side and says what is missing (6.18); with none, the section
-          stays with the explanation: until 25-jul it vanished without a word
-          and the reader could not tell «no data» from «this site is broken». */}
+      {/* ─── HUECO 7 · Radar ─── (percentiles by division, 6.17), risen from
+          the bottom (pc-orden). With one side it draws that side and says what
+          is missing (6.18); with none, the section stays with the explanation:
+          until 25-jul it vanished without a word and the reader could not tell
+          «no data» from «this site is broken». */}
       <section className="band band--2" id="radar" aria-labelledby="rd-t">
         <div className="wrap">
           <Rotulo
@@ -397,19 +404,114 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
         </div>
       </section>
 
-      {/* final/pelea.html §6: the odds of a finished or cancelled fight, one
-          line at the very bottom, «Favorito de las casas». An upcoming bout has
-          them in its model block, at the top. */}
-      {frozenBand && clientModel && fight.red.id != null && fight.blue.id != null ? (
-        <FrozenForecastBand
-          redName={fight.red.name}
-          blueName={fight.blue.name}
-          model={clientModel}
-          casas={frozen?.casas ?? null}
-          closing={favorite}
-          winner={winnerCorner}
+      {/* ─── HUECO 8 · Las cifras completas ─── folded on the PHONE only, open
+          on a computer (owner, 8-dic-2026). Inside: round by round (BE4), the
+          totals right under it (e2e/routes.spec.ts: #asaltos + #estadisticas),
+          the judges in plates and, without a film, the grip. */}
+      {hasRounds || hasStatsBand || gripInFigures ? (
+        <FoldOnPhone
+          id="cifras"
+          title="Las cifras, para los que quieren más"
+          sub="Asalto a asalto, estadísticas del combate, el agarre y los jueces"
+        >
+          {/* El componente pinta su propia banda, #asaltos, y devuelve null
+              cuando no hay nada que contar. Una cancelada no pinta desglose
+              aunque le queden filas de asaltos. */}
+          {!isCancelled ? (
+            <RoundByRound
+              rounds={roundStats}
+              redId={fight.red.id}
+              blueId={fight.blue.id}
+              redName={fight.red.name}
+              blueName={fight.blue.name}
+              method={fight.method}
+              endRound={fight.endRound}
+              endTime={fight.endTime}
+              eventDate={fight.eventDate}
+            />
+          ) : null}
+
+          {/* Fight stats (6.16) + the judges' cards (BE8, 6.13). */}
+          {hasStatsBand ? (
+            <section className="band" id="estadisticas" aria-labelledby="st-t">
+              <div className="wrap">
+                <Rotulo
+                  id="st-t"
+                  title="Estadísticas del combate"
+                  meta={
+                    <>
+                      <b>Acta oficial</b> · UFCStats
+                    </>
+                  }
+                />
+                {statRows.length > 0 ? (
+                  <>
+                    <MirrorTable
+                      rows={statRows}
+                      redName={fight.red.name}
+                      blueName={fight.blue.name}
+                      column="Dato"
+                      label={`Estadísticas del combate: ${fight.red.name} a la izquierda, ${fight.blue.name} a la derecha`}
+                    />
+                    <p className="mir__cap">
+                      <span>La barra más llena y la cifra en tinta marcan quién se llevó cada dato.</span>
+                      <span>Fuente: acta oficial (UFCStats).</span>
+                    </p>
+                  </>
+                ) : null}
+                {/* The referee is already in the face-off panel; here, the
+                    cards. Without an official winner the source does not say
+                    which corner each score went to (82 fights): none is coloured. */}
+                <JudgePlates scorecards={fight.scorecards} oriented={fight.winnerId != null} />
+              </div>
+            </section>
+          ) : null}
+
+          {gripInFigures ? (
+            <section className="band band--2" id="agarre" aria-labelledby="ag-t">
+              <div className="wrap">
+                <Rotulo
+                  id="ag-t"
+                  title="Agarrados o de pie"
+                  meta={
+                    <>
+                      <b>Acta oficial</b> · UFCStats
+                    </>
+                  }
+                />
+                <FightGrip {...gripInput} />
+              </div>
+            </section>
+          ) : null}
+        </FoldOnPhone>
+      ) : null}
+
+      {/* ─── HUECO 9 · Sus peleas entre ellos ─── only when they met more
+          than this once (pc-orden). */}
+      {fight.red.id != null && fight.blue.id != null ? (
+        <FightHeadToHead
+          fightId={fightId}
+          red={{ id: fight.red.id, name: fight.red.name }}
+          blue={{ id: fight.blue.id, name: fight.blue.name }}
+          current={{
+            fightId,
+            eventName: fight.eventName,
+            eventDate: fight.eventDate,
+            winnerId: fight.winnerId,
+            method: fight.method,
+            endRound: fight.endRound,
+            endTime: fight.endTime,
+            weightClass: fight.weightClass,
+          }}
+          meetings={meetings}
         />
-      ) : !isUpcoming ? (
+      ) : null}
+
+      {/* ─── HUECO 10 · Cierre ─── final/pelea.html §6: the odds of a finished
+          or cancelled fight, one line at the very bottom, «Favorito de las
+          casas», when slot 3 did not carry them. An upcoming bout has them in
+          its model block, at the top. */}
+      {!showFrozenBand && !isUpcoming ? (
         <FightOddsLine
           redName={fight.red.name}
           blueName={fight.blue.name}
@@ -421,6 +523,13 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
           cancelled={isCancelled}
         />
       ) : null}
+      <FightClose
+        eventId={fight.eventId}
+        card={cardShortName(fight.eventName, fight.location, fight.eventDate)}
+        redId={fight.red.id}
+        blueId={fight.blue.id}
+        upcoming={isUpcoming}
+      />
     </div>
   );
 }

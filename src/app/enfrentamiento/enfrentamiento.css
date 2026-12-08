@@ -18,6 +18,20 @@
   .enf .pick .dh {
     margin-bottom: var(--s5);
   }
+  /* pc-orden · slot 0 (owner, option A, 8-dic-2026): once the pair is set the
+     picker steps back: no lede, less air, smaller h1. The face-off leads. */
+  .enf .pick--compact {
+    padding: var(--s4) 0;
+  }
+  .enf .pick--compact .dh {
+    margin-bottom: var(--s3);
+  }
+  .enf .pick--compact .dh__sub {
+    display: none;
+  }
+  .enf .pick--compact .dh__h {
+    font-size: clamp(1.6rem, 3vw, 2.4rem);
+  }
   .enf .pick__in {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr);
