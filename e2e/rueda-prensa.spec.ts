@@ -101,7 +101,7 @@ test(`${EVENTO}: la rueda de prensa, con el título real del vídeo y justo desp
   if (nombres.length > 2) expect(nombres[2]).toBe("Pesaje oficial");
 
   // Un solo reproductor, y el mismo vídeo no se enseña dos veces en la página.
-  await expect(banda(page).locator("button[data-facade-play]")).toHaveCount(1);
+  await expect(banda(page).locator(".evv__screen [data-turn] a")).toHaveCount(1);
   await expect(page.locator(`img[src*="${VIDEO}"], iframe[src*="${VIDEO}"]`)).toHaveCount(1);
 });
 
@@ -122,7 +122,7 @@ test(`${EVENTO}: con la rueda puesta, su rótulo va bajo el vídeo y nada se sal
       };
       const b = document.querySelector("section.evv");
       return {
-        video: caja(b?.querySelector("button[data-facade-play], iframe"), "el vídeo de la rueda"),
+        video: caja(b?.querySelector(".evv__screen [data-turn]"), "el vídeo de la rueda"),
         // [h-10] 3-dic: the title lives in the broadcast band under the video.
         rotulo: caja(b?.querySelector(".bcast"), "el rótulo de la rueda"),
       };
@@ -138,7 +138,7 @@ test(`${EVENTO}: el ▶ de la rueda de prensa monta ESE vídeo en su sitio`, asy
   const play = await ponerRueda(page);
   await play.click();
   const iframe = banda(page).locator("iframe");
-  await expect(iframe).toHaveAttribute("src", `https://www.youtube-nocookie.com/embed/${VIDEO}?autoplay=1`);
+  await expect(iframe).toHaveAttribute("src", `https://www.youtube-nocookie.com/embed/${VIDEO}?autoplay=1&playsinline=1`);
   await expect(iframe).toHaveAttribute("title", TITULO);
 });
 
@@ -159,7 +159,7 @@ test(`${EVENTO}: la portada de los vídeos pide sddefault, y cae a hqdefault si 
   await abrir(page);
   for (const rotulo of ["Careo oficial", "Rueda de prensa"]) {
     await entrada(page, rotulo).click();
-    const portada = banda(page).locator("button[data-facade-play] img").first();
+    const portada = banda(page).locator(".evv__screen [data-turn] a img").first();
     await expect(portada, `${rotulo}: la portada no es la de sddefault`).toHaveAttribute("src", SDDEFAULT);
     // The covers are loading="lazy": the browser fetches them only near the
     // screen. Since the A3 (6-dic: «El estelar, en cifras» and «La noche» in
@@ -181,7 +181,7 @@ test(`${EVENTO}: la portada de los vídeos pide sddefault, y cae a hqdefault si 
   await abrir(page);
   for (const rotulo of ["Careo oficial", "Rueda de prensa"]) {
     await entrada(page, rotulo).click();
-    const portada = banda(page).locator("button[data-facade-play] img").first();
+    const portada = banda(page).locator(".evv__screen [data-turn] a img").first();
     await portada.scrollIntoViewIfNeeded(); // lazy: it falls back only once fetched
     await expect(portada, `${rotulo}: sin sddefault no cayó a hqdefault`).toHaveAttribute(
       "src",
