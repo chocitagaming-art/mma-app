@@ -45,4 +45,13 @@ describe("directo-sin.css · «La sala»", () => {
   it("error.tsx's «Automático» note is still here", () => {
     expect(css).toContain(".dir .auto {");
   });
+
+  // Side by side with the mock-up (8-dic-2026, «sin-semana» at 1440): the weigh-in sat centred
+  // (x 336-1104) under two videos that start at the column's edge. Its `.wib` carries Tailwind's
+  // mx-auto, a utility: a components-layer `margin-left: 0` never beats it, only !important does.
+  it("the weigh-in sits on the column's left edge, like the videos above it", () => {
+    const rule = /\.dir \.sala__pesaje \.wib\s*\{([^}]*)\}/.exec(css);
+    expect(rule, "the room's rule for the weigh-in").not.toBeNull();
+    expect(rule![1]).toMatch(/margin-left:\s*0\s*!important/);
+  });
 });

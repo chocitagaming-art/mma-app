@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 
@@ -17,6 +17,7 @@ import { VideoBand } from "@/components/playback/broadcast-band";
 import { ProOnly } from "@/components/pro-only";
 import { mainBoutOf, mainResultHeadline, splitEventName } from "@/lib/event-card";
 import { buildMainFigures, buildNightFigures, type NightBox } from "@/lib/event-figures";
+import { splitFigureUnits } from "@/lib/figure-units";
 import { groupBoutsBySegment } from "@/lib/event-sections";
 import { parseEventTimestamp } from "@/lib/event-time";
 import { fichaFilmRoundStrikes } from "@/lib/film-ficha";
@@ -259,7 +260,12 @@ function Figures({ boxes }: { boxes: NightBox[] }) {
         return (
           <li key={box.key} className={k.tone ? `sala__cifra sala__cifra--${k.tone}` : "sala__cifra"} data-cifra={box.key}>
             <span className="sala__cifrap">
-              <span className="num">{box.figure}</span>
+              {/* maqueta-envivo: the units small, the separators tight («27%», «3h 10min», «4·1·9»). */}
+              <span className="num">
+                {splitFigureUnits(box.figure).map((p, i) =>
+                  p.unit ? <small key={i}>{p.text}</small> : <Fragment key={i}>{p.text}</Fragment>,
+                )}
+              </span>
             </span>
             <b>{k.title}</b>
             <p>{raiseOrdinals(cap(box.text))}</p>

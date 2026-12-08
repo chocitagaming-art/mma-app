@@ -250,6 +250,7 @@
   .dir .sala__cifra--r .sala__cifrap { background: linear-gradient(100deg, var(--tally-fill) 60%, #8f0707); }
   .dir .sala__cifra--b .sala__cifrap { background: linear-gradient(100deg, var(--blue-fill) 60%, #073f82); }
   .dir .sala__cifrap .num { display: block; font-size: 1em; white-space: nowrap; }
+  .dir .sala__cifrap .num small { font-size: .5em; margin-left: .06em; letter-spacing: 0; }
   .dir .sala__cifra > b {
     display: inline-flex;
     align-items: center;
@@ -314,7 +315,7 @@
   .dir .sala__vid { min-width: 0; }
   .dir .sala__vidk { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-bottom: 10px; }
   .dir .sala__pesaje { margin: var(--s5) 0; }
-  .dir .sala__pesaje .wib { margin-top: 0; margin-left: 0; }
+  .dir .sala__pesaje .wib { margin-top: 0; margin-left: 0 !important; }
 
   /* ---------- the schedule ---------- */
   /* as many columns as segments (2 or 3), never an empty third */

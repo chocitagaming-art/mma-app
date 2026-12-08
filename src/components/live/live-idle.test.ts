@@ -229,6 +229,19 @@ describe("LiveIdle · «revive»: «Así acabó la última», told as the live p
     expect(text(out)).toContain("Cómo acabaron");
   });
 
+  // Side by side with maqueta-envivo (8-dic-2026): the figures carry their units small
+  // («27<small>%</small>», «4·1·9»), not at the figure's size.
+  it("the figures draw their units small and their separators tight", () => {
+    const cifras = out.slice(out.indexOf('class="sala__cifras"'));
+    const methods = /data-cifra="methods"[\s\S]*?<span class="num">([\s\S]*?)<\/span>/.exec(cifras);
+    expect(methods).not.toBeNull();
+    expect(methods![1]).not.toContain(" · ");
+    expect(methods![1]).toMatch(/^\d+·\d+·\d+$/);
+    for (const unit of cifras.match(/<span class="num">[\s\S]*?<\/span>/g) ?? []) {
+      expect(unit).not.toMatch(/\d (%|h|min)/);
+    }
+  });
+
   it("«El modelo acertó X de N», with the bookmakers beside it", () => {
     expect(text(out)).toContain("El modelo acertó 0 de 2");
     expect(text(out)).toContain("Las casas");
