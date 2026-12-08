@@ -164,32 +164,43 @@ type FightSampleRow = {
 // y el backfill de UFC 329 rellenó las históricas. DEGRADA a mapa vacío ante
 // cualquier error: la película es un extra, nunca tumba la página (mismo
 // criterio que getLiveFightStats).
-export async function getFightSampleSeries(
+/**
+ * The same read WITHOUT the degrade: it throws on a failure. For a caller that
+ * caches the result (queries/finished-fight-recap.ts), where an empty map kept
+ * for the TTL would draw «no film» for minutes after a passing error.
+ */
+export async function readFightSampleSeries(
   fightIds: number[],
 ): Promise<Map<number, FightTimelineSample[]>> {
   if (fightIds.length === 0) {
     return new Map();
   }
-  try {
-    const rows = await sql<FightSampleRow>(
-      `SELECT fight_id, state, status_name, period, display_clock, stats,
-              sampled_at::text AS sampled_at
-       FROM live_fight_stat_samples
-       WHERE fight_id = ANY($1)
-       ORDER BY fight_id ASC, sampled_at ASC, id ASC`,
-      [fightIds],
-    );
-    const map = new Map<number, FightTimelineSample[]>();
-    for (const row of rows) {
-      const mapped = mapFightTimelineSample(row);
-      if (!mapped) {
-        continue;
-      }
-      const series = map.get(row.fight_id) ?? [];
-      series.push(mapped);
-      map.set(row.fight_id, series);
+  const rows = await sql<FightSampleRow>(
+    `SELECT fight_id, state, status_name, period, display_clock, stats,
+            sampled_at::text AS sampled_at
+     FROM live_fight_stat_samples
+     WHERE fight_id = ANY($1)
+     ORDER BY fight_id ASC, sampled_at ASC, id ASC`,
+    [fightIds],
+  );
+  const map = new Map<number, FightTimelineSample[]>();
+  for (const row of rows) {
+    const mapped = mapFightTimelineSample(row);
+    if (!mapped) {
+      continue;
     }
-    return map;
+    const series = map.get(row.fight_id) ?? [];
+    series.push(mapped);
+    map.set(row.fight_id, series);
+  }
+  return map;
+}
+
+export async function getFightSampleSeries(
+  fightIds: number[],
+): Promise<Map<number, FightTimelineSample[]>> {
+  try {
+    return await readFightSampleSeries(fightIds);
   } catch (error) {
     console.error("getFightSampleSeries degraded to empty map:", error);
     return new Map();

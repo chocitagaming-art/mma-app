@@ -3,8 +3,7 @@ import { salaPhase } from "@/lib/live-sala";
 import type { LiveSnapshot } from "@/lib/live-snapshot";
 import type { LiveExtras, LiveView, SalaExtras } from "@/lib/live-view-types";
 import { getFightPreview, type FightPreview } from "@/lib/previews";
-import { getFightRoundStats } from "@/lib/queries/fights";
-import { getFightSampleSeries } from "@/lib/queries/live";
+import { getFinishedFightRecap } from "@/lib/queries/finished-fight-recap";
 import { getMainFightFigures } from "@/lib/queries/main-fight-figures";
 import { getEventForecasts } from "@/lib/queries/model-forecasts";
 import { getFighterBody, type WinnerBody } from "@/lib/queries/event-form";
@@ -98,14 +97,16 @@ async function loadSala(
   if (salaPhase(nextHero, now) === "revive") {
     if (!lastEvent) return { last: null, next: null };
     const main = mainBoutOf(lastEvent.sections?.length ? lastEvent.sections.flatMap((s) => s.bouts) : lastEvent.bouts);
-    const [mainRaw, series, acta, forecasts] = await Promise.all([
+    // Finding 3 (8-dic-2026): a FINISHED fight, so its samples and record go
+    // through one 5-minute cache (getFinishedFightRecap); every read here is
+    // cached now. The live film elsewhere keeps its uncached readers.
+    const [mainRaw, recap, forecasts] = await Promise.all([
       main ? quietly("getMainFightFigures", () => getMainFightFigures(main.fightId)) : Promise.resolve(null),
-      main ? quietly("getFightSampleSeries", () => getFightSampleSeries([main.fightId])) : Promise.resolve(null),
-      main ? quietly("getFightRoundStats", () => getFightRoundStats(main.fightId)) : Promise.resolve(null),
+      main ? quietly("getFinishedFightRecap", () => getFinishedFightRecap(main.fightId)) : Promise.resolve(null),
       quietly("getEventForecasts (last)", () => getEventForecasts(lastEvent.id)),
     ]);
     return {
-      last: { mainRaw, samples: (main && series?.get(main.fightId)) || [], acta: acta ?? [], forecasts },
+      last: { mainRaw, samples: recap?.samples ?? [], acta: recap?.acta ?? [], forecasts },
       next: null,
     };
   }

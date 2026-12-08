@@ -56,6 +56,8 @@ vi.mock("@/lib/queries/main-fight-figures", () => ({
     return { official: [], sample: null, scorecards: [] };
   },
 }));
+// Finding 3 (8-dic-2026): the finished main event's samples and record come
+// from ONE cached read; the uncached live readers must not be asked.
 vi.mock("@/lib/queries/live", () => ({
   getFightSampleSeries: async (ids: number[]) => {
     calls.push(`samples:${ids.join(",")}`);
@@ -66,6 +68,12 @@ vi.mock("@/lib/queries/fights", () => ({
   getFightRoundStats: async (id: number) => {
     calls.push(`acta:${id}`);
     return [];
+  },
+}));
+vi.mock("@/lib/queries/finished-fight-recap", () => ({
+  getFinishedFightRecap: async (id: number) => {
+    calls.push(`recap:${id}`);
+    return { samples: [], acta: [] };
   },
 }));
 vi.mock("@/lib/queries/model-forecasts", () => ({
@@ -185,7 +193,7 @@ describe("loadLiveExtras · real path", () => {
 
   it("estado sin («revive»: no date on the next event): the next event, the last one and the room's reads of its main event", async () => {
     const extras = await loadLiveExtras(view("sin", null), snap());
-    expect(calls.sort()).toEqual(["acta:30001", "figures:30001", "forecasts:1100", "hero", "last", "samples:30001"]);
+    expect(calls.sort()).toEqual(["figures:30001", "forecasts:1100", "hero", "last", "recap:30001"]);
     expect(extras).toEqual({
       bodies: null,
       nextHero: HERO,
