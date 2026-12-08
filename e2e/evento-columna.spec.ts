@@ -203,7 +203,12 @@ test(`${EVENTO}: un solo reproductor; la lista cambia el vídeo y el ▶ monta E
   const iframe = banda.locator("iframe");
   await expect(iframe).toHaveCount(1);
   await expect(iframe).toHaveAttribute("src", `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1`);
-  await expect(page.locator('iframe[src*="youtube"]'), "suena más de un reproductor de YouTube en la página").toHaveCount(1);
+  // 🪤 This is NOT «the live broadcast stops»: the 1098 is over, so its page
+  // has no broadcast at all (EventLiveEmbed paints nothing, eventOver) and
+  // this can only catch another YouTube iframe somewhere else on the page.
+  // The broadcast + ▶ pair is turn-controller.test.ts («the event page…»),
+  // and that the band's player is in the turn is event-videos.test.ts.
+  await expect(page.locator('iframe[src*="youtube"]'), "hay otro iframe de YouTube en la página, fuera de la banda").toHaveCount(1);
 
   // A swap while it plays: back to the new video's poster, nothing of YouTube's
   // player for it until its ▶.

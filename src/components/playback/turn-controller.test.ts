@@ -401,6 +401,58 @@ describe("turn controller · only one at a time", () => {
   });
 });
 
+// [d-6] (8-dic-2026) The event page: its live broadcast (LiveEmbedPlayer,
+// id "evento", autoStart) right above «Vídeos de la velada», whose player is a
+// ClickToPlay (id "clip-<useId>", the visitor's). The old in-place facade was
+// outside the turn and left BOTH iframes sounding after a ▶ there (Codex's
+// review of d-6). That the band's player IS in the turn is event-videos.test.ts
+// (its box is a [data-turn="clip-…"]); what the turn then does with the pair
+// is here. The e2e of /eventos/1098 cannot see it: that event is over, so the
+// page has no live broadcast at all.
+describe("turn controller · the event page: its live broadcast and «Vídeos de la velada» [d-6]", () => {
+  function eventPage() {
+    const browser = fakeBrowser();
+    const controller = createTurnController(browser.env);
+    // The 768 px column of the broadcast, and the band's player beside its list.
+    const live = box(768, 432);
+    const clip = box(640, 360);
+    const mounts: string[] = [];
+    controller.register({ id: "evento", element: live, autoStart: true, onMount: (o) => mounts.push(`evento:${o}`) });
+    controller.register({ id: "clip-weighin", element: clip, onMount: (o) => mounts.push(`clip:${o}`) });
+    controller.start();
+    const worst = watchSinglePlayer(controller, ["evento", "clip-weighin"]);
+    const state = (id: string) => {
+      const v = controller.getView(id);
+      return v.mounted ? `playing-${v.owner}` : "poster";
+    };
+    return { ...browser, controller, live, clip, mounts, worst, state };
+  }
+
+  it("the broadcast playing on its own, a ▶ on the weigh-in: the broadcast back to its poster, one player only", () => {
+    const { controller, see, advance, live, clip, mounts, worst, state } = eventPage();
+    see(live, 0.9);
+    see(clip, 0.8);
+    advance(500);
+    expect(state("evento")).toBe("playing-auto");
+    expect(state("clip-weighin")).toBe("poster");
+
+    expect(controller.userStart("clip-weighin")).toBe("started");
+    expect(state("evento")).toBe("poster");
+    expect(state("clip-weighin")).toBe("playing-user");
+
+    // Both still in view for far longer than the dwell, the turn decided
+    // again: the broadcast does not take it back on its own.
+    controller.focusChanged();
+    advance(10_000);
+    controller.evaluate();
+    expect(state("evento")).toBe("poster");
+    expect(state("clip-weighin")).toBe("playing-user");
+    expect(mounts).toEqual(["evento:auto", "clip:user"]);
+    // At no notification were the two mounted together.
+    expect(worst.mounted).toBe(1);
+  });
+});
+
 // The owner, 21-oct-2026: «cuando haga scroll hacia abajo y llegue al UFC TV
 // en directo, que se pare el vídeo de arriba y se ponga el directo sin
 // pulsar». The visitor's hero short, once half or less of it is in view,
