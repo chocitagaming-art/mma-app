@@ -24,6 +24,7 @@ import { idleWakeAt } from "@/lib/idle-refresh";
 import { loadLiveExtras } from "@/lib/live-extras";
 import { LIVE_PLAYER_COLUMN } from "@/lib/live-player-column";
 import { loadLiveSnapshot, withFixtureSignal } from "@/lib/live-snapshot";
+import { alignForecasts } from "@/lib/model-tally";
 import { getModelForecasts } from "@/lib/queries/model-forecasts";
 import { buildLiveView, liveSegmentAt, screenOff, type ScreenOffReason } from "@/lib/live-view";
 import type { LiveRow, LiveView } from "@/lib/live-view-types";
@@ -243,10 +244,13 @@ export default async function LivePage() {
   const over = view.state === "terminado";
 
   // [la-noche] The model's forecasts frozen before the night, for «La noche»
-  // (lib/model-tally.ts). Started now, awaited below beside YouTube's. Never
-  // throws (null on a failure: no counter and no note); canned mode never
-  // touches the base ([]: as before, the note).
-  const modelForecastsP = fixture ? Promise.resolve([]) : getModelForecasts(event.id);
+  // (lib/model-tally.ts) and [t6-4] the model against the bookmakers (AHORA's
+  // bar and the rows' mark). Started now, awaited below beside YouTube's.
+  // Never throws (null on a failure: no counter, no note, no model pieces).
+  // Canned mode never touches the base: its made-up frozen forecasts.
+  const modelForecastsP = fixture
+    ? import("@/lib/__fixtures__/en-vivo-estados").then((m) => m.enVivoFixtureModel(event.bouts))
+    : getModelForecasts(event.id);
 
   // The broadcast: the id written by hand in events.live_video_id if there is
   // one (the column rules, and 'off' switches it all off), else the live UFC TV
@@ -268,6 +272,9 @@ export default async function LivePage() {
   );
   const off = screenOff(eventVideo, over, liveSegmentAt(candidate, now));
   const modelForecasts = await modelForecastsP;
+  // [t6-4] fight id → the model's frozen p for TODAY's red corner (swapped
+  // corners and «pareja barajada» reconciled, as «La noche» counts them).
+  const modelRed = alignForecasts(view.rows, modelForecasts ?? []);
 
   const slots: SlotTimes = {
     early_prelims: parseEventTimestamp(candidate.earlyPrelimsTime),
@@ -382,7 +389,13 @@ export default async function LivePage() {
               grows and shrinks with the fight and must never push it (P0-4). */}
           {filmProps ? <LiveFilm {...filmProps} part="strip" /> : null}
           {prediction ? (
-            <LivePrediction fase={view.state} row={prediction.row} aside={prediction.aside} note={prediction.note} />
+            <LivePrediction
+              fase={view.state}
+              row={prediction.row}
+              aside={prediction.aside}
+              note={prediction.note}
+              model={modelRed.get(prediction.row.bout.fightId) ?? null}
+            />
           ) : null}
         </div>
       </section>
@@ -417,6 +430,7 @@ export default async function LivePage() {
                       key={row.bout.fightId}
                       row={row}
                       round={row.confirmed ? (liveStats.get(row.bout.fightId)?.period ?? null) : null}
+                      model={modelRed.get(row.bout.fightId) ?? null}
                     />
                   ))}
                 </ol>

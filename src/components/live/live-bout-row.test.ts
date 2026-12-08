@@ -493,3 +493,36 @@ describe("LiveBoutRow: the mark's slot is the same in every row (5-dic)", () => 
     expect(Number(width![2])).toBe(rem);
   });
 });
+
+// [t6-4] Mejora 2, option 3: in the row, ONE mark only when the model's frozen
+// pick and the bookmakers' favourite are different fighters. Topuria (red) is
+// the bookmakers' favourite (1,40 / 3,20); the model backs Luna at 57 %.
+describe("[t6-4] la marca del modelo en la fila, solo cuando no coincide con las casas", () => {
+  const withModel = (r: LiveRow, model: number | null) =>
+    renderToStaticMarkup(createElement(LiveBoutRow, { row: r, model, proEnabled: false }));
+
+  it("antes del resultado: «≠ Modelo: Luna» dentro de la columna del favorito", () => {
+    const out = withModel(row(bout()), 0.43);
+    expect(out).toContain('<span class="fr__mm" title="El modelo va con Santiago Luna y las casas con Aleksandre Topuria">');
+    expect(out.replace(/<[^>]+>/g, "")).toContain("≠Modelo: Luna");
+    expect(out.indexOf("fr__mm")).toBeGreaterThan(out.indexOf('class="fr__p"'));
+  });
+
+  it("al acabar (gana Luna): «✓ Acertó el modelo»; si gana Topuria, «✗ Falló el modelo»", () => {
+    const luna = bout({ winnerId: 2, method: "Decision - Split", endRound: 3, endTime: "5:00" });
+    expect(withModel(row(luna, { state: "finished" }), 0.43).replace(/<[^>]+>/g, "")).toContain("✓Acertó el modelo");
+    const topuria = bout({ winnerId: 1, method: "KO/TKO", endRound: 1, endTime: "2:10" });
+    expect(withModel(row(topuria, { state: "finished" }), 0.43).replace(/<[^>]+>/g, "")).toContain("✗Falló el modelo");
+  });
+
+  it("si coinciden o no hay modelo congelado: la fila de siempre, byte a byte", () => {
+    expect(withModel(row(bout()), 0.7)).toBe(html(row(bout())));
+    expect(withModel(row(bout()), null)).toBe(html(row(bout())));
+  });
+
+  it("con el interruptor Pro encendido: ninguna marca del modelo", () => {
+    const out = renderToStaticMarkup(createElement(LiveBoutRow, { row: row(bout()), model: 0.43, proEnabled: true }));
+    expect(out).not.toContain("fr__mm");
+    expect(out).not.toContain("Modelo");
+  });
+});

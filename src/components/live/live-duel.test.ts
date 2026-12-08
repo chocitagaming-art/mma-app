@@ -1123,3 +1123,67 @@ describe("vocabulary and boundaries", () => {
     expect(src).not.toMatch(/role="status"|aria-live/);
   });
 });
+
+// [t6-4] Mejora 2, option 3 (maqueta-t6-4-directo-4-mejoras.html): with the
+// model's FROZEN forecast, the odds bar becomes «Casas y modelo», one bar with
+// two needles (grey the bookmakers, white the model) and «≠ No coinciden» when
+// each backs another fighter; once someone won, «✓ Acertó» / «✗ Falló» on each
+// line. Without it, today's bar exactly as before (the tests above).
+describe("LivePrediction con el modelo congelado: «Casas y modelo», dos agujas", () => {
+  // Rojas (red) is the bookmakers' 71 %; the model backs Azcona (blue) at 57 %.
+  const MODEL_RED = 0.43;
+  /** The «71 %» carries a no-break space: plain spaces to read it. */
+  const nb = (html: string) => html.replace(/ /g, " ");
+
+  it("combate: dos agujas, la placa «≠ No coinciden» y las dos líneas, sin veredicto ni línea de espera", () => {
+    const html = nb(pred("combate", row(bout()), { model: MODEL_RED, proEnabled: false }));
+    expect(html).toContain("Casas y modelo");
+    expect(html).not.toContain("Favorito de las casas");
+    expect(html).toContain('class="mc__ne"');
+    expect(text(html)).toContain("≠No coinciden");
+    expect(count(html, /class="ndl ndl--c"/)).toBe(1);
+    expect(count(html, /class="ndl ndl--m"/)).toBe(1);
+    // needleX: red is the left end, so 71 % red sits at 29 % and 43 % red at 57 %
+    expect(html).toMatch(/class="ndl ndl--c" style="left:29%"/);
+    expect(html).toMatch(/class="ndl ndl--m" style="left:57%"/);
+    expect(text(html)).toContain("Las casas: Rojas 71 %");
+    expect(text(html)).toContain("El modelo: Azcona 57 %");
+    expect(html).toContain('role="img" aria-label="Las casas dan a Aitor Rojas un 71 %; el modelo, a Bruno Azcona un 57 %"');
+    expect(html).not.toContain("verdict");
+    expect(html).not.toContain("pr__wait");
+    expect(html).not.toMatch(/Acertó|Falló/);
+  });
+
+  it("resultado (gana Azcona): «✓ Acertó» el modelo y «✗ Falló» las casas", () => {
+    const html = nb(pred("resultado", row(UPSET, { state: "finished" }), { model: MODEL_RED, proEnabled: false }));
+    expect(html).toMatch(/Las casas: <b>Rojas 71 %<\/b><span class="mc__ok mc__ok--no">✗ Falló<\/span>/);
+    expect(html).toMatch(/El modelo: <b>Azcona 57 %<\/b><span class="mc__ok mc__ok--si">✓ Acertó<\/span>/);
+    expect(html).not.toContain("verdict");
+  });
+
+  it("si coinciden, no hay placa", () => {
+    const html = nb(pred("combate", row(bout()), { model: 0.66, proEnabled: false }));
+    expect(html).toContain("Casas y modelo");
+    expect(html).not.toContain("No coinciden");
+  });
+
+  it("sin modelo congelado (null): la barra de siempre, byte a byte", () => {
+    expect(pred("combate", row(bout()), { model: null, proEnabled: false })).toBe(pred("combate", row(bout())));
+  });
+
+  it("con el interruptor Pro encendido: la barra de siempre y el aviso de Pro, sin la cifra del modelo", () => {
+    const html = nb(pred("combate", row(bout()), { model: MODEL_RED, proEnabled: true }));
+    expect(html).toContain("Favorito de las casas");
+    expect(html).toContain("Disponible en MMA Status Pro");
+    expect(html).not.toMatch(/Azcona 57|ndl--m/);
+  });
+
+  it("también en la previa y entre combates, con lo que dice de qué combate es", () => {
+    const html = nb(pred("previa", row(bout(), { state: "next", confirmed: false }), {
+      aside: "estelar, 19:00",
+      model: MODEL_RED,
+      proEnabled: false,
+    }));
+    expect(html).toContain("Casas y modelo · estelar, 19:00");
+  });
+});

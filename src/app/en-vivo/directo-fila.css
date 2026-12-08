@@ -465,3 +465,18 @@
     }
   }
 }
+
+/* ---------- [t6-4] Mejora 2: the model's mark in the row, only when it disagrees ----------
+   maqueta-t6-4-directo-4-mejoras.html (.fr__mm, option 3): «≠ Modelo: X» before the winner,
+   «✓ Acertó el modelo» / «✗ Falló el modelo» after it, under the bookmakers' favourite. */
+@layer components {
+  .dir .fr__p:has(.fr__mm) { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+  .dir .fr__mm {
+    display: inline-flex; align-items: center; gap: 5px; padding: .24em .5em;
+    font: 700 .7rem/1.1 var(--f-display); font-stretch: 110%; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink-3); white-space: nowrap;
+  }
+  .dir .fr__mm-i { font-style: normal; font-size: .95rem; line-height: .6; }
+  .dir .fr__mm-i--hit { color: var(--win-hot); }
+  .dir .fr__mm-i--miss { color: var(--tally-hot); }
+}
