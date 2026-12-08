@@ -581,7 +581,7 @@ function Week({
 }: {
   event: EventDetail;
   weighIns: NonNullable<SalaExtras["next"]>["weighIns"];
-  /** [d-20] The day before the night and its day (salaPesaje, the h1's threshold): the weigh-in leads, and names the block. */
+  /** [d-20] The day before the night and its day (salaPesaje, the h1's threshold): the weigh-in leads, and names the block, once there is one. */
   pesajeDay: boolean;
 }) {
   const press = event.pressVideoId && event.pressVideoId !== event.faceoffVideoId && event.pressVideoId !== event.weighinVideoId ? event.pressVideoId : null;
@@ -600,15 +600,16 @@ function Week({
       />
     </div>
   ) : null;
-  // From the Friday the weigh-in is the news: it goes first.
-  const weighFirst = pesajeDay;
+  // From the Friday the weigh-in is the news: it goes first, and names the block — only once there is one
+  // (Friday morning, before the official weigh-in, the block is still the press conference and the face-off).
+  const weighFirst = pesajeDay && pesaje;
   return (
     <section className="band sala-semana" aria-labelledby="semana-t">
       <div className="wrap">
         <Rotulo
           id="semana-t"
           major
-          title={pesajeDay ? "Pesaje y pronóstico" : "Semana de la velada"}
+          title={weighFirst ? "Pesaje y pronóstico" : "Semana de la velada"}
           meta={
             <>
               {series ? <b>{series}</b> : null}

@@ -774,6 +774,13 @@ describe("[d-20 retoques] the Friday's block is «Pesaje y pronóstico», as the
     const out = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(event) });
     expect(rotulo(out, "semana-t")).toBe("Semana de la velada");
   });
+
+  it("Friday before the weigh-in (no weigh-ins, no weigh-in video): the block does not promise one", () => {
+    const sinPesaje = nextEvent({ pressVideoId: "pressId0001", faceoffVideoId: "careoId0001", weighinVideoId: null });
+    const out = render({ hero: hero(), last: null, now: FRIDAY, sala: semana(sinPesaje) });
+    expect(out).not.toContain("sala__pesaje");
+    expect(rotulo(out, "semana-t")).toBe("Semana de la velada");
+  });
 });
 
 describe("[d-20 retoques] the Brier phrase under the model and the bookmakers", () => {
