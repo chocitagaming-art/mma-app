@@ -2092,6 +2092,9 @@ textarea.inp{min-height:216px;resize:vertical}
 .pacta__ko--b span{background:var(--blue-fill)}
 .pacta__ko--r{background:var(--tally-hot);box-shadow:0 0 18px rgba(255,79,86,.6)}
 .pacta__ko--r span{background:var(--tally-fill)}
+/* near the strip's ends the plate hangs inwards from the line (acta-film.tsx, finishAnchor) */
+.pacta__ko--start span{left:0;transform:none}
+.pacta__ko--end span{left:auto;right:0;transform:none}
 .pacta__rnds{display:grid;gap:var(--s4)}
 .pacta__rnd{display:grid;grid-template-columns:120px minmax(0,1fr);gap:var(--s5);padding:var(--s5);background:rgba(17,17,21,.9);border:1px solid var(--rule)}
 .pacta__n{display:flex;flex-direction:column;align-items:flex-start;gap:6px}

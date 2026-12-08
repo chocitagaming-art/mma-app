@@ -41,6 +41,16 @@ function Segs({
   );
 }
 
+/** Below this share a stretch's clock does not fit in it: only the colour (the key says it). */
+const MIN_SHARE_FOR_TEXT = 0.08;
+
+/** Where along the whole strip the finish falls, and so where its plate hangs. */
+const EDGE_SHARE = 0.25;
+function finishAnchor(round: number, share: number, rounds: number): "start" | "end" | null {
+  const at = (round - 1 + share) / Math.max(1, rounds);
+  return at < EDGE_SHARE ? "start" : at > 1 - EDGE_SHARE ? "end" : null;
+}
+
 const dot = (corner: "red" | "blue") => (
   <span
     className={`pacta__dot pacta__dot--${corner === "red" ? "r" : "b"}`}
@@ -79,7 +89,11 @@ export function ActaGripBand({
               minWidth: "1px",
             }}
           >
-            {compact ? null : s.corner === "nobody" ? `Nadie · ${s.clock}` : s.clock}
+            {compact || s.share < MIN_SHARE_FOR_TEXT
+              ? null
+              : s.corner === "nobody"
+                ? `Nadie · ${s.clock}`
+                : s.clock}
           </span>
         ))}
       </div>
@@ -197,7 +211,12 @@ export function ActaFilm({ view }: { view: ActaFilmView }) {
             <small>{slot.clock}</small>
             {slot.finish ? (
               <span
-                className={markCls}
+                className={(() => {
+                  // 🪤 near either end the centred plate left the strip
+                  // («UMISIÓN · 1:15» at 375 px, 11577): hang it inwards.
+                  const anchor = finishAnchor(slot.round, slot.share, view.reel.length);
+                  return anchor ? `${markCls} pacta__ko--${anchor}` : markCls;
+                })()}
                 style={{ left: `${slot.share * 100}%` }}
               >
                 <span>{slot.finish}</span>
