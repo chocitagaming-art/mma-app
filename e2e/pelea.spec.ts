@@ -98,7 +98,8 @@ test("pelea por disputar con cuotas: casas y «Predecir» en el centro del cara 
   await abrir(page, `/fights/${id}`);
 
   const orden = await ordenDeSecciones(page);
-  expect(orden.slice(0, 2), `orden: ${orden.join(", ")}`).toEqual(["cara", "prediccion"]);
+  // Integration of option A: «La clave» (slot 2) sits between them when it has something to say.
+  expect(orden.filter((id) => id !== "clave").slice(0, 2), `orden: ${orden.join(", ")}`).toEqual(["cara", "prediccion"]);
   await expect(page.locator("#cuotas"), "en una previa no hay línea de cuotas abajo").toHaveCount(0);
 
   const bloque = page.locator("section.cara .cara__mid [data-model-panel]");

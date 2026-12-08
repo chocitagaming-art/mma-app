@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { expectNoHorizontalOverflow } from "./helpers";
+import { expectNoHorizontalOverflow, openFoldsOnPhone } from "./helpers";
 
 // El reparto de agarre, comprobado sobre la página REAL.
 //
@@ -24,7 +24,8 @@ async function abrirFicha(page: Page, id: number) {
     }
     window.scrollTo(0, 0);
     await new Promise((r) => requestAnimationFrame(() => r(null)));
-  });
+  });  // pc-orden (8-dic-2026): on the phone the full figures are folded; open them.
+  await openFoldsOnPhone(page);
 }
 
 const tabla = (page: Page) => page.getByTestId("grip-table");

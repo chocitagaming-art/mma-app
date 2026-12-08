@@ -82,4 +82,4 @@
 .cierre__t{margin:0;font:800 clamp(1.6rem,2.8vw,2.3rem)/1 var(--f-display);font-stretch:70%;text-transform:uppercase;color:var(--ink)}
 .cierre__p{margin:var(--s2) 0 0;max-width:52ch;color:var(--ink-2)}
 .cierre__acts{display:flex;flex-wrap:wrap;gap:var(--s4)}
-@media (max-width:767px){.cierre__acts{width:100%}.cierre__acts .btn{flex:1 1 100%}}
+@media (max-width:767px){.cierre__acts{width:100%}.cierre__acts .btn{flex:1 1 100%;min-width:0;white-space:normal;line-height:1.15;text-align:center}}

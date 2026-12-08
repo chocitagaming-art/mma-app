@@ -157,3 +157,14 @@ describe("hueco 7 · «Quién es mejor en qué» (option A)", () => {
     });
   }
 });
+
+// e2e at 375 (/fights/14232, «Ver la cartelera de UFC Fight Night …»): the
+// close's long button pushed the page 38 px wide. On the phone it wraps.
+describe("hueco 10 · el cierre no desborda en el móvil", () => {
+  const css = leer("../app/combate-marco.css");
+  it("los botones del cierre parten línea y pueden encoger por debajo de su texto", () => {
+    const phone = /@media \(max-width:767px\)\{([^@]*?)\}\s*$/m.exec(css.slice(css.indexOf(".cierre__acts{")))?.[1] ?? "";
+    expect(phone).toMatch(/\.cierre__acts \.btn\{[^}]*white-space:normal/);
+    expect(phone).toMatch(/\.cierre__acts \.btn\{[^}]*min-width:0/);
+  });
+});

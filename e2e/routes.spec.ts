@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-import { collectHeadshots, expectNoHorizontalOverflow, fakeYouTubeEmbeds } from "./helpers";
+import { collectHeadshots, expectNoHorizontalOverflow, fakeYouTubeEmbeds, openFoldsOnPhone } from "./helpers";
 
 // Las 18 rutas de página (16 + las dos legales y /contacto del 2-ago + /creditos
 // de la fase 13, menos /gimnasios y /maestro, que se quitaron el 11-oct-2026 y
@@ -181,6 +181,8 @@ test("la ficha de combate trae el asalto a asalto, con los totales justo debajo"
   // 3821 es uno de los ids estables que ya usa toda la suite: 5 asaltos, a
   // decisión unánime.
   await page.goto("/fights/3821", { waitUntil: "load" });
+  // pc-orden (8-dic-2026): on the phone the full figures are folded; open them.
+  await openFoldsOnPhone(page);
 
   const seccion = page.locator("section#asaltos");
   await expect(seccion, "no está la sección del asalto a asalto").toHaveCount(1);
