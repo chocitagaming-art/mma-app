@@ -10,6 +10,7 @@ import { FightOddsLine } from "@/components/fight/fight-odds";
 import { FightGrip } from "@/components/fight/fight-grip";
 import { FightOfficials } from "@/components/fight/officials";
 import { FightFilm } from "@/components/fight/fight-film";
+import { FightSilhouetteBand } from "@/components/fight/fight-silhouette";
 import { RoundByRound } from "@/components/fight/round-by-round";
 import { SkillRadar } from "@/components/fight/skill-radar";
 import {
@@ -18,6 +19,7 @@ import {
   MarketModelComparison,
 } from "@/components/market-model-comparison";
 import { buildFightGripView } from "@/lib/fight-grip-view";
+import { buildFightSilhouette } from "@/lib/fight-silhouette-view";
 import { buildFightTimeline } from "@/lib/fight-timeline";
 import { frozenForecastFor, frozenModelForClient } from "@/lib/frozen-forecast";
 import { lastKnownPass } from "@/lib/live-event";
@@ -26,6 +28,7 @@ import { getFightPreview, previewForClient, shouldAskPreview } from "@/lib/previ
 import { PRO_GATE_ENABLED } from "@/lib/pro";
 import { getFightGripStats } from "@/lib/queries/fight-grip";
 import { getFightForecastRows } from "@/lib/queries/fight-forecast";
+import { getCareerStrikeZones, getFightStrikeZones } from "@/lib/queries/fight-strike-zones";
 import { getFightDetail, getFightRoundStats } from "@/lib/queries/fights";
 import { getFightSampleSeries, getLiveFightStats } from "@/lib/queries/live";
 import { getSkillRadarEntries } from "@/lib/queries/skill-radar";
@@ -33,6 +36,8 @@ import { parseId } from "@/lib/route-params";
 import { buildFightRadar } from "@/lib/skill-radar";
 import { buildFightStatRows, skillRadarNotice } from "@/lib/tale-tape";
 import { parseYouTubeId } from "@/lib/video";
+
+import "@/app/pelea-silueta.css";
 
 type FightDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -77,7 +82,7 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   // del directo (timeline, mig. 024) en paralelo: independientes entre sí; el
   // detalle ya está deduplicado con cache() frente a generateMetadata y los
   // percentiles vienen de unstable_cache (24 h).
-  const [fight, roundStats, radarEntries, sampleSeries, gripStats, forecastRows] =
+  const [fight, roundStats, radarEntries, sampleSeries, gripStats, forecastRows, fightStrikeZones] =
     await Promise.all([
       getFightDetail(fightId),
       getFightRoundStats(fightId),
@@ -91,6 +96,9 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
       // [prox-1] The forecast frozen before the night (fight_forecasts): its
       // own 5-minute cache, never null-throwing; null on a failure.
       getFightForecastRows(fightId),
+      // d-11 «Dónde pegó»: strikes by zone of THIS fight, its own small query
+      // (getFightDetail and its 60 s are not touched). null on any error.
+      getFightStrikeZones(fightId),
     ]);
 
   if (!fight) {
@@ -193,6 +201,31 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
     endTime: fight.endTime,
   };
   const hasGrip = !isCancelled && buildFightGripView(gripInput) != null;
+
+  // d-11 · hueco 6 «Dónde pegó» (mock-up option A): a fight with a result draws
+  // the strikes of THAT fight; an upcoming one (or one on now), the career of
+  // both. A cancelled fight, a TBD corner or no zone data at all → no band.
+  const careerZones =
+    isUpcoming && fight.red.id != null && fight.blue.id != null
+      ? await getCareerStrikeZones(fight.red.id, fight.blue.id)
+      : null;
+  const silhouette = isCancelled
+    ? null
+    : !isUpcoming
+      ? fightStrikeZones
+        ? buildFightSilhouette({
+            mode: "fight",
+            red: { name: fight.red.name, strikes: fightStrikeZones.red },
+            blue: { name: fight.blue.name, strikes: fightStrikeZones.blue },
+          })
+        : null
+      : careerZones
+        ? buildFightSilhouette({
+            mode: "career",
+            red: { name: fight.red.name, ...careerZones.red },
+            blue: { name: fight.blue.name, ...careerZones.blue },
+          })
+        : null;
 
   return (
     <div>
@@ -302,6 +335,9 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
           </div>
         </section>
       ) : null}
+
+      {/* d-11 · hueco 6: where the strikes landed, right after the fight (5). */}
+      {silhouette ? <FightSilhouetteBand view={silhouette} /> : null}
 
       {/* BE4 + fase 9: el desglose por asaltos (h-8: justo después de la
           película y antes de las estadísticas). El componente pinta su propia

@@ -8,6 +8,7 @@ import {
 import type { FighterSearchResult } from "@/lib/types";
 
 import "./enfrentamiento.css";
+import "@/app/pelea-silueta.css";
 
 type EnfrentamientoPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

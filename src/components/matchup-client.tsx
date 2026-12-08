@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { FighterSearchCombobox } from "@/components/fighter-search-combobox";
-import { StrikeSilhouette } from "@/components/fighter/strike-silhouette";
+import { FightSilhouetteBand } from "@/components/fight/fight-silhouette";
 import { VsGlove } from "@/components/vs-glove";
 import {
   formatDate,
@@ -30,6 +30,7 @@ import { MirrorTable } from "@/components/broadcast/mirror-table";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { requestPrediction } from "@/components/market-model-comparison";
 import { PredictionSection } from "@/components/matchup/prediction-section";
+import { buildFightSilhouette } from "@/lib/fight-silhouette-view";
 import { buildPredictRequestBody } from "@/lib/predict-request";
 import { buildAverageRows, buildTapeRows } from "@/lib/tale-tape";
 import type { FighterComparisonProfile } from "@/lib/types";
@@ -157,6 +158,29 @@ export function MatchupClient({
         ? splitDirectMatchups(detail.directMatchups)
         : { completed: [], scheduled: [] },
     [detail],
+  );
+
+  // d-11 · hueco 6 «Dónde pega cada uno»: the career split of both, face to
+  // face (the same sums the old StrikeSilhouette drew). null without zone data.
+  const silhouette = useMemo(
+    () =>
+      detail
+        ? buildFightSilhouette({
+            mode: "career",
+            red: {
+              name: detail.fighterA.name,
+              strikes: detail.fighterA.strikeProfile.offense,
+              fights: detail.fighterA.aggregateStats.totalFightStats,
+            },
+            blue: {
+              name: detail.fighterB.name,
+              strikes: detail.fighterB.strikeProfile.offense,
+              fights: detail.fighterB.aggregateStats.totalFightStats,
+            },
+            metBefore: directHistory.completed.length > 0,
+          })
+        : null,
+    [detail, directHistory],
   );
 
   // Divisiones distintas → enfrentamiento hipotético: no se daría en la
@@ -381,6 +405,10 @@ export function MatchupClient({
             </div>
           </section>
 
+          {/* d-11 · hueco 6: where each one hits, career, two figures face to
+              face (mock-up option A). Above the averages (hueco 8). */}
+          {silhouette ? <FightSilhouetteBand view={silhouette} /> : null}
+
           {/* 3 · Averages per UFC fight with stats, mirrored (7.6). */}
           <section
             className="band band--2"
@@ -411,38 +439,6 @@ export function MatchupClient({
                 </span>
                 <span>Peleas UFC con estadísticas.</span>
               </p>
-            </div>
-          </section>
-
-          {/* 4 · Strike silhouettes, instant (7.7). */}
-          <section className="band" id="silueta" aria-labelledby="sl-t">
-            <div className="wrap">
-              <Rotulo
-                id="sl-t"
-                title="Silueta de golpes"
-                meta={
-                  <>
-                    <b>Dónde conecta y dónde recibe</b> cada uno · por zona y
-                    posición
-                  </>
-                }
-              />
-              <div className="enf-sil">
-                <div>
-                  <p className="plate plate--tally">{detail.fighterA.name}</p>
-                  <StrikeSilhouette
-                    profile={detail.fighterA.strikeProfile}
-                    showHeader={false}
-                  />
-                </div>
-                <div>
-                  <p className="plate plate--blue">{detail.fighterB.name}</p>
-                  <StrikeSilhouette
-                    profile={detail.fighterB.strikeProfile}
-                    showHeader={false}
-                  />
-                </div>
-              </div>
             </div>
           </section>
 
