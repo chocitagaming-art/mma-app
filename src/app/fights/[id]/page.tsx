@@ -7,7 +7,9 @@ import { FightVideoPlayer } from "@/components/fight-video-player";
 import { VideoBand } from "@/components/playback/broadcast-band";
 import { FightPageFaceOff, showsModelBlock } from "@/components/fight/fight-face-off";
 import { FightOddsLine } from "@/components/fight/fight-odds";
-import { FightGrip } from "@/components/fight/fight-grip";
+import { ActaFilm } from "@/components/fight/acta-film";
+import { GripTable } from "@/components/fight/grip-table";
+import { JaulaBand } from "@/components/broadcast/jaula-band";
 import { FightOfficials } from "@/components/fight/officials";
 import { FightFilm } from "@/components/fight/fight-film";
 import { RoundByRound } from "@/components/fight/round-by-round";
@@ -17,6 +19,7 @@ import {
   FrozenForecastBand,
   MarketModelComparison,
 } from "@/components/market-model-comparison";
+import { actaGripRounds, buildActaFilm } from "@/lib/acta-film";
 import { buildFightGripView } from "@/lib/fight-grip-view";
 import { buildFightTimeline } from "@/lib/fight-timeline";
 import { frozenForecastFor, frozenModelForClient } from "@/lib/frozen-forecast";
@@ -193,6 +196,35 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
     endTime: fight.endTime,
   };
   const hasGrip = !isCancelled && buildFightGripView(gripInput) != null;
+  // [pc-pelicula] 8-dic-2026 · «La pelea» (slot 5, option A «Retransmisión»).
+  // Without samples, «la película del acta» from the official record per round
+  // (lib/acta-film.ts): hidden when the record is not whole. With samples the
+  // film keeps its place and the grip goes inside it as bands (filmGrip).
+  // FightGrip's flat bar is retired; its table went to the stats (GripTable).
+  const actaFilm = isCancelled
+    ? null
+    : buildActaFilm({
+        rounds: roundStats,
+        grip: gripStats.rounds,
+        redId: fight.red.id,
+        blueId: fight.blue.id,
+        redName: fight.red.name,
+        blueName: fight.blue.name,
+        winnerId: fight.winnerId,
+        method: fight.method,
+        endRound: fight.endRound,
+        endTime: fight.endTime,
+        scheduledRounds: fight.scheduledRounds,
+      });
+  const filmGrip = hasFilm
+    ? actaGripRounds({
+        grip: gripStats.rounds,
+        redName: fight.red.name,
+        blueName: fight.blue.name,
+        endRound: fight.endRound,
+        endTime: fight.endTime,
+      })
+    : [];
 
   return (
     <div>
@@ -250,57 +282,60 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
         </section>
       ) : null}
 
-      {/* h-8, option B (final/maqueta-h8): the film and the grip in ONE band,
-          right under the result. On a wide screen side by side, the grip with
-          every round in sight; on the phone the grip right under the chart.
-          Without a film (most fights: it only exists since jul-2026) the grip
-          takes the whole width under its own heading. Neither → no band. */}
-      {hasFilm || hasGrip ? (
+      {/* [pc-pelicula] 8-dic-2026 · slot 5 «La pelea» (option A «Retransmisión»,
+          maqueta-combate/opcion-a.html §HUECO 5). With live samples, the film
+          (d-14) with the official grip as bands inside it; without them (most
+          fights: samples only exist since jul-2026), «la película del acta».
+          Neither → no band. FightGrip's flat bar beside the film is retired. */}
+      {hasFilm ? (
         <section className="band" id="pelicula" aria-labelledby="pe-t">
           <div className="wrap">
             <Rotulo
               id="pe-t"
-              title={hasFilm ? "La película del combate" : "Agarrados o de pie"}
+              title="La película del combate"
               meta={
-                hasFilm ? (
-                  <>
-                    <b>Golpes y agarre</b> · minuto a minuto
-                  </>
-                ) : (
-                  <>
-                    <b>Acta oficial</b> · UFCStats
-                  </>
-                )
+                <>
+                  <b>Golpes y agarre</b> · minuto a minuto
+                </>
               }
             />
-            <div className={hasFilm && hasGrip ? "pelea-film pelea-film--dos" : "pelea-film"}>
-              {hasFilm ? (
-                // d-14: the film of v2/directo.html (fight-film.tsx). The old
-                // FightTimeline was retired on 6-dic-2026.
-                <FightFilm
-                  samples={filmSamples}
-                  red={fight.red}
-                  blue={fight.blue}
-                  scheduledRounds={fight.scheduledRounds}
-                  weightClass={fight.weightClass}
-                  endRound={fight.endRound}
-                  endTime={fight.endTime}
-                  beside={hasGrip}
-                  // [b-acta] the bars per round use the official record when it is whole
-                  acta={roundStats}
-                  // [e-ko-mitad] a held «End» is measured no later than the writer's last pass;
-                  // without the live row (dropped after 30 min), no later than the last sample.
-                  // Only where the row was asked for (isUpcoming); a fight with a result keeps «now».
-                  lastPass={isUpcoming ? lastKnownPass(live?.updatedAt ?? null, filmSamples) : null}
-                />
-              ) : null}
-              {/* Sale del acta de ufcstats, no del directo, así que se pinta en
-                  casi todas las fichas. Tubería propia (getFightGripStats): los
-                  asaltos SIN ACTA llegan como null, no como 0. */}
-              {hasGrip ? <FightGrip {...gripInput} /> : null}
+            <div className="pelea-film">
+              {/* d-14: the film of v2/directo.html (fight-film.tsx). The old
+                  FightTimeline was retired on 6-dic-2026. */}
+              <FightFilm
+                samples={filmSamples}
+                red={fight.red}
+                blue={fight.blue}
+                scheduledRounds={fight.scheduledRounds}
+                weightClass={fight.weightClass}
+                endRound={fight.endRound}
+                endTime={fight.endTime}
+                // [b-acta] the bars per round use the official record when it is whole
+                acta={roundStats}
+                // [e-ko-mitad] a held «End» is measured no later than the writer's last pass;
+                // without the live row (dropped after 30 min), no later than the last sample.
+                // Only where the row was asked for (isUpcoming); a fight with a result keeps «now».
+                lastPass={isUpcoming ? lastKnownPass(live?.updatedAt ?? null, filmSamples) : null}
+                // [pc-pelicula] the official grip per round, as bands inside the film
+                grip={filmGrip}
+              />
             </div>
           </div>
         </section>
+      ) : null}
+      {!hasFilm && actaFilm ? (
+        <JaulaBand id="pelicula" labelledBy="pe-t">
+          <Rotulo
+            id="pe-t"
+            title="La pelea"
+            meta={
+              <>
+                La película del acta · <b>acta oficial</b> · UFCStats
+              </>
+            }
+          />
+          <ActaFilm view={actaFilm} />
+        </JaulaBand>
       ) : null}
 
       {/* BE4 + fase 9: el desglose por asaltos (h-8: justo después de la
@@ -324,7 +359,7 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
       ) : null}
 
       {/* Fight stats (6.16) + the judges' cards (BE8, 6.13), under the result. */}
-      {!isUpcoming && !isCancelled && (statRows.length > 0 || fight.scorecards.length > 0) ? (
+      {!isUpcoming && !isCancelled && (statRows.length > 0 || fight.scorecards.length > 0 || hasGrip) ? (
         <section className="band" id="estadisticas" aria-labelledby="st-t">
           <div className="wrap">
             <Rotulo
@@ -351,6 +386,9 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
                 </p>
               </>
             ) : null}
+            {/* [pc-pelicula] «Agarrados o de pie», round by round and the whole
+                fight: the table that was FightGrip's <details> (slot 8). */}
+            {hasGrip ? <GripTable {...gripInput} /> : null}
             {/* The referee is already in the face-off panel; here, the cards.
                 Without an official winner the source does not say which corner
                 each score went to (82 fights), so none is coloured. */}
