@@ -81,6 +81,7 @@ export function EventCountdown({
   earlyPrelimsTime = null,
   look = "boxes",
   timeZone,
+  hideZeroDays = false,
 }: {
   startTime: string | null;
   eventDate: string | null;
@@ -97,6 +98,10 @@ export function EventCountdown({
   // "Europe/Madrid" under its «Hora de España» (review of 8-dic-2026, finding
   // 6). Without it: UTC on the server, the visitor's zone once mounted.
   timeZone?: string;
+  // [d-20] «clock» only: with 0 days left the box of days is not drawn (never
+  // «00 días»). Only «La sala» passes it; the home and the fighter page keep
+  // their four units as always.
+  hideZeroDays?: boolean;
 }) {
   const mounted = useSyncExternalStore(
     emptySubscribe,
@@ -134,6 +139,7 @@ export function EventCountdown({
         remaining={remaining}
         zone={timeZone ?? (mounted ? undefined : "UTC")}
         times={{ earlyPrelimsTime, prelimsTime, startTime }}
+        hideZeroDays={hideZeroDays}
       />
     );
   }
@@ -217,14 +223,33 @@ function timerName(segment: { target: string; date: Date } | undefined, zone: st
   return `Cuenta atrás hasta ${segment.target} del ${dayName(segment.date, zone)} a las ${hourMinute(segment.date, zone)}`;
 }
 
+export type ClockUnit = { label: "días" | "horas" | "min" | "seg"; value: number | null };
+
+/**
+ * The units of the «clock» look for `total` seconds left (null before
+ * mounting: «--»). With `hideZeroDays` the days go when they are 0; before
+ * mounting the four stay, as the server drew them (it cannot know).
+ */
+export function clockUnits(total: number | null, { hideZeroDays = false }: { hideZeroDays?: boolean } = {}): ClockUnit[] {
+  const units: ClockUnit[] = [
+    { label: "días", value: total != null ? Math.floor(total / 86_400) : null },
+    { label: "horas", value: total != null ? Math.floor(total / 3_600) % 24 : null },
+    { label: "min", value: total != null ? Math.floor(total / 60) % 60 : null },
+    { label: "seg", value: total != null ? total % 60 : null },
+  ];
+  return hideZeroDays && units[0].value === 0 ? units.slice(1) : units;
+}
+
 function ClockLook({
   remaining,
   zone,
   times,
+  hideZeroDays,
 }: {
   remaining: number | null;
   zone: string | undefined;
   times: { earlyPrelimsTime: string | null; prelimsTime: string | null; startTime: string | null };
+  hideZeroDays: boolean;
 }) {
   const segments = SEGMENTS.flatMap(({ key, label, target }) => {
     const date = parseEventTimestamp(times[key]);
@@ -253,12 +278,7 @@ function ClockLook({
   }
 
   const total = remaining != null ? Math.floor(remaining / 1000) : null;
-  const units = [
-    { label: "días", value: total != null ? Math.floor(total / 86_400) : null },
-    { label: "horas", value: total != null ? Math.floor(total / 3_600) % 24 : null },
-    { label: "min", value: total != null ? Math.floor(total / 60) % 60 : null },
-    { label: "seg", value: total != null ? total % 60 : null },
-  ];
+  const units = clockUnits(total, { hideZeroDays });
   return (
     <div className="clock">
       {/* the earliest segment is the one targetTime (firstSegmentStart) counts to */}

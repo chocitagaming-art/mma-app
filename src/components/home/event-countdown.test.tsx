@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { EventCountdown } from "@/components/home/event-countdown";
+import { EventCountdown, clockUnits } from "@/components/home/event-countdown";
 
 // Review of 8-dic-2026, finding 6: «La sala» heads its clock «Hora de España»,
 // but the countdown drew UTC in the first HTML and the visitor's zone after.
@@ -43,5 +43,32 @@ describe("«La sala» fixes Madrid under its «Hora de España»", () => {
     const { readFileSync } = await import("node:fs");
     const src = readFileSync("src/components/live/live-idle.tsx", "utf8");
     expect(src).toMatch(/<EventCountdown\s+look="clock"[\s\S]{0,200}timeZone="Europe\/Madrid"/);
+  });
+});
+
+// [d-20 retoques] «La sala» never draws «00 días» (the owner, 8-dic-2026): an explicit
+// option, hideZeroDays, that only the room passes. The home and the fighter page keep
+// their four boxes as always.
+describe("clockUnits · the units of the «clock» look", () => {
+  const labels = (u: ReturnType<typeof clockUnits>) => u.map((x) => x.label);
+  const FIVE_HOURS = 5 * 3600 + 7 * 60 + 9;
+
+  it("without the option: always the four units, «00 días» included", () => {
+    expect(labels(clockUnits(FIVE_HOURS))).toEqual(["días", "horas", "min", "seg"]);
+    expect(clockUnits(FIVE_HOURS)[0].value).toBe(0);
+  });
+
+  it("hideZeroDays: with 0 days the box of days is not drawn", () => {
+    const units = clockUnits(FIVE_HOURS, { hideZeroDays: true });
+    expect(labels(units)).toEqual(["horas", "min", "seg"]);
+    expect(units.map((u) => u.value)).toEqual([5, 7, 9]);
+  });
+
+  it("hideZeroDays: one day or more keeps it", () => {
+    expect(labels(clockUnits(86_400 + FIVE_HOURS, { hideZeroDays: true }))).toEqual(["días", "horas", "min", "seg"]);
+  });
+
+  it("hideZeroDays before mounting (no clock yet, «--»): the four boxes, as the server drew them", () => {
+    expect(labels(clockUnits(null, { hideZeroDays: true }))).toEqual(["días", "horas", "min", "seg"]);
   });
 });
