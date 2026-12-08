@@ -42,6 +42,15 @@ describe("directo-sin.css · «La sala»", () => {
     expect(css).toMatch(/@media \(max-width: 600px\) \{[^@]*\.dir \.sala__week \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
   });
 
+  // The mock-up's Friday (.prono/.pc): three columns with the main event across two, two at
+  // 900 px, one on a phone with the main card at full width.
+  it("the preview's cards: 3 columns, the main one spanning 2; 2 at 900 px; 1 at 600 px", () => {
+    expect(css).toMatch(/\.dir \.sala__prono \{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
+    expect(css).toMatch(/\.dir \.sala__pc--main \{[^}]*grid-column: span 2;/);
+    expect(css).toMatch(/@media \(max-width: 900px\) \{[^@]*\.dir \.sala__prono \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
+    expect(css).toMatch(/@media \(max-width: 600px\) \{[^@]*\.dir \.sala__prono \{ grid-template-columns: minmax\(0, 1fr\); \}[^@]*\.dir \.sala__pc--main \{ grid-column: auto; \}/);
+  });
+
   it("error.tsx's «Automático» note is still here", () => {
     expect(css).toContain(".dir .auto {");
   });

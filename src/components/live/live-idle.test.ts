@@ -413,6 +413,138 @@ describe("LiveIdle · «semana»: the week, the schedule, where to watch it and 
   });
 });
 
+// [d-20] «El pronóstico, congelado» as the mock-up's Friday cards (.prono/.pc):
+// the day before the night and the night's day («Pesaje y pronóstico»). The
+// main event spans two columns with the split and the bookmakers' line; the
+// lock says «Congelado» only for a frozen figure. Thursday keeps the rows.
+const FRIDAY = new Date("2026-12-04T11:00:00Z");
+/** Saturday 5 December, 11:00 in Madrid: the night's day, before the 16:00 prelims. */
+const SATURDAY_MORNING = new Date("2026-12-05T10:00:00Z");
+
+const line = (source: "model" | "casas", fightId: number, pRed: number) => ({
+  source,
+  fightId,
+  redId: fightId * 10 + 1,
+  blueId: fightId * 10 + 2,
+  pRed,
+  reason: null,
+  lowConfidence: false,
+  factors: [],
+});
+const withForecasts = (
+  model: ReturnType<typeof line>[],
+  previews: Record<number, ReturnType<typeof PREVIEW>> = {},
+  event: EventDetail = nextEvent(),
+  casas: ReturnType<typeof line>[] = [],
+): SalaExtras => ({ last: null, next: { event, weighIns: [], forecasts: { ours: [], model, casas }, previews } });
+
+/** The cards' part of the page: from the grid to the note under the block. */
+const cardsOf = (html: string) => {
+  const from = html.indexOf('aria-labelledby="previa-t"');
+  return html.slice(from, html.indexOf('class="sala__nota"', from));
+};
+const cardsByFight = (html: string) =>
+  Object.fromEntries(
+    [...cardsOf(html).matchAll(/<li class="(sala__pc[^"]*)" data-fight="(\d+)" data-src="([a-z]+)">([\s\S]*?)<\/li>/g)].map((m) => [
+      m[2],
+      { cls: m[1], src: m[3], text: text(m[4]) },
+    ]),
+  );
+
+describe("LiveIdle · «Pesaje y pronóstico»: the preview as cards", () => {
+  it("all frozen: «El pronóstico, congelado», a card per fight, the main event spanning two columns, no rows", () => {
+    const out = render({ hero: hero(), last: null, now: FRIDAY, sala: withForecasts([line("model", 40001, 0.62), line("model", 40002, 0.7)]) });
+    expect(h1s(out)).toEqual(["La sala Pesaje y pronóstico"]);
+    expect(text(out)).toContain("El pronóstico, congelado");
+    expect(text(out)).toContain("ya no se mueve");
+    const cards = cardsByFight(out);
+    expect(Object.keys(cards)).toEqual(["40001", "40002"]);
+    expect(cards["40001"].cls).toBe("sala__pc sala__pc--main");
+    expect(cards["40002"].cls).toBe("sala__pc");
+    expect(cards["40001"].text).toMatch(/^Peso Semipesado · 5 asaltos Congelado Adesanya 62 % Adesanya vs Magomedov 62 % 38 % Las casas van con Adesanya 53 % Confianza media$/);
+    expect(cards["40002"].text).toMatch(/^Peso Semipesado Congelado Rojo 70 % Rojo vs Azul · casas: Rojo 68 % Confianza alta$/);
+    // the groups keep their label above them, and no row of Thursday is drawn
+    expect(text(cardsOf(out))).toMatch(/Cartelera estelar · 19:00 .* Preliminares · 16:00/);
+    expect(out).not.toMatch(/class="sala__pv[ "]/);
+    // no headline over the cards: the main card carries the bookmakers' line
+    expect(out).not.toContain("sala-previa__t");
+  });
+
+  it("mixed: the frozen fight says «Congelado», this morning's says «Previa», and the title is neutral", () => {
+    const out = render({ hero: hero(), last: null, now: FRIDAY, sala: withForecasts([line("model", 40001, 0.62)], { 40002: PREVIEW(0.7) }) });
+    expect(text(out)).toContain("El pronóstico del modelo");
+    expect(text(out)).not.toContain("El pronóstico, congelado");
+    const cards = cardsByFight(out);
+    expect(cards["40001"]).toMatchObject({ src: "congelado" });
+    expect(cards["40001"].text).toContain("Congelado");
+    expect(cards["40002"]).toMatchObject({ src: "previa" });
+    expect(cards["40002"].text).toContain("Previa");
+    expect(cards["40002"].text).not.toContain("Congelado");
+  });
+
+  it("only this morning's preview: «La previa del modelo» and never a frozen claim on a card", () => {
+    const out = render({ hero: hero(), last: null, now: FRIDAY, sala: semana(nextEvent(), { 40001: PREVIEW(0.6), 40002: PREVIEW(0.3) }) });
+    expect(text(out)).toContain("La previa del modelo");
+    const cards = cardsByFight(out);
+    expect(Object.values(cards).map((c) => c.src)).toEqual(["previa", "previa"]);
+    for (const c of Object.values(cards)) expect(c.text).not.toContain("Congelado");
+    expect(cardsOf(out)).not.toContain("is-frozen");
+    expect(cards["40002"].text).toContain("Azul 70 %");
+  });
+
+  it("[pro] with the switch on: the favourite and the tier, no % and no bookmakers on any card", () => {
+    const sala = withForecasts([line("model", 40001, 0.47), line("model", 40002, 0.7)], {}, nextEvent(), [line("casas", 40001, 0.57)]);
+    const on = render({ hero: hero(), last: null, now: FRIDAY, sala, pro: true });
+    const part = text(cardsOf(on));
+    expect(part).not.toContain("%");
+    expect(part).not.toMatch(/casas/i);
+    expect(part).not.toContain("no coinciden");
+    const cards = cardsByFight(on);
+    expect(cards["40001"].text).toContain("Magomedov");
+    expect(cards["40001"].text).toContain("Confianza pareja");
+    expect(cards["40002"].text).toContain("Confianza alta");
+    expect(cardsOf(on)).toContain("sala__meter--off");
+    expect(part).toContain("Disponible en MMA Status Pro");
+  });
+
+  it("a fight without odds: «casas: sin cuota», never a made-up figure", () => {
+    const event = nextEvent();
+    event.bouts[1] = { ...event.bouts[1], oddsRed: null, oddsBlue: null } as EventBout;
+    const out = render({ hero: hero(), last: null, now: FRIDAY, sala: withForecasts([line("model", 40001, 0.62), line("model", 40002, 0.7)], {}, event) });
+    expect(cardsByFight(out)["40002"].text).toContain("Rojo vs Azul · casas: sin cuota");
+  });
+
+  it("the main event where the bookmakers back the other corner: «no coinciden con el modelo»", () => {
+    const out = render({ hero: hero(), last: null, now: FRIDAY, sala: withForecasts([line("model", 40001, 0.47)]) });
+    const main = cardsByFight(out)["40001"];
+    expect(main.cls).toContain("sala__pc--main");
+    expect(main.text).toContain("Magomedov 53 %");
+    expect(main.text).toContain("Las casas van con Adesanya 53 %: no coinciden con el modelo");
+  });
+
+  it("no figure for the main event: the co-main is a plain card, never dressed as the main event", () => {
+    const out = render({ hero: hero(), last: null, now: FRIDAY, sala: withForecasts([line("model", 40002, 0.7)]) });
+    const cards = cardsByFight(out);
+    expect(Object.keys(cards)).toEqual(["40002"]);
+    expect(cards["40002"].cls).toBe("sala__pc");
+  });
+
+  it("the night's own day, before the live: cards too", () => {
+    const out = render({ hero: hero(), last: null, now: SATURDAY_MORNING, sala: withForecasts([line("model", 40001, 0.62)]) });
+    expect(h1s(out)).toEqual(["La sala Pesaje y pronóstico"]);
+    expect(Object.keys(cardsByFight(out))).toEqual(["40001"]);
+  });
+
+  it("Thursday keeps the rows: no card", () => {
+    const out = render({ hero: hero(), last: null, now: THURSDAY, sala: withForecasts([line("model", 40001, 0.62), line("model", 40002, 0.7)]) });
+    expect(h1s(out)).toEqual(["La sala Semana de la velada"]);
+    expect(out.match(/class="sala__pv[ "]/g)).toHaveLength(2);
+    expect(out).not.toContain("sala__pc");
+    expect(out).not.toContain("sala__prono");
+    expect(out).toContain("sala-previa__t");
+  });
+});
+
 // [d-20] Inventory of 8-dic-2026 (/en-vivo with no event, «la esencia»): the
 // old page had two ways out («Ver la cartelera» and «Cara a cara del estelar»),
 // said WHERE the next night is, and linked the last night's main event. «La
