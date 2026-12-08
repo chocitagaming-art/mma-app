@@ -143,3 +143,17 @@ describe("/enfrentamiento: el mismo orden", () => {
     expect(client).toMatch(/className="btn btn--go hd__go"/);
   });
 });
+
+describe("hueco 7 · «Quién es mejor en qué» (option A)", () => {
+  for (const [name, src] of [
+    ["/fights/[id]", leer("../app/fights/[id]/page.tsx")],
+    ["/enfrentamiento", leer("../components/matchup-client.tsx")],
+  ] as const) {
+    it(`${name}: the radar on a cage band, titled «Quién es mejor en qué»`, () => {
+      const at = src.indexOf('id="radar"');
+      expect(at).toBeGreaterThan(-1);
+      expect(src.lastIndexOf("<JaulaBand", at)).toBeGreaterThan(src.lastIndexOf("HUECO 7", at));
+      expect(src.slice(at, at + 400)).toContain('title="Quién es mejor en qué"');
+    });
+  }
+});

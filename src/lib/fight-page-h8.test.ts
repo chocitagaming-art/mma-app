@@ -236,3 +236,14 @@ describe("estilo nuevo: sin tarjetas ni letra mono", () => {
     }
   });
 });
+
+// Integration (option A): slot 5 is «La pelea» with or without samples; the
+// film with samples keeps its words in the meta (e2e/routes.spec.ts reads them).
+describe("hueco 5 · el rótulo es «La pelea» en las dos variantes", () => {
+  const page = leer("../app/fights/[id]/page.tsx");
+  it("con muestras y sin ellas, title=\"La pelea\"; la película del combate sigue nombrada en el meta", () => {
+    expect(page.match(/id="pe-t"\s*title="La pelea"/g) ?? []).toHaveLength(2);
+    expect(page).not.toContain('title="La película del combate"');
+    expect(page).toMatch(/La película del combate · <b>golpes y agarre<\/b> · minuto a minuto/);
+  });
+});

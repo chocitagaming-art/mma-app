@@ -28,6 +28,7 @@ import type { FighterComparisonDetail, FighterSearchResult } from "@/lib/types";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { DetailHeader } from "@/components/broadcast/detail-header";
+import { JaulaBand } from "@/components/broadcast/jaula-band";
 import { FaceOff, type FaceOffFighter } from "@/components/broadcast/face-off";
 import { MirrorTable } from "@/components/broadcast/mirror-table";
 import { Rotulo } from "@/components/broadcast/rotulo";
@@ -446,15 +447,13 @@ export function MatchupClient({
               fight page (percentiles by division). With one side it draws that
               side and says what is missing; with none, the explanation. */}
           {radar ? (
-            <section className="band band--2" id="radar" aria-labelledby="rd-t">
-              <div className="wrap">
+            <JaulaBand id="radar" labelledBy="rd-t">
                 <Rotulo
                   id="rd-t"
-                  title="Radar de habilidades"
+                  title="Quién es mejor en qué"
                   meta={
                     <>
-                      <b>Percentil 0–100</b> · frente a {radar.divisionLabel ?? "su división"} (peleas UFC con
-                      estadísticas)
+                      <b>Percentil 0–100</b> · los dos, frente {radar.divisionLabel ? `al ${radar.divisionLabel.toLowerCase()}` : "a su división"} (peleas UFC con estadísticas)
                     </>
                   }
                 />
@@ -466,8 +465,7 @@ export function MatchupClient({
                     {skillRadarNotice(radar, detail.fighterA, detail.fighterB)}
                   </p>
                 ) : null}
-              </div>
-            </section>
+            </JaulaBand>
           ) : null}
 
           {/* ─── HUECO 8 · Comparativa ─── averages per UFC fight with stats,

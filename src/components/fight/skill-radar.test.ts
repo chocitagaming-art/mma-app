@@ -58,3 +58,14 @@ describe("SkillRadar (server markup)", () => {
     expect(render(null, null)).toBe("");
   });
 });
+
+describe("SkillRadar · the headline (slot 7, option A)", () => {
+  it("opens with a .titular written from the figures; a blue leader's figure is t-blue", () => {
+    const html = render(RED, BLUE);
+    expect(html).toMatch(/<p class="titular rdr-titular" data-radar-headline="">Stirling, muy superior en defensa: <b class="t-blue">\+44<\/b>/);
+    expect(html.indexOf("data-radar-headline")).toBeLessThan(html.indexOf('class="rdr__r'));
+  });
+  it("one side only: no headline", () => {
+    expect(render(RED, null)).not.toContain("data-radar-headline");
+  });
+});

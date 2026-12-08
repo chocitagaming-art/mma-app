@@ -157,6 +157,8 @@
 .titular b{color:var(--acc)}
 .titular b.t-belt{color:var(--gold-ink)}
 .titular b.t-plain{color:var(--ink)}
+/* slot 7 (option A): a blue leader of the radar headline in the blue as text */
+.rdr-titular b.t-blue{color:var(--blue-hot)}
 .titular small b{color:var(--ink);font-weight:700}
 /* Over the cage PHOTO the spotlight and the cage's lit top rail can sit right behind a figure (measured
    1.32:1 for the red, 4.46:1 even for white, /salon-de-la-fama and the fighter's streak at 1440): a dark,

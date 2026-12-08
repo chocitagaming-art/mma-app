@@ -26,6 +26,7 @@ import {
   MarketModelComparison,
 } from "@/components/market-model-comparison";
 import { actaGripRounds, buildActaFilm } from "@/lib/acta-film";
+import { otherMeetings } from "@/lib/fight-frame";
 import { buildFightGripView } from "@/lib/fight-grip-view";
 import { buildCareerFightKey, buildPastFightKey } from "@/lib/fight-key";
 import { buildFightSilhouette } from "@/lib/fight-silhouette-view";
@@ -321,6 +322,8 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
             mode: "career",
             red: { name: fight.red.name, ...careerZones.red },
             blue: { name: fight.blue.name, ...careerZones.blue },
+            // Slot 9's list (already read): «Aún no se han enfrentado» when empty.
+            metBefore: otherMeetings(meetings, fightId).length > 0,
           })
         : null;
 
@@ -427,10 +430,10 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
           <div className="wrap">
             <Rotulo
               id="pe-t"
-              title="La película del combate"
+              title="La pelea"
               meta={
                 <>
-                  <b>Golpes y agarre</b> · minuto a minuto
+                  La película del combate · <b>golpes y agarre</b> · minuto a minuto
                 </>
               }
             />
@@ -482,15 +485,13 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
           is missing (6.18); with none, the section stays with the explanation:
           until 25-jul it vanished without a word and the reader could not tell
           «no data» from «this site is broken». */}
-      <section className="band band--2" id="radar" aria-labelledby="rd-t">
-        <div className="wrap">
+      <JaulaBand id="radar" labelledBy="rd-t">
           <Rotulo
             id="rd-t"
-            title="Radar de habilidades"
+            title="Quién es mejor en qué"
             meta={
               <>
-                <b>Percentil 0–100</b> · frente a {radar.divisionLabel ?? "su división"} (peleas UFC con
-                estadísticas)
+                <b>Percentil 0–100</b> · los dos, frente {radar.divisionLabel ? `al ${radar.divisionLabel.toLowerCase()}` : "a su división"} (peleas UFC con estadísticas)
               </>
             }
           />
@@ -505,8 +506,7 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
               {skillRadarNotice(radar, fight.red, fight.blue)}
             </p>
           ) : null}
-        </div>
-      </section>
+      </JaulaBand>
 
       {/* ─── HUECO 8 · Las cifras completas ─── folded on the PHONE only, open
           on a computer (owner, 8-dic-2026). Inside: round by round (BE4), the

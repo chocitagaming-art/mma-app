@@ -1,5 +1,7 @@
+import { Fragment } from "react";
+
 import { displayLastName } from "@/lib/fight-headline";
-import { buildRadarView, type FightSkillRadar, type RadarCornerName } from "@/lib/skill-radar";
+import { buildRadarView, radarHeadline, type FightSkillRadar, type RadarCornerName } from "@/lib/skill-radar";
 
 import { SkillRadarFigure } from "./skill-radar-figure";
 
@@ -26,5 +28,26 @@ export function SkillRadar({
     blue = { name: blueName, short: blueName };
   }
 
-  return <SkillRadarFigure view={buildRadarView(radar, red, blue)} />;
+  const view = buildRadarView(radar, red, blue);
+  // Slot 7 (option A): the headline written from the figures, over the figure.
+  const headline = radarHeadline(view);
+  return (
+    <>
+      {headline ? (
+        <p className="titular rdr-titular" data-radar-headline="">
+          {headline.parts.map((p, i) =>
+            p.b ? (
+              <b key={i} className={p.corner === "blue" ? "t-blue" : undefined}>
+                {p.text}
+              </b>
+            ) : (
+              <Fragment key={i}>{p.text}</Fragment>
+            ),
+          )}
+          {headline.sub ? <small>{headline.sub}</small> : null}
+        </p>
+      ) : null}
+      <SkillRadarFigure view={view} />
+    </>
+  );
 }

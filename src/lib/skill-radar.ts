@@ -445,3 +445,89 @@ export function buildRadarView(
     blue,
   };
 }
+
+// ── Slot 7 headline («Quién es mejor en qué», option A, 8-dic-2026) ─────────
+
+export type RadarHeadlinePart = {
+  text: string;
+  b?: boolean;
+  corner?: "red" | "blue";
+};
+export type RadarHeadline = { parts: RadarHeadlinePart[]; sub: string | null };
+
+/** A gap this big is «muy superior»; under it, «por delante». */
+export const RADAR_BIG_GAP = 20;
+
+// Where each axis is won, in words, and the axis named after the figure when
+// the words do not already say it (the mock-up: «en el suelo: +25 en grappling»).
+const AXIS_ARENA: Record<keyof SkillAxes, { where: string; tail: string }> = {
+  striking: { where: "de pie", tail: " en golpeo" },
+  grappling: { where: "en el suelo", tail: " en grappling" },
+  defense: { where: "en defensa", tail: "" },
+  experience: { where: "en experiencia", tail: "" },
+  cardio: { where: "en cardio", tail: "" },
+};
+
+function listWords(items: string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`;
+}
+
+/**
+ * The headline of the radar, written from the figures: who leads the biggest
+ * gap, then the axes at parity and what the other one wins. null when a side
+ * has no figures (skillRadarNotice says what is missing).
+ */
+export function radarHeadline(view: RadarView): RadarHeadline | null {
+  if (!view.hasRed || !view.hasBlue) return null;
+  if (view.maxIndex == null) {
+    return {
+      parts: [
+        {
+          text: `Muy parejos: ninguno saca más de ${PARITY_GAP} puntos en nada`,
+        },
+      ],
+      sub: null,
+    };
+  }
+  const top = view.axes[view.maxIndex];
+  const leader: "red" | "blue" =
+    (top.red ?? 0) > (top.blue ?? 0) ? "red" : "blue";
+  const other: "red" | "blue" = leader === "red" ? "blue" : "red";
+  const gap = Math.abs((top.red ?? 0) - (top.blue ?? 0));
+  const arena = AXIS_ARENA[top.key];
+  const parts: RadarHeadlinePart[] = [
+    {
+      text: `${view[leader].short}, ${gap >= RADAR_BIG_GAP ? "muy superior" : "por delante"} ${arena.where}: `,
+    },
+    { text: `+${gap}`, b: true, corner: leader },
+  ];
+  if (arena.tail) parts.push({ text: arena.tail });
+
+  const both = view.axes.filter((a) => a.red != null && a.blue != null);
+  const parity = both.filter(
+    (a) => Math.abs((a.red ?? 0) - (a.blue ?? 0)) <= PARITY_GAP,
+  );
+  const otherWins = both.filter(
+    (a) => (a[other] ?? 0) - (a[leader] ?? 0) > PARITY_GAP,
+  );
+  const sentences: string[] = [];
+  if (parity.length > 0) {
+    sentences.push(
+      `En ${listWords(parity.map((a) => a.label.toLowerCase()))} van parejos.`,
+    );
+  }
+  const otherShort = view[other].short;
+  if (otherWins.length === 0) {
+    sentences.push(`${otherShort} no le gana en nada.`);
+  } else {
+    const wins = otherWins.map(
+      (a) =>
+        `${a.label.toLowerCase()} (+${(a[other] ?? 0) - (a[leader] ?? 0)})`,
+    );
+    sentences.push(
+      `${otherShort} ${otherWins.length === 1 ? "solo le gana" : "le gana"} en ${listWords(wins)}.`,
+    );
+  }
+  return { parts, sub: sentences.join(" ") };
+}

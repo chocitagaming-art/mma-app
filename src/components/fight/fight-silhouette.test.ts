@@ -133,6 +133,12 @@ describe("wiring (d-11)", () => {
     expect(existsSync(join(root, "src/components/fighter/strike-silhouette.tsx"))).toBe(false);
   });
 
+  // Integration: slot 9's meetings (pc-orden) already reach the page, so the
+  // upcoming fight can say «Aún no se han enfrentado» exactly, at no extra query.
+  it("/fights/[id] upcoming: metBefore comes from the other meetings of the pair", () => {
+    expect(fightPage).toMatch(/mode: "career",[\s\S]{0,400}metBefore: otherMeetings\(meetings, fightId\)\.length > 0/);
+  });
+
   it("the 60 s of getFightDetail stay as they are", () => {
     expect(read("src/lib/queries/fights.ts")).not.toMatch(/getFightDetail[\s\S]{0,400}revalidate:\s*(?!60\b)\d+/);
     expect(read("src/lib/queries/fights.ts")).toMatch(/getFightDetailCached = unstable_cache\([\s\S]{0,200}revalidate: 60,/);
