@@ -1,6 +1,6 @@
 /* Retransmisión design system (s22), ported from docs/experiments/2026-11-26-remodelacion/final/sistema.css.
-   Changes vs the mock-up: the accent token is --acc and there is no radius token (shadcn owns both names); light theme = :root:not(.dark)
-   (next-themes class); fonts from next/font variables; photos from /hero/*.v1.webp. The rules that style html,
+   Changes vs the mock-up: the accent token is --acc and there is no radius token (shadcn owns both names); no light theme
+   (d-9, 8-dic-2026: the site is dark only); fonts from next/font variables; photos from /hero/*.v1.webp. The rules that style html,
    body and bare elements live in retransmision-base.css and are NOT imported until batch 2 (the shell). */
 @layer components {
 /* =====================================================================
@@ -87,14 +87,6 @@
   --img-frente:url("/hero/jaula-frente.v2.webp");
   /* their real proportions: the photo layer never gets taller than this (see §12) */
   --malla-ar:1672/941; --frente-ar:1918/820;
-}
-/* light theme: only themed bands change. Header, ticker, hero, cage bands stay on air */
-:root:not(.dark){
-  --bg:#ececef; --bg-2:#e0e0e5; --plate:#ffffff; --plate-2:#f5f5f7; --rule:#c4c4cc;
-  --ink:#0b0b0d; --ink-2:#37373e; --ink-3:#55555e;   /* ink-3 5.6:1 on the worst light bg */
-  --acc:#c4070d; --blue:#0a5fc2; --gold-ink:#875800;
-  --sel:rgba(210,10,10,.22);
-  --sk-shine:rgba(255,255,255,.72);
 }
 @media (max-width:640px){
   :root{--img-pabellon:url("/hero/arena-movil.v1.webp");--img-malla:url("/hero/jaula-vertical.v2.webp");--malla-ar:1024/1536}

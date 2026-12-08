@@ -80,9 +80,8 @@ describe("retransmision.css · the shine of the loading skeletons", () => {
     expect(frames).not.toMatch(/background-position|filter|left|width/);
   });
 
-  it("the band has its own tone in each theme and on air", () => {
+  it("the band has its tone on the page and on air (dark only since d-9)", () => {
     expect(ruleFor(CSS, ":root")).toMatch(/--sk-shine:/);
-    expect(ruleFor(CSS, ":root:not(.dark)")).toMatch(/--sk-shine:/);
     expect(ruleFor(CSS, ".air")).toMatch(/--sk-shine:/);
   });
 
