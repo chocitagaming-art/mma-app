@@ -14,14 +14,18 @@
 // Never key by position in the returned array.
 
 import {
+  MAX_PERIOD,
   ROUND_SECONDS,
   periodForSeconds,
+  runningClockSeconds,
+  sampleElapsedSeconds,
   timelineElapsed,
   type FightTimeline,
   type FightTimelineSample,
   type TimelinePoint,
 } from "@/lib/fight-timeline";
 import { endedWords, liveClock, REST_WORD } from "@/lib/live-clock";
+import { roundBell } from "@/lib/live-event";
 
 export type FilmCorner = "red" | "blue";
 export type FilmMarkKind = "kd" | "td" | "sub";
@@ -223,19 +227,106 @@ function filmNight(samples: readonly FightTimelineSample[]): readonly FightTimel
   return firstPost < 0 ? samples : samples.slice(0, firstPost + 1);
 }
 
+/** ESPN's status when it calls the fight over while the sample is still 'in'. */
+const END_OF_FIGHT_STATUS = "STATUS_END_OF_FIGHT";
+
+/** The second a sample's OWN clock gives (null with none: «-», no clock), read against the series before it. */
+function ownSeconds(night: readonly FightTimelineSample[], elapsed: readonly number[], i: number): number | null {
+  return sampleElapsedSeconds(night[i], i > 0 ? elapsed[i - 1] : null);
+}
+
+/** Whether a second lies in the first FILM_LATE_BURST_SECONDS of a round after the 1st. */
+function inLateWindow(seconds: number): boolean {
+  const p = periodForSeconds(seconds);
+  return p > 1 && seconds - (p - 1) * ROUND_SECONDS <= FILM_LATE_BURST_SECONDS;
+}
+
+/**
+ * Review 8-dic (Codex, finding 4): the round of a CONFIRMED finish inside the
+ * late-burst window (a KO 5 s into the R2), else null. Confirmed: ESPN's 'post'
+ * or End of fight, never «End of round» with time left (ESPN also tags a round
+ * still being fought so: 15409). Its strikes are the final round's, so in that
+ * round nothing is moved back.
+ */
+function finishInWindow(night: readonly FightTimelineSample[], elapsed: readonly number[]): number | null {
+  const i = night.findIndex((s) => s.state === "post" || s.statusName === END_OF_FIGHT_STATUS);
+  if (i < 0 || !inLateWindow(elapsed[i])) return null;
+  return periodForSeconds(elapsed[i]);
+}
+
 /**
  * The round each sample's cumulative figures close, on the film's own X axis
  * (timelineElapsed): its round, or the one before within the first
  * FILM_LATE_BURST_SECONDS of a round. Never the 'post' sample: a KO 5 s into a
  * round is that round's. Shared by the bars, the pills and their tie-breaks,
  * so they never disagree.
+ *
+ * Review 8-dic (Codex): the move back needs the sample's OWN clock in the
+ * window (finding 3: a sample with no clock after one at R2 4:56 inherits its
+ * second, and it may be minutes later); a sample with no clock of its own is
+ * its period's, even where the axis puts it on the cut. And once ESPN confirms
+ * a finish inside the window, nothing of that round moves back (finding 4).
  */
 function filmSampleRounds(night: readonly FightTimelineSample[], elapsed: readonly number[]): number[] {
+  const finish = finishInWindow(night, elapsed);
   return night.map((sample, i) => {
     const p = periodForSeconds(elapsed[i]);
-    if (p <= 1 || sample.state === "post") return p;
-    return elapsed[i] - (p - 1) * ROUND_SECONDS <= FILM_LATE_BURST_SECONDS ? p - 1 : p;
+    if (sample.state === "post") return p;
+    const own = ownSeconds(night, elapsed, i);
+    if (own == null) return Math.max(p, Math.min(MAX_PERIOD, sample.period));
+    if (p === finish) return p;
+    return periodForSeconds(own) === p && inLateWindow(own) ? p - 1 : p;
   });
+}
+
+/**
+ * Review 8-dic (Codex, finding 1): whether the sample PROVES its round (the one
+ * filmSampleRounds cuts it in) is over: the bell (End of round with the clock
+ * run out, or «-»: roundBell), a running clock at 0:00, ESPN's 'post' or End of
+ * fight, or a sample of the next round moved back by its own clock.
+ */
+function closesItsRound(sample: FightTimelineSample, round: number): boolean {
+  if (sample.period > round) return true;
+  if (sample.period !== round) return false;
+  if (sample.state === "post" || sample.statusName === END_OF_FIGHT_STATUS) return true;
+  return roundBell(sample.statusName, sample.displayClock) || runningClockSeconds(sample.displayClock) === 0;
+}
+
+/**
+ * [t6-4] review 8-dic (Codex, finding 1): whether each round 1..rounds has its
+ * STATISTICAL CLOSE: a sample with BOTH corners' strikes, cut in that round,
+ * that proves the round is over (closesItsRound). Without it a round's figures
+ * may be half the round (its last sample 3 minutes before the bell), so it is
+ * neither painted nor told. The 10 s window stays for the burst ESPN drops
+ * after the close. A finish inside that window leaves the round before it
+ * open (its burst and the finish's strikes are mixed).
+ */
+export function filmRoundClosed(
+  samples: readonly FightTimelineSample[],
+  redId: number | null,
+  blueId: number | null,
+  rounds: number,
+): boolean[] {
+  const closed: boolean[] = Array(Math.max(0, rounds)).fill(false);
+  if (redId == null || blueId == null) return closed;
+  const night = filmNight(samples);
+  if (night.length === 0) return closed;
+  const elapsed = timelineElapsed(night);
+  const cut = filmSampleRounds(night, elapsed);
+  night.forEach((sample, i) => {
+    const p = cut[i];
+    if (p > rounds) return;
+    const both = sample.byFighter[String(redId)]?.ssl != null && sample.byFighter[String(blueId)]?.ssl != null;
+    if (both && closesItsRound(sample, p)) closed[p - 1] = true;
+  });
+  // Review 8-dic (second pass on finding 4): a finish inside the late-burst
+  // window keeps that round's strikes in it, and with them the late burst ESPN
+  // may drop of the round before: the two cannot be told apart. The round
+  // before keeps only its bell's figures, maybe without its burst (a colour or
+  // a sentence that flips who did more), so it is not closed.
+  const finish = finishInWindow(night, elapsed);
+  if (finish != null && finish - 2 >= 0 && finish - 2 < closed.length) closed[finish - 2] = false;
+  return closed;
 }
 
 export type FilmRoundCorner = {
@@ -280,9 +371,9 @@ export function filmRoundStrikes(
   const night = filmNight(samples);
   if (night.length === 0) return [];
   const elapsed = timelineElapsed(night);
-  // the rounds started (the row of the round on shows from its first sample)
-  const rounds = Math.max(...elapsed.map((s) => periodForSeconds(s)));
   const cut = filmSampleRounds(night, elapsed);
+  // the rounds started (the row of the round on shows from its first sample)
+  const rounds = Math.max(...elapsed.map((s) => periodForSeconds(s)), ...cut);
   const corner = (id: number | null): FilmRoundCorner[] => {
     const key = id == null ? null : String(id);
     const ssl: (number | null)[] = Array(rounds + 1).fill(null);
@@ -325,59 +416,45 @@ export function filmRoundStrikes(
  * never counts). A round with no sample of its own carries the count of the
  * one before (0 in it); a correction that lowers the count gives 0, never a
  * negative.
+ *
+ * Review 8-dic (Codex, finding 2): a figure ESPN did not send is UNKNOWN, not 0.
+ * A round's end is the figure of the fighter's LAST sample in it; when that
+ * sample lacks it, the round is null, and so is the next one (no base).
  */
 function perRound(
   samples: readonly FightTimelineSample[],
   fighterId: number | null,
   rounds: number,
   pick: (side: { tdl: number | null; ctrl: number | null }) => number | null,
-): number[] {
+): (number | null)[] {
   const night = filmNight(samples);
-  const atEnd: (number | null)[] = Array(rounds + 1).fill(null);
+  // undefined: no sample of the fighter in the round; null: his last one lacks the figure
+  const atEnd: (number | null | undefined)[] = Array(rounds + 1).fill(undefined);
   if (fighterId != null && night.length > 0) {
     const cut = filmSampleRounds(night, timelineElapsed(night));
     night.forEach((sample, i) => {
       const side = sample.byFighter[String(fighterId)];
-      const value = side ? pick(side) : null;
       const p = cut[i];
-      if (value != null && p <= rounds) atEnd[p] = value;
+      if (side && p <= rounds) atEnd[p] = pick(side);
     });
   }
-  const out: number[] = [];
-  let prev = 0;
+  const out: (number | null)[] = [];
+  let prev: number | null = 0;
   for (let p = 1; p <= rounds; p++) {
-    const cur = atEnd[p] ?? prev;
-    out.push(Math.max(0, cur - prev));
+    const end = atEnd[p];
+    const cur: number | null = end === undefined ? prev : end;
+    out.push(cur == null || prev == null ? null : Math.max(0, cur - prev));
     prev = cur;
   }
   return out;
 }
 
-/**
- * [t6-4] Whether each round 1..rounds has at least one sample of this fighter
- * with his strikes (same cut). The ingestion keeps, each pass, only the corners
- * ESPN served (mma-ingesta espn_live_stats.collect_fight_stats): a round with
- * none would read 0 for him, and the next one would carry both rounds.
- */
-export function filmRoundSampled(samples: readonly FightTimelineSample[], fighterId: number | null, rounds: number): boolean[] {
-  const seen: boolean[] = Array(rounds).fill(false);
-  if (fighterId == null) return seen;
-  const night = filmNight(samples);
-  if (night.length === 0) return seen;
-  const cut = filmSampleRounds(night, timelineElapsed(night));
-  night.forEach((sample, i) => {
-    const p = cut[i];
-    if (p <= rounds && sample.byFighter[String(fighterId)]?.ssl != null) seen[p - 1] = true;
-  });
-  return seen;
-}
-
-/** [t6-4] Takedowns landed in each round 1..rounds, from ESPN's cumulative `tdl`. */
-export function filmRoundTakedowns(samples: readonly FightTimelineSample[], fighterId: number | null, rounds: number): number[] {
+/** [t6-4] Takedowns landed in each round 1..rounds, from ESPN's cumulative `tdl` (null: ESPN did not send it). */
+export function filmRoundTakedowns(samples: readonly FightTimelineSample[], fighterId: number | null, rounds: number): (number | null)[] {
   return perRound(samples, fighterId, rounds, (s) => s.tdl);
 }
 
-/** [t6-4] Seconds of control in each round 1..rounds, from ESPN's cumulative `ctrl`. */
-export function filmRoundControl(samples: readonly FightTimelineSample[], fighterId: number | null, rounds: number): number[] {
+/** [t6-4] Seconds of control in each round 1..rounds, from ESPN's cumulative `ctrl` (null: ESPN did not send it). */
+export function filmRoundControl(samples: readonly FightTimelineSample[], fighterId: number | null, rounds: number): (number | null)[] {
   return perRound(samples, fighterId, rounds, (s) => s.ctrl);
 }

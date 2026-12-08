@@ -449,3 +449,63 @@ describe("filmRoundTakedowns y filmRoundControl: derribos y control de cada asal
     expect(filmRoundControl([], RED, 2)).toEqual([0, 0]);
   });
 });
+
+// ── Review (Codex, 8-dic) ───────────────────────────────────────────────────
+describe("[review 8-dic] el corte de los 10 s solo con el reloj de la propia muestra", () => {
+  const withStatus = (
+    period: number,
+    clock: string | null,
+    red: Side,
+    blue: Side,
+    status: string,
+    state: "in" | "post" = "in",
+  ): FightTimelineSample => {
+    const mapped = mapFightTimelineSample({
+      state,
+      status_name: status,
+      period,
+      display_clock: clock,
+      stats: { [RED]: { ssl: 0, ...red }, [BLUE]: { ssl: 0, ...blue } },
+      sampled_at: "2026-11-29 22:00:00+00",
+    });
+    if (!mapped) throw new Error("bad fixture");
+    return mapped;
+  };
+
+  it("hallazgo 3: una muestra SIN reloj tras otra del R2 a 4:56 es del R2 (no hereda el traslado al R1)", () => {
+    const night = [
+      withStatus(1, "-", { ssl: 10 }, { ssl: 5 }, "STATUS_END_OF_ROUND"),
+      sample(2, "4:56", { ssl: 12 }, { ssl: 5 }), // R1's late burst: R1
+      sample(2, "", { ssl: 20 }, { ssl: 9 }), // no clock of its own: its period, the R2
+    ];
+    expect(filmRoundStrikes(night, RED, BLUE)).toEqual([
+      { round: 1, red: { ssl: 12, tsl: null }, blue: { ssl: 5, tsl: null } },
+      { round: 2, red: { ssl: 8, tsl: null }, blue: { ssl: 4, tsl: null } },
+    ]);
+  });
+
+  it("hallazgo 4: KO a los 5 s del R2: los golpes de la finalización son del R2 en cuanto ESPN la confirma ('post')", () => {
+    const night = [
+      withStatus(1, "-", { ssl: 10 }, { ssl: 5 }, "STATUS_END_OF_ROUND"),
+      sample(2, "4:55", { ssl: 14 }, { ssl: 5 }), // the KO's strikes
+      withStatus(2, "4:55", { ssl: 14 }, { ssl: 5 }, "STATUS_END_OF_ROUND"),
+      withStatus(2, "0:05", { ssl: 14 }, { ssl: 5 }, "STATUS_FINAL", "post"),
+    ];
+    expect(filmRoundStrikes(night, RED, BLUE)).toEqual([
+      { round: 1, red: { ssl: 10, tsl: null }, blue: { ssl: 5, tsl: null } },
+      { round: 2, red: { ssl: 4, tsl: null }, blue: { ssl: 0, tsl: null } },
+    ]);
+    // before ESPN confirms it, those seconds may still be the R1's late burst
+    expect(filmRoundStrikes(night.slice(0, 2), RED, BLUE)[0].red.ssl).toBe(14);
+  });
+
+  it("hallazgo 2: un derribo o un control que ESPN no mandó es desconocido (null), no un cero", () => {
+    const night = [
+      withStatus(1, "-", { ssl: 10 }, { ssl: 10, tdl: 1, ctrl: 30 }, "STATUS_END_OF_ROUND"),
+      sample(2, "3:00", { ssl: 12, tdl: 0, ctrl: 0 }, { ssl: 11, tdl: 1, ctrl: 30 }),
+    ];
+    expect(filmRoundTakedowns(night, RED, 2)).toEqual([null, null]);
+    expect(filmRoundTakedowns(night, BLUE, 2)).toEqual([1, 0]);
+    expect(filmRoundControl(night, RED, 2)).toEqual([null, null]);
+  });
+});

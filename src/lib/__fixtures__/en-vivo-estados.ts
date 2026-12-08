@@ -327,8 +327,8 @@ export function cannedCardRounds(): CardRoundRow[] {
     const td = { red: filmRoundTakedowns(samples, redId, rounds.length), blue: filmRoundTakedowns(samples, blueId, rounds.length) };
     rounds.forEach((r, i) => {
       rows.push(
-        { fightId: bout.fightId, fighterId: redId, round: r.round, sigStrikesLanded: r.red.ssl, takedownsLanded: td.red[i] },
-        { fightId: bout.fightId, fighterId: blueId, round: r.round, sigStrikesLanded: r.blue.ssl, takedownsLanded: td.blue[i] },
+        { fightId: bout.fightId, fighterId: redId, round: r.round, sigStrikesLanded: r.red.ssl, takedownsLanded: td.red[i] ?? 0 },
+        { fightId: bout.fightId, fighterId: blueId, round: r.round, sigStrikesLanded: r.blue.ssl, takedownsLanded: td.blue[i] ?? 0 },
       );
     });
   }

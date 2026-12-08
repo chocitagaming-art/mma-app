@@ -456,7 +456,10 @@ export function RoundsLegendLine({
       <span className="rd-l__m">
         Más golpes: <b className="rd-l__r">{`${legend.red.name} ${legend.red.n}`}</b> ·{" "}
         <b className="rd-l__b">{`${legend.blue.name} ${legend.blue.n}`}</b>
+        {/* Review 8-dic (Codex, finding 6): a tie-broken round was not «más golpes»: counted apart */}
+        {legend.tieBroken > 0 ? ` · ${legend.tieBroken} ${legend.tieBroken === 1 ? "desempatado" : "desempatados"}` : null}
         {legend.even > 0 ? ` · ${legend.even} ${legend.even === 1 ? "igualado" : "igualados"}` : null}
+        {legend.pending > 0 ? ` · ${legend.pending} sin desempatar` : null}
       </span>
       <span className="rd-l__n">{legend.note}</span>
     </p>
@@ -466,9 +469,9 @@ export function RoundsLegendLine({
 /**
  * [t6-4] Mejora 3: the pills and the line under them. Each CLOSED round in
  * `calls` takes the colour of whoever landed more significant strikes (rd--r /
- * rd--b; rd--tb marks a tie-break, rd--even «igualado»), and the line says
- * «Más golpes: X n · Y m» with the tie-breaks and «no es la tarjeta de los
- * jueces». With no closed round yet the line is there, hidden, so the state
+ * rd--b; rd--tb marks a tie-break, rd--even «igualado», a pending tie-break no
+ * class), and the line says «Más golpes: X n · Y m» (only rounds won in
+ * strikes), the tie-broken apart, and «no es la tarjeta de los jueces». With no closed round yet the line is there, hidden, so the state
  * line keeps its height when the first round closes (P0-4).
  */
 function Rounds({ marks, calls, focus }: { marks: RoundMark[]; calls: RoundCall[]; focus: LiveRow }) {
@@ -480,11 +483,13 @@ function Rounds({ marks, calls, focus }: { marks: RoundMark[]; calls: RoundCall[
         {marks.map((mark, i) => {
           // In the break the round just closed is still ESPN's period («live»): it is closed, so it takes its colour too.
           const c = mark === "done" || mark === "live" ? byRound.get(i + 1) : undefined;
+          // Review 8-dic (Codex, finding 6): a closed round is «terminado», never «en curso».
+          const shown: RoundMark = c ? "done" : mark;
           const title = c ? roundCallTitle(c, red.name, blue.name) : undefined;
           const cls = [
             "rd",
-            `rd--${mark}`,
-            c ? (c.winner === "red" ? "rd--r" : c.winner === "blue" ? "rd--b" : "rd--even") : null,
+            `rd--${shown}`,
+            c ? (c.winner === "red" ? "rd--r" : c.winner === "blue" ? "rd--b" : c.pending ? null : "rd--even") : null,
             c && c.winner != null && c.by !== "ssl" ? "rd--tb" : null,
           ]
             .filter(Boolean)
@@ -493,7 +498,7 @@ function Rounds({ marks, calls, focus }: { marks: RoundMark[]; calls: RoundCall[
             <li
               key={i}
               className={cls}
-              aria-label={`Asalto ${i + 1}: ${ROUND_WORDS[mark]}${title ? `; ${title}` : ""}`}
+              aria-label={`Asalto ${i + 1}: ${ROUND_WORDS[shown]}${title ? `; ${title}` : ""}`}
               title={title}
             >
               R{i + 1}

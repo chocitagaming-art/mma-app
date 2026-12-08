@@ -17,8 +17,32 @@ import { expectNoHorizontalOverflow, fakeYouTubeEmbeds } from "./helpers";
 const PROJECTS = new Set(["escritorio-dark", "movil-dark"]);
 type State = "combate" | "descanso" | "resultado" | "entre";
 
-test.beforeEach(({}, testInfo) => {
+// Review 8-dic (Codex, finding 8): every test FAILS on a page error or a
+// console error (a hydration mismatch, React #418, only says so there). The
+// listeners go on BEFORE the page loads: what happens before is never seen.
+const ERRORS = new WeakMap<Page, string[]>();
+
+function watchErrors(page: Page): void {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(`pageerror: ${String(e)}`));
+  page.on("console", (m) => {
+    if (m.type() !== "error") return;
+    // Vercel's analytics script only exists on Vercel: locally it 404s (as despachos.spec.ts).
+    if (/\/_vercel\//.test(m.location().url) || /\/_vercel\//.test(m.text())) return;
+    errors.push(`console: ${m.text()} (${m.location().url})`);
+  });
+  ERRORS.set(page, errors);
+}
+
+test.beforeEach(({ page }, testInfo) => {
   test.skip(!PROJECTS.has(testInfo.project.name), "t6-4: escritorio-dark and movil-dark are enough");
+  watchErrors(page);
+});
+
+test.afterEach(({ page }, testInfo) => {
+  if (testInfo.status === "skipped") return;
+  const errors = ERRORS.get(page) ?? [];
+  expect(errors, `errores de página o de consola:\n${errors.join("\n")}`).toEqual([]);
 });
 
 async function open(page: Page, context: BrowserContext, baseURL: string | undefined, state: State): Promise<void> {
@@ -28,6 +52,10 @@ async function open(page: Page, context: BrowserContext, baseURL: string | undef
     { name: "en_vivo_fixture_senal", value: "directo", domain: host, path: "/" },
   ]);
   await fakeYouTubeEmbeds(page);
+  // The header's chip asks /api/live/now, which reads the base: with the canned
+  // page and no DATABASE_URL it answers its designed 503 («no chip»), a console
+  // error of the setup, not of the page. Stubbed as cabecera-raya.spec.ts does.
+  await page.route("**/api/live/now", (route) => route.fulfill({ status: 200, json: { phase: "none" } }));
   await page.goto("/en-vivo");
   await expect(
     page.locator(`[data-en-vivo-fixture="${state}"]`),

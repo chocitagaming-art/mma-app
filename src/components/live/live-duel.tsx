@@ -608,6 +608,26 @@ export function openerNoOddsNote(opener: LiveRow): string | null {
 /** A needle's left offset, to a tenth of a percent (needleX: red is the left end). */
 const needleLeft = (pRed: number) => `${Math.round(needleX(pRed) * 10) / 10}%`;
 
+/**
+ * Review 8-dic (Codex, finding 7): how close (points of the bar) the two
+ * needles may be before the white one covers the grey one. A needle is 4 px
+ * with a 2 px ring, so they overlap under 6 px apart: 2 points of the phone's
+ * ~340 px bar.
+ */
+const NEEDLE_NEAR = 2;
+
+/**
+ * Side by side when they would overlap: the one further left (the bookmakers'
+ * on a tie) gets ndl--lo, the other ndl--hi (directo-duelo.css moves each to
+ * its side of its own spot); null for each when they are apart.
+ */
+function needleSides(casasPRed: number, modelPRed: number): { casas: string | null; model: string | null } {
+  const c = needleX(casasPRed);
+  const m = needleX(modelPRed);
+  if (Math.abs(c - m) >= NEEDLE_NEAR) return { casas: null, model: null };
+  return c <= m ? { casas: "ndl--lo", model: "ndl--hi" } : { casas: "ndl--hi", model: "ndl--lo" };
+}
+
 /** «Adesanya 60 %», or «A la par». */
 const pickWords = (line: ModelVsCasas["model"]) => (line.corner ? `${line.name} ${line.pct}${NBSP}%` : "A la par");
 
@@ -642,6 +662,7 @@ function ModelBar({
   const who = (line: ModelVsCasas["model"]) =>
     line.corner ? `a ${line.corner === "red" ? red.name : blue.name} un ${line.pct}${NBSP}%` : "a los dos a la par";
   const done = decided(fase);
+  const sides = needleSides(v.casas.pRed, v.model.pRed);
   return (
     <div className="pr pr--mc">
       <p className="pred__h mc__h">
@@ -658,10 +679,10 @@ function ModelBar({
         aria-label={`Las casas dan ${who(v.casas)}; el modelo, ${who(v.model)}`}
       >
         <span className="mc__mid" aria-hidden="true"></span>
-        <span className="ndl ndl--c" style={{ left: needleLeft(v.casas.pRed) }} aria-hidden="true">
+        <span className={`ndl ndl--c${sides.casas ? ` ${sides.casas}` : ""}`} style={{ left: needleLeft(v.casas.pRed) }} aria-hidden="true">
           <b>Casas</b>
         </span>
-        <span className="ndl ndl--m" style={{ left: needleLeft(v.model.pRed) }} aria-hidden="true">
+        <span className={`ndl ndl--m${sides.model ? ` ${sides.model}` : ""}`} style={{ left: needleLeft(v.model.pRed) }} aria-hidden="true">
           <b>Modelo</b>
         </span>
       </div>

@@ -648,6 +648,11 @@
   .dir .ndl { position: absolute; top: -7px; bottom: -7px; width: 4px; margin-left: -2px; box-shadow: 0 0 0 2px var(--bg); }
   .dir .ndl--m { background: var(--ink); }
   .dir .ndl--c { background: var(--ink-3); }
+  /* Review 8-dic (Codex, finding 7): with the same figure the white needle covered the grey one.
+     Closer than NEEDLE_NEAR (live-duel.tsx) they go side by side: each 4 px needle 1 px off its
+     spot, so the other's 2 px ring touches it and never covers it. */
+  .dir .ndl--lo { margin-left: -5px; }
+  .dir .ndl--hi { margin-left: 1px; }
   .dir .ndl b {
     position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap;
     font: 700 .66rem/1 var(--f-display); font-stretch: 112%; letter-spacing: .05em; text-transform: uppercase;
