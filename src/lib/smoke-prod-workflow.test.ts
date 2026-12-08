@@ -370,3 +370,27 @@ describe("smoke-prod.yml · las citas a número de línea siguen apuntando bien"
     }
   });
 });
+
+// Revisión de Codex del 8-dic-2026, hallazgo 4: d-9 («todo negro») dejó solo los
+// proyectos «*-dark» en playwright.config.ts y los dos pasos del smoke seguían
+// pidiendo «escritorio-light»: Playwright aborta con «Project(s) not found»
+// antes de comprobar nada. Todo --project de un workflow debe existir.
+describe("los workflows solo piden proyectos de Playwright que existen", () => {
+  const leerRaiz = (ruta: string) => readFileSync(fileURLToPath(new URL(`../../${ruta}`, import.meta.url)), "utf8");
+  const config = leerRaiz("playwright.config.ts");
+  const viewports = [...(config.match(/const VIEWPORTS = \{([\s\S]*?)\} as const;/)?.[1] ?? "").matchAll(/^\s*(\w+):/gm)].map(
+    (m) => m[1],
+  );
+  const sufijo = config.match(/name: `\$\{name\}(-\w+)`/)?.[1];
+  const proyectos = viewports.map((v) => `${v}${sufijo}`);
+
+  it("la config declara sus proyectos (guarda del parseo de arriba)", () => {
+    expect(proyectos).toEqual(["movil-dark", "tablet-dark", "escritorio-dark"]);
+  });
+
+  it("smoke-prod.yml: cada --project es uno de ellos", () => {
+    const pedidos = [...leerRaiz(".github/workflows/smoke-prod.yml").matchAll(/--project=([\w-]+)/g)].map((m) => m[1]);
+    expect(pedidos.length).toBeGreaterThan(0);
+    for (const p of pedidos) expect(proyectos, p).toContain(p);
+  });
+});

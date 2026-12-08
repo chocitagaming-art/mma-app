@@ -308,12 +308,12 @@ jobs:
 
       # Un solo proyecto: los proyectos de playwright.config son combinaciones de
       # viewport y tema, y estas pruebas son de contrato de API, no de
-      # renderizado. Correr los seis repetiría las mismas 10 llamadas seis veces.
+      # renderizado. Correr los tres repetiría las mismas 10 llamadas tres veces.
       - name: Smoke de las APIs desplegadas
         # Sólo si el dominio sirve ESTE commit. Contra el anterior, un verde
         # aquí no significa nada — es el fallo del 30-jul, pero al revés.
         if: steps.esperar.outputs.verificado == 'true'
-        run: npx playwright test e2e/api.spec.ts --project=escritorio-light
+        run: npx playwright test e2e/api.spec.ts --project=escritorio-dark
 
       # SEO (fase 6): canónicas y datos estructurados de las rutas dinámicas.
       # Está aquí y no en ci.yml porque su modo de fallo es SILENCIOSO: si
@@ -325,7 +325,7 @@ jobs:
       # navegador, y el chromium que necesita la restante ya está instalado.
       - name: Comprobar canónicas y datos estructurados en producción
         if: steps.esperar.outputs.verificado == 'true'
-        run: npx playwright test e2e/seo.spec.ts --project=escritorio-light
+        run: npx playwright test e2e/seo.spec.ts --project=escritorio-dark
 
       - name: Guardar el informe si algo falla
         if: failure()
