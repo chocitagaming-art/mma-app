@@ -16,6 +16,7 @@ import type { FichaActaRound } from "@/lib/film-ficha";
 import type { FightTimelineSample } from "@/lib/fight-timeline";
 import type { EventForecasts } from "@/lib/forecasts";
 import type { FightPreview } from "@/lib/previews";
+import type { CardRoundRow } from "@/lib/queries/card-round-stats";
 import type { EventBout, EventDetail, EventWeighIn, LastEventResults, NextEventHero } from "@/lib/types";
 
 /** The seven states the page draws (plan-t6 D2-D7, D9). */
@@ -116,6 +117,12 @@ export type SalaExtras = {
     samples: FightTimelineSample[];
     acta: FichaActaRound[];
     forecasts: EventForecasts | null;
+    /**
+     * [d-20] «Revive la última»: the official record per round of the WHOLE
+     * last card (getCardRoundStats); null when the read failed (no player,
+     * the recap stays). Optional: a `last` built by hand has none.
+     */
+    cardRounds?: CardRoundRow[] | null;
   } | null;
   next: {
     event: EventDetail;

@@ -10,6 +10,7 @@ import "./directo-bandas.css";
 import "./directo-sin.css";
 import "./directo-cae.css";
 import "./directo-pagina.css";
+import "./directo-revive.css";
 
 // Loading UI of /en-vivo (tanda 6b, piece B7; final/v2/carga.html, «EN
 // DIRECTO»), drawn with the system's .sk blocks under .carga (the grey and the

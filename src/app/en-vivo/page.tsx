@@ -41,6 +41,7 @@ import "./directo-bandas.css";
 import "./directo-sin.css";
 import "./directo-cae.css";
 import "./directo-pagina.css";
+import "./directo-revive.css";
 
 // /en-vivo, the night of the event (tanda 6b, piece B12; final/v2/directo.html).
 // One chain, all on the server: loadLiveSnapshot (the reads) → buildLiveView

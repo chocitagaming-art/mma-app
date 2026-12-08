@@ -546,6 +546,9 @@ describe("LiveIdle · «Pesaje y pronóstico»: the preview as cards", () => {
     expect(out).not.toContain("sala__pc");
     expect(out).not.toContain("sala__prono");
     expect(out).toContain("sala-previa__t");
+  });
+});
+
 // [d-20] «¿Quién gana? Tú contra el modelo» (maqueta-envivo, Friday pane, Fase
 // 2): after the preview in «semana», every fight of the next card; its Sunday
 // result renders nothing on the server (the picks are in the browser).

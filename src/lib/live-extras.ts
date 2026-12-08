@@ -3,6 +3,7 @@ import { salaPhase } from "@/lib/live-sala";
 import type { LiveSnapshot } from "@/lib/live-snapshot";
 import type { LiveExtras, LiveView, SalaExtras } from "@/lib/live-view-types";
 import { getFightPreview, type FightPreview } from "@/lib/previews";
+import { getCardRoundStats } from "@/lib/queries/card-round-stats";
 import { getFinishedFightRecap } from "@/lib/queries/finished-fight-recap";
 import { getMainFightFigures } from "@/lib/queries/main-fight-figures";
 import { getEventForecasts } from "@/lib/queries/model-forecasts";
@@ -100,13 +101,16 @@ async function loadSala(
     // Finding 3 (8-dic-2026): a FINISHED fight, so its samples and record go
     // through one 5-minute cache (getFinishedFightRecap); every read here is
     // cached now. The live film elsewhere keeps its uncached readers.
-    const [mainRaw, recap, forecasts] = await Promise.all([
+    // [d-20] «Revive la última»: the record per round of the whole card, ONE
+    // cached read (lib/queries/card-round-stats.ts); failing → null, no player.
+    const [mainRaw, recap, forecasts, cardRounds] = await Promise.all([
       main ? quietly("getMainFightFigures", () => getMainFightFigures(main.fightId)) : Promise.resolve(null),
       main ? quietly("getFinishedFightRecap", () => getFinishedFightRecap(main.fightId)) : Promise.resolve(null),
       quietly("getEventForecasts (last)", () => getEventForecasts(lastEvent.id)),
+      quietly("getCardRoundStats (last)", () => getCardRoundStats(lastEvent.id)),
     ]);
     return {
-      last: { mainRaw, samples: recap?.samples ?? [], acta: recap?.acta ?? [], forecasts },
+      last: { mainRaw, samples: recap?.samples ?? [], acta: recap?.acta ?? [], forecasts, cardRounds },
       next: null,
     };
   }
