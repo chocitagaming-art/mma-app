@@ -208,6 +208,36 @@ export function filmTotals(
   return { red: corner("red", redId), blue: corner("blue", blueId) };
 }
 
+/**
+ * [t6-4] review 8-dic: the first seconds of a round still belong to the one
+ * before. ESPN does not always drop a round's burst in the break: in 21254 of
+ * the 1105 Osmanli's R2 burst (+6 sig., +6 total) came 4 s INTO the R3, after
+ * two break samples and before 31 s with no change; counted in the R2 his R2
+ * is 17, the official record's.
+ */
+export const FILM_LATE_BURST_SECONDS = 10;
+
+/** The night of the bars: up to ESPN's FIRST 'post' sample (the re-count hours later never counts). */
+function filmNight(samples: readonly FightTimelineSample[]): readonly FightTimelineSample[] {
+  const firstPost = samples.findIndex((s) => s.state === "post");
+  return firstPost < 0 ? samples : samples.slice(0, firstPost + 1);
+}
+
+/**
+ * The round each sample's cumulative figures close, on the film's own X axis
+ * (timelineElapsed): its round, or the one before within the first
+ * FILM_LATE_BURST_SECONDS of a round. Never the 'post' sample: a KO 5 s into a
+ * round is that round's. Shared by the bars, the pills and their tie-breaks,
+ * so they never disagree.
+ */
+function filmSampleRounds(night: readonly FightTimelineSample[], elapsed: readonly number[]): number[] {
+  return night.map((sample, i) => {
+    const p = periodForSeconds(elapsed[i]);
+    if (p <= 1 || sample.state === "post") return p;
+    return elapsed[i] - (p - 1) * ROUND_SECONDS <= FILM_LATE_BURST_SECONDS ? p - 1 : p;
+  });
+}
+
 export type FilmRoundCorner = {
   /** Significant strikes landed in the round. */
   ssl: number;
@@ -224,7 +254,9 @@ export type FilmRound = { round: number; red: FilmRoundCorner; blue: FilmRoundCo
  * the one at the last sample of the round before. Rounds are cut on the film's
  * own X axis (timelineElapsed), so the break sample (clock «-», on period·300)
  * closes its round: ESPN drops a round's strikes in a burst when it ends (1105,
- * end of R1: Osmanli 1 → 17) and they belong to that round.
+ * end of R1: Osmanli 1 → 17) and they belong to that round. [t6-4] So do the
+ * first FILM_LATE_BURST_SECONDS of the next round (filmSampleRounds): the burst
+ * sometimes comes there.
  *
  * Only the rounds already started (live, the row of the round on grows). A
  * correction that lowers the count gives 0 in that round, never a negative bar.
@@ -245,11 +277,12 @@ export function filmRoundStrikes(
   redId: number | null,
   blueId: number | null,
 ): FilmRound[] {
-  const firstPost = samples.findIndex((s) => s.state === "post");
-  const night = firstPost < 0 ? samples : samples.slice(0, firstPost + 1);
+  const night = filmNight(samples);
   if (night.length === 0) return [];
   const elapsed = timelineElapsed(night);
+  // the rounds started (the row of the round on shows from its first sample)
   const rounds = Math.max(...elapsed.map((s) => periodForSeconds(s)));
+  const cut = filmSampleRounds(night, elapsed);
   const corner = (id: number | null): FilmRoundCorner[] => {
     const key = id == null ? null : String(id);
     const ssl: (number | null)[] = Array(rounds + 1).fill(null);
@@ -258,7 +291,7 @@ export function filmRoundStrikes(
     night.forEach((sample, i) => {
       const side = key == null ? undefined : sample.byFighter[key];
       if (!side) return;
-      const p = periodForSeconds(elapsed[i]);
+      const p = cut[i];
       if (side.ssl != null) ssl[p] = side.ssl;
       if (side.tsl != null) {
         tsl[p] = side.tsl;
@@ -299,15 +332,14 @@ function perRound(
   rounds: number,
   pick: (side: { tdl: number | null; ctrl: number | null }) => number | null,
 ): number[] {
-  const firstPost = samples.findIndex((s) => s.state === "post");
-  const night = firstPost < 0 ? samples : samples.slice(0, firstPost + 1);
+  const night = filmNight(samples);
   const atEnd: (number | null)[] = Array(rounds + 1).fill(null);
   if (fighterId != null && night.length > 0) {
-    const elapsed = timelineElapsed(night);
+    const cut = filmSampleRounds(night, timelineElapsed(night));
     night.forEach((sample, i) => {
       const side = sample.byFighter[String(fighterId)];
       const value = side ? pick(side) : null;
-      const p = periodForSeconds(elapsed[i]);
+      const p = cut[i];
       if (value != null && p <= rounds) atEnd[p] = value;
     });
   }
@@ -330,12 +362,11 @@ function perRound(
 export function filmRoundSampled(samples: readonly FightTimelineSample[], fighterId: number | null, rounds: number): boolean[] {
   const seen: boolean[] = Array(rounds).fill(false);
   if (fighterId == null) return seen;
-  const firstPost = samples.findIndex((s) => s.state === "post");
-  const night = firstPost < 0 ? samples : samples.slice(0, firstPost + 1);
+  const night = filmNight(samples);
   if (night.length === 0) return seen;
-  const elapsed = timelineElapsed(night);
+  const cut = filmSampleRounds(night, timelineElapsed(night));
   night.forEach((sample, i) => {
-    const p = periodForSeconds(elapsed[i]);
+    const p = cut[i];
     if (p <= rounds && sample.byFighter[String(fighterId)]?.ssl != null) seen[p - 1] = true;
   });
   return seen;

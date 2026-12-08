@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { mapFightTimelineSample, type FightTimelineSample } from "@/lib/fight-timeline";
+import { ANDRUSCA, FILM_21254, OSMANLI } from "@/lib/__fixtures__/film-21254";
 import { closedRoundCalls, closedThrough, resultStory, roundCallTitle, roundsLegend, roundWinner } from "@/lib/live-round-winner";
 
 // [t6-4] Mejora 3 (option 3 + 3b-2 of maqueta-t6-4-directo-4-mejoras.html): who
@@ -158,6 +159,17 @@ describe("closedRoundCalls: de las muestras de ESPN a los asaltos cerrados", () 
     if (!s) throw new Error("bad sample");
     return s;
   };
+
+  // Review 8-dic: ESPN dropped Osmanli's R2 burst (+6) 4 s into the R3 of 21254.
+  // At that sample the R2 pill must already carry it (17 for Osmanli, as the
+  // official record), not the 11 of the break. 🪤 The R2 is still Andrusca's,
+  // 18 a 17: ESPN's LIVE count gave Andrusca 4 more than the record (13) and
+  // there is no cut that fixes that; the line already says it is not the card.
+  it("21254 a 4:56 del R3: el R2 ya cuenta la ráfaga que ESPN soltó al empezar el R3 (Osmanli 17, como el acta)", () => {
+    const through = closedThrough({ state: "combate", period: 3, rest: false, endRound: null });
+    const r2 = closedRoundCalls(FILM_21254.slice(0, 28), ANDRUSCA, OSMANLI, through)[1];
+    expect([r2.round, r2.red.ssl, r2.blue.ssl]).toEqual([2, 18, 17]);
+  });
 
   it("con muestras de un solo rincón: nada (ni color, ni línea, ni frase)", () => {
     const solo = [oneSide(1, "3:00", 8), oneSide(1, "-", 19), oneSide(2, "-", 30), oneSide(3, "-", 45)];

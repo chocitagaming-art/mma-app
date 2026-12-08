@@ -462,7 +462,8 @@ describe("LiveFilm · barritas por asalto y reloj «quedan» (1105, 21254)", () 
     expect(rb.match(/class="film__rbt film__rbt--r"/g)).toHaveLength(3);
     expect(rb.match(/class="film__rbt film__rbt--b"/g)).toHaveLength(3);
     const figures = [...rb.matchAll(/<b>(\d+)<\/b><small>\/(\d+)<\/small>/g)].map((m) => `${m[1]}/${m[2]}`);
-    expect(figures).toEqual(["14/24", "17/72", "17/26", "11/51", "6/16", "14/39"]);
+    // [t6-4] review 8-dic: Osmanli's R2 burst, dropped 4 s into the R3, counts in the R2
+    expect(figures).toEqual(["14/24", "17/72", "18/27", "17/57", "5/15", "8/33"]);
     // one scale: Osmanli's 72 of R1 is the full cell; Andrusca's R1 track 24/72, filled 14/24
     expect(rb).toContain('style="width:100%"><i style="width:23.6%"');
     expect(rb).toContain('style="width:33.3%"><i style="width:58.3%"');

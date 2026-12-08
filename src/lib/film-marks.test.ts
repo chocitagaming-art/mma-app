@@ -291,12 +291,31 @@ describe("filmClockOn: el reloj de la película en curso = el del marcador (la �
 describe("filmRoundStrikes: las barritas por asalto (sig. y totales de cada esquina)", () => {
   const night = FILM_21254.slice(0, 42);
 
-  it("la 1105 como la maqueta: R1 14/24 · 17/72, R2 17/26 · 11/51, R3 6/16 · 14/39", () => {
+  // [t6-4] review 8-dic: the mock-up said R2 17/26 · 11/51, R3 6/16 · 14/39. But
+  // ESPN dropped Osmanli's R2 burst (+6 sig., +6 total) 4 s INTO the R3 (row 28,
+  // «4:56», after two break samples at 31|28 and 31 s with no change after it):
+  // the first FILM_LATE_BURST_SECONDS of a round belong to the round before. With
+  // it, Osmanli's R2 is 17, as the official record (ACTA_21254: 13 · 17).
+  it("la 1105: R1 14/24 · 17/72, R2 18/27 · 17/57, R3 5/15 · 8/33 (la ráfaga del R2 que llegó a 4:56 del R3, en el R2)", () => {
     expect(filmRoundStrikes(night, ANDRUSCA, OSMANLI)).toEqual([
       { round: 1, red: { ssl: 14, tsl: 24 }, blue: { ssl: 17, tsl: 72 } },
-      { round: 2, red: { ssl: 17, tsl: 26 }, blue: { ssl: 11, tsl: 51 } },
-      { round: 3, red: { ssl: 6, tsl: 16 }, blue: { ssl: 14, tsl: 39 } },
+      { round: 2, red: { ssl: 18, tsl: 27 }, blue: { ssl: 17, tsl: 57 } },
+      { round: 3, red: { ssl: 5, tsl: 15 }, blue: { ssl: 8, tsl: 33 } },
     ]);
+  });
+
+  it("los primeros segundos de un asalto son del anterior: a 4:56 del R3, el R2 ya trae la ráfaga y el R3 va a 0", () => {
+    const at = filmRoundStrikes(FILM_21254.slice(0, 28), ANDRUSCA, OSMANLI);
+    expect(at.map((r) => r.round)).toEqual([1, 2, 3]);
+    expect(at[1]).toEqual({ round: 2, red: { ssl: 18, tsl: 27 }, blue: { ssl: 17, tsl: 57 } });
+    expect(at[2]).toEqual({ round: 3, red: { ssl: 0, tsl: 0 }, blue: { ssl: 0, tsl: 0 } });
+  });
+
+  it("pasados esos segundos, ya es del asalto nuevo; y la muestra 'post' de un KO al empezar un asalto se queda en su asalto", () => {
+    const later = [sample(1, "-", { ssl: 10 }, { ssl: 5 }), sample(2, "4:45", { ssl: 13 }, { ssl: 5 })];
+    expect(filmRoundStrikes(later, RED, BLUE)[1]).toEqual({ round: 2, red: { ssl: 3, tsl: null }, blue: { ssl: 0, tsl: null } });
+    const ko = [sample(1, "-", { ssl: 10 }, { ssl: 5 }), sample(2, "4:55", { ssl: 14 }, { ssl: 5 }, "post")];
+    expect(filmRoundStrikes(ko, RED, BLUE)[1]).toEqual({ round: 2, red: { ssl: 4, tsl: null }, blue: { ssl: 0, tsl: null } });
   });
 
   it("suman lo mismo que la cifra grande de la película (37 | 42)", () => {
@@ -312,7 +331,7 @@ describe("filmRoundStrikes: las barritas por asalto (sig. y totales de cada esqu
     ]);
     const at = filmRoundStrikes(FILM_21254.slice(0, 35), ANDRUSCA, OSMANLI);
     expect(at.map((r) => r.round)).toEqual([1, 2, 3]);
-    expect(at[2]).toEqual({ round: 3, red: { ssl: 4, tsl: 7 }, blue: { ssl: 11, tsl: 25 } });
+    expect(at[2]).toEqual({ round: 3, red: { ssl: 3, tsl: 6 }, blue: { ssl: 5, tsl: 19 } });
   });
 
   // [pelicula] fix 6-dic (revisión): the bars stop at ESPN's FIRST 'post' sample. A later
@@ -323,8 +342,8 @@ describe("filmRoundStrikes: las barritas por asalto (sig. y totales de cada esqu
     expect(filmRoundStrikes(FILM_21254, ANDRUSCA, OSMANLI)).toEqual(filmRoundStrikes(night, ANDRUSCA, OSMANLI));
     expect(filmRoundStrikes(FILM_21254, ANDRUSCA, OSMANLI)[2]).toEqual({
       round: 3,
-      red: { ssl: 6, tsl: 16 },
-      blue: { ssl: 14, tsl: 39 },
+      red: { ssl: 5, tsl: 15 },
+      blue: { ssl: 8, tsl: 33 },
     });
     // the first 'post' counts (it may bring the last burst of the round); what follows does not
     const tail = [
@@ -413,6 +432,16 @@ describe("filmRoundTakedowns y filmRoundControl: derribos y control de cada asal
     const down = [sample(1, "-", { tdl: 2, ctrl: 40 }), sample(2, "4:00", { tdl: 1, ctrl: 30 })];
     expect(filmRoundTakedowns(down, RED, 2)).toEqual([2, 0]);
     expect(filmRoundControl(down, RED, 2)).toEqual([40, 0]);
+  });
+
+  it("mismo corte que las barras: lo que sube en los primeros segundos de un asalto es del anterior", () => {
+    const late = [
+      sample(1, "-", { tdl: 1, ctrl: 40 }, { tdl: 0, ctrl: 0 }),
+      sample(2, "4:56", { tdl: 2, ctrl: 50 }, { tdl: 0, ctrl: 0 }), // R1's late figures
+      sample(2, "3:00", { tdl: 3, ctrl: 90 }, { tdl: 0, ctrl: 0 }),
+    ];
+    expect(filmRoundTakedowns(late, RED, 2)).toEqual([2, 1]);
+    expect(filmRoundControl(late, RED, 2)).toEqual([50, 40]);
   });
 
   it("sin id o sin muestras: ceros", () => {
