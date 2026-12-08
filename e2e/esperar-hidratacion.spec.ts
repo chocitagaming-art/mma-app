@@ -9,7 +9,7 @@ import { esperarHidratacion } from "./helpers";
 // after the `load` that page.goto waits for. Until d-9 the parser stalled on
 // next-themes' inline script until the CSS arrived, so the content was revealed
 // before the first paint and that wait never showed; since d-9 «/en-vivo
-// (previa)» measured the root fallback (the home's skeleton, «Cargando la
+// (previa)» measured the root fallback (until d-9 the home's skeleton, «Cargando la
 // portada…») in 4 of 8 runs: 0 rows instead of 12.
 //
 // The page here is that state by hand, as React's script leaves it: the
@@ -19,7 +19,7 @@ test("esperarHidratacion no vuelve mientras React tiene contenido listo sin reve
   test.skip(testInfo.project.name !== "escritorio-dark", "no depende del ancho: basta un proyecto");
   await page.setContent(`<!DOCTYPE html>
 <html class="dark"><body><main>
-<!--$?--><template id="B:0"></template><p role="status">Cargando la portada…</p><!--/$-->
+<!--$?--><template id="B:0"></template><p role="status">Cargando…</p><!--/$-->
 </main>
 <div hidden id="S:0"><div id="real">La cartelera</div></div>
 <script>

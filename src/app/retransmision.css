@@ -1735,10 +1735,10 @@ textarea.inp{min-height:216px;resize:vertical}
 }
 @media (prefers-reduced-motion:reduce){.p4tabs__ink{transition:none}}
 
-/* ---------- d-1 Portada: esqueleto (app/loading.tsx, final/v2/carga.html?vista=portada) ----------
+/* ---------- d-1 Portada: esqueleto (app/(portada)/loading.tsx, final/v2/carga.html?vista=portada) ----------
    The home's first screen while it loads: ticker, C header over the arena, tape and Resultados,
-   in the home's order. Every rule hangs from .pcarga (the root loading.tsx, also shown on a client
-   navigation to routes without their own). The stage takes .cara--portada's --stage (loading.test.ts
+   in the home's order. Every rule hangs from .pcarga (the (portada) group's loading.tsx: only the home
+   shows it since d-9). The stage takes .cara--portada's --stage (loading.test.ts
    checks they match), so the real header lands on the same box. The shine is §17's. */
 @layer components{
   .pcarga .sk{display:block;flex:none;background:color-mix(in srgb,var(--ink) 11%,transparent)}

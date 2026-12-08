@@ -22,7 +22,7 @@ describe("slotPlacement", () => {
 });
 
 describe("the home page renders the slot in both places", () => {
-  const page = readFileSync(path.join(process.cwd(), "src/app/page.tsx"), "utf8");
+  const page = readFileSync(path.join(process.cwd(), "src/app/(portada)/page.tsx"), "utf8");
   it("top: before Resultados", () => {
     const top = page.indexOf('placement="top"');
     const results = page.indexOf('data-home-section="resultados"');

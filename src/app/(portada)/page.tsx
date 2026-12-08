@@ -23,7 +23,7 @@ import { getUfcShorts, type UfcShortsList } from "@/lib/ufc-shorts";
 
 // «Resultados»: the main event winner's full-body photo between the headline
 // and the box (portada-res). Its own file, not retransmision.css (the T6b's).
-import "./portada-resultados.css";
+import "../portada-resultados.css";
 
 // Home data (stats, destacados, noticias) cambia como mucho a diario, no en vivo.
 // ISR: servir estático y revalidar cada 30 minutos en vez de consultar la BD en

@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 // e2e/portada-cartelera.spec.ts («portada-res», «movil-3»).
 
 const css = readFileSync(fileURLToPath(new URL("./portada-resultados.css", import.meta.url)), "utf8");
-const page = readFileSync(fileURLToPath(new URL("./page.tsx", import.meta.url)), "utf8");
+const page = readFileSync(fileURLToPath(new URL("./(portada)/page.tsx", import.meta.url)), "utf8");
 
 /** The text of the first `@media <query> {…}` block (balanced braces). */
 function mediaBlock(query: string): string {
@@ -99,7 +99,7 @@ describe("portada-resultados.css", () => {
   });
 
   it("the home imports it (page.tsx), not retransmision.css", () => {
-    expect(page).toContain('import "./portada-resultados.css";');
+    expect(page).toContain('import "../portada-resultados.css";');
   });
 
   // [d-20] (8-dic): /en-vivo's «La sala» no longer draws the home's .hres recap, so it does not

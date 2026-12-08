@@ -144,7 +144,7 @@ describe("sitios que pintan EventLiveEmbed", () => {
     expect(
       cuerpo,
       "la consulta de la portada ya no excluye el evento con el estelar caído: " +
-        "ahora hace falta pasarle `eventOver` a <EventLiveEmbed> en app/page.tsx",
+        "ahora hace falta pasarle `eventOver` a <EventLiveEmbed> en app/(portada)/page.tsx",
     ).toContain("AND NOT ${MAIN_EVENT_FINISHED_SQL}");
   });
 
@@ -156,7 +156,7 @@ describe("sitios que pintan EventLiveEmbed", () => {
     // otra consulta. Así que se cablean las dos puntas: la portada le pasa el
     // `nextEvent` de getNextEventHero, y el hueco no consulta la base por su
     // cuenta.
-    const portada = leerFuente("app/page.tsx");
+    const portada = leerFuente("app/(portada)/page.tsx");
     expect(portada, "la portada ya no saca el próximo evento de getNextEventHero").toContain(
       "getNextEventHero()",
     );

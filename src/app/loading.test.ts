@@ -1,61 +1,39 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import HomeLoading from "@/app/loading";
+import RootLoading from "@/app/loading";
 
-// The home's skeleton (d-1, final/v2/carga.html?vista=portada): the new home's
-// first screen in its order — ticker, C header over the arena, tape,
-// Resultados — drawn with the system's .sk shapes, and a stage as tall as the
-// real one (.cara--portada), so nothing jumps when the page swaps in.
-describe("/: el esqueleto de carga de la portada", () => {
-  const html = renderToStaticMarkup(createElement(HomeLoading));
+// [d-9] The ROOT loading.tsx is the first Suspense fallback of EVERY route:
+// Next 16 sends it as the first boundary of <main> even on routes that have
+// their own loading.tsx, and React 19.2 holds a fallback on screen up to
+// 300 ms before revealing what streamed in. While it was the home's skeleton,
+// /fights/[id], /en-vivo or /enfrentamiento opened cold showed «Cargando la
+// portada…» for 300-500 ms. Now it names no page and draws no other page's
+// shapes: the home's skeleton lives in app/(portada)/loading.tsx.
+describe("el loading.tsx raíz: un respaldo neutro para todas las rutas", () => {
+  const html = renderToStaticMarkup(createElement(RootLoading));
+  const text = html.replace(/<[^>]+>/g, "");
 
-  // Painted, but NOT an <h1>: while the page swaps in, the skeleton and the
-  // real page live together for a moment, and two h1 broke the e2e that
-  // measures the home header in production (and a screen reader would hear two
-  // main headings). The real h1 is the page's.
-  it("dice que carga y pinta el titular fijo de la portada, sin ser un h1", () => {
-    expect(html).toMatch(/^<div class="pcarga" aria-busy="true">/);
-    expect(html).toContain('role="status"');
-    expect(html).toContain("Cargando la portada…");
-    expect(html).not.toMatch(/<h1[\s>]/);
-    const titular = html.match(/<p class="pcarga__h"[^>]*>[\s\S]*?<\/p>/)?.[0] ?? "";
-    expect(titular.replace(/<[^>]+>/g, "")).toBe("Inteligenciade combate");
+  it("anuncia la carga de forma genérica, con role=status y aria-busy", () => {
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toMatch(/<[^>]+role="status"[^>]*>Cargando…</);
+    expect(text).toBe("Cargando…");
   });
 
-  it("va en el orden de la portada nueva: cinta, cabecera C, comparativa y Resultados", () => {
-    const at = (needle: string) => {
-      const i = html.indexOf(needle);
-      expect(i, `falta ${needle}`).toBeGreaterThanOrEqual(0);
-      return i;
-    };
-    const order = [
-      at('class="pcarga__tk"'),
-      at('class="pcarga__cx air dark"'),
-      at("Próxima velada"),
-      at('class="pcarga__tape"'),
-      at(">Resultados</h2>"),
-      at('class="board pcarga__board"'),
-    ];
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(html.match(/<span class="sk sk--t"><\/span><span class="sk sk--t"><\/span><span class="sk sk--t"><\/span>/g)).toHaveLength(7);
-    expect(html.match(/class="fr"/g)).toHaveLength(5);
+  it("no es el esqueleto de ninguna página: ni la portada ni sus formas", () => {
+    expect(text.toLowerCase()).not.toContain("portada");
+    expect(html).not.toContain("pcarga");
+    expect(html).not.toMatch(/class="[^"]*\bsk\b/);
+    expect(html).not.toMatch(/<h[1-6][\s>]/);
+    expect(html).not.toMatch(/<(ol|ul|li|table|a|img)[\s>]/);
   });
 
-  it("sin listas de verdad ni el <Skeleton> de shadcn: solo las formas del sistema", () => {
-    expect(html).not.toMatch(/<(ol|ul|li|table)[\s>]/);
-    expect(html).not.toContain('data-slot="skeleton"');
-    expect(html).toContain('class="sk ');
-  });
-
-  it("la cabecera mide lo mismo que la real (--stage de .cara--portada)", () => {
-    const css = readFileSync(join(process.cwd(), "src/app/retransmision.css"), "utf8");
-    const stage = /\.cara--portada\{--stage:([^}]+)\}/.exec(css)?.[1];
-    expect(stage, "la portada real ya no declara su --stage").toBeTruthy();
-    expect(css).toContain(`.pcarga__cx{--stage:${stage};`);
-    expect(css).toMatch(/\.pcarga__stage\{[^}]*height:var\(--stage\)/);
+  // Without a height, <main> (flex-1) collapses around it and the footer rises
+  // into view, then drops when the page arrives. It covers the screen on the
+  // house's dark background instead.
+  it("ocupa la pantalla sobre el fondo de la casa, para que el pie no suba y baje", () => {
+    const root = /^<div class="([^"]+)"/.exec(html)?.[1] ?? "";
+    expect(root.split(" ")).toEqual(expect.arrayContaining(["bg-background", "min-h-screen"]));
   });
 });

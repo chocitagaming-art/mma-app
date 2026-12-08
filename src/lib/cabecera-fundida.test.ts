@@ -39,7 +39,7 @@ describe("the home has no pink live banner", () => {
   const leer = (ruta: string) => readFileSync(fileURLToPath(new URL(ruta, import.meta.url)), "utf8");
 
   it("page.tsx does not mount <LiveBanner /> nor import it", () => {
-    const page = leer("../app/page.tsx");
+    const page = leer("../app/(portada)/page.tsx");
     expect(page).not.toMatch(/LiveBanner/);
     expect(page).not.toMatch(/live-banner/);
   });
