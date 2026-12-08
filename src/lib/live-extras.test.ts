@@ -11,7 +11,7 @@ import type { LastEventResults, NextEventHero } from "@/lib/types";
 // unmount the video, as the weigh-ins did before s3).
 
 const calls: string[] = [];
-const fail = { body: false, hero: false, last: false };
+const fail = { body: false, hero: false, last: false, cardRounds: false };
 const bodies = new Map<number, WinnerBody | null>();
 
 vi.mock("@/lib/queries/event-form", () => ({
@@ -76,6 +76,16 @@ vi.mock("@/lib/queries/finished-fight-recap", () => ({
     return { samples: [], acta: [] };
   },
 }));
+// [d-20] «Revive la última»: the record per round of the WHOLE last card, one read per event.
+vi.mock("@/lib/queries/card-round-stats", () => ({
+  getCardRoundStats: async (id: number) => {
+    calls.push(`cardrounds:${id}`);
+    if (fail.cardRounds) {
+      throw new Error("fight_stats_rounds timeout");
+    }
+    return CARD_ROUNDS;
+  },
+}));
 vi.mock("@/lib/queries/model-forecasts", () => ({
   getEventForecasts: async (id: number) => {
     calls.push(`forecasts:${id}`);
@@ -89,6 +99,10 @@ vi.mock("@/lib/previews", () => ({
   },
 }));
 
+const CARD_ROUNDS = [
+  { fightId: 30001, fighterId: 4411, round: 1, sigStrikesLanded: 19, takedownsLanded: 0 },
+  { fightId: 30001, fighterId: 4412, round: 1, sigStrikesLanded: 7, takedownsLanded: 1 },
+];
 const BODY: WinnerBody = {
   fullBodyUrl: "https://example.test/full.png",
   standingBodyUrl: null,
@@ -156,6 +170,7 @@ beforeEach(() => {
   fail.body = false;
   fail.hero = false;
   fail.last = false;
+  fail.cardRounds = false;
   bodies.clear();
   lastEvent = LAST;
   hero = HERO;
@@ -193,14 +208,44 @@ describe("loadLiveExtras · real path", () => {
 
   it("estado sin («revive»: no date on the next event): the next event, the last one and the room's reads of its main event", async () => {
     const extras = await loadLiveExtras(view("sin", null), snap());
-    expect(calls.sort()).toEqual(["figures:30001", "forecasts:1100", "hero", "last", "recap:30001"]);
+    expect(calls.sort()).toEqual(["cardrounds:1100", "figures:30001", "forecasts:1100", "hero", "last", "recap:30001"]);
     expect(extras).toEqual({
       bodies: null,
       nextHero: HERO,
       lastEvent: LAST,
       lastWinnerBody: null,
-      sala: { last: { mainRaw: { official: [], sample: null, scorecards: [] }, samples: [], acta: [], forecasts: null }, next: null },
+      sala: {
+        last: {
+          mainRaw: { official: [], sample: null, scorecards: [] },
+          samples: [],
+          acta: [],
+          forecasts: null,
+          cardRounds: CARD_ROUNDS,
+        },
+        next: null,
+      },
     });
+  });
+
+  it("estado sin («revive»): [d-20] the card's record per round failing → cardRounds null (no player), the rest stays", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fail.cardRounds = true;
+    const extras = await loadLiveExtras(view("sin", null), snap());
+    expect(extras.sala?.last?.cardRounds).toBeNull();
+    expect(extras.sala?.last?.mainRaw).toEqual({ official: [], sample: null, scorecards: [] });
+    expect(extras.lastEvent).toBe(LAST);
+  });
+
+  it("estado sin («revive»): [d-20] the card's record is read for the LAST event, once, and never in «semana» or live", async () => {
+    await loadLiveExtras(view("sin", null), snap());
+    expect(calls.filter((c) => c.startsWith("cardrounds:"))).toEqual(["cardrounds:1100"]);
+    calls.length = 0;
+    hero = HERO_SEMANA;
+    await loadLiveExtras(view("sin", null), snap());
+    expect(calls.some((c) => c.startsWith("cardrounds:"))).toBe(false);
+    calls.length = 0;
+    await loadLiveExtras(view("combate", { red: 6250, blue: 6693 }), snap());
+    expect(calls.some((c) => c.startsWith("cardrounds:"))).toBe(false);
   });
 
   it("estado sin («semana»: two days to the next night): its detail, weigh-in, forecasts and a preview per named fight", async () => {

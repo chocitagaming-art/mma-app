@@ -15,6 +15,7 @@ import "./directo-bandas.css";
 import "./directo-sin.css";
 import "./directo-cae.css";
 import "./directo-pagina.css";
+import "./directo-revive.css";
 
 // T3-A (adversarial review, HIGH): a passing DB hiccup during an automatic
 // router.refresh() used to fall into the ROOT error boundary, which unmounts

@@ -1,0 +1,320 @@
+/* /en-vivo · «Revive la última» ([d-20], maqueta-envivo, the Sunday-Wednesday pane, phase 2): the last night
+   replayed fight by fight (components/live/live-revive.tsx, .rv*) and the spoiler cover of «Así acabó la
+   última» (.rvv). Route CSS: imported from page.tsx, loading.tsx and error.tsx, never from globals.css.
+
+   🪤 Every rule hangs from the page root, .dir (directo-css.test). Keyframes are global: dir-*.
+   Tokens: only those of retransmision.css. Motion: only the result's plate slides in (opacity and
+   transform); the film's bars grow by the player's own frames (it jumps to each fight's end with
+   reduced motion), and the @media below stops the slide. The live states draw none of these classes:
+   the Saturday is not touched. */
+
+@layer components {
+  .dir .sala-revive .rotulo { margin-bottom: var(--s5); }
+
+  .dir .rv {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 330px;
+    gap: var(--s5);
+    align-items: start;
+  }
+  .dir .rv__main { position: relative; min-width: 0; background: var(--air-panel); border: 1px solid var(--rule); }
+  .dir .rv__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2) 14px;
+    padding: var(--s3) var(--s4);
+    border-bottom: 1px solid var(--rule);
+    background: var(--bg-2);
+  }
+  .dir .rv__bar .lbl { color: var(--ink-2); }
+  .dir .rv__clock {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--s2);
+    font-size: 1.35rem;
+  }
+  .dir .rv__clock small {
+    font: 600 .8125rem/1 var(--f-display);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+
+  /* the duel */
+  .dir .rv__duel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--s3);
+    padding: 18px var(--s4) var(--s2);
+  }
+  .dir .rv__f { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
+  .dir .rv__f--b { flex-direction: row-reverse; text-align: right; }
+  .dir .rv__face {
+    position: relative;
+    width: 64px;
+    height: 64px;
+    flex: none;
+    clip-path: var(--cut-oct);
+    background: var(--plate-2);
+    overflow: hidden;
+  }
+  .dir .rv__face--r { box-shadow: inset 0 0 0 2px var(--tally-fill); }
+  .dir .rv__face--b { box-shadow: inset 0 0 0 2px var(--blue-fill); }
+  .dir .rv__n { min-width: 0; }
+  .dir .rv__n strong {
+    display: block;
+    font: 800 clamp(1.3rem, 2.4vw, 2rem)/.95 var(--f-display);
+    font-stretch: 66%;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--ink);
+  }
+  .dir .rv__n small { display: block; margin-top: var(--s1); font: 500 .8125rem/1.2 var(--f-text); color: var(--ink-3); }
+  .dir .rv__f.is-lose strong { color: var(--ink-3); }
+  .dir .rv__s { display: flex; align-items: center; gap: 10px; }
+  .dir .rv__s .num { font-size: clamp(2rem, 4vw, 3rem); min-width: 2ch; text-align: center; }
+  .dir .rv__sr { color: var(--tally-hot); }
+  .dir .rv__sb { color: var(--blue-hot); }
+  .dir .rv__s i {
+    font: 700 .8125rem/1 var(--f-display);
+    font-style: normal;
+    color: var(--ink-3);
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    text-align: center;
+  }
+
+  /* the result strip: in the flow, between the duel and the film, never on top of the data */
+  .dir .rv__res {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px var(--s4);
+    min-height: 66px;
+    margin: var(--s2) var(--s4) 0;
+    padding: var(--s2) var(--s3);
+    background: var(--bg-2);
+    border: 1px solid #1d1d23;
+    text-align: center;
+  }
+  .dir .rv__idle {
+    font: 600 .8125rem/1.3 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .dir .rv__w {
+    padding: .12em .5em .08em .35em;
+    font: 800 clamp(1.5rem, 2.6vw, 2.1rem)/1 var(--f-display);
+    font-stretch: 68%;
+    text-transform: uppercase;
+    color: #fff;
+    background: var(--plate-2);
+    clip-path: polygon(.28em 0, 100% 0, calc(100% - .28em) 100%, 0 100%);
+  }
+  .dir .rv__w--r { background: linear-gradient(100deg, var(--tally-fill) 60%, #8f0707); }
+  .dir .rv__w--b { background: linear-gradient(100deg, var(--blue-fill) 60%, #073f82); }
+  .dir .rv__res.is-on .rv__w { animation: dir-rv-in .5s var(--ease-out) both; }
+  .dir .rv__m {
+    font: 700 1rem/1.1 var(--f-display);
+    font-stretch: 90%;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .dir .rv__verdict { display: inline-flex; align-items: center; gap: var(--s2); font: 600 .9rem/1.2 var(--f-text); color: var(--ink-2); }
+  .dir .rv__vd {
+    font: 800 .8125rem/1 var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+  }
+  .dir .rv__vd--hit { color: var(--win-hot); }
+  .dir .rv__vd--miss { color: var(--tally-hot); }
+  .dir .rv__vd--even { color: var(--ink-3); }
+
+  /* the film: one mirrored bar per round, red up, blue down */
+  .dir .rv__film { padding: 6px var(--s4) var(--s2); }
+  .dir .rv__filmh { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px var(--s3); margin: 0 0 var(--s1); }
+  .dir .rv__key { display: flex; flex-wrap: wrap; gap: 2px var(--s3); }
+  .dir .rv__key > span { white-space: nowrap; }
+  .dir .rv__key i { font-style: normal; }
+  .dir .rv__kr { color: var(--tally-hot); }
+  .dir .rv__kb { color: var(--blue-hot); }
+  .dir .rv__svg { display: block; width: 100%; height: auto; }
+  .dir .rv__ax { font: 600 12px var(--f-display); fill: var(--ink-3); letter-spacing: .04em; }
+  .dir .rv__sep { stroke: #2b2b33; stroke-width: 1; }
+  .dir .rv__mid { stroke: #3d3d47; stroke-width: 1; }
+  .dir .rv__br { fill: var(--tally-fill); }
+  .dir .rv__bb { fill: var(--blue-fill); }
+  .dir .rv__v { font: 800 14px var(--f-display); font-stretch: 118%; }
+  .dir .rv__v--r { fill: var(--tally-hot); }
+  .dir .rv__v--b { fill: var(--blue-hot); }
+  .dir .rv__cur { fill: rgba(255, 255, 255, .04); }
+  .dir .rv__ghost { fill: none; stroke: #2b2b33; stroke-dasharray: 4 4; }
+  .dir .rv__nf { fill: url(#rv-hatch); }
+  .dir .rv__hb { fill: #141418; }
+  .dir .rv__hl { stroke: #2b2b33; stroke-width: 2; }
+  .dir .rv__hintb { fill: var(--air-panel); stroke: var(--rule); }
+  .dir .rv__hint { font: 600 14px var(--f-text); fill: var(--ink-2); }
+  .dir .rv__nofilm { margin: var(--s3) var(--s4); font: 400 .875rem/1.4 var(--f-text); color: var(--ink-3); }
+
+  .dir .rv__rounds { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: var(--s1) var(--s4) var(--s4); list-style: none; }
+  .dir .rv__rounds li {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    padding: 6px 10px;
+    background: var(--plate);
+    font: 700 .9rem/1 var(--f-display);
+  }
+  .dir .rv__rounds li i { font-style: normal; color: var(--ink-3); font-size: .8125rem; letter-spacing: .05em; }
+  .dir .rv__rr { color: var(--tally-hot); }
+  .dir .rv__rb { color: var(--blue-hot); }
+  .dir .rv__rounds li.is-off { opacity: .6; }
+  .dir .rv__rounds li.is-off span { font: 500 .8125rem/1 var(--f-text); color: var(--ink-3); }
+
+  /* the controls */
+  .dir .rv__ctrl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+    padding: 14px var(--s4);
+    border-top: 1px solid var(--rule);
+    align-items: center;
+  }
+  .dir .rv__btn { min-height: 44px; padding: .6em 1.1em; font-size: .95rem; }
+  .dir .rv__ctrl .btn--plate { color: var(--ink); }
+  .dir .rv__ctrl .btn--plate::before { background: var(--plate-2); }
+  .dir .rv__fill { fill: currentColor; stroke: none; }
+  .dir .rv__speed { margin-left: auto; font: 500 .8125rem/1.3 var(--f-text); color: var(--ink-3); }
+
+  /* the side: the model's tally and the card in order */
+  .dir .rv__side { display: grid; gap: var(--s4); min-width: 0; }
+  .dir .rv__tally { background: var(--air-panel); border: 1px solid var(--rule); padding: var(--s4); }
+  .dir .rv__big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin: 6px 0 var(--s2); }
+  .dir .rv__big .num { font-size: var(--n-l); }
+  .dir .rv__big span:last-child { font: 600 .95rem/1.2 var(--f-text); color: var(--ink-2); }
+  .dir .rv__pips {
+    display: grid;
+    grid-template-columns: repeat(14, minmax(0, 1fr));
+    gap: 3px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .dir .rv__pips li { height: 14px; background: var(--plate-2); transform: skewX(-12deg); }
+  .dir .rv__pips li.is-hit { background: var(--win-hot); }
+  .dir .rv__pips li.is-miss { background: #5a1d22; }
+  .dir .rv__pips li.is-even { background: var(--ink-3); }
+  .dir .rv__note { margin: var(--s2) 0 0; font-size: .86rem; color: var(--ink-3); }
+  .dir .rv__card { background: var(--air-panel); border: 1px solid var(--rule); }
+  .dir .rv__card h3 {
+    margin: 0;
+    padding: var(--s3) 14px;
+    border-bottom: 1px solid var(--rule);
+    font: 700 .95rem/1 var(--f-cond);
+    letter-spacing: .05em;
+    text-transform: uppercase;
+  }
+  .dir .rv__card ol { margin: 0; padding: 0; list-style: none; }
+  .dir .rv__card li {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    gap: var(--s2);
+    align-items: center;
+    padding: var(--s2) 14px;
+    border-top: 1px solid #1d1d23;
+    font: 500 .9rem/1.2 var(--f-text);
+    color: var(--ink-3);
+  }
+  .dir .rv__card li:first-child { border-top: 0; }
+  .dir .rv__card li.is-now { background: rgba(210, 10, 10, .12); color: var(--ink); }
+  .dir .rv__card li.is-done { color: var(--ink-2); }
+  .dir .rv__card li.rv__grp {
+    display: block;
+    padding: 6px 14px;
+    background: var(--bg-2);
+    font: 600 .8125rem/1.2 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .dir .rv__cn { font: 700 .8125rem/1 var(--f-display); color: var(--ink-3); }
+  .dir .rv__cw { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dir .rv__cw b { color: var(--ink); font-weight: 600; }
+  .dir .rv__st {
+    font: 700 .8125rem/1 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+  }
+  .dir .rv__card li.is-now .rv__st { color: var(--tally-hot); }
+  .dir .rv__st--hit { color: var(--win-hot); }
+  .dir .rv__st--miss { color: var(--tally-hot); }
+  .dir .rv__st--even { color: var(--ink-3); }
+
+  /* «Así acabó la última», covered until the replay ends (put on by the client only) */
+  .dir .rvv {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s4) 28px;
+    padding: 22px 20px;
+    background: var(--air-panel);
+    border: 1px dashed #3a3a44;
+  }
+  .dir .rvv__t {
+    flex: 1 1 320px;
+    margin: 0;
+    font: 800 clamp(1.5rem, 2.6vw, 2.2rem)/.98 var(--f-display);
+    font-stretch: 70%;
+    text-transform: uppercase;
+  }
+  .dir .rvv__t small {
+    display: block;
+    margin-top: 10px;
+    max-width: 62ch;
+    font: 400 1rem/1.5 var(--f-text);
+    text-transform: none;
+    color: var(--ink-2);
+  }
+  .dir .rvv__in:focus { outline: none; }
+
+  @keyframes dir-rv-in {
+    from { opacity: 0; transform: translateX(-12px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dir .rv__res.is-on .rv__w { animation: none; }
+  }
+
+  @media (max-width: 1100px) {
+    .dir .rv { grid-template-columns: minmax(0, 1fr); }
+    .dir .rv__card ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dir .rv__card li.rv__grp { grid-column: 1 / -1; }
+  }
+
+  @media (max-width: 600px) {
+    .dir .rv__card ol { grid-template-columns: minmax(0, 1fr); }
+    .dir .rv__duel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: 10px; }
+    .dir .rv__s { grid-column: 1 / -1; grid-row: 2; justify-content: center; }
+    .dir .rv__f { flex-direction: column; align-items: flex-start; gap: var(--s2); }
+    .dir .rv__f--b { flex-direction: column; align-items: flex-end; }
+    .dir .rv__n { max-width: 100%; }
+    .dir .rv__n strong { white-space: normal; overflow: visible; overflow-wrap: anywhere; font-size: 1.45rem; }
+    .dir .rv__face { width: 46px; height: 46px; }
+    .dir .rv__res { min-height: 104px; }
+    .dir .rv__clock { margin-left: 0; }
+    .dir .rv__ctrl .btn { flex: 1 1 auto; }
+    .dir .rv__speed { margin-left: 0; }
+  }
+}

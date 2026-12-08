@@ -47,6 +47,7 @@ const LIVE_SHEETS = [
   "directo-sin.css", // B10
   "directo-cae.css", // B11
   "directo-pagina.css", // B12
+  "directo-revive.css", // [d-20] «Revive la última»
 ];
 
 const LIVE_IMPORTERS = ["page.tsx", "loading.tsx", "error.tsx"];

@@ -13,6 +13,7 @@ import { FightVideoPlayer } from "@/components/fight-video-player";
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { EventCountdown } from "@/components/home/event-countdown";
 import { FilmRounds } from "@/components/live/film-rounds";
+import { RevivePlayer, ReviveRoom, ReviveVeil } from "@/components/live/live-revive";
 import { VideoBand } from "@/components/playback/broadcast-band";
 import { ProOnly } from "@/components/pro-only";
 import { mainBoutOf, mainResultHeadline, splitEventName } from "@/lib/event-card";
@@ -37,6 +38,8 @@ import {
   type PreviaRow,
   type PreviaView,
 } from "@/lib/live-sala";
+import { reviveCard } from "@/lib/live-revive-card";
+import type { ReviveFight } from "@/lib/live-revive";
 import type { SalaExtras } from "@/lib/live-view-types";
 import { PRO_GATE_ENABLED } from "@/lib/pro";
 import { ciudadDeLaSede, sedeEs } from "@/lib/sede";
@@ -304,7 +307,20 @@ function mainFilm(bout: EventBout, sala: NonNullable<SalaExtras["last"]>): React
   );
 }
 
-function Recap({ event, sala, now, pro }: { event: LastEventResults; sala: SalaExtras["last"]; now: Date; pro: boolean }) {
+function Recap({
+  event,
+  sala,
+  now,
+  pro,
+  veiled = false,
+}: {
+  event: LastEventResults;
+  sala: SalaExtras["last"];
+  now: Date;
+  pro: boolean;
+  /** [d-20] Under «Revive la última»: covered on the client until the replay ends (live-revive.tsx). */
+  veiled?: boolean;
+}) {
   const sections = event.sections.length > 0 ? event.sections : groupBoutsBySegment(event.bouts);
   const all = sections.flatMap((s) => s.bouts);
   const main = mainBoutOf(all);
@@ -324,6 +340,8 @@ function Recap({ event, sala, now, pro }: { event: LastEventResults; sala: SalaE
     headline?.lede || undefined
   );
   const where = [ciudadDeLaSede(event.location)].filter(Boolean);
+  // [d-20] The spoiler cover goes on in the client only: the server's markup is the recap as always.
+  const Cover = veiled ? ReviveVeil : Fragment;
   return (
     <section className="band band--2 sala-acabo" aria-labelledby="recap-t">
       <div className="wrap">
@@ -337,6 +355,7 @@ function Recap({ event, sala, now, pro }: { event: LastEventResults; sala: SalaE
             </>
           }
         />
+        <Cover>
         {headline ? (
           <Titular lede={lede} className="sala-acabo__t">
             {headline.pre}
@@ -412,6 +431,40 @@ function Recap({ event, sala, now, pro }: { event: LastEventResults; sala: SalaE
             </Link>
           </div>
         </div>
+        </Cover>
+      </div>
+    </section>
+  );
+}
+
+// ── «Revive la última» ───────────────────────────────────────────────────────
+
+const NIGHT_DAY = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
+
+/** [d-20] The last night replayed fight by fight (phase 2 of the mock-up): the client player of live-revive.tsx. */
+function Revive({ event, fights }: { event: LastEventResults; fights: ReviveFight[] }) {
+  const day = event.eventDate ? NIGHT_DAY.format(new Date(`${event.eventDate.slice(0, 10)}T12:00:00Z`)).replace(/\./g, "").replace(",", "") : null;
+  const n = fights.length;
+  return (
+    <section className="band sala-revive" aria-labelledby="revive-t">
+      <div className="wrap">
+        <Rotulo
+          id="revive-t"
+          major
+          title="Revive la última"
+          meta={
+            <>
+              <b>{event.name}</b>
+              {day ? ` · ${day}` : null} · {n === 1 ? "1 combate" : `${n} combates`}, en el orden en que se pelearon
+            </>
+          }
+        />
+        <RevivePlayer fights={fights} />
+        <p className="sala__nota">
+          Todo real: golpes y derribos por asalto (acta oficial), ganador y método, y el pronóstico del modelo guardado
+          antes de la velada. La película se dibuja por asalto: el acta no dice en qué segundo entró cada golpe, así que
+          la barra del asalto en curso crece a ritmo constante hasta su total.
+        </p>
       </div>
     </section>
   );
@@ -699,11 +752,20 @@ export function LiveIdle({
   // «semana» whose next card could not be read: where to watch it (it needs no
   // read) and the last night, rather than a room with only its head.
   const fallback = phase === "semana" && !next && hero != null;
+  // [d-20] «Revive la última»: only in «revive», only with the card's record read (no read → no player, the recap as before).
+  const revive = phase === "revive" && last && sala?.last ? reviveCard(last, sala.last.cardRounds ?? null, sala.last.forecasts, pro) : null;
   return (
     <div className="idle">
       <Head hero={hero} last={last} now={now} />
       {fallback ? <Watch event={hero} /> : null}
-      {(phase === "revive" || fallback) && last ? <Recap event={last} sala={sala?.last ?? null} now={now} pro={pro} /> : null}
+      {revive && last ? (
+        <ReviveRoom>
+          <Revive event={last} fights={revive} />
+          <Recap event={last} sala={sala?.last ?? null} now={now} pro={pro} veiled />
+        </ReviveRoom>
+      ) : (phase === "revive" || fallback) && last ? (
+        <Recap event={last} sala={sala?.last ?? null} now={now} pro={pro} />
+      ) : null}
       {next ? (
         <>
           <Week event={next.event} weighIns={next.weighIns} days={hero ? diasHastaLaVelada(hero, now) : null} />
