@@ -191,3 +191,46 @@ for (const [path, selector, band, ready] of MORE_CAGE_FIGURES) {
     });
   }
 }
+
+// t1/final-plantilla (8-dic-2026): the fight page template put new text on its
+// cage bands («La clave», «Dónde pegó», the radar): the bands' titles, the key
+// figures' «who» and label, and the captions under the two silhouettes. The
+// gradient resolver cannot compose the photo («no hay ancestro con degradado»),
+// so they are listed by name in accesibilidad.spec.ts and measured HERE, on the
+// real pixels, against the lightest pixel behind the letters (the worst case).
+// /fights/14232 (Sousa vs Miranda) is the fight that test audits.
+const FIGHT_CAGE_TEXT: Array<[string, string]> = [
+  ["#clave-t", "#clave"],
+  ["#silueta-t", ".pcsil-band"],
+  [".pcsil__fig--r .pcsil__cap", ".pcsil-band"],
+  [".pcsil__fig--b .pcsil__cap", ".pcsil-band"],
+  ["#rd-t", "#radar"],
+];
+for (const width of [390, 768, 1280]) {
+  test(`a ${width} px, los textos de /fights/14232 sobre la foto de la jaula llegan a 4,5:1 medido en píxeles`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/fights/14232");
+    // «La clave» and «Dónde pegó» stream in their own <Suspense>: wait for them.
+    await expect(page.locator("#clave-t")).toBeAttached();
+    await expect(page.locator("#silueta-t")).toBeAttached();
+    const cases = [...FIGHT_CAGE_TEXT];
+    // Every key figure, red and blue: its «who» and its label.
+    const figures = await page.locator(".clave .kfigs > .kf").count();
+    for (let i = 1; i <= figures; i += 1) {
+      cases.push([`.clave .kfigs > .kf:nth-child(${i}) > .kf__who`, "#clave"]);
+      cases.push([`.clave .kfigs > .kf:nth-child(${i}) > .kf__lbl`, "#clave"]);
+    }
+    for (const [selector, band] of cases) {
+      let ratio = 0;
+      await expect(async () => {
+        ratio = await worstContrast(page, selector, band);
+      }).toPass({ intervals: [500, 1_000, 2_000], timeout: 45_000 });
+      console.log(`[jaula] ${width} px ${selector}: ${ratio.toFixed(2)}:1`);
+      expect.soft(ratio, `${selector} a ${width} px: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(MIN);
+    }
+  });
+}

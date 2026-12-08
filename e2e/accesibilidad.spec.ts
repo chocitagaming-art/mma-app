@@ -361,6 +361,19 @@ test("los nodos que el resolvedor de degradados NO sabe medir siguen siendo los 
     // footer's «Ver la cartelera» unique by its href alone and writes it bare. Same button, same
     // cage photo, same pixel check in e2e/jaula-contraste.spec.ts.
     'no hay ancestro con degradado · a[href="/eventos/N"]',
+    // t1/final-plantilla (8-dic-2026): the fight template's new text on its cage bands
+    // («La clave», «Dónde pegó», the radar). On the cage PHOTO, which no colour resolver
+    // can compose: each one measured on the real pixels in e2e/jaula-contraste.spec.ts
+    // («los textos de /fights/14232…», 390/768/1280 px, against the LIGHTEST pixel behind
+    // its letters). Worst of the three widths, all ≥ 4.5:1:
+    "no hay ancestro con degradado · #clave-t", // «La clave»: 9.47:1 (390 px)
+    "no hay ancestro con degradado · #silueta-t", // «Dónde pegó»: 4.59:1 (390 px, the light's centre; 13.28:1 at 1280)
+    "no hay ancestro con degradado · #rd-t", // «Quién es mejor en qué»: 5.52:1 (390 px)
+    "no hay ancestro con degradado · .kf.kf--r:nth-child(N) > .kf__who", // key figure's name: 17.02:1
+    "no hay ancestro con degradado · .kf.kf--r:nth-child(N) > .kf__lbl", // key figure's label: 9.29:1
+    "no hay ancestro con degradado · .pcsil__fig--r > .pcsil__cap", // silhouette caption: 10.81:1
+    "no hay ancestro con degradado · .pcsil__fig--b > .pcsil__cap", // silhouette caption: 10.75:1
+    // A blue corner's key figure (not on 14232) would be «.kf.kf--b…»: not listed until measured.
   ];
   expect(
     degradados.sinResolver
