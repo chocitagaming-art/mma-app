@@ -321,6 +321,26 @@ function perRound(
   return out;
 }
 
+/**
+ * [t6-4] Whether each round 1..rounds has at least one sample of this fighter
+ * with his strikes (same cut). The ingestion keeps, each pass, only the corners
+ * ESPN served (mma-ingesta espn_live_stats.collect_fight_stats): a round with
+ * none would read 0 for him, and the next one would carry both rounds.
+ */
+export function filmRoundSampled(samples: readonly FightTimelineSample[], fighterId: number | null, rounds: number): boolean[] {
+  const seen: boolean[] = Array(rounds).fill(false);
+  if (fighterId == null) return seen;
+  const firstPost = samples.findIndex((s) => s.state === "post");
+  const night = firstPost < 0 ? samples : samples.slice(0, firstPost + 1);
+  if (night.length === 0) return seen;
+  const elapsed = timelineElapsed(night);
+  night.forEach((sample, i) => {
+    const p = periodForSeconds(elapsed[i]);
+    if (p <= rounds && sample.byFighter[String(fighterId)]?.ssl != null) seen[p - 1] = true;
+  });
+  return seen;
+}
+
 /** [t6-4] Takedowns landed in each round 1..rounds, from ESPN's cumulative `tdl`. */
 export function filmRoundTakedowns(samples: readonly FightTimelineSample[], fighterId: number | null, rounds: number): number[] {
   return perRound(samples, fighterId, rounds, (s) => s.tdl);

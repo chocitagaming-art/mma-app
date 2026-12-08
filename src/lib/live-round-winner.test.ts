@@ -143,6 +143,35 @@ describe("closedRoundCalls: de las muestras de ESPN a los asaltos cerrados", () 
     expect(closedRoundCalls([], 1, 2, 3)).toEqual([]);
     expect(closedRoundCalls(night, null, 2, 1)).toEqual([]);
   });
+
+  // Review 8-dic: the ingestion keeps only the corners ESPN served; a corner with
+  // no sample would read 0 in every round («Más golpes: Topuria 3 · Luna 0»).
+  const oneSide = (period: number, clock: string, ssl: number): FightTimelineSample => {
+    const s = mapFightTimelineSample({
+      state: "in",
+      status_name: `STATUS_IN_PROGRESS_${period}`,
+      period,
+      display_clock: clock,
+      stats: { 1: { ssl } },
+      sampled_at: "2026-12-05 19:00:00+00",
+    });
+    if (!s) throw new Error("bad sample");
+    return s;
+  };
+
+  it("con muestras de un solo rincón: nada (ni color, ni línea, ni frase)", () => {
+    const solo = [oneSide(1, "3:00", 8), oneSide(1, "-", 19), oneSide(2, "-", 30), oneSide(3, "-", 45)];
+    expect(closedRoundCalls(solo, 1, 2, 3)).toEqual([]);
+  });
+
+  it("un asalto cerrado sin muestra de un rincón: solo los asaltos de antes (después, las cifras irían infladas)", () => {
+    const gap = [
+      sample(1, "0:00", { ssl: 19 }, { ssl: 7 }),
+      oneSide(2, "0:00", 30), // only red in the whole R2
+      sample(3, "0:00", { ssl: 40 }, { ssl: 20 }),
+    ];
+    expect(closedRoundCalls(gap, 1, 2, 3)).toEqual([roundWinner(1, c(19), c(7))]);
+  });
 });
 
 // [t6-4] Mejora 4, option 3: «la frase que mejor lo cuenta», added to the result's

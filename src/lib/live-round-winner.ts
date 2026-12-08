@@ -1,6 +1,6 @@
 import { displayLastName } from "@/lib/fight-headline";
 import type { FightTimelineSample } from "@/lib/fight-timeline";
-import { filmMmss, filmRoundControl, filmRoundStrikes, filmRoundTakedowns } from "@/lib/film-marks";
+import { filmMmss, filmRoundControl, filmRoundSampled, filmRoundStrikes, filmRoundTakedowns } from "@/lib/film-marks";
 import { bucketWinMethod } from "@/lib/fighter-highlights";
 import type { LivePageState } from "@/lib/live-view-types";
 
@@ -65,7 +65,7 @@ export function closedThrough({
   }
 }
 
-/** The calls of the closed rounds 1..through, from ESPN's samples ([] with no samples or a corner with no id). */
+/** The calls of the closed rounds 1..through, from ESPN's samples ([] with no samples, a corner with no id or never sampled). */
 export function closedRoundCalls(
   samples: readonly FightTimelineSample[],
   redId: number | null,
@@ -74,7 +74,15 @@ export function closedRoundCalls(
 ): RoundCall[] {
   if (redId == null || blueId == null || through <= 0) return [];
   const strikes = filmRoundStrikes(samples, redId, blueId);
-  const n = Math.min(through, strikes.length);
+  let n = Math.min(through, strikes.length);
+  if (n <= 0) return [];
+  // Review 8-dic: only the rounds with samples of BOTH corners, up to the first
+  // without (a corner never sampled would read 0 everywhere; after a gap, the
+  // next round would carry two rounds' strikes).
+  const seenRed = filmRoundSampled(samples, redId, n);
+  const seenBlue = filmRoundSampled(samples, blueId, n);
+  const gap = seenRed.findIndex((seen, i) => !seen || !seenBlue[i]);
+  if (gap >= 0) n = gap;
   if (n <= 0) return [];
   const td = { red: filmRoundTakedowns(samples, redId, n), blue: filmRoundTakedowns(samples, blueId, n) };
   const ctrl = { red: filmRoundControl(samples, redId, n), blue: filmRoundControl(samples, blueId, n) };

@@ -1091,3 +1091,36 @@ describe("buildLiveView · [t6-4] la frase de los golpes en el titular del resul
     });
   });
 });
+
+// Review 8-dic: the ingestion keeps, each pass, only the corners ESPN served.
+// With one corner never sampled, its strikes would read 0 in every round and
+// the headline would make up a «dominar los tres asaltos: 30 a 0».
+describe("buildLiveView · [t6-4] con muestras de un solo rincón no hay frase", () => {
+  const at = (ms: number) => new Date(ms).toISOString().replace("T", " ").replace(/\.\d+Z$/, "+00");
+  const onlyBlue = (period: number, blue: number, ms: number, state = "in") => {
+    const x = mapFightTimelineSample({
+      state,
+      status_name: state === "post" ? "STATUS_FINAL" : "STATUS_IN_PROGRESS",
+      period,
+      display_clock: "0:00",
+      stats: { 4: { ssl: blue } },
+      sampled_at: at(ms),
+    });
+    if (!x) throw new Error("bad sample");
+    return x;
+  };
+  const end = PRELIMS + 39 * MIN;
+  const bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision - Unanimous", endRound: 3, endTime: "5:00" });
+  const night = [onlyBlue(1, 9, end - 16 * MIN), onlyBlue(2, 20, end - 10 * MIN), onlyBlue(3, 30, end - 4 * MIN), onlyBlue(3, 30, end, "post")];
+
+  it("resultado: el titular de siempre, sin «tras dominar los tres asaltos: 30 a 0»", () => {
+    const view = buildLiveView(
+      snap({ now: end + 2 * MIN, bouts, live: [liveRow(byId(bouts, 102), "post")], samples: [postSample(101, PRELIMS + 12 * MIN), [102, night]] }),
+    );
+    expect(view.headline).toEqual({
+      lead: "Luna gana a Topuria",
+      strong: "a los puntos",
+      small: "Decisión unánime tras 3 asaltos. Las casas iban con Topuria, al 71 %.",
+    });
+  });
+});
