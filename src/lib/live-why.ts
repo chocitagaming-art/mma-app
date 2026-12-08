@@ -1,6 +1,7 @@
 import { displayLastName } from "@/lib/fight-headline";
 import { factorSentence } from "@/lib/forecast-board";
 import type { WhyFactor } from "@/lib/forecasts";
+import { alignForecastRows, type TallyRow } from "@/lib/model-tally";
 
 // [t6-4] Mejora 1 (the owner's option 1, maqueta-t6-4-directo-4-mejoras.html,
 // 8-dic-2026): under the casas/modelo bar, «Por qué el modelo va con X» in
@@ -49,4 +50,21 @@ export function modelWhy(
   if (lines.length === 0) return null;
   const side = pRed > 0.5 ? "red" : "blue";
   return { pick: { side, name: last(side === "red" ? bout.red : bout.blue) }, lines };
+}
+
+type WhyForecast = { fightId: number; redId: number; blueId: number; pRed: number; why?: readonly WhyFactor[] };
+
+/**
+ * The why of one fight of the night, from the SAME forecast the bar «Casas y
+ * modelo» and «La noche» use: alignForecastRows reconciles swapped corners and
+ * a «pareja barajada» (a forecast frozen under another fight id). Review
+ * 8-dic: a plain find by fight id gave the why of another pair (null) while
+ * the bar showed the model.
+ */
+export function modelWhyFor(
+  rows: readonly TallyRow[],
+  forecasts: readonly WhyForecast[],
+  bout: { fightId: number; red: Fighter; blue: Fighter },
+): ModelWhy | null {
+  return modelWhy(alignForecastRows(rows, forecasts, (f) => f.pRed).get(bout.fightId)?.forecast, bout);
 }

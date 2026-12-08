@@ -25,7 +25,7 @@ import { idleWakeAt } from "@/lib/idle-refresh";
 import { liveClock } from "@/lib/live-clock";
 import { loadLiveExtras } from "@/lib/live-extras";
 import { closedRoundCalls, closedThrough } from "@/lib/live-round-winner";
-import { modelWhy } from "@/lib/live-why";
+import { modelWhyFor } from "@/lib/live-why";
 import { LIVE_PLAYER_COLUMN } from "@/lib/live-player-column";
 import { loadLiveSnapshot, withFixtureSignal } from "@/lib/live-snapshot";
 import { alignForecasts } from "@/lib/model-tally";
@@ -354,7 +354,7 @@ export default async function LivePage() {
   // [t6-4] Mejora 1: why the model goes with someone, from the factors frozen with its pick
   // (same read and cache as «La noche»; never /api/predict). The bar's fight, whichever state.
   const predictionWhy = prediction
-    ? modelWhy((modelForecasts ?? []).find((f) => f.fightId === prediction.row.bout.fightId), prediction.row.bout)
+    ? modelWhyFor(view.rows, modelForecasts ?? [], prediction.row.bout)
     : null;
   // [t6-4] On phones the pills' line goes in the strip, under the player (no room above it).
   const stripLegend =

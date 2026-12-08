@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { EN_VIVO_FIXTURE_FOCUS, enVivoFixtureModel, enVivoFixtureSnapshot } from "@/lib/__fixtures__/en-vivo-estados";
-import { modelWhy, type WhySeg } from "@/lib/live-why";
+import { modelWhy, modelWhyFor, type WhySeg } from "@/lib/live-why";
 
 // [t6-4] Mejora 1, option 1 of maqueta-t6-4-directo-4-mejoras.html: «Por qué el
 // modelo va con X», three lines, each with the corner it pushes towards. The
@@ -80,5 +80,32 @@ describe("modelWhy sobre la noche enlatada", () => {
   it("el siguiente de «entre» (Cannonier-Aliskerov): va con Cannonier", () => {
     expect(at(18721)?.pick.name).toBe("Cannonier");
     expect(at(18721)?.lines).toHaveLength(3);
+  });
+});
+
+// Review 8-dic: the bar «Casas y modelo» reconciles a «pareja barajada» (lib/
+// model-tally.ts alignForecastRows: a forecast frozen under another fight id of
+// the night); the why must take the SAME forecast, or the bar shows the model
+// and its why goes missing.
+describe("modelWhyFor: el porqué sale del mismo pronóstico que la barra", () => {
+  const OTHER = { red: { id: 501, name: "Ana Roja" }, blue: { id: 502, name: "Bea Azul" } };
+  const rows = [
+    { bout: { fightId: 22315, ...BOUT }, outcome: null },
+    { bout: { fightId: 22316, ...OTHER }, outcome: null },
+  ];
+
+  it("pareja barajada: el pronóstico de Adesanya-Kopylov, congelado bajo el id del otro combate, sigue dando su porqué", () => {
+    const shuffled = [
+      { ...FORECAST, fightId: 22316 },
+      { fightId: 22315, redId: 501, blueId: 502, pRed: 0.6, why: FACTORS },
+    ];
+    const why = modelWhyFor(rows, shuffled, { fightId: 22315, ...BOUT });
+    expect(why?.pick).toEqual({ side: "blue", name: "Kopylov" });
+    expect(why?.lines[0].segs).toEqual([{ b: "Kopylov" }, " es unos 3 años más joven."]);
+  });
+
+  it("sin pronóstico para la pareja: nada", () => {
+    expect(modelWhyFor(rows, [{ ...FORECAST, redId: 1, blueId: 2 }], { fightId: 22315, ...BOUT })).toBeNull();
+    expect(modelWhyFor(rows, [], { fightId: 22315, ...BOUT })).toBeNull();
   });
 });
