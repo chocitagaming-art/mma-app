@@ -522,7 +522,14 @@ export function MarketModelComparison({
           {prediction ? (
             <>
               <PredictionBreakdown prediction={prediction} market={against} redName={redName} blueName={blueName} />
-              {showingPreview ? (
+              {showingPreview && forecastUnreadable ? (
+                // Defensive (review of 8-dic): the page does not ask for the
+                // preview when the frozen read failed, since a stored forecast
+                // may exist; if it ever gets here, it says so honestly.
+                <p className="mm__note">
+                  Es la previa del modelo, que se recalcula cada mañana. La predicción guardada no se puede leer ahora.
+                </p>
+              ) : showingPreview ? (
                 <p className="mm__note">
                   Es la previa del modelo, que se recalcula cada mañana. La predicción definitiva se guarda tras el
                   pesaje del viernes y entonces sustituye a esta.

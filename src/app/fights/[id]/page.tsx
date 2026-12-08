@@ -22,7 +22,7 @@ import { buildFightTimeline } from "@/lib/fight-timeline";
 import { frozenForecastFor, frozenModelForClient } from "@/lib/frozen-forecast";
 import { lastKnownPass } from "@/lib/live-event";
 import { marketFavorite } from "@/lib/odds";
-import { getFightPreview, previewForClient } from "@/lib/previews";
+import { getFightPreview, previewForClient, shouldAskPreview } from "@/lib/previews";
 import { PRO_GATE_ENABLED } from "@/lib/pro";
 import { getFightGripStats } from "@/lib/queries/fight-grip";
 import { getFightForecastRows } from "@/lib/queries/fight-forecast";
@@ -142,10 +142,16 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   // places. Only asked for an upcoming bout with its model block (odds and both
   // corners): the ~8.800 finished fights pay no extra query. It never throws,
   // and it goes through the same Pro trim as the frozen one (previewForClient).
-  const preview =
-    showComparison && !frozen?.model && fight.red.id != null && fight.blue.id != null
-      ? await getFightPreview(fightId, fight.red.id, fight.blue.id)
-      : null;
+  // Not when the frozen read failed (review of 8-dic): a frozen one may exist.
+  const preview = shouldAskPreview({
+    showComparison,
+    forecastRead: forecastRows !== null,
+    frozenModel: frozen?.model,
+    redId: fight.red.id,
+    blueId: fight.blue.id,
+  })
+    ? await getFightPreview(fightId, fight.red.id, fight.blue.id)
+    : null;
   const clientPreview = preview ? previewForClient(preview) : null;
   const winnerCorner =
     fight.winnerId == null

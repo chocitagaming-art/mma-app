@@ -30,6 +30,7 @@ import {
   getFightPreview,
   previewForClient,
   readPreviewFixture,
+  shouldAskPreview,
 } from "@/lib/previews";
 
 const sqlMock = vi.mocked(sql);
@@ -191,5 +192,23 @@ describe("previewForClient (switch off)", () => {
     const client = previewForClient(preview, false, NOW);
     expect(client.model).toBe(preview.model);
     expect(client.label).toBe("Calculada hoy · 07:00");
+  });
+});
+
+describe("shouldAskPreview (when the page asks for this morning's preview)", () => {
+  const base = { showComparison: true, forecastRead: true, frozenModel: null, redId: 10, blueId: 20 };
+  it("an upcoming bout with its model block, nothing frozen and the frozen read fine: yes", () => {
+    expect(shouldAskPreview(base)).toBe(true);
+  });
+  it("the read of fight_forecasts failed: no (a frozen one may exist; the provisional must not pass for it)", () => {
+    expect(shouldAskPreview({ ...base, forecastRead: false })).toBe(false);
+  });
+  it("a frozen model forecast: no (it wins)", () => {
+    expect(shouldAskPreview({ ...base, frozenModel: cannedPreview(NOW).model })).toBe(false);
+  });
+  it("no model block, or a corner missing: no", () => {
+    expect(shouldAskPreview({ ...base, showComparison: false })).toBe(false);
+    expect(shouldAskPreview({ ...base, redId: null })).toBe(false);
+    expect(shouldAskPreview({ ...base, blueId: null })).toBe(false);
   });
 });

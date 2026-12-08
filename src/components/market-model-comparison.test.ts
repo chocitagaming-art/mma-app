@@ -247,6 +247,15 @@ describe("with the morning preview (and nothing frozen)", () => {
     expect(t).not.toContain("Ver desglose completo");
   });
 
+  it("the stored forecast could not be read: never claims the definitive one is not stored yet (review of 8-dic)", () => {
+    // The page no longer asks for the preview then (shouldAskPreview); if it
+    // ever reaches the band, it must not pass for the forecast in force.
+    const t = texto(conPrevia(createElement(MarketModelComparison, { ...names, market, forecastUnreadable: true })));
+    expect(t).not.toContain("tras el pesaje del viernes");
+    expect(t).not.toContain("sustituye a esta");
+    expect(t).toContain("La predicción guardada no se puede leer ahora");
+  });
+
   it("another day: the label it is given («Calculada el lun 7 · 07:00»)", () => {
     const t = texto(
       conPrevia(createElement(ModelPanel, { ...names, market }), { preview: { ...preview, label: "Calculada el lun 7 · 07:00" } }),

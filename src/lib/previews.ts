@@ -204,3 +204,26 @@ export function previewForClient(
     label: formatPreviewLabel(preview.computedAt, now) ?? "Calculada por el modelo",
   };
 }
+
+/**
+ * Whether the fight page asks for this morning's preview: an upcoming bout
+ * with its model block and both corners, nothing frozen, and the frozen read
+ * having WORKED. Review of 8-dic: when the read of fight_forecasts fails it is
+ * unknown whether a frozen forecast exists (a Saturday it does), so the
+ * provisional one must not be drawn as if it were the forecast in force.
+ */
+export function shouldAskPreview({
+  showComparison,
+  forecastRead,
+  frozenModel,
+  redId,
+  blueId,
+}: {
+  showComparison: boolean;
+  forecastRead: boolean;
+  frozenModel: FrozenModel | null | undefined;
+  redId: number | null;
+  blueId: number | null;
+}): boolean {
+  return showComparison && forecastRead && frozenModel == null && redId != null && blueId != null;
+}
