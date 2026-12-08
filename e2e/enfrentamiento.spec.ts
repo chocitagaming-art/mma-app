@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "@playwright/test";
 
+import { combateAnunciadoCuotas, sinPrevia } from "./combate-anunciado";
 import { fakeYouTubeEmbeds } from "./helpers";
 
 // ── Fase 13B · /enfrentamiento y las DOS ramas de la predicción ────────────
@@ -300,70 +301,28 @@ test("el otro llamante de la predicción también avisa cuando el servicio cae",
   // también hace POST a /api/predict, desde la ficha de un combate, y tiene su
   // propia rama 503 sin probar.
   //
-  // 🪤 NO se puede anclar a un id fijo: `showComparison`
-  // (fights/[id]/page.tsx:97-103) exige `isUpcoming` Y cuotas, así que cualquier
-  // combate que se escriba aquí deja de pintar el bloque en cuanto se celebra.
-  // Por eso el combate se localiza en tiempo de ejecución desde la cartelera
-  // próxima, y si hoy no hay ninguno con cuotas el test SE SALTA diciéndolo.
+  // 🪤 NO se puede anclar a un id fijo: `showComparison` exige `isUpcoming` Y
+  // cuotas, así que cualquier combate que se escriba aquí deja de pintar el
+  // bloque en cuanto se celebra. El combate se lee en tiempo de ejecución de la
+  // base (combateAnunciadoCuotas: próximo, con cuotas y sin congelada).
+  //
+  // [prox-1] (revisión del 8-dic) Hasta hoy recorría los 3 primeros combates de
+  // /eventos buscando el botón. Con la previa de cada mañana (fight_previews)
+  // ningún combate próximo lo enseña y el test se habría saltado en verde, sin
+  // medir nada. Ahora la cookie `previa_fixture=0` (sinPrevia) hace que la
+  // ficha ignore la previa real, y el botón TIENE que estar: si falta, falla.
+  const id = await combateAnunciadoCuotas(true);
+  test.skip(id == null, "hoy no hay ningún combate anunciado con cuotas y sin pronóstico congelado");
+  await sinPrevia(page);
   await page.route("**/api/predict", (route) =>
     route.fulfill({ status: 503, json: { error: "no disponible" } }),
   );
 
-  await page.goto("/eventos");
-  const primerEvento = page.locator('a[href^="/eventos/"]').first();
-  await expect(primerEvento).toBeVisible();
-
-  // 🪤 Se navega con `goto` y NO con `click` + `waitForURL`. Un clic en un
-  // <Link> de Next es navegación de CLIENTE y `waitForURL` resuelve en cuanto
-  // cambia la URL, antes de que React haya pintado la página nueva: una lectura
-  // síncrona del DOM justo después devuelve la cartelera VACÍA y el test se
-  // saltaría solo, en verde. Medido: así saltaba diciendo "sin cartelera
-  // publicada" en un evento que tiene 11 combates.
-  const eventoHref = await primerEvento.getAttribute("href");
-  test.skip(!eventoHref, "no hay ningún evento en la cartelera próxima");
-  await page.goto(eventoHref!);
-
-  const evento = page.url();
-  const combates = await page.locator('a[href^="/fights/"]').evaluateAll((enlaces) =>
-    enlaces.map((e) => (e as HTMLAnchorElement).getAttribute("href")!),
-  );
-  test.skip(combates.length === 0, `sin cartelera publicada en ${evento}`);
-
-  // Se prueban como mucho tres: el bloque solo sale si el combate tiene cuotas.
-  // s22 (tanda 4): until 29-nov the button read «Comparar con el modelo» and
-  // was named «Comparar las cuotas del mercado con el modelo de IA» (WCAG
-  // 2.5.3: the name did not contain the visible label). Now it is the page's
-  // red button «Predecir con el modelo», named by its own text.
+  await page.goto(`/fights/${id}`);
+  // s22 (tanda 4): the page's red button «Predecir con el modelo», named by its
+  // own text (WCAG 2.5.3).
   const boton = page.getByRole("button", { name: "Predecir con el modelo" });
-  const visitados: string[] = [];
-  let encontrado = false;
-  for (const href of combates.slice(0, 3)) {
-    await page.goto(href);
-    visitados.push(href);
-    // 🪤 NO usar `count()` aquí. React sirve el contenido en streaming DENTRO de
-    // un `<div hidden id="S:n">` y lo mueve a su sitio después; hasta entonces
-    // el botón existe en el DOM pero está FUERA del árbol de accesibilidad.
-    // Medido: `locator('button[aria-label=...]').count()` daba 1 y
-    // `getByRole('button', {name})` daba 0 sobre la misma página, así que el
-    // test se saltaba solo en un combate que sí tenía el bloque. `waitFor` con
-    // tope espera a que aterrice, y si el combate no trae cuotas simplemente
-    // agota el tope y se pasa al siguiente.
-    const aparecio = await boton
-      .first()
-      .waitFor({ state: "visible", timeout: 5_000 })
-      .then(() => true)
-      .catch(() => false);
-    if (aparecio) {
-      encontrado = true;
-      break;
-    }
-  }
-  // Si se salta, que diga QUÉ miró: un salto sin diagnóstico es un agujero
-  // disfrazado de test verde.
-  test.skip(
-    !encontrado,
-    `sin cuotas en los 3 primeros combates de ${evento}: ${visitados.join(", ")}`,
-  );
+  await expect(boton, `/fights/${id} no enseña «Predecir con el modelo»`).toBeVisible();
 
   await boton.click();
   // Aquí sí hay roles ARIA, a diferencia de /enfrentamiento.

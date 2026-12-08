@@ -5,12 +5,11 @@ import { combateAnunciadoCuotas } from "./combate-anunciado";
 // [prox-1] (8-dic-2026) An upcoming bout with odds, nothing frozen yet and
 // this morning's PROVISIONAL forecast (fight_previews, migration 037): «Casas y
 // modelo» and the face-off's centre panel draw the model's % by themselves,
-// labelled «Calculada hoy · HH:MM», without anyone pressing anything, and the
-// page does not scroll by itself (the preview is initial data, it does not
-// take the focus: shouldFocusAnswer).
+// labelled «Calculada hoy · HH:MM», without anyone pressing anything, and no
+// call to the model.
 //
-// The base the e2e reads has no previews (the table may not even exist), so
-// the preview is CANNED: the `previa_fixture=1` cookie, honoured only by a
+// The base the e2e reads may have no previews (the table may not even exist),
+// so the preview is CANNED, and it wins over a real one: the `previa_fixture=1` cookie, honoured only by a
 // server started with EN_VIVO_FIXTURE=1 (playwright.config.ts and the megatest
 // set it) and never in production (src/lib/previews.ts, readPreviewFixture).
 // The canned model gives the red corner 62 %. The bout is real, read at run
@@ -27,6 +26,7 @@ for (const ancho of [1440, 390]) {
     baseURL,
   }) => {
     const id = await combateAnunciadoCuotas(true);
+    // Rare (no bout with odds this week, or all frozen): it says so.
     test.skip(id == null, "hoy no hay ningún combate anunciado con cuotas y sin pronóstico congelado");
 
     await context.addCookies([{ name: "previa_fixture", value: "1", url: baseURL! }]);
@@ -60,7 +60,10 @@ for (const ancho of [1440, 390]) {
     await expect(banda).not.toContainText("Ver desglose completo");
     await expect(banda).not.toContainText("Guardada antes del combate");
 
-    // The page stays where it was opened: nothing took the focus nor scrolled it.
+    // The page stays where it was opened. A smoke check, not the guard of the
+    // 7-dic regression (review of 8-dic): with a preview there is no button,
+    // so nothing live can arrive to take the focus whatever shouldFocusAnswer
+    // says; that rule is pinned by its unit tests.
     await page.waitForLoadState("networkidle");
     expect(await page.evaluate(() => window.scrollY), "la página no baja sola").toBe(0);
     await expect(page.locator("[data-model-result]")).not.toBeFocused();

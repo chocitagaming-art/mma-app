@@ -147,10 +147,25 @@ describe("getFightPreview", () => {
 
 describe("canned preview (e2e)", () => {
   it("the cookie only counts with the canned mode on and never in production", () => {
-    expect(readPreviewFixture({ EN_VIVO_FIXTURE: "1" }, "1")).toBe(true);
-    expect(readPreviewFixture({ EN_VIVO_FIXTURE: "1" }, undefined)).toBe(false);
-    expect(readPreviewFixture({}, "1")).toBe(false);
-    expect(readPreviewFixture({ EN_VIVO_FIXTURE: "1", VERCEL_ENV: "production" }, "1")).toBe(false);
+    expect(readPreviewFixture({ EN_VIVO_FIXTURE: "1" }, "1")).toBe("previa");
+    expect(readPreviewFixture({ EN_VIVO_FIXTURE: "1" }, "0")).toBe("sin-previa");
+    expect(readPreviewFixture({ EN_VIVO_FIXTURE: "1" }, undefined)).toBeNull();
+    expect(readPreviewFixture({ EN_VIVO_FIXTURE: "1" }, "x")).toBeNull();
+    expect(readPreviewFixture({}, "1")).toBeNull();
+    expect(readPreviewFixture({}, "0")).toBeNull();
+    expect(readPreviewFixture({ EN_VIVO_FIXTURE: "1", VERCEL_ENV: "production" }, "1")).toBeNull();
+    expect(readPreviewFixture({ EN_VIVO_FIXTURE: "1", VERCEL_ENV: "production" }, "0")).toBeNull();
+  });
+
+  it("with the mode on and the cookie at 0: no preview even if the base has one, the base not asked (review of 8-dic)", async () => {
+    // The specs that press «Predecir con el modelo» need a bout WITHOUT a
+    // preview; once the morning job fills fight_previews there is none left in
+    // the base, so they force it instead of skipping in silence.
+    vi.stubEnv("EN_VIVO_FIXTURE", "1");
+    cookiesMock.mockResolvedValue({ get: (name: string) => (name === PREVIEW_FIXTURE_COOKIE ? { value: "0" } : undefined) } as never);
+    sqlMock.mockResolvedValue([previewRow({ computed_at: new Date(NOW.getTime() - 60_000) })] as never);
+    expect(await getFightPreview(fightId(), 10, 20)).toBeNull();
+    expect(sqlMock).not.toHaveBeenCalled();
   });
 
   it("with the mode on and the cookie: a canned preview for today's corners, the base not asked", async () => {

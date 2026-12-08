@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { combateAnunciadoCuotas } from "./combate-anunciado";
+import { combateAnunciadoCuotas, sinPrevia } from "./combate-anunciado";
 
 // s22, tanda 4 · the fight page in the order of final/pelea.html.
 //   · «pelea-pasada»: in a finished fight the result (winner, method, round,
@@ -27,6 +27,8 @@ const PREDICCION_FALSA = {
 };
 
 async function abrir(page: Page, url: string): Promise<void> {
+  // [prox-1] These specs measure «Predecir con el modelo»: the morning preview would hide it.
+  await sinPrevia(page);
   await page.route("**/api/live/now", (route) => route.fulfill({ status: 200, json: { phase: "none" } }));
   await page.route("**/api/fighters/search*", (route) => route.abort());
   await page.route("**/api/predict", (route) => route.fulfill({ status: 200, json: PREDICCION_FALSA }));

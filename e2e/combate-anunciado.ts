@@ -1,3 +1,4 @@
+import { test, type Page } from "@playwright/test";
 import { Pool } from "pg";
 
 // The first announced bout, read from the REAL database (read only, the same
@@ -71,16 +72,11 @@ async function leerCuotas(conCuotas: boolean): Promise<number | null> {
   if (!url) throw new Error("Falta DATABASE_URL: el combate anunciado se lee de la base real.");
   const pool = new Pool({ connectionString: url, ssl: { rejectUnauthorized: true }, max: 1 });
   try {
-    // [prox-1] (8-dic-2026) Likewise a bout with this morning's preview
-    // (fight_previews, migration 037) draws it instead of the button. The
-    // table may not exist yet in the base: then there is nothing to leave out.
-    const { rows: tabla } = await pool.query<{ hay: boolean }>(
-      `SELECT to_regclass('public.fight_previews') IS NOT NULL AS hay`,
-    );
-    const sinPrevia = tabla[0]?.hay
-      ? `AND NOT EXISTS (SELECT 1 FROM fight_previews fp
-                          WHERE fp.fight_id = fi.id AND fp.computed_at > now() - interval '36 hours')`
-      : "";
+    // [prox-1] A bout with this morning's preview (fight_previews) is NOT left
+    // out (review of 8-dic): once the morning job runs, every upcoming bout has
+    // one and this would return null, so the specs would skip in silence. The
+    // specs that press the button force «no preview» instead (sinPrevia below);
+    // the preview spec's canned one wins over the real one.
     const { rows } = await pool.query<{ id: number }>(
       `SELECT fi.id
          FROM fights fi
@@ -95,7 +91,6 @@ async function leerCuotas(conCuotas: boolean): Promise<number | null> {
           -- «Predecir con el modelo» (e2e/pronostico-congelado.spec.ts): these
           -- specs measure the button, so they take a bout without one.
           AND NOT EXISTS (SELECT 1 FROM fight_forecasts ff WHERE ff.fight_id = fi.id AND ff.source = 'model')
-          ${sinPrevia}
         ORDER BY e.event_date, fi.id
         LIMIT 1`,
     );
@@ -103,4 +98,17 @@ async function leerCuotas(conCuotas: boolean): Promise<number | null> {
   } finally {
     await pool.end();
   }
+}
+
+/**
+ * [prox-1] (review of 8-dic) The specs that press «Predecir con el modelo»
+ * need a bout without this morning's preview, which hides the button. The
+ * cookie `previa_fixture=0` (only with EN_VIVO_FIXTURE=1, never in production:
+ * src/lib/previews.ts) makes the page ignore the real one. Without the canned
+ * mode the button is missing and the spec FAILS, it never skips.
+ */
+export async function sinPrevia(page: Page): Promise<void> {
+  const baseURL = test.info().project.use.baseURL;
+  if (!baseURL) throw new Error("sinPrevia: el proyecto de Playwright no tiene baseURL.");
+  await page.context().addCookies([{ name: "previa_fixture", value: "0", url: baseURL }]);
 }

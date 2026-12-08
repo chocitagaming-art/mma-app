@@ -199,6 +199,8 @@ describe("shouldFocusAnswer (the focus after «Predecir con el modelo»)", () =>
   });
   // [prox-1] The morning preview is initial data, like the frozen one: drawn on
   // the first render, it must not take the focus (that scrolled the page).
+  // With a preview the button is not drawn, so `live` cannot arrive on the
+  // page: the second case pins the defensive guard, not a reachable state.
   it("the morning preview on the first render does not move the focus", () => {
     expect(shouldFocusAnswer({ hadLive: false, live: null, frozen: null, preview: preview.model })).toBe(false);
   });

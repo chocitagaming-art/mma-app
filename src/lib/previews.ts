@@ -77,8 +77,20 @@ function cannedModeOn(env: Record<string, string | undefined>): boolean {
   return env.EN_VIVO_FIXTURE === "1" && env.VERCEL_ENV !== "production";
 }
 
-export function readPreviewFixture(env: Record<string, string | undefined>, cookieValue: string | undefined): boolean {
-  return cannedModeOn(env) && cookieValue === "1";
+/**
+ * «previa»: the canned preview (`previa_fixture=1`); «sin-previa»: none at all,
+ * whatever the base holds (`previa_fixture=0`, review of 8-dic: the specs that
+ * press «Predecir con el modelo» need a bout without one, and once the morning
+ * job fills fight_previews the base has none left); null: the real one.
+ */
+export type PreviewFixture = "previa" | "sin-previa";
+
+export function readPreviewFixture(
+  env: Record<string, string | undefined>,
+  cookieValue: string | undefined,
+): PreviewFixture | null {
+  if (!cannedModeOn(env)) return null;
+  return cookieValue === "1" ? "previa" : cookieValue === "0" ? "sin-previa" : null;
 }
 
 /** The canned preview: red 62 %, two factors and how it ends, computed `at`, for today's corners. */
@@ -106,15 +118,15 @@ export function cannedPreview(at: Date): FightPreview {
   };
 }
 
-async function cannedRequested(): Promise<boolean> {
+async function cannedRequested(): Promise<PreviewFixture | null> {
   // The cookies are only read with the canned mode on: a normal request never
   // touches them from here.
-  if (!cannedModeOn(process.env)) return false;
+  if (!cannedModeOn(process.env)) return null;
   try {
     const jar = await cookies();
     return readPreviewFixture(process.env, jar.get(PREVIEW_FIXTURE_COOKIE)?.value);
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -132,7 +144,9 @@ export async function getFightPreview(
   blueId: number | null,
 ): Promise<FightPreview | null> {
   if (redId == null || blueId == null) return null;
-  if (await cannedRequested()) return cannedPreview(new Date());
+  const canned = await cannedRequested();
+  if (canned === "previa") return cannedPreview(new Date());
+  if (canned === "sin-previa") return null;
   let row: PreviewRow | null;
   try {
     row = await getFightPreviewRowCached(fightId);

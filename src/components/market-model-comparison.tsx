@@ -350,6 +350,12 @@ export function PredictionBreakdown({
  * has just arrived (the button that had it goes away), never for a forecast
  * frozen before the night nor for this morning's preview, both drawn on the
  * first render (initial data, not an answer to a press).
+ *
+ * `preview` is DEFENSIVE (review of 8-dic): with a preview on screen the
+ * button is not drawn, so no live answer can arrive and `live` stays null.
+ * What really keeps the preview from scrolling the page is that structure
+ * (tested: «no button» with a preview); this guard only holds if the button
+ * ever comes back beside a preview.
  */
 export function shouldFocusAnswer({
   hadLive,
