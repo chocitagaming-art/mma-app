@@ -58,11 +58,14 @@ test("pelea terminada (14232): el resultado arriba y la línea de cuotas al fina
   await abrir(page, "/fights/14232");
   const orden = await ordenDeSecciones(page);
   expect(orden[0], "lo primero es el cara a cara con el resultado").toBe("cara");
-  expect(orden.at(-1), `la línea de cuotas es lo último (orden: ${orden.join(", ")})`).toBe("cuotas");
+  // pc-orden (8-dic-2026): the odds line, then the close with its ways on (slot 10).
+  expect(orden.at(-1), `el cierre es lo último (orden: ${orden.join(", ")})`).toBe("cierre");
+  expect(orden.at(-2), `la línea de cuotas va justo antes del cierre (orden: ${orden.join(", ")})`).toBe("cuotas");
   expect(orden.indexOf("estadisticas"), "las estadísticas van antes que las cuotas").toBeGreaterThan(0);
-  // h-8, opción B (3-dic-2026): película + agarre en una banda, después el
-  // asalto a asalto, después las estadísticas y el radar.
-  const b = ["pelicula", "asaltos", "estadisticas", "radar"].map((id) => orden.indexOf(id));
+  // pc-orden (option A, 8-dic-2026): the radar (slot 7) rises above the full
+  // figures (slot 8: round by round, then the stats). Without a film the grip
+  // is no longer a band of its own at the top: it goes into the figures.
+  const b = ["radar", "asaltos", "estadisticas"].map((id) => orden.indexOf(id));
   expect(b.every((i) => i > 0), `faltan bandas (orden: ${orden.join(", ")})`).toBe(true);
   expect([...b].sort((x, y) => x - y), `orden: ${orden.join(", ")}`).toEqual(b);
 

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { FighterSearchCombobox } from "@/components/fighter-search-combobox";
+import { FoldOnPhone } from "@/components/fight/fold-on-phone";
+import { SkillRadar } from "@/components/fight/skill-radar";
 import { StrikeSilhouette } from "@/components/fighter/strike-silhouette";
 import { VsGlove } from "@/components/vs-glove";
 import {
@@ -31,7 +33,8 @@ import { Rotulo } from "@/components/broadcast/rotulo";
 import { requestPrediction } from "@/components/market-model-comparison";
 import { PredictionSection } from "@/components/matchup/prediction-section";
 import { buildPredictRequestBody } from "@/lib/predict-request";
-import { buildAverageRows, buildTapeRows } from "@/lib/tale-tape";
+import type { FightSkillRadar } from "@/lib/skill-radar";
+import { buildAverageRows, buildTapeRows, skillRadarNotice } from "@/lib/tale-tape";
 import type { FighterComparisonProfile } from "@/lib/types";
 
 // A corner of /enfrentamiento in the one face-off (broadcast/face-off.tsx).
@@ -55,12 +58,15 @@ type MatchupClientProps = {
   initialRedFighter: FighterSearchResult | null;
   initialBlueFighter: FighterSearchResult | null;
   comparison: FighterComparisonDetail | null;
+  /** pc-orden · slot 7: both corners' percentiles (buildFightRadar), built on the server. */
+  radar?: FightSkillRadar | null;
 };
 
 export function MatchupClient({
   initialRedFighter,
   initialBlueFighter,
   comparison,
+  radar = null,
 }: MatchupClientProps) {
   const router = useRouter();
   const [redFighter, setRedFighter] = useState<FighterSearchResult | null>(
@@ -229,7 +235,9 @@ export function MatchupClient({
     <div className="enf">
       {/* 1 · The picker (final/enfrentamiento.html §1): the detail header
           holds the page's one h1 (7.1); the two corners (7.2-7.4) under it. */}
-      <section className="pick air" aria-labelledby="h1">
+      {/* ─── HUECO 0 · Buscador ─── pc-orden (owner, option A, 8-dic-2026):
+          compact once the pair is set (.pick--compact: no lede, less air). */}
+      <section className={canMatchup && detail ? "pick pick--compact air" : "pick air"} aria-labelledby="h1">
         <DetailHeader
           kicker="Enfrentamiento"
           meta={
@@ -331,10 +339,13 @@ export function MatchupClient({
                     <p className="num num-l fin__t">
                       {matchupSummary.redWins}–{matchupSummary.blueWins}
                     </p>
+                    {/* pc-orden: the score takes you to the list (slot 9). */}
                     <p className="fin__p">
-                      {directHistory.completed.length === 1
-                        ? "Se han cruzado una vez"
-                        : `Se han cruzado ${directHistory.completed.length} veces`}{" "}
+                      <a className="fin__go" href="#previos">
+                        {directHistory.completed.length === 1
+                          ? "Se han cruzado una vez"
+                          : `Se han cruzado ${directHistory.completed.length} veces`}
+                      </a>{" "}
                       · {describeMatchupTies(matchupSummary)}
                     </p>
                   </>
@@ -359,9 +370,12 @@ export function MatchupClient({
             tape={tapeRows}
           />
 
-          {/* 2 · The prediction, on demand (slow Python model), right under
-              the face-off as in the mock-up's order (7.11-7.18; 7.14 lives
-              inside PredictionSection). */}
+          {/* ─── HUECO 2 · La clave ─── its own piece (FightKeyBand: a headline
+              and 3 big figures; «Ya se vieron» when they met) goes right here.
+              Not built here. */}
+
+          {/* ─── HUECO 3 · Predicción ─── on demand (slow Python model), right
+              under the face-off (7.11-7.18; 7.14 lives inside PredictionSection). */}
           <section
             className="band"
             id="prediccion"
@@ -381,40 +395,9 @@ export function MatchupClient({
             </div>
           </section>
 
-          {/* 3 · Averages per UFC fight with stats, mirrored (7.6). */}
-          <section
-            className="band band--2"
-            id="comparativa"
-            aria-labelledby="cp-t"
-          >
-            <div className="wrap">
-              <Rotulo
-                id="cp-t"
-                title="Comparativa"
-                meta={
-                  <>
-                    <b>Promedios por pelea</b> · en la UFC
-                  </>
-                }
-              />
-              <MirrorTable
-                rows={averageRows}
-                redName={detail.fighterA.name}
-                blueName={detail.fighterB.name}
-                column="Por pelea"
-                label={`Promedios por pelea: ${detail.fighterA.name} a la izquierda, ${detail.fighterB.name} a la derecha`}
-              />
-              <p className="mir__cap">
-                <span>
-                  La barra más llena y la cifra en tinta marcan quién va por
-                  delante en cada dato.
-                </span>
-                <span>Peleas UFC con estadísticas.</span>
-              </p>
-            </div>
-          </section>
-
-          {/* 4 · Strike silhouettes, instant (7.7). */}
+          {/* ─── HUECO 6 · Silueta ─── the old silhouettes (7.7) stay until the
+              new two-fighter one arrives (owner, 8-dic-2026; its own piece,
+              StrikeSilhouetteAir). Then this section is replaced in place. */}
           <section className="band" id="silueta" aria-labelledby="sl-t">
             <div className="wrap">
               <Rotulo
@@ -446,7 +429,71 @@ export function MatchupClient({
             </div>
           </section>
 
-          {/* 5 · Direct history (7.8-7.10): the scheduled bout, the score and
+          {/* ─── HUECO 7 · Radar ─── pc-orden: new here, the same block as the
+              fight page (percentiles by division). With one side it draws that
+              side and says what is missing; with none, the explanation. */}
+          {radar ? (
+            <section className="band band--2" id="radar" aria-labelledby="rd-t">
+              <div className="wrap">
+                <Rotulo
+                  id="rd-t"
+                  title="Radar de habilidades"
+                  meta={
+                    <>
+                      <b>Percentil 0–100</b> · frente a {radar.divisionLabel ?? "su división"} (peleas UFC con
+                      estadísticas)
+                    </>
+                  }
+                />
+                {radar.red || radar.blue ? (
+                  <SkillRadar radar={radar} redName={detail.fighterA.name} blueName={detail.fighterB.name} />
+                ) : null}
+                {!radar.red || !radar.blue ? (
+                  <p className="mir__note" data-radar-notice>
+                    {skillRadarNotice(radar, detail.fighterA, detail.fighterB)}
+                  </p>
+                ) : null}
+              </div>
+            </section>
+          ) : null}
+
+          {/* ─── HUECO 8 · Comparativa ─── averages per UFC fight with stats,
+              mirrored (7.6). Folded on the phone only (owner, 8-dic-2026). */}
+          <FoldOnPhone title="Las cifras, para los que quieren más" sub="Promedios por pelea en la UFC, lado a lado">
+            <section
+              className="band band--2"
+              id="comparativa"
+              aria-labelledby="cp-t"
+            >
+              <div className="wrap">
+                <Rotulo
+                  id="cp-t"
+                  title="Comparativa"
+                  meta={
+                    <>
+                      <b>Promedios por pelea</b> · en la UFC
+                    </>
+                  }
+                />
+                <MirrorTable
+                  rows={averageRows}
+                  redName={detail.fighterA.name}
+                  blueName={detail.fighterB.name}
+                  column="Por pelea"
+                  label={`Promedios por pelea: ${detail.fighterA.name} a la izquierda, ${detail.fighterB.name} a la derecha`}
+                />
+                <p className="mir__cap">
+                  <span>
+                    La barra más llena y la cifra en tinta marcan quién va por
+                    delante en cada dato.
+                  </span>
+                  <span>Peleas UFC con estadísticas.</span>
+                </p>
+              </div>
+            </section>
+          </FoldOnPhone>
+
+          {/* ─── HUECO 9 · Enfrentamientos previos ─── direct history (7.8-7.10): the scheduled bout, the score and
               every fight they shared, with result, method and round. */}
           <section
             className="band band--2"
@@ -549,7 +596,8 @@ export function MatchupClient({
                               {fight.endTime ?? "—"}
                             </small>
                           </span>
-                          <span className="hd__go">
+                          {/* pc-orden: a visible button-plate, not loose text. */}
+                          <span className="btn btn--go hd__go">
                             Ver la pelea
                             <ArrowIcon />
                           </span>

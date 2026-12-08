@@ -125,28 +125,32 @@ describe("la página del combate, en el orden de la opción B", () => {
     return at;
   };
 
-  it("cara a cara → película + agarre → asalto a asalto → estadísticas → radar → cuotas", () => {
+  // pc-orden (owner, option A, 8-dic-2026): the radar rose to slot 7, above
+  // the full figures (round by round + stats, folded on the phone). The whole
+  // order is pinned by fight-page-orden.test.ts.
+  it("cara a cara → película + agarre → radar → asalto a asalto → estadísticas → cuotas", () => {
     const orden = [
       pos("<FightPageFaceOff"),
       pos('id="pelicula"'),
+      pos('id="radar"'),
       pos("<RoundByRound"),
       pos('id="estadisticas"'),
-      pos('id="radar"'),
       pos("<FightOddsLine"),
     ];
     expect([...orden].sort((a, b) => a - b)).toEqual(orden);
   });
 
-  it("película y agarre comparten UNA banda, y la banda no se pinta vacía", () => {
-    const banda = page.slice(pos('id="pelicula"') - 400, pos("<RoundByRound"));
+  it("con película, película y agarre comparten UNA banda; sin ella, el agarre baja a las cifras", () => {
+    const banda = page.slice(pos('id="pelicula"') - 400, pos('id="radar"'));
     expect(banda).toContain("<FightGrip");
-    expect(page).toMatch(/hasFilm \|\| hasGrip/);
+    expect(page).toMatch(/\{hasFilm \? \(\s*<section className="band" id="pelicula"/);
+    expect(page).toMatch(/const gripInFigures = hasGrip && !hasFilm/);
   });
 
   // d-14 (3-dic-2026): the band paints the film of v2/directo.html
   // (fight-film.tsx). The old film (fight-timeline.tsx) was retired on 6-dic.
   it("h8 banda: el bloque {hasFilm ? …} contiene '<FightFilm' y ya no '<FightTimeline'", () => {
-    const banda = page.slice(pos('id="pelicula"'), pos("<RoundByRound"));
+    const banda = page.slice(pos('id="pelicula"'), pos('id="radar"'));
     const at = banda.indexOf("{hasFilm ? (");
     expect(at, "falta el bloque {hasFilm ? (…) : null} en la banda #pelicula").toBeGreaterThan(-1);
     const bloque = banda.slice(at, banda.indexOf(") : null}", at));
