@@ -2162,4 +2162,8 @@ textarea.inp{min-height:216px;resize:vertical}
 .pacta__tbl td small{margin-left:4px;font:500 .8125rem/1 var(--f-text);color:var(--ink-3)}
 .pacta__tot th,.pacta__tot td{border-top:2px solid var(--ink)}
 .pacta__tn{margin:var(--s3) 0 0;font-size:.82rem;color:var(--ink-3)}
+/* [d-19] the grip's headline in words, under the table */
+.pacta__th{margin:var(--s4) 0 0;font:400 .95rem/1.4 var(--f-text);color:var(--ink-2)}
+.pacta__th b{display:block;font-weight:700;color:var(--ink)}
+.pacta__th span{display:block;margin-top:2px}
 }

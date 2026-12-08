@@ -23,7 +23,7 @@ function cell(segments: GripSegment[], corner: GripSegment["corner"]) {
 export function GripTable(props: FightGripViewInput) {
   const view = buildFightGripView(props);
   if (!view) return null;
-  const { redLastName, blueLastName } = view;
+  const { redLastName, blueLastName, headline } = view;
   // one round fought: its row IS the fight's, so only the fight's (mock-up, 3422)
   const rounds = view.rounds.length > 1 ? view.rounds : [];
   const rows = [
@@ -92,6 +92,14 @@ export function GripTable(props: FightGripViewInput) {
           ))}
         </tbody>
       </table>
+      {/* [d-19] The grip's story in words (FightGrip's headline, retired
+          with its flat bar on 8-dic): who held whom, and how much of the
+          fight was fought held. Under the table, over its note. */}
+      <p className="pacta__th" data-testid="grip-headline">
+        <b>{headline.headline}</b>
+        {headline.grappledLine ? <span>{headline.grappledLine}</span> : null}
+        {headline.note ? <span>{headline.note}</span> : null}
+      </p>
       <p className="pacta__tn">
         Sujeto = en el suelo o contra la valla, sin poder soltarse. Nadie =
         ninguno de los dos sujeta al otro. Fuente: acta oficial (UFCStats).
