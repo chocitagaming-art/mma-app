@@ -28,7 +28,6 @@ function resolve(scope: Record<string, string>, name: string, depth = 0): string
 }
 
 const root = tokens(extractBlock(CSS, ":root") ?? "");
-const light = { ...root, ...tokens(extractBlock(CSS, ":root:not(.dark)") ?? "") };
 
 const TEXT = 4.5; // WCAG 2.1 SC 1.4.3
 const GRAPHIC = 3; // WCAG 2.1 SC 1.4.11
@@ -51,9 +50,9 @@ for (const fg of ["--air-ink", "--air-ink-2", "--air-ink-3", "--tally-hot", "--b
 }
 
 describe("retransmision.css · tokens", () => {
-  it("the file declares the dark (default) and light blocks", () => {
+  it("the file declares the dark tokens and no light block (d-9: dark only)", () => {
     expect(extractBlock(CSS, ":root")).not.toBeNull();
-    expect(extractBlock(CSS, ":root:not(.dark)")).not.toBeNull();
+    expect(CSS).not.toMatch(/:not\(\.dark\)/);
   });
 
   it("uses no token name that shadcn already owns (--accent, --radius)", () => {
@@ -67,12 +66,9 @@ describe("retransmision.css · tokens", () => {
   });
 });
 
-describe.each([
-  ["oscuro", root],
-  ["claro", light],
-] as const)("retransmision.css · texto en tema %s ≥ 4,5", (_name, scope) => {
+describe("retransmision.css · texto en tema oscuro ≥ 4,5", () => {
   it.each(THEMED_TEXT)("%s sobre %s", (fg, bg) => {
-    expect(ratio(scope, fg, bg)).toBeGreaterThanOrEqual(TEXT);
+    expect(ratio(root, fg, bg)).toBeGreaterThanOrEqual(TEXT);
   });
 });
 

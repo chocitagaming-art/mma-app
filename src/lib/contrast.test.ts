@@ -23,7 +23,10 @@ const CSS = readFileSync(
   "utf8",
 );
 
-const claro = parseColorTokens(extractBlock(CSS, ":root") ?? "");
+// d-9 (8-dic-2026): el sitio es solo oscuro. El primer `:root` guarda los
+// tokens que no dependen del tema (--brand-ink, --radius…) y `:root, .dark`
+// la paleta, que es la única.
+const raiz = parseColorTokens(extractBlock(CSS, ":root") ?? "");
 const oscuro = parseColorTokens(extractBlock(CSS, ".dark") ?? "");
 
 // El umbral de WCAG 2.1 SC 1.4.11 para elementos gráficos que transmiten
@@ -43,21 +46,17 @@ function superficies(tokens: Record<string, string>, alphaMuted: number) {
   return { arriba, abajo: abajo as string };
 }
 
-const TEMAS = [
-  { nombre: "claro", tokens: claro, alphaMuted: 0.6 },
-  { nombre: "oscuro", tokens: oscuro, alphaMuted: 0.3 },
-] as const;
+const TEMAS = [{ nombre: "oscuro", tokens: oscuro, alphaMuted: 0.3 }] as const;
 
 // h-8 (3-dic-2026): en la ficha de combate el agarre ya NO va en un tile: va
 // sobre el fondo liso de la banda (`.band` de retransmision.css, que pinta
-// `background: var(--bg)`). Claro: --bg de `:root:not(.dark)`. Oscuro: --bg
-// apunta a --air-bg, el negro de plató de `:root`. Se leen del CSS, no se copian.
+// `background: var(--bg)`). --bg apunta a --air-bg, el negro de plató de
+// `:root`. Se lee del CSS, no se copia.
 const RETRANSMISION = readFileSync(
   fileURLToPath(new URL("../app/retransmision.css", import.meta.url)),
   "utf8",
 );
 const FONDO_BANDA = {
-  claro: parseColorTokens(extractBlock(RETRANSMISION, ":root:not(.dark)") ?? "")["--bg"],
   oscuro: parseColorTokens(extractBlock(RETRANSMISION, ":root") ?? "")["--air-bg"],
 } as const;
 
@@ -110,24 +109,33 @@ describe("aritmética de contraste", () => {
     expect(oklchToHex("oklch(nada)")).toBeNull();
   });
 
-  it("lee los tokens de cada tema por separado, sin mezclarlos", () => {
-    // Mismo nombre, valor distinto en cada bloque: si extractBlock contara mal
-    // las llaves, los dos temas devolverían lo mismo.
-    expect(claro["--card"]).toBe("#ffffff");
+  it("lee cada bloque por separado, sin mezclarlos", () => {
+    // Si extractBlock contara mal las llaves, el bloque de tokens fijos se
+    // tragaría la paleta (o al revés).
     expect(oscuro["--card"]).toBe("#161619");
-    expect(claro["--card"]).not.toBe(oscuro["--card"]);
+    expect(raiz["--card"]).toBeUndefined();
+    expect(raiz["--brand-ink"]).toBe("#0b0b0d");
+    expect(oscuro["--brand-ink"]).toBeUndefined();
     expect(extractBlock(CSS, ".selector-que-no-existe")).toBeNull();
   });
 });
 
+describe("d-9 · solo tema oscuro: no queda CSS del tema claro", () => {
+  it("la paleta vive en `:root, .dark` y no hay bloque claro debajo", () => {
+    // La paleta en :root aunque <html> pierda la clase; y en .dark porque hay
+    // secciones que la llevan (.cara--portada «air dark») y la re-declaran.
+    expect(CSS).toMatch(/:root,\s*\.dark\s*\{/);
+    expect(CSS).not.toMatch(/:not\(\.dark\)/);
+    // Ninguna regla «.dark <descendiente>»: con <html class="dark"> siempre
+    // puesta, su versión sin .dark era código muerto.
+    expect(CSS).not.toMatch(/^\s*\.dark\s+[^{]+\{/m);
+    expect(CSS).not.toMatch(/prefers-color-scheme/);
+  });
+});
+
 describe("T7 · el tramo «nadie sujetaba» cumple WCAG 1.4.11", () => {
-  it("el token existe declarado en los DOS temas", () => {
-    // Un token declarado solo en :root heredaría el valor claro en oscuro, y
-    // eso ya pasa a propósito con --brand-ink: el olvido y la decisión se
-    // parecen demasiado como para no fijarlo.
-    expect(claro["--grip-nobody"]).toMatch(/^#[0-9a-f]{6}$/i);
+  it("el token está declarado en la paleta", () => {
     expect(oscuro["--grip-nobody"]).toMatch(/^#[0-9a-f]{6}$/i);
-    expect(claro["--grip-nobody"]).not.toBe(oscuro["--grip-nobody"]);
   });
 
   it("está registrado en @theme inline, sin lo cual no existe la utilidad", () => {
@@ -136,8 +144,7 @@ describe("T7 · el tramo «nadie sujetaba» cumple WCAG 1.4.11", () => {
     expect(CSS).toContain("--color-grip-nobody: var(--grip-nobody);");
   });
 
-  it("el fondo de la banda se lee del CSS en los dos temas", () => {
-    expect(FONDO_BANDA.claro).toMatch(/^#[0-9a-f]{6}$/i);
+  it("el fondo de la banda se lee del CSS", () => {
     expect(FONDO_BANDA.oscuro).toMatch(/^#[0-9a-f]{6}$/i);
     expect(RETRANSMISION).toMatch(/\.band\{[^}]*background:var\(--bg\)/);
   });
@@ -672,12 +679,12 @@ describe("🪤 texto de marca sobre los fondos que enciende el hover", () => {
   }
 });
 
-describe("🪤 el pie es negro en los DOS temas, así que su rojo tampoco cambia", () => {
+describe("🪤 el pie es negro fijo, así que su rojo tampoco cambia con --primary", () => {
   // 180 incumplimientos medidos con el ratón encima, uno por enlace del pie en
   // cada página: `hover:text-primary` cogía el rojo del tema activo y en claro
   // daba 3,55 sobre este negro. En reposo el pie cumple, por eso no se vio.
   it("--brand-ink-primary cumple sobre --brand-ink", () => {
-    const ratio = contrastRatio(claro["--brand-ink-primary"], claro["--brand-ink"]);
+    const ratio = contrastRatio(raiz["--brand-ink-primary"], raiz["--brand-ink"]);
     expect(ratio, "falta el token --brand-ink-primary en :root").not.toBeNull();
     expect(ratio as number).toBeGreaterThanOrEqual(UMBRAL_TEXTO);
   });

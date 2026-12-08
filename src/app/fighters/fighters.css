@@ -232,9 +232,6 @@
     text-decoration: none;
     color: var(--ink);
   }
-  :root:not(.dark) .lucha .roster .fc {
-    --fc-glow: rgba(0, 0, 0, 0.06);
-  }
   .lucha .fc--champ {
     --fc-floor: var(--gold);
   }

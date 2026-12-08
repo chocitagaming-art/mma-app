@@ -21,7 +21,6 @@ const RED_ON_AIR = "rgb(255, 79, 86)"; // --tally-hot
 // not approved by the owner and still short on the lit top rail): what keeps
 // 4.5:1 there is a dark veil behind the headline (jaula-contraste.spec.ts).
 const RED_ON_PHOTO = RED_ON_AIR; // --tally-hot
-const RED_ON_LIGHT = "rgb(196, 7, 13)"; // --acc in :root:not(.dark)
 const GOLD_ON_AIR = "rgb(244, 183, 64)"; // --gold
 const INK_ON_AIR = "rgb(245, 243, 239)"; // --air-ink
 
@@ -114,12 +113,12 @@ test.describe("entonación de los titulares (opción B)", () => {
     }
 
     // The weight classes' headline («N aspirantes siguen invictos») sits on a
-    // THEMED band: red of the theme, and ≥ 4.5:1 on that band's real colour.
-    const dark = await page.evaluate(() => document.documentElement.classList.contains("dark"));
+    // THEMED band: the theme's red (dark only since d-9, so --acc = --tally-hot),
+    // and ≥ 4.5:1 on that band's real colour.
     const themed = await figures(page, ".divs .cl-group .titular > b");
     const bandBg = await page.locator(".divs").evaluate((n) => getComputedStyle(n).backgroundColor);
     for (const f of themed) {
-      expect.soft(f.color, `${where}: invictos «${f.text}»`).toBe(dark ? RED_ON_AIR : RED_ON_LIGHT);
+      expect.soft(f.color, `${where}: invictos «${f.text}»`).toBe(RED_ON_AIR);
       const ratio = contrast(f.color, bandBg);
       expect.soft(ratio, `${where}: «${f.text}» ${f.color} sobre ${bandBg}: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
     }

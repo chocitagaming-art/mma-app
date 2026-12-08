@@ -64,107 +64,36 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* LIGHT — warm broadcast white with a faint red cast, octagon-red accent.
-   Fondo/neutros cálidos (no grises fríos) para que las cards blancas despeguen
-   y el tema claro tenga identidad de marca, no "documento en blanco". */
+/* Theme-independent tokens. The site is dark only since d-9 (8-dic-2026): the
+   light palette that lived here went with next-themes, and the dark one below
+   is the only one. */
 :root {
-  --background: #faf7f6;
-  --foreground: #0a0a0b;
-  --card: #ffffff;
-  --card-foreground: #0a0a0b;
-  --popover: #ffffff;
-  --popover-foreground: #0a0a0b;
-  --primary: #d20a0a;
-  --primary-foreground: #ffffff;
-  --secondary: #f4eeec;
-  --secondary-foreground: #18181b;
-  --muted: #f0e9e7;
-  --muted-foreground: #52525b;
-  --accent: #f0e9e7;
-  --accent-foreground: #18181b;
-  --destructive: #dc2626;
-  --border: #ded2cf;
-  --input: #ded2cf;
-  --ring: #d20a0a;
-  --corner-red: #d20a0a;
-  --corner-red-foreground: #ffffff;
-  --corner-blue: #0a5fc2;
-  --corner-blue-foreground: #ffffff;
-  /* El tercer tramo de la barra de agarre: el tiempo en que NO sujetaba
-     ninguno de los dos. No es decoración — significa, y por eso WCAG 1.4.11
-     le exige >=3:1 contra el fondo Y contra los tramos que toca.
-     Medido el 11-ago-2026 contra la superficie REAL del tile (la base del
-     degradado de PREMIUM_TILE, no --card a secas):
-
-       --border  1.48 claro / 1.21 oscuro   <- lo que parecía la elección obvia
-       #52525b   6.95 claro                     y no llega ni a la mitad
-       #a1a1aa   6.84 oscuro
-
-     Token propio y no `var(--muted-foreground)` a pesar de compartir valor
-     hoy: si mañana alguien aclara el gris del texto secundario, este gráfico
-     NO debe moverse detrás. src/lib/contrast.test.ts lee este fichero y falla
-     en rojo si cualquiera de los dos valores deja de cumplir. */
-  --grip-nobody: #52525b;
-  /* 🪤 EL VERDE Y EL OCRE SE OSCURECIERON EL 15-AGO-2026 (sesión 10) por el
-     mismo motivo que el rojo: sobre el fondo que enciende el HOVER de una fila
-     (--muted #f0e9e7) el texto caía por debajo de 4,5, y en reposo cumplía.
-        --win #15803d . . . 5,02 sobre --card  pero  4,18 sobre --muted ✗
-        --nc  #a16207 . . . 4,92 sobre --card  pero  4,11 sobre --muted ✗
-     Medido en el navegador con el ratón encima: 38 incumplimientos en el
-     historial de combates. Oscurecerlos MEJORA también su otro uso —como fondo
-     con --win-foreground blanco encima, que sube de 5,02 a 6,51—, así que aquí
-     no hay que elegir entre los dos papeles del color.
-     --loss no se toca: ya daba 5,40 sobre --muted. */
-  --win: #146c34; /* 5,43 sobre --muted · 6,51 con el blanco encima */
-  --win-foreground: #ffffff;
-  --loss: #b91c1c; /* 5,40 sobre --muted, ya cumplía */
-  --loss-foreground: #ffffff;
-  /* No contest: el combate se anuló y no cuenta en el récord. No es victoria
-     ni derrota, pero tampoco es un empate — un empate es un desenlace normal y
-     esto es la excepción. Ocre, lejos del verde y del rojo, y a propósito lejos
-     también del rojo de --loss, con el que se confundiría un ámbar más oscuro. */
-  --nc: #8a5406; /* 5,23 sobre --muted · 6,27 con el blanco encima */
-  --nc-foreground: #ffffff;
-  --chart-1: #d20a0a;
-  --chart-2: #0a5fc2;
-  --chart-3: #ea7a0a;
-  --chart-4: #16a34a;
-  --chart-5: #7c3aed;
   --radius: 0.5rem;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #0a0a0b;
-  --sidebar-primary: #d20a0a;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f1f1f3;
-  --sidebar-accent-foreground: #18181b;
-  --sidebar-border: #e4e4e7;
-  --sidebar-ring: #d20a0a;
-  /* Superficie de marca fija (footer y similares) — igual en ambos temas. */
+  /* Superficie de marca fija (footer y similares). */
   --brand-ink: #0b0b0d;
   --brand-ink-foreground: #fafafa;
   /* 🪤 Y SU ROJO, que NO puede ser --primary.
-     El pie es negro en los DOS temas, pero `hover:text-primary` cogía el rojo
-     del tema activo: en claro, #d20a0a sobre este negro da 3,55 y el texto
-     pide 4,5. Medido en el navegador el 15-ago-2026 con el ratón encima de
-     cada enlace: 180 incumplimientos, uno por enlace del pie en cada página, y
-     ninguna auditoría anterior los vio porque en reposo el pie cumple.
-     Es el mismo error que --corner-red-foreground: una superficie que no
-     cambia con el tema no puede pintarse con un token que sí cambia. */
-  --brand-ink-primary: #ff4f56; /* 6,09:1 sobre --brand-ink, en ambos temas */
+     El pie es negro, pero `hover:text-primary` cogía el rojo del tema activo:
+     en el tema claro de entonces, #d20a0a sobre este negro daba 3,55 y el
+     texto pide 4,5 (180 incumplimientos medidos el 15-ago-2026, uno por enlace
+     del pie). Una superficie fija se pinta con un token fijo, no con uno de
+     tema. */
+  --brand-ink-primary: #ff4f56; /* 6,09:1 sobre --brand-ink */
   /* THE CHAMPION'S GOLD, one value for every page that paints a current
      champion: the /clasificacion block (where it was born, 21-oct-2026, as
      --ranking-gold), and since 29-oct-2026 the /fighters cards and the home's
      pound-for-pound cards (owner: «resaltarlos con un bordeado oro»).
-     --champion-gold is the line (frame, border, bar): amber-500 here and
-     amber-400 in dark. --champion-gold-wash is the tint behind a photo:
-     amber-500 in BOTH themes, because 20 % of amber-400 on the near-black card
-     came out olive (measured on the old /clasificacion card). Text never takes these: it stays
-     amber-700 / amber-400, the pair that passes AA. */
-  --champion-gold: oklch(76.9% 0.188 70.08);
+     --champion-gold (below) is the line (frame, border, bar): amber-400.
+     --champion-gold-wash is the tint behind a photo: amber-500, because 20 %
+     of amber-400 on the near-black card came out olive (measured on the old
+     /clasificacion card). Text never takes these: it stays amber-400. */
   --champion-gold-wash: oklch(76.9% 0.188 70.08);
 }
 
-/* DARK — octagon-canvas black, brighter corner-red accent */
+/* DARK — octagon-canvas black, brighter corner-red accent. The only theme
+   (d-9): on :root, and on .dark too because a few sections still carry the
+   class (.cara--portada «air dark») and re-declare the palette on themselves. */
+:root,
 .dark {
   --background: #0b0b0d;
   --foreground: #fafafa;
@@ -210,8 +139,8 @@
      deuda, porque las dos fichas que audita el e2e tienen ganador de la esquina
      roja: la deuda describía la muestra, no el sitio.
      Mismo patrón que sus hermanos --win-foreground y --nc-foreground: una
-     versión muy oscura del propio color, no un negro genérico. En :root siguen
-     en blanco a propósito, que ahí dan 5,54 y 6,12. Lo fija contrast.test.ts. */
+     versión muy oscura del propio color, no un negro genérico. Lo fija
+     contrast.test.ts. */
   --corner-red: #f5474c;
   --corner-red-foreground: #2a0407; /* 5,26:1 */
   --corner-blue: #3b92f0;
@@ -236,7 +165,7 @@
   --sidebar-accent-foreground: #fafafa;
   --sidebar-border: #27272a;
   --sidebar-ring: #ff4f56;
-  /* amber-400: the line of the gold. The wash stays amber-500 (see :root). */
+  /* amber-400: the line of the gold. The wash stays amber-500 (see above). */
   --champion-gold: oklch(82.8% 0.189 84.429);
 }
 
@@ -257,41 +186,13 @@
   footer {
     overflow-anchor: none;
   }
-  /* Atmósfera premium: glow rojo de marca, con receta propia por tema.
-     LIGHT: mezclas suaves (~10%/6%) pero con radios mucho más amplios + baño
-     cálido superior (la malla/rejilla se quitó a petición del dueño, 11-jul:
-     se veía como una cuadrícula en claro).
-     DARK: la receta original intacta (20%/11%), calibrada para negro. */
+  /* Atmósfera premium: glow rojo de marca (20%/11%), calibrado para negro. */
   body::before {
     content: "";
     position: fixed;
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background:
-      /* Baño cálido superior: ancla la cabecera a la marca. */
-      linear-gradient(
-        to bottom,
-        color-mix(in oklch, var(--primary) 7%, transparent),
-        transparent 26rem
-      ),
-      radial-gradient(
-        72% 54% at 50% -8%,
-        color-mix(in oklch, var(--primary) 10%, transparent),
-        transparent 76%
-      ),
-      radial-gradient(
-        48% 38% at 94% 0%,
-        color-mix(in oklch, var(--primary) 6%, transparent),
-        transparent 74%
-      ),
-      radial-gradient(
-        56% 44% at 0% 34%,
-        color-mix(in oklch, var(--primary) 4%, transparent),
-        transparent 72%
-      );
-  }
-  .dark body::before {
     background:
       radial-gradient(
         58% 42% at 50% -4%,
@@ -305,7 +206,7 @@
       );
   }
   /* Marca de agua del logo MMA STATUS (ilustración del luchador, transparente).
-     Sutil, theme-aware y estática (dueño 17-jul: sin flotación), con bordes
+     Sutil y estática (dueño 17-jul: sin flotación), con bordes
      difuminados (máscara radial) para que se funda con el fondo y no recorte en
      seco. Asset cuadrado (1:1), por eso el ratio y el ancho difieren del badge. */
   body::after {
@@ -329,11 +230,8 @@
       #000 32%,
       transparent 76%
     );
-    opacity: 0.06;
-    display: var(--body-watermark-display, block);
-  }
-  .dark body::after {
     opacity: 0.08;
+    display: var(--body-watermark-display, block);
   }
   /* The home has the arena photo in its hero and no watermark (owner, 17-oct-
      2026: «quitarlo solo de la portada, lo dejamos en el resto de la web»).
@@ -436,25 +334,11 @@
   .p4p-card--champion .p4p-card-header {
     background: linear-gradient(
       to bottom,
-      color-mix(in oklch, var(--champion-gold-wash) 8%, transparent),
-      transparent 75%
-    );
-  }
-  .dark .p4p-card--champion .p4p-card-header {
-    background: linear-gradient(
-      to bottom,
       color-mix(in oklch, var(--champion-gold-wash) 6%, transparent),
       transparent 75%
     );
   }
   .p4p-card--champion .p4p-card-photo {
-    background: radial-gradient(
-      60% 85% at 50% 100%,
-      color-mix(in oklch, var(--champion-gold-wash) 32%, transparent),
-      transparent 72%
-    );
-  }
-  .dark .p4p-card--champion .p4p-card-photo {
     background: radial-gradient(
       60% 85% at 50% 100%,
       color-mix(in oklch, var(--champion-gold-wash) 24%, transparent),

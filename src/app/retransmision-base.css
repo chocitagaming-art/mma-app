@@ -1,7 +1,6 @@
 /* Global element rules of the Retransmisión system. Imported in batch 2 (shell), not before:
    they change body background, links, focus ring and scrollbars of the whole site. */
 :root{color-scheme:dark}
-:root:not(.dark){color-scheme:light}
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scrollbar-color:var(--air-rule) var(--air-bg-2)}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 var(--f-text);font-variant-numeric:tabular-nums;overflow-x:clip;text-rendering:optimizeLegibility}
