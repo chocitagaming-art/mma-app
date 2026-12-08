@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { judgePlates, otherMeetings, stickyBarCenter } from "@/lib/fight-frame";
+import { judgePlates, otherMeetings, stickyBarCenter, stickyBarCorner } from "@/lib/fight-frame";
 
 // pc-orden (owner, option A «Retransmisión», 8-dic-2026): the frame of every
 // fight page — the judges as plates, the slim bar that stays on top while
@@ -55,6 +55,25 @@ describe("stickyBarCenter: el centro de la barra fija", () => {
     expect(stickyBarCenter({ ...base, winnerName: null, method: "Decision - Split" }, 0)?.plate).toBe("Empate");
   });
 
+  it("🪤 nulo (CNC) sin ganador: «Sin resultado», nunca «Empate»", () => {
+    expect(stickyBarCenter({ ...base, winnerName: null, method: "CNC", endRound: 2 }, 0)).toEqual({
+      plate: "Sin resultado",
+      main: "2:27",
+      sub: "Asalto 2",
+    });
+  });
+
+  it("🪤 anulado (Overturned, con o sin detalle): «Anulado», nunca «Empate»", () => {
+    expect(stickyBarCenter({ ...base, winnerName: null, method: "Overturned", endRound: 3 }, 0)?.plate).toBe("Anulado");
+    expect(
+      stickyBarCenter({ ...base, winnerName: null, method: "Overturned - Guillotine Choke" }, 0)?.plate,
+    ).toBe("Anulado");
+  });
+
+  it("sin ganador y sin método reconocible: sin placa", () => {
+    expect(stickyBarCenter({ ...base, winnerName: null, method: null }, 0)?.plate).toBeNull();
+  });
+
   it("por disputar con hora: la cuenta atrás «4d 16h»", () => {
     const now = Date.UTC(2026, 11, 8, 10, 0);
     const start = new Date(Date.UTC(2026, 11, 13, 2, 0));
@@ -69,6 +88,22 @@ describe("stickyBarCenter: el centro de la barra fija", () => {
     const now = Date.UTC(2026, 11, 12, 22, 30);
     const start = new Date(Date.UTC(2026, 11, 13, 2, 0));
     expect(stickyBarCenter({ ...base, state: "upcoming", winnerName: null, start }, now)?.main).toBe("3h 30m");
+  });
+
+  it("🪤 por disputar con la hora ya pasada (velada en marcha): nunca «Faltan 0h 0m»", () => {
+    const start = new Date(Date.UTC(2026, 11, 12, 22, 0));
+    const now = Date.UTC(2026, 11, 12, 23, 30);
+    expect(
+      stickyBarCenter({ ...base, state: "upcoming", winnerName: null, start, eventDate: "2026-12-12" }, now),
+    ).toEqual({ plate: null, main: "Esta noche", sub: "Velada en marcha" });
+  });
+
+  it("🪤 por disputar con la hora pasada hace más de un día: la fecha y «Previa»", () => {
+    const start = new Date(Date.UTC(2026, 11, 12, 22, 0));
+    const now = Date.UTC(2026, 11, 14, 10, 0);
+    expect(
+      stickyBarCenter({ ...base, state: "upcoming", winnerName: null, start, eventDate: "2026-12-12" }, now),
+    ).toEqual({ plate: null, main: "12 dic 2026", sub: "Previa" });
   });
 
   it("por disputar sin hora: la fecha, sin inventar una cuenta atrás", () => {
@@ -111,5 +146,29 @@ describe("otherMeetings: sus otras peleas entre ellos", () => {
 
   it("si solo se cruzaron esta vez, la lista queda vacía (el hueco desaparece)", () => {
     expect(otherMeetings([meeting(20, 1)], 20)).toEqual([]);
+  });
+});
+
+describe("stickyBarCorner: el nombre de cada esquina en la barra fija", () => {
+  it("combate pasado: solo el apellido y, debajo, la esquina (como la maqueta)", () => {
+    expect(stickyBarCorner({ name: "Charles Oliveira", corner: "red", upcoming: false, record: "35-10-0" })).toEqual({
+      name: "Oliveira",
+      note: "Esquina roja",
+    });
+    expect(stickyBarCorner({ name: "Ilia Topuria", corner: "blue", upcoming: false, record: null })).toEqual({
+      name: "Topuria",
+      note: "Esquina azul",
+    });
+  });
+
+  it("combate próximo: el apellido y el récord", () => {
+    expect(stickyBarCorner({ name: "Charles Oliveira", corner: "red", upcoming: true, record: "37-11-0" })).toEqual({
+      name: "Oliveira",
+      note: "37-11-0",
+    });
+  });
+
+  it("sin nombre: el que haya, nunca vacío", () => {
+    expect(stickyBarCorner({ name: "", corner: "red", upcoming: true, record: null })).toEqual({ name: "", note: null });
   });
 });

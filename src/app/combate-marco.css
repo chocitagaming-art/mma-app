@@ -16,6 +16,7 @@
 .mini__face>*{width:100%!important;height:100%!important}
 .mini__face img{object-fit:cover;object-position:50% 6%}
 .mini__n{min-width:0;font:800 1.15rem/1 var(--f-display);font-stretch:72%;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--air-ink)}
+.mini__n small{display:block;margin-top:3px;font:600 .8125rem/1 var(--f-display);font-stretch:112%;letter-spacing:.07em;color:var(--air-ink-3)}
 .mini__f--lose .mini__n{color:var(--air-ink-3)}
 .mini__c{display:flex;align-items:center;gap:10px;white-space:nowrap}
 .mini__c .num{font-size:1.35rem;color:var(--air-ink)}
@@ -24,6 +25,7 @@
   .mini .wrap{gap:8px}
   .mini__face{width:32px;height:32px}
   .mini__n{font-size:1rem}
+  .mini__n small{display:none}
   .mini__c .lbl{display:none}
   .mini__c .num{font-size:1.05rem}
   .mini__c .plate{font-size:.8125rem;padding:.35em .7em .3em .5em}

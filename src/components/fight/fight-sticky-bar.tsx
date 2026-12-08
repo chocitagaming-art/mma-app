@@ -13,7 +13,13 @@ import { stickyBarCenter, type StickyBarInput } from "@/lib/fight-frame";
 // (combate-marco.css, .mini). Decorative for assistive tech: the same facts are
 // in the face-off and the page's h1, so it is aria-hidden and has no links.
 
-type Corner = { name: string; headshotUrl: string | null; lost: boolean };
+type Corner = {
+  name: string;
+  headshotUrl: string | null;
+  lost: boolean;
+  /** What the bar prints: the surname, and the corner or the record under it (stickyBarCorner). */
+  label: { name: string; note: string | null };
+};
 
 export function FightStickyBar({
   red,
@@ -67,7 +73,10 @@ export function FightStickyBar({
           <span className="mini__face">
             <FighterHeadshot name={red.name} headshotUrl={red.headshotUrl} size="sm" />
           </span>
-          <span className="mini__n">{red.name}</span>
+          <span className="mini__n">
+            {red.label.name}
+            {red.label.note ? <small>{red.label.note}</small> : null}
+          </span>
         </div>
         <div className="mini__c">
           {view?.plate ? (
@@ -89,7 +98,10 @@ export function FightStickyBar({
           <span className="mini__face">
             <FighterHeadshot name={blue.name} headshotUrl={blue.headshotUrl} size="sm" />
           </span>
-          <span className="mini__n">{blue.name}</span>
+          <span className="mini__n">
+            {blue.label.name}
+            {blue.label.note ? <small>{blue.label.note}</small> : null}
+          </span>
         </div>
       </div>
     </div>

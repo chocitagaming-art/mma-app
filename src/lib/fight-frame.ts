@@ -1,6 +1,7 @@
 import { cuentaAtras } from "@/lib/cuenta-atras";
 import { displayLastName } from "@/lib/fight-headline";
-import { formatDate, formatMethodCategory } from "@/lib/format";
+import { isNoContestMethod } from "@/lib/fight-result";
+import { formatDate, formatMethodCategory, isDecisionMethod } from "@/lib/format";
 import type { DirectMatchupFight, FightScorecard } from "@/lib/types";
 
 // pc-orden (owner, option A «Retransmisión», 8-dic-2026): the pure pieces of
@@ -49,6 +50,9 @@ export type StickyBarInput = {
   eventDate: string | null;
 };
 
+/** How long after the card's first block «Velada en marcha» is still believable. */
+const CARD_UNDER_WAY_MS = 12 * 60 * 60 * 1000;
+
 export type StickyBarCenter = { plate: string | null; main: string | null; sub: string | null };
 
 /** What the slim bar says between the two faces: the result, or the countdown. */
@@ -61,10 +65,23 @@ export function stickyBarCenter(input: StickyBarInput, now: number): StickyBarCe
     case "sealing":
       return { plate: "Terminado", main: null, sub: null };
     case "finished": {
-      const method = input.method ? formatMethodCategory(input.method) : null;
       const round = input.endRound != null ? `Asalto ${input.endRound}` : null;
+      // 🪤 Without a winner, «Empate» only for a decision (the face-off's rule,
+      // esEmpate). A no contest or an overturned result says so in the plate,
+      // and the sub keeps just the round so it does not repeat it.
+      const noContest = !input.winnerName && isNoContestMethod(input.method);
+      const method = input.method && !noContest ? formatMethodCategory(input.method) : null;
+      const plate = input.winnerName
+        ? `Gana ${displayLastName(input.winnerName) || input.winnerName}`
+        : noContest
+          ? /^overturn/iu.test(input.method?.trim() ?? "")
+            ? "Anulado"
+            : "Sin resultado"
+          : isDecisionMethod(input.method)
+            ? "Empate"
+            : null;
       return {
-        plate: input.winnerName ? `Gana ${displayLastName(input.winnerName) || input.winnerName}` : "Empate",
+        plate,
         main: input.endTime ?? null,
         sub: [method, round].filter(Boolean).join(" · ") || null,
       };
@@ -72,6 +89,14 @@ export function stickyBarCenter(input: StickyBarInput, now: number): StickyBarCe
     case "upcoming": {
       if (!input.start) {
         return { plate: null, main: input.eventDate ? formatDate(input.eventDate) : null, sub: "Previa" };
+      }
+      // 🪤 `start` is the card's FIRST block: once it has passed, a bout still
+      // to be fought would read «Faltan 0h 0m» all night. Within a day the card
+      // is under way; later (a stale row without its winner yet) just the date.
+      if (input.start.getTime() <= now) {
+        return now - input.start.getTime() < CARD_UNDER_WAY_MS
+          ? { plate: null, main: "Esta noche", sub: "Velada en marcha" }
+          : { plate: null, main: input.eventDate ? formatDate(input.eventDate) : null, sub: "Previa" };
       }
       const { days, hours, minutes } = cuentaAtras(input.start.getTime(), now);
       return {
@@ -81,6 +106,23 @@ export function stickyBarCenter(input: StickyBarInput, now: number): StickyBarCe
       };
     }
   }
+}
+
+/**
+ * A corner of the slim bar: the surname only (the full name truncated to
+ * «CH…» on the phone) and, under it on a desktop, the corner of a fought bout
+ * or the record of one still to come — as the mock-up draws it.
+ */
+export function stickyBarCorner(input: {
+  name: string;
+  corner: "red" | "blue";
+  upcoming: boolean;
+  record: string | null;
+}): { name: string; note: string | null } {
+  return {
+    name: displayLastName(input.name) || input.name,
+    note: input.upcoming ? input.record : input.corner === "red" ? "Esquina roja" : "Esquina azul",
+  };
 }
 
 /** The pair's OTHER fights already fought: not this one, not the ones still to come. */

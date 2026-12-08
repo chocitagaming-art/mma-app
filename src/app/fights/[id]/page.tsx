@@ -26,11 +26,12 @@ import {
   MarketModelComparison,
 } from "@/components/market-model-comparison";
 import { actaGripRounds, buildActaFilm } from "@/lib/acta-film";
-import { otherMeetings } from "@/lib/fight-frame";
+import { otherMeetings, stickyBarCorner } from "@/lib/fight-frame";
 import { buildFightGripView } from "@/lib/fight-grip-view";
 import { buildCareerFightKey, buildPastFightKey } from "@/lib/fight-key";
 import { buildFightSilhouette } from "@/lib/fight-silhouette-view";
 import { buildFightTimeline } from "@/lib/fight-timeline";
+import { formatRecord } from "@/lib/format";
 import { frozenForecastFor, frozenModelForClient } from "@/lib/frozen-forecast";
 import { firstSegmentStart, lastKnownPass } from "@/lib/live-event";
 import { marketFavorite } from "@/lib/odds";
@@ -330,8 +331,28 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   return (
     <div>
       <FightStickyBar
-        red={{ name: fight.red.name, headshotUrl: fight.red.headshotUrl, lost: winnerCorner === "blue" }}
-        blue={{ name: fight.blue.name, headshotUrl: fight.blue.headshotUrl, lost: winnerCorner === "red" }}
+        red={{
+          name: fight.red.name,
+          headshotUrl: fight.red.headshotUrl,
+          lost: winnerCorner === "blue",
+          label: stickyBarCorner({
+            name: fight.red.name,
+            corner: "red",
+            upcoming: isUpcoming,
+            record: formatRecord(fight.red.wins, fight.red.losses, fight.red.draws),
+          }),
+        }}
+        blue={{
+          name: fight.blue.name,
+          headshotUrl: fight.blue.headshotUrl,
+          lost: winnerCorner === "red",
+          label: stickyBarCorner({
+            name: fight.blue.name,
+            corner: "blue",
+            upcoming: isUpcoming,
+            record: formatRecord(fight.blue.wins, fight.blue.losses, fight.blue.draws),
+          }),
+        }}
         winner={winnerCorner}
         center={{
           state: barState,
