@@ -103,11 +103,14 @@
 .ctape.ctape--fit .ctape__c.ctape__c--wide .v.l{justify-content:flex-start}
 .ctape.ctape--fit .ctape__c.ctape__c--wide .v.r{justify-content:flex-end}
 .ctape.ctape--fit .ctape__c.ctape__c--wide .v.l::before,.ctape.ctape--fit .ctape__c.ctape__c--wide .v.r::after{order:0}
-.l5__n{font:700 .8125rem/1 var(--f-display);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);margin:0 4px}
+.l5__n{font:700 .8125rem/1 var(--f-display);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);margin:0 4px;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .racha.racha--l5{gap:3px}
 .racha.racha--l5 .res{width:1.6em;height:1.6em;font-size:.8125rem}
-/* a narrow tape: one corner per line, the surname first in both (mock-up A on a phone) */
-@container cara-foot (max-width:419px){
+/* a narrow tape: one corner per line, the surname first in both (mock-up A on a phone). Up to
+   629 px, not the tape's 419: a half of 1fr 1fr needs ~145 px for the dot and five squares plus
+   the surname, and below 630 px two halves side by side ran into each other (measured in Chromium
+   at 420-600 px, review of 8-dic-2026). A surname that still doesn't fit is cut with an ellipsis. */
+@container cara-foot (max-width:629px){
   .ctape.ctape--fit .ctape__c.ctape__c--wide{grid-template-columns:1fr;grid-template-areas:"k" "l" "r";row-gap:8px}
   .ctape.ctape--fit .ctape__c.ctape__c--wide .v.r{justify-content:flex-end;flex-direction:row-reverse}
   .ctape.ctape--fit .ctape__c.ctape__c--wide .l5__n{min-width:76px;margin:0 6px 0 0}

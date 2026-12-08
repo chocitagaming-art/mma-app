@@ -301,3 +301,23 @@ describe("BMF · only from UFCStats' label", () => {
     expect(belt).not.toContain("BMF");
   });
 });
+
+describe("«Últimas 5» CSS · the two corners never run into each other", () => {
+  const css = leer("../../app/combate-marco.css");
+
+  // Measured in Chromium (review of 8-dic-2026): side by side, each half needs ~145 px for the
+  // dot and five squares plus the surname, so 1fr 1fr overlapped from 420 to 629 px.
+  it("stacks one corner per line up to a 629 px tape, not only below 420", () => {
+    const narrow = css.match(/@container cara-foot \(max-width:(\d+)px\)\{[^}]*ctape__c--wide\{grid-template-columns:1fr;/);
+    expect(narrow).not.toBeNull();
+    expect(Number(narrow![1])).toBeGreaterThanOrEqual(629);
+  });
+
+  it("a surname too long for its half is cut with an ellipsis instead of pushing the squares", () => {
+    const rule = css.match(/\.l5__n\{([^}]*)\}/);
+    expect(rule).not.toBeNull();
+    expect(rule![1]).toContain("min-width:0");
+    expect(rule![1]).toContain("overflow:hidden");
+    expect(rule![1]).toContain("text-overflow:ellipsis");
+  });
+});
