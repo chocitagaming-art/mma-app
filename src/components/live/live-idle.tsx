@@ -97,8 +97,8 @@ function Face({ fighter, division, corner }: { fighter: NextEventHeroFighter | E
   );
 }
 
-function Lights({ hero }: { hero: NextEventHero }) {
-  const lights = salaLights(hero);
+function Lights({ hero, now }: { hero: NextEventHero; now: Date }) {
+  const lights = salaLights(hero, now);
   const main = hero.mainEvent;
   const both = main != null && known(main.red) && known(main.blue);
   const mainAt = parseEventTimestamp(hero.startTime);
@@ -207,7 +207,7 @@ function Head({ hero, last, now }: { hero: NextEventHero | null; last: LastEvent
               </div>
             )}
           </div>
-          {hero ? <Lights hero={hero} /> : null}
+          {hero ? <Lights hero={hero} now={now} /> : null}
         </div>
         {week.length > 0 ? (
           <ol className="sala__week" aria-label="Qué enseña la sala cada día">
@@ -281,7 +281,7 @@ function mainFilm(bout: EventBout, sala: NonNullable<SalaExtras["last"]>): React
   );
 }
 
-function Recap({ event, sala, now }: { event: LastEventResults; sala: SalaExtras["last"]; now: Date }) {
+function Recap({ event, sala, now, pro }: { event: LastEventResults; sala: SalaExtras["last"]; now: Date; pro: boolean }) {
   const sections = event.sections.length > 0 ? event.sections : groupBoutsBySegment(event.bouts);
   const all = sections.flatMap((s) => s.bouts);
   const main = mainBoutOf(all);
@@ -346,7 +346,7 @@ function Recap({ event, sala, now }: { event: LastEventResults; sala: SalaExtras
                     </li>
                   ))}
                 </ol>
-                <ProOnly>
+                <ProOnly enabled={pro}>
                   <div className="sala__vs2">
                     <span>El modelo</span>
                     <span className="sala__bar">
@@ -373,9 +373,9 @@ function Recap({ event, sala, now }: { event: LastEventResults; sala: SalaExtras
                   acierto; un empate o un sin resultado no entra en la cuenta.
                 </p>
               </>
-            ) : (
+            ) : sala ? (
               <p className="sala__nota">El modelo no guardó pronóstico para esta velada.</p>
-            )}
+            ) : null}
             <Link className="btn btn--line sala__more" href={`/eventos/${event.id}`}>
               Ver el evento completo
               <ArrowIcon />
@@ -492,7 +492,7 @@ function Schedule({ event }: { event: EventDetail }) {
   );
 }
 
-function Watch({ event }: { event: EventDetail }) {
+function Watch({ event }: { event: Pick<EventDetail, "earlyPrelimsTime"> }) {
   return (
     <section className="band sala-ver" aria-labelledby="ver-t">
       <div className="wrap">
@@ -539,7 +539,7 @@ function Conf({ tier }: { tier: ConfidenceTier }) {
   );
 }
 
-function PreviaLine({ row, main }: { row: PreviaRow; main: boolean }) {
+function PreviaLine({ row, main, pro }: { row: PreviaRow; main: boolean; pro: boolean }) {
   const { bout } = row;
   const backed = (corner: "red" | "blue" | null) => (corner === "red" ? surname(bout.red) : corner === "blue" ? surname(bout.blue) : "A la par");
   const side = (f: EventBoutFighter, corner: "red" | "blue") => (
@@ -569,7 +569,7 @@ function PreviaLine({ row, main }: { row: PreviaRow; main: boolean }) {
           {row.pct != null && row.corner ? ` ${row.pct} %` : null}
           {row.lowConfidence ? " · pocos datos" : null}
         </span>
-        <ProOnly>
+        <ProOnly enabled={pro}>
           <span>
             Casas: {row.casas ? <b>{row.casas.corner ? `${backed(row.casas.corner)} ${row.casas.pct} %` : "A la par"}</b> : "sin cuota"}
             {row.differs ? <span className="sala__dif"> · ≠ otro favorito</span> : null}
@@ -592,8 +592,8 @@ function headlineOf(view: PreviaView): { pre: string; fig: string; post: string;
   return { pre: "El modelo va con ", fig: h.model, post: "", lede: tier };
 }
 
-function Previa({ event, sala }: { event: EventDetail; sala: NonNullable<SalaExtras["next"]> }) {
-  const view = previaView(groupBoutsBySegment(event.bouts), sala.forecasts, sala.previews, PRO_GATE_ENABLED);
+function Previa({ event, sala, pro }: { event: EventDetail; sala: NonNullable<SalaExtras["next"]>; pro: boolean }) {
+  const view = previaView(groupBoutsBySegment(event.bouts), sala.forecasts, sala.previews, pro);
   if (!view) return null;
   const h = headlineOf(view);
   const times: Record<string, string | null> = {
@@ -607,8 +607,14 @@ function Previa({ event, sala }: { event: EventDetail; sala: NonNullable<SalaExt
       <div className="wrap">
         <Rotulo
           id="previa-t"
-          title={view.frozen ? "El pronóstico, congelado" : "La previa del modelo"}
-          meta={view.frozen ? "Guardado antes de la velada · ya no se mueve" : "Se recalcula cada mañana · se congela el viernes"}
+          title={view.frozen ? "El pronóstico, congelado" : view.mixed ? "El pronóstico del modelo" : "La previa del modelo"}
+          meta={
+            view.frozen
+              ? "Guardado antes de la velada · ya no se mueve"
+              : view.mixed
+                ? "Congelado o previa de la mañana, según el combate"
+                : "Se recalcula cada mañana · se congela el viernes"
+          }
         />
         {h ? (
           <Titular lede={h.lede} className="sala-previa__t">
@@ -627,7 +633,7 @@ function Previa({ event, sala }: { event: EventDetail; sala: NonNullable<SalaExt
               </p>
               <ol className="sala__pvl">
                 {s.rows.map((row, ri) => (
-                  <PreviaLine key={row.bout.fightId} row={row} main={si === 0 && ri === 0} />
+                  <PreviaLine key={row.bout.fightId} row={row} main={si === 0 && ri === 0} pro={pro} />
                 ))}
               </ol>
             </div>
@@ -636,7 +642,7 @@ function Previa({ event, sala }: { event: EventDetail; sala: NonNullable<SalaExt
         <p className="sala__nota">
           Confianza <b>Alta</b>: {TIER_ALTA_MIN} % o más · <b>Media</b>: del {TIER_MEDIA_MIN} al {TIER_ALTA_MIN - 1} % ·{" "}
           <b>Pareja</b>: {TIER_MEDIA_MIN - 1} % o menos. «Congelado» es la cifra guardada antes de la velada, que ya no
-          cambia; «Previa», la que el modelo recalcula cada mañana. Las casas, sin su margen.
+          cambia; «Previa», la que el modelo recalcula cada mañana.{pro ? null : " Las casas, sin su margen."}
         </p>
       </div>
     </section>
@@ -648,25 +654,32 @@ export function LiveIdle({
   last,
   sala = null,
   now,
+  pro = PRO_GATE_ENABLED,
 }: {
   hero: NextEventHero | null;
   last: LastEventResults | null;
   /** [d-20] The room's reads (loadLiveExtras); null draws only what needs no read. */
   sala?: SalaExtras | null;
   now: Date;
+  /** The Pro switch (lib/pro.ts); a prop so the tests can turn it on, as ProOnly's `enabled`. */
+  pro?: boolean;
 }) {
   const phase = salaPhase(hero, now);
   const next = phase === "semana" ? (sala?.next ?? null) : null;
+  // «semana» whose next card could not be read: where to watch it (it needs no
+  // read) and the last night, rather than a room with only its head.
+  const fallback = phase === "semana" && !next && hero != null;
   return (
     <div className="idle">
       <Head hero={hero} last={last} now={now} />
-      {phase === "revive" && last ? <Recap event={last} sala={sala?.last ?? null} now={now} /> : null}
+      {fallback ? <Watch event={hero} /> : null}
+      {(phase === "revive" || fallback) && last ? <Recap event={last} sala={sala?.last ?? null} now={now} pro={pro} /> : null}
       {next ? (
         <>
           <Week event={next.event} weighIns={next.weighIns} days={hero ? diasHastaLaVelada(hero, now) : null} />
           <Schedule event={next.event} />
           <Watch event={next.event} />
-          <Previa event={next.event} sala={next} />
+          <Previa event={next.event} sala={next} pro={pro} />
         </>
       ) : null}
     </div>

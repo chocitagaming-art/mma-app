@@ -135,7 +135,7 @@ const TUESDAY = new Date("2026-12-01T11:00:00Z");
 /** Thursday 3 December, noon in Madrid: 2 days to it («semana»). */
 const THURSDAY = new Date("2026-12-03T11:00:00Z");
 
-const render = (props: { hero: NextEventHero | null; last: LastEventResults | null; sala?: SalaExtras | null; now?: Date }) =>
+const render = (props: { hero: NextEventHero | null; last: LastEventResults | null; sala?: SalaExtras | null; now?: Date; pro?: boolean }) =>
   renderToStaticMarkup(createElement(LiveIdle, { now: TUESDAY, ...props }));
 
 const sectionIds = (s: string) => [...s.matchAll(/<section [^>]*aria-labelledby="([^"]+)"/g)].map((m) => m[1]);
@@ -174,6 +174,24 @@ describe("LiveIdle · the head of the room (every day)", () => {
     expect(text(html)).toContain("Horario por confirmar");
     expect(text(html)).toContain("Se enciende sola el día de la velada");
     expect(html).not.toContain('class="clock"');
+  });
+
+  it("a night starting at 02:00 on Sunday in Madrid is «la madrugada del sábado al domingo», as the strip's «Sábado»", () => {
+    const late = hero({ startTime: "2026-12-06T01:00:00+00:00", prelimsTime: null, earlyPrelimsTime: null });
+    const html = text(render({ hero: late, last: null, now: THURSDAY }));
+    expect(html).toContain("Se enciende sola en la madrugada del sábado al domingo, a las 02:00");
+    expect(html).not.toContain("Se enciende sola el domingo");
+    expect(html).toContain("Sábado Directo, desde las 02:00 del domingo");
+    const at23 = hero({ startTime: "2026-12-05T22:00:00+00:00", prelimsTime: null, earlyPrelimsTime: null });
+    expect(text(render({ hero: at23, last: null, now: THURSDAY }))).toContain("Se enciende sola el sábado a las 23:00");
+  });
+
+  it("a night a month away: its date in the text, and no strip with «Hoy»", () => {
+    const far = hero({ eventDate: "2027-01-16", startTime: "2027-01-17T01:00:00+00:00", prelimsTime: null, earlyPrelimsTime: null });
+    const html = render({ hero: far, last: LAST, now: TUESDAY });
+    expect(text(html)).toContain("Se enciende sola en la madrugada del sábado 16 al domingo 17 de enero, a las 02:00");
+    expect(html).not.toContain("sala__week");
+    expect(html).not.toContain("sala__hoy");
   });
 
   it("no next event: «Ver próximos eventos», no panel, no week", () => {
@@ -318,6 +336,50 @@ describe("LiveIdle · «semana»: the week, the schedule, where to watch it and 
     expect(out.match(/class="sala__pv[ "]/g)).toHaveLength(1);
     expect(text(out)).toContain("Pareja");
     expect(text(out)).toContain("Casas: Adesanya 53 %");
+  });
+
+  it("[pro] with the switch on, the preview never sets the model against the bookmakers (no «las casas», no «coinciden», no %)", () => {
+    const forecasts = {
+      ours: [],
+      model: [{ source: "model" as const, fightId: 40001, redId: 400011, blueId: 400012, pRed: 0.47, reason: null, lowConfidence: false, factors: [] }],
+      casas: [{ source: "casas" as const, fightId: 40001, redId: 400011, blueId: 400012, pRed: 0.57, reason: null, lowConfidence: false, factors: [] }],
+    };
+    const sala: SalaExtras = { last: null, next: { event: nextEvent(), weighIns: [], forecasts, previews: {} } };
+    const off = text(render({ hero: hero(), last: null, now: THURSDAY, sala, pro: false }));
+    expect(off).toContain("las casas, con Adesanya");
+    const on = render({ hero: hero(), last: null, now: THURSDAY, sala, pro: true });
+    const previa = text(on.slice(on.indexOf('aria-labelledby="previa-t"')));
+    expect(previa).toContain("El modelo va con Magomedov");
+    expect(previa).not.toMatch(/las casas/i);
+    expect(previa).not.toContain("coinciden");
+    // no figure in the headline nor in the rows (the tiers' thresholds in the note are not a forecast)
+    const rows = text(on.slice(on.indexOf('aria-labelledby="previa-t"'), on.indexOf('class="sala__nota"', on.indexOf('aria-labelledby="previa-t"'))));
+    expect(rows).not.toContain("%");
+  });
+
+  it("one frozen row and the rest from this morning: a neutral title, never «ya no se mueve»", () => {
+    const forecasts = {
+      ours: [],
+      model: [{ source: "model" as const, fightId: 40001, redId: 400011, blueId: 400012, pRed: 0.47, reason: null, lowConfidence: false, factors: [] }],
+      casas: [],
+    };
+    const mixed: SalaExtras = { last: null, next: { event: nextEvent(), weighIns: [], forecasts, previews: { 40002: PREVIEW(0.7) } } };
+    const out = text(render({ hero: hero(), last: null, now: THURSDAY, sala: mixed }));
+    expect(out).toContain("El pronóstico del modelo");
+    expect(out).not.toContain("ya no se mueve");
+    expect(out).not.toContain("El pronóstico, congelado");
+    const all: SalaExtras = { last: null, next: { event: nextEvent(), weighIns: [], forecasts, previews: {} } };
+    const frozenOnly = text(render({ hero: hero(), last: null, now: THURSDAY, sala: all }));
+    expect(frozenOnly).toContain("El pronóstico, congelado");
+  });
+
+  it("the next card could not be read (sala.next null): where to watch it and the last night's recap, never an empty room", () => {
+    const out = render({ hero: hero(), last: LAST, now: THURSDAY, sala: { last: null, next: null } });
+    expect(sectionIds(out)).toEqual(["idle-h", "ver-t", "recap-t"]);
+    // the model's tally was not read: no «no guardó pronóstico», which would be a made-up claim
+    expect(text(out)).not.toContain("El modelo no guardó pronóstico");
+    const noLast = render({ hero: hero(), last: null, now: THURSDAY, sala: { last: null, next: null } });
+    expect(sectionIds(noLast)).toEqual(["idle-h", "ver-t"]);
   });
 
   it("no figure at all for the card: no preview block", () => {

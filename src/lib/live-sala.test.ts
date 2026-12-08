@@ -74,8 +74,41 @@ describe("salaLights · «Se enciende sola el sábado a las 23:00», the real ho
     expect(salaLights(hero())).toEqual({ day: "sábado", hour: "23:00", text: "el sábado a las 23:00" });
   });
 
-  it("no early prelims: the prelims, past midnight → «el domingo a la 01:00»", () => {
-    expect(salaLights(hero({ earlyPrelimsTime: null }))?.text).toBe("el domingo a la 01:00");
+  it("no early prelims: the prelims, past midnight, are still Saturday night → «en la madrugada del sábado al domingo, a la 01:00»", () => {
+    expect(salaLights(hero({ earlyPrelimsTime: null }), madridNoon(10))).toEqual({
+      day: "sábado",
+      hour: "01:00",
+      text: "en la madrugada del sábado al domingo, a la 01:00",
+    });
+  });
+
+  it("real case 1104: only start_time at 01:00Z (02:00 of Sunday in Madrid) is named by the LOGICAL day, as the strip", () => {
+    const h = hero({ eventDate: "2027-01-16", startTime: "2027-01-17T01:00:00+00:00", prelimsTime: null, earlyPrelimsTime: null });
+    const thursday = new Date("2027-01-14T11:00:00Z");
+    expect(salaLights(h, thursday)?.text).toBe("en la madrugada del sábado al domingo, a las 02:00");
+    expect(salaLights(h, thursday)?.day).toBe("sábado");
+    expect(salaWeek(h, thursday)[3]).toMatchObject({ day: "Sábado", what: "Directo, desde las 02:00 del domingo" });
+  });
+
+  it("a 23:00Z start (midnight in Madrid) is Sunday's madrugada too, and a 22:00Z one is Saturday at 23:00", () => {
+    const at = (iso: string) => hero({ startTime: iso, prelimsTime: null, earlyPrelimsTime: null });
+    expect(salaLights(at("2026-12-12T23:00:00+00:00"), madridNoon(10))?.text).toBe("en la madrugada del sábado al domingo, a las 00:00");
+    expect(salaLights(at("2026-12-12T22:00:00+00:00"), madridNoon(10))?.text).toBe("el sábado a las 23:00");
+  });
+
+  it("a night more than a week away carries its date (never «el sábado», read as this one)", () => {
+    const far = hero({ eventDate: "2027-01-16", startTime: "2027-01-16T22:00:00+00:00", prelimsTime: null, earlyPrelimsTime: null });
+    expect(salaLights(far, madridNoon(13))?.text).toBe("el sábado 16 de enero a las 23:00");
+    const farLate = hero({ eventDate: "2027-01-16", startTime: "2027-01-17T01:00:00+00:00", prelimsTime: null, earlyPrelimsTime: null });
+    expect(salaLights(farLate, madridNoon(13))?.text).toBe("en la madrugada del sábado 16 al domingo 17 de enero, a las 02:00");
+    const crossMonth = hero({ eventDate: "2027-07-31", startTime: "2027-08-01T00:00:00+00:00", prelimsTime: null, earlyPrelimsTime: null });
+    expect(salaLights(crossMonth, madridNoon(13))?.text).toBe(
+      "en la madrugada del sábado 31 de julio al domingo 1 de agosto, a las 02:00",
+    );
+  });
+
+  it("this week's night (6 days or fewer) keeps the short text", () => {
+    expect(salaLights(hero(), madridNoon(6))?.text).toBe("el sábado a las 23:00");
   });
 
   it("a summer night in Abu Dhabi (UTC+2 in Madrid): «el sábado a las 16:00»", () => {
@@ -114,6 +147,12 @@ describe("salaWeek · the strip of four days under the head", () => {
 
   it("no next event: no strip", () => {
     expect(salaWeek(null, madridNoon(8))).toEqual([]);
+  });
+
+  it("a night more than a week away: no strip (its «Hoy» would say the night is this week)", () => {
+    const far = hero({ eventDate: "2027-01-16", startTime: "2027-01-17T01:00:00+00:00", prelimsTime: null, earlyPrelimsTime: null });
+    expect(salaWeek(far, madridNoon(13))).toEqual([]);
+    expect(salaWeek(hero(), madridNoon(6))).toHaveLength(4);
   });
 });
 
@@ -240,7 +279,8 @@ describe("previaView · the model's preview of the next card (frozen > this morn
   it("the frozen model wins over the preview; a fight with neither is left out", () => {
     const forecasts: EventForecasts = { ours: [], model: [frozen("model", 11, 12, 0.47)], casas: [frozen("casas", 11, 12, 0.57)] };
     const view = previaView(groupBoutsBySegment(CARD), forecasts, { 1: preview(0.9), 2: preview(0.38) }, false)!;
-    expect(view.frozen).toBe(true);
+    // one frozen row and one of this morning's: the block is not «congelado» as a whole
+    expect(view.frozen).toBe(false);
     const rows = view.sections.flatMap((s) => s.rows);
     expect(rows.map((r) => r.bout.fightId)).toEqual([1, 2]);
     expect(rows[0]).toMatchObject({ source: "congelado", corner: "blue", pct: 53, redPct: 47, tier: "pareja", casas: { corner: "red", pct: 57 }, differs: true });
@@ -273,6 +313,34 @@ describe("previaView · the model's preview of the next card (frozen > this morn
     expect(row.casas).toBeNull();
     expect(row.corner).toBe("red");
     expect(row.tier).toBe("alta");
+  });
+
+  it("every row frozen: the block is «congelado»", () => {
+    const forecasts: EventForecasts = { ours: [], model: [frozen("model", 11, 12, 0.47), frozen("model", 21, 22, 0.6)], casas: [] };
+    expect(previaView(groupBoutsBySegment(CARD), forecasts, {}, false)!.frozen).toBe(true);
+  });
+
+  it("[pro] with the switch on, the headline names no bookmaker either (no «las casas», no «no coinciden»)", () => {
+    const forecasts: EventForecasts = { ours: [], model: [frozen("model", 11, 12, 0.47)], casas: [frozen("casas", 11, 12, 0.57)] };
+    const view = previaView(groupBoutsBySegment(CARD), forecasts, {}, true)!;
+    expect(view.headline).toEqual({ model: "Lopes", casas: null, differs: false, tier: "pareja" });
+    expect(view.sections[0].rows[0].differs).toBe(false);
+  });
+
+  it("a fight with only «ours» frozen (no model): this morning's preview, never «ours» labelled as the model", () => {
+    const forecasts: EventForecasts = { ours: [frozen("ours", 11, 12, 0.62)], model: [], casas: [] };
+    const view = previaView(groupBoutsBySegment(CARD), forecasts, { 1: preview(0.45) }, false)!;
+    const row = view.sections[0].rows[0];
+    expect(row).toMatchObject({ source: "previa", corner: "blue", pct: 55, redPct: 45 });
+    expect(view.frozen).toBe(false);
+    // with no preview either, the fight is left out
+    expect(previaView(groupBoutsBySegment(CARD), forecasts, {}, false)).toBeNull();
+  });
+
+  it("«ours» with the model under it: the model's figure, frozen", () => {
+    const forecasts: EventForecasts = { ours: [frozen("ours", 11, 12, 0.62)], model: [frozen("model", 11, 12, 0.4)], casas: [] };
+    const row = previaView(groupBoutsBySegment(CARD), forecasts, {}, false)!.sections[0].rows[0];
+    expect(row).toMatchObject({ source: "congelado", corner: "blue", pct: 60 });
   });
 
   it("nothing for any fight: null", () => {

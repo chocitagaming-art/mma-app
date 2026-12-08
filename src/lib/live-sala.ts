@@ -16,7 +16,7 @@ import { modelTally, type TallyRow } from "@/lib/model-tally";
 import { marketFavorite } from "@/lib/odds";
 import type { FightPreview } from "@/lib/previews";
 import type { EventBout } from "@/lib/types";
-import { diaLogicoDeVelada, diasHastaLaVelada } from "@/lib/ufc-today";
+import { HORA_CORTE_MADRUGADA, diaLogicoDeVelada, diasHastaLaVelada } from "@/lib/ufc-today";
 
 // [d-20] «La sala»: /en-vivo with no event (phase 1 of the mock-up approved on
 // 8-dic-2026, maqueta-envivo). The page stops looking like the home: a short
@@ -65,25 +65,59 @@ function atHour(hour: string): string {
   return hour.startsWith("01:") ? `a la ${hour}` : `a las ${hour}`;
 }
 
-export type SalaLights = { day: string; hour: string; text: string };
-
-/**
- * When the page turns into the live one by itself: the first segment's start,
- * in Spain's time («el sábado a las 23:00»). Null with no time: never a guess.
- */
-export function salaLights(times: LiveEventTimes | null): SalaLights | null {
-  const first = times ? firstSegmentStart(times) : null;
-  if (!first) return null;
-  const day = WEEKDAY.format(first);
-  const hour = HOUR.format(first);
-  return { day, hour, text: `el ${day} ${atHour(hour)}` };
-}
-
-export type SalaDay = { key: string; day: string; what: string; today: boolean };
-
 const DAY_MS = 86_400_000;
 const WEEKDAY_UTC = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", weekday: "long" });
 const WEEKDAY_SHORT_UTC = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", weekday: "short" });
+const DAY_OF_MONTH_UTC = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", day: "numeric" });
+const MONTH_UTC = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", month: "long" });
+
+export type SalaLights = { day: string; hour: string; text: string };
+
+/** Beyond this many days the night is not «this week»: its text carries the date, and no strip. */
+export const SALA_WEEK_MAX_DAYS = 6;
+
+const DAY_OF_MONTH = new Intl.DateTimeFormat("es-ES", { timeZone: MADRID, day: "numeric" });
+const MONTH = new Intl.DateTimeFormat("es-ES", { timeZone: MADRID, month: "long" });
+
+/** Before 06:00 in Madrid the start belongs to the night before (lib/ufc-today.ts, /ufc-hoy). */
+function isMadrugada(hour: string): boolean {
+  return Number(hour.slice(0, 2)) < HORA_CORTE_MADRUGADA;
+}
+
+/**
+ * When the page turns into the live one by itself: the first segment's start,
+ * in Spain's time. The day is the night's LOGICAL day, as the strip and the
+ * countdown name it: a 02:00 start on Sunday is «en la madrugada del sábado al
+ * domingo, a las 02:00», never «el domingo». With `now` and the night more
+ * than a week away the text carries its date («el sábado 16 de enero a las
+ * 23:00»), so it is not read as this Saturday. Null with no time: never a guess.
+ */
+export function salaLights(times: LiveEventTimes | null, now?: Date): SalaLights | null {
+  const first = times ? firstSegmentStart(times) : null;
+  if (!first || !times) return null;
+  const hour = HOUR.format(first);
+  const key = diaLogicoDeVelada(times);
+  const day = key ? WEEKDAY_UTC.format(new Date(`${key}T00:00:00Z`)) : WEEKDAY.format(first);
+  const days = now ? diasHastaLaVelada(times, now) : null;
+  const far = days != null && days > SALA_WEEK_MAX_DAYS;
+  if (!isMadrugada(hour)) {
+    const date = far ? ` ${DAY_OF_MONTH.format(first)} de ${MONTH.format(first)}` : "";
+    return { day, hour, text: `el ${day}${date} ${atHour(hour)}` };
+  }
+  const civil = WEEKDAY.format(first);
+  if (!far || !key) return { day, hour, text: `en la madrugada del ${day} al ${civil}, ${atHour(hour)}` };
+  const eve = new Date(`${key}T12:00:00Z`);
+  const eveMonth = MONTH_UTC.format(eve);
+  const month = MONTH.format(first);
+  const eveDate = `${DAY_OF_MONTH_UTC.format(eve)}${eveMonth === month ? "" : ` de ${eveMonth}`}`;
+  return {
+    day,
+    hour,
+    text: `en la madrugada del ${day} ${eveDate} al ${civil} ${DAY_OF_MONTH.format(first)} de ${month}, ${atHour(hour)}`,
+  };
+}
+
+export type SalaDay = { key: string; day: string; what: string; today: boolean };
 
 /**
  * The strip of four days under the head (the mock-up's «semana»): what the
@@ -93,17 +127,22 @@ const WEEKDAY_SHORT_UTC = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", we
 export function salaWeek(times: LiveEventTimes | null, now: Date): SalaDay[] {
   const key = times ? diaLogicoDeVelada(times) : null;
   if (!key || !times) return [];
+  const days = daysLeft(times, now);
+  // A night more than a week away: the strip's «Hoy» would put it this week.
+  if (days != null && days > SALA_WEEK_MAX_DAYS) return [];
   const night = Date.parse(`${key}T00:00:00Z`);
   const at = (d: number) => new Date(night - d * DAY_MS);
   const short = (d: number) => cap(WEEKDAY_SHORT_UTC.format(at(d)).replace(".", "").slice(0, 3));
   const long = (d: number) => cap(WEEKDAY_UTC.format(at(d)));
-  const days = daysLeft(times, now);
   const lights = salaLights(times);
+  const live = lights
+    ? `Directo, desde ${lights.hour.startsWith("01:") ? "la" : "las"} ${lights.hour}${isMadrugada(lights.hour) ? ` del ${WEEKDAY.format(firstSegmentStart(times)!)}` : ""}`
+    : "Directo";
   return [
     { key: "revive", day: `${short(6)}-${short(3).toLowerCase()}`, what: "Así acabó la última", today: days != null && days >= 3 },
     { key: "semana", day: long(2), what: "Semana de la velada", today: days === 2 },
     { key: "pesaje", day: long(1), what: "Pesaje y pronóstico", today: days === 1 },
-    { key: "directo", day: long(0), what: lights ? `Directo, desde las ${lights.hour}` : "Directo", today: days === 0 },
+    { key: "directo", day: long(0), what: live, today: days === 0 },
   ];
 }
 
@@ -214,8 +253,10 @@ export type PreviaRow = {
 };
 
 export type PreviaView = {
-  /** Any row is the frozen forecast: the block is «El pronóstico, congelado». */
+  /** EVERY row is the frozen forecast: only then the block is «El pronóstico, congelado». */
   frozen: boolean;
+  /** Some rows frozen and some from this morning: a neutral title. */
+  mixed: boolean;
   sections: { key: string; label: string; rows: PreviaRow[] }[];
   /** The main event's line (the first row of the first section), by surname. */
   headline: { model: string | null; casas: string | null; differs: boolean; tier: ConfidenceTier } | null;
@@ -241,6 +282,7 @@ export function previaView(
 ): PreviaView | null {
   const block = forecasts ? buildForecastBlock(sections, forecasts) : null;
   const frozenRows = new Map(block?.sections.flatMap((s) => s.rows.map((r) => [r.bout.fightId, r] as const)) ?? []);
+  let allFrozen = true;
   let anyFrozen = false;
   const out: PreviaView["sections"] = [];
   for (const s of sections) {
@@ -252,17 +294,20 @@ export function previaView(
       let redP: number | null = null;
       let source: PreviaRow["source"] = "previa";
       let casasLine: ForecastLine | null = null;
-      if (fr) {
-        const line = fr.source === "model" ? fr.main : (fr.model ?? fr.main);
+      // A row of «ours» with no model under it is not the model's figure: this morning's preview instead.
+      const frozenModel = fr ? (fr.source === "model" ? fr.main : fr.model) : null;
+      if (fr && frozenModel) {
+        const line = frozenModel;
         main = { corner: line.corner, pct: line.pct, tier: line.tier };
         lowConfidence = line.lowConfidence;
         redP = line.corner === "blue" ? 100 - line.pct : line.pct;
         source = "congelado";
-        casasLine = fr.casas;
         anyFrozen = true;
+        casasLine = fr.casas;
       } else {
         const pv = previews[bout.fightId];
         if (!pv) continue;
+        allFrozen = false;
         lowConfidence = pv.model.lowConfidence;
         main = lineOf(pv.model.redProbability, lowConfidence);
         redP = Math.round(pv.model.redProbability * 100);
@@ -275,7 +320,8 @@ export function previaView(
           casas = { corner: f.corner, pct: f.pct };
         }
       }
-      const differs = casas != null && casas.corner != null && main.corner != null && casas.corner !== main.corner;
+      // Behind Pro the bookmakers are not compared with the model at all (lib/pro.ts).
+      const differs = !pro && casas != null && casas.corner != null && main.corner != null && casas.corner !== main.corner;
       rows.push({
         bout,
         source,
@@ -294,15 +340,18 @@ export function previaView(
   const first = out[0].rows[0];
   const who = (corner: Corner | null) =>
     corner === "red" ? surname(first.bout.red.name) : corner === "blue" ? surname(first.bout.blue.name) : null;
-  // The headline's bookmakers come before the Pro trim: «las casas, con X» names no figure.
+  // Behind Pro the headline does not set the model against the bookmakers either
+  // (that comparison is what lib/pro.ts keeps for Pro): no «las casas», no «coinciden».
   const firstCasas = (() => {
+    if (pro) return null;
     const fr = frozenRows.get(first.bout.fightId);
     if (fr?.casas) return fr.casas.corner;
     const market = marketFavorite(first.bout.oddsRed, first.bout.oddsBlue);
     return market ? favoriteOf(market.redImplied).corner : null;
   })();
   return {
-    frozen: anyFrozen,
+    frozen: allFrozen,
+    mixed: anyFrozen && !allFrozen,
     sections: out,
     headline: {
       model: who(first.corner),

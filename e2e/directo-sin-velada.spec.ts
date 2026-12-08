@@ -41,7 +41,9 @@ async function blockOrder(page: Page): Promise<string[]> {
 test("d-20: la sala del martes, «Así acabó la última», sin el cara a cara de la portada", async ({ page, context, baseURL }) => {
   await openRoom(page, context, baseURL, "sin");
   await expect(page.locator("h1")).toHaveText(/La sala\s*Así acabó la última/);
-  await expect(page.locator(".dir .sala__ont")).toContainText(/Se enciende sola el \p{L}+ a las? \d\d:\d\d/u);
+  await expect(page.locator(".dir .sala__ont")).toContainText(
+    /Se enciende sola (el \p{L}+( \d+ de \p{L}+)? a las? \d\d:\d\d|en la madrugada del .+, a las? \d\d:\d\d)/u,
+  );
   await expect(page.locator('.dir [data-face-off]')).toHaveCount(0);
   await expect(page.locator(".dir .board")).toHaveCount(0);
   await expect(page.locator(".dir .sala__cifra")).not.toHaveCount(0);
