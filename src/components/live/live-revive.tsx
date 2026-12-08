@@ -363,7 +363,8 @@ const takedownsSr = (n: number) => (n > 0 ? `, ${n} ${n === 1 ? "derribo" : "der
  * main event stays under «Cartelera estelar». [d-20] Each heading carries its
  * segment's start in Spain's time, as the room's «Horario» («Preliminares ·
  * 01:00»), unless the heading before already said that hour (an «Estelar» of
- * its own on a card with no segments); no hour, only the name.
+ * its own on a card with no segments); no hour, only the name. The first
+ * hour said carries «, hora de España».
  */
 export function cardGroups(fights: readonly ReviveFight[]): (string | null)[] {
   let current = "";
@@ -373,8 +374,10 @@ export function cardGroups(fights: readonly ReviveFight[]): (string | null)[] {
     if (group === current) return null;
     current = group;
     const hour = x.hour && x.hour !== said ? x.hour : null;
+    // The first hour said names its zone once (the owner, 8-dec): «Preliminares · 16:00, hora de España».
+    const zone = hour && said == null ? ", hora de España" : "";
     if (x.hour) said = x.hour;
-    return hour ? `${group} · ${hour}` : group;
+    return hour ? `${group} · ${hour}${zone}` : group;
   });
 }
 

@@ -487,17 +487,22 @@ describe("[d-20 retoques] cardGroups · each group with its segment's start in S
 
   it("«Preliminares · 01:00», «Cartelera estelar · 03:00»; the main event stays under the main card", () => {
     const card = [f(1, "Preliminares", "01:00"), f(2, "Preliminares", "01:00"), f(3, "Cartelera estelar", "03:00"), f(4, "Estelar", "03:00")];
-    expect(cardGroups(card)).toEqual(["Preliminares · 01:00", null, "Cartelera estelar · 03:00", null]);
+    expect(cardGroups(card)).toEqual(["Preliminares · 01:00, hora de España", null, "Cartelera estelar · 03:00", null]);
   });
 
   it("an «Estelar» heading of its own (a card with no segments) does not repeat the hour already said", () => {
     const card = [f(1, "Cartelera", "23:00"), f(2, "Estelar", "23:00")];
-    expect(cardGroups(card)).toEqual(["Cartelera · 23:00", "Estelar"]);
+    expect(cardGroups(card)).toEqual(["Cartelera · 23:00, hora de España", "Estelar"]);
   });
 
   it("no hour for the segment: only its name", () => {
     const card = [f(1, "Preliminares", null), f(2, "Cartelera estelar", undefined), f(3, "Estelar", undefined)];
     expect(cardGroups(card)).toEqual(["Preliminares", "Cartelera estelar", null]);
+  });
+
+  it("«hora de España» only once: on the first heading that says an hour, even when an earlier one has none", () => {
+    const card = [f(1, "Preliminares tempranas", null), f(2, "Preliminares", "23:00"), f(3, "Cartelera estelar", "02:00")];
+    expect(cardGroups(card)).toEqual(["Preliminares tempranas", "Preliminares · 23:00, hora de España", "Cartelera estelar · 02:00"]);
   });
 });
 
@@ -511,6 +516,6 @@ describe("[d-20 retoques] the replay's card list carries the hours (server marku
     };
     const html = renderToStaticMarkup(createElement(LiveIdle, { hero: HERO, last, sala: sala(CARD_ROUNDS), now: TUESDAY, pro: false }));
     const list = /<div class="rv__card">([\s\S]*?)<\/ol>/.exec(html)![1];
-    expect(text(list)).toMatch(/Preliminares · 22:00 1 Daniyalbekov vs Bryczek Ahora Estelar · 01:00 2 Adesanya vs Kopylov/);
+    expect(text(list)).toMatch(/Preliminares · 22:00, hora de España 1 Daniyalbekov vs Bryczek Ahora Estelar · 01:00 2 Adesanya vs Kopylov/);
   });
 });

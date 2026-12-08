@@ -159,8 +159,10 @@ export function salaWeek(times: LiveEventTimes | null, now: Date, opts: SalaOpti
   const live = lights
     ? `Directo, desde ${lights.hour.startsWith("01:") ? "la" : "las"} ${lights.hour}${isMadrugada(lights.hour) ? ` del ${WEEKDAY.format(firstSegmentStart(times)!)}` : ""}`
     : "Directo";
+  const reviveToday = days != null && days >= 3;
   return [
-    { key: "revive", day: `${short(6)}-${short(3).toLowerCase()}`, what: reviveWhat(opts), today: days != null && days >= 3 },
+    // Today, the same words as the h1; on the other days, the mock-up's name for those days (the owner, 8-dec).
+    { key: "revive", day: `${short(6)}-${short(3).toLowerCase()}`, what: reviveToday ? reviveWhat(opts) : "Revive la última", today: reviveToday },
     { key: "semana", day: long(2), what: "Semana de la velada", today: days === 2 },
     { key: "pesaje", day: long(1), what: "Pesaje y pronóstico", today: days === 1 },
     { key: "directo", day: long(0), what: live, today: days === 0 },

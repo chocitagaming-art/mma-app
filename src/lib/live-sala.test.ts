@@ -419,6 +419,13 @@ describe("[d-20 retoques] salaTitle / salaWeek · «Revive la última» when the
     expect(salaWeek(hero(), madridNoon(8), { replay: false })[0].what).toBe("Así acabó la última");
     expect(salaWeek(hero(), madridNoon(8))[0].what).toBe("Así acabó la última");
   });
+
+  it("Thursday and Friday: the first day is named as the mock-up has it, «Revive la última» (the owner, 8-dec)", () => {
+    for (const day of [10, 11]) {
+      expect(salaWeek(hero(), madridNoon(day))[0]).toMatchObject({ key: "revive", what: "Revive la última", today: false });
+      expect(salaWeek(hero(), madridNoon(day), { replay: false })[0].what).toBe("Revive la última");
+    }
+  });
 });
 
 describe("[d-20 retoques] salaPesaje · the day before the night and its own day, ONE threshold with salaTitle", () => {
