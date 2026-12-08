@@ -30,7 +30,7 @@ export type EventVideoSource = {
   title: string | null;
   /** Only for the accessible name of the ▶ when there is no title: «Careo · <evento>». */
   fallbackTitle: string;
-  /** For an entry still to come: «vie 11 dic · aún no publicado». */
+  /** For an entry still to come: «Vie 11 dic · aún no publicado» (capitalised, as the maqueta). */
   soon: string | null;
 };
 
@@ -39,6 +39,13 @@ export type EventVideos = {
   sources: EventVideoSource[];
   /** The one the player shows first: the last published (null without any video). */
   defaultKind: EventVideoKind | null;
+  /**
+   * The weigh-in is still to come: an upcoming event and today (Madrid) is not
+   * past the weigh-in day, the eve of the night. Only then may the page promise
+   * it (the list's «Pronto», the band's «El pesaje oficial, la víspera…»). The
+   * night itself is still «upcoming» on the page, but its Friday is gone.
+   */
+  weighInAhead: boolean;
 };
 
 export type EventVideosInput = {
@@ -52,6 +59,10 @@ export type EventVideosInput = {
   pressVideoTitle: string | null;
   weighinVideoId: string | null;
   weighinVideoTitle: string | null;
+  /** Today's civil day in Madrid, «YYYY-MM-DD» (madridToday): never the process's UTC day. */
+  today: string;
+  /** The weigh-in table has rows already: no «Pronto» over a table that is full. */
+  hasWeighIns: boolean;
 };
 
 const POST_FIGHT = /\bpost[\s-]?(fight|pelea|combate|evento)\b|\bposterior\b|\btras la velada\b|\bdespu[eé]s de la velada\b/i;
@@ -60,6 +71,20 @@ const POST_FIGHT = /\bpost[\s-]?(fight|pelea|combate|evento)\b|\bposterior\b|\bt
 export function isPostFightPress(title: string | null): boolean {
   return title != null && POST_FIGHT.test(title);
 }
+
+const MADRID_DAY = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Madrid",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** Today's civil day in Madrid, «YYYY-MM-DD». Vercel runs in UTC: from 23:00 (22:00 in summer) its day is still yesterday. */
+export function madridToday(now: Date): string {
+  return MADRID_DAY.format(now);
+}
+
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const id = (value: string | null) => (value && value.trim() ? value.trim() : null);
 
@@ -76,7 +101,7 @@ const DAY = fmt({ day: "numeric" });
 /** The weigh-in day: the day before the night, at the venue («vie 11 dic», «viernes 11 de diciembre»). */
 export function weighInDay(
   eventDate: string | null,
-): { corto: string; largo: string; dia: string; mes: string; mesLargo: string } | null {
+): { iso: string; corto: string; largo: string; dia: string; mes: string; mesLargo: string } | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(eventDate ?? "");
   if (!m) return null;
   const at = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) - 1, 12));
@@ -87,6 +112,7 @@ export function weighInDay(
   const mes = clean(MONTH_SHORT.format(at));
   const mesLargo = MONTH_LONG.format(at);
   return {
+    iso: at.toISOString().slice(0, 10),
     corto: `${clean(WEEKDAY_SHORT.format(at))} ${day} ${mes}`,
     largo: `${weekday} ${day} de ${mesLargo}`,
     dia: `${weekday} ${day}`,
@@ -123,18 +149,23 @@ export function buildEventVideos(input: EventVideosInput): EventVideos {
   }
   if (pesajeId) ranked.push({ rank: 3, source: entry("pesaje", pesajeId, input.weighinVideoTitle, "Pesaje oficial", "Pesaje") });
 
-  if (ranked.length === 0) return { sources: [], defaultKind: null };
+  // The weigh-in still to come: always the day before the night. ISO strings
+  // compare as dates.
+  const day = input.upcoming ? weighInDay(input.eventDate) : null;
+  const weighInAhead = day != null && input.today <= day.iso;
+
+  if (ranked.length === 0) return { sources: [], defaultKind: null, weighInAhead };
   const defaultKind = ranked.reduce((last, r) => (r.rank > last.rank ? r : last)).source.kind;
 
-  // The weigh-in still to come: always the day before the night, so it can be
-  // promised for an upcoming event (and only next to a video that exists).
-  const day = input.upcoming && !pesajeId ? weighInDay(input.eventDate) : null;
-  if (day) {
+  // «Pronto» only next to a video that exists, while the weigh-in is ahead and
+  // its table is still empty: with the weights in, the table under the player
+  // already says what the entry would promise.
+  if (day && weighInAhead && !pesajeId && !input.hasWeighIns) {
     ranked.push({
       rank: 3,
-      source: { ...entry("pesaje", null, null, "Pesaje oficial", "Pesaje"), soon: `${day.corto} · aún no publicado` },
+      source: { ...entry("pesaje", null, null, "Pesaje oficial", "Pesaje"), soon: `${capital(day.corto)} · aún no publicado` },
     });
   }
 
-  return { sources: ranked.map((r) => r.source), defaultKind };
+  return { sources: ranked.map((r) => r.source), defaultKind, weighInAhead };
 }

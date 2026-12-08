@@ -32,7 +32,7 @@ import {
   upcomingMainHeadline,
 } from "@/lib/event-card";
 import { buildMainFigures, buildNightFigures } from "@/lib/event-figures";
-import { buildEventVideos } from "@/lib/event-videos";
+import { buildEventVideos, madridToday } from "@/lib/event-videos";
 import { buildForecastBlock, type ForecastBlock } from "@/lib/forecasts";
 import { groupBoutsBySegment } from "@/lib/event-sections";
 import { listEs } from "@/lib/ficha-view";
@@ -682,12 +682,13 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           pressVideoTitle: event.pressVideoTitle,
           weighinVideoId: event.weighinVideoId,
           weighinVideoTitle: event.weighinVideoTitle,
+          today: madridToday(new Date()),
+          hasWeighIns: weighIns.length > 0,
         })}
         weighIns={weighIns}
         bouts={event.bouts}
         eventDate={event.eventDate}
         sede={sedeEs(event.location)}
-        upcoming={isUpcoming}
       />
     </div>
   );

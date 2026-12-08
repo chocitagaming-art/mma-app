@@ -187,6 +187,8 @@ describe("el vídeo de la rueda de prensa", () => {
     pressVideoTitle: null,
     weighinVideoId: "pesaje",
     weighinVideoTitle: null,
+    today: "2026-11-01",
+    hasWeighIns: true,
   };
 
   it("la ficha le pasa el vídeo y su título real a la lista", () => {

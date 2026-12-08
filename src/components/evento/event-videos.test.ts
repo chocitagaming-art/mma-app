@@ -23,6 +23,9 @@ const BASE: EventVideosInput = {
   pressVideoTitle: null,
   weighinVideoId: null,
   weighinVideoTitle: null,
+  // Thursday 10 Dec 2026 in Madrid (the maqueta's «jueves»).
+  today: "2026-12-10",
+  hasWeighIns: false,
 };
 const ALL: EventVideosInput = {
   ...BASE,
@@ -71,7 +74,6 @@ function band(input: EventVideosInput, weighIns: EventWeighIn[] = []) {
       bouts: BOUTS,
       eventDate: input.eventDate,
       sede: "Las Vegas",
-      upcoming: input.upcoming,
     }),
   );
 }
@@ -119,7 +121,7 @@ describe("EventVideosPlayer: one player and its list", () => {
     expect(careo).toContain('aria-pressed="true"');
     expect(pesaje).toMatch(/<button[^>]*disabled=""/);
     expect(pesaje).not.toContain("aria-pressed");
-    expect(text(pesaje)).toBe("Pesaje oficial vie 11 dic · aún no publicado Pronto");
+    expect(text(pesaje)).toBe("Pesaje oficial Vie 11 dic · aún no publicado Pronto");
   });
 
   it("without a title the fallback goes only to the ▶'s accessible name, never on screen", () => {
@@ -187,6 +189,13 @@ describe("EventVideosBand: «Vídeos de la velada» and the weigh-in", () => {
       '<p class="titular titular--b">El pesaje oficial, la víspera: <b>viernes 11</b> de diciembre<small>La tabla con el peso de los 2 luchadores aparece aquí en cuanto la publica la UFC.</small></p>',
     );
     expect(html).not.toContain("<table");
+  });
+
+  it("Saturday, the night itself (still «upcoming»), videos and no weights: no «la víspera» for a Friday that is gone", () => {
+    const html = band({ ...BASE, upcoming: true, today: "2026-12-12", faceoffVideoId: "careo123456" });
+    expect(html).not.toContain("la víspera");
+    expect(html).not.toContain("aún no publicado");
+    expect(html).not.toContain("wib");
   });
 
   it("a past event with videos and no weights: no promise of a weigh-in", () => {

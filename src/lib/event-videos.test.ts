@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildEventVideos, isPostFightPress, weighInDay, type EventVideosInput } from "@/lib/event-videos";
+import { buildEventVideos, isPostFightPress, madridToday, weighInDay, type EventVideosInput } from "@/lib/event-videos";
 
 // [d-6] (8-dic-2026) «Vídeos de la velada»: the face-off, the press conference
 // and the weigh-in of /eventos/[id] in ONE player with a list beside it
@@ -16,6 +16,9 @@ const NONE: EventVideosInput = {
   pressVideoTitle: null,
   weighinVideoId: null,
   weighinVideoTitle: null,
+  // Thursday 10 Dec 2026 in Madrid, two days before the night: the maqueta's «jueves».
+  today: "2026-12-10",
+  hasWeighIns: false,
 };
 
 const ALL: EventVideosInput = {
@@ -33,7 +36,7 @@ const kinds = (input: EventVideosInput) => buildEventVideos(input).sources.map((
 
 describe("buildEventVideos: which videos go in the list, and in what order", () => {
   it("nothing at all: no sources and no default (the page draws no player)", () => {
-    expect(buildEventVideos(NONE)).toEqual({ sources: [], defaultKind: null });
+    expect(buildEventVideos(NONE)).toEqual({ sources: [], defaultKind: null, weighInAhead: true });
   });
 
   it("all three, in publication order: careo, rueda de prensa, pesaje (1.1)", () => {
@@ -132,7 +135,7 @@ describe("buildEventVideos: the weigh-in still to come («Pronto», as the maque
     expect(v.sources.map((s) => s.kind)).toEqual(["careo", "pesaje"]);
     const pesaje = v.sources[1];
     expect(pesaje.videoId).toBeNull();
-    expect(pesaje.soon).toBe("vie 11 dic · aún no publicado");
+    expect(pesaje.soon).toBe("Vie 11 dic · aún no publicado");
     expect(v.defaultKind).toBe("careo");
   });
 
@@ -147,11 +150,57 @@ describe("buildEventVideos: the weigh-in still to come («Pronto», as the maque
   it("no event date: no «Pronto» (its day is unknown)", () => {
     expect(kinds({ ...NONE, eventDate: null, faceoffVideoId: "careo123456" })).toEqual(["careo"]);
   });
+
+  it("Friday, the weigh-in day itself, no weights yet: still «Pronto»", () => {
+    expect(kinds({ ...NONE, today: "2026-12-11", faceoffVideoId: "careo123456" })).toEqual(["careo", "pesaje"]);
+  });
+
+  it("Friday with weights, no weigh-in video: no «Pronto» (the table under the player already has them)", () => {
+    const v = buildEventVideos({ ...NONE, today: "2026-12-11", hasWeighIns: true, faceoffVideoId: "careo123456" });
+    expect(v.sources.map((s) => s.kind)).toEqual(["careo"]);
+    expect(v.sources.some((s) => s.soon != null)).toBe(false);
+  });
+
+  it("Saturday, weigh-in day already past: no «Pronto» for a Friday that is gone", () => {
+    const v = buildEventVideos({ ...NONE, today: "2026-12-12", faceoffVideoId: "careo123456" });
+    expect(v.sources.map((s) => s.kind)).toEqual(["careo"]);
+  });
+});
+
+describe("buildEventVideos: weighInAhead, the weigh-in still to come (the band's «la víspera…»)", () => {
+  it("Thursday and Friday of an upcoming event: ahead", () => {
+    expect(buildEventVideos({ ...NONE, faceoffVideoId: "careo123456" }).weighInAhead).toBe(true);
+    expect(buildEventVideos({ ...NONE, today: "2026-12-11", faceoffVideoId: "careo123456" }).weighInAhead).toBe(true);
+  });
+
+  it("Saturday, the night itself (the event is still «upcoming»): not ahead any more", () => {
+    expect(buildEventVideos({ ...NONE, today: "2026-12-12", faceoffVideoId: "careo123456" }).weighInAhead).toBe(false);
+  });
+
+  it("a past event, or one without a date: never ahead", () => {
+    expect(buildEventVideos({ ...NONE, upcoming: false, faceoffVideoId: "careo123456" }).weighInAhead).toBe(false);
+    expect(buildEventVideos({ ...NONE, eventDate: null, faceoffVideoId: "careo123456" }).weighInAhead).toBe(false);
+  });
+});
+
+describe("madridToday: the civil day in Madrid, never the process's (Vercel runs in UTC)", () => {
+  it("23:30 UTC on Friday 11 Dec is already Saturday 12 in Madrid", () => {
+    expect(madridToday(new Date("2026-12-11T23:30:00Z"))).toBe("2026-12-12");
+  });
+
+  it("22:59 UTC on Friday 11 Dec is still Friday 11 in Madrid", () => {
+    expect(madridToday(new Date("2026-12-11T22:59:00Z"))).toBe("2026-12-11");
+  });
+
+  it("summer time: 22:30 UTC on 31 Jul is 1 Aug in Madrid", () => {
+    expect(madridToday(new Date("2026-07-31T22:30:00Z"))).toBe("2026-08-01");
+  });
 });
 
 describe("weighInDay: the day before the night, at the venue", () => {
   it("Saturday 12 Dec 2026 → Friday 11", () => {
     expect(weighInDay("2026-12-12")).toEqual({
+      iso: "2026-12-11",
       corto: "vie 11 dic",
       largo: "viernes 11 de diciembre",
       dia: "viernes 11",
@@ -162,6 +211,7 @@ describe("weighInDay: the day before the night, at the venue", () => {
 
   it("across a month: Saturday 1 Aug → Friday 31 Jul", () => {
     expect(weighInDay("2026-08-01")?.corto).toBe("vie 31 jul");
+    expect(weighInDay("2026-08-01")?.iso).toBe("2026-07-31");
   });
 
   it("a timestamp-ish date still counts by its civil day", () => {

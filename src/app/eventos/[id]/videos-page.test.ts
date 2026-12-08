@@ -111,9 +111,9 @@ function setEvent(videos: Partial<EventDetail>, eventDate = "2026-12-05") {
   };
 }
 
-async function render() {
+async function render(at = "2026-12-08T21:00:00Z") {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-12-08T21:00:00Z"));
+  vi.setSystemTime(new Date(at));
   return renderToStaticMarkup(await EventDetailPage({ params: Promise.resolve({ id: "1105" }) }));
 }
 
@@ -189,7 +189,24 @@ describe("/eventos/[id] [d-6]: «Vídeos de la velada», one player", () => {
     setEvent({ faceoffVideoId: "careo123456", faceoffVideoTitle: "UFC 335: Faceoffs" }, "2026-12-12");
     const html = await render();
     expect(html).toContain('aria-label="Careo oficial: UFC 335: Faceoffs"');
-    expect(html).toContain("vie 11 dic · aún no publicado");
+    expect(html).toContain("Vie 11 dic · aún no publicado");
     expect(html).toContain("El pesaje oficial, la víspera: <b>viernes 11</b> de diciembre");
+  });
+
+  it("Friday with the weights in but the weigh-in video not matched yet: no «Pronto» over a full table", async () => {
+    setEvent({ faceoffVideoId: "careo123456", faceoffVideoTitle: "UFC 335: Faceoffs" }, "2026-12-12");
+    data.weighIns = WEIGH_INS;
+    const html = await render("2026-12-11T19:00:00Z");
+    expect(html).toContain('<table class="wi"');
+    expect(html).not.toContain("aún no publicado");
+    expect(html).not.toContain("la víspera");
+  });
+
+  it("Saturday 00:30 in Madrid (still Friday in UTC), no weights and no weigh-in video: the Friday is gone, no «Pronto»", async () => {
+    setEvent({ faceoffVideoId: "careo123456", faceoffVideoTitle: "UFC 335: Faceoffs" }, "2026-12-12");
+    const html = await render("2026-12-11T23:30:00Z");
+    expect(html).toContain('aria-label="Careo oficial: UFC 335: Faceoffs"');
+    expect(html).not.toContain("aún no publicado");
+    expect(html).not.toContain("la víspera");
   });
 });

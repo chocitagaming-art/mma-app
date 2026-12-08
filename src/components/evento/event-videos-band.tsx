@@ -15,7 +15,9 @@ import type { EventBout, EventWeighIn } from "@/lib/types";
 // · Weights but no video: no player; the weigh-in alone, and its rótulo is
 //   the band's h2.
 // · Videos of an upcoming event and no weights yet (the Thursday): the day of
-//   the weigh-in, the eve of the night, where the table will be.
+//   the weigh-in, the eve of the night, where the table will be. Only while
+//   that day is ahead (videos.weighInAhead): on the night itself, still
+//   «upcoming» on the page, the Friday is gone and nothing is promised.
 // Its CSS: evento.css, under .evd .evv (the table's own rules: pesaje.css).
 
 const WORD: Record<EventVideoKind, string> = { careo: "careo", prensa: "rueda de prensa", pesaje: "pesaje" };
@@ -28,7 +30,6 @@ export function EventVideosBand({
   bouts,
   eventDate,
   sede,
-  upcoming,
 }: {
   videos: EventVideos;
   weighIns: EventWeighIn[];
@@ -36,7 +37,6 @@ export function EventVideosBand({
   eventDate: string | null;
   /** The venue, already in Spanish (sedeEs). */
   sede: string | null;
-  upcoming: boolean;
 }) {
   const hasVideo = videos.sources.some((s) => s.videoId != null);
   if (!hasVideo && weighIns.length === 0) return null;
@@ -73,7 +73,7 @@ export function EventVideosBand({
 
       {weighIns.length > 0 ? (
         <EventWeighInsBlock weighIns={weighIns} bouts={bouts} heading={weighHeading(hasVideo ? "h3" : "h2")} />
-      ) : upcoming && day ? (
+      ) : videos.weighInAhead && day ? (
         <div className="wib">
           {weighHeading("h3")}
           <p className="titular titular--b">
