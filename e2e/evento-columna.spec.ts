@@ -2,15 +2,15 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } from "./helpers";
 
-// ── Ficha del evento: el careo y el pesaje, en la columna del directo ──────
-// Tarea 9 del BACKLOG. Medido en producción el 15-oct (3c4be45): a 1024, 1280 y
-// 1920 el careo y el vídeo del pesaje empezaban 96 px a la izquierda del
-// directo y del póster. En móvil y tablet no había descuadre y no debe haberlo.
-// 🪤 EL DIRECTO NO SE PUEDE PROVOCAR AQUÍ (depende de la ventana real de la
-// velada): se mide contra el PÓSTER, que vive en su misma columna
-// (lib/live-player-column.ts: «alineado con su póster»).
-// /eventos/1098 tiene careo y pesaje con vídeo y título, 24 pesos y póster
-// (base, 15-oct). Si pierde alguno, el test se pone ROJO, no se salta.
+// ── Ficha del evento: «Vídeos de la velada» [d-6] ─────────────────────────
+// Hasta el 8-dic-2026 el careo, la rueda de prensa y el pesaje eran tres
+// secciones sueltas en la columna de 768 px del directo (tarea 9, 15-oct).
+// [d-6] (maqueta-d-6-reproductor-pesaje.html, elegida por el dueño): UNA banda
+// de jaula con UN reproductor y su lista al lado (en una columna por debajo de
+// 1000 px), y debajo el pesaje a dos columnas, titular y nota a la izquierda y
+// tabla a la derecha (una columna por debajo de 1100 px).
+// /eventos/1098 tiene careo y pesaje con vídeo y título y 24 pesos (base,
+// 15-oct). Si pierde alguno, el test se pone ROJO, no se salta.
 //
 // ── Y la línea del récord de la cartelera, sin partirse en el móvil ──────
 // Visto en producción el 15-oct a 390 px en la 1098: «28-7-0 -» / «118 GANA»,
@@ -31,7 +31,7 @@ import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } fro
 
 const EVENTO = "/eventos/1098";
 const ESCRITORIO = [1024, 1280, 1920];
-const SIN_CAMBIO = [390, 768];
+const UNA_COLUMNA = [390, 768];
 const MOVILES = [360, 375, 390];
 const TOLERANCIA_PX = 1;
 
@@ -61,18 +61,14 @@ test.beforeEach(async ({ page, baseURL }, testInfo) => {
   await fakeYouTubeEmbeds(page);
 });
 
-type Caja = { left: number; right: number };
-type Medida = { contenido: Caja; bloques: Record<string, Caja> };
-
 async function abrir(page: Page): Promise<void> {
   await page.goto(EVENTO);
-  for (const rotulo of ["Careo oficial", "Pesaje oficial"]) {
-    await expect(
-      page.getByRole("heading", { level: 2, name: rotulo, exact: true }),
-      `${EVENTO} ya no pinta «${rotulo}»: elige otro evento con careo, pesaje y póster`,
-    ).toBeVisible();
-  }
-  await expect(page.getByRole("img", { name: /^Póster de / })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 2, name: "Vídeos de la velada", exact: true }),
+    `${EVENTO} ya no pinta «Vídeos de la velada»: elige otro evento con careo y pesaje`,
+  ).toBeVisible();
+  await expect(page.locator("section.evv .srcs .src"), `${EVENTO}: la lista no tiene careo y pesaje`).toHaveCount(2);
+  await expect(page.locator("section.evv table.wi tbody tr").first()).toBeVisible();
   await esperarHidratacion(page);
   await page.evaluate(() => document.fonts.ready);
 }
@@ -84,108 +80,108 @@ async function asentar(page: Page, width: number): Promise<void> {
   );
 }
 
-async function medir(page: Page, width: number): Promise<Medida> {
+type Rect = { left: number; right: number; top: number; bottom: number };
+type Banda = { contenido: Rect; bloques: Record<string, Rect> };
+
+/** The band's content box and its blocks: the player, the list, the weigh-in's left column and its table. */
+async function medirBanda(page: Page, width: number): Promise<Banda> {
   await asentar(page, width);
   return page.evaluate(() => {
     const caja = (el: Element | null | undefined, que: string) => {
       if (!el) throw new Error(`no encuentro ${que}`);
       const r = el.getBoundingClientRect();
       if (r.width === 0) throw new Error(`${que} sin caja`); // sin caja = verde falso
-      return { left: r.left, right: r.right };
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
     };
-    const seccion = (rotulo: string) => {
-      const h2 = [...document.querySelectorAll("h2")].find((h) => h.textContent?.trim() === rotulo);
-      return { h2, sec: h2?.closest("section") };
-    };
-    const careo = seccion("Careo oficial");
-    const pesaje = seccion("Pesaje oficial");
-    const cont = careo.sec?.parentElement as HTMLElement; // el max-w-5xl de la página
-    const estilo = getComputedStyle(cont);
-    const c = cont.getBoundingClientRect();
-    const video = (sec?: Element | null) =>
-      sec?.querySelector('button[data-facade-play], iframe');
+    const banda = document.querySelector("section.evv > .wrap") as HTMLElement;
+    const estilo = getComputedStyle(banda);
+    const c = caja(banda, "la banda");
     return {
-      contenido: {
-        left: c.left + parseFloat(estilo.paddingLeft),
-        right: c.right - parseFloat(estilo.paddingRight),
-      },
+      contenido: { ...c, left: c.left + parseFloat(estilo.paddingLeft), right: c.right - parseFloat(estilo.paddingRight) },
       bloques: {
-        "el rótulo del careo": caja(careo.h2, "el rótulo del careo"),
-        "el vídeo del careo": caja(video(careo.sec), "el vídeo del careo"),
-        "el rótulo del pesaje": caja(pesaje.h2, "el rótulo del pesaje"),
-        "el vídeo del pesaje": caja(video(pesaje.sec), "el vídeo del pesaje"),
-        // El marco con borde, no la <table> (que va 1 px por dentro).
-        "la tabla del pesaje": caja(pesaje.sec?.querySelector("table")?.parentElement, "la tabla del pesaje"),
+        "el reproductor": caja(banda.querySelector(".evv__screen"), "el reproductor"),
+        "la lista": caja(banda.querySelector(".srcs"), "la lista de vídeos"),
+        "el titular del pesaje": caja(banda.querySelector(".wib__head"), "el titular del pesaje"),
+        "la tabla del pesaje": caja(banda.querySelector("table.wi")?.parentElement, "la tabla del pesaje"),
       },
     };
   });
 }
 
-// s22, tanda 4, «evento» (29-nov): ANTES la columna se medía contra el póster,
-// que iba grande y centrado encima del título con el mismo ancho (768 px).
-// AHORA el póster va pequeño en la cabecera (junto a los botones o bajo la caja
-// de las casas, final/v2) y ya no sirve de regla: careo y pesaje se miden
-// contra la columna en sí, 768 px y centrada en el contenido de la página.
-const COLUMNA_PX = 768;
-
-test(`${EVENTO} en escritorio: careo y pesaje en la columna del directo (768 px, centrada)`, async ({ page }) => {
+test(`${EVENTO} en escritorio: la lista al lado del reproductor y el pesaje a dos columnas [d-6]`, async ({ page }) => {
   await abrir(page);
   for (const width of ESCRITORIO) {
-    const m = await medir(page, width);
-    const ancho = m.contenido.right - m.contenido.left;
-    // Si la columna no dejara hueco a los lados, el test no probaría nada.
-    expect(ancho - COLUMNA_PX, `a ${width}: el contenido ya no deja margen a la columna`).toBeGreaterThan(60);
-    const centro = (m.contenido.left + m.contenido.right) / 2;
-    for (const [que, c] of Object.entries(m.bloques)) {
-      expect.soft(Math.abs(c.right - c.left - COLUMNA_PX), `a ${width}: ${que} mide ${(c.right - c.left).toFixed(1)} px`)
-        .toBeLessThanOrEqual(TOLERANCIA_PX);
-      expect.soft(Math.abs((c.left + c.right) / 2 - centro), `a ${width}: ${que} no está centrado`)
-        .toBeLessThanOrEqual(TOLERANCIA_PX);
+    const m = await medirBanda(page, width);
+    const b = m.bloques;
+    expect.soft(b["la lista"].left, `a ${width}: la lista no va a la derecha del reproductor`).toBeGreaterThan(b["el reproductor"].right);
+    expect.soft(Math.abs(b["la lista"].top - b["el reproductor"].top), `a ${width}: la lista no empieza a la altura del reproductor`)
+      .toBeLessThanOrEqual(TOLERANCIA_PX);
+    if (width > 1100) {
+      expect.soft(b["la tabla del pesaje"].left, `a ${width}: la tabla no va a la derecha del titular`).toBeGreaterThan(b["el titular del pesaje"].right);
+    } else {
+      expect.soft(b["la tabla del pesaje"].top, `a ${width}: la tabla no va debajo del titular`).toBeGreaterThanOrEqual(b["el titular del pesaje"].bottom);
+    }
+    for (const [que, c] of Object.entries(b)) {
+      expect.soft(c.left, `a ${width}: ${que} se sale por la izquierda`).toBeGreaterThanOrEqual(m.contenido.left - TOLERANCIA_PX);
+      expect.soft(c.right, `a ${width}: ${que} se sale por la derecha`).toBeLessThanOrEqual(m.contenido.right + TOLERANCIA_PX);
     }
     await expectNoHorizontalOverflow(page, `${EVENTO} a ${width}`);
   }
 });
 
-test(`${EVENTO} en móvil y tablet: careo y pesaje a todo el ancho, como antes`, async ({ page }) => {
+test(`${EVENTO} en móvil y tablet: una sola columna, a todo el ancho [d-6]`, async ({ page }) => {
   await abrir(page);
-  for (const width of SIN_CAMBIO) {
-    const m = await medir(page, width);
-    for (const [que, c] of Object.entries(m.bloques)) {
-      expect.soft(Math.abs(c.left - m.contenido.left), `a ${width}: ${que} ya no empieza en el borde`)
-        .toBeLessThanOrEqual(TOLERANCIA_PX);
-      expect.soft(Math.abs(c.right - m.contenido.right), `a ${width}: ${que} ya no llega al borde`)
-        .toBeLessThanOrEqual(TOLERANCIA_PX);
+  for (const width of UNA_COLUMNA) {
+    const m = await medirBanda(page, width);
+    const b = m.bloques;
+    expect.soft(b["la lista"].top, `a ${width}: la lista no va debajo del reproductor`).toBeGreaterThanOrEqual(b["el reproductor"].bottom);
+    expect.soft(b["la tabla del pesaje"].top, `a ${width}: la tabla no va debajo del titular`).toBeGreaterThanOrEqual(b["el titular del pesaje"].bottom);
+    for (const [que, c] of Object.entries(b)) {
+      expect.soft(Math.abs(c.left - m.contenido.left), `a ${width}: ${que} ya no empieza en el borde`).toBeLessThanOrEqual(TOLERANCIA_PX);
+      expect.soft(Math.abs(c.right - m.contenido.right), `a ${width}: ${que} ya no llega al borde`).toBeLessThanOrEqual(TOLERANCIA_PX);
     }
     await expectNoHorizontalOverflow(page, `${EVENTO} a ${width}`);
   }
 });
 
-// ── 13.12 (tanda 6b, B4, amendment 4): the weigh-ins with the new design ──────
-// The old look was a rounded box around the table (`rounded-lg border bg-card`),
-// a grey header row (`tr.bg-muted/40`) and the video in the rounded frame of
-// YouTubeFacade. The new one: a .wi table, one row per bout, and the video in
-// the monitor look. Counted INSIDE the weigh-in section only (the face-off and
-// the press conference keep their frame on purpose). The section is the h2's
-// closest <section>, as in medir(): `section:has(h2…)` would also match an
-// ancestor section. The table and the ▶ must be there first, so an empty
-// section cannot give a green by construction.
-// PENDIENTE de enseñar en rojo en la integración (amendment 4): run in series on
-// a worktree at d1e18cd (`-g "13.12"`), where the old component should give 2
-// `.rounded-lg` (the table's box and the ▶) and 1 `tr.bg-muted/40`; paste the
-// red and the green output and only then rewrite this line. Not run yet.
-// /en-vivo (META 5) is checked by B12/B13 with the fixed-mode cookie.
-test(`${EVENTO}: el pesaje sin la caja redondeada ni la cabecera gris de antes [13.12]`, async ({ page }) => {
+// [d-6] ONE player for the night's videos (the old sections each had theirs),
+// and the weigh-in in the new .wi table (13.12: no rounded box, no grey header
+// row, one row per bout). The table and the ▶ must be there first, so an empty
+// band cannot give a green by construction.
+test(`${EVENTO}: un solo reproductor; la lista cambia el vídeo y el ▶ monta ESE vídeo [d-6]`, async ({ page }) => {
   await abrir(page);
-  const pesaje = page
-    .getByRole("heading", { level: 2, name: "Pesaje oficial", exact: true })
-    .locator("xpath=ancestor::section[1]");
-  await expect(pesaje).toHaveCount(1);
-  await expect(pesaje.locator("table tbody tr").first()).toBeVisible();
-  await expect(pesaje.locator('button[data-facade-play]')).toBeVisible();
-  await expect(pesaje.locator(".rounded-lg"), "el pesaje sigue con una caja redondeada").toHaveCount(0);
-  await expect(pesaje.locator("tr.bg-muted\\/40"), "el pesaje sigue con la cabecera gris").toHaveCount(0);
-  // One row per bout: a red side and a blue side, never the old one row per fighter.
-  await expect(pesaje.locator("table.wi tbody tr").first().locator("td")).toHaveCount(3);
+  const banda = page.locator("section.evv");
+  for (const viejo of ["Careo oficial", "Rueda de prensa", "Pesaje oficial"]) {
+    await expect(page.getByRole("heading", { level: 2, name: viejo, exact: true }), `«${viejo}» sigue siendo una sección suelta`).toHaveCount(0);
+  }
+  await expect(banda.locator("button[data-facade-play]")).toHaveCount(1);
+
+  // The weigh-in: sale encendido el último publicado (el pesaje, después del careo).
+  const careo = banda.getByRole("button", { name: /^Careo oficial/ });
+  const pesaje = banda.getByRole("button", { name: /^Pesaje oficial/ });
+  await expect(pesaje).toHaveAttribute("aria-pressed", "true");
+  await expect(careo).toHaveAttribute("aria-pressed", "false");
+  const play = banda.locator("button[data-facade-play]");
+  await expect(play).toHaveAttribute("aria-label", /^Pesaje oficial: /);
+
+  await careo.click();
+  await expect(careo).toHaveAttribute("aria-pressed", "true");
+  await expect(pesaje).toHaveAttribute("aria-pressed", "false");
+  await expect(play).toHaveAttribute("aria-label", /^Careo oficial: /);
+  await expect(banda.locator("button[data-facade-play]")).toHaveCount(1);
+  const id = /\/vi\/([^/]+)\//.exec((await play.locator("img").getAttribute("src")) ?? "")?.[1];
+  expect(id, "la portada del careo no lleva su id").toBeTruthy();
+  await play.click();
+  await expect(banda.locator("iframe")).toHaveAttribute("src", `https://www.youtube-nocookie.com/embed/${id}?autoplay=1`);
+
+  // The table (13.12): one row per bout, never the old box or grey header.
+  const wib = banda.locator(".wib");
+  await expect(wib.locator(".rounded-lg"), "el pesaje sigue con una caja redondeada").toHaveCount(0);
+  await expect(wib.locator("tr.bg-muted\\/40"), "el pesaje sigue con la cabecera gris").toHaveCount(0);
+  await expect(wib.locator("table.wi tbody tr").first().locator("td")).toHaveCount(3);
+  // 5.2: el ✓ de «dio el peso» y el límite en kilos.
+  await expect(wib.locator(".wi__ok").first()).toBeVisible();
+  await expect(wib.locator("td.wi__k i").first()).toHaveText(/^\d+,\d kg$/);
 });
 
 // ── 13.12: on the phone, the division and the plate stay inside their cell ──
@@ -201,8 +197,7 @@ test(`${EVENTO} en el móvil: la división y la placa del pesaje no se salen de 
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 900 });
     const fuera = await page.evaluate(() => {
-      const h2 = [...document.querySelectorAll("h2")].find((h) => h.textContent?.trim() === "Pesaje oficial");
-      const body = h2?.closest("section")?.querySelector("table.wi tbody");
+      const body = document.querySelector("section.evv table.wi tbody");
       const first = body?.querySelector("tr");
       if (!body || !first) return ["no hay filas en el pesaje"];
       body.querySelector("tr[data-e2e-largo]")?.remove();

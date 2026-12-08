@@ -1063,6 +1063,9 @@
   .evd .evv .wib:not(.wib--dos) .titular {
     max-width: 34ch;
   }
+  .evd .evv .wib .wi-note {
+    max-width: 46ch;
+  }
   @media (max-width: 1100px) {
     .evd .evv .wib--dos {
       grid-template-columns: minmax(0, 1fr);

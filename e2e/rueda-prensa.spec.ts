@@ -5,23 +5,21 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } from "./helpers";
 
-// ── Ficha del evento: la rueda de prensa, justo debajo del careo ───────────
+// ── Ficha del evento: la rueda de prensa, en el reproductor de la velada ────
 // Decisión del dueño del 22-oct-2026: la ficha tenía sitio para el careo, el
 // pesaje y el directo, pero no para la RUEDA DE PRENSA. Va en un sitio nuevo
 // del evento (migración 033 de mma-ingesta: events.press_video_id y
 // press_video_title), y se fija SOLO a mano con fijar_videos_evento.
+// [d-6] (8-dic): ya no es una sección suelta bajo el careo, sino una entrada de
+// la lista del reproductor único («Vídeos de la velada»), entre el careo y el
+// pesaje.
 //
 // /eventos/1093 (UFC 333) lleva el vídeo que eligió el dueño: g3h-jwpkxJU, del
 // canal «MMA Español». ⚠️ NO es el de la UFC (el oficial, en inglés, es
 // DHLdj5yFWmw): es una resubida en español. Por eso se exige el TÍTULO REAL a
 // la vista y como nombre del reproductor, que es lo único que dice qué es.
-//
-// Y tiene careo con vídeo (hVvIw8K754c, 22-oct), que es contra lo que se mide
-// la columna: la rueda va en la MISMA caja que el careo, en cualquier ancho.
-// Si el evento pierde el careo o la rueda, el test se pone ROJO, no se salta.
-//
-// 🪤 HASTA QUE SE APLIQUE LA 033 Y SE FIJE EL VÍDEO, ESTO ES ROJO EN PRODUCCIÓN
-// a propósito: es la prueba de que el vídeo llega a la página.
+// Y tiene careo con vídeo (hVvIw8K754c, 22-oct). Si el evento pierde el careo o
+// la rueda, el test se pone ROJO, no se salta.
 
 const EVENTO = "/eventos/1093";
 const VIDEO = "g3h-jwpkxJU";
@@ -55,61 +53,61 @@ test.beforeEach(async ({ page, baseURL }, testInfo) => {
   await fakeYouTubeEmbeds(page);
 });
 
-function seccion(page: Page, rotulo: string): { rotulo: Locator; seccion: Locator } {
-  const h2 = page.getByRole("heading", { level: 2, name: rotulo, exact: true });
-  return { rotulo: h2, seccion: h2.locator("xpath=ancestor::section[1]") };
+function banda(page: Page): Locator {
+  return page.locator("section.evv");
+}
+
+function entrada(page: Page, rotulo: string): Locator {
+  return banda(page).locator(".srcs .src").filter({ has: page.locator("b", { hasText: rotulo }) });
 }
 
 async function abrir(page: Page): Promise<void> {
   await page.goto(EVENTO);
   await expect(
-    seccion(page, "Careo oficial").rotulo,
-    `${EVENTO} ya no pinta el careo: sin él no hay contra qué medir la columna`,
-  ).toBeVisible();
+    entrada(page, "Careo oficial"),
+    `${EVENTO} ya no tiene el careo en el reproductor: sin él no hay contra qué ordenar la rueda`,
+  ).toHaveCount(1);
   await expect(
-    seccion(page, "Rueda de prensa").rotulo,
-    `${EVENTO} no pinta «Rueda de prensa»: ¿está aplicada la 033 y fijado ${VIDEO}?`,
-  ).toBeVisible();
+    entrada(page, "Rueda de prensa"),
+    `${EVENTO} no tiene «Rueda de prensa» en la lista: ¿está aplicada la 033 y fijado ${VIDEO}?`,
+  ).toHaveCount(1);
   await esperarHidratacion(page);
   await page.evaluate(() => document.fonts.ready);
 }
 
-test(`${EVENTO}: la rueda de prensa, con el título real del vídeo y justo después del careo`, async ({ page }) => {
-  await abrir(page);
-  const rueda = seccion(page, "Rueda de prensa").seccion;
+/** Puts the press conference in the player (the list keeps one on at a time). */
+async function ponerRueda(page: Page): Promise<Locator> {
+  const rueda = entrada(page, "Rueda de prensa");
+  await rueda.click();
+  await expect(rueda).toHaveAttribute("aria-pressed", "true");
+  return banda(page).getByRole("button", { name: `Rueda de prensa: ${TITULO}`, exact: true });
+}
 
-  // El título que pone el vídeo, a la vista y como nombre del ▶.
-  await expect(rueda.getByText(TITULO, { exact: true })).toBeVisible();
-  const play = rueda.getByRole("button", { name: `Rueda de prensa: ${TITULO}`, exact: true });
+test(`${EVENTO}: la rueda de prensa, con el título real del vídeo y justo después del careo en la lista`, async ({ page }) => {
+  await abrir(page);
+  // En la lista, con su título real debajo del nombre.
+  await expect(entrada(page, "Rueda de prensa")).toContainText(TITULO);
+
+  const play = await ponerRueda(page);
+  // El título que pone el vídeo, a la vista (en el rótulo) y como nombre del ▶.
+  await expect(banda(page).locator(".bcast__t")).toHaveText(TITULO);
   await expect(play).toBeVisible();
   // Y es ESE vídeo, no otro con el mismo nombre: la miniatura lleva el id.
   await expect(play.locator("img")).toHaveAttribute("src", new RegExp(`/vi/${VIDEO}/`));
 
-  // Justo después del careo (hermanas en el DOM) y, si ya hay pesaje, antes que él.
-  const orden = await page.evaluate(() => {
-    const porRotulo = (texto: string) =>
-      [...document.querySelectorAll("h2")]
-        .find((h) => h.textContent?.trim() === texto)
-        ?.closest("section") ?? null;
-    const careo = porRotulo("Careo oficial");
-    const rueda = porRotulo("Rueda de prensa");
-    const pesaje = porRotulo("Pesaje oficial");
-    return {
-      justoDespues: careo?.nextElementSibling === rueda,
-      antesDelPesaje:
-        pesaje == null ||
-        Boolean(rueda && rueda.compareDocumentPosition(pesaje) & Node.DOCUMENT_POSITION_FOLLOWING),
-    };
-  });
-  expect(orden.justoDespues, "la rueda de prensa no va justo después del careo").toBe(true);
-  expect(orden.antesDelPesaje, "la rueda de prensa va después del pesaje").toBe(true);
+  // Orden de la lista: careo, rueda de prensa y, si ya lo hay, pesaje.
+  const nombres = await banda(page).locator(".srcs .src b").allTextContents();
+  expect(nombres.slice(0, 2)).toEqual(["Careo oficial", "Rueda de prensa"]);
+  if (nombres.length > 2) expect(nombres[2]).toBe("Pesaje oficial");
 
-  // El mismo vídeo no se enseña dos veces en la página (careo, directo, pesaje).
+  // Un solo reproductor, y el mismo vídeo no se enseña dos veces en la página.
+  await expect(banda(page).locator("button[data-facade-play]")).toHaveCount(1);
   await expect(page.locator(`img[src*="${VIDEO}"], iframe[src*="${VIDEO}"]`)).toHaveCount(1);
 });
 
-test(`${EVENTO}: la rueda de prensa va en la misma caja que el careo, de 360 a 1920`, async ({ page }) => {
+test(`${EVENTO}: con la rueda puesta, su rótulo va bajo el vídeo y nada se sale, de 360 a 1920`, async ({ page }) => {
   await abrir(page);
+  await ponerRueda(page);
   for (const width of ANCHOS) {
     await page.setViewportSize({ width, height: 900 });
     await page.evaluate(
@@ -122,41 +120,24 @@ test(`${EVENTO}: la rueda de prensa va en la misma caja que el careo, de 360 a 1
         if (r.width === 0) throw new Error(`${que} sin caja`); // sin caja = verde falso
         return { left: r.left, right: r.right };
       };
-      const sec = (texto: string) =>
-        [...document.querySelectorAll("h2")]
-          .find((h) => h.textContent?.trim() === texto)
-          ?.closest("section");
-      const careo = sec("Careo oficial");
-      const rueda = sec("Rueda de prensa");
-      const video = (s?: Element | null) => s?.querySelector('button[data-facade-play], iframe');
+      const b = document.querySelector("section.evv");
       return {
-        careo: caja(video(careo), "el vídeo del careo"),
-        bloques: {
-          "el rótulo de la rueda": caja(rueda?.querySelector("h2"), "el rótulo de la rueda"),
-          "el vídeo de la rueda": caja(video(rueda), "el vídeo de la rueda"),
-          // [h-10] 3-dic: the title lives in the broadcast band under the video, after its
-          // «VÍDEO» tag; what lines up with the face-off is the band itself.
-          "el rótulo con el título de la rueda": caja(rueda?.querySelector(".bcast"), "el rótulo de la rueda"),
-        },
+        video: caja(b?.querySelector("button[data-facade-play], iframe"), "el vídeo de la rueda"),
+        // [h-10] 3-dic: the title lives in the broadcast band under the video.
+        rotulo: caja(b?.querySelector(".bcast"), "el rótulo de la rueda"),
       };
     });
-    for (const [que, c] of Object.entries(m.bloques)) {
-      expect.soft(Math.abs(c.left - m.careo.left),
-        `a ${width}: ${que} empieza en x=${c.left.toFixed(1)}; el careo, en x=${m.careo.left.toFixed(1)}`,
-      ).toBeLessThanOrEqual(TOLERANCIA_PX);
-      expect.soft(Math.abs(c.right - m.careo.right),
-        `a ${width}: ${que} acaba en x=${c.right.toFixed(1)}; el careo, en x=${m.careo.right.toFixed(1)}`,
-      ).toBeLessThanOrEqual(TOLERANCIA_PX);
-    }
+    expect.soft(Math.abs(m.rotulo.left - m.video.left), `a ${width}: el rótulo no empieza donde el vídeo`).toBeLessThanOrEqual(TOLERANCIA_PX);
+    expect.soft(Math.abs(m.rotulo.right - m.video.right), `a ${width}: el rótulo no acaba donde el vídeo`).toBeLessThanOrEqual(TOLERANCIA_PX);
     await expectNoHorizontalOverflow(page, `${EVENTO} a ${width}`);
   }
 });
 
-test(`${EVENTO}: el ▶ de la rueda de prensa monta ESE vídeo en su sitio, como el del careo`, async ({ page }) => {
+test(`${EVENTO}: el ▶ de la rueda de prensa monta ESE vídeo en su sitio`, async ({ page }) => {
   await abrir(page);
-  const rueda = seccion(page, "Rueda de prensa").seccion;
-  await rueda.getByRole("button", { name: `Rueda de prensa: ${TITULO}`, exact: true }).click();
-  const iframe = rueda.locator("iframe");
+  const play = await ponerRueda(page);
+  await play.click();
+  const iframe = banda(page).locator("iframe");
   await expect(iframe).toHaveAttribute("src", `https://www.youtube-nocookie.com/embed/${VIDEO}?autoplay=1`);
   await expect(iframe).toHaveAttribute("title", TITULO);
 });
@@ -177,7 +158,8 @@ test(`${EVENTO}: la portada de los vídeos pide sddefault, y cae a hqdefault si 
   await page.route(SDDEFAULT, (route) => route.fulfill({ status: 200, contentType: "image/png", body: FOTO_REAL }));
   await abrir(page);
   for (const rotulo of ["Careo oficial", "Rueda de prensa"]) {
-    const portada = seccion(page, rotulo).seccion.locator("button img").first();
+    await entrada(page, rotulo).click();
+    const portada = banda(page).locator("button[data-facade-play] img").first();
     await expect(portada, `${rotulo}: la portada no es la de sddefault`).toHaveAttribute("src", SDDEFAULT);
     // The covers are loading="lazy": the browser fetches them only near the
     // screen. Since the A3 (6-dic: «El estelar, en cifras» and «La noche» in
@@ -198,7 +180,8 @@ test(`${EVENTO}: la portada de los vídeos pide sddefault, y cae a hqdefault si 
   await page.reload();
   await abrir(page);
   for (const rotulo of ["Careo oficial", "Rueda de prensa"]) {
-    const portada = seccion(page, rotulo).seccion.locator("button img").first();
+    await entrada(page, rotulo).click();
+    const portada = banda(page).locator("button[data-facade-play] img").first();
     await portada.scrollIntoViewIfNeeded(); // lazy: it falls back only once fetched
     await expect(portada, `${rotulo}: sin sddefault no cayó a hqdefault`).toHaveAttribute(
       "src",
