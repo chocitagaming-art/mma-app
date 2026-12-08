@@ -142,15 +142,19 @@ describe("T7 · el tramo «nadie sujetaba» cumple WCAG 1.4.11", () => {
     expect(RETRANSMISION).toMatch(/\.band\{[^}]*background:var\(--bg\)/);
   });
 
-  it("el separador de la barra es el fondo de la banda, no --card", () => {
-    // Con --card (blanco) sobre --bg (gris) en claro, el hueco entre tramos se
-    // veía como una raya blanca: ya no era «el fondo que asoma».
-    const grip = readFileSync(
-      fileURLToPath(new URL("../components/fight/fight-grip.tsx", import.meta.url)),
+  // [pc-pelicula] 8-dic-2026: FightGrip's bar is retired. The grip band of «La
+  // pelea» (acta-film.tsx, .pacta__grip) keeps the rule: the separator is the
+  // background showing through a gap IN FLOW (never an overlay that hides 1 px
+  // of each part, the bug of 15-ago), and «nobody» is striped, not a flat grey.
+  it("el separador de la banda de agarre es un hueco en flujo, no un overlay", () => {
+    expect(RETRANSMISION).toMatch(/\.pacta__grip\{display:flex;gap:2px/);
+    expect(RETRANSMISION).toMatch(/\.pacta__g--nobody\{background:repeating-linear-gradient/);
+    const film = readFileSync(
+      fileURLToPath(new URL("../components/fight/acta-film.tsx", import.meta.url)),
       "utf8",
     );
-    expect(grip).toContain('<span className="w-0.5 shrink-0 bg-[var(--bg)]" />');
-    expect(grip).not.toMatch(/shrink-0 bg-card/);
+    expect(film).toContain('minWidth: "1px"');
+    expect(film).not.toMatch(/position:\s*"absolute"/);
   });
 
   for (const { nombre, tokens } of TEMAS) {

@@ -47,10 +47,13 @@ describe("/fights/[id]: el orden fijo de huecos", () => {
     expect(page.lastIndexOf("<FrozenForecastBand")).toBeLessThan(radar);
   });
 
-  it("sin película, el agarre baja a las cifras, detrás de las estadísticas", () => {
+  // Integration (pc-orden + pc-pelicula): the grip table always lives in the
+  // folded figures, inside the stats; «La pelea» carries the grip as bands.
+  it("la tabla del agarre va a las cifras, dentro de las estadísticas", () => {
     const fold = page.slice(page.indexOf("<FoldOnPhone"), page.indexOf("</FoldOnPhone>"));
-    expect(fold).toContain("<FightGrip");
-    expect(fold.indexOf("<FightGrip")).toBeGreaterThan(fold.indexOf('id="estadisticas"'));
+    expect(fold).toContain("<GripTable");
+    expect(fold.indexOf("<GripTable")).toBeGreaterThan(fold.indexOf('id="estadisticas"'));
+    expect(page).not.toMatch(/<FightGrip/);
   });
 
   it("los jueces van en placas: fuera FightOfficials", () => {

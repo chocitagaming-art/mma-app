@@ -2069,3 +2069,96 @@ textarea.inp{min-height:216px;resize:vertical}
 @keyframes pfilm-pulse{from{transform:scale(1);opacity:.5}to{transform:scale(2.2);opacity:0}}
 }
 /* fin d-14 · la película de la ficha */
+
+/* ── «La pelea» · la película del acta (owner's pick 8-dic-2026, option A «Retransmisión»,
+   maqueta-combate/opcion-a.html §HUECO 5: .reel .rnd .rr .sb .grip .ev). Own prefix `pacta`:
+   `.grip` and `.rnd__h` already belong to other blocks. Drawn inside a JaulaBand (.air: dark). */
+@layer components {
+.pacta .titular b.t-blue{color:var(--blue)}
+.pacta__tit{margin-bottom:var(--s6)}
+.pacta__reel{display:grid;gap:4px;margin:56px 0 var(--s6);padding:0;list-style:none}
+.pacta__r{position:relative;height:46px;background:repeating-linear-gradient(-45deg,#111115 0 6px,#16161b 6px 12px);border-top:2px solid var(--rule)}
+.pacta__r .lbl{position:absolute;left:8px;top:8px;white-space:nowrap;color:var(--ink-3)}
+.pacta__r small{position:absolute;left:8px;bottom:6px;font-size:.8125rem;white-space:nowrap;color:#8a8790}
+.pacta__r--on{background:var(--plate);border-top-color:var(--ink)}
+.pacta__r--on .lbl,.pacta__r--on small{z-index:1;color:var(--ink)}
+.pacta__fill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#2a2a31,#3a3a44);transform-origin:left}
+.pacta__ko{position:absolute;top:-30px;bottom:-6px;width:3px;background:var(--ink-2);transform:translateX(-50%);z-index:2}
+.pacta__ko span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;padding:4px 8px;background:var(--plate-2);color:#fff;
+  font:800 .8125rem/1 var(--f-display);font-stretch:118%;letter-spacing:.06em;text-transform:uppercase}
+.pacta__ko--b{background:var(--blue-hot);box-shadow:0 0 18px rgba(90,166,245,.7)}
+.pacta__ko--b span{background:var(--blue-fill)}
+.pacta__ko--r{background:var(--tally-hot);box-shadow:0 0 18px rgba(255,79,86,.6)}
+.pacta__ko--r span{background:var(--tally-fill)}
+.pacta__rnds{display:grid;gap:var(--s4)}
+.pacta__rnd{display:grid;grid-template-columns:120px minmax(0,1fr);gap:var(--s5);padding:var(--s5);background:rgba(17,17,21,.9);border:1px solid var(--rule)}
+.pacta__n{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.pacta__n .num{font-size:var(--n-l)}
+.pacta__rows{display:grid;gap:18px;min-width:0}
+.pacta__rr{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 18px;align-items:center}
+.pacta__rr>.lbl{color:var(--ink-2)}
+.pacta__sb{display:grid;grid-template-columns:minmax(0,1fr) 92px;align-items:center;gap:10px;height:22px}
+.pacta__sb+.pacta__sb{margin-top:6px}
+.pacta__st{position:relative;height:100%;background:var(--plate-2)}
+.pacta__st i{position:absolute;left:0;top:0;bottom:0;transform-origin:left}
+.pacta__st i.pacta__att{opacity:.32}
+.pacta__sb--r i{background:var(--tally-fill)}.pacta__sb--b i{background:var(--blue-fill)}
+.pacta__sb b{font:800 1.05rem/1 var(--f-display);font-stretch:118%;white-space:nowrap;color:var(--ink)}
+.pacta__sb b small{margin-left:4px;font-weight:600;font-size:.8125rem;color:var(--ink-3)}
+.pacta__grip{display:flex;gap:2px;height:34px;overflow:hidden}
+.pacta__g{position:relative;display:flex;align-items:center;flex:0 1 0;padding:0 10px;min-width:0;font:700 .8125rem/1 var(--f-display);font-stretch:110%;white-space:nowrap;overflow:hidden;color:#fff}
+.pacta__g--red{background:var(--tally-fill)}
+.pacta__g--nobody{background:repeating-linear-gradient(-45deg,#24242b 0 6px,#1d1d23 6px 12px);color:var(--ink-2);justify-content:center}
+.pacta__g--blue{background:var(--blue-fill);justify-content:flex-end}
+/* a band too narrow for its figure keeps the colour and drops the text (the key under it says the figure) */
+.pacta__g{text-overflow:clip}
+.pacta__gk{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0 0;font-size:.84rem;color:var(--ink-2)}
+.pacta__gk b{color:var(--ink)}
+.pacta__none{margin:0;font-size:.9rem;color:var(--ink-3)}
+.pacta__evs{display:flex;flex-wrap:wrap;gap:10px}
+.pacta__ev{display:inline-flex;align-items:center;gap:8px;padding:7px 11px;background:var(--plate);font-size:.88rem;color:var(--ink-2)}
+.pacta__ev b{color:var(--ink)}
+.pacta__ev--none{color:var(--ink-3)}
+.pacta__dot{display:inline-block;width:10px;height:10px;transform:skewX(-12deg);flex:none}
+.pacta__dot--r{background:var(--tally-fill)}.pacta__dot--b{background:var(--blue-fill)}
+.pacta__note{margin:var(--s4) 0 0;max-width:90ch;font-size:.84rem;color:var(--ink-3)}
+/* inside the film with samples: one band per round under the strike bars */
+.pacta--in-film{margin:10px 0 0;padding-top:8px;border-top:1px solid var(--rule)}
+.pacta__grl{display:grid;grid-template-columns:repeat(auto-fit,minmax(6rem,1fr));gap:10px 12px;margin:0;padding:0;list-style:none}
+.pacta__grl>li{display:flex;flex-direction:column;gap:5px;min-width:0;padding-left:8px;box-shadow:inset 1px 0 0 var(--rule)}
+.pacta__grl .pacta__grip{height:12px}
+.pacta__grl .pacta__g{padding:0}
+.pacta__grl .pacta__none{font-size:.75rem}
+.pacta__gc{display:flex;justify-content:space-between;gap:6px;margin:0;font:700 .8rem/1 var(--f-display);font-stretch:112%;font-variant-numeric:tabular-nums;color:var(--ink-3)}
+.pacta__gc--r{color:var(--acc)}.pacta__gc--b{color:var(--blue)}
+@media (prefers-reduced-motion:no-preference){
+  .pacta__fill,.pacta__st i{animation:grow 1100ms var(--ease-out) both}
+}
+@media (max-width:700px){
+  .pacta__reel{gap:3px}
+  .pacta__r .lbl{font-size:.8125rem;letter-spacing:.02em}
+  .pacta__rw{display:none}
+  .pacta__r small{display:none}
+  .pacta__rnd{grid-template-columns:1fr;padding:var(--s4)}
+  .pacta__n{flex-direction:row;align-items:baseline;gap:12px}
+  .pacta__rr{grid-template-columns:1fr}
+  .pacta__sb{grid-template-columns:minmax(0,1fr) 78px}
+}
+}
+/* fin «La pelea» · la película del acta */
+/* «Agarrados o de pie», the table of slot 8 (grip-table.tsx; mock-up .mir--s) */
+@layer components {
+.pacta__tw{max-width:760px;margin-top:var(--s6);overflow-x:auto}
+.pacta__tbl{width:100%;min-width:300px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.pacta__tbl caption{text-align:left;padding:0 0 10px;font:800 1.15rem/1 var(--f-display);font-stretch:72%;text-transform:uppercase;color:var(--ink)}
+.pacta__tbl th,.pacta__tbl td{padding:9px 6px;border-bottom:1px solid var(--rule);text-align:center}
+.pacta__tbl thead th{font:700 .8125rem/1.1 var(--f-display);font-stretch:118%;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.pacta__tbl thead th:first-child,.pacta__tbl tbody th{text-align:left}
+.pacta__tbl thead .pacta__tr{color:var(--acc)}.pacta__tbl thead .pacta__tb{color:var(--blue)}
+.pacta__tbl tbody th{font:600 .8125rem/1.2 var(--f-display);font-stretch:112%;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2)}
+.pacta__tbl td{font:800 1.05rem/1 var(--f-display);font-stretch:118%;white-space:nowrap;color:var(--ink)}
+.pacta__tbl td[colspan]{font:400 .9rem/1.3 var(--f-text);color:var(--ink-3);white-space:normal}
+.pacta__tbl td small{margin-left:4px;font:500 .8125rem/1 var(--f-text);color:var(--ink-3)}
+.pacta__tot th,.pacta__tot td{border-top:2px solid var(--ink)}
+.pacta__tn{margin:var(--s3) 0 0;font-size:.82rem;color:var(--ink-3)}
+}

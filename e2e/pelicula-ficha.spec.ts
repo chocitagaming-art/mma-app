@@ -13,7 +13,7 @@ import { expectNoHorizontalOverflow } from "./helpers";
 //
 // Fixed ids, as pelea.spec.ts and reparto-agarre.spec.ts:
 //   · 14232 Sousa vs Miranda (finished, U-DEC, 3 rounds, with film AND grip).
-//   · 3821 Dvalishvili vs O'Malley (finished, NO film, with grip).
+//   · 3821 Dvalishvili vs O'Malley (finished, NO film: «la película del acta»).
 // Both depend on the real database: if one stops having what it needs, the
 // test says so in its message instead of failing on a missing locator.
 //
@@ -497,10 +497,11 @@ test("e2e d-5: la película se dibuja al entrar en pantalla; con movimiento redu
   await expect(page.locator("#pelicula [data-drawn]")).toHaveCount(0);
 });
 
-test(`e2e sin película: ${SIN_PELICULA} no pinta figure.pfilm y sí el agarre`, async ({ page }) => {
+// [pc-pelicula] 8-dic-2026: without samples, «La pelea» is «la película del acta» (acta-film.tsx).
+test(`e2e sin película: ${SIN_PELICULA} no pinta figure.pfilm y sí la película del acta`, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await abrirFicha(page, SIN_PELICULA);
-  await expect(page.getByTestId("fight-grip"), `${SIN_PELICULA} ya no tiene bloque de agarre (¿cambió la BD?)`).toBeVisible();
+  await expect(page.getByTestId("acta-film"), `${SIN_PELICULA} ya no tiene película del acta (¿cambió la BD?)`).toBeVisible();
   await expect(page.locator("figure.pfilm")).toHaveCount(0);
   await expect(page.locator("#pelicula svg.pfilm__svg")).toHaveCount(0);
 });
