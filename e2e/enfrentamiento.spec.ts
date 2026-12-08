@@ -27,7 +27,7 @@ import { fakeYouTubeEmbeds } from "./helpers";
 
 test.beforeEach(({}, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "la predicción no depende del viewport: un solo proyecto",
   );
 });
@@ -198,18 +198,19 @@ test("con poca confianza lo avisa como estimación de referencia y no nombra fav
   await expect(page.getByText("Favorito del modelo")).toHaveCount(0);
 });
 
-test("con poca confianza las cifras de la barra siguen legibles (axe, tema claro)", async ({ page }) => {
+test("con poca confianza las cifras de la barra siguen legibles (axe)", async ({ page }) => {
   // s22 (tanda 4, review). Until 29-nov `.pred--low .pred__bar` faded the WHOLE
   // bar to 0.55, figures included: in the light theme the white «65 %» and
   // «35 %» stood at 2.9:1 and 2.6:1 on pink and light blue (axe
   // color-contrast). The low confidence is said by the «Baja confianza» plate,
-  // as on the fight page; the bar is never faded. Only this project runs (light).
+  // as on the fight page; the bar is never faded. d-9 (8-dic-2026): the light
+  // theme is gone, so axe measures the only one, dark.
   await page.route("**/api/predict", (route) =>
     route.fulfill({ status: 200, json: { ...PREDICCION, lowConfidence: true } }),
   );
 
   await page.goto(PAREJA);
-  await expect(page.locator("html")).toHaveClass(/(^|\s)light(\s|$)/);
+  await expect(page.locator("html")).toHaveClass(/(^|\s)dark(\s|$)/);
   await page.getByRole("button", { name: "Predecir resultado" }).click();
   await expect(page.getByText("Baja confianza · datos insuficientes")).toBeVisible();
   // Let the bar's grow animation (transform only) finish before measuring.

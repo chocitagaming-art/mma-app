@@ -65,7 +65,7 @@ const CASES: Case[] = [
 
 test.beforeEach(({}, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "es una comprobación de datos, no de maquetación: basta un proyecto",
   );
 });

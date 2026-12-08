@@ -26,7 +26,7 @@ const HOMONYM = "/fighters/7007";
 
 test.beforeEach(({}, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-dark" && testInfo.project.name !== "movil-light",
+    testInfo.project.name !== "escritorio-dark" && testInfo.project.name !== "movil-dark",
     "estructura y anchos: un proyecto de escritorio y uno móvil bastan",
   );
 });

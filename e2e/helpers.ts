@@ -51,10 +51,10 @@ export async function expectNoHorizontalOverflow(page: Page, label: string): Pro
   ).toBeLessThanOrEqual(clientWidth + 1);
 }
 
-// next-themes escribe en <html> la clase del tema resuelto al montar en el
-// cliente: el HTML servido NO la trae. Esperar a que aparezca es la puerta de
-// hidratación fiable — sin ella, un clic pre-hidratación se pierde y el test
-// sale rojo de forma intermitente (que es justo lo que avisó el revisor).
+// Until d-9 («todo negro», 8-dic-2026) next-themes wrote the theme's class on
+// <html> from an inline script at the top of <body>. Since then «dark» comes in
+// the served HTML (layout.tsx), so this only checks that the document is there
+// and dark: it was never more of a hydration gate than that script was.
 //
 // Vivía dentro de interfaz.spec.ts; se trae aquí el 28-sep-2026 para que la
 // usen también las pestañas del libra por libra (portada-p4p.spec.ts).
@@ -63,7 +63,7 @@ export async function esperarHidratacion(page: Page): Promise<void> {
     .poll(() =>
       page.evaluate(() => {
         const clases = document.documentElement.classList;
-        return clases.contains("dark") || clases.contains("light");
+        return clases.contains("dark");
       }),
     )
     .toBe(true);

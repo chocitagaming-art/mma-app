@@ -62,7 +62,7 @@ const test = base.extend<object, { abrirWebkit: () => Promise<Browser> }>({
 });
 
 test.beforeEach(({}, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "cada test fija su motor y su tamaño: basta un proyecto");
+  test.skip(testInfo.project.name !== "escritorio-dark", "cada test fija su motor y su tamaño: basta un proyecto");
 });
 
 // How far down /clasificacion the reader is when he opens a fighter.

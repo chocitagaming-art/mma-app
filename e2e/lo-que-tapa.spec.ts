@@ -26,7 +26,7 @@ import { fakeYouTubeEmbeds } from "./helpers";
 
 test.beforeEach(async ({ page, baseURL }, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "the viewport is set per test and the theme changes nothing here: one project is enough",
   );
   test.skip(

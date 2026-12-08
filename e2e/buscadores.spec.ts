@@ -30,7 +30,7 @@ test.describe.configure({ mode: "serial" });
 
 test.beforeEach(({}, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "todos estos tests golpean rutas con freno: se corren en un solo proyecto",
   );
 });

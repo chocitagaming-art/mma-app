@@ -18,7 +18,7 @@ const WIDTHS = [320, 390, 1440] as const;
 const FOCUS = 18724;
 
 test.beforeEach(({}, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  test.skip(testInfo.project.name !== "escritorio-dark", "los anchos se ponen a mano: un proyecto basta");
 });
 
 type Canned = "jueces" | "descanso" | "combate" | "sellando";

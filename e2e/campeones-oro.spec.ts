@@ -51,7 +51,7 @@ import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
 //
 // Corre en los seis proyectos: el dorado se mide en claro y en oscuro, y la
 // etiqueta a 390, 768 y 1280. Los tres de /clasificacion y la ficha, solo en
-// movil-light: comparan textos, que no dependen ni del ancho ni del tema.
+// movil-dark: comparan textos, que no dependen ni del ancho ni del tema.
 //
 // 🪤 Los colores se pasan a RGB pintándolos en un <canvas>. Si el navegador no
 // entendiera la sintaxis (oklch), fillStyle se quedaría con el color de antes y
@@ -383,7 +383,7 @@ async function bloquesDeCampeon(page: Page): Promise<BloqueDeCampeon[]> {
 test("/clasificacion: «Campeona» en las divisiones femeninas y «Campeón» en las masculinas", async ({
   page,
 }, testInfo) => {
-  test.skip(testInfo.project.name !== "movil-light", "compara textos: no depende del ancho ni del tema");
+  test.skip(testInfo.project.name !== "movil-dark", "compara textos: no depende del ancho ni del tema");
   const bloques = await bloquesDeCampeon(page);
   const mujeres = bloques.filter((b) => etiquetaEsperada(b.categoria) === "Campeona");
   // Sin una de cada, el test pasaría sin haber mirado la mitad de la regla.
@@ -397,7 +397,7 @@ test("/clasificacion: «Campeona» en las divisiones femeninas y «Campeón» en
 test("la ficha de cada campeona dice «Campeona» (insignia, frase y trayectoria), y la de un campeón «Campeón»", async ({
   page,
 }, testInfo) => {
-  test.skip(testInfo.project.name !== "movil-light", "compara textos: no depende del ancho ni del tema");
+  test.skip(testInfo.project.name !== "movil-dark", "compara textos: no depende del ancho ni del tema");
   test.setTimeout(120_000);
   const bloques = (await bloquesDeCampeon(page)).filter((b) => b.href);
   const campeonas = bloques.filter((b) => etiquetaEsperada(b.categoria) === "Campeona");
@@ -438,7 +438,7 @@ test("la ficha de cada campeona dice «Campeona» (insignia, frase y trayectoria
 test("la ficha de una mujer que no es campeona dice «Campeona» en su trayectoria, y nunca «Campeón»", async ({
   page,
 }, testInfo) => {
-  test.skip(testInfo.project.name !== "movil-light", "compara textos: no depende del ancho ni del tema");
+  test.skip(testInfo.project.name !== "movil-dark", "compara textos: no depende del ancho ni del tema");
   test.setTimeout(120_000);
   await page.goto("/clasificacion");
   await expect(page.locator('main [data-testid="ranking-card"]').first()).toBeVisible();
@@ -471,13 +471,13 @@ test("la ficha de una mujer que no es campeona dice «Campeona» en su trayector
 });
 
 test("la etiqueta «Campeón» cumple el contraste AA, en /fighters y en la portada", async ({ page }) => {
-  const tema = test.info().project.name.endsWith("-dark") ? "dark" : "light";
+  const tema = "dark";
   const medidas: { donde: string; opaco: boolean; ratio: number; tamano: number }[] = [];
 
   await page.goto("/fighters");
   await esperarTarjetas(page);
   await esperarHidratacion(page);
-  await expect(page.locator("html")).toHaveClass(new RegExp(`(^|\\s)${tema}(\\s|$)`));
+  await expect(page.locator("html")).toHaveClass(/(^|\s)dark(\s|$)/);
 
   // axe, por si alguna etiqueta incumple de forma que él sí sabe decidir.
   const { violations } = await new AxeBuilder({ page })

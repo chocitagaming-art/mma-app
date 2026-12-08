@@ -29,7 +29,7 @@ import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
 //   · Las fotos de cuerpo entero de ufc.com se recortan desde arriba.
 //
 // Corre en Chromium Y en WebKit (el dueño mira en un iPhone). Un solo proyecto
-// (escritorio-light): cada test recorre sus tamaños.
+// (escritorio-dark): cada test recorre sus tamaños.
 //
 // 🪤 Las fotos externas se sirven ENLATADAS con su proporción real (ufc.com
 // 256×160, ESPN ≈ 350×254).
@@ -72,7 +72,7 @@ const test = base.extend<{ motor: Motor; pagina: Page }, { abrirWebkit: () => Pr
     const navegador = motor === "webkit" ? await abrirWebkit() : browser;
     const contexto = await navegador.newContext({
       baseURL,
-      colorScheme: "light",
+      colorScheme: "dark",
       viewport: { width: 1280, height: 900 },
       serviceWorkers: "block",
     });
@@ -100,7 +100,7 @@ const test = base.extend<{ motor: Motor; pagina: Page }, { abrirWebkit: () => Pr
 
 test.beforeEach(({}, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "cada test recorre sus tamaños y motores: basta un proyecto",
   );
 });
@@ -307,14 +307,12 @@ for (const motor of ["chromium", "webkit"] as const) {
       await expect(pagina.getByTestId("roster-more-count")).toHaveText(`Mostrando ${enPantalla} de ${total}`);
     });
 
-    test("sin desbordamiento horizontal de 360 a 1920, en claro y en oscuro", async ({ pagina }) => {
+    // d-9 (8-dic-2026): dark only, so one pass (it measured light and dark).
+    test("sin desbordamiento horizontal de 360 a 1920", async ({ pagina }) => {
       await abrir(pagina, "/fighters", 360);
-      for (const tema of ["light", "dark"] as const) {
-        await pagina.emulateMedia({ colorScheme: tema });
-        for (const ancho of ANCHOS) {
-          await pagina.setViewportSize({ width: ancho, height: 900 });
-          await expectNoHorizontalOverflow(pagina, `[${motor}] /fighters a ${ancho} px (${tema})`);
-        }
+      for (const ancho of ANCHOS) {
+        await pagina.setViewportSize({ width: ancho, height: 900 });
+        await expectNoHorizontalOverflow(pagina, `[${motor}] /fighters a ${ancho} px`);
       }
     });
 

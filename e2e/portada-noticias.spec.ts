@@ -86,7 +86,7 @@ const test = base.extend<
 });
 
 test.beforeEach(({}, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "cada test fija su tamaño: basta un proyecto");
+  test.skip(testInfo.project.name !== "escritorio-dark", "cada test fija su tamaño: basta un proyecto");
   test.skip(
     Boolean(process.env.PLAYWRIGHT_BASE_URL) &&
       (process.env.UFC_SHORTS_FIXTURE !== "list" || process.env.UFC_TV_FIXTURE !== "loop"),

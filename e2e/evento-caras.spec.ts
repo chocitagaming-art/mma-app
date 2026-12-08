@@ -29,7 +29,7 @@ import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } fro
 // estructura, y cuando no hay qué medir el test se SALTA diciendo por qué
 // (nunca «no encontré nada» callado). La 1093 es fija: si pierde algo, ROJO.
 //
-// Todo corre en UN proyecto (escritorio-light): cada test fija sus anchos y el
+// Todo corre en UN proyecto (escritorio-dark): cada test fija sus anchos y el
 // tema no cambia ninguna medida.
 
 const FIXTURES = path.join(__dirname, "fixtures");
@@ -57,7 +57,7 @@ test.use({ serviceWorkers: "block" });
 
 test.beforeEach(async ({ page, baseURL }, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "cada test fija sus anchos y el tema no cambia la geometría: basta un proyecto",
   );
   // Las fotos de fuera, ENLATADAS con su medida real: la geometría no depende de la red.

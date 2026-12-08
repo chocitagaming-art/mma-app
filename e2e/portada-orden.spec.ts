@@ -26,7 +26,7 @@ const VIEWPORTS: { nombre: string; width: number; height: number }[] = [
 
 test.beforeEach(async ({ page, baseURL }, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "each test sets its own viewport and the theme changes no order: one project is enough",
   );
   test.skip(

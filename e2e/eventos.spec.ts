@@ -67,10 +67,10 @@ test.describe("i10 · el buscador en el iPhone (WebKit a 390, táctil)", () => {
   let browser: Browser;
 
   test.beforeEach(({}, testInfo) => {
-    test.skip(testInfo.project.name !== "movil-light", "abre su propio WebKit: basta un proyecto");
+    test.skip(testInfo.project.name !== "movil-dark", "abre su propio WebKit: basta un proyecto");
   });
   test.beforeAll(async ({}, testInfo) => {
-    if (testInfo.project.name !== "movil-light") return;
+    if (testInfo.project.name !== "movil-dark") return;
     browser = await webkit.launch();
   });
   test.afterAll(async () => {

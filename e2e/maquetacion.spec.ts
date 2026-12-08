@@ -42,7 +42,7 @@ const FICHA = "/fighters/6493";
 
 test.beforeEach(async ({ page, baseURL }, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "cada test fija su viewport y el tema no cambia la geometría: basta un proyecto",
   );
 

@@ -86,7 +86,7 @@ async function medirUnaCarga(browser: Browser, baseURL: string): Promise<Lcp> {
 
 test.beforeEach(({ browserName }, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light" || browserName !== "chromium",
+    testInfo.project.name !== "escritorio-dark" || browserName !== "chromium",
     "la prueba crea su propio contexto de móvil; CDP solo en Chromium: basta un proyecto",
   );
 });

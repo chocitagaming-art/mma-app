@@ -31,7 +31,7 @@ import { expect, test as base, type Browser, type Page } from "@playwright/test"
 // /images/ de ufc.com SIN /styles/.
 //
 // Corre en Chromium Y en WebKit (el dueño mira en un iPhone). Un solo proyecto
-// (escritorio-light): cada test fija su pantalla y su densidad de píxeles.
+// (escritorio-dark): cada test fija su pantalla y su densidad de píxeles.
 
 type Motor = "chromium" | "webkit";
 type Pantalla = { width: number; height: number; dpr: number };
@@ -97,7 +97,7 @@ const test = base.extend<
     await ofrecer(async (pantalla, opciones = {}) => {
       const contexto = await navegador.newContext({
         baseURL,
-        colorScheme: "light",
+        colorScheme: "dark",
         viewport: { width: pantalla.width, height: pantalla.height },
         deviceScaleFactor: pantalla.dpr,
         serviceWorkers: "block",
@@ -135,7 +135,7 @@ const test = base.extend<
 
 test.beforeEach(({}, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "cada test fija su pantalla y recorre los dos motores: basta un proyecto",
   );
 });

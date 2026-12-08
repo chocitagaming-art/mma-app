@@ -73,19 +73,19 @@ const ETIQUETAS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 /**
  * Espera a que el tema esté REALMENTE aplicado antes de medir nada.
  *
- * 🪤 Sin esto la auditoría es una moneda al aire, y se cazó midiendo: next-themes
- * pone la clase `light`/`dark` en el <html> desde JavaScript, así que hay una
- * ventana de ~100 ms en la que el documento no tiene ninguna de las dos y se
- * pinta con la paleta clara. axe que corra dentro de esa ventana audita el tema
- * CLARO creyendo que audita el oscuro y sale verde.
+ * 🪤 Sin esto la auditoría era una moneda al aire, y se cazó midiendo: next-themes
+ * ponía la clase `light`/`dark` en el <html> desde JavaScript, así que había una
+ * ventana de ~100 ms en la que el documento no tenía ninguna de las dos y se
+ * pintaba con la paleta clara. Desde d-9 («todo negro», 8-dic-2026) solo hay
+ * tema oscuro y `dark` viene ya en el HTML servido; se sigue comprobando por si
+ * alguien la quita.
  *
  * Apareció como 4 tests "flaky" en el megatest: fallaban a la primera y pasaban
  * al reintento. Un vigilante que unas veces mira y otras no es peor que ninguno,
  * porque enseña a ignorar sus rojos.
  */
 async function esperarTema(page: Page) {
-  const tema = test.info().project.name.endsWith("-dark") ? "dark" : "light";
-  await expect(page.locator("html")).toHaveClass(new RegExp(`(^|\\s)${tema}(\\s|$)`));
+  await expect(page.locator("html")).toHaveClass(/(^|\s)dark(\s|$)/);
 }
 
 /**
@@ -319,7 +319,7 @@ test("los nodos que el resolvedor de degradados NO sabe medir siguen siendo los 
   page,
 }) => {
   test.skip(
-    test.info().project.name !== "movil-light",
+    test.info().project.name !== "movil-dark",
     "el recuento es el mismo en los seis proyectos; se comprueba una vez",
   );
   // Two pages, two axe runs (h-8): give it the room of two tests.

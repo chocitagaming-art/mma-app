@@ -194,7 +194,7 @@ test("portada: los CTA de la home en Saira, mayúsculas y con su flecha centrada
 // que la añadiera no rompería nada.)
 test("las acentuadas en mayúscula las dibuja Saira", async ({ page }, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "la fuente es la misma en todos los anchos y temas: basta un proyecto",
   );
   await abrir(page, "/");
@@ -374,7 +374,7 @@ test.describe("lo que un botón más ancho le quita al vecino", () => {
 
   test.beforeEach(({}, testInfo) => {
     test.skip(
-      testInfo.project.name !== "escritorio-light",
+      testInfo.project.name !== "escritorio-dark",
       "cada test fija sus anchos y el tema no cambia la geometría: basta un proyecto",
     );
   });

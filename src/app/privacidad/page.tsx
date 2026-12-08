@@ -185,9 +185,6 @@ export default function PrivacidadPage() {
             local con la clave <code>mma:favorites</code>.
           </li>
           <li>
-            <strong>El tema claro u oscuro</strong> que elijas.
-          </li>
-          <li>
             <strong>El último estado del directo</strong>, durante la sesión, para
             que el indicador no dé un salto al cargar cada página.
           </li>

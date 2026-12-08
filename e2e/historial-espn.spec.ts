@@ -31,7 +31,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 test.beforeEach(({}, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "el historial no depende del viewport ni del tema: un solo proyecto",
   );
 });

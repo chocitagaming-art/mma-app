@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import ErrorPage from "@/app/error";
+import GlobalError from "@/app/global-error";
 import NotFound, { metadata as notFoundMetadata } from "@/app/not-found";
 import OfflinePage, { metadata as offlineMetadata } from "@/app/offline/page";
 
@@ -112,5 +113,30 @@ describe("/offline (offline/page.tsx)", () => {
 
   it("its title does not repeat the brand (the layout template adds «| MMA STATUS»)", () => {
     expect(offlineMetadata.title).toBe("Sin conexión");
+  });
+});
+
+// global-error.tsx replaces the ROOT layout when the layout itself throws
+// (headers(), SiteHeader, SiteFooter...). Without it Next paints its default
+// screen, which is white unless the system asks for dark (d-9: never light).
+describe("global-error (global-error.tsx)", () => {
+  const reset = () => {};
+  const out = html(h(GlobalError, { error: new Error("boom"), unstable_retry: reset }));
+
+  it("brings its own <html> already dark, in Spanish", () => {
+    expect(out).toMatch(/^<html lang="es" class="dark" style="color-scheme:dark">/);
+  });
+
+  it("paints a black body with light text, without any stylesheet", () => {
+    expect(out).toMatch(/<body style="[^"]*background:#0b0b0d[^"]*color:#f5f3ef/);
+  });
+
+  it("explains it in Spanish and offers «Reintentar» (unstable_retry)", () => {
+    expect(h1s(out)).toEqual(["La transmisión se cortó"]);
+    expect(out).toMatch(/<button type="button"[^>]*>Reintentar<\/button>/);
+  });
+
+  it("carries nothing remote: no image, no url()", () => {
+    expect(out).not.toMatch(/<img|<picture|<video|url\(/i);
   });
 });

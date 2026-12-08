@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
-import { HalfSunMoon } from "@/components/theme-icon";
 
 // The header's static SVGs, rendered by the root layout (a Server Component) and
 // handed to the client header (site-header.tsx) as elements: they travel in the
@@ -11,7 +10,6 @@ import { HalfSunMoon } from "@/components/theme-icon";
 
 export type HeaderIcons = {
   arrow: ReactNode;
-  theme: ReactNode;
   menu: ReactNode;
   close: ReactNode;
   chevron: ReactNode;
@@ -28,7 +26,6 @@ function Ico({ d }: { d: string }) {
 export function headerIcons(): HeaderIcons {
   return {
     arrow: <ArrowIcon />,
-    theme: <HalfSunMoon />,
     menu: <Ico d="M4 7h16M4 12h16M4 17h16" />,
     close: <Ico d="M6 6l12 12M18 6L6 18" />,
     chevron: <Ico d="M6 9l6 6 6-6" />,

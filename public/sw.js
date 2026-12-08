@@ -13,7 +13,7 @@
 //
 // Subir SW_VERSION invalida todas las caches anteriores.
 
-const SW_VERSION = "v4"; // v4 (1-dic): u-c7, /offline with the new footer logo and no stale card (v3, 28-nov: s22 new logo in the header)
+const SW_VERSION = "v5"; // v5 (8-dic): d-9, /offline always dark (no next-themes, html.dark). Pinned by src/app/sw-version.test.ts. v4 (1-dic): u-c7, /offline with the new footer logo and no stale card (v3, 28-nov: s22 new logo in the header)
 const STATIC_CACHE = `mma-static-${SW_VERSION}`;
 const OFFLINE_CACHE = `mma-offline-${SW_VERSION}`;
 const OFFLINE_URL = "/offline";

@@ -12,10 +12,10 @@ import { expectNoHorizontalOverflow } from "./helpers";
 // Same order on a desktop and a phone; nothing wider than the screen. Canned data (cookie
 // en_vivo_fixture, server with EN_VIVO_FIXTURE=1): it FAILS, it does not skip, without it.
 
-const PROJECTS = new Set(["escritorio-light", "movil-light", "escritorio-dark", "movil-dark"]);
+const PROJECTS = new Set(["escritorio-dark", "movil-dark"]);
 
 test.beforeEach(({}, testInfo) => {
-  test.skip(!PROJECTS.has(testInfo.project.name), "directo-sin-velada: desktop and phone, both themes");
+  test.skip(!PROJECTS.has(testInfo.project.name), "directo-sin-velada: escritorio-dark and movil-dark are enough");
 });
 
 async function openRoom(page: Page, context: BrowserContext, baseURL: string | undefined, state: "sin" | "sin-semana") {

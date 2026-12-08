@@ -16,7 +16,7 @@ import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } fro
 // a Tuesday would be a lie. Against production they are red on purpose
 // (VERCEL_ENV=production ignores the cookie), as directo-sin-recarga.
 //
-// Two projects: escritorio-light and movil-light (390 px). Each 20 s refresh
+// Two projects: escritorio-dark and movil-dark (390 px). Each 20 s refresh
 // a step needs is jumped with page.clock.fastForward, so no step sits out the
 // 20 s. But install() does NOT stop time (only pauseAt does): the fake clock
 // keeps running at real speed, so a natural refresh may also land between two
@@ -27,10 +27,10 @@ import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } fro
 const STATES = ["sin", "previa", "combate", "sellando", "resultado", "entre", "terminado"] as const;
 type State = (typeof STATES)[number];
 
-const PROJECTS = new Set(["escritorio-light", "movil-light"]);
+const PROJECTS = new Set(["escritorio-dark", "movil-dark"]);
 
 test.beforeEach(({}, testInfo) => {
-  test.skip(!PROJECTS.has(testInfo.project.name), "directo-estados: escritorio-light and movil-light are enough");
+  test.skip(!PROJECTS.has(testInfo.project.name), "directo-estados: escritorio-dark and movil-dark are enough");
 });
 
 async function setState(context: BrowserContext, baseURL: string | undefined, state: State): Promise<void> {
@@ -172,7 +172,7 @@ test("turnero: combate → sellando → resultado sin mover el reproductor, y ca
   test.setTimeout(180_000);
   await fakeYouTubeEmbeds(page);
   await page.clock.install();
-  // d-16: P0-4 is about a real live broadcast (see setSignal); movil-light measures at 390.
+  // d-16: P0-4 is about a real live broadcast (see setSignal); movil-dark measures at 390.
   await setSignal(context, baseURL, "directo");
   await openState(page, context, baseURL, "combate");
   await expectLiveSignal(page, "combate");
@@ -276,7 +276,7 @@ test("turnero: combate → sellando → resultado sin mover el reproductor, y ca
 });
 
 test("a 390 px el vídeo asoma por encima de 700 px", async ({ page, context, baseURL }, testInfo) => {
-  test.skip(testInfo.project.name !== "movil-light", "es la medida del móvil (390 px)");
+  test.skip(testInfo.project.name !== "movil-dark", "es la medida del móvil (390 px)");
   test.setTimeout(120_000);
   await fakeYouTubeEmbeds(page);
   // d-16: with «Repetición» the video goes under the odds on purpose (see setSignal).
@@ -318,7 +318,7 @@ for (const { name, rounds, firstResult } of TURNEROS) {
     context,
     baseURL,
   }, testInfo) => {
-    test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+    test.skip(testInfo.project.name !== "escritorio-dark", "los anchos se ponen a mano: un proyecto basta");
     test.setTimeout(300_000);
     const page = await context.newPage();
     await fakeYouTubeEmbeds(page);
@@ -471,7 +471,7 @@ test("«entre»: la etiqueta de ESPN no sale cortada en ningún ancho, ni la má
   context,
   baseURL,
 }, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  test.skip(testInfo.project.name !== "escritorio-dark", "los anchos se ponen a mano: un proyecto basta");
   test.setTimeout(120_000);
   const page = await context.newPage();
   await fakeYouTubeEmbeds(page);
@@ -528,7 +528,7 @@ test("la línea de estado mide lo mismo en todos los estados con velada, en cada
   context,
   baseURL,
 }, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  test.skip(testInfo.project.name !== "escritorio-dark", "los anchos se ponen a mano: un proyecto basta");
   test.setTimeout(240_000);
   const page = await context.newPage();
   await fakeYouTubeEmbeds(page);
@@ -553,7 +553,7 @@ test("la línea de estado mide lo mismo en todos los estados con velada, en cada
 // la noche Yousaf vs. Mitchell» was cut mid-surname. The opener is optional
 // words (.opt) now: the phone drops them whole and the line ends clean.
 test("«previa»: la línea de estado no sale cortada en el móvil", async ({ context, baseURL }, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  test.skip(testInfo.project.name !== "escritorio-dark", "los anchos se ponen a mano: un proyecto basta");
   const page = await context.newPage();
   await fakeYouTubeEmbeds(page);
   await openState(page, context, baseURL, "previa");
@@ -575,7 +575,7 @@ test("«sellando»: la placa «Esperando al ganador» y la línea del pie salen 
   context,
   baseURL,
 }, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  test.skip(testInfo.project.name !== "escritorio-dark", "los anchos se ponen a mano: un proyecto basta");
   test.setTimeout(120_000);
   const page = await context.newPage();
   await fakeYouTubeEmbeds(page);
@@ -624,7 +624,7 @@ test("el esqueleto reserva el sitio del reproductor: el vídeo no salta al llega
   context,
   baseURL,
 }, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  test.skip(testInfo.project.name !== "escritorio-dark", "los anchos se ponen a mano: un proyecto basta");
   test.setTimeout(180_000);
   const page = await context.newPage();
   await fakeYouTubeEmbeds(page);
@@ -732,7 +732,7 @@ test("«resultado»: el sello del ganador y los nombres salen enteros en cada an
   context,
   baseURL,
 }, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  test.skip(testInfo.project.name !== "escritorio-dark", "los anchos se ponen a mano: un proyecto basta");
   test.setTimeout(360_000);
   const page = await context.newPage();
   await fakeYouTubeEmbeds(page);
@@ -937,7 +937,7 @@ test("«resultado»: la franja «A continuación» sale entera y no pisa nada, e
   context,
   baseURL,
 }, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  test.skip(testInfo.project.name !== "escritorio-dark", "los anchos se ponen a mano: un proyecto basta");
   test.setTimeout(180_000);
   const page = await context.newPage();
   await fakeYouTubeEmbeds(page);
@@ -1014,7 +1014,7 @@ test("«entre»: el reproductor y el duelo no cambian respecto a «combate» y �
   context,
   baseURL,
 }, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  test.skip(testInfo.project.name !== "escritorio-dark", "los anchos se ponen a mano: un proyecto basta");
   test.setTimeout(240_000);
   const page = await context.newPage();
   await fakeYouTubeEmbeds(page);
@@ -1083,7 +1083,7 @@ test("h-7: ni los rótulos de las esquinas ni el guante pisan a los luchadores, 
   context,
   baseURL,
 }, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  test.skip(testInfo.project.name !== "escritorio-dark", "los anchos se ponen a mano: un proyecto basta");
   test.setTimeout(300_000);
   const page = await context.newPage();
   await fakeYouTubeEmbeds(page);
@@ -1211,7 +1211,7 @@ test("movil-1: por encima de 600 px la cuenta atrás de la previa sigue arriba",
   context,
   baseURL,
 }, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  test.skip(testInfo.project.name !== "escritorio-dark", "los anchos se ponen a mano: un proyecto basta");
   const page = await context.newPage();
   await fakeYouTubeEmbeds(page);
   await setRounds(context, baseURL, 3);
@@ -1347,7 +1347,7 @@ test("«Resultados»: los nombres y las caras de las filas terminadas y por empe
 // straight away. Checked here, not assumed: no Server Action while hidden, then one within 5 s of
 // coming back with the clock standing still (the next natural pass is 20 s away).
 test("al volver a la pestaña, si tocaba una pasada, se pide en el acto", async ({ page, context, baseURL }, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "it is about timers, not the layout: one project");
+  test.skip(testInfo.project.name !== "escritorio-dark", "it is about timers, not the layout: one project");
   await fakeYouTubeEmbeds(page);
   await page.clock.install();
   await openState(page, context, baseURL, "combate");

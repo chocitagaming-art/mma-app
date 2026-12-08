@@ -131,7 +131,7 @@ function expectStacked(found: Edge[], label: string): void {
   }
 }
 
-const PHONE = new Set(["movil-light"]);
+const PHONE = new Set(["movil-dark"]);
 
 test("d-16 · a 390 px, sin «En directo», el vídeo va debajo de la película y de las cuotas", async ({
   page,
@@ -226,7 +226,7 @@ test("d-16 · con «En directo» el vídeo sigue justo debajo del duelo", async 
 });
 
 test("d-16 · en tableta y escritorio el vídeo no se mueve por la señal", async ({ context, baseURL }, testInfo) => {
-  test.skip(testInfo.project.name !== "escritorio-light", "los anchos se ponen a mano: un proyecto basta");
+  test.skip(testInfo.project.name !== "escritorio-dark", "los anchos se ponen a mano: un proyecto basta");
   test.setTimeout(180_000);
   const page = await context.newPage();
   await fakeYouTubeEmbeds(page);

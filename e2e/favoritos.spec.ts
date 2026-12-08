@@ -17,7 +17,7 @@ import { fakeYouTubeEmbeds } from "./helpers";
 
 test.beforeEach(({}, testInfo) => {
   test.skip(
-    testInfo.project.name !== "escritorio-light",
+    testInfo.project.name !== "escritorio-dark",
     "la franja llama a una ruta con freno: un solo proyecto",
   );
 });
