@@ -10,7 +10,9 @@
    [d-20] «La sala» (maqueta-envivo, phase 1, approved 8-dic-2026): the head
    (.sala, always on air), «Así acabó la última» (.sala-acabo), the week of the
    night (.sala-semana), the schedule (.sala-horario), where to watch it
-   (.sala-ver) and the model's preview (.sala-previa). The live states draw
+   (.sala-ver) and the model's preview (.sala-previa: rows on Thursday, the
+   mock-up's cards .sala__prono/.sala__pc the day before and on the night's
+   day). The live states draw
    none of these classes: the Saturday is not touched. */
 
 @layer components {
@@ -444,6 +446,56 @@
   .dir .sala__conf i span { display: block; width: 7px; height: 10px; background: var(--plate-2); transform: skewX(-12deg); }
   .dir .sala__conf i span.on { background: var(--ink); }
 
+  /* the day before the night and its day: the preview as the mock-up's cards (.prono/.pc) */
+  .dir .sala__prono { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); margin: 0; padding: 0; list-style: none; }
+  .dir .sala__pc {
+    position: relative;
+    min-width: 0;
+    display: grid;
+    align-content: start;
+    gap: var(--s2);
+    padding: 14px 14px var(--s3);
+    background: var(--plate);
+    border: 1px solid var(--rule);
+  }
+  .dir .sala__pc--main {
+    grid-column: span 2;
+    border-color: #4a1015;
+    background: linear-gradient(90deg, rgba(210, 10, 10, .12), var(--plate) 35%, var(--plate) 65%, rgba(10, 95, 194, .12));
+  }
+  .dir .sala__pctop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); }
+  .dir .sala__lock {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font: 600 .8125rem/1 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .dir .sala__lock .ico { width: 14px; height: 14px; }
+  .dir .sala__lock.is-frozen { color: var(--ink-2); }
+  .dir .sala__pcw {
+    margin: 0;
+    min-width: 0;
+    font: 800 1.5rem/1 var(--f-display);
+    font-stretch: 68%;
+    text-transform: uppercase;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .dir .sala__pc--main .sala__pcw { font-size: clamp(1.8rem, 3vw, 2.4rem); }
+  .dir .sala__pcw .num { margin-left: 6px; font-size: 1.15em; }
+  .dir .sala__pcw.r .num { color: var(--tally-hot); }
+  .dir .sala__pcw.b .num { color: var(--blue); }
+  .dir .sala__pcvs { margin: 0; font-size: .86rem; color: var(--ink-3); }
+  .dir .sala__pcvs b { color: var(--ink-2); font-weight: 600; }
+  .dir .sala__pc .sala__meter { margin-top: 4px; }
+  .dir .sala__pccasas { margin: 0; font-size: .86rem; color: var(--ink-2); }
+  .dir .sala__pccasas b { color: var(--ink); }
+  .dir .sala__pclow { font-size: .8125rem; color: var(--ink-3); }
+
   /* error.tsx: «Automático», the note under the buttons */
   .dir .auto {
     display: flex;
@@ -468,6 +520,7 @@
     .dir .sala__grid, .dir .sala-acabo__g { grid-template-columns: minmax(0, 1fr); }
     .dir .sala__cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .dir .sala__horario, .dir .sala__vids { grid-template-columns: minmax(0, 1fr); }
+    .dir .sala__prono { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 600px) {
     .dir .sala__week { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -477,6 +530,8 @@
     .dir .sala__pv { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s2) 10px; }
     .dir .sala__pv .sala__meter { grid-column: 1 / -1; grid-row: 2; }
     .dir .sala__pvm { grid-row: 3; }
+    .dir .sala__prono { grid-template-columns: minmax(0, 1fr); }
+    .dir .sala__pc--main { grid-column: auto; }
     .dir .sala__duo { flex-wrap: wrap; }
     .dir .sala__duon { flex-basis: calc(100% - 140px); }
     .dir .sala__act .btn { flex: 1 1 100%; }

@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Lock } from "lucide-react";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { Plate } from "@/components/broadcast/plate";
@@ -24,7 +24,7 @@ import { fichaFilmRoundStrikes } from "@/lib/film-ficha";
 import { displayLastName } from "@/lib/fight-headline";
 import { buildFightTimeline } from "@/lib/fight-timeline";
 import { TIER_ALTA_MIN, TIER_MEDIA_MIN, type ConfidenceTier } from "@/lib/forecasts";
-import { formatRecord } from "@/lib/format";
+import { formatRecord, formatWeightClass } from "@/lib/format";
 import { firstSegmentStart } from "@/lib/live-event";
 import {
   modelScore,
@@ -56,7 +56,9 @@ import type { EventBout, EventBoutFighter, EventDetail, LastEventResults, NextEv
 //   · «semana» (Thursday, Friday): the week of the night (press conference,
 //     face-off, weigh-in, each only if it exists), the schedule in Spain's
 //     time, where to watch it and the model's preview of each fight (frozen >
-//     this morning's), with the Pro trim.
+//     this morning's), with the Pro trim. On the day before the night and on
+//     its own day («Pesaje y pronóstico») that preview is drawn as the
+//     mock-up's Friday cards (PreviaCard); on Thursday it stays as rows.
 // What a day lacks is not drawn (no gaps, no «aún no publicado»). Same order
 // on a desktop and a phone. Styles: app/en-vivo/directo-sin.css, under .dir.
 // No live region: the page's p.sr is the one (amendment 10). Server component:
@@ -554,7 +556,8 @@ const TIER: Record<ConfidenceTier, { label: string; bars: number }> = {
   pareja: { label: "Pareja", bars: 1 },
 };
 
-function Conf({ tier }: { tier: ConfidenceTier }) {
+/** The tier chip; `long` names it as the Friday's cards do («Confianza alta»). */
+function Conf({ tier, long = false }: { tier: ConfidenceTier; long?: boolean }) {
   const t = TIER[tier];
   return (
     <span className={`sala__conf sala__conf--${tier}`}>
@@ -563,8 +566,21 @@ function Conf({ tier }: { tier: ConfidenceTier }) {
           <span key={n} className={n <= t.bars ? "on" : undefined} />
         ))}
       </i>
-      {t.label}
-      <span className="sr"> confianza</span>
+      {long ? `Confianza ${t.label.toLowerCase()}` : t.label}
+      {long ? null : <span className="sr"> confianza</span>}
+    </span>
+  );
+}
+
+/** The model's red/blue split; an empty bar behind the Pro switch (no figure leaves the server). */
+function Meter({ redPct }: { redPct: number | null }) {
+  if (redPct == null) return <span className="sala__meter sala__meter--off" aria-hidden="true" />;
+  return (
+    <span className="sala__meter" aria-hidden="true">
+      <i className="r" style={{ width: `${redPct}%` }} />
+      <i className="b" style={{ width: `${100 - redPct}%` }} />
+      <span className="pl">{redPct} %</span>
+      <span className="pr">{100 - redPct} %</span>
     </span>
   );
 }
@@ -581,16 +597,7 @@ function PreviaLine({ row, main, pro }: { row: PreviaRow; main: boolean; pro: bo
   return (
     <li className={main ? "sala__pv sala__pv--main" : "sala__pv"} data-fight={bout.fightId} data-src={row.source}>
       {side(bout.red, "red")}
-      {row.redPct != null ? (
-        <span className="sala__meter" aria-hidden="true">
-          <i className="r" style={{ width: `${row.redPct}%` }} />
-          <i className="b" style={{ width: `${100 - row.redPct}%` }} />
-          <span className="pl">{row.redPct} %</span>
-          <span className="pr">{100 - row.redPct} %</span>
-        </span>
-      ) : (
-        <span className="sala__meter sala__meter--off" aria-hidden="true" />
-      )}
+      <Meter redPct={row.redPct} />
       {side(bout.blue, "blue")}
       <span className="sala__pvm">
         <Conf tier={row.tier} />
@@ -610,6 +617,80 @@ function PreviaLine({ row, main, pro }: { row: PreviaRow; main: boolean; pro: bo
   );
 }
 
+/**
+ * [d-20] The day before the night and the night's own day (salaTitle: «Pesaje
+ * y pronóstico»): the mock-up's «El pronóstico, congelado» as cards. The main
+ * event spans two columns with the model's split and the bookmakers' line;
+ * every other fight: its weight class, the favourite and its %, «R vs B ·
+ * casas: X N %» and the tier. The lock says «Congelado» only for a frozen row
+ * (fight_forecasts); this morning's preview says «Previa», never a frozen
+ * claim. Behind the Pro switch previaView sends no % and no bookmakers: the
+ * favourite and the tier, as the rows.
+ */
+function PreviaCard({ row, main, pro }: { row: PreviaRow; main: boolean; pro: boolean }) {
+  const { bout } = row;
+  const who = (corner: "red" | "blue" | null) => (corner === "red" ? surname(bout.red) : corner === "blue" ? surname(bout.blue) : null);
+  const fav = who(row.corner);
+  const casasFav = row.casas ? who(row.casas.corner) : null;
+  const frozen = row.source === "congelado";
+  const vs = `${surname(bout.red)} vs ${surname(bout.blue)}`;
+  const top = [bout.weightClass ? formatWeightClass(bout.weightClass) : null, bout.scheduledRounds === 5 ? "5 asaltos" : null]
+    .filter(Boolean)
+    .join(" · ");
+  const casas = row.casas ? (casasFav ? `${casasFav} ${row.casas.pct} %` : "a la par") : null;
+  return (
+    <li className={main ? "sala__pc sala__pc--main" : "sala__pc"} data-fight={bout.fightId} data-src={row.source}>
+      <div className="sala__pctop">
+        {top ? <span className="lbl">{top}</span> : <span />}
+        <span className={frozen ? "sala__lock is-frozen" : "sala__lock"}>
+          {frozen ? <Lock className="ico" aria-hidden /> : null}
+          {frozen ? "Congelado" : "Previa"}
+        </span>
+      </div>
+      <p className={`sala__pcw${row.corner === "red" ? " r" : row.corner === "blue" ? " b" : ""}`}>
+        {fav ?? "A la par"}
+        {fav && row.pct != null ? <span className="num">{row.pct} %</span> : null}
+      </p>
+      {main ? (
+        <>
+          <p className="sala__pcvs">{vs}</p>
+          <Meter redPct={row.redPct} />
+          <ProOnly enabled={pro}>
+            <p className="sala__pccasas">
+              {casas ? (
+                <>
+                  {casasFav ? "Las casas van con " : "Las casas lo ven "}
+                  <b>{casas}</b>
+                </>
+              ) : (
+                "Las casas: sin cuota"
+              )}
+              {row.differs ? (
+                <>
+                  : <span className="sala__dif">no coinciden con el modelo</span>
+                </>
+              ) : null}
+            </p>
+          </ProOnly>
+        </>
+      ) : (
+        <p className="sala__pcvs">
+          {/* the « · » sits outside the gate: with Pro on, the notice must not run into the names */}
+          {`${vs} · `}
+          <ProOnly enabled={pro}>
+            {"casas: "}
+            {casas ? <b>{casas}</b> : "sin cuota"}
+          </ProOnly>
+        </p>
+      )}
+      <div className="sala__pctop">
+        <Conf tier={row.tier} long />
+        {row.lowConfidence ? <span className="sala__pclow">Pocos datos</span> : null}
+      </div>
+    </li>
+  );
+}
+
 function headlineOf(view: PreviaView): { pre: string; fig: string; post: string; lede: string } | null {
   const h = view.headline;
   if (!h) return null;
@@ -622,10 +703,25 @@ function headlineOf(view: PreviaView): { pre: string; fig: string; post: string;
   return { pre: "El modelo va con ", fig: h.model, post: "", lede: tier };
 }
 
-function Previa({ event, sala, pro }: { event: EventDetail; sala: NonNullable<SalaExtras["next"]>; pro: boolean }) {
+function Previa({
+  event,
+  sala,
+  pro,
+  cards = false,
+}: {
+  event: EventDetail;
+  sala: NonNullable<SalaExtras["next"]>;
+  pro: boolean;
+  /** [d-20] The day before the night and the night's day («Pesaje y pronóstico»): cards, not rows. */
+  cards?: boolean;
+}) {
   const view = previaView(groupBoutsBySegment(event.bouts), sala.forecasts, sala.previews, pro);
   if (!view) return null;
-  const h = headlineOf(view);
+  // The cards draw no headline (the mock-up's Friday: the main card carries the
+  // bookmakers' line). Their main event is found on the whole card, as
+  // previaView's headline does: never «the first row with a figure».
+  const h = cards ? null : headlineOf(view);
+  const mainFightId = (mainBoutOf(event.bouts) ?? event.bouts[0] ?? null)?.fightId ?? null;
   const times: Record<string, string | null> = {
     main: event.startTime,
     prelims: event.prelimsTime,
@@ -661,11 +757,19 @@ function Previa({ event, sala, pro }: { event: EventDetail; sala: NonNullable<Sa
                 {s.label}
                 {at ? ` · ${HOUR.format(at)}` : null}
               </p>
-              <ol className="sala__pvl">
-                {s.rows.map((row, ri) => (
-                  <PreviaLine key={row.bout.fightId} row={row} main={si === 0 && ri === 0} pro={pro} />
-                ))}
-              </ol>
+              {cards ? (
+                <ol className="sala__prono">
+                  {s.rows.map((row) => (
+                    <PreviaCard key={row.bout.fightId} row={row} main={row.bout.fightId === mainFightId} pro={pro} />
+                  ))}
+                </ol>
+              ) : (
+                <ol className="sala__pvl">
+                  {s.rows.map((row, ri) => (
+                    <PreviaLine key={row.bout.fightId} row={row} main={si === 0 && ri === 0} pro={pro} />
+                  ))}
+                </ol>
+              )}
             </div>
           );
         })}
@@ -699,6 +803,7 @@ export function LiveIdle({
   // «semana» whose next card could not be read: where to watch it (it needs no
   // read) and the last night, rather than a room with only its head.
   const fallback = phase === "semana" && !next && hero != null;
+  const days = hero ? diasHastaLaVelada(hero, now) : null;
   return (
     <div className="idle">
       <Head hero={hero} last={last} now={now} />
@@ -706,10 +811,11 @@ export function LiveIdle({
       {(phase === "revive" || fallback) && last ? <Recap event={last} sala={sala?.last ?? null} now={now} pro={pro} /> : null}
       {next ? (
         <>
-          <Week event={next.event} weighIns={next.weighIns} days={hero ? diasHastaLaVelada(hero, now) : null} />
+          <Week event={next.event} weighIns={next.weighIns} days={days} />
           <Schedule event={next.event} />
           <Watch event={next.event} />
-          <Previa event={next.event} sala={next} pro={pro} />
+          {/* The same threshold as salaTitle's «Pesaje y pronóstico» (lib/live-sala.ts). */}
+          <Previa event={next.event} sala={next} pro={pro} cards={days != null && days <= 1} />
         </>
       ) : null}
     </div>
