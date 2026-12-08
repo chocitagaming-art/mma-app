@@ -187,18 +187,42 @@ describe("/en-vivo · estados-directo (the seven states, canned 1100)", () => {
     expect(String(page.metadata.description)).not.toMatch(/en vivo/i);
   });
 
-  it("sin: the idle stage, its h1, no pace, one live region", async () => {
+  it("sin: [d-20] «La sala» on its Tuesday («revive»), its h1, no pace, one live region", async () => {
     const html = await render("sin");
     expect(html).toMatch(/^<div class="dir"[^>]*data-en-vivo-fixture="sin"/);
     expect(count(html, /<h1[ >]/)).toBe(1);
-    expect(texto(html)).toContain("Ahora no hay velada en directo");
+    expect(html).toMatch(/<h1 class="sala__h" id="idle-h">La sala <span>Así acabó la última<\/span><\/h1>/);
+    expect(texto(html)).toContain("Se enciende sola el");
+    // the last night told as the live page: its figures, the main event's film, the model's hits
+    expect(html).toContain('data-cifra="methods"');
+    expect(html).toContain("La película del estelar");
+    expect(texto(html)).toMatch(/El modelo acertó \d+ de \d+/);
+    // no face-off of the home, no results table of the home
+    expect(html).not.toContain("data-face-off");
+    expect(html).not.toContain('class="board');
     expect(srMessages(html)).toEqual(["Ahora no hay velada en directo."]);
     expect(pace(html)).toBeNull();
-    expect(liveRegions(html)).toHaveLength(1);
+    expect(liveRegions(html).filter((tag) => !tag.startsWith('<span class="sr-only" aria-live'))).toHaveLength(1);
+    // the film's own readout (film-chart-interactive: speaks only the point the reader picks; no refresh here)
+    expect(liveRegions(html).length).toBeLessThanOrEqual(2);
     // No stage of the night: no duel, no player cell, no card.
     expect(html).not.toContain('class="ahora');
     expect(html).not.toContain('class="tvw"');
     expect(html).not.toContain('data-testid="bout-row"');
+  });
+
+  it("sin-semana: [d-20] «La sala» on its Thursday: the week, the schedule, where to watch it and the preview", async () => {
+    const html = await render("sin-semana");
+    expect(html).toMatch(/^<div class="dir"[^>]*data-en-vivo-fixture="sin-semana"/);
+    expect(count(html, /<h1[ >]/)).toBe(1);
+    expect(html).toMatch(/<h1 class="sala__h" id="idle-h">La sala <span>(Semana de la velada|Pesaje y pronóstico)<\/span><\/h1>/);
+    const order = [...html.matchAll(/<section [^>]*aria-labelledby="([^"]+)"/g)].map((m) => m[1]);
+    expect(order).toEqual(["idle-h", "semana-t", "horario-t", "ver-t", "previa-t"]);
+    expect(html).toContain("Pesaje oficial");
+    expect(texto(html)).not.toMatch(/El modelo acertó/);
+    expect(srMessages(html)).toEqual(["Ahora no hay velada en directo."]);
+    expect(pace(html)).toBeNull();
+    expect(liveRegions(html)).toHaveLength(1);
   });
 
   it("previa: the event's h1, «Previa», «La velada empieza hoy a las 16:00.» and 90 s", async () => {

@@ -1,8 +1,14 @@
-import { lastEventWinner } from "@/lib/event-card";
+import { lastEventWinner, mainBoutOf } from "@/lib/event-card";
+import { salaPhase } from "@/lib/live-sala";
 import type { LiveSnapshot } from "@/lib/live-snapshot";
-import type { LiveExtras, LiveView } from "@/lib/live-view-types";
+import type { LiveExtras, LiveView, SalaExtras } from "@/lib/live-view-types";
+import { getFightPreview, type FightPreview } from "@/lib/previews";
+import { getFightRoundStats } from "@/lib/queries/fights";
+import { getFightSampleSeries } from "@/lib/queries/live";
+import { getMainFightFigures } from "@/lib/queries/main-fight-figures";
+import { getEventForecasts } from "@/lib/queries/model-forecasts";
 import { getFighterBody, type WinnerBody } from "@/lib/queries/event-form";
-import { getLastEventResults, getNextEventHero } from "@/lib/queries/events";
+import { getEventDetail, getEventWeighIns, getLastEventResults, getNextEventHero } from "@/lib/queries/events";
 import type { LastEventResults, NextEventHero, NextEventHeroFighter } from "@/lib/types";
 
 // What /en-vivo shows besides the card (T6b, B2). LiveSnapshot does not grow
@@ -75,6 +81,56 @@ async function withCornerBodies(hero: NextEventHero | null): Promise<NextEventHe
   return { ...hero, mainEvent: { ...main, red, blue } };
 }
 
+/**
+ * [d-20] «La sala»'s reads, by phase (lib/live-sala.ts): «revive» reads the
+ * last night's main event (its figures, its samples, its official record per
+ * round) and the forecasts frozen for it; «semana» reads the next card (🪤
+ * getEventDetail as is: its 60 s cache is not touched), its weigh-in, its
+ * frozen forecasts and, for the fights without one, this morning's previews.
+ * Every read degrades on its own: the room draws what there is.
+ */
+async function loadSala(
+  nextHero: NextEventHero | null,
+  lastEvent: LastEventResults | null,
+  now: Date,
+): Promise<SalaExtras> {
+  if (salaPhase(nextHero, now) === "revive") {
+    if (!lastEvent) return { last: null, next: null };
+    const main = mainBoutOf(lastEvent.sections?.length ? lastEvent.sections.flatMap((s) => s.bouts) : lastEvent.bouts);
+    const [mainRaw, series, acta, forecasts] = await Promise.all([
+      main ? quietly("getMainFightFigures", () => getMainFightFigures(main.fightId)) : Promise.resolve(null),
+      main ? quietly("getFightSampleSeries", () => getFightSampleSeries([main.fightId])) : Promise.resolve(null),
+      main ? quietly("getFightRoundStats", () => getFightRoundStats(main.fightId)) : Promise.resolve(null),
+      quietly("getEventForecasts (last)", () => getEventForecasts(lastEvent.id)),
+    ]);
+    return {
+      last: { mainRaw, samples: (main && series?.get(main.fightId)) || [], acta: acta ?? [], forecasts },
+      next: null,
+    };
+  }
+  if (!nextHero) return { last: null, next: null };
+  const [event, weighIns, forecasts] = await Promise.all([
+    quietly("getEventDetail (next)", () => getEventDetail(nextHero.id)),
+    quietly("getEventWeighIns (next)", () => getEventWeighIns(nextHero.id)),
+    quietly("getEventForecasts (next)", () => getEventForecasts(nextHero.id)),
+  ]);
+  if (!event) return { last: null, next: null };
+  // Frozen wins (lib/live-sala.ts previaView): a preview is only asked for a fight with no frozen model.
+  const frozenPairs = new Set((forecasts?.model ?? []).map((f) => [f.redId, f.blueId].sort((a, b) => a - b).join("-")));
+  const wanted = event.bouts.filter(
+    (b) => b.red.id != null && b.blue.id != null && !frozenPairs.has([b.red.id, b.blue.id].sort((x, y) => x - y).join("-")),
+  );
+  const found = await Promise.all(
+    wanted.map((b) => quietly("getFightPreview", () => getFightPreview(b.fightId, b.red.id, b.blue.id))),
+  );
+  const previews: Record<number, FightPreview> = {};
+  wanted.forEach((b, i) => {
+    const p = found[i];
+    if (p) previews[b.fightId] = p;
+  });
+  return { last: null, next: { event, weighIns: weighIns ?? [], forecasts, previews } };
+}
+
 export async function loadLiveExtras(view: LiveView, snap: LiveSnapshot): Promise<LiveExtras> {
   if (snap.fixture) {
     // Canned mode: canned extras, no query (and the 1100's JSON stays out of
@@ -100,13 +156,14 @@ export async function loadLiveExtras(view: LiveView, snap: LiveSnapshot): Promis
   }
 
   const idle = view.state === "sin";
-  // The winner's photos wait only for the last event, not for the next one.
-  const lastEventP = idle ? quietly("getLastEventResults", () => getLastEventResults()) : Promise.resolve(null);
-  const [bodies, nextHero, lastEvent, lastWinnerBody] = await Promise.all([
+  // [d-20] «La sala» draws no full-body winner any more (h-13's figure was the home's
+  // recap): his photos are not asked for. lastWinnerBody stays in the type, null.
+  const [bodies, nextHero, lastEvent] = await Promise.all([
     focusBodies(view),
     idle ? quietly("getNextEventHero", () => getNextEventHero()) : Promise.resolve(null),
-    lastEventP,
-    lastEventP.then(lastWinnerBodyOf),
+    idle ? quietly("getLastEventResults", () => getLastEventResults()) : Promise.resolve(null),
   ]);
-  return { bodies, nextHero, lastEvent, lastWinnerBody };
+  const lastWinnerBody = null;
+  const sala = idle ? await loadSala(nextHero, lastEvent, snap.now) : null;
+  return { bodies, nextHero, lastEvent, lastWinnerBody, sala };
 }

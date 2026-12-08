@@ -25,12 +25,20 @@ vi.mock("@/lib/queries/event-form", () => ({
 }));
 
 vi.mock("@/lib/queries/events", () => ({
+  getEventDetail: async (id: number) => {
+    calls.push(`detail:${id}`);
+    return NEXT_DETAIL;
+  },
+  getEventWeighIns: async (id: number) => {
+    calls.push(`weighins:${id}`);
+    return [];
+  },
   getNextEventHero: async () => {
     calls.push("hero");
     if (fail.hero) {
       throw new Error("events timeout");
     }
-    return HERO;
+    return hero;
   },
   getLastEventResults: async () => {
     calls.push("last");
@@ -41,6 +49,38 @@ vi.mock("@/lib/queries/events", () => ({
   },
 }));
 
+// [d-20] «La sala»'s reads: recorded, never the base.
+vi.mock("@/lib/queries/main-fight-figures", () => ({
+  getMainFightFigures: async (id: number) => {
+    calls.push(`figures:${id}`);
+    return { official: [], sample: null, scorecards: [] };
+  },
+}));
+vi.mock("@/lib/queries/live", () => ({
+  getFightSampleSeries: async (ids: number[]) => {
+    calls.push(`samples:${ids.join(",")}`);
+    return new Map();
+  },
+}));
+vi.mock("@/lib/queries/fights", () => ({
+  getFightRoundStats: async (id: number) => {
+    calls.push(`acta:${id}`);
+    return [];
+  },
+}));
+vi.mock("@/lib/queries/model-forecasts", () => ({
+  getEventForecasts: async (id: number) => {
+    calls.push(`forecasts:${id}`);
+    return null;
+  },
+}));
+vi.mock("@/lib/previews", () => ({
+  getFightPreview: async (id: number) => {
+    calls.push(`preview:${id}`);
+    return null;
+  },
+}));
+
 const BODY: WinnerBody = {
   fullBodyUrl: "https://example.test/full.png",
   standingBodyUrl: null,
@@ -48,6 +88,22 @@ const BODY: WinnerBody = {
   standingBodyUrlR: null,
 };
 const HERO = { id: 1106, name: "UFC 333", mainEvent: null } as unknown as NextEventHero;
+/** Two days ahead of NOW (a Monday night): «semana». */
+const HERO_SEMANA = {
+  ...HERO,
+  eventDate: "2026-12-07",
+  startTime: "2026-12-07T20:00:00+00:00",
+  prelimsTime: null,
+  earlyPrelimsTime: null,
+} as unknown as NextEventHero;
+const NEXT_DETAIL = {
+  id: 1106,
+  bouts: [
+    { fightId: 50001, red: { id: 1 }, blue: { id: 2 } },
+    { fightId: 50002, red: { id: 3 }, blue: { id: null } },
+  ],
+};
+let hero: NextEventHero = HERO;
 /** The last event's main event (bout_order 1): 4411 beat 4412. */
 const MAIN_BOUT = { fightId: 30001, boutOrder: 1, winnerId: 4411, red: { id: 4411 }, blue: { id: 4412 } };
 const LAST = { id: 1100, name: "UFC Fight Night", bouts: [MAIN_BOUT] } as unknown as LastEventResults;
@@ -94,6 +150,7 @@ beforeEach(() => {
   fail.last = false;
   bodies.clear();
   lastEvent = LAST;
+  hero = HERO;
 });
 
 afterEach(() => {
@@ -104,7 +161,7 @@ describe("loadLiveExtras · real path", () => {
   it("combate: the two bodies of the focus, and neither the next event nor the last are asked for", async () => {
     const extras = await loadLiveExtras(view("combate", { red: 6250, blue: 6693 }), snap());
     expect(calls.sort()).toEqual(["body:6250", "body:6693"]);
-    expect(extras).toEqual({ bodies: { red: BODY, blue: BODY }, nextHero: null, lastEvent: null, lastWinnerBody: null });
+    expect(extras).toEqual({ bodies: { red: BODY, blue: BODY }, nextHero: null, lastEvent: null, lastWinnerBody: null, sala: null });
   });
 
   it("getFighterBody lanza → bodies: null, without throwing", async () => {
@@ -126,49 +183,42 @@ describe("loadLiveExtras · real path", () => {
     expect(extras.bodies).toEqual({ red: null, blue: BODY });
   });
 
-  it("estado sin: asks for the next event, the last one and its main event winner's body (h-13), no focus body", async () => {
+  it("estado sin («revive»: no date on the next event): the next event, the last one and the room's reads of its main event", async () => {
     const extras = await loadLiveExtras(view("sin", null), snap());
-    expect(calls.sort()).toEqual(["body:4411", "hero", "last"]);
-    expect(extras).toEqual({ bodies: null, nextHero: HERO, lastEvent: LAST, lastWinnerBody: BODY });
+    expect(calls.sort()).toEqual(["acta:30001", "figures:30001", "forecasts:1100", "hero", "last", "samples:30001"]);
+    expect(extras).toEqual({
+      bodies: null,
+      nextHero: HERO,
+      lastEvent: LAST,
+      lastWinnerBody: null,
+      sala: { last: { mainRaw: { official: [], sample: null, scorecards: [] }, samples: [], acta: [], forecasts: null }, next: null },
+    });
   });
 
-  it("estado sin: the winner's body is asked for after the last event, never before", async () => {
+  it("estado sin («semana»: two days to the next night): its detail, weigh-in, forecasts and a preview per named fight", async () => {
+    hero = HERO_SEMANA;
+    const extras = await loadLiveExtras(view("sin", null), snap());
+    expect(calls.sort()).toEqual(["detail:1106", "forecasts:1106", "hero", "last", "preview:50001", "weighins:1106"]);
+    expect(extras.sala?.last).toBeNull();
+    expect(extras.sala?.next).toMatchObject({ event: NEXT_DETAIL, weighIns: [], forecasts: null, previews: {} });
+  });
+
+  it("estado sin: [d-20] the last winner's body photos are no longer asked for (the room draws no figure)", async () => {
     await loadLiveExtras(view("sin", null), snap());
-    expect(calls.indexOf("body:4411")).toBeGreaterThan(calls.indexOf("last"));
-  });
-
-  it("estado sin: no winner in the main event (draw, no result yet) → no body asked for, lastWinnerBody null", async () => {
-    for (const winnerId of [null, 999]) {
-      calls.length = 0;
-      lastEvent = { ...LAST, bouts: [{ ...MAIN_BOUT, winnerId }] } as unknown as LastEventResults;
-      const extras = await loadLiveExtras(view("sin", null), snap());
-      expect(calls.sort()).toEqual(["hero", "last"]);
-      expect(extras.lastWinnerBody).toBeNull();
-    }
-  });
-
-  it("estado sin: the winner's body failing leaves the next and the last event", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    fail.body = true;
-    const extras = await loadLiveExtras(view("sin", null), snap());
-    expect(extras).toEqual({ bodies: null, nextHero: HERO, lastEvent: LAST, lastWinnerBody: null });
-  });
-
-  it("estado sin: the winner without stored body photos → null (the figure falls back to his headshot)", async () => {
-    bodies.set(4411, null);
-    expect((await loadLiveExtras(view("sin", null), snap())).lastWinnerBody).toBeNull();
+    expect(calls.some((c) => c.startsWith("body:"))).toBe(false);
   });
 
   it("estado sin: one of the two failing leaves the other", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     fail.hero = true;
     const extras = await loadLiveExtras(view("sin", null), snap());
-    expect(extras).toEqual({ bodies: null, nextHero: null, lastEvent: LAST, lastWinnerBody: BODY });
+    expect(extras.nextHero).toBeNull();
+    expect(extras.lastEvent).toBe(LAST);
     fail.hero = false;
     fail.last = true;
     const noLast = await loadLiveExtras(view("sin", null), snap());
     expect(noLast.lastEvent).toBeNull();
-    expect(noLast.lastWinnerBody).toBeNull();
+    expect(noLast.sala).toEqual({ last: null, next: null });
   });
 
   it("everything failing at once still resolves", async () => {
@@ -179,6 +229,7 @@ describe("loadLiveExtras · real path", () => {
       nextHero: null,
       lastEvent: null,
       lastWinnerBody: null,
+      sala: { last: null, next: null },
     });
   });
 });

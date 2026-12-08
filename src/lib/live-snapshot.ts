@@ -40,6 +40,9 @@ export const EN_VIVO_FIXTURE_STATES = [
   // states are still seven: «jueces» is a «sellando», «descanso» a «combate»).
   "jueces",
   "descanso",
+  // [d-20] «La sala» on its Thursday: no event, the next one two days ahead
+  // («semana»: the week, the schedule, the preview). «sin» is its Tuesday («revive»).
+  "sin-semana",
 ] as const;
 export type EnVivoFixtureState = (typeof EN_VIVO_FIXTURE_STATES)[number];
 

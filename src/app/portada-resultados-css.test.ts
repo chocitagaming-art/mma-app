@@ -102,18 +102,18 @@ describe("portada-resultados.css", () => {
     expect(page).toContain('import "./portada-resultados.css";');
   });
 
-  // h-13 (2-dic): /en-vivo's «Así acabó la última» is a .hres section too and takes the winner
-  // figure from this sheet. The .hres scope above is what keeps /eventos/[id] untouched, so only
-  // the two .hres sections may draw that class.
-  it("/en-vivo imports it too, and only the home's «Resultados» and /en-vivo's recap draw .hres", () => {
+  // [d-20] (8-dic): /en-vivo's «La sala» no longer draws the home's .hres recap, so it does not
+  // load this sheet either. The .hres scope above is what keeps /eventos/[id] untouched: only the
+  // home's section may draw that class.
+  it("only the home's «Resultados» draws .hres, and /en-vivo does not import the sheet", () => {
     const live = readFileSync(fileURLToPath(new URL("./en-vivo/page.tsx", import.meta.url)), "utf8");
-    expect(live).toMatch(/^import "\.\.\/portada-resultados\.css";$/m);
+    expect(live).not.toMatch(/^import "\.\.\/portada-resultados\.css";$/m);
     const root = fileURLToPath(new URL("..", import.meta.url));
     const drawers = readdirSync(root, { recursive: true, encoding: "utf8" })
       .filter((f) => /\.tsx$/.test(f) && !/\.test\./.test(f))
       .filter((f) => /className=\{?["`][^"`]*\bhres\b/.test(readFileSync(join(root, f), "utf8")))
       .map((f) => f.replace(/\\/g, "/"))
       .sort();
-    expect(drawers).toEqual(["components/home/last-event-section.tsx", "components/live/live-idle.tsx"]);
+    expect(drawers).toEqual(["components/home/last-event-section.tsx"]);
   });
 });

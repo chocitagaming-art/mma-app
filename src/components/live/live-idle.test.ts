@@ -1,17 +1,18 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { idleLead, LiveIdle } from "@/components/live/live-idle";
-import type { EventBout, EventBoutFighter, LastEventResults, NextEventHero, NextEventHeroFighter } from "@/lib/types";
+import { LiveIdle } from "@/components/live/live-idle";
+import { groupBoutsBySegment } from "@/lib/event-sections";
+import type { SalaExtras } from "@/lib/live-view-types";
+import type { EventBout, EventBoutFighter, EventDetail, LastEventResults, NextEventHero, NextEventHeroFighter } from "@/lib/types";
 
-// «SIN VELADA» on /en-vivo (tanda 6b, piece B10; final/v2/directo.html, the
-// `idle` view): «Ahora no hay velada en directo», the next main event face to
-// face with the countdown and «Ver la cartelera», and «Así acabó la última»
-// with the bookmakers' box. Without a next event, «Ver próximos eventos».
-// Server markup only: renderToStaticMarkup (vitest runs in node).
+// [d-20] «LA SALA» on /en-vivo with no event (phase 1 of maqueta-envivo,
+// approved on 8-dic-2026): a short head (the room today, when it lights up in
+// Spain's time, the next main event's small faces, «Cartelera»), then what the
+// day is for: «Así acabó la última» Sunday-Wednesday; Thursday-Friday the week
+// of the night, the schedule, where to watch it and the model's preview. What
+// a day lacks is not drawn. Server markup only: renderToStaticMarkup.
 
 const text = (s: string) =>
   s
@@ -123,196 +124,216 @@ const LAST: LastEventResults = {
     bout(30001, 1, "Jiri Prochazka", "Navajo Stirling", "blue", 1.6, 2.4),
     bout(30002, 2, "Ana Uno", "Berta Dos", "blue", 1.5, 2.6),
   ],
-  // The idle page reads neither (they are the home's «Resultados»).
   sections: [],
   modelForecastKept: false,
 };
 
-const render = (props: { hero: NextEventHero | null; last: LastEventResults | null }) =>
-  renderToStaticMarkup(createElement(LiveIdle, props));
+LAST.sections = groupBoutsBySegment(LAST.bouts);
 
-describe("LiveIdle: with the next main event", () => {
-  const out = render({ hero: hero(), last: null });
+/** Tuesday 1 December, noon in Madrid: 4 days to Adesanya vs. Magomedov («revive»). */
+const TUESDAY = new Date("2026-12-01T11:00:00Z");
+/** Thursday 3 December, noon in Madrid: 2 days to it («semana»). */
+const THURSDAY = new Date("2026-12-03T11:00:00Z");
 
-  it("has ONE h1: «Ahora no hay velada en directo»", () => {
-    expect(h1s(out)).toEqual(["Ahora no hay velada en directo"]);
+const render = (props: { hero: NextEventHero | null; last: LastEventResults | null; sala?: SalaExtras | null; now?: Date }) =>
+  renderToStaticMarkup(createElement(LiveIdle, { now: TUESDAY, ...props }));
+
+const sectionIds = (s: string) => [...s.matchAll(/<section [^>]*aria-labelledby="([^"]+)"/g)].map((m) => m[1]);
+
+describe("LiveIdle · the head of the room (every day)", () => {
+  const out = render({ hero: hero(), last: LAST });
+
+  it("ONE h1: «La sala» and what it is today", () => {
+    expect(h1s(out)).toEqual(["La sala Así acabó la última"]);
+    expect(h1s(render({ hero: hero(), last: LAST, now: THURSDAY }))).toEqual(["La sala Semana de la velada"]);
   });
 
-  it("says who, when and where, from the data", () => {
-    expect(text(out)).toContain(
-      "La próxima, Adesanya vs. Magomedov, el sábado 5 de diciembre en Riad. Esta página se enciende sola esa tarde.",
-    );
+  it("no face-off of the home: no .cara stage, no 460 px figures", () => {
+    expect(out).not.toContain('class="cara');
+    expect(out).not.toContain("data-face-off");
   });
 
-  it("«Ver la cartelera» goes to the event, and «Cara a cara del estelar» to its fight", () => {
-    expect(links(out)).toContainEqual({ href: "/eventos/1105", label: "Ver la cartelera" });
-    expect(links(out)).toContainEqual({ href: "/fights/20001", label: "Cara a cara del estelar" });
-    expect(links(out).map((l) => l.label)).not.toContain("Ver próximos eventos");
+  it("«Se enciende sola el sábado a las 16:00»: the first segment in Spain's time, and the countdown", () => {
+    expect(text(out)).toContain("Se enciende sola el sábado a las 16:00");
+    expect(out).toContain('class="clock"');
   });
 
-  it("«Ver la cartelera» is THE red button of the view (one .btn--go)", () => {
-    expect(out.match(/class="btn btn--go"/g)).toHaveLength(1);
-    expect(out).toMatch(/<a class="btn btn--go" href="\/eventos\/1105">/);
+  it("the next main event's small faces and «Cartelera» to the event", () => {
+    expect(text(out)).toContain("Adesanya vs Magomedov");
+    expect(out.match(/class="sala__face sala__face--[rb]"/g)).toHaveLength(2);
+    expect(links(out)).toContainEqual({ href: "/eventos/1105", label: "Cartelera" });
   });
 
-  it("the two corners face each other over the cage, with their plates", () => {
-    expect(out).toMatch(/<section class="cara air"[^>]*aria-labelledby="idle-h"/);
-    expect(text(out)).toContain("Esquina roja · #9");
-    expect(text(out)).toContain("Esquina azul · #14");
-    expect(text(out)).toContain("Israel Adesanya");
-    expect(text(out)).toContain("Shara Magomedov");
-    expect(text(out)).toContain("24-6-0");
+  it("the four days of the week, today marked", () => {
+    expect(out).toMatch(/<li class="is-today" aria-current="date"><b>Dom-mié<span class="sala__hoy">Hoy<\/span><\/b>/);
+    expect(text(out)).toContain("Directo, desde las 16:00");
   });
 
-  it("counts down to the first segment (EventCountdown, the clock look)", () => {
-    expect(out).toMatch(/<div class="clock__row" role="timer" aria-label="Cuenta atrás hasta las preliminares/);
+  it("no time yet: «Horario por confirmar», no countdown, never a made-up hour", () => {
+    const html = render({ hero: hero({ startTime: null, prelimsTime: null, earlyPrelimsTime: null }), last: null });
+    expect(text(html)).toContain("Horario por confirmar");
+    expect(text(html)).toContain("Se enciende sola el día de la velada");
+    expect(html).not.toContain('class="clock"');
   });
 
-  it("adds no live region: the page has exactly two, neither here (amendment 10)", () => {
-    expect(out).not.toMatch(/aria-live|role="status"/);
-  });
-});
-
-describe("LiveIdle: without a next event", () => {
-  const out = render({ hero: null, last: null });
-
-  it("keeps the h1 and offers «Ver próximos eventos»", () => {
-    expect(h1s(out)).toEqual(["Ahora no hay velada en directo"]);
-    expect(links(out)).toContainEqual({ href: "/eventos?view=proximos", label: "Ver próximos eventos" });
-    expect(links(out).map((l) => l.label)).not.toContain("Ver la cartelera");
-  });
-
-  it("has no countdown and no corners", () => {
-    expect(out).not.toContain('role="timer"');
-    expect(out).not.toContain("Esquina roja");
+  it("no next event: «Ver próximos eventos», no panel, no week", () => {
+    const html = render({ hero: null, last: null });
+    expect(links(html)).toContainEqual({ href: "/eventos?view=proximos", label: "Ver próximos eventos" });
+    expect(html).not.toContain("sala__on");
+    expect(html).not.toContain("sala__week");
   });
 });
 
-describe("LiveIdle: a next event whose main event is not known yet", () => {
-  const out = render({ hero: hero({ mainEvent: null }), last: null });
-
-  it("names the event, keeps the countdown and «Ver la cartelera», with no corners", () => {
-    expect(h1s(out)).toEqual(["Ahora no hay velada en directo"]);
-    expect(text(out)).toContain("La próxima, UFC Fight Night: Adesanya vs. Magomedov, el sábado 5 de diciembre en Riad.");
-    expect(out).toContain('role="timer"');
-    expect(links(out)).toContainEqual({ href: "/eventos/1105", label: "Ver la cartelera" });
-    expect(out).not.toContain("Esquina roja");
-    expect(links(out).map((l) => l.label)).not.toContain("Cara a cara del estelar");
-  });
-});
-
-describe("LiveIdle: «Así acabó la última»", () => {
-  it("with the last event: its rótulo, the bookmakers' box and the way to the event", () => {
-    const out = render({ hero: hero(), last: LAST });
-    expect(text(out)).toContain("Así acabó la última");
-    expect(text(out)).toContain("UFC Fight Night: Prochazka vs. Stirling");
-    expect(text(out)).toContain("Favorito de las casas");
-    // favoriteTally as is: the favourite lost both.
-    expect(out).toMatch(/<p class="acierto__n">0<span class="acierto__de">\/2<\/span><\/p>/);
-    expect(links(out)).toContainEqual({ href: "/eventos/1100", label: "Ver el evento completo" });
-    // Still one h1: the recap is an h2.
-    expect(h1s(out)).toHaveLength(1);
-  });
-
-  it("without it, nothing of the recap", () => {
-    const out = render({ hero: hero(), last: null });
-    expect(text(out)).not.toContain("Así acabó la última");
-  });
-});
-
-describe("LiveIdle: the last winner's figure in «Así acabó la última» (h-13)", () => {
-  const BODY = {
-    fullBodyUrl: "https://ufc.com/stirling-full.png",
-    standingBodyUrl: null,
-    standingBodyUrlL: null,
-    standingBodyUrlR: null,
+function forecasts(): SalaExtras["last"] {
+  // The model backed the favourite in both; the bookmakers too: 1 of 2 each.
+  return {
+    mainRaw: null,
+    samples: [],
+    acta: [],
+    forecasts: {
+      ours: [],
+      model: LAST.bouts.map((b) => ({ source: "model" as const, fightId: b.fightId, redId: b.red.id!, blueId: b.blue.id!, pRed: 0.62, reason: null, lowConfidence: false, factors: [] })),
+      casas: LAST.bouts.map((b) => ({ source: "casas" as const, fightId: b.fightId, redId: b.red.id!, blueId: b.blue.id!, pRed: 0.6, reason: null, lowConfidence: false, factors: [] })),
+    },
   };
+}
 
-  it("with the main event's winner: the home's figure between the headline and the box", () => {
-    const out = renderToStaticMarkup(createElement(LiveIdle, { hero: hero(), last: LAST, lastWinnerBody: BODY }));
-    expect(out).toMatch(/<div class="res-top res-top--win">/);
-    const fig = /<figure class="rh__win"[^>]*>[\s\S]*?<\/figure>/.exec(out)?.[0] ?? "";
-    expect(fig).not.toBe("");
-    // Its own caption id: the home's «hres-win-c» is another page's.
-    expect(fig).toMatch(/^<figure class="rh__win" aria-labelledby="recap-win-c">/);
-    expect(fig).toMatch(/<figcaption id="recap-win-c">/);
-    expect(fig).toMatch(/<img[^>]*src="https:\/\/ufc\.com\/stirling-full\.png"/);
-    expect(fig).toMatch(/<img[^>]*loading="lazy"/);
-    const cap = /<figcaption[^>]*>([\s\S]*?)<\/figcaption>/.exec(fig)?.[1] ?? "";
-    expect(cap).toContain('<span class="plate plate--tally">Gana</span>');
-    expect(cap).toContain("<b>Navajo Stirling</b>");
-    expect(text(cap)).toContain("KO/TKO");
-    const titular = out.indexOf('class="titular');
-    const figura = out.indexOf('<figure class="rh__win"');
-    const caja = out.indexOf('<aside class="acierto"');
-    expect(titular).toBeGreaterThan(-1);
-    expect(figura).toBeGreaterThan(titular);
-    expect(caja).toBeGreaterThan(figura);
-    // Inside the .hres recap, so portada-resultados.css lays it out.
-    expect(out.indexOf('class="band band--2 hres idle__recap"')).toBeLessThan(figura);
+describe("LiveIdle · «revive»: «Así acabó la última», told as the live page", () => {
+  const out = render({ hero: hero(), last: LAST, sala: { last: forecasts(), next: null } });
+
+  it("only the recap under the head (no week, no schedule, no preview)", () => {
+    expect(sectionIds(out)).toEqual(["idle-h", "recap-t"]);
   });
 
-  it("without body photos the figure stays (it falls back to his headshot, as on the home)", () => {
-    const out = render({ hero: hero(), last: LAST });
-    expect(out).toContain('<figure class="rh__win"');
-    expect(out).toContain("res-top--win");
+  it("the main event's headline and the night's figures", () => {
+    expect(text(out)).toContain("Stirling tumba a Prochazka");
+    expect(out).toContain('data-cifra="methods"');
+    expect(text(out)).toContain("Cómo acabaron");
   });
 
-  it("no winner in the main event (draw or no result yet): no figure", () => {
-    for (const over of [
-      { winnerId: null, method: "Draw" },
-      { winnerId: null, method: null },
-    ]) {
-      const last = { ...LAST, bouts: [{ ...LAST.bouts[0], ...over }, LAST.bouts[1]] };
-      const out = renderToStaticMarkup(createElement(LiveIdle, { hero: hero(), last, lastWinnerBody: BODY }));
-      expect(out).not.toContain("rh__win");
-      expect(out).not.toContain("res-top--win");
-    }
-  });
-});
-
-describe("LiveIdle: words", () => {
-  it("speaks the vocabulary of DESIGN («En directo», never «En vivo»; the market, never the model)", () => {
-    const all = [render({ hero: hero(), last: LAST }), render({ hero: null, last: null })].map(text).join(" ");
-    expect(all).not.toMatch(/En vivo|Predicción del modelo|acierta|Nuestra predicción/i);
+  it("«El modelo acertó X de N», with the bookmakers beside it", () => {
+    expect(text(out)).toContain("El modelo acertó 0 de 2");
+    expect(text(out)).toContain("Las casas");
+    expect(out.match(/<li class="is-miss">/g)).toHaveLength(2);
   });
 
-  it("the component source writes no «En vivo» either", () => {
-    const src = readFileSync(fileURLToPath(new URL("./live-idle.tsx", import.meta.url)), "utf8");
-    expect(src).not.toMatch(/En vivo/);
+  it("the home's results table is NOT repeated (no board of rows, no favourite box)", () => {
+    expect(out).not.toContain('class="board');
+    expect(out).not.toContain('class="acierto');
+    expect(links(out)).toContainEqual({ href: "/eventos/1100", label: "Ver el evento completo" });
+  });
+
+  it("no samples and no record: no empty film box", () => {
+    expect(out).not.toContain("La película del estelar");
+  });
+
+  it("with nothing frozen, no tally: a plain note", () => {
+    const html = render({ hero: hero(), last: LAST, sala: { last: { mainRaw: null, samples: [], acta: [], forecasts: null }, next: null } });
+    expect(text(html)).not.toContain("El modelo acertó");
+    expect(text(html)).toContain("El modelo no guardó pronóstico para esta velada");
+  });
+
+  it("the official record per round when there are no live samples", () => {
+    const main = LAST.bouts[0];
+    const acta = [1, 2].flatMap((round) => [
+      { fighterId: main.red.id!, round, sigStrikesLanded: 10 + round },
+      { fighterId: main.blue.id!, round, sigStrikesLanded: 20 + round },
+    ]);
+    const html = render({ hero: hero(), last: LAST, sala: { last: { mainRaw: null, samples: [], acta, forecasts: null }, next: null } });
+    expect(text(html)).toContain("La película del estelar");
+    expect(html).toContain("pfilm__rbg");
   });
 });
 
-describe("idleLead: the line under the h1", () => {
-  it("a main card in the Spanish evening → «esa tarde»", () => {
-    expect(idleLead(hero())).toEqual({
-      who: "Adesanya vs. Magomedov",
-      day: "sábado 5 de diciembre",
-      city: "Riad",
-      when: "esa tarde",
-    });
+function nextEvent(over: Partial<EventDetail> = {}): EventDetail {
+  const bouts = [bout(40001, 1, "Israel Adesanya", "Shara Magomedov", "red", 1.8, 2.0), bout(40002, 2, "Uno Rojo", "Dos Azul", "red", 1.4, 3.0)].map(
+    (b) => ({ ...b, winnerId: null, method: null, endRound: null, endTime: null }),
+  );
+  bouts[1].cardSegment = "prelims";
+  return {
+    id: 1105,
+    name: "UFC Fight Night: Adesanya vs. Magomedov",
+    eventDate: "2026-12-05",
+    location: "The Venue, Riyadh, Saudi Arabia",
+    status: "upcoming",
+    startTime: "2026-12-05T18:00:00+00:00",
+    prelimsTime: "2026-12-05T15:00:00+00:00",
+    earlyPrelimsTime: null,
+    imageUrl: null,
+    faceoffVideoId: null,
+    faceoffVideoTitle: null,
+    weighinVideoId: null,
+    weighinVideoTitle: null,
+    pressVideoId: null,
+    pressVideoTitle: null,
+    liveVideoId: null,
+    liveVideoTitle: null,
+    bouts,
+    cancelledBouts: [],
+    ...over,
+  } as unknown as EventDetail;
+}
+
+function semana(event: EventDetail, previews: SalaExtras["next"] extends infer T ? (T extends { previews: infer P } ? P : never) : never = {}): SalaExtras {
+  return { last: null, next: { event, weighIns: [], forecasts: null, previews } };
+}
+
+const PREVIEW = (pRed: number) => ({
+  computedAt: "2026-12-03T06:00:00.000Z",
+  model: { redProbability: pRed, blueProbability: 1 - pRed, lowConfidence: false, topFeatures: [], methodPrediction: null, featureContributions: null, modelTrainedAt: null, frozenAt: "2026-12-03T06:00:00.000Z" },
+});
+
+describe("LiveIdle · «semana»: the week, the schedule, where to watch it and the preview", () => {
+  it("no videos and no weigh-in: no «Semana de la velada» block at all (no gap)", () => {
+    const out = render({ hero: hero(), last: LAST, now: THURSDAY, sala: semana(nextEvent(), { 40001: PREVIEW(0.53) }) });
+    expect(sectionIds(out)).toEqual(["idle-h", "horario-t", "ver-t", "previa-t"]);
+    // the last night is not told on a Thursday
+    expect(text(out)).not.toContain("El modelo acertó");
   });
 
-  it("a card that starts after 21:00 in Spain (a PPV in Las Vegas) → «esa noche»", () => {
-    const ppv = hero({
-      location: "T-Mobile Arena, Las Vegas, Nevada, USA",
-      eventDate: "2026-12-12",
-      prelimsTime: "2026-12-13T00:00:00+00:00",
-      startTime: "2026-12-13T03:00:00+00:00",
-    });
-    expect(idleLead(ppv)).toMatchObject({ day: "sábado 12 de diciembre", when: "esa noche" });
+  it("the press conference and the face-off, each only if it exists", () => {
+    const both = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(nextEvent({ pressVideoId: "pressId0001", faceoffVideoId: "careoId0001" })) });
+    expect(sectionIds(both)[1]).toBe("semana-t");
+    expect(both).toContain('<span class="plate plate--tally">Rueda de prensa</span>');
+    expect(text(both)).toContain("Careo oficial");
+    const one = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(nextEvent({ faceoffVideoId: "careoId0001" })) });
+    expect(one).not.toContain(">Rueda de prensa</span>");
+    expect(one).toContain("sala__vids sala__vids--uno");
   });
 
-  it("no time at all → «ese día», and the day from the venue's date", () => {
-    expect(idleLead(hero({ prelimsTime: null, startTime: null }))).toMatchObject({
-      day: "sábado 5 de diciembre",
-      when: "ese día",
-    });
+  it("the schedule by segments in Spain's time, earliest first", () => {
+    const out = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(nextEvent()) });
+    expect(text(out)).toMatch(/Preliminares 16:00 Sáb 5 Rojo vs Azul Cartelera estelar 19:00 Sáb 5 Adesanya vs Magomedov · 5 asaltos/);
   });
 
-  it("a rival still to be named → the event's name, not «Adesanya vs. Por confirmar»", () => {
-    const main = hero().mainEvent!;
-    const tbd = hero({ mainEvent: { ...main, blue: { ...main.blue, id: null, name: "TBD" } } });
-    expect(idleLead(tbd).who).toBe("UFC Fight Night: Adesanya vs. Magomedov");
+  it("where to watch it: the /ufc-hoy list as is", () => {
+    const out = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(nextEvent()) });
+    for (const name of ["YouTube de UFC", "HBO Max", "Eurosport 2", "UFC Fight Pass"]) expect(text(out)).toContain(name);
+  });
+
+  it("the preview: the main event's line, its tier and the bookmakers; a fight with no figure is left out", () => {
+    const out = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(nextEvent(), { 40001: PREVIEW(0.47) }) });
+    expect(text(out)).toContain("La previa del modelo");
+    expect(text(out)).toContain("El modelo va con Magomedov; las casas, con Adesanya");
+    expect(out.match(/class="sala__pv[ "]/g)).toHaveLength(1);
+    expect(text(out)).toContain("Pareja");
+    expect(text(out)).toContain("Casas: Adesanya 53 %");
+  });
+
+  it("no figure at all for the card: no preview block", () => {
+    const out = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(nextEvent()) });
+    expect(out).not.toContain("previa-t");
+  });
+
+  it("the Friday puts the weigh-in first", () => {
+    const friday = new Date("2026-12-04T11:00:00Z");
+    const out = render({
+      hero: hero(),
+      last: null,
+      now: friday,
+      sala: semana(nextEvent({ pressVideoId: "pressId0001", weighinVideoId: "pesoId00001" })),
+    });
+    expect(h1s(out)).toEqual(["La sala Pesaje y pronóstico"]);
+    expect(out.indexOf("Pesaje oficial")).toBeLessThan(out.indexOf('plate--tally">Rueda de prensa'));
   });
 });

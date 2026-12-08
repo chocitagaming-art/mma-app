@@ -11,7 +11,12 @@ import type { CardPick, FavoriteTally } from "@/lib/event-card";
 import type { BoutOutcome } from "@/lib/fight-result";
 import type { BoutLiveState } from "@/lib/live-event";
 import type { WinnerBody } from "@/lib/queries/event-form";
-import type { EventBout, LastEventResults, NextEventHero } from "@/lib/types";
+import type { MainFightRaw } from "@/lib/event-figures";
+import type { FichaActaRound } from "@/lib/film-ficha";
+import type { FightTimelineSample } from "@/lib/fight-timeline";
+import type { EventForecasts } from "@/lib/forecasts";
+import type { FightPreview } from "@/lib/previews";
+import type { EventBout, EventDetail, EventWeighIn, LastEventResults, NextEventHero } from "@/lib/types";
 
 /** The seven states the page draws (plan-t6 D2-D7, D9). */
 export type LivePageState =
@@ -96,6 +101,28 @@ export type LiveExtras = {
   lastEvent: LastEventResults | null;
   /** h-13: the body photos of lastEvent's main event winner, for «Así acabó la última» (as the home's «Resultados»). */
   lastWinnerBody: WinnerBody | null;
+  /** [d-20] «La sala»: what the idle page draws besides the head (lib/live-sala.ts); null off «sin». */
+  sala?: SalaExtras | null;
+};
+
+/**
+ * [d-20] The reads of «La sala», by phase (lib/live-sala.ts salaPhase): `last`
+ * only in «revive» (the last night's main event and its forecasts), `next`
+ * only in «semana» (the next card, its weigh-in, its forecasts and previews).
+ */
+export type SalaExtras = {
+  last: {
+    mainRaw: MainFightRaw | null;
+    samples: FightTimelineSample[];
+    acta: FichaActaRound[];
+    forecasts: EventForecasts | null;
+  } | null;
+  next: {
+    event: EventDetail;
+    weighIns: EventWeighIn[];
+    forecasts: EventForecasts | null;
+    previews: Record<number, FightPreview>;
+  } | null;
 };
 
 /**
