@@ -5,7 +5,8 @@ import { youtubeThumbnail } from "@/lib/youtube-thumbnail";
 
 // Curated fight video (#43, Fase 10): a single YouTube id (no YouTubeVideo
 // object). Delegates to the shared facade so it can't drift from <YtLite>.
-// Also the face-off, weigh-in and press conference of an event. The poster is
+// Also the face-off and weigh-in of /en-vivo (the event page's went into the
+// turn manager on 8-dic, [d-6]: evento/event-videos.tsx). The poster is
 // sddefault with hqdefault as the fallback (lib/youtube-thumbnail.ts: YouTube
 // kept serving a stale hqdefault for hours on 30-oct-2026).
 //

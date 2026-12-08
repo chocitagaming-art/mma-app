@@ -1,9 +1,10 @@
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { EventVideosBand } from "@/components/evento/event-videos-band";
 import { EventVideosPlayer } from "@/components/evento/event-videos";
+import { PlaybackTurnProvider } from "@/components/playback/playback-turn-provider";
 import { buildEventVideos, type EventVideosInput } from "@/lib/event-videos";
 import type { EventBout, EventBoutFighter, EventWeighIn } from "@/lib/types";
 
@@ -64,10 +65,13 @@ const WEIGH_INS: EventWeighIn[] = [
   { fightId: 10, fighterId: 2, fighterName: "Magomed Ankalaev", headshotUrl: null, weightLbs: 204.5, missedWeight: false },
 ];
 
-const player = (input: EventVideosInput) => renderToStaticMarkup(createElement(EventVideosPlayer, buildEventVideos(input)));
+// The player is in the turn manager (ClickToPlay): painted inside its
+// provider, as in app/layout.tsx.
+const paint = (node: ReactElement) => renderToStaticMarkup(createElement(PlaybackTurnProvider, null, node));
+const player = (input: EventVideosInput) => paint(createElement(EventVideosPlayer, buildEventVideos(input)));
 
 function band(input: EventVideosInput, weighIns: EventWeighIn[] = []) {
-  return renderToStaticMarkup(
+  return paint(
     createElement(EventVideosBand, {
       videos: buildEventVideos(input),
       weighIns,
@@ -84,7 +88,34 @@ const buttons = (html: string): string[] => html.match(/<button[^>]*class="src"[
 describe("EventVideosPlayer: one player and its list", () => {
   it("ONE player for the three videos, not three", () => {
     const html = player(ALL);
-    expect(html.match(/data-facade-play/g)).toHaveLength(1);
+    expect(html.match(/data-turn="clip-/g)).toHaveLength(1);
+  });
+
+  // Codex's review of d-6 (8-dic): with the event's live broadcast playing
+  // above, a ▶ here left TWO YouTube iframes sounding. The player is now a box
+  // of the turn manager (one player at a time on the whole page). The click
+  // and the broadcast making way are e2e (evento-columna.spec.ts); here, what
+  // the server sends: the box, on its poster, and nothing of YouTube's player.
+  it("the player is the turn manager's: its box, on its poster, and no iframe or embed URL before the ▶", () => {
+    const html = player(ALL);
+    expect(html).toMatch(/<div class="relative [^"]*" data-turn="clip-[^"]+" data-turn-state="poster">/);
+    expect(html).not.toContain("<iframe");
+    expect(html).not.toMatch(/youtube(-nocookie)?\.com\/embed\//);
+    // The ▶ is a real link to the video on YouTube (no JavaScript: it opens
+    // there), named by what it plays.
+    expect(html).toMatch(
+      /<a href="https:\/\/www\.youtube\.com\/watch\?v=pesaje12345" target="_blank" rel="noopener noreferrer" aria-label="Pesaje oficial: UFC 335 Official Weigh-Ins"/,
+    );
+  });
+
+  it("without the turn manager above it, it does not paint (it cannot play outside the turn)", () => {
+    expect(() => renderToStaticMarkup(createElement(EventVideosPlayer, buildEventVideos(ALL)))).toThrow(
+      /PlaybackTurnProvider/,
+    );
+  });
+
+  it("the poster asks for sddefault (hqdefault kept a stale picture for hours, 30-oct)", () => {
+    expect(player(ALL)).toContain('src="https://i.ytimg.com/vi/pesaje12345/sddefault.jpg"');
   });
 
   it("the list, in publication order, names each video by what it is", () => {
@@ -153,7 +184,7 @@ describe("EventVideosBand: «Vídeos de la velada» and the weigh-in", () => {
     expect(html).toMatch(/^<section class="band jaula air encendida evv" aria-labelledby="videos-t">/);
     expect(html).toMatch(/<h2 class="rotulo__t" id="videos-t">Vídeos de la velada<\/h2>/);
     expect(text(html)).toContain("Careo, rueda de prensa y pesaje · en el mismo reproductor");
-    expect(html.match(/data-facade-play/g)).toHaveLength(1);
+    expect(html.match(/data-turn="clip-/g)).toHaveLength(1);
     expect(html).toMatch(/<div class="wib wib--dos">/);
     expect(html).toMatch(/<h3 class="rotulo__t">Pesaje oficial<\/h3>/);
     expect(text(html)).toContain("Viernes 11 dic · Las Vegas");
@@ -176,7 +207,7 @@ describe("EventVideosBand: «Vídeos de la velada» and the weigh-in", () => {
 
   it("weights but no video: no player, the table alone, and «Pesaje oficial» is the band's h2", () => {
     const html = band(BASE, WEIGH_INS);
-    expect(html).not.toContain("data-facade-play");
+    expect(html).not.toContain("data-turn=");
     expect(html).not.toContain("Vídeos de la velada");
     expect(html).toMatch(/aria-labelledby="videos-t"/);
     expect(html).toMatch(/<h2 class="rotulo__t" id="videos-t">Pesaje oficial<\/h2>/);

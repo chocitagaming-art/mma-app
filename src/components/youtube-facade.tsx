@@ -37,7 +37,7 @@ import { isYouTubePlaceholder } from "@/lib/youtube-thumbnail";
 // «Reproducir: <title>», a word the poster never shows. A title that already
 // starts with the label («Rueda de prensa · UFC 333») is not repeated; a
 // whole word only («Ver» is not the start of «Verónica»).
-function facadePlayName(visible: string, title: string): string {
+export function facadePlayName(visible: string, title: string): string {
   const head = title.slice(0, visible.length).toLocaleLowerCase("es");
   const next = title.charAt(visible.length);
   return head === visible.toLocaleLowerCase("es") && !/[\p{L}\p{N}]/u.test(next)
