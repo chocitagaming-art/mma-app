@@ -13,7 +13,7 @@ import type { DirectMatchupRow } from "./fighters.types";
 // 🪤 Not getFightDetail: its 60 s cache is not touched. The page only shows
 // the OTHER meetings (lib/fight-frame.ts, otherMeetings), which are past
 // fights, so 5 minutes cost nothing. The cached function THROWS on a failure
-// so a failure is never kept; the wrapper turns it into «no meetings».
+// so a failure is never kept; the wrapper turns it into null («no se sabe»).
 
 const getDirectMatchupsCached = unstable_cache(
   async (aId: number, bId: number): Promise<DirectMatchupFight[]> => {
@@ -55,10 +55,12 @@ const getDirectMatchupsCached = unstable_cache(
   { revalidate: 300 },
 );
 
-export async function getDirectMatchups(aId: number, bId: number): Promise<DirectMatchupFight[]> {
+/** The pair's fights; null when the read FAILED («no se sabe», not «never met»). */
+export async function getDirectMatchups(aId: number, bId: number): Promise<DirectMatchupFight[] | null> {
   try {
     return await getDirectMatchupsCached(aId, bId);
-  } catch {
-    return [];
+  } catch (error) {
+    console.error(`getDirectMatchups(${aId}, ${bId}) degraded to null:`, (error as { message?: string }).message);
+    return null;
   }
 }

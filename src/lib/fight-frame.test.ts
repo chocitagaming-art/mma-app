@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { judgePlates, otherMeetings, stickyBarCenter, stickyBarCorner } from "@/lib/fight-frame";
+import { judgePlates, metBefore, otherMeetings, stickyBarCenter, stickyBarCorner } from "@/lib/fight-frame";
 
 // pc-orden (owner, option A «Retransmisión», 8-dic-2026): the frame of every
 // fight page — the judges as plates, the slim bar that stays on top while
@@ -171,4 +171,21 @@ describe("stickyBarCorner: el nombre de cada esquina en la barra fija", () => {
   it("sin nombre: el que haya, nunca vacío", () => {
     expect(stickyBarCorner({ name: "", corner: "red", upcoming: true, record: null })).toEqual({ name: "", note: null });
   });
+});
+
+describe("metBefore: si ya se habían enfrentado (para la silueta)", () => {
+  const m = (fightId: number) => ({
+    fightId,
+    eventName: "UFC 1",
+    eventDate: "2025-01-01",
+    winnerId: 1,
+    method: "KO/TKO",
+    endRound: 1,
+    endTime: "1:00",
+    weightClass: null,
+  });
+  it("otra pelea ya disputada: true", () => expect(metBefore([m(10), m(20)], 20)).toBe(true));
+  it("solo esta: false", () => expect(metBefore([m(20)], 20)).toBe(false));
+  it("🪤 la lectura falló (null): null, «no se sabe», nunca «aún no se han enfrentado»", () =>
+    expect(metBefore(null, 20)).toBeNull());
 });

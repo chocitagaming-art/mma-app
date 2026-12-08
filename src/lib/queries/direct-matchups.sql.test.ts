@@ -53,9 +53,11 @@ describe("getDirectMatchups", () => {
     ]);
   });
 
-  it("un fallo de la base no rompe la página: lista vacía", async () => {
+  // 🪤 Review of 8-dic-2026: with [] the silhouette of a rematch said «Aún no
+  // se han enfrentado» on a Neon cut. null is «no se sabe», never «nunca».
+  it("un fallo de la base no rompe la página y no se confunde con «nunca se han visto»: null", async () => {
     vi.mocked(sql).mockRejectedValueOnce(new Error("down"));
     const got = await getDirectMatchups(1, 2);
-    expect(got).toEqual([]);
+    expect(got).toBeNull();
   });
 });

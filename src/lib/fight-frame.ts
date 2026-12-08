@@ -129,3 +129,8 @@ export function stickyBarCorner(input: {
 export function otherMeetings(list: DirectMatchupFight[], fightId: number): DirectMatchupFight[] {
   return list.filter((m) => m.fightId !== fightId && (m.winnerId != null || m.method != null));
 }
+
+/** Whether the pair had already fought (another fight with a result); null when the read failed. */
+export function metBefore(list: DirectMatchupFight[] | null, fightId: number): boolean | null {
+  return list == null ? null : otherMeetings(list, fightId).length > 0;
+}

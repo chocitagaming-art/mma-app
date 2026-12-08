@@ -26,7 +26,7 @@ import {
   MarketModelComparison,
 } from "@/components/market-model-comparison";
 import { actaGripRounds, buildActaFilm } from "@/lib/acta-film";
-import { otherMeetings, stickyBarCorner } from "@/lib/fight-frame";
+import { metBefore, stickyBarCorner } from "@/lib/fight-frame";
 import { buildFightGripView } from "@/lib/fight-grip-view";
 import { buildCareerFightKey, buildPastFightKey } from "@/lib/fight-key";
 import { buildFightSilhouette } from "@/lib/fight-silhouette-view";
@@ -332,7 +332,8 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
             red: { name: fight.red.name, ...careerZones.red },
             blue: { name: fight.blue.name, ...careerZones.blue },
             // Slot 9's list (already read): «Aún no se han enfrentado» when empty.
-            metBefore: otherMeetings(meetings, fightId).length > 0,
+            // null when the read failed: «no se sabe», never «aún no se han enfrentado».
+            metBefore: metBefore(meetings, fightId),
           })
         : null;
 
@@ -629,7 +630,7 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
             endTime: fight.endTime,
             weightClass: fight.weightClass,
           }}
-          meetings={meetings}
+          meetings={meetings ?? []}
         />
       ) : null}
 
