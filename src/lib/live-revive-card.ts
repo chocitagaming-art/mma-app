@@ -6,7 +6,7 @@ import { boutOutcome } from "@/lib/fight-result";
 import { fichaFilmRoundStrikes } from "@/lib/film-ficha";
 import { countryNameEs } from "@/lib/flags";
 import { favoriteOf, type EventForecasts } from "@/lib/forecasts";
-import { formatMethod, formatRecord, formatWeightClass } from "@/lib/format";
+import { formatMethod, formatWeightClass } from "@/lib/format";
 import { modelTally, alignForecasts, type TallyRow } from "@/lib/model-tally";
 import type { CardRoundRow } from "@/lib/queries/card-round-stats";
 import { ROUND_SECONDS, type ReviveFight, type ReviveFighter, type ReviveRound } from "@/lib/live-revive";
@@ -38,14 +38,17 @@ const EARLIEST_FIRST = ["early_prelims", "prelims", "main", "cartelera"];
 
 const surname = (name: string) => displayLastName(name) || name;
 
+// The meta under each name is the country only. The card's record (wins,
+// losses, draws) is the fighter's CURRENT one: it already counts the fight
+// being replayed (it would spoil the winner before «Reproducir») and, if the
+// scraper has not caught up yet, it does not: so neither it nor «it minus this
+// fight» is the record of that night for sure. Nothing rather than a guess.
 function fighterOf(f: EventBoutFighter): ReviveFighter {
-  const country = countryNameEs(f.nationality);
-  const record = formatRecord(f.wins, f.losses, f.draws);
   return {
     name: surname(f.name),
     fullName: f.name,
     headshotUrl: f.headshotUrl,
-    meta: country ? `${country} · ${record}` : record,
+    meta: countryNameEs(f.nationality) ?? "",
   };
 }
 
@@ -64,13 +67,19 @@ export function foughtOrder(sections: BoutSection[]): { bout: EventBout; segment
     });
 }
 
-/** The official end as (round, seconds into it), only when the record of the end is whole. */
-function officialEnd(bout: EventBout): { endRound: number; endSeconds: number } | null {
-  const total = fightDurationSeconds(bout.endRound, bout.endTime);
-  if (total == null || bout.endRound == null) return null;
-  const endSeconds = total - (bout.endRound - 1) * ROUND_SECONDS;
-  if (endSeconds < 0 || endSeconds > ROUND_SECONDS) return null;
-  return { endRound: bout.endRound, endSeconds };
+/**
+ * The official end as (round, seconds into it). The round stays when only the
+ * time is missing or unreadable («R1», at least, is true); both null without
+ * an official round. Never a guessed end.
+ */
+function officialEnd(bout: EventBout): { endRound: number | null; endSeconds: number | null } {
+  const round = bout.endRound != null && Number.isInteger(bout.endRound) && bout.endRound >= 1 ? bout.endRound : null;
+  if (round == null) return { endRound: null, endSeconds: null };
+  const total = fightDurationSeconds(round, bout.endTime);
+  if (total == null) return { endRound: round, endSeconds: null };
+  const endSeconds = total - (round - 1) * ROUND_SECONDS;
+  if (endSeconds < 0 || endSeconds > ROUND_SECONDS) return { endRound: round, endSeconds: null };
+  return { endRound: round, endSeconds };
 }
 
 /** The record per round of one fight, or [] when it is not whole (then no film). */
@@ -115,7 +124,7 @@ export function reviveCard(
     const outcome = boutOutcome({ winnerId: bout.winnerId, method: bout.method, redId: bout.red.id, blueId: bout.blue.id });
     if (outcome == null) continue;
     const end = officialEnd(bout);
-    const rounds = roundsOf(bout, rows, end?.endRound ?? null);
+    const rounds = roundsOf(bout, rows, end.endRound);
     const p = pByFight.get(bout.fightId);
     let model: ReviveFight["model"] = null;
     if (p != null) {
@@ -127,18 +136,20 @@ export function reviveCard(
         verdict: hits.has(bout.fightId) ? (hit == null ? "even" : hit ? "hit" : "miss") : null,
       };
     }
-    const fought = end?.endRound ?? rounds.length;
+    const fought = end.endRound ?? rounds.length;
     fights.push({
       fightId: bout.fightId,
       segment: main && bout.fightId === main.fightId ? "Estelar" : segment,
       weightClass: bout.weightClass ? formatWeightClass(bout.weightClass) : null,
+      division: bout.weightClass ?? null,
       red: fighterOf(bout.red),
       blue: fighterOf(bout.blue),
-      scheduledRounds: Math.max(bout.scheduledRounds ?? 3, fought, 1),
+      // Unknown schedule: only the rounds the record knows (never 3 by default).
+      scheduledRounds: Math.max(bout.scheduledRounds ?? 0, fought, 1),
       outcome,
       method: bout.method?.trim() ? formatMethod(bout.method) : null,
-      endRound: end?.endRound ?? null,
-      endSeconds: end?.endSeconds ?? null,
+      endRound: end.endRound,
+      endSeconds: end.endSeconds,
       rounds,
       model,
     });

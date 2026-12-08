@@ -25,7 +25,10 @@ export type ReviveFighter = {
   /** The full name, for the face's alt text and the silhouette. */
   fullName: string;
   headshotUrl: string | null;
-  /** «Nigeria · 24-7-0»: country (when known) and record. */
+  /**
+   * «Nigeria»: the country, "" when unknown. No record: the card's is today's,
+   * which already counts the fight being replayed (lib/live-revive-card.ts).
+   */
   meta: string;
 };
 
@@ -38,15 +41,17 @@ export type ReviveFight = {
   segment: string;
   /** «Peso medio», null when the card does not say. */
   weightClass: string | null;
+  /** The raw weight class («Women's Strawweight»): the silhouette's gender when there is no headshot. */
+  division: string | null;
   red: ReviveFighter;
   blue: ReviveFighter;
-  /** Scheduled rounds (3 or 5), at least the rounds fought. */
+  /** Scheduled rounds (3 or 5), at least the rounds fought; unknown → only the rounds the record knows. */
   scheduledRounds: number;
   /** "draw" and "nc" have no winner. */
   outcome: ReviveCorner | "draw" | "nc";
   /** The method in Spanish («KO/TKO (golpes)», «Decisión unánime»), null when the record has none. */
   method: string | null;
-  /** The official end: its round and the seconds into it; null without a whole record of the end. */
+  /** The official end: its round (null without one) and the seconds into it (null without the official time). */
   endRound: number | null;
   endSeconds: number | null;
   /** The official record per round, R1 first; EMPTY = no film (the fight shows its result only). */
@@ -118,13 +123,21 @@ export function mmss(seconds: number): string {
  * The replay's clock: while it runs, the round and the time LEFT in it (as the
  * live page and the TV say it, «R2 quedan 3:12»); at the end, the official
  * round and time (the format of a result, «R2 final 0:44»).
+ *
+ * Only what the record says: at the end, the round is the official end's
+ * (null without one: never a round guessed from the record or the schedule)
+ * and the time only with the official time too. While it runs, a fight that
+ * knows neither its end nor its rounds has no clock at all (round and time
+ * null): it would walk through rounds nobody knows were fought.
  */
-export function clockAt(f: ReviveFight, t: number): { round: number; time: string; final: boolean } {
+export function clockAt(f: ReviveFight, t: number): { round: number | null; time: string | null; final: boolean } {
   const dur = fightSeconds(f);
   if (t >= dur) {
-    const n = roundsFought(f);
-    return { round: n, time: mmss(roundLength(f, n - 1)), final: true };
+    const round = f.endRound != null && f.endRound >= 1 ? f.endRound : null;
+    const time = round != null && f.endSeconds != null ? mmss(roundLength(f, round - 1)) : null;
+    return { round, time, final: true };
   }
+  if ((f.endRound == null || f.endRound < 1) && f.rounds.length === 0) return { round: null, time: null, final: false };
   const round = Math.min(roundsFought(f), Math.floor(Math.max(0, t) / ROUND_SECONDS) + 1);
   return { round, time: mmss(ROUND_SECONDS - (Math.max(0, t) - (round - 1) * ROUND_SECONDS)), final: false };
 }

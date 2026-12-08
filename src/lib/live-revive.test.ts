@@ -33,6 +33,7 @@ function fight(over: Partial<ReviveFight> = {}): ReviveFight {
     fightId: 1,
     segment: "Preliminares",
     weightClass: "Peso Medio",
+    division: "Middleweight",
     red: { name: "Rojo", fullName: "Ana Rojo", headshotUrl: null, meta: "10-1-0" },
     blue: { name: "Azul", fullName: "Eva Azul", headshotUrl: null, meta: "9-2-0" },
     scheduledRounds: 3,
@@ -105,6 +106,20 @@ describe("the fight's clock and its rounds", () => {
     expect(clockAt(fight(), 312)).toEqual({ round: 2, time: "4:48", final: false });
     expect(clockAt(KO, 344)).toEqual({ round: 2, time: "0:44", final: true });
     expect(clockAt(fight(), 900)).toEqual({ round: 3, time: "5:00", final: true });
+  });
+
+  it("[review] no official end: the clock never makes one up (no «R3 final 5:00» for a KO with no time)", () => {
+    // A KO with no official round, time or record: no clock while it runs, a bare «final» at the end.
+    const bare = fight({ method: "KO/TKO (golpes)", endRound: null, endSeconds: null, rounds: [] });
+    expect(clockAt(bare, 0)).toEqual({ round: null, time: null, final: false });
+    expect(clockAt(bare, fightSeconds(bare))).toEqual({ round: null, time: null, final: true });
+    // A partial record (two rounds, no official end): the rounds tick, but no final round or time.
+    const partial = fight({ endRound: null, endSeconds: null, rounds: KO.rounds });
+    expect(clockAt(partial, 10)).toEqual({ round: 1, time: "4:50", final: false });
+    expect(clockAt(partial, fightSeconds(partial))).toEqual({ round: null, time: null, final: true });
+    // The round known, the time not: «R1 final», never «R1 final 5:00».
+    const noTime = fight({ endRound: 1, endSeconds: null, rounds: [] });
+    expect(clockAt(noTime, fightSeconds(noTime))).toEqual({ round: 1, time: null, final: true });
   });
 });
 

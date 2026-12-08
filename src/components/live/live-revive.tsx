@@ -9,6 +9,7 @@ import {
   useState,
   useSyncExternalStore,
   type ReactNode,
+  type RefObject,
 } from "react";
 
 import { FighterHeadshot } from "@/components/fighter-headshot";
@@ -145,21 +146,55 @@ export function ReviveVeil({ children }: { children: ReactNode }) {
 
 // ── The film: one mirrored bar per round ─────────────────────────────────────
 
-const W = 640;
-const H = 200;
 const L = 30;
 const R = 8;
 const T = 18;
 const B = 22;
-const MID = (T + H - B) / 2;
-const HALF = (H - B - T) / 2 - 6;
+/** Before measuring (the server's markup, the first frame): the widest film. */
+export const FILM_DEFAULT_WIDTH = 640;
 
-function Film({ f, t, started }: { f: ReviveFight; t: number; started: boolean }) {
+/**
+ * The film's drawing size from its box's real width, as the mock-up's film():
+ * the viewBox IS the box (300 to 640 wide, 180 tall under 500), so its text
+ * keeps its true size on a phone instead of shrinking with a fixed viewBox.
+ */
+export function filmSize(width: number): { w: number; h: number } {
+  const w = Math.round(Math.max(300, Math.min(640, Number.isFinite(width) && width > 0 ? width : FILM_DEFAULT_WIDTH)));
+  return { w, h: w < 500 ? 180 : 200 };
+}
+
+/** The svg's width in CSS pixels, measured after mounting and on every resize. */
+function useBoxWidth<E extends Element>(): [RefObject<E | null>, number] {
+  const ref = useRef<E | null>(null);
+  const [width, setWidth] = useState(FILM_DEFAULT_WIDTH);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => {
+      const w = el.clientWidth;
+      if (w > 0) setWidth(w);
+    };
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, width];
+}
+
+/** The film. `width` is the box's measured width (FILM_DEFAULT_WIDTH before it is measured). */
+export function ReviveFilm({ f, t, started, width }: { f: ReviveFight; t: number; started: boolean; width: number }) {
+  const { w: W, h: H } = filmSize(width);
+  const MID = (T + H - B) / 2;
+  const HALF = (H - B - T) / 2 - 6;
   const cw = (W - L - R) / f.scheduledRounds;
   const bw = Math.min(64, cw * 0.46);
   const max = Math.max(12, ...f.rounds.map((r) => Math.max(r.red, r.blue)));
   const over = t >= fightSeconds(f);
   const fought = roundsFought(f);
+  // «No se peleó» only past an OFFICIAL end: never from a guessed count.
+  const ended = f.endRound;
   const wide = cw >= 90;
   const cells: ReactNode[] = [];
   for (let r = 0; r < f.scheduledRounds; r++) {
@@ -178,7 +213,7 @@ function Film({ f, t, started }: { f: ReviveFight; t: number; started: boolean }
           {label}
         </text>
         {current ? <rect className="rv__cur" x={x0 + 2} y={T} width={cw - 4} height={H - B - T} /> : null}
-        {over && r >= fought ? (
+        {over && ended != null && r >= ended ? (
           <rect className="rv__nf" x={x} y={T + 6} width={bw} height={H - B - T - 12} />
         ) : !v || frac <= 0 ? (
           <rect className="rv__ghost" x={x} y={T + 6} width={bw} height={H - B - T - 12} />
@@ -186,6 +221,21 @@ function Film({ f, t, started }: { f: ReviveFight; t: number; started: boolean }
           <>
             <rect className="rv__br" x={x} y={MID - (HALF * v.red * frac) / max} width={bw} height={(HALF * v.red * frac) / max} />
             <rect className="rv__bb" x={x} y={MID} width={bw} height={(HALF * v.blue * frac) / max} />
+            {frac >= 1 && !wide ? (
+              // A narrow column has no room beside the bar: the takedowns go past its end, centred (the mock-up's).
+              <>
+                {v.redTd > 0 ? (
+                  <text className="rv__v rv__v--r" x={cx} y={Math.max(MID - (HALF * v.red) / max - 4, T + 10)} textAnchor="middle">
+                    {v.redTd > 1 ? `${v.redTd}»` : "»"}
+                  </text>
+                ) : null}
+                {v.blueTd > 0 ? (
+                  <text className="rv__v rv__v--b" x={cx} y={Math.min(MID + (HALF * v.blue) / max + 14, H - B - 2)} textAnchor="middle">
+                    {v.blueTd > 1 ? `${v.blueTd}»` : "»"}
+                  </text>
+                ) : null}
+              </>
+            ) : null}
             {frac >= 1 && wide ? (
               <>
                 <text className="rv__v rv__v--r" x={x + bw + 5} y={MID - 4}>
@@ -212,7 +262,7 @@ function Film({ f, t, started }: { f: ReviveFight; t: number; started: boolean }
     );
   }
   return (
-    <svg className="rv__svg" viewBox={`0 0 ${W} ${H}`} aria-hidden="true" focusable="false">
+    <svg className="rv__svg" viewBox={`0 0 ${W} ${H}`} data-film-width={W} aria-hidden="true" focusable="false">
       <defs>
         <pattern id="rv-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="6" height="6" className="rv__hb" />
@@ -242,14 +292,25 @@ function Film({ f, t, started }: { f: ReviveFight; t: number; started: boolean }
   );
 }
 
+/** The film in its box: the box is measured so that the drawing keeps its true size. */
+function Film({ f, t, started }: { f: ReviveFight; t: number; started: boolean }) {
+  const [box, width] = useBoxWidth<HTMLDivElement>();
+  return (
+    <div ref={box} className="rv__svgbox">
+      <ReviveFilm f={f} t={t} started={started} width={width} />
+    </div>
+  );
+}
+
 // ── The player ───────────────────────────────────────────────────────────────
 
-function Face({ fighter, corner }: { fighter: ReviveFighter; corner: ReviveCorner }) {
+function Face({ fighter, division, corner }: { fighter: ReviveFighter; division: string | null; corner: ReviveCorner }) {
   return (
     <span className={`rv__face rv__face--${corner === "red" ? "r" : "b"}`} aria-hidden="true">
       <FighterHeadshot
         name={fighter.fullName}
         headshotUrl={fighter.headshotUrl}
+        division={division}
         size="sm"
         sizes="64px"
         quality="base"
@@ -270,8 +331,8 @@ export function reviveWinnerText(f: ReviveFight): string {
 
 /** «Decisión unánime · R5 · 5:00»: what the record says (a missing piece is left out). */
 export function reviveMethodText(f: ReviveFight): string {
-  const end = f.endRound != null ? clockAt(f, fightSeconds(f)) : null;
-  return [f.method, end ? `R${end.round}` : null, end ? end.time : null].filter(Boolean).join(" · ");
+  const end = clockAt(f, fightSeconds(f));
+  return [f.method, end.round != null ? `R${end.round}` : null, end.time].filter(Boolean).join(" · ");
 }
 
 /** «El modelo: Kopylov 57 %» (no % behind Pro), or null with no frozen forecast. */
@@ -294,9 +355,9 @@ export function cardGroups(fights: readonly ReviveFight[]): (string | null)[] {
   });
 }
 
-export function RevivePlayer({ fights }: { fights: ReviveFight[] }) {
+export function RevivePlayer({ fights, initial }: { fights: ReviveFight[]; /** Where it starts (tests); the first fight by default. */ initial?: ReviveState }) {
   const room = useContext(RoomContext);
-  const [state, setState] = useState<ReviveState>(() => initialState(fights));
+  const [state, setState] = useState<ReviveState>(() => initial ?? initialState(fights));
   const [said, setSaid] = useState("");
   const [started, setStarted] = useState(false);
   const reduced = useReducedMotion();
@@ -351,11 +412,17 @@ export function RevivePlayer({ fights }: { fights: ReviveFight[] }) {
     setStarted(true);
     setState((s) => (s.playing ? pauseState(s) : playState(s, fights)));
   };
+  // At the end «Siguiente combate» and «Saltar al final» are aria-disabled, not
+  // `disabled`: a disabled button drops the focus to <body>, and the keyboard or
+  // screen-reader user who pressed it would lose their place. They stay
+  // focusable and do nothing (.btn[aria-disabled] is dimmed, retransmision.css).
   const onNext = () => {
+    if (end) return;
     setStarted(true);
     setState((s) => nextFight(s, fights));
   };
   const onEnd = () => {
+    if (end) return;
     setStarted(true);
     setState((s) => skipToEnd(s, fights));
   };
@@ -370,16 +437,20 @@ export function RevivePlayer({ fights }: { fights: ReviveFight[] }) {
             Combate {state.idx + 1} de {fights.length}
             {f.weightClass ? ` · ${f.weightClass}` : null}
           </span>
-          <span className="rv__clock num" aria-hidden="true">
-            R{clock.round} <small>{clock.final ? "final" : "quedan"}</small> {clock.time}
-          </span>
+          {clock.final || clock.round != null ? (
+            <span className="rv__clock num" aria-hidden="true">
+              {clock.round != null ? `R${clock.round} ` : null}
+              <small>{clock.final ? "final" : "quedan"}</small>
+              {clock.time ? ` ${clock.time}` : null}
+            </span>
+          ) : null}
         </div>
         <div className="rv__duel">
           <div className={`rv__f rv__f--r${loser("red") ? " is-lose" : ""}`}>
-            <Face fighter={f.red} corner="red" />
+            <Face fighter={f.red} division={f.division} corner="red" />
             <span className="rv__n">
               <strong>{f.red.name}</strong>
-              <small>{f.red.meta}</small>
+              {f.red.meta ? <small>{f.red.meta}</small> : null}
             </span>
           </div>
           <div className="rv__s">
@@ -398,10 +469,10 @@ export function RevivePlayer({ fights }: { fights: ReviveFight[] }) {
             )}
           </div>
           <div className={`rv__f rv__f--b${loser("blue") ? " is-lose" : ""}`}>
-            <Face fighter={f.blue} corner="blue" />
+            <Face fighter={f.blue} division={f.division} corner="blue" />
             <span className="rv__n">
               <strong>{f.blue.name}</strong>
-              <small>{f.blue.meta}</small>
+              {f.blue.meta ? <small>{f.blue.meta}</small> : null}
             </span>
           </div>
         </div>
@@ -451,11 +522,19 @@ export function RevivePlayer({ fights }: { fights: ReviveFight[] }) {
               {Array.from({ length: f.scheduledRounds }, (_, i) => {
                 const frac = roundFrac(f, i, state.t);
                 const r = f.rounds[i];
-                if (over && i >= roundsFought(f))
+                if (over && f.endRound != null && i >= f.endRound)
                   return (
                     <li key={i} className="is-off">
                       <i>R{i + 1}</i>
                       <span>no se peleó</span>
+                    </li>
+                  );
+                if (over && !r)
+                  // No official end and no record of this round: nothing to say about it.
+                  return (
+                    <li key={i} className="is-off">
+                      <i>R{i + 1}</i>
+                      <span>sin acta</span>
                     </li>
                   );
                 if (r && frac >= 1)
@@ -497,13 +576,13 @@ export function RevivePlayer({ fights }: { fights: ReviveFight[] }) {
             )}
             {state.playing ? "Pausa" : end ? "Volver a empezar" : "Reproducir"}
           </button>
-          <button type="button" className="btn btn--plate rv__btn" onClick={onNext} disabled={end}>
+          <button type="button" className="btn btn--plate rv__btn" onClick={onNext} aria-disabled={end}>
             Siguiente combate
             <svg className="ico" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M6 5l8 7-8 7M18 5v14" />
             </svg>
           </button>
-          <button type="button" className="btn btn--plate rv__btn" onClick={onEnd} disabled={end}>
+          <button type="button" className="btn btn--plate rv__btn" onClick={onEnd} aria-disabled={end}>
             Saltar al final
             <svg className="ico" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M5 5l7 7-7 7M12 5l7 7-7 7" />

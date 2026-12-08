@@ -3,10 +3,18 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { LiveIdle } from "@/components/live/live-idle";
-import { RevivePlayer, reviveMethodText, reviveModelText, reviveWinnerText } from "@/components/live/live-revive";
+import {
+  FILM_DEFAULT_WIDTH,
+  ReviveFilm,
+  RevivePlayer,
+  filmSize,
+  reviveMethodText,
+  reviveModelText,
+  reviveWinnerText,
+} from "@/components/live/live-revive";
 import { groupBoutsBySegment } from "@/lib/event-sections";
 import type { EventForecasts, FrozenForecast } from "@/lib/forecasts";
-import type { ReviveFight } from "@/lib/live-revive";
+import { fightSeconds, type ReviveFight } from "@/lib/live-revive";
 import type { SalaExtras } from "@/lib/live-view-types";
 import type { CardRoundRow } from "@/lib/queries/card-round-stats";
 import type { EventBout, EventBoutFighter, LastEventResults, NextEventHero } from "@/lib/types";
@@ -198,13 +206,86 @@ describe("LiveIdle · «Revive la última» (revive phase)", () => {
   });
 });
 
+describe("LiveIdle · the head's intro (review)", () => {
+  it("with the player: the replay, in the mock-up's words, not the covered recap", () => {
+    const out = text(render(sala(CARD_ROUNDS))).replace(/ ([,.])/g, "$1");
+    expect(out).toContain("Hoy, la última velada, UFC Fight Night: Riad, combate a combate, como si fuera en directo.");
+    expect(out).not.toContain("Hoy, cómo acabó la última velada");
+  });
+
+  it("no player (the record could not be read): the recap's words, as before", () => {
+    const out = text(render(sala(null))).replace(/ ([,.])/g, "$1");
+    expect(out).toContain("Hoy, cómo acabó la última velada, UFC Fight Night: Riad.");
+    expect(out).not.toContain("como si fuera en directo");
+  });
+});
+
+describe("ReviveFilm · its size follows its box (review)", () => {
+  const five: ReviveFight = {
+    fightId: 9,
+    segment: "Estelar",
+    weightClass: "Peso Medio",
+    division: "Middleweight",
+    red: { name: "A", fullName: "Ann A", headshotUrl: null, meta: "" },
+    blue: { name: "B", fullName: "Bea B", headshotUrl: null, meta: "" },
+    scheduledRounds: 5,
+    outcome: "blue",
+    method: "Decisión unánime",
+    endRound: 5,
+    endSeconds: 300,
+    rounds: [
+      { red: 19, blue: 7, redTd: 0, blueTd: 0 },
+      { red: 21, blue: 15, redTd: 0, blueTd: 1 },
+      { red: 30, blue: 13, redTd: 0, blueTd: 0 },
+      { red: 26, blue: 26, redTd: 2, blueTd: 0 },
+      { red: 18, blue: 15, redTd: 0, blueTd: 3 },
+    ],
+    model: null,
+  };
+  const film = (width: number, t = fightSeconds(five), started = true) =>
+    renderToStaticMarkup(createElement(ReviveFilm, { f: five, t, started, width }));
+
+  it("the size: the box's width between 300 and 640, 180 tall under 500 (the mock-up's film())", () => {
+    expect(filmSize(324)).toEqual({ w: 324, h: 180 });
+    expect(filmSize(200)).toEqual({ w: 300, h: 180 });
+    expect(filmSize(900)).toEqual({ w: 640, h: 200 });
+    expect(filmSize(0)).toEqual({ w: FILM_DEFAULT_WIDTH, h: 200 });
+    expect(filmSize(Number.NaN)).toEqual({ w: FILM_DEFAULT_WIDTH, h: 200 });
+  });
+
+  it("a phone (324 px): the viewBox IS the box, so the text keeps its true size", () => {
+    expect(film(324)).toContain('viewBox="0 0 324 180"');
+    expect(film(FILM_DEFAULT_WIDTH)).toContain('viewBox="0 0 640 200"');
+  });
+
+  it("narrow columns: the takedowns go under (blue) or over (red) the bar, centred; none beside it", () => {
+    const out = film(324);
+    expect(out).toContain(">3»<");
+    expect(out).toContain(">2»<");
+    expect(out).toContain(">»<");
+    // Centred on the column, never at its left (text-anchor end).
+    expect(out).not.toMatch(/text-anchor="end"[^>]*>\d?»</);
+    expect(out.match(/text-anchor="middle"[^>]*>\d?»</g)).toHaveLength(3);
+    // No per-round numbers beside the bars either: there is no room (they are in the list below).
+    expect(out).not.toMatch(/rv__v--r"[^>]*>30</);
+  });
+
+  it("the hint fits a 300 px film", () => {
+    const out = film(300, 0, false);
+    const x = Number(out.match(/class="rv__hintb" x="([\d.]+)"/)?.[1]);
+    expect(x).toBeGreaterThanOrEqual(0);
+    expect(x + 260).toBeLessThanOrEqual(300);
+  });
+});
+
 describe("RevivePlayer · its texts", () => {
   const fight: ReviveFight = {
     fightId: 1,
     segment: "Estelar",
     weightClass: "Peso Medio",
-    red: { name: "Adesanya", fullName: "Israel Adesanya", headshotUrl: null, meta: "Nigeria · 24-7-0" },
-    blue: { name: "Kopylov", fullName: "Roman Kopylov", headshotUrl: null, meta: "Rusia · 17-5-0" },
+    division: "Middleweight",
+    red: { name: "Adesanya", fullName: "Israel Adesanya", headshotUrl: null, meta: "Nigeria" },
+    blue: { name: "Kopylov", fullName: "Roman Kopylov", headshotUrl: null, meta: "Rusia" },
     scheduledRounds: 5,
     outcome: "blue",
     method: "Decisión unánime",
@@ -233,6 +314,66 @@ describe("RevivePlayer · its texts", () => {
     expect(out).not.toContain("rv__svg");
     expect(out).not.toContain("rv__rounds");
     expect(text(out)).toContain("Este combate no tiene acta por asaltos: solo su resultado.");
+  });
+
+  it("[review] a KO with no official round or time: the method alone, no fake «R3 final 5:00» in the bar", () => {
+    const ko: ReviveFight = { ...fight, method: "KO/TKO (golpes)", endRound: null, endSeconds: null, rounds: [], scheduledRounds: 3 };
+    expect(reviveMethodText(ko)).toBe("KO/TKO (golpes)");
+    expect(reviveMethodText({ ...ko, endRound: 1 })).toBe("KO/TKO (golpes) · R1");
+    const atEnd = { idx: 0, t: fightSeconds(ko), done: [true], playing: false, hold: 0 };
+    const out = renderToStaticMarkup(createElement(RevivePlayer, { fights: [ko], initial: atEnd }));
+    const clock = out.match(/<span class="rv__clock[^"]*"[^>]*>(.*?)<\/span>/)?.[1] ?? "";
+    expect(text(clock)).toBe("final");
+    expect(text(out)).not.toContain("5:00");
+    // Not started: a fight that knows no round has no clock at all (it would walk through R2, R3).
+    expect(renderToStaticMarkup(createElement(RevivePlayer, { fights: [ko] }))).not.toContain("rv__clock");
+  });
+
+  it("[review] a partial record with no official end: the film and the rounds never say «no se peleó»", () => {
+    const partial: ReviveFight = {
+      ...fight,
+      scheduledRounds: 3,
+      endRound: null,
+      endSeconds: null,
+      rounds: [
+        { red: 10, blue: 4, redTd: 0, blueTd: 0 },
+        { red: 7, blue: 9, redTd: 0, blueTd: 0 },
+      ],
+    };
+    const atEnd = { idx: 0, t: fightSeconds(partial), done: [true], playing: false, hold: 0 };
+    const out = renderToStaticMarkup(createElement(RevivePlayer, { fights: [partial], initial: atEnd }));
+    expect(text(out)).not.toContain("no se peleó");
+    expect(out).not.toContain("rv__nf");
+    expect(text(out)).toContain("R3 sin acta");
+    // With the official end in R2, R3 is «no se peleó» as before.
+    const ko = { ...partial, endRound: 2, endSeconds: 44 };
+    const out2 = renderToStaticMarkup(createElement(RevivePlayer, { fights: [ko], initial: { ...atEnd, t: fightSeconds(ko) } }));
+    expect(text(out2)).toContain("R3 no se peleó");
+    expect(out2).toContain("rv__nf");
+  });
+
+  it("[review] a women's fight with no headshot draws the female silhouette in the duel", () => {
+    const w: ReviveFight = { ...fight, division: "Women's Strawweight", weightClass: "Peso paja femenino" };
+    const out = renderToStaticMarkup(createElement(RevivePlayer, { fights: [w] }));
+    expect(out).toContain("silhouette-headshot-female");
+    expect(out).not.toContain("silhouette-headshot-male");
+  });
+
+  it("[review] the meta: the country alone; empty, no empty line", () => {
+    const out = renderToStaticMarkup(createElement(RevivePlayer, { fights: [{ ...fight, blue: { ...fight.blue, meta: "" } }] }));
+    expect(out).toContain("<small>Nigeria</small>");
+    expect(out).not.toContain("<small></small>");
+    expect(text(out)).not.toMatch(/\d+-\d+-\d+/);
+  });
+
+  it("[review] at the end «Siguiente» and «Saltar al final» stay focusable (aria-disabled, never `disabled`)", () => {
+    const atEnd = { idx: 0, t: fightSeconds(fight), done: [true], playing: false, hold: 0 };
+    const out = renderToStaticMarkup(createElement(RevivePlayer, { fights: [fight], initial: atEnd }));
+    expect(out).not.toMatch(/<button[^>]*\sdisabled[=\s>]/);
+    expect(out.match(/aria-disabled="true"/g)).toHaveLength(2);
+    expect(text(out)).toContain("Volver a empezar");
+    const first = renderToStaticMarkup(createElement(RevivePlayer, { fights: [fight] }));
+    expect(first.match(/aria-disabled="false"/g)).toHaveLength(2);
   });
 
   it("[pro] no % in the markup of the room with the switch on", () => {

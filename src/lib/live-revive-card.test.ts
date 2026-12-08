@@ -177,10 +177,44 @@ describe("reviveCard", () => {
     expect(out[0]).toMatchObject({ outcome: "draw", model: { corner: "red", pct: 70, verdict: null } });
   });
 
-  it("names by surname; country in Spanish and record as meta", () => {
-    expect(card[1].red).toMatchObject({ name: "Fighter3", fullName: "Red Fighter3", meta: "Brasil · 10-2-0" });
-    expect(card[1].blue.meta).toBe("10-2-0");
+  it("names by surname; the meta is the country in Spanish only, \"\" when unknown", () => {
+    expect(card[1].red).toMatchObject({ name: "Fighter3", fullName: "Red Fighter3", meta: "Brasil" });
+    expect(card[1].blue.meta).toBe("");
     expect(card[1].weightClass).toBe("Peso Medio");
+    expect(card[1].division).toBe("Middleweight");
+  });
+
+  it("[review] no record in the meta: today's record already counts the fight being replayed (no spoiler)", () => {
+    // The red corner WON this fight; the card's 10-2-0 is after it. Neither it nor a guess goes out.
+    expect(card[1].outcome).toBe("red");
+    for (const f of card) {
+      expect(f.red.meta).not.toMatch(/\d+-\d+-\d+/);
+      expect(f.blue.meta).not.toMatch(/\d+-\d+-\d+/);
+    }
+  });
+
+  it("[review] the raw weight class goes with the fight: a women's fight draws the female silhouette", () => {
+    const w = bout(8, 1, "main", "red", { weightClass: "Women's Strawweight" });
+    const out = reviveCard(event([w]), rows(w, [[1, 1], [2, 2], [3, 3]]), null, false)!;
+    expect(out[0].division).toBe("Women's Strawweight");
+  });
+
+  it("[review] an official end with no time: the round stays, no time; with no round, neither (never a guessed end)", () => {
+    const noTime = bout(9, 1, "main", "red", { method: "KO/TKO", endRound: 1, endTime: null, scheduledRounds: 3 });
+    const a = reviveCard(event([noTime]), [], null, false)!;
+    expect(a[0]).toMatchObject({ endRound: 1, endSeconds: null, rounds: [], scheduledRounds: 3 });
+    const bad = bout(10, 1, "main", "red", { method: "KO/TKO", endRound: 1, endTime: "garbage", scheduledRounds: 3 });
+    expect(reviveCard(event([bad]), [], null, false)![0]).toMatchObject({ endRound: 1, endSeconds: null });
+    const noEnd = bout(11, 1, "main", "red", { method: "KO/TKO", endRound: null, endTime: null, scheduledRounds: 3 });
+    expect(reviveCard(event([noEnd]), [], null, false)![0]).toMatchObject({ endRound: null, endSeconds: null, scheduledRounds: 3 });
+  });
+
+  it("[review] an unknown schedule is not 3 by default: only the rounds the record knows", () => {
+    const b = bout(12, 1, "main", "red", { method: "KO/TKO", endRound: null, endTime: null, scheduledRounds: null });
+    expect(reviveCard(event([b]), [], null, false)![0].scheduledRounds).toBe(1);
+    const two = reviveCard(event([b]), rows(b, [[5, 2], [9, 1]]), null, false)![0];
+    expect(two).toMatchObject({ scheduledRounds: 2, endRound: null });
+    expect(two.rounds).toHaveLength(2);
   });
 
   it("no fight with a result: no card", () => {

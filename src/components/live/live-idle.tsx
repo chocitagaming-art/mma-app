@@ -168,7 +168,7 @@ function Lights({ hero, now }: { hero: NextEventHero; now: Date }) {
   );
 }
 
-function intro(hero: NextEventHero | null, last: LastEventResults | null, now: Date): ReactNode {
+function intro(hero: NextEventHero | null, last: LastEventResults | null, now: Date, replay: boolean): ReactNode {
   if (!hero) {
     return (
       <>
@@ -181,7 +181,14 @@ function intro(hero: NextEventHero | null, last: LastEventResults | null, now: D
     return (
       <>
         Entre semana, esta página no se queda vacía: cada día enseña lo que toca.
-        {last ? (
+        {last && replay ? (
+          // [d-20] With «Revive la última» on the page (the mock-up's Sunday-Wednesday words). «La
+          // última», not the mock-up's «la del sábado pasado»: after a week with no card it is older.
+          <>
+            {" "}
+            Hoy, la última velada, <b>{last.name}</b>, combate a combate, como si fuera en directo.
+          </>
+        ) : last ? (
           <>
             {" "}
             Hoy, cómo acabó la última velada, <b>{last.name}</b>.
@@ -202,7 +209,18 @@ function intro(hero: NextEventHero | null, last: LastEventResults | null, now: D
   );
 }
 
-function Head({ hero, last, now }: { hero: NextEventHero | null; last: LastEventResults | null; now: Date }) {
+function Head({
+  hero,
+  last,
+  now,
+  replay = false,
+}: {
+  hero: NextEventHero | null;
+  last: LastEventResults | null;
+  now: Date;
+  /** «Revive la última» is on the page: the intro announces the replay, not the recap (covered below it). */
+  replay?: boolean;
+}) {
   const week = salaWeek(hero, now);
   return (
     <section className="sala air" aria-labelledby="idle-h">
@@ -218,7 +236,7 @@ function Head({ hero, last, now }: { hero: NextEventHero | null; last: LastEvent
             <h1 className="sala__h" id="idle-h">
               La sala <span>{salaTitle(hero, now)}</span>
             </h1>
-            <p className="sala__p">{intro(hero, last, now)}</p>
+            <p className="sala__p">{intro(hero, last, now, replay)}</p>
             {hero ? null : (
               <div className="sala__act">
                 <Link className="btn btn--go" href="/eventos?view=proximos">
@@ -756,7 +774,7 @@ export function LiveIdle({
   const revive = phase === "revive" && last && sala?.last ? reviveCard(last, sala.last.cardRounds ?? null, sala.last.forecasts, pro) : null;
   return (
     <div className="idle">
-      <Head hero={hero} last={last} now={now} />
+      <Head hero={hero} last={last} now={now} replay={revive != null} />
       {fallback ? <Watch event={hero} /> : null}
       {revive && last ? (
         <ReviveRoom>
