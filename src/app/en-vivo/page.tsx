@@ -12,6 +12,7 @@ import { LiveDuel, LivePrediction, openerNoOddsNote } from "@/components/live/li
 import { LiveFilm } from "@/components/live/live-film";
 import { LiveHead, LiveTicker, type LiveHeadEvent } from "@/components/live/live-head";
 import { LiveIdle } from "@/components/live/live-idle";
+import { IdleRefresh } from "@/components/live/idle-refresh";
 import { LiveNight } from "@/components/live/live-night";
 import { LiveStatsBand, type SlotTimes } from "@/components/live/live-stats-band";
 import { ResultDrop } from "@/components/live/result-drop";
@@ -19,6 +20,7 @@ import { mainBoutOf } from "@/lib/event-card";
 import { parseEventTimestamp } from "@/lib/event-time";
 import { cardHeading } from "@/lib/live-card-heading";
 import type { LiveFightStats } from "@/lib/live-stats";
+import { idleWakeAt } from "@/lib/idle-refresh";
 import { loadLiveExtras } from "@/lib/live-extras";
 import { LIVE_PLAYER_COLUMN } from "@/lib/live-player-column";
 import { loadLiveSnapshot, withFixtureSignal } from "@/lib/live-snapshot";
@@ -227,6 +229,9 @@ export default async function LivePage() {
     return (
       <div className="dir" {...fixtureMark}>
         <LiveIdle hero={extras.nextHero} last={extras.lastEvent} sala={extras.sala ?? null} now={now} />
+        {/* [d-20] Refreshes itself cheaply (visible tab, every few minutes, and
+            just after the previa / live instants): «se enciende sola» is true. */}
+        <IdleRefresh wakeAt={idleWakeAt(extras.nextHero, now.getTime())} />
         {message}
       </div>
     );

@@ -70,10 +70,10 @@ export type LiveNowPayload = {
 // La ventana "live" se abre un poco antes del primer combate (la gente llega
 // pronto) y se cierra unas horas después del inicio del main card (los eventos
 // más largos rondan las 4-5 h de cartelera estelar + prelims ya consumidos).
-const LIVE_EARLY_MARGIN_MS = 30 * 60_000;
+export const LIVE_EARLY_MARGIN_MS = 30 * 60_000;
 const LIVE_AFTER_MAIN_MS = 8 * 3_600_000;
 // "pre" = el evento arranca dentro de las próximas 24 h.
-const PRE_WINDOW_MS = 24 * 3_600_000;
+export const PRE_WINDOW_MS = 24 * 3_600_000;
 
 // ── Qué dicen el chip del header y el CTA de la home ────────────────────────
 //
