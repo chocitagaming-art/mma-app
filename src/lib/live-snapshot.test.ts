@@ -362,11 +362,52 @@ describe("loadLiveSnapshot · canned mode", () => {
   });
 
   // 7-dic: + «jueces» (a «sellando») and «descanso» (a «combate»), two more instants of the night.
-  // [d-20] 8-dic: + «sin-semana», «La sala» on its Thursday (a «sin»).
-  it("the seven states of the page, plus the judges' wait, the break and the room's Thursday", () => {
+  // [d-20] 8-dic: + «sin-semana», «La sala» on its Thursday (a «sin»), and «sin-viernes», its Friday.
+  it("the seven states of the page, plus the judges' wait, the break and the room's Thursday and Friday", () => {
     expect([...EN_VIVO_FIXTURE_STATES].sort()).toEqual(
-      ["combate", "descanso", "entre", "jueces", "previa", "resultado", "sellando", "sin", "sin-semana", "terminado"],
+      ["combate", "descanso", "entre", "jueces", "previa", "resultado", "sellando", "sin", "sin-semana", "sin-viernes", "terminado"],
     );
+  });
+
+  // [d-20] «sin-viernes» at any hour: the night is «tomorrow» (diasHastaLaVelada 1) and its first
+  // segment more than 24 h away (the porra open, no real server would be on the preview yet),
+  // including the hour before Madrid's 06:00 cut (05:30 Madrid = 04:30Z in December).
+  for (const at of ["2026-12-04T13:00:00Z", "2026-12-04T22:30:00Z", "2026-12-04T04:30:00Z", "2026-12-04T04:59:00Z", "2026-12-04T23:59:00Z"]) {
+    it(`sin-viernes: the next night is tomorrow and the porra is open, now = ${at}`, async () => {
+      const now = new Date(at);
+      const { enVivoFixtureExtras } = await import("@/lib/__fixtures__/en-vivo-estados");
+      const { diasHastaLaVelada } = await import("@/lib/ufc-today");
+      const { firstSegmentStart, PRE_WINDOW_MS } = await import("@/lib/live-event");
+      const extras = enVivoFixtureExtras("sin-viernes", false, now);
+      const event = extras.sala!.next!.event;
+      expect(diasHastaLaVelada(event, now)).toBe(1);
+      expect(diasHastaLaVelada(extras.nextHero!, now)).toBe(1);
+      expect(firstSegmentStart(event)!.getTime() - now.getTime()).toBeGreaterThan(PRE_WINDOW_MS);
+      // every fight frozen, no morning preview
+      expect(extras.sala!.next!.forecasts!.model).toHaveLength(event.bouts.length);
+      expect(extras.sala!.next!.previews).toEqual({});
+    });
+  }
+
+  // [d-20] «Revive la última», canned: the 1100's record per round derived from its stored samples.
+  it("cannedCardRounds: both corners in every round up to each fight's official end", async () => {
+    const { cannedCardRounds } = await import("@/lib/__fixtures__/en-vivo-estados");
+    const rows = cannedCardRounds();
+    const fights = new Set(rows.map((r) => r.fightId));
+    // every fight of the 1100 has a result and samples reaching its official end: all twelve get a film
+    expect(fights.has(18718)).toBe(true);
+    expect(fights.size).toBe(12);
+    for (const id of fights) {
+      const own = rows.filter((r) => r.fightId === id);
+      const rounds = Math.max(...own.map((r) => r.round));
+      expect(own).toHaveLength(rounds * 2);
+      for (const r of own) {
+        expect(r.sigStrikesLanded).toBeGreaterThanOrEqual(0);
+        expect(r.takedownsLanded).toBeGreaterThanOrEqual(0);
+      }
+    }
+    // the main event: KO in round 2
+    expect(Math.max(...rows.filter((r) => r.fightId === 18718).map((r) => r.round))).toBe(2);
   });
 
   it("jueces: ESPN at «End R3» (of 3) 90 s ago, 'in' and no Final → sealing at the judges, nothing on", async () => {

@@ -43,6 +43,9 @@ export const EN_VIVO_FIXTURE_STATES = [
   // [d-20] «La sala» on its Thursday: no event, the next one two days ahead
   // («semana»: the week, the schedule, the preview). «sin» is its Tuesday («revive»).
   "sin-semana",
+  // [d-20] «La sala» on its Friday: the next event ONE day ahead («Pesaje y pronóstico»):
+  // the weigh-in first, every fight frozen as cards, the porra, «Listo» and the .ics.
+  "sin-viernes",
 ] as const;
 export type EnVivoFixtureState = (typeof EN_VIVO_FIXTURE_STATES)[number];
 

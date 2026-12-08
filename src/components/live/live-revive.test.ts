@@ -5,7 +5,9 @@ import { describe, expect, it } from "vitest";
 import { LiveIdle } from "@/components/live/live-idle";
 import {
   FILM_DEFAULT_WIDTH,
+  ReviveAfterReveal,
   ReviveFilm,
+  ReviveRoom,
   RevivePlayer,
   filmSize,
   reviveMethodText,
@@ -380,5 +382,29 @@ describe("RevivePlayer · its texts", () => {
     const out = render(sala(CARD_ROUNDS), TUESDAY, true);
     expect(out).toContain('data-revive=""');
     expect(text(out)).not.toMatch(/\d+ %/);
+  });
+});
+
+// [d-20] What would spoil the replay (the porra's Sunday result) waits for the room to be
+// uncovered. Server markup: a room starts covered, so nothing; outside a room, drawn as is.
+// The uncovering itself (the button, the replay's end) is the e2e's (directo-sin-velada.spec.ts).
+describe("ReviveAfterReveal · holds its children until the replay is uncovered", () => {
+  const child = createElement("p", { className: "spoiler" }, "Tu porra: 3 de 5");
+
+  it("inside a room, not yet uncovered: nothing in the server's markup", () => {
+    const out = renderToStaticMarkup(createElement(ReviveRoom, null, createElement(ReviveAfterReveal, null, child)));
+    expect(out).toBe("");
+  });
+
+  it("outside a room (no replay on the page): its children as they are", () => {
+    const out = renderToStaticMarkup(createElement(ReviveAfterReveal, null, child));
+    expect(out).toBe('<p class="spoiler">Tu porra: 3 de 5</p>');
+  });
+
+  it("the room itself draws no box: its other children pass through", () => {
+    const out = renderToStaticMarkup(
+      createElement(ReviveRoom, null, createElement("section", { id: "s" }), createElement(ReviveAfterReveal, null, child)),
+    );
+    expect(out).toBe('<section id="s"></section>');
   });
 });

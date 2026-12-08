@@ -204,7 +204,10 @@ describe("/en-vivo · estados-directo (the seven states, canned 1100)", () => {
     expect(pace(html)).toBeNull();
     expect(liveRegions(html).filter((tag) => !tag.startsWith('<span class="sr-only" aria-live'))).toHaveLength(1);
     // the film's own readout (film-chart-interactive: speaks only the point the reader picks; no refresh here)
-    expect(liveRegions(html).length).toBeLessThanOrEqual(2);
+    // and, [d-20] with the card's record, the replay's (empty on the server: it speaks only when a fight the
+    // reader is playing ends)
+    expect(liveRegions(html).length).toBeLessThanOrEqual(3);
+    expect(html).toContain('<span class="sr-only" aria-live="polite"></span>');
     // No stage of the night: no duel, no player cell, no card.
     expect(html).not.toContain('class="ahora');
     expect(html).not.toContain('class="tvw"');
@@ -231,6 +234,48 @@ describe("/en-vivo · estados-directo (the seven states, canned 1100)", () => {
     expect(liveRegions(html).filter(porraLine)).toHaveLength(1);
     expect(html).toContain('<p class="sr-only" aria-live="polite"></p>');
     expect(html).not.toMatch(/class="sala__pscore"[^>]*aria-live/);
+  });
+
+  it("sin: [d-20] «Revive la última» above the recap, which the server sends readable (the cover is the client's)", async () => {
+    const html = await render("sin");
+    expect(html).toContain('aria-labelledby="revive-t"');
+    expect(html).toContain('data-revive=""');
+    expect(texto(html)).toContain("Revive la última");
+    expect(texto(html)).toContain("Reproducir");
+    // the recap is wrapped by the veil but NOT hidden in the server's markup
+    expect(html).toMatch(/<div tabindex="-1" class="rvv__in" data-revive-recap="">/);
+    expect(html).not.toContain("data-revive-veil");
+    expect(html.indexOf('aria-labelledby="revive-t"')).toBeLessThan(html.indexOf('aria-labelledby="recap-t"'));
+  });
+
+  it("sin-viernes: [d-20] «La sala» on its Friday: «Pesaje y pronóstico», the frozen forecast as cards, the porra and the .ics", async () => {
+    const html = await render("sin-viernes");
+    expect(html).toMatch(/^<div class="dir"[^>]*data-en-vivo-fixture="sin-viernes"/);
+    expect(count(html, /<h1[ >]/)).toBe(1);
+    expect(html).toMatch(/<h1 class="sala__h" id="idle-h">La sala <span>Pesaje y pronóstico<\/span><\/h1>/);
+    const order = [...html.matchAll(/<section [^>]*aria-labelledby="([^"]+)"/g)].map((m) => m[1]);
+    expect(order).toEqual(["idle-h", "semana-t", "horario-t", "ver-t", "previa-t", "porra-t"]);
+    // every fight frozen: the block is «El pronóstico, congelado», drawn as cards, not rows
+    expect(texto(html)).toContain("El pronóstico, congelado");
+    expect(html).toContain('class="sala__prono"');
+    expect(html).not.toContain('class="sala__pvl"');
+    expect(html).not.toMatch(/class="sala__pv[ "]/);
+    // the 1100's twelve fights, every card frozen
+    expect(count(html, /<li class="sala__pc[ "][^>]*data-src="congelado"/)).toBe(12);
+    expect(html).not.toContain('data-src="previa"');
+    // the weigh-in is the Friday's news
+    expect(html).toContain("Pesaje oficial");
+    // «Listo para el …»: the broadcast fixed by hand and the model on every fight
+    expect(texto(html)).toMatch(/Listo para el \p{L}+/u);
+    expect(texto(html)).toMatch(/Vídeo/);
+    expect(texto(html)).toMatch(/Modelo/);
+    // the porra and the schedule's .ics
+    expect(count(html, /class="sala__pq[ "]/)).toBeGreaterThan(0);
+    // still open: the porra closes 24 h before the first segment, and the canned Friday stays short of that
+    expect(html.slice(html.indexOf('aria-labelledby="porra-t"'))).not.toContain('disabled=""');
+    expect(html).toMatch(/href="\/eventos\/1100\/calendario\.ics"/);
+    expect(srMessages(html)).toEqual(["Ahora no hay velada en directo."]);
+    expect(pace(html)).toBeNull();
   });
 
   it("previa: the event's h1, «Previa», «La velada empieza hoy a las 16:00.» and 90 s", async () => {

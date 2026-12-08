@@ -3,14 +3,18 @@ import { groupBoutsBySegment } from "@/lib/event-sections";
 import { parseEventTimestamp } from "@/lib/event-time";
 import type { EnVivoFixtureState, LiveSnapshot } from "@/lib/live-snapshot";
 import { mainBoutOf } from "@/lib/event-card";
-import { mapFightTimelineSample } from "@/lib/fight-timeline";
+import { mapFightTimelineSample, periodForSeconds, timelineElapsed, type FightTimelineSample } from "@/lib/fight-timeline";
+import { filmRoundStrikes } from "@/lib/film-marks";
 import type { EventForecasts, FrozenForecast } from "@/lib/forecasts";
+import { PRE_WINDOW_MS, firstSegmentStart } from "@/lib/live-event";
 import type { LiveExtras, SalaExtras } from "@/lib/live-view-types";
 import { marketFavorite } from "@/lib/odds";
 import type { FightPreview } from "@/lib/previews";
+import type { CardRoundRow } from "@/lib/queries/card-round-stats";
 import type { WinnerBody } from "@/lib/queries/event-form";
 import { replayVelada, type VeladaGuardada } from "@/lib/replay-velada";
 import type { EventBout, EventDetail, EventWeighIn, LastEventResults, NextEventHero } from "@/lib/types";
+import { diasHastaLaVelada } from "@/lib/ufc-today";
 
 // The /en-vivo states with canned data (EN_VIVO_FIXTURE=1 + the
 // `en_vivo_fixture` cookie, see lib/live-snapshot.ts).
@@ -76,6 +80,7 @@ const INSTANTS: Record<EnVivoFixtureState, number> = {
   // Past getLiveEventCandidate's window (start + 10 h): no event at all.
   sin: ms("2026-11-21 18:00:00+00") + 11 * 60 * MINUTE,
   "sin-semana": ms("2026-11-21 18:00:00+00") + 11 * 60 * MINUTE,
+  "sin-viernes": ms("2026-11-21 18:00:00+00") + 11 * 60 * MINUTE,
 };
 
 /** The instant of the 1100 each canned state plays (for tests that replay it). */
@@ -183,8 +188,25 @@ const NO_BODY: WinnerBody = {
   standingBodyUrlR: null,
 };
 
-/** The 1100 with its main card `days` ahead of `now` (the next event of «sin»). */
+/**
+ * The 1100 with its main card `days` ahead of `now` (the next event of «sin»).
+ * `days` 1 («sin-viernes») is special: its FIRST segment must stay more than
+ * PRE_WINDOW_MS (24 h) away, or the porra is closed (lib/live-porra.ts
+ * porraDeadline: it closes when the room goes) and a real server would already
+ * be on the night's preview. So the first segment goes 24 h plus a margin
+ * ahead, the largest margin that still keeps the night on «tomorrow»'s logical
+ * day (diasHastaLaVelada 1: only around Madrid's 06:00 cut does it shrink).
+ */
 function aheadVelada(now: Date, days: number): VeladaGuardada {
+  if (days === 1) {
+    const first = firstSegmentStart(V.event);
+    if (first) {
+      for (const margin of [120, 60, 30, 10, 1].map((m) => m * MINUTE).concat(30 * SECOND, SECOND)) {
+        const shifted = shiftVelada(V, now.getTime() + PRE_WINDOW_MS + margin - first.getTime());
+        if (diasHastaLaVelada(shifted.event, now) === 1) return shifted;
+      }
+    }
+  }
   return shiftVelada(V, now.getTime() + days * 24 * 60 * MINUTE - ms(V.event.startTime as string));
 }
 
@@ -272,25 +294,101 @@ function cannedPreviewOf(bout: EventBout, i: number, at: Date): FightPreview {
   };
 }
 
-/** «revive»: the 1100's main event (its last sample as the figures' source, no record) and made-up forecasts. */
+function samplesOf(fightId: number): FightTimelineSample[] {
+  return V.samples
+    .filter((row) => row.fight_id === fightId)
+    .map(mapFightTimelineSample)
+    .filter((x): x is FightTimelineSample => x != null);
+}
+
+/** Takedowns landed in each round 1..rounds, from ESPN's cumulative `tdl` (same round cut as filmRoundStrikes). */
+function takedownsPerRound(samples: readonly FightTimelineSample[], fighterId: number, rounds: number): number[] {
+  const firstPost = samples.findIndex((s) => s.state === "post");
+  const night = firstPost < 0 ? samples : samples.slice(0, firstPost + 1);
+  const elapsed = timelineElapsed(night);
+  const atEnd: (number | null)[] = Array(rounds + 1).fill(null);
+  night.forEach((sample, i) => {
+    const tdl = sample.byFighter[String(fighterId)]?.tdl;
+    const p = periodForSeconds(elapsed[i]);
+    if (tdl != null && p <= rounds) atEnd[p] = tdl;
+  });
+  const out: number[] = [];
+  let prev = 0;
+  for (let p = 1; p <= rounds; p++) {
+    const cur = atEnd[p] ?? prev;
+    out.push(Math.max(0, cur - prev));
+    prev = cur;
+  }
+  return out;
+}
+
+/**
+ * [d-20] «Revive la última», canned: the record per round of the whole 1100
+ * (what getCardRoundStats reads from fight_stats_rounds), DERIVED from the
+ * night's stored ESPN samples: significant strikes per round as the live film
+ * cuts them (filmRoundStrikes), takedowns from the cumulative `tdl`. Not
+ * UFCStats' official record, but real figures of that night. A fight whose
+ * samples do not reach its official last round gets no rows (as a fight with
+ * an incomplete record: its result, no film).
+ */
+export function cannedCardRounds(): CardRoundRow[] {
+  const rows: CardRoundRow[] = [];
+  for (const bout of V.event.bouts) {
+    const redId = bout.red.id;
+    const blueId = bout.blue.id;
+    if (redId == null || blueId == null || bout.endRound == null) continue;
+    const samples = samplesOf(bout.fightId);
+    const rounds = filmRoundStrikes(samples, redId, blueId);
+    if (rounds.length !== bout.endRound) continue;
+    const td = { red: takedownsPerRound(samples, redId, rounds.length), blue: takedownsPerRound(samples, blueId, rounds.length) };
+    rounds.forEach((r, i) => {
+      rows.push(
+        { fightId: bout.fightId, fighterId: redId, round: r.round, sigStrikesLanded: r.red.ssl, takedownsLanded: td.red[i] },
+        { fightId: bout.fightId, fighterId: blueId, round: r.round, sigStrikesLanded: r.blue.ssl, takedownsLanded: td.blue[i] },
+      );
+    });
+  }
+  // getCardRoundStats' order: fight, round, fighter.
+  return rows.sort((a, b) => a.fightId - b.fightId || a.round - b.round || a.fighterId - b.fighterId);
+}
+
+/** «revive»: the 1100's main event (its last sample as the figures' source), its card's record per round and made-up forecasts. */
 function cannedSalaRevive(): SalaExtras {
   const main = mainBoutOf(V.event.bouts);
-  const samples = main ? V.samples.filter((row) => row.fight_id === main.fightId) : [];
-  const last = samples[samples.length - 1];
+  const raw = main ? V.samples.filter((row) => row.fight_id === main.fightId) : [];
+  const last = raw[raw.length - 1];
   return {
     last: {
       mainRaw: last ? { official: [], sample: last.stats, scorecards: [] } : null,
-      samples: samples.map(mapFightTimelineSample).filter((x): x is NonNullable<typeof x> => x != null),
+      samples: main ? samplesOf(main.fightId) : [],
       acta: [],
       forecasts: cannedForecasts(V.event.bouts),
+      cardRounds: cannedCardRounds(),
     },
     next: null,
   };
 }
 
-/** «semana»: the 1100 two days ahead with no results, its weigh-in, the main event frozen and the rest as previews. */
-function cannedSalaSemana(now: Date): SalaExtras {
-  const ahead = aheadVelada(now, 2).event;
+// [d-20] «sin-viernes»: EVERY fight frozen, so the block is «El pronóstico, congelado» (cards
+// on the Friday). The model's figure for a fight with no odds (21570) is a fixed made-up 0.58;
+// the bookmakers' line only where there are odds.
+function cannedFrozenAll(bouts: EventBout[]): EventForecasts {
+  const model = bouts.flatMap((b, i) => {
+    const fromOdds = cannedForecast("model", b, i);
+    if (fromOdds.length > 0 || b.red.id == null || b.blue.id == null) return fromOdds;
+    const pRed = 0.58;
+    return [{ source: "model" as const, fightId: b.fightId, redId: b.red.id, blueId: b.blue.id, pRed, reason: null, lowConfidence: false, factors: [] }];
+  });
+  return { ours: [], model, casas: bouts.flatMap((b, i) => cannedForecast("casas", b, i)) };
+}
+
+/**
+ * «semana»: the 1100 `days` ahead with no results, its weigh-in, the main event
+ * frozen and the rest as previews (Thursday, 2 days); with `frozenAll` (Friday,
+ * 1 day: «Pesaje y pronóstico») every fight frozen and no preview.
+ */
+function cannedSalaSemana(now: Date, days = 2, frozenAll = false): SalaExtras {
+  const ahead = aheadVelada(now, days).event;
   const bouts = ahead.bouts.map((b) => ({ ...b, winnerId: null, method: null, endRound: null, endTime: null }));
   const event: EventDetail = { ...ahead, status: "upcoming", bouts, 
     // Made-up ids (no such videos): the e2e fake YouTube, and the facade mounts no iframe until played.
@@ -302,7 +400,7 @@ function cannedSalaSemana(now: Date): SalaExtras {
   const main = mainBoutOf(bouts);
   const previews: Record<number, FightPreview> = {};
   bouts
-    .filter((b) => b !== main)
+    .filter((b) => !frozenAll && b !== main)
     .forEach((b, i) => {
       previews[b.fightId] = cannedPreviewOf(b, i, now);
     });
@@ -311,7 +409,7 @@ function cannedSalaSemana(now: Date): SalaExtras {
     next: {
       event,
       weighIns: ((V as unknown as { weighIns?: EventWeighIn[] }).weighIns ?? []) as EventWeighIn[],
-      forecasts: cannedForecasts(bouts, (b) => b === main),
+      forecasts: frozenAll ? cannedFrozenAll(bouts) : cannedForecasts(bouts, (b) => b === main),
       previews,
     },
   };
@@ -322,14 +420,16 @@ export function enVivoFixtureExtras(
   hasFocus: boolean,
   now: Date,
 ): LiveExtras {
-  const idle = state === "sin" || state === "sin-semana";
-  const semana = state === "sin-semana";
+  const idle = state === "sin" || state === "sin-semana" || state === "sin-viernes";
+  // Days to the next night: Friday 1, Thursday 2, Tuesday («revive») 4.
+  const days = state === "sin-viernes" ? 1 : state === "sin-semana" ? 2 : 4;
+  const semana = days <= 2;
   return {
     bodies: hasFocus ? { red: NO_BODY, blue: NO_BODY } : null,
-    nextHero: idle ? nextHero(now, semana ? 2 : 4) : null,
+    nextHero: idle ? nextHero(now, days) : null,
     lastEvent: idle ? lastEvent() : null,
     // The 1100's main event has a winner: his figure is drawn from his headshot (no base, no network).
     lastWinnerBody: idle ? NO_BODY : null,
-    sala: idle ? (semana ? cannedSalaSemana(now) : cannedSalaRevive()) : null,
+    sala: idle ? (semana ? cannedSalaSemana(now, days, days === 1) : cannedSalaRevive()) : null,
   };
 }

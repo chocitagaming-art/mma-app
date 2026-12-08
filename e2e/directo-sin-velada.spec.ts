@@ -8,7 +8,10 @@ import { expectNoHorizontalOverflow } from "./helpers";
 //   · «sin» (its Tuesday, «revive»): «Así acabó la última», the night's figures, the main event's
 //     film and the model's hits;
 //   · «sin-semana» (its Thursday): the week (press conference, face-off, weigh-in), the schedule,
-//     where to watch it and the model's preview.
+//     where to watch it and the model's preview;
+//   · «sin-viernes» (its Friday, «Pesaje y pronóstico»): the same, the preview as frozen cards.
+// Phase 2: «sin» opens with «Revive la última» (the player) and the recap goes under a spoiler
+// cover put on after hydration; the porra keeps its picks in localStorage.
 // Same order on a desktop and a phone; nothing wider than the screen. Canned data (cookie
 // en_vivo_fixture, server with EN_VIVO_FIXTURE=1): it FAILS, it does not skip, without it.
 
@@ -18,7 +21,7 @@ test.beforeEach(({}, testInfo) => {
   test.skip(!PROJECTS.has(testInfo.project.name), "directo-sin-velada: escritorio-dark and movil-dark are enough");
 });
 
-async function openRoom(page: Page, context: BrowserContext, baseURL: string | undefined, state: "sin" | "sin-semana") {
+async function openRoom(page: Page, context: BrowserContext, baseURL: string | undefined, state: "sin" | "sin-semana" | "sin-viernes") {
   const host = new URL(baseURL ?? "http://localhost:3217").hostname;
   await context.addCookies([{ name: "en_vivo_fixture", value: state, domain: host, path: "/" }]);
   await page.goto("/en-vivo");
@@ -51,8 +54,64 @@ test("d-20: la sala del martes, «Así acabó la última», sin el cara a cara d
   await expect(page.locator(".dir .sala__mark")).toContainText(/El modelo acertó \d+ de \d+/);
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    expect(await blockOrder(page), `${width} px`).toEqual(["idle-h", "recap-t"]);
+    // [d-20] phase 2: «Revive la última» above the recap (the recap's content goes under its spoiler cover)
+    expect(await blockOrder(page), `${width} px`).toEqual(["idle-h", "revive-t", "recap-t"]);
     await expectNoHorizontalOverflow(page, `/en-vivo sala (martes) a ${width} px`);
+  }
+});
+
+test("d-20: «Revive la última» tapa el resumen tras hidratar y lo destapa con «Ver cómo acabó» o «Saltar al final»", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await openRoom(page, context, baseURL, "sin");
+  const player = page.locator(".dir [data-revive]");
+  const veil = page.locator(".dir [data-revive-veil]");
+  const recap = page.locator(".dir [data-revive-recap]");
+  await expect(player).toHaveCount(1);
+  await expect(player.getByRole("button", { name: /Reproducir/ })).toBeVisible();
+  // the cover is the client's: it appears once the page is hydrated, and the recap goes hidden
+  await expect(veil).toBeVisible();
+  await expect(recap).toBeHidden();
+  await page.getByRole("button", { name: /Ver cómo acabó/ }).click();
+  await expect(veil).toHaveCount(0);
+  await expect(recap).toBeVisible();
+  await expect(page.locator(".dir #recap-t")).toBeVisible();
+  // a new visit covers it again; skipping the replay to its end uncovers it too
+  await page.reload();
+  await expect(veil).toBeVisible();
+  await player.getByRole("button", { name: /Saltar al final/ }).click();
+  await expect(veil).toHaveCount(0);
+  await expect(recap).toBeVisible();
+  await expectNoHorizontalOverflow(page, "/en-vivo revive destapado");
+});
+
+test("d-20: la sala del viernes, «Pesaje y pronóstico»: el pronóstico congelado en tarjetas y la porra guardada", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await openRoom(page, context, baseURL, "sin-viernes");
+  await expect(page.locator("h1")).toHaveText(/La sala\s*Pesaje y pronóstico/);
+  await expect(page.locator(".dir #previa-t")).toContainText("El pronóstico, congelado");
+  await expect(page.locator(".dir .sala__pc")).not.toHaveCount(0);
+  await expect(page.locator('.dir .sala__pc[data-src="previa"]')).toHaveCount(0);
+  await expect(page.locator(".dir .sala__pv")).toHaveCount(0);
+  await expect(page.locator('.dir a[href$="/calendario.ics"]')).toHaveCount(1);
+  // the porra: a pick survives a reload (localStorage)
+  await page.evaluate(() => {
+    for (const k of Object.keys(localStorage)) if (k.startsWith("mmastatus:porra:")) localStorage.removeItem(k);
+  });
+  await page.reload();
+  const pick = page.locator(".dir .sala__pq").first().locator("button.b");
+  await pick.click();
+  await expect(pick).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(page.locator(".dir .sala__pq").first().locator("button.b")).toHaveAttribute("aria-pressed", "true");
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expectNoHorizontalOverflow(page, `/en-vivo sala (viernes) a ${width} px`);
   }
 });
 
