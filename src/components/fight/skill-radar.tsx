@@ -34,7 +34,7 @@ export function SkillRadar({
   return (
     <>
       {headline ? (
-        <p className="titular rdr-titular" data-radar-headline="">
+        <p className="titular titular--b rdr-titular" data-radar-headline="">
           {headline.parts.map((p, i) =>
             p.b ? (
               <b key={i} className={p.corner === "blue" ? "t-blue" : undefined}>

@@ -69,9 +69,11 @@ describe("SkillRadar (server markup)", () => {
 });
 
 describe("SkillRadar · the headline (slot 7, option A)", () => {
+  // Mock-up A (8-dic-2026, side by side): the radar's headline is a band
+  // headline (titular--b), the size of «Dónde pegó»'s, not the hero's.
   it("opens with a .titular written from the figures; a blue leader's figure is t-blue", () => {
     const html = render(RED, BLUE);
-    expect(html).toMatch(/<p class="titular rdr-titular" data-radar-headline="">Stirling, muy superior en defensa: <b class="t-blue">\+44<\/b>/);
+    expect(html).toMatch(/<p class="titular titular--b rdr-titular" data-radar-headline="">Stirling, muy superior en defensa: <b class="t-blue">\+44<\/b>/);
     expect(html.indexOf("data-radar-headline")).toBeLessThan(html.indexOf('class="rdr__r'));
   });
   it("one side only: no headline", () => {
