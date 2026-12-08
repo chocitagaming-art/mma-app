@@ -161,6 +161,29 @@
   /* [d-20] the main event's names lead to its fight page */
   .dir .sala__duol { color: inherit; text-decoration: none; }
   .dir .sala__duol:hover { color: var(--tally-hot); }
+  /* [d-20] «Listo para el sábado» (maqueta-envivo .listo): only what is ready, a green dot each */
+  .dir .sala__listo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin: 10px 0 0;
+    font: 600 .8125rem/1.2 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .dir .sala__listo b { color: var(--win-hot); }
+  .dir .sala__listoi { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
+  .dir .sala__listoi::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--win-hot);
+    box-shadow: 0 0 0 3px rgba(74, 222, 128, .15);
+  }
   /* [d-20] the last main event's page, a quiet text link over «Ver el evento completo» */
   .dir .sala__fight {
     display: inline-flex;
@@ -343,6 +366,10 @@
     color: var(--ink-2);
   }
   .dir .sala__seg li { padding: 3px 0; }
+  /* [d-20] «Añadir al calendario» (maqueta-envivo .cal): the .ics under the schedule */
+  .dir .sala__cal { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin-top: 18px; }
+  .dir .sala__cal .btn { min-height: 44px; font-size: .95rem; padding: .6em 1.2em; }
+  .dir .sala__cal p { margin: 0; font-size: .86rem; color: var(--ink-3); }
   .dir .sala__seg li b { color: var(--ink); font-weight: 600; }
 
   /* ---------- where to watch it ---------- */
