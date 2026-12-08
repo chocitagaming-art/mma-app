@@ -730,6 +730,9 @@ export type FightDetail = {
   // [d-titulo] UFC belt bout (cinturonUfcSql), for the gold plate of the
   // fight page's hero (mock-up A). Optional: fixtures built before it.
   isTitleFight?: boolean;
+  // [d-19] BMF belt bout (bmfPorRotuloSql, UFCStats' label only), for the
+  // mock-up's «Cinturón BMF» plate. Optional: fixtures built before it.
+  isBmfFight?: boolean;
   method: string | null;
   endRound: number | null;
   endTime: string | null;

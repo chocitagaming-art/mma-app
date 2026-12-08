@@ -83,6 +83,13 @@ function weightPlate(fight: FightDetail): ReactNode {
 
 /** Mock-up A: «Cinturón del peso ligero», gold, on a UFC belt bout (cinturon-ufc.ts). */
 function beltPlate(fight: FightDetail): ReactNode {
+  // [d-19] Mock-up A: the BMF has its own gold plate, «Cinturón BMF en juego»
+  // before the fight and «Cinturón BMF» once fought. Only from UFCStats' label
+  // (bmfPorRotuloSql); it is never a UFC belt, so both plates never meet.
+  if (fight.isBmfFight) {
+    const fought = fight.winnerId != null || fight.method != null || fight.status === "cancelled";
+    return <span className="plate plate--gold">{fought ? "Cinturón BMF" : "Cinturón BMF en juego"}</span>;
+  }
   if (!fight.isTitleFight) return null;
   const division = fight.weightClass ? formatWeightClass(fight.weightClass) : null;
   const label = division && division !== "—" ? `Cinturón del ${division.toLowerCase()}` : "Combate por el cinturón";
@@ -301,8 +308,11 @@ export function FightPageFaceOff({
   frozenForecast = false,
   previewForecast = false,
   ranks,
+  tapeExtra,
 }: {
   fight: FightDetail;
+  /** [d-19] The tape's wide row, «Últimas 5» (streamed by the page in its own <Suspense>). */
+  tapeExtra?: ReactNode;
   /** «N.º 3 ligero» per corner (fighterRankNote), after the record (mock-up A). */
   ranks?: { red: string | null; blue: string | null };
   /**
@@ -530,6 +540,7 @@ export function FightPageFaceOff({
         )
       }
       tape={buildTapeRows(fight.red, fight.blue, { lastFight: true })}
+      tapeExtra={tapeExtra}
       actions={actions}
       labelledBy="h1"
     />

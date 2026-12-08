@@ -47,7 +47,7 @@ import { buildFightRadar } from "@/lib/skill-radar";
 import { buildFightStatRows, skillRadarNotice } from "@/lib/tale-tape";
 import { parseYouTubeId } from "@/lib/video";
 
-import { FightHeadToHeadSlot, FightKeySlot, FightSilhouetteSlot } from "./fight-slots";
+import { FightHeadToHeadSlot, FightKeySlot, FightLastFiveSlot, FightSilhouetteSlot } from "./fight-slots";
 
 import "../../combate-marco.css";
 import "@/app/pelea-silueta.css";
@@ -284,6 +284,14 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   // Slot 3 for a fight without the upcoming block; when it is drawn, the odds
   // line of the close (slot 10) is not (it carries the odds as they were stored).
   const showFrozenBand = frozenBand && clientModel != null && fight.red.id != null && fight.blue.id != null;
+  // [d-19] «Últimas 5», the wide row of the face-off's tape (mock-up A). It
+  // streams in its own <Suspense> like the other extras: it never holds the
+  // header or the live film, and a failed read only drops the row.
+  const lastFiveRow = (
+    <Suspense fallback={null}>
+      <FightLastFiveSlot {...slotProps} />
+    </Suspense>
+  );
 
   return (
     <div>
@@ -342,7 +350,7 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
           preview={clientPreview}
         >
           {/* One line: fight-page-en-curso.test.ts reads this tag from the source. */}
-          <FightPageFaceOff fight={fight} live={live} frozenForecast={frozen?.model != null} previewForecast={clientPreview != null} ranks={ranks} />
+          <FightPageFaceOff fight={fight} live={live} frozenForecast={frozen?.model != null} previewForecast={clientPreview != null} ranks={ranks} tapeExtra={lastFiveRow} />
           {/* ─── HUECO 2 · La clave ─── */}
           <Suspense fallback={null}>
             <FightKeySlot {...slotProps} />
@@ -360,7 +368,7 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
         <>
           {/* An upcoming bout without odds today but with its frozen forecast
               points to its band (slot 3) instead of «Predecir esta pelea». */}
-          <FightPageFaceOff fight={fight} live={live} frozenForecast={frozenBand} ranks={ranks} />
+          <FightPageFaceOff fight={fight} live={live} frozenForecast={frozenBand} ranks={ranks} tapeExtra={lastFiveRow} />
           {/* ─── HUECO 2 · La clave ─── */}
           <Suspense fallback={null}>
             <FightKeySlot {...slotProps} />
