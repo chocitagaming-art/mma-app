@@ -521,6 +521,13 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
             meta={
               <>
                 <b>Percentil 0–100</b> · los dos, frente {radar.divisionLabel ? `al ${radar.divisionLabel.toLowerCase()}` : "a su división"} (peleas UFC con estadísticas)
+                {/* A fought bout is read with TODAY's percentiles (mock-up A, past variant). */}
+                {!isUpcoming ? (
+                  <>
+                    {" · "}
+                    <b>datos de hoy</b>
+                  </>
+                ) : null}
               </>
             }
           />

@@ -366,7 +366,9 @@ describe("radarHeadline", () => {
     const h = radarHeadline(view(OLIVEIRA, { striking: 73, grappling: 54, defense: 40, experience: 83, cardio: 70 }));
     expect(text(h)).toBe("Oliveira, muy superior en el suelo: +25 en grappling");
     expect(h?.parts.find((p) => p.b)).toEqual({ text: "+25", b: true, corner: "red" });
-    expect(h?.sub).toBe("En golpeo y defensa van parejos. Lopes solo le gana en cardio (+13).");
+    expect(h?.sub).toBe(
+      "Oliveira también le gana en experiencia (+14). En golpeo y defensa van parejos. Lopes solo le gana en cardio (+13).",
+    );
   });
 
   it("Oliveira-Topuria: the blue leader in defence, his figure blue; the other one's two wins", () => {
@@ -375,7 +377,10 @@ describe("radarHeadline", () => {
     );
     expect(text(h)).toBe("Topuria, muy superior en defensa: +30");
     expect(h?.parts.find((p) => p.b)?.corner).toBe("blue");
-    expect(h?.sub).toBe("En cardio van parejos. Oliveira le gana en grappling (+10) y experiencia (+20).");
+    // 🪤 3422 (review of 8-dic): the leader's OTHER edges are said too (golpeo +15).
+    expect(h?.sub).toBe(
+      "Topuria también le gana en golpeo (+15). En cardio van parejos. Oliveira le gana en grappling (+10) y experiencia (+20).",
+    );
   });
 
   it("a gap under 20 is «por delante», and the other one winning nothing says so", () => {

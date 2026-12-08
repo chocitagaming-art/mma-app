@@ -5,7 +5,6 @@ import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react
 
 import {
   diamondPoints,
-  estimateLabelPlate,
   RADAR_GEOMETRY,
   RADAR_RING_TICKS,
   RADAR_RINGS,
@@ -44,8 +43,6 @@ const AXIS_MEASURES: Record<keyof SkillAxes, string> = {
   experience: "peleas en la UFC, minutos en la jaula y combates por el título",
   cardio: "minutos totales y lo que duran de media sus peleas",
 };
-
-type Plate = { x: number; y: number; width: number; height: number };
 
 function reducedMotion(): boolean {
   try {
@@ -90,38 +87,7 @@ export function SkillRadarFigure({ view }: { view: RadarView }) {
   const { width, height, cx, cy } = RADAR_GEOMETRY;
 
   const rootRef = useRef<HTMLDivElement>(null);
-  const maxLabelRef = useRef<SVGTextElement>(null);
   const [on, setOn] = useState<number | null>(null);
-
-  const maxLayout = maxIndex != null ? radarLabelLayout(maxIndex, total) : null;
-  const [plate, setPlate] = useState<Plate | null>(() =>
-    maxIndex != null && maxLayout
-      ? estimateLabelPlate(axes[maxIndex].label, maxLayout.x, maxLayout.yName, maxLayout.anchor)
-      : null,
-  );
-
-  // The ink plate behind the biggest-gap label: measured once the fonts are in.
-  useEffect(() => {
-    const measure = () => {
-      const text = maxLabelRef.current;
-      if (!text) return;
-      try {
-        const box = text.getBBox();
-        if (box.width === 0) return;
-        setPlate({ x: box.x - 7, y: box.y - 3, width: box.width + 14, height: box.height + 5 });
-      } catch {
-        // not rendered (display: none): keep the estimate
-      }
-    };
-    measure();
-    let alive = true;
-    document.fonts?.ready.then(() => {
-      if (alive) measure();
-    });
-    return () => {
-      alive = false;
-    };
-  }, [maxIndex]);
 
   // The entrance, once, when the block first enters the viewport.
   useEffect(() => {
@@ -262,11 +228,9 @@ export function SkillRadarFigure({ view }: { view: RadarView }) {
               return (
                 <g key={axis.key} className={cls} data-i={i}>
                   <g className="axv" style={{ "--d": `${i * 70}ms` } as CSSProperties}>
-                    {isMax && plate ? (
-                      <rect x={plate.x} y={plate.y} width={plate.width} height={plate.height} />
-                    ) : null}
+                    {/* The biggest gap is marked by colour only (mock-up A): an ink plate
+                        behind its name covered the top of its figures (review of 8-dic). */}
                     <text
-                      ref={isMax ? maxLabelRef : undefined}
                       className="lab"
                       x={layout.x}
                       y={layout.yName}

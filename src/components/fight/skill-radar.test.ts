@@ -21,6 +21,15 @@ function render(red: SkillAxes | null, blue: SkillAxes | null) {
   );
 }
 
+describe("SkillRadar · the highlighted axis (mock-up A: colour only, no plate)", () => {
+  it("🪤 no ink plate behind its name: it covered the top of its figures (3422 «DEFENSA» over «41 · 71»)", () => {
+    const html = render(RED, BLUE);
+    expect(html).toMatch(/class="ax mx"/u);
+    const mx = html.slice(html.indexOf('class="ax mx"'));
+    expect(mx.slice(0, mx.indexOf('class="val"'))).not.toContain("<rect");
+  });
+});
+
 describe("SkillRadar (server markup)", () => {
   it("con los dos: telaraña, dos formas, cinco filas en espejo y Defensa destacada", () => {
     const html = render(RED, BLUE);

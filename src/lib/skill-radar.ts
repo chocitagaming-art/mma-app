@@ -511,7 +511,19 @@ export function radarHeadline(view: RadarView): RadarHeadline | null {
   const otherWins = both.filter(
     (a) => (a[other] ?? 0) - (a[leader] ?? 0) > PARITY_GAP,
   );
+  // The leader's OTHER edges (not the main axis): 3422 left out Topuria's +15
+  // in striking, which the mock-up says (review of 8-dic-2026).
+  const leaderWins = both.filter(
+    (a) => a.key !== top.key && (a[leader] ?? 0) - (a[other] ?? 0) > PARITY_GAP,
+  );
   const sentences: string[] = [];
+  if (leaderWins.length > 0) {
+    sentences.push(
+      `${view[leader].short} también le gana en ${listWords(
+        leaderWins.map((a) => `${a.label.toLowerCase()} (+${(a[leader] ?? 0) - (a[other] ?? 0)})`),
+      )}.`,
+    );
+  }
   if (parity.length > 0) {
     sentences.push(
       `En ${listWords(parity.map((a) => a.label.toLowerCase()))} van parejos.`,

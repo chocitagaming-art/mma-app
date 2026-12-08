@@ -638,8 +638,8 @@
 .rdr__svg .val{font-size:23px;font-weight:800;font-stretch:118%}
 .rdr__svg .val .r{fill:var(--acc)}.rdr__svg .val .b{fill:var(--blue)}.rdr__svg .val .s{fill:var(--ink-3);font-weight:600}
 .rdr__svg .ax{transition:opacity var(--d-fast)}
-.rdr__svg .mx rect{fill:var(--ink)}
-.rdr__svg .mx .lab{fill:var(--bg)}
+/* the biggest gap's axis: its name in full ink, no plate (mock-up A) */
+.rdr__svg .mx .lab{fill:var(--ink)}
 /* the two corners: blue solid underneath, red dashed on top */
 .rdr__svg .ar{fill:var(--acc);fill-opacity:.1;stroke:var(--acc);stroke-width:2.5;stroke-dasharray:8 6;stroke-linejoin:round}
 .rdr__svg .ab{fill:var(--blue);fill-opacity:.17;stroke:var(--blue);stroke-width:2.5;stroke-linejoin:round}
@@ -654,7 +654,6 @@
 .rdr[data-on] .rdr__svg .ax:not(.on){opacity:.35}
 .rdr__svg .sp.on{stroke:var(--ink);stroke-width:2}
 .rdr__svg .ax.on .lab{fill:var(--ink)}
-.rdr__svg .ax.on.mx .lab{fill:var(--bg)}
 .rdr__svg .on.mr,.rdr__svg .on.mb{transform:scale(1.45)}
 /* legend: the line itself, so each corner reads without colour */
 .rdr__key{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s2) var(--s5);margin:var(--s3) 0 0;font:700 .95rem/1.2 var(--f-display);font-stretch:90%;letter-spacing:.04em;text-transform:uppercase;color:var(--ink)}
