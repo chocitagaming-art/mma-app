@@ -42,7 +42,7 @@ import {
   type PreviaView,
 } from "@/lib/live-sala";
 import { reviveCard } from "@/lib/live-revive-card";
-import type { ReviveFight } from "@/lib/live-revive";
+import { reviveCardKey, type ReviveFight } from "@/lib/live-revive";
 import type { SalaExtras } from "@/lib/live-view-types";
 import { PRO_GATE_ENABLED } from "@/lib/pro";
 import { salaReady, type SalaReadyItem } from "@/lib/sala-listo";
@@ -539,7 +539,8 @@ function Revive({ event, fights }: { event: LastEventResults; fights: ReviveFigh
             </>
           }
         />
-        <RevivePlayer fights={fights} />
+        {/* Keyed by the card: a refresh that brings another card (shorter, reordered) starts the replay over. */}
+        <RevivePlayer key={reviveCardKey(fights)} fights={fights} />
         <p className="sala__nota">
           Todo real: golpes y derribos por asalto (acta oficial), ganador y método, y el pronóstico del modelo guardado
           antes de la velada. La película se dibuja por asalto: el acta no dice en qué segundo entró cada golpe, así que

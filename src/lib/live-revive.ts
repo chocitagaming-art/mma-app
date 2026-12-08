@@ -160,6 +160,21 @@ export function initialState(fights: readonly ReviveFight[]): ReviveState {
   return { idx: 0, t: 0, done: fights.map(() => false), playing: false, hold: 0 };
 }
 
+/**
+ * The card's identity: its fight ids in order. The player is keyed by it
+ * (live-idle's <RevivePlayer key>), so a refresh that brings another card, a
+ * shorter one or the same fights in another order starts the replay over
+ * instead of keeping an index and finished marks that belong to other fights.
+ */
+export function reviveCardKey(fights: readonly ReviveFight[]): string {
+  return fights.map((f) => f.fightId).join(",");
+}
+
+/** The state belongs to a card of this shape (its index in range, one finished mark per fight). */
+export function reviveFits(s: ReviveState, fights: readonly ReviveFight[]): boolean {
+  return Number.isInteger(s.idx) && s.idx >= 0 && s.idx < fights.length && s.done.length === fights.length;
+}
+
 const withDone = (done: readonly boolean[], i: number) => done.map((d, j) => d || j === i);
 
 /** The last fight is on screen and over. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { LAST_SEGMENT_MS, buildEventIcs, icsEscape, icsFilename, icsFold, icsHref, icsSegments, icsTitle, icsUtc } from "@/lib/event-ics";
+import { ICS_EXPIRES_AFTER_MS, LAST_SEGMENT_MS, buildEventIcs, icsEscape, icsFilename, icsFold, icsHref, icsSegments, icsTitle, icsUtc } from "@/lib/event-ics";
 import { SITE_URL } from "@/lib/site-url";
 import type { EventBout, EventBoutFighter, EventDetail } from "@/lib/types";
 
@@ -159,9 +159,23 @@ describe("event-ics · the night", () => {
     expect(prop(lines, "DTSTART")).toEqual(["20261212T220000Z"]);
   });
 
-  it("a night already over: no file; during its last segment: still a file", () => {
-    expect(buildEventIcs(vegas(), new Date("2026-12-13T04:00:00Z"))).toBeNull();
+  // [d-20] Codex review: the file used to go (404) at the last segment's DTEND,
+  // two hours after a 03:00 Madrid main card started, with the card often still
+  // running. It now stays until ICS_EXPIRES_AFTER_MS (12 h) after the last start.
+  it("Las Vegas card: still a file during the main card and well past its 2 h DTEND (05:05 in Madrid)", () => {
     expect(buildEventIcs(vegas(), new Date("2026-12-13T03:00:00Z"))).not.toBeNull();
+    // 05:05 in Madrid = 04:05Z: past DTEND (04:00Z), the card may still be on
+    expect(buildEventIcs(vegas(), new Date("2026-12-13T04:05:00Z"))).not.toBeNull();
+    // Sunday morning, still within the 12 h: a file
+    expect(buildEventIcs(vegas(), new Date("2026-12-13T13:59:00Z"))).not.toBeNull();
+    // DTEND stays the 2 h slot (the calendar entry does not grow)
+    expect(prop(unfold(buildEventIcs(vegas(), new Date("2026-12-13T04:05:00Z"))!), "DTEND")[2]).toBe("20261213T040000Z");
+  });
+
+  it("a night well over (12 h after the last segment's start): no file", () => {
+    expect(ICS_EXPIRES_AFTER_MS).toBe(12 * 3600_000);
+    expect(buildEventIcs(vegas(), new Date("2026-12-13T14:00:00Z"))).toBeNull();
+    expect(buildEventIcs(vegas(), new Date("2026-12-14T02:00:00Z"))).toBeNull();
   });
 
   it("segments in the card's order with their own labels", () => {

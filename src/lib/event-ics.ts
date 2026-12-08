@@ -22,12 +22,20 @@ import type { EventDetail } from "@/lib/types";
 // - DTEND is the next segment's start, or start + 2 h for the last one (the
 //   UFC does not publish when a card ends).
 // A segment with no time is left out (never a made-up hour); with none, or
-// with every segment already over, there is no file (null: the route's 404).
+// once the night is well over (ICS_EXPIRES_AFTER_MS after the last segment's
+// start), there is no file (null: the route's 404).
 // Pure: the event and `now` in, the file out (app/eventos/[id]/calendario.ics).
 
 const CRLF = "\r\n";
 /** The last segment has no published end: two hours, the length of a UFC main card's broadcast slot. */
 export const LAST_SEGMENT_MS = 2 * 60 * 60 * 1000;
+/**
+ * How long after the LAST segment's start the file is still served. Not its
+ * DTEND: the 2 h slot is a guess, and a 03:00 Madrid main card (Las Vegas) is
+ * often still running at 05:05, when the link 404'd (Codex review, d-20).
+ * 12 h covers the longest night and the morning after, then the file goes.
+ */
+export const ICS_EXPIRES_AFTER_MS = 12 * 60 * 60 * 1000;
 const MAX_OCTETS = 75;
 
 /**
@@ -137,12 +145,14 @@ export function eventUrl(id: number): string {
 }
 
 /**
- * The .ics of the night, or null when it has no segment with a time or every
- * segment is already over at `now`.
+ * The .ics of the night, or null when it has no segment with a time or the
+ * night is well over at `now` (ICS_EXPIRES_AFTER_MS after the last start).
  */
 export function buildEventIcs(event: IcsEvent, now: Date): string | null {
   const segments = icsSegments(event);
-  if (segments.length === 0 || segments.every((s) => s.end.getTime() <= now.getTime())) return null;
+  if (segments.length === 0) return null;
+  const lastStart = Math.max(...segments.map((s) => s.start.getTime()));
+  if (now.getTime() >= lastStart + ICS_EXPIRES_AFTER_MS) return null;
   const title = icsTitle(event.name);
   const url = eventUrl(event.id);
   const host = new URL(SITE_URL).host;

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { LivePorra, LivePorraResult, PorraBoard, PorraResultView, porraAnnouncement } from "@/components/live/live-porra";
-import { EMPTY_PORRA, porraResult, type PorraBout, type PorraResultBout, type PorraState } from "@/lib/porra";
+import { EMPTY_PORRA, porraResult, type PorraBout, type PorraCorner, type PorraResultBout, type PorraState } from "@/lib/porra";
 
 // [d-20] The porra «¿Quién gana? Tú contra el modelo» and Sunday's «Tu porra»,
 // as drawn. The server render is the empty porra (no hydration mismatch: the
@@ -25,7 +25,14 @@ const BOUTS: PorraBout[] = [
   { fightId: 3, red: "Moreno", blue: "Johnson", label: "Peso Mosca", main: false, model: null },
 ];
 const DEADLINE = { closesAt: "2026-12-12T22:00:00.000Z", text: "las 23:00 del sábado" };
-const st = (picks: PorraState["picks"], model: PorraState["model"] = {}): PorraState => ({ v: 1, picks, model });
+// Shorthand: a corner per fight, the fighter unknown (null): scored by the corner.
+const byCorner = (m: Record<string, PorraCorner>) =>
+  Object.fromEntries(Object.entries(m).map(([id, corner]) => [id, { corner, fighter: null }])) as PorraState["picks"];
+const st = (picks: Record<string, PorraCorner>, model: Record<string, PorraCorner> = {}): PorraState => ({
+  v: 2,
+  picks: byCorner(picks),
+  model: byCorner(model),
+});
 
 describe("LivePorra · the server render (= the first client render)", () => {
   const out = renderToStaticMarkup(createElement(LivePorra, { eventId: 1097, bouts: BOUTS, deadline: DEADLINE, closedAtRender: false }));

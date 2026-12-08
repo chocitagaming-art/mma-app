@@ -23,6 +23,7 @@ import {
   next as nextFight,
   pause as pauseState,
   play as playState,
+  reviveFits,
   roundFrac,
   roundsFought,
   skipToEnd,
@@ -354,6 +355,9 @@ export function reviveModelText(f: ReviveFight): string | null {
 
 const VERDICT_WORD = { hit: "Acierto", miss: "Fallo", even: "A la par" } as const;
 
+/** «, 2 derribos» / «, 1 derribo» for the rounds' screen-reader text; nothing with none (the film's » are aria-hidden). */
+const takedownsSr = (n: number) => (n > 0 ? `, ${n} ${n === 1 ? "derribo" : "derribos"}` : "");
+
 /** The card list's group headings: a heading where the segment changes; the main event stays under «Cartelera estelar». */
 export function cardGroups(fights: readonly ReviveFight[]): (string | null)[] {
   let current = "";
@@ -365,9 +369,21 @@ export function cardGroups(fights: readonly ReviveFight[]): (string | null)[] {
   });
 }
 
+/**
+ * The player. 🪤 Render it with key={reviveCardKey(fights)} (live-idle): the
+ * state is an index and finished marks INTO this card, and IdleRefresh can
+ * bring a new one (shorter, reordered). Keyed, a new card starts over; and,
+ * defensively, a state that does not fit the card (reviveFits) is read and
+ * updated as the card's initial state, so fights[idx] is never undefined.
+ */
 export function RevivePlayer({ fights, initial }: { fights: ReviveFight[]; /** Where it starts (tests); the first fight by default. */ initial?: ReviveState }) {
   const room = useContext(RoomContext);
-  const [state, setState] = useState<ReviveState>(() => initial ?? initialState(fights));
+  const [stored, setStored] = useState<ReviveState>(() => initial ?? initialState(fights));
+  const state = reviveFits(stored, fights) ? stored : initialState(fights);
+  const setState = useCallback(
+    (step: (s: ReviveState) => ReviveState) => setStored((s) => step(reviveFits(s, fights) ? s : initialState(fights))),
+    [fights],
+  );
   const [said, setSaid] = useState("");
   const [started, setStarted] = useState(false);
   const reduced = useReducedMotion();
@@ -386,7 +402,7 @@ export function RevivePlayer({ fights, initial }: { fights: ReviveFight[]; /** W
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [state.playing, fights, reduced]);
+  }, [state.playing, fights, reduced, setState]);
 
   // The night is over: «Así acabó la última» uncovers.
   const finished = allDone(state);
@@ -395,11 +411,12 @@ export function RevivePlayer({ fights, initial }: { fights: ReviveFight[]; /** W
   }, [finished, reveal]);
 
   // The readout speaks when a fight ends while the reader plays it.
-  const f = fights[state.idx];
-  const over = state.t >= fightSeconds(f);
+  // Undefined only with an empty card (nothing is drawn then, below).
+  const f = fights[state.idx] as ReviveFight | undefined;
+  const over = f != null && state.t >= fightSeconds(f);
   const overRef = useRef(over);
   useEffect(() => {
-    if (over && !overRef.current && started) {
+    if (f && over && !overRef.current && started) {
       const model = reviveModelText(f);
       const verdict = f.model?.verdict ? VERDICT_WORD[f.model.verdict] : null;
       setSaid(
@@ -411,6 +428,7 @@ export function RevivePlayer({ fights, initial }: { fights: ReviveFight[]; /** W
     overRef.current = over;
   }, [over, f, started]);
 
+  if (!f) return null;
   const end = atEnd(state, fights);
   const clock = clockAt(f, state.t);
   const shown = over ? totalsAt(f, fightSeconds(f)) : totalsAt(f, state.t);
@@ -553,11 +571,19 @@ export function RevivePlayer({ fights, initial }: { fights: ReviveFight[]; /** W
                       <i>R{i + 1}</i>
                       <span className="rv__rr">
                         {r.red}
-                        <span className="sr"> {f.red.name},</span>
+                        <span className="sr">
+                          {" "}
+                          {f.red.name}
+                          {takedownsSr(r.redTd)},
+                        </span>
                       </span>
                       <span className="rv__rb">
                         {r.blue}
-                        <span className="sr"> {f.blue.name}</span>
+                        <span className="sr">
+                          {" "}
+                          {f.blue.name}
+                          {takedownsSr(r.blueTd)}
+                        </span>
                       </span>
                     </li>
                   );

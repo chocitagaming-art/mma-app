@@ -10,8 +10,10 @@ import type { EventBout } from "@/lib/types";
 
 // [d-20] The server half of the porra (lib/porra.ts is the client half): what
 // the client island needs, already in Spanish and minimal (serialisable
-// props). 🔒 Pro (lib/pro.ts): only the model's FAVOURITE leaves the server
-// (free, as in previaView), never a %.
+// props), with each corner's fighter id: the porra stores and scores the
+// FIGHTER picked, so a corner corrected after the pick does not flip it.
+// 🔒 Pro (lib/pro.ts): only the model's FAVOURITE leaves the server (free, as
+// in previaView), never a %.
 
 const MADRID = "Europe/Madrid";
 const HOUR = new Intl.DateTimeFormat("es-ES", { timeZone: MADRID, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -39,6 +41,8 @@ export function porraBouts(sections: BoutSection[], view: PreviaView | null): Po
     const main = i === 0;
     return {
       fightId: b.fightId,
+      redId: b.red.id,
+      blueId: b.blue.id,
       red: surname(b.red.name),
       blue: surname(b.blue.name),
       label: [main ? "Estelar" : null, wc].filter(Boolean).join(" · "),
@@ -80,6 +84,8 @@ export function porraResultBouts(sections: BoutSection[]): PorraResultBout[] {
     .flatMap((s) => s.bouts)
     .map((b) => ({
       fightId: b.fightId,
+      redId: b.red.id,
+      blueId: b.blue.id,
       red: surname(b.red.name),
       blue: surname(b.blue.name),
       outcome: boutOutcome({ winnerId: b.winnerId, method: b.method, redId: b.red.id, blueId: b.blue.id }),
