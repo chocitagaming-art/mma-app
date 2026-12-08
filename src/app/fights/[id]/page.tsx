@@ -37,7 +37,7 @@ import { getFightPreview, previewForClient, shouldAskPreview } from "@/lib/previ
 import { PRO_GATE_ENABLED } from "@/lib/pro";
 import { getFightGripStats } from "@/lib/queries/fight-grip";
 import { getFightForecastRows } from "@/lib/queries/fight-forecast";
-import { getFightDetail, getFightRoundStats } from "@/lib/queries/fights";
+import { getFightDetail, getFightRoundStatsOrEmpty } from "@/lib/queries/fights";
 import { getFightSampleSeries, getLiveFightStats } from "@/lib/queries/live";
 import { getRankings } from "@/lib/queries/rankings";
 import { getSkillRadarEntries } from "@/lib/queries/skill-radar";
@@ -103,7 +103,10 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
   const [fight, roundStats, radarEntries, sampleSeries, gripStats, forecastRows, rankings] =
     await Promise.all([
       getFightDetail(fightId),
-      getFightRoundStats(fightId),
+      // 🪤 Only getFightDetail may stop the page. Every other read here degrades
+      // to an empty value (Codex, review 2 of 8-dic-2026: a timed-out record per
+      // round took the page down, live film included).
+      getFightRoundStatsOrEmpty(fightId),
       getSkillRadarEntries(),
       getFightSampleSeries([fightId]),
       // Tubería propia y aparte de getFightRoundStats: esa hace

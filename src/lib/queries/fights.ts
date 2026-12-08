@@ -502,3 +502,19 @@ export async function getFightRoundStats(
     knockdowns: row.knockdowns ?? 0,
   }));
 }
+
+/**
+ * getFightRoundStats for /fights/[id]: an empty record on ANY error, logged.
+ * Codex, review 2 of 8-dic-2026: a failing or timed-out read here rejected the
+ * page's Promise.all and took the whole page down on a Saturday, live film
+ * included. Without the record the page just has no «Asalto a asalto».
+ * (The cached recap keeps the throwing reader: it must not cache a failure.)
+ */
+export async function getFightRoundStatsOrEmpty(fightId: number): Promise<FightRoundStats[]> {
+  try {
+    return await getFightRoundStats(fightId);
+  } catch (error) {
+    console.error(`getFightRoundStats(${fightId}) degraded to empty:`, (error as { message?: string })?.message);
+    return [];
+  }
+}
