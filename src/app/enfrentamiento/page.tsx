@@ -5,9 +5,13 @@ import {
   getFighterComparisonDetail,
   getFighterSearchResultById,
 } from "@/lib/queries/fighters";
+import { getSkillRadarEntries } from "@/lib/queries/skill-radar";
+import { buildFightRadar } from "@/lib/skill-radar";
 import type { FighterSearchResult } from "@/lib/types";
 
+import "../combate-marco.css";
 import "./enfrentamiento.css";
+import "@/app/pelea-silueta.css";
 
 type EnfrentamientoPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -33,10 +37,14 @@ export default async function EnfrentamientoPage({
 
   // Both ids present and different → load the full comparison (records, physique,
   // aggregate stats, direct matchups). fighterA maps to RED, fighterB maps to BLUE.
-  const comparison =
-    redId > 0 && blueId > 0 && redId !== blueId
-      ? await getFighterComparisonDetail(redId, blueId)
-      : null;
+  // pc-orden · slot 7 (owner, option A, 8-dic-2026): the skill radar comes to
+  // /enfrentamiento too, from the same percentiles as the fight page (24 h
+  // cache, never throws). Read in parallel with the comparison.
+  const pair = redId > 0 && blueId > 0 && redId !== blueId;
+  const [comparison, radarEntries] = pair
+    ? await Promise.all([getFighterComparisonDetail(redId, blueId), getSkillRadarEntries()])
+    : [null, []];
+  const radar = comparison ? buildFightRadar(radarEntries, comparison.fighterA.id, comparison.fighterB.id) : null;
 
   // If only one corner is present in the URL, preload just that fighter so the
   // combobox stays filled while the user picks the other corner.
@@ -70,6 +78,7 @@ export default async function EnfrentamientoPage({
       initialRedFighter={initialRedFighter}
       initialBlueFighter={initialBlueFighter}
       comparison={comparison}
+      radar={radar}
     />
   );
 }

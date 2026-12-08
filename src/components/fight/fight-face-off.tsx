@@ -405,16 +405,16 @@ export function FightPageFaceOff({
       ) : modelBlock && frozenForecast ? (
         <p>
           Las cuotas y la <b>predicción del modelo, guardada antes de la velada</b>, están en el centro del cara a
-          cara; debajo, si coinciden y por qué.
+          cara; más abajo, en «Quién gana», si coinciden y por qué.
         </p>
       ) : modelBlock && previewForecast ? (
         <p>
           Las cuotas y la <b>predicción provisional del modelo</b>, que se recalcula cada mañana, están en el centro
-          del cara a cara; debajo, si coinciden y por qué.
+          del cara a cara; más abajo, en «Quién gana», si coinciden y por qué.
         </p>
       ) : modelBlock ? (
         <p>
-          Las cuotas y el botón <b>Predecir con el modelo</b> están en el centro del cara a cara; debajo, si el modelo
+          Las cuotas y el botón <b>Predecir con el modelo</b> están en el centro del cara a cara; más abajo, en «Quién gana», si el modelo
           coincide con las casas y por qué.
         </p>
       ) : frozenForecast ? (

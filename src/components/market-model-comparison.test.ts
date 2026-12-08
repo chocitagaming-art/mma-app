@@ -94,7 +94,8 @@ describe("MarketModelComparison (the band under the face-off)", () => {
     const html = banda();
     expect(html).not.toContain('class="pred__bar"');
     const t = texto(html);
-    expect(t).toMatch(/Las casas dan hoy de favorito a Israel Adesanya ?, con un 59 %/);
+    expect(t).toContain("Las casas ven favorito a Adesanya");
+    expect(t).toMatch(/Favorito Adesanya ?: 59 % contra 41 %/);
     // Owner, 8-dic-2026: it says WHEN it is stored, not «aún no se ha guardado».
     expect(t).toContain("La predicción del modelo se guarda tras el pesaje del viernes");
     expect(t).not.toContain("aún no se ha guardado");
@@ -175,7 +176,7 @@ describe("with the forecast frozen before the night", () => {
     );
     expect(t).toContain("Guardada antes del combate");
     expect(t).toContain("vie 4 dic, 17:47");
-    expect(t).toContain("Factores del modelo");
+    expect(t).toContain("Lo que más pesó");
     expect(t).not.toContain("Pulsa");
   });
 });
@@ -241,8 +242,8 @@ describe("with the morning preview (and nothing frozen)", () => {
     const t = texto(conPrevia(createElement(MarketModelComparison, { ...names, market })));
     expect(t).toContain("Calculada hoy · 07:00");
     expect(t).toContain("hora de España");
-    expect(t).toContain("Factores del modelo");
-    expect(t).toContain("¿Cómo acaba?");
+    expect(t).toContain("Lo que más pesó");
+    expect(t).toContain("Cómo acaba");
     expect(t).toContain("tras el pesaje del viernes");
     expect(t).not.toContain("Guardada antes del combate");
     expect(t).not.toContain("Pulsa");
@@ -309,7 +310,7 @@ describe("FrozenForecastBand (a finished fight with its frozen forecast)", () =>
     const html = band();
     const t = texto(html);
     expect(html).toContain('id="prediccion"');
-    expect(t).toContain("Casas y modelo");
+    expect(t).toContain("¿Lo vimos venir?");
     expect(t).toContain("Guardada antes del combate");
     expect(t).toContain("vie 4 dic, 17:47");
     expect(html).toContain("El modelo da a Israel Adesanya un 43 % y a Roman Kopylov un 57 %");
@@ -317,7 +318,7 @@ describe("FrozenForecastBand (a finished fight with its frozen forecast)", () =>
     expect(t).toContain("El modelo discrepaba de las casas");
     expect(t).toMatch(/Modelo\s*Acertó/);
     expect(t).toMatch(/Casas\s*Falló/);
-    expect(t).toContain("Factores del modelo");
+    expect(t).toContain("Lo que más pesó");
     // Owner, 8-dic-2026: «Ver desglose completo» is gone from «Casas y modelo».
     expect(t).not.toContain("Ver desglose completo");
     expect(html).not.toContain("/enfrentamiento");
@@ -343,8 +344,8 @@ describe("FrozenForecastBand (a finished fight with its frozen forecast)", () =>
   it("without any odds the stored factors and method are still there (no points against the odds)", () => {
     const method = { probabilities: { decision: 0.52, ko: 0.39, submission: 0.09 }, predicted: "decision" as const, trainedAt: null };
     const t = texto(band({ casas: null, closing: null, model: { ...frozen, methodPrediction: method } }));
-    expect(t).toContain("Factores del modelo");
-    expect(t).toContain("¿Cómo acaba?");
+    expect(t).toContain("Lo que más pesó");
+    expect(t).toContain("Cómo acaba");
     expect(t).not.toMatch(/puntos|frente a las casas|coincidían|discrepaba/);
   });
 
@@ -392,7 +393,7 @@ describe("PredictionBreakdown (in the band, after /api/predict)", () => {
     const t = texto(breakdown(prediction()));
     expect(t).toMatch(/^El modelo da \+\d+ puntos a (Israel Adesanya|Shara Magomedov) frente a las casas|^La diferencia con las casas es de menos de 1 punto/);
     expect(t).not.toMatch(/coinciden|discrepa/);
-    expect(t).toContain("Factores del modelo");
+    expect(t).toContain("Lo que más pesó");
   });
 
   it("low confidence: the debutant notice (6.6), no verdict against the odds and no second «Baja confianza»", () => {
@@ -524,5 +525,73 @@ describe("a stored forecast is compared with the odds stored with it", () => {
       null,
     );
     expect(band).toContain("frente a las cuotas de hoy (las de entonces no se guardaron)");
+  });
+});
+
+// [pc-pronostico] Maqueta A (opcion-a.html, hueco 3): the band's inside is the
+// board (one bar, two needles), «Lo que más pesó» in plain words and «Cómo
+// acaba» in three plates. The data and its priority do not change.
+describe("[pc-pronostico] the board of maqueta A", () => {
+  const method = { probabilities: { decision: 0.44, ko: 0.32, submission: 0.24 }, predicted: "decision" as const, trainedAt: null };
+
+  it("upcoming with nothing stored: «Quién gana», the odds' needle alone and «se sabrá el domingo»", () => {
+    const html = conEstado(createElement(MarketModelComparison, { ...names, market }));
+    const t = texto(html);
+    expect(html).toContain("data-forecast-board");
+    expect(t).toContain("Quién gana");
+    expect(t).not.toContain("Casas y modelo");
+    expect(html).toContain("fb-needle--casas");
+    expect(html).not.toContain("fb-needle--modelo");
+    expect(t).toContain("se sabrá el domingo");
+  });
+
+  it("upcoming with the frozen forecast: both needles, the tier and the titular-frase", () => {
+    const html = conCongelada(createElement(MarketModelComparison, { ...names, market }));
+    const t = texto(html);
+    expect(html).toContain("fb-needle--modelo");
+    expect(html).toContain("El modelo da a Israel Adesanya un 43 % y a Shara Magomedov un 57 %");
+    // 57 % → Media (56-64), the cut of «Pronósticos de la velada».
+    expect(t).toContain("Confianza");
+    expect(t).toContain("Media");
+    // Frozen odds absent: compared with today's (59 % Adesanya) → apart.
+    expect(t).toContain("El modelo y las casas no se ponen de acuerdo");
+    // Never the old bars.
+    expect(html).not.toContain("Barras de contribución");
+    expect(html).not.toContain('class="pred__bar"');
+  });
+
+  it("the preview: «Cómo acaba» in three plates, the most likely first", () => {
+    const html = conPrevia(createElement(MarketModelComparison, { ...names, market }));
+    expect(texto(html)).toMatch(/60 % Decisión 30 % KO 10 % Sumisión/);
+    expect(html).toContain("fb-how__p--top");
+    expect(html).not.toContain("Probabilidad por método de victoria");
+  });
+
+  it("past: «¿Lo vimos venir?», the plate «Acertó» and the headline with the winner", () => {
+    const html = renderToStaticMarkup(
+      createElement(FrozenForecastBand, {
+        redName: "Israel Adesanya",
+        blueName: "Roman Kopylov",
+        model: { ...frozen, methodPrediction: method },
+        casas: { redImplied: 0.60475, blueImplied: 0.39525, oddsRed: 1.63, oddsBlue: 2.339, frozenAt: frozen.frozenAt },
+        winner: "blue",
+      }),
+    );
+    const t = texto(html);
+    expect(t).toContain("¿Lo vimos venir?");
+    expect(html).toContain("fb-verdict--ok");
+    expect(t).toContain("El modelo lo vio venir: ganó Kopylov");
+    expect(t).not.toContain("domingo");
+    expect(t).toContain("Lo que más pesó");
+    expect(t).toMatch(/Edad A favor de Kopylov/);
+    expect(t).toContain("Cómo acaba");
+  });
+
+  it("past, missed: the plate «Falló»", () => {
+    const html = renderToStaticMarkup(
+      createElement(FrozenForecastBand, { redName: "Israel Adesanya", blueName: "Roman Kopylov", model: frozen, casas: null, winner: "red" }),
+    );
+    expect(html).toContain("fb-verdict--ko");
+    expect(texto(html)).toContain("El modelo no lo vio venir: ganó Adesanya");
   });
 });

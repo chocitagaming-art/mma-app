@@ -8,6 +8,7 @@ import {
   diamondPoints,
   RADAR_GEOMETRY,
   radarAxisValue,
+  radarHeadline,
   radarLabelLayout,
   radarShapePoints,
   clampValue,
@@ -345,5 +346,57 @@ describe("buildRadarView", () => {
     expect(v.axes[2]).toMatchObject({ red: null, blue: 72, note: null, redAdv: false, blueAdv: true });
     expect(v.maxIndex).toBe(3);
     expect(v.ariaLabel).toContain("defensa —");
+  });
+});
+
+
+// Integration of the option A template (8-dic-2026): slot 7 «Quién es mejor en
+// qué» opens with a headline written from the figures (mock-up opcion-a.html).
+describe("radarHeadline", () => {
+  const view = (red: SkillAxes | null, blue: SkillAxes | null, r = "Charles Oliveira", b = "Diego Lopes") =>
+    buildRadarView(
+      { red, blue, divisionLabel: "Peso ligero" },
+      { name: r, short: r.split(" ").pop() as string },
+      { name: b, short: b.split(" ").pop() as string },
+    );
+  const text = (h: ReturnType<typeof radarHeadline>) => h?.parts.map((p) => p.text).join("") ?? null;
+  const OLIVEIRA: SkillAxes = { striking: 73, grappling: 79, defense: 41, experience: 97, cardio: 57 };
+
+  it("Oliveira-Lopes, the mock-up's: «muy superior en el suelo: +25 en grappling», parity and the one axis Lopes wins", () => {
+    const h = radarHeadline(view(OLIVEIRA, { striking: 73, grappling: 54, defense: 40, experience: 83, cardio: 70 }));
+    expect(text(h)).toBe("Oliveira, muy superior en el suelo: +25 en grappling");
+    expect(h?.parts.find((p) => p.b)).toEqual({ text: "+25", b: true, corner: "red" });
+    expect(h?.sub).toBe(
+      "Oliveira también le gana en experiencia (+14). En golpeo y defensa van parejos. Lopes solo le gana en cardio (+13).",
+    );
+  });
+
+  it("Oliveira-Topuria: the blue leader in defence, his figure blue; the other one's two wins", () => {
+    const h = radarHeadline(
+      view(OLIVEIRA, { striking: 88, grappling: 69, defense: 71, experience: 77, cardio: 54 }, "Charles Oliveira", "Ilia Topuria"),
+    );
+    expect(text(h)).toBe("Topuria, muy superior en defensa: +30");
+    expect(h?.parts.find((p) => p.b)?.corner).toBe("blue");
+    // 🪤 3422 (review of 8-dic): the leader's OTHER edges are said too (golpeo +15).
+    expect(h?.sub).toBe(
+      "Topuria también le gana en golpeo (+15). En cardio van parejos. Oliveira le gana en grappling (+10) y experiencia (+20).",
+    );
+  });
+
+  it("a gap under 20 is «por delante», and the other one winning nothing says so", () => {
+    const h = radarHeadline(view({ striking: 70, grappling: 60, defense: 50, experience: 50, cardio: 50 }, { striking: 58, grappling: 58, defense: 50, experience: 50, cardio: 50 }));
+    expect(text(h)).toBe("Oliveira, por delante de pie: +12 en golpeo");
+    expect(h?.sub).toBe("En grappling, defensa, experiencia y cardio van parejos. Lopes no le gana en nada.");
+  });
+
+  it("nothing over the parity gap: «muy parejos», no figure in colour", () => {
+    const h = radarHeadline(view(OLIVEIRA, OLIVEIRA));
+    expect(text(h)).toBe("Muy parejos: ninguno saca más de 3 puntos en nada");
+    expect(h?.parts.some((p) => p.b)).toBe(false);
+    expect(h?.sub).toBeNull();
+  });
+
+  it("one side without figures: no headline (the notice says what is missing)", () => {
+    expect(radarHeadline(view(OLIVEIRA, null))).toBeNull();
   });
 });

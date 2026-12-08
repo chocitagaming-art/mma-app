@@ -1,0 +1,136 @@
+/* «La clave» (FightKeyBand, hueco 2 of the fight page). Mock-up A
+   «Retransmisión» of 8-dic-2026 (maqueta-combate/opcion-a.html, «HUECO 2 · LA
+   CLAVE»): the headline in white, giant and condensed, its figure in the
+   colour of the corner; under it three figures in Saira on slanted plates of
+   the corner each one belongs to. Imported from fight-key-band.tsx only.
+   Every rule hangs from .clave; keyframes are global, so they are named fk-*.
+   Tokens: those of retransmision.css; the band is on air (JaulaBand). */
+
+@layer components {
+  .clave { padding: var(--s8) 0 var(--s7); }
+  .clave .rotulo { margin-bottom: var(--s5); }
+  .clave .clave__h {
+    position: relative;
+    margin: 0;
+    max-width: 24ch;
+    font: 800 clamp(2rem, 4.4vw, 3.6rem) / .92 var(--f-display);
+    font-stretch: 66%;
+    text-transform: uppercase;
+    letter-spacing: -.01em;
+    text-wrap: balance;
+    color: var(--ink);
+  }
+  .clave .clave__h::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -.6em -1.2em -.2em;
+    background: rgba(8, 8, 10, .85);
+    filter: blur(30px);
+    pointer-events: none;
+  }
+  .clave .clave__h b { font-stretch: 118%; color: var(--acc); }
+  .clave .clave__h b.t-blue { color: var(--blue); }
+  .clave .clave__h b.t-ink { color: var(--ink); }
+  .clave .clave__h .sep {
+    display: block;
+    margin-top: .12em;
+    color: var(--ink-2);
+    font-size: .62em;
+    font-stretch: 70%;
+  }
+  .clave .clave__lede {
+    margin: var(--s4) 0 var(--s7);
+    max-width: 64ch;
+    color: var(--ink-2);
+    font-size: 1.05rem;
+  }
+  .clave .clave__lede b { color: var(--ink); }
+
+  /* the three figures */
+  .clave .kfigs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s5); }
+  .clave .kf { position: relative; min-width: 0; }
+  .clave .kf__p {
+    display: block;
+    position: relative;
+    padding: .12em .42em .08em .3em;
+    color: #fff;
+    clip-path: polygon(.28em 0, 100% 0, calc(100% - .28em) 100%, 0 100%);
+    font-size: var(--n-xl);
+    overflow: hidden;
+  }
+  .clave .kf--r .kf__p { background: linear-gradient(100deg, var(--tally-fill) 60%, #8f0707); }
+  .clave .kf--b .kf__p { background: linear-gradient(100deg, var(--blue-fill) 60%, #073f82); }
+  .clave .kf__p .num { display: block; font-size: 1em; white-space: nowrap; }
+  .clave .kf__p .num small { font-size: .42em; font-stretch: 100%; margin-left: .08em; letter-spacing: 0; }
+  .clave .kf__p::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .14), transparent 45%);
+    pointer-events: none;
+  }
+  .clave .kf__who {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    font: 800 1.1rem / 1 var(--f-display);
+    font-stretch: 72%;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .clave .kf__who::before { content: ""; width: 10px; height: 10px; transform: skewX(-12deg); background: var(--tally-fill); }
+  .clave .kf--b .kf__who::before { background: var(--blue-fill); }
+  .clave .kf__lbl { display: block; margin-top: 6px; max-width: 30ch; font: 500 .92rem / 1.35 var(--f-text); color: var(--ink-2); }
+
+  /* «Ya se vieron» (only /enfrentamiento): the line and the big button */
+  .clave .clave__vs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s4) var(--s6);
+    margin-top: var(--s7);
+    padding-top: var(--s5);
+    border-top: 1px solid var(--rule);
+  }
+  .clave .clave__visto {
+    margin: 0;
+    font: 800 clamp(1.3rem, 2.2vw, 1.75rem) / 1.05 var(--f-display);
+    font-stretch: 72%;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .clave .clave__go { min-height: 52px; padding: 0 28px; font-size: 1.05rem; }
+
+  /* arrival: the plates rise one after another and a white wipe crosses them */
+  .clave .kf { animation: fk-rise 700ms var(--ease-out) both; }
+  .clave .kf:nth-child(2) { animation-delay: 120ms; }
+  .clave .kf:nth-child(3) { animation-delay: 240ms; }
+  .clave .kf__p::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: #fff;
+    transform: translateX(-101%);
+    animation: fk-wipe 760ms var(--ease-wipe) both;
+    animation-delay: inherit;
+  }
+
+  @media (max-width: 640px) {
+    .clave { padding: var(--s7) 0 var(--s8); }
+    .clave .clave__h { font-size: 2rem; }
+    .clave .kfigs { grid-template-columns: 1fr; gap: var(--s5); }
+    .clave .kf__p { font-size: 4.2rem; }
+    .clave .clave__go { width: 100%; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .clave .kf { animation: none; }
+    .clave .kf__p::before { animation: none; display: none; }
+  }
+}
+
+@keyframes fk-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes fk-wipe { 0% { transform: translateX(-101%); } 45% { transform: translateX(0); } 100% { transform: translateX(101%); } }

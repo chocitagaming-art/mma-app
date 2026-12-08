@@ -14,10 +14,13 @@ import { useEffect, useRef, type ReactNode } from "react";
 export function FocoBand({
   labelledBy,
   className,
+  id,
   children,
 }: {
   labelledBy: string;
   className?: string;
+  /** The anchor of the band (e.g. #silueta), when it has one. */
+  id?: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLElement>(null);
@@ -45,7 +48,7 @@ export function FocoBand({
 
   const cls = ["band jaula air encendida", className].filter(Boolean).join(" ");
   return (
-    <section ref={ref} className={cls} data-foco="" aria-labelledby={labelledBy}>
+    <section ref={ref} className={cls} id={id} data-foco="" aria-labelledby={labelledBy}>
       <div className="jaula__fondo" aria-hidden="true">
         <div className="jaula__luz"></div>
         <div className="jaula__cono"></div>

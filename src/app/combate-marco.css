@@ -1,0 +1,96 @@
+/* pc-orden · the frame of every fight page (owner, option A «Retransmisión»,
+   8-dic-2026; maqueta-combate/opcion-a.html): the slim bar that stays on top
+   (.mini), the full figures folded on the phone only (.fold), the judges as
+   plates (.ref) and «Sus peleas entre ellos» (.hd). Imported by /fights/[id]
+   and /enfrentamiento. Pinned by src/lib/fight-page-orden.test.ts. */
+
+/* ── Slim bar (always on air, dark in both themes: --air-* tokens): under the site header (its bar row stays at the top, sticky with
+   a negative top), under its z-index 40 so the mobile menu opens over it. */
+.mini{position:fixed;z-index:35;left:0;right:0;top:var(--site-header-height,65px);height:54px;background:color-mix(in srgb,var(--air-bg) 94%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--air-rule);transform:translateY(calc(-100% - var(--site-header-height,65px)));visibility:hidden;transition:transform .42s var(--ease-out),visibility 0s linear .42s;pointer-events:none}
+.mini.on{transform:none;visibility:visible;transition:transform .42s var(--ease-out),visibility 0s}
+.mini::before{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,var(--tally-fill) 0 50%,var(--blue-fill) 50% 100%)}
+.mini .wrap{height:100%;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:14px}
+.mini__f{display:flex;align-items:center;gap:10px;min-width:0}
+.mini__f--b{flex-direction:row-reverse;text-align:right}
+.mini__face{position:relative;display:block;width:38px;height:38px;flex:none;clip-path:var(--cut-oct);background:var(--plate-2);overflow:hidden}
+.mini__face>*{width:100%!important;height:100%!important}
+.mini__face img{object-fit:cover;object-position:50% 6%}
+.mini__n{min-width:0;font:800 1.15rem/1 var(--f-display);font-stretch:72%;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--air-ink)}
+.mini__n small{display:block;margin-top:3px;font:600 .8125rem/1 var(--f-display);font-stretch:112%;letter-spacing:.07em;color:var(--air-ink-3)}
+.mini__f--lose .mini__n{color:var(--air-ink-3)}
+.mini__c{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.mini__c .num{font-size:1.35rem;color:var(--air-ink)}
+.mini__c .lbl{color:var(--air-ink-2)}
+@media (max-width:767px){
+  .mini .wrap{gap:8px}
+  .mini__face{width:32px;height:32px}
+  .mini__n{font-size:1rem}
+  .mini__n small{display:none}
+  .mini__c .lbl{display:none}
+  .mini__c .num{font-size:1.05rem}
+  .mini__c .plate{font-size:.8125rem;padding:.35em .7em .3em .5em}
+}
+@media (prefers-reduced-motion:reduce){.mini{transition:none}}
+@media print{.mini{display:none}}
+
+/* ── Slot 8 · the full figures. Folded on the phone (a real button, closed by
+   default); from 768 px always open and no button. The bands inside keep
+   their own heading; the fold only adds the title line. */
+.fold{background:var(--bg-2)}
+.fold__head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;min-height:72px;padding:var(--s5) 0;border-top:2px solid var(--ink);border-bottom:1px solid var(--rule)}
+.fold__t{margin:0;font:800 clamp(1.3rem,2.2vw,1.8rem)/1 var(--f-display);font-stretch:70%;text-transform:uppercase;color:var(--ink)}
+.fold__t small{display:block;margin-top:6px;font:400 .9rem/1.3 var(--f-text);text-transform:none;color:var(--ink-3)}
+.fold__go{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;background:none;border:0;box-shadow:inset 0 0 0 1px var(--rule);color:var(--ink);font:700 .9rem/1 var(--f-cond);letter-spacing:.05em;text-transform:uppercase;cursor:pointer}
+.fold__go .ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.5;transition:transform .25s var(--ease-out)}
+.fold[data-open="true"] .fold__go .ico{transform:rotate(180deg)}
+.fold__go:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.fold:not([data-open="true"]) .fold__in{display:none}
+/* the first band inside follows the title line: less air on top */
+.fold__in>.band:first-child{padding-top:var(--s6)}
+@media (width >= 768px){.fold__go{display:none}.fold:not([data-open="true"]) .fold__in{display:block}.fold__head{min-height:0}}
+@media (max-width:767px){.fold__head{flex-direction:column;align-items:flex-start}}
+@media (prefers-reduced-motion:reduce){.fold__go .ico{transition:none}}
+
+/* ── Judges as plates (in place of FightOfficials) */
+.ref{margin-top:var(--s6)}
+.ref__k{margin:0 0 10px}
+.ref__l{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.ref__c{flex:1 1 180px;display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 14px;background:var(--plate);box-shadow:inset 3px 0 0 var(--rule)}
+.ref__c .lbl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-2)}
+.ref__c .num{font-size:1.35rem;color:var(--ink)}
+.ref__c[data-corner="red"]{box-shadow:inset 3px 0 0 var(--tally-fill)}
+.ref__c[data-corner="red"] .num{color:var(--tally-hot)}
+.ref__c[data-corner="blue"]{box-shadow:inset 3px 0 0 var(--blue-fill)}
+.ref__c[data-corner="blue"] .num{color:var(--blue-hot)}
+.ref__note{margin:10px 0 0;font-size:.88rem;color:var(--ink-3)}
+
+/* ── Slot 9 · «Sus peleas entre ellos»: one row per meeting, a button-plate */
+.hd{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+.hd>li{display:grid;grid-template-columns:minmax(9rem,auto) minmax(0,1fr) auto;align-items:center;gap:14px 24px;padding:18px 0;border-bottom:1px solid var(--rule)}
+.hd .hd__res{display:flex;align-items:center;gap:10px}
+.hd .hd__face{position:relative;display:block;width:64px;height:64px;flex:none;clip-path:var(--cut-oct);background:var(--plate-2);overflow:hidden}
+.hd .hd__face>*{width:100%!important;height:100%!important}
+.hd .hd__face img{object-fit:cover;object-position:50% 4%}
+.hd .hd__w{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.hd .hd__w b{font:800 1.4rem/1 var(--f-display);font-stretch:72%;text-transform:uppercase;color:var(--ink)}
+.hd .hd__m{min-width:0}
+.hd .hd__m b{display:block;font:800 1.15rem/1.1 var(--f-display);font-stretch:85%;text-transform:uppercase;color:var(--ink)}
+.hd .hd__m>span{display:block;margin-top:4px;color:var(--ink-2);font-size:.92rem}
+.hd .hd__here{margin-left:8px}
+@media (max-width:767px){
+  .hd>li{grid-template-columns:minmax(0,1fr)}
+  .hd .hd__go{justify-self:stretch}
+}
+
+/* ── Slot 10 · Cierre: the ways on, at the end of the page */
+.band.cierre{padding:var(--s7) 0;background:var(--bg-2);border-top:2px solid var(--ink)}
+.cierre__in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s5) var(--s7)}
+.cierre__t{margin:0;font:800 clamp(1.6rem,2.8vw,2.3rem)/1 var(--f-display);font-stretch:70%;text-transform:uppercase;color:var(--ink)}
+.cierre__p{margin:var(--s2) 0 0;max-width:52ch;color:var(--ink-2)}
+.cierre__acts{display:flex;flex-wrap:wrap;gap:var(--s4)}
+@media (max-width:767px){.cierre__acts{width:100%}.cierre__acts .btn{flex:1 1 100%;min-width:0;white-space:normal;line-height:1.15;text-align:center}}
+
+/* ── Slot 4 · the player's hint («Toca para ver») in the template's label
+   letter, not the old mono (review of 8-dic-2026). Fight page only: the
+   /en-vivo poster keeps its own. */
+#video [data-poster-hint]{font-family:var(--f-display);font-weight:600;font-stretch:118%;letter-spacing:.07em}

@@ -1,3 +1,4 @@
+import { ActaGripRounds } from "@/components/fight/acta-film";
 import { FightFilmChart } from "@/components/fight/fight-film-chart";
 import { Titular } from "@/components/broadcast/titular";
 import { FighterHeadshot } from "@/components/fighter-headshot";
@@ -18,6 +19,7 @@ import {
   fichaFilmTotals,
   type FichaActaRound,
 } from "@/lib/film-ficha";
+import type { ActaGripRound } from "@/lib/acta-film";
 import { filmClockLeft, filmMarks } from "@/lib/film-marks";
 import { filmHeadline } from "@/lib/fight-film-headline";
 import { displayLastName } from "@/lib/fight-headline";
@@ -74,6 +76,12 @@ export type FightFilmProps = {
   now?: Date;
   /** [e-ko-mitad] The writer's last pass (live_fight_stats.updated_at): «held» is measured no later (heldUntil). */
   lastPass?: string | null;
+  /**
+   * [pc-pelicula] 8-dic-2026 · the official grip per round as bands under the
+   * strike bars (lib/acta-film.ts actaGripRounds), in place of FightGrip's flat
+   * bar beside the film. Empty (a fight on tonight, before UFCStats) → nothing.
+   */
+  grip?: readonly ActaGripRound[];
 };
 
 type Corner = "r" | "b";
@@ -134,6 +142,7 @@ export function FightFilm({
   acta = [],
   now,
   lastPass,
+  grip = [],
 }: FightFilmProps) {
   // Same condition as the page's hasFilm (fights/[id]/page.tsx): no timeline,
   // no film.
@@ -174,7 +183,8 @@ export function FightFilm({
   const actaMismatch =
     roundSource === "acta" &&
     fichaFilmActaMismatch(roundStrikes, { red: timeline.red.final, blue: timeline.blue.final });
-  const note = fichaFilmNote(fichaFilmCorrected(timeline), beside, actaMismatch);
+  // [pc-pelicula] the official grip is in the film now (bands per round), no longer beside it
+  const note = fichaFilmNote(fichaFilmCorrected(timeline), beside || grip.length > 0, actaMismatch);
   // One film per page: the ids of the fighters make its SVG ids unique.
   const uid = `pfilm-${red.id ?? "r"}-${blue.id ?? "b"}`;
 
@@ -222,6 +232,8 @@ export function FightFilm({
       />
 
       <FilmRounds rounds={roundStrikes} names={names} prefix="pfilm" source={roundSource} />
+
+      <ActaGripRounds rounds={grip} names={names} />
 
       <ul className="pfilm__leg">
         <li className="pfilm__who">

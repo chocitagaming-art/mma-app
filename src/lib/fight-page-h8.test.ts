@@ -125,28 +125,43 @@ describe("la página del combate, en el orden de la opción B", () => {
     return at;
   };
 
-  it("cara a cara → película + agarre → asalto a asalto → estadísticas → radar → cuotas", () => {
+  // pc-orden (owner, option A, 8-dic-2026): the radar rose to slot 7, above
+  // the full figures (round by round + stats, folded on the phone). The whole
+  // order is pinned by fight-page-orden.test.ts.
+  it("cara a cara → película + agarre → radar → asalto a asalto → estadísticas → cuotas", () => {
     const orden = [
       pos("<FightPageFaceOff"),
       pos('id="pelicula"'),
+      pos('id="radar"'),
       pos("<RoundByRound"),
       pos('id="estadisticas"'),
-      pos('id="radar"'),
       pos("<FightOddsLine"),
     ];
     expect([...orden].sort((a, b) => a - b)).toEqual(orden);
   });
 
-  it("película y agarre comparten UNA banda, y la banda no se pinta vacía", () => {
-    const banda = page.slice(pos('id="pelicula"') - 400, pos("<RoundByRound"));
-    expect(banda).toContain("<FightGrip");
-    expect(page).toMatch(/hasFilm \|\| hasGrip/);
+  // [pc-pelicula] 8-dic-2026 (option A «Retransmisión», slot 5 «La pelea»):
+  // without samples, «la película del acta»; with them, the film keeps its
+  // place and the grip goes INSIDE it as bands. FightGrip's flat bar is gone.
+  it("«La pelea»: sin muestras la película del acta, con muestras la película con el agarre dentro", () => {
+    const banda = page.slice(pos('id="pelicula"') - 600, pos("<RoundByRound"));
+    expect(banda).not.toContain("<FightGrip");
+    expect(page).not.toMatch(/<FightGrip/);
+    expect(banda).toContain("<ActaFilm");
+    expect(banda).toMatch(/<FightFilm[\s\S]*?grip=\{filmGrip\}/);
+    expect(page).toMatch(/\{!hasFilm && actaFilm \? \(/);
+  });
+
+  it("la tabla del agarre por asalto va a las cifras completas (estadísticas), no a «La pelea»", () => {
+    const stats = page.slice(pos('id="estadisticas"'), pos("</FoldOnPhone>"));
+    expect(stats).toContain("<GripTable");
   });
 
   // d-14 (3-dic-2026): the band paints the film of v2/directo.html
   // (fight-film.tsx). The old film (fight-timeline.tsx) was retired on 6-dic.
   it("h8 banda: el bloque {hasFilm ? …} contiene '<FightFilm' y ya no '<FightTimeline'", () => {
-    const banda = page.slice(pos('id="pelicula"'), pos("<RoundByRound"));
+    // [pc-pelicula] the film's band is the block itself: {hasFilm ? (<section id="pelicula">…) : null}
+    const banda = page.slice(pos("{hasFilm ? (") - 1, pos("<RoundByRound"));
     const at = banda.indexOf("{hasFilm ? (");
     expect(at, "falta el bloque {hasFilm ? (…) : null} en la banda #pelicula").toBeGreaterThan(-1);
     const bloque = banda.slice(at, banda.indexOf(") : null}", at));
@@ -158,16 +173,25 @@ describe("la página del combate, en el orden de la opción B", () => {
 
   it("una cancelada no pinta película, agarre ni asaltos", () => {
     expect(page).toMatch(/const hasFilm =\s*!isCancelled/);
+    expect(page).toMatch(/const actaFilm =\s*isCancelled\s*\?\s*null/);
     expect(page).toMatch(/const hasGrip =\s*!isCancelled/);
     expect(page).toMatch(/!isCancelled \? \(\s*<RoundByRound/);
   });
 });
 
 describe("estilo nuevo: sin tarjetas ni letra mono", () => {
-  it("el agarre ya no es una tarjeta ni usa mono", () => {
-    const grip = leer("../components/fight/fight-grip.tsx");
-    expect(grip).not.toContain("PREMIUM_TILE");
-    expect(grip).not.toContain("font-mono");
+  it("la película del acta y la tabla del agarre no son tarjetas ni usan mono ni Tailwind viejo", () => {
+    for (const file of ["acta-film.tsx", "grip-table.tsx"]) {
+      const src = leer(`../components/fight/${file}`);
+      expect(src).not.toContain("PREMIUM_TILE");
+      expect(src).not.toContain("font-mono");
+      expect(src).not.toMatch(/text-muted-foreground|bg-corner-/);
+    }
+  });
+
+  it("🪤 la película del acta no dice «control» en pantalla (palabra de la casa: agarre / sujeta)", () => {
+    const src = leer("../components/fight/acta-film.tsx").replace(/\/\/.*$/gm, "");
+    expect(src).not.toMatch(/control/i);
   });
 
   it("el asalto a asalto ya no es una tabla en tarjeta: filas espejo", () => {
@@ -210,5 +234,16 @@ describe("estilo nuevo: sin tarjetas ni letra mono", () => {
         );
       }
     }
+  });
+});
+
+// Integration (option A): slot 5 is «La pelea» with or without samples; the
+// film with samples keeps its words in the meta (e2e/routes.spec.ts reads them).
+describe("hueco 5 · el rótulo es «La pelea» en las dos variantes", () => {
+  const page = leer("../app/fights/[id]/page.tsx");
+  it("con muestras y sin ellas, title=\"La pelea\"; la película del combate sigue nombrada en el meta", () => {
+    expect(page.match(/id="pe-t"\s*title="La pelea"/g) ?? []).toHaveLength(2);
+    expect(page).not.toContain('title="La película del combate"');
+    expect(page).toMatch(/La película del combate · <b>golpes y agarre<\/b> · minuto a minuto/);
   });
 });

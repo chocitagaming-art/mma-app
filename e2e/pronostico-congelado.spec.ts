@@ -24,7 +24,7 @@ test.beforeEach(({}, testInfo) => {
 });
 
 for (const ancho of [1440, 390]) {
-  test(`combate de la 1105 (22315) a ${ancho}: «Casas y modelo» sale sola con la predicción guardada antes del combate`, async ({
+  test(`combate de la 1105 (22315) a ${ancho}: «¿Lo vimos venir?» sale sola con la predicción guardada antes del combate`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: ancho, height: 900 });
@@ -36,17 +36,18 @@ for (const ancho of [1440, 390]) {
 
     const banda = page.locator("#prediccion");
     await expect(banda).toHaveCount(1);
-    await expect(banda.getByRole("heading", { name: "Casas y modelo" })).toBeVisible();
+    await expect(banda.getByRole("heading", { name: "¿Lo vimos venir?" })).toBeVisible();
     await expect(banda).toContainText("Guardada antes del combate");
     await expect(banda).toContainText("vie 4 dic, 17:47");
-    // Each bar with its own label, the model's first.
-    await expect(banda.locator('.pred__bar[aria-label="El modelo da a Israel Adesanya un 43 % y a Roman Kopylov un 57 %"]')).toHaveCount(1);
-    await expect(banda.locator('.pred__bar[aria-label^="Las casas de apuestas dan a Israel Adesanya un 60 %"]')).toHaveCount(1);
+    // [pc-pronostico] One bar, two needles (maqueta A): its name says both, the model's first.
+    const tablero = banda.locator("[data-forecast-meter]");
+    await expect(tablero).toHaveAttribute("aria-label", /^El modelo da a Israel Adesanya un 43 % y a Roman Kopylov un 57 %\. Las casas de apuestas dan a Israel Adesanya un 60 %/);
+    await expect(banda.locator(".fb-verdict--ok")).toBeVisible();
     await expect(banda).toContainText("El modelo discrepaba de las casas");
     const aciertos = banda.locator("[data-forecast-hits]");
     await expect(aciertos).toContainText(/Modelo\s*Acertó/);
     await expect(aciertos).toContainText(/Casas\s*Falló/);
-    await expect(banda.getByText("Factores del modelo")).toBeVisible();
+    await expect(banda.getByText("Lo que más pesó")).toBeVisible();
     // It takes the place of the odds line: the odds are not said twice.
     await expect(page.locator("#cuotas")).toHaveCount(0);
     await expect(page.locator("main")).not.toContainText("aún no se guarda");

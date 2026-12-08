@@ -37,7 +37,7 @@ describe("[pro] switch on, fight page", () => {
   it("PredictionBreakdown: the points against the odds and the factors go", () => {
     const html = renderToStaticMarkup(createElement(PredictionBreakdown, { prediction: prediction(), market, ...names }));
     expect(html).not.toContain("puntos");
-    expect(html).not.toContain("Factores del modelo");
+    expect(html).not.toContain("Lo que más pesó");
     expect(html).toContain("Disponible en MMA Status Pro");
   });
 });

@@ -129,7 +129,11 @@ export function PosterArt({
       >
         {label}
       </span>
-      <span className="relative font-mono text-[0.625rem] uppercase tracking-[0.14em] text-brand-ink-foreground/80">
+      {/* data-poster-hint: the fight page restyles it in its template's letter (combate-marco.css) */}
+      <span
+        data-poster-hint=""
+        className="relative font-mono text-[0.625rem] uppercase tracking-[0.14em] text-brand-ink-foreground/80"
+      >
         {hint}
       </span>
     </>

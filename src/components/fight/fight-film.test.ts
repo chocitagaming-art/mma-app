@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { FightFilm, type FightFilmProps } from "@/components/fight/fight-film";
+import { actaGripRounds } from "@/lib/acta-film";
 import f14232 from "@/lib/__fixtures__/grip-live-14232.json";
 import { parseEventTimestamp } from "@/lib/event-time";
 import { filmHeadline } from "@/lib/fight-film-headline";
@@ -396,6 +397,30 @@ describe("FightFilm · la película de la ficha", () => {
     expect(alone).not.toMatch(/agarre oficial|al lado|acta/);
   });
 
+  // [pc-pelicula] 8-dic-2026: the official grip goes INSIDE the film, as bands per round (actaGripRounds).
+  it("con el agarre del acta: bandas por asalto dentro de la figura y la nota dice que sale del acta", () => {
+    const grip = actaGripRounds({
+      grip: [
+        { round: 1, redControlSeconds: 64, blueControlSeconds: 147 },
+        { round: 2, redControlSeconds: 57, blueControlSeconds: 31 },
+        { round: 3, redControlSeconds: 48, blueControlSeconds: 53 },
+      ],
+      redName: "Diego Sousa",
+      blueName: "Raul Miranda",
+      endRound: 3,
+      endTime: "5:00",
+    });
+    const out = html({ grip });
+    const figure = out.slice(out.indexOf("<figure"), out.indexOf("</figure>"));
+    expect(figure).toContain('data-testid="acta-grip-rounds"');
+    expect(figure.match(/class="pacta__grip"/g)).toHaveLength(3);
+    expect(/<p class="pfilm__nota">([^<]*)<\/p>/.exec(out)?.[1]).toContain("El reparto oficial del agarre sale del acta.");
+    // without it (a fight on tonight, before UFCStats) nothing is added
+    expect(html()).not.toContain("acta-grip-rounds");
+    // and the house word: never «control» on screen
+    expect(figure.replace(/<[^>]+>/g, " ")).not.toMatch(/control/i);
+  });
+
   it("el lienzo: FightFilmChart dentro, con los lienzos de servidor y el aria de la ficha", () => {
     const out = html();
     expect(out).toContain('class="pfilm__chart"');
@@ -422,7 +447,7 @@ describe("FightFilm · la película de la ficha", () => {
 describe("page.tsx · la banda #pelicula pinta FightFilm", () => {
   const page = leer("src/app/fights/[id]/page.tsx");
 
-  it("la ficha llama a <FightFilm con los datos del combate y el agarre al lado", () => {
+  it("la ficha llama a <FightFilm con los datos del combate y el agarre del acta dentro", () => {
     const band = page.slice(page.indexOf('id="pelicula"'), page.indexOf("<RoundByRound"));
     expect(band).toContain("<FightFilm");
     expect(band).not.toContain("<FightTimeline");
@@ -434,7 +459,8 @@ describe("page.tsx · la banda #pelicula pinta FightFilm", () => {
       "weightClass={fight.weightClass}",
       "endRound={fight.endRound}",
       "endTime={fight.endTime}",
-      "beside={hasGrip}",
+      // [pc-pelicula] the grip goes inside the film as bands, no block beside it any more
+      "grip={filmGrip}",
       // [b-acta] the record per round the page already reads for «Asalto a asalto»
       "acta={roundStats}",
       // [e-ko-mitad] without the live row (dropped after 30 min), the last sample caps «held»

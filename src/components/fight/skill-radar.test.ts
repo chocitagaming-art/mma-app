@@ -21,6 +21,15 @@ function render(red: SkillAxes | null, blue: SkillAxes | null) {
   );
 }
 
+describe("SkillRadar · the highlighted axis (mock-up A: colour only, no plate)", () => {
+  it("🪤 no ink plate behind its name: it covered the top of its figures (3422 «DEFENSA» over «41 · 71»)", () => {
+    const html = render(RED, BLUE);
+    expect(html).toMatch(/class="ax mx"/u);
+    const mx = html.slice(html.indexOf('class="ax mx"'));
+    expect(mx.slice(0, mx.indexOf('class="val"'))).not.toContain("<rect");
+  });
+});
+
 describe("SkillRadar (server markup)", () => {
   it("con los dos: telaraña, dos formas, cinco filas en espejo y Defensa destacada", () => {
     const html = render(RED, BLUE);
@@ -56,5 +65,16 @@ describe("SkillRadar (server markup)", () => {
 
   it("sin ninguno: no pinta nada (el aviso lo pone la página)", () => {
     expect(render(null, null)).toBe("");
+  });
+});
+
+describe("SkillRadar · the headline (slot 7, option A)", () => {
+  it("opens with a .titular written from the figures; a blue leader's figure is t-blue", () => {
+    const html = render(RED, BLUE);
+    expect(html).toMatch(/<p class="titular rdr-titular" data-radar-headline="">Stirling, muy superior en defensa: <b class="t-blue">\+44<\/b>/);
+    expect(html.indexOf("data-radar-headline")).toBeLessThan(html.indexOf('class="rdr__r'));
+  });
+  it("one side only: no headline", () => {
+    expect(render(RED, null)).not.toContain("data-radar-headline");
   });
 });

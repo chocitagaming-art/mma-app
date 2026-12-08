@@ -244,3 +244,20 @@ export async function fakeYouTubeEmbeds(page: Page): Promise<string[]> {
   });
   return requested;
 }
+
+/**
+ * pc-orden (8-dic-2026): on the phone (< 768 px) the full figures of a fight
+ * page are folded behind «Ver las tablas». Open every fold as a reader would;
+ * clicked before hydration the button does nothing, so retry until it opens.
+ */
+export async function openFoldsOnPhone(page: Page): Promise<void> {
+  if ((page.viewportSize()?.width ?? 1280) >= 768) return;
+  const toggles = page.locator("[data-fold-toggle]");
+  await expect(toggles.first()).toBeVisible();
+  for (const toggle of await toggles.all()) {
+    await expect(async () => {
+      if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-expanded", "true", { timeout: 1500 });
+    }).toPass({ timeout: 15_000 });
+  }
+}

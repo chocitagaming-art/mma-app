@@ -58,11 +58,15 @@ test("pelea terminada (14232): el resultado arriba y la línea de cuotas al fina
   await abrir(page, "/fights/14232");
   const orden = await ordenDeSecciones(page);
   expect(orden[0], "lo primero es el cara a cara con el resultado").toBe("cara");
-  expect(orden.at(-1), `la línea de cuotas es lo último (orden: ${orden.join(", ")})`).toBe("cuotas");
+  // pc-orden (8-dic-2026): the odds line, then the close with its ways on (slot 10).
+  expect(orden.at(-1), `el cierre es lo último (orden: ${orden.join(", ")})`).toBe("cierre");
+  expect(orden.at(-2), `la línea de cuotas va justo antes del cierre (orden: ${orden.join(", ")})`).toBe("cuotas");
   expect(orden.indexOf("estadisticas"), "las estadísticas van antes que las cuotas").toBeGreaterThan(0);
-  // h-8, opción B (3-dic-2026): película + agarre en una banda, después el
-  // asalto a asalto, después las estadísticas y el radar.
-  const b = ["pelicula", "asaltos", "estadisticas", "radar"].map((id) => orden.indexOf(id));
+  // pc-orden (option A, 8-dic-2026): the radar (slot 7) rises above the full
+  // figures (slot 8: round by round, then the stats). Without a film the grip
+  // is no longer a band of its own at the top: it goes into the figures.
+  // Review of 8-dic-2026: the silhouette (slot 6) is measured too, before the radar.
+  const b = ["silueta", "radar", "asaltos", "estadisticas"].map((id) => orden.indexOf(id));
   expect(b.every((i) => i > 0), `faltan bandas (orden: ${orden.join(", ")})`).toBe(true);
   expect([...b].sort((x, y) => x - y), `orden: ${orden.join(", ")}`).toEqual(b);
 
@@ -95,7 +99,8 @@ test("pelea por disputar con cuotas: casas y «Predecir» en el centro del cara 
   await abrir(page, `/fights/${id}`);
 
   const orden = await ordenDeSecciones(page);
-  expect(orden.slice(0, 2), `orden: ${orden.join(", ")}`).toEqual(["cara", "prediccion"]);
+  // Integration of option A: «La clave» (slot 2) sits between them when it has something to say.
+  expect(orden.filter((id) => id !== "clave").slice(0, 2), `orden: ${orden.join(", ")}`).toEqual(["cara", "prediccion"]);
   await expect(page.locator("#cuotas"), "en una previa no hay línea de cuotas abajo").toHaveCount(0);
 
   const bloque = page.locator("section.cara .cara__mid [data-model-panel]");
@@ -112,7 +117,7 @@ test("pelea por disputar con cuotas: casas y «Predecir» en el centro del cara 
   expect(await rotulos()).toEqual(["Favorito de las casas", "Predicción del modelo"]);
   await expect(bloque.locator('.pred__bar[aria-label^="Las casas de apuestas dan a "]')).toHaveCount(1);
   // The long reading stays in the band right under the face-off.
-  await expect(page.locator("#prediccion").getByText("Factores del modelo")).toBeVisible();
+  await expect(page.locator("#prediccion").getByText("Lo que más pesó")).toBeVisible();
 });
 
 for (const ancho of [1440, 390]) {

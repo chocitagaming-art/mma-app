@@ -53,9 +53,10 @@ for (const ancho of [1440, 390]) {
     await expect(panel.getByRole("button", { name: "Predecir con el modelo" })).toHaveCount(0);
 
     const banda = page.locator("#prediccion");
-    await expect(banda.getByRole("heading", { name: "Casas y modelo" })).toBeAttached();
+    await expect(banda.getByRole("heading", { name: "Quién gana" })).toBeAttached();
     await expect(banda).toContainText(/Calculada hoy · \d{2}:\d{2}/);
-    await expect(banda).toContainText("Factores del modelo");
+    await expect(banda).toContainText("Lo que más pesó");
+    await expect(banda.locator("[data-forecast-meter]")).toHaveAttribute("aria-label", /El modelo da a .* un 62 % y a /);
     await expect(banda).toContainText("tras el pesaje del viernes");
     await expect(banda).not.toContainText("Ver desglose completo");
     await expect(banda).not.toContainText("Guardada antes del combate");
