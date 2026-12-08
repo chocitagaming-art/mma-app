@@ -17,16 +17,18 @@ import type { FighterStrikeBreakdown } from "@/lib/types";
 // silhouette is an extra and the page resolves its queries in a Promise.all
 // against a small pool, where one rejected promise would take the page down.
 
-export type FightStrikeZones = { red: FighterStrikeBreakdown; blue: FighterStrikeBreakdown };
+// null = that corner has NO row in the record: not measured (finding 8 of
+// 8-dic-2026). Never turned into zeros, which would read «no conectó ninguno».
+export type FightStrikeZones = { red: FighterStrikeBreakdown | null; blue: FighterStrikeBreakdown | null };
 
 export type FightStrikeZoneRow = StrikeBreakdownRow & { corner: "red" | "blue" };
 
-/** One row per corner (fight_stats of that fight). No row at all → null. */
+/** One row per corner (fight_stats of that fight). No row at all → null; a missing corner → null. */
 export function mapFightStrikeZoneRows(rows: FightStrikeZoneRow[]): FightStrikeZones | null {
   if (rows.length === 0) return null;
   const red = rows.find((r) => r.corner === "red");
   const blue = rows.find((r) => r.corner === "blue");
-  return { red: mapStrikeBreakdown(red), blue: mapStrikeBreakdown(blue) };
+  return { red: red ? mapStrikeBreakdown(red) : null, blue: blue ? mapStrikeBreakdown(blue) : null };
 }
 
 // Cached between requests (review of 8-dic-2026): on a Saturday night every

@@ -21,7 +21,12 @@ export type Corner = "red" | "blue";
 
 export type FightSilCorner = {
   name: string;
-  strikes: FighterStrikeBreakdown;
+  /**
+   * null = NOT MEASURED (the record has no row for this corner: review of
+   * 8-dic-2026, finding 8). Never read as zero: it says «Sin datos de golpeo».
+   * A zero is kept for a measurement.
+   */
+  strikes: FighterStrikeBreakdown | null;
   /** career mode: UFC fights with stats behind the totals; null = unknown. */
   fights?: number | null;
 };
@@ -111,6 +116,20 @@ function short(name: string): string {
   return parts.length > 1 ? parts.slice(1).join(" ") : name.trim();
 }
 
+const ZERO_STAT = { landed: 0, attempted: 0 };
+const ZERO: FighterStrikeBreakdown = {
+  head: ZERO_STAT,
+  body: ZERO_STAT,
+  leg: ZERO_STAT,
+  distance: ZERO_STAT,
+  clinch: ZERO_STAT,
+  ground: ZERO_STAT,
+  totalLanded: 0,
+};
+/** A corner's strikes for the sums; an unmeasured one counts as nothing to draw (never as «0» in words). */
+const strikesOf = (side: FightSilCorner): FighterStrikeBreakdown => side.strikes ?? ZERO;
+const NO_DATA = "Sin datos de golpeo";
+
 const landed = (s: FighterStrikeBreakdown) => s.head.landed + s.body.landed + s.leg.landed;
 const zoneAttempts = (s: FighterStrikeBreakdown) => s.head.attempted + s.body.attempted + s.leg.attempted;
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
@@ -132,8 +151,12 @@ function topZone(s: FighterStrikeBreakdown) {
 
 function column(mode: FightSilMode, corner: Corner, side: FightSilCorner): FightSilColumn {
   const name = short(side.name);
-  const total = landed(side.strikes);
-  const shares = zoneShares(side.strikes);
+  if (side.strikes == null) {
+    return { corner, total: "—", caption: `golpes de ${name}`, zones: null, empty: NO_DATA };
+  }
+  const strikes = side.strikes;
+  const total = landed(strikes);
+  const shares = zoneShares(strikes);
   let caption: string;
   if (mode === "fight") {
     caption = total === 1 ? `golpe de ${name} que entró` : `golpes de ${name} que entraron`;
@@ -148,7 +171,7 @@ function column(mode: FightSilMode, corner: Corner, side: FightSilCorner): Fight
     caption,
     zones: shares
       ? ZONES.map((zone) => {
-          const stat = side.strikes[zone.key];
+          const stat = strikes[zone.key];
           return {
             key: zone.key,
             label: zone.label,
@@ -166,7 +189,8 @@ function column(mode: FightSilMode, corner: Corner, side: FightSilCorner): Fight
 }
 
 /** The spots one side's strikes leave on a body: counts (fight) or shares (career). */
-function spots(mode: FightSilMode, s: FighterStrikeBreakdown): FightSilSpot[] {
+function spots(mode: FightSilMode, s: FighterStrikeBreakdown | null): FightSilSpot[] {
+  if (s == null) return [];
   const shares = zoneShares(s);
   if (!shares) return [];
   const max = Math.max(...ZONES.map((zone) => s[zone.key].landed));
@@ -181,7 +205,8 @@ function spots(mode: FightSilMode, s: FighterStrikeBreakdown): FightSilSpot[] {
   });
 }
 
-function positionSide(mode: FightSilMode, s: FighterStrikeBreakdown, key: FightSilPosition["key"]): FightSilPositionSide {
+function positionSide(mode: FightSilMode, s: FighterStrikeBreakdown | null, key: FightSilPosition["key"]): FightSilPositionSide {
+  if (s == null) return { value: "—", note: "sin datos" };
   const { landed: l, attempted: a } = s[key];
   if (mode === "fight") {
     return { value: formatCount(l), note: a > 0 ? `de ${formatCount(a)}` : "sin intentos" };
@@ -191,24 +216,32 @@ function positionSide(mode: FightSilMode, s: FighterStrikeBreakdown, key: FightS
     : { value: "—", note: "sin intentos" };
 }
 
+/** The one who leads: a measured corner over an unmeasured one; else who landed more (a tie: red). */
+function blueLeadsFight(red: FightSilCorner, blue: FightSilCorner): boolean {
+  if (red.strikes == null || blue.strikes == null) return red.strikes == null && blue.strikes != null;
+  return landed(blue.strikes) > landed(red.strikes);
+}
+
 function fightHeadline(red: FightSilCorner, blue: FightSilCorner): FightSilView["headline"] {
-  // The one who landed more leads; a tie goes to the red corner.
-  const blueLeads = landed(blue.strikes) > landed(red.strikes);
+  const blueLeads = blueLeadsFight(red, blue);
   const [lead, other] = blueLeads ? [blue, red] : [red, blue];
-  const zone = topZone(lead.strikes);
-  const total = landed(lead.strikes);
-  const n = lead.strikes[zone.key].landed;
+  const ls = strikesOf(lead);
+  const zone = topZone(ls);
+  const total = landed(ls);
+  const n = ls[zone.key].landed;
 
   const o = short(other.name);
-  const oTotal = landed(other.strikes);
   let small: SilSeg[];
-  if (oTotal <= 0) {
+  if (other.strikes == null) {
+    small = [`${o}: sin datos de golpeo.`];
+  } else if (landed(other.strikes) <= 0) {
     const tried = Math.max(zoneAttempts(other.strikes), other.strikes.distance.attempted + other.strikes.clinch.attempted + other.strikes.ground.attempted);
     small =
       tried > 0
         ? [`${o} no conectó ninguno de los `, { b: formatCount(tried) }, " que lanzó."]
         : [`${o} no conectó ningún golpe significativo.`];
   } else {
+    const oTotal = landed(other.strikes);
     const oz = topZone(other.strikes);
     const on = other.strikes[oz.key].landed;
     const count = { b: `${formatCount(on)} de sus ${formatCount(oTotal)}` };
@@ -228,8 +261,8 @@ function fightHeadline(red: FightSilCorner, blue: FightSilCorner): FightSilView[
 }
 
 function careerHeadline(red: FightSilCorner, blue: FightSilCorner): FightSilView["headline"] {
-  const rs = zoneShares(red.strikes);
-  const bs = zoneShares(blue.strikes);
+  const rs = zoneShares(strikesOf(red));
+  const bs = zoneShares(strikesOf(blue));
   const top = (s: NonNullable<typeof rs>) => Math.max(s.head, s.body, s.leg);
   // The biggest single share of either; a tie goes to the red corner.
   const blueLeads = bs !== null && (rs === null || top(bs) > top(rs));
@@ -268,15 +301,20 @@ function careerHeadline(red: FightSilCorner, blue: FightSilCorner): FightSilView
 }
 
 function fightAria(red: FightSilCorner, blue: FightSilCorner): string {
-  const blueLeads = landed(blue.strikes) > landed(red.strikes);
+  const blueLeads = blueLeadsFight(red, blue);
   const [lead, other] = blueLeads ? [blue, red] : [red, blue];
   // «17 golpes a la cabeza, 3 al cuerpo y 1 a las piernas»: the noun only once, after the first count.
   const split = (s: FighterStrikeBreakdown, noun = false) => {
     const first = noun ? ` ${plural(s.head.landed, "golpe", "golpes")}` : "";
     return `${formatCount(s.head.landed)}${first} ${ZONES[0].to}, ${formatCount(s.body.landed)} ${ZONES[1].to} y ${formatCount(s.leg.landed)} ${ZONES[2].to}`;
   };
-  const first = `${short(lead.name)} conectó ${split(lead.strikes, true)}`;
-  const second = landed(other.strikes) > 0 ? `${short(other.name)}, ${split(other.strikes)}` : `${short(other.name)} no conectó ninguno`;
+  const first = `${short(lead.name)} conectó ${split(strikesOf(lead), true)}`;
+  const second =
+    other.strikes == null
+      ? `${short(other.name)}, sin datos de golpeo`
+      : landed(other.strikes) > 0
+        ? `${short(other.name)}, ${split(other.strikes)}`
+        : `${short(other.name)} no conectó ninguno`;
   return `${first}; ${second}`;
 }
 
@@ -285,15 +323,15 @@ function careerAria(red: FightSilCorner, blue: FightSilCorner): string {
     const sh = zoneShares(s);
     return sh ? `${pct(sh.head)} cabeza, ${pct(sh.body)} cuerpo y ${pct(sh.leg)} piernas` : null;
   };
-  const r = split(red.strikes);
-  const b = split(blue.strikes);
+  const r = split(strikesOf(red));
+  const b = split(strikesOf(blue));
   const first = r ? `${short(red.name)} reparte sus golpes ${r}` : `${short(red.name)}, sin datos`;
   return `${first}; ${short(blue.name)}, ${b ?? "sin datos"}`;
 }
 
 export function buildFightSilhouette(input: FightSilInput): FightSilView | null {
   const { mode, red, blue } = input;
-  if (!zoneShares(red.strikes) && !zoneShares(blue.strikes)) return null;
+  if (!zoneShares(strikesOf(red)) && !zoneShares(strikesOf(blue))) return null;
   const R = short(red.name);
   const B = short(blue.name);
   const fight = mode === "fight";
@@ -326,7 +364,7 @@ export function buildFightSilhouette(input: FightSilInput): FightSilView | null 
         },
       ];
 
-  const anyPosition = POSITIONS.some(({ key }) => red.strikes[key].attempted > 0 || blue.strikes[key].attempted > 0);
+  const anyPosition = POSITIONS.some(({ key }) => strikesOf(red)[key].attempted > 0 || strikesOf(blue)[key].attempted > 0);
 
   return {
     mode,

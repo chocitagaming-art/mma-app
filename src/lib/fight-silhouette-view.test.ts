@@ -155,6 +155,30 @@ describe("buildFightSilhouette · a past fight (fight_stats of that fight)", () 
     expect(v.figures[1].spots).toEqual([]);
   });
 
+  // Review of 8-dic-2026, finding 8: the record has a row for red only. Blue was
+  // not measured: never «no conectó ningún golpe significativo», never a «0».
+  it("a corner NOT measured (no row in the record): «Sin datos de golpeo», no zero anywhere", () => {
+    const v = buildFightSilhouette({ ...PAST, blue: { name: "Ilia Topuria", strikes: null } })!;
+    expect(v).not.toBeNull();
+    const col = v.columns[1];
+    expect(col.zones).toBeNull();
+    expect(col.total).toBe("—");
+    expect(col.empty).toBe("Sin datos de golpeo");
+    // The headline leads with the measured one and says the other has no data.
+    expect(v.headline.lead).toMatch(/^Oliveira fue /);
+    expect(v.headline.small).toEqual(["Topuria: sin datos de golpeo."]);
+    expect(JSON.stringify(v.headline)).not.toMatch(/no conectó/);
+    expect(v.ariaLabel).toContain("Topuria, sin datos de golpeo");
+    expect(v.ariaLabel).not.toMatch(/Topuria no conectó/);
+    // Red's body carries blue's strikes: unknown → no spots.
+    expect(v.figures[0].spots).toEqual([]);
+    for (const p of v.positions) expect(p.blue).toEqual({ value: "—", note: "sin datos" });
+  });
+
+  it("neither corner measured: null, the band is not drawn", () => {
+    expect(buildFightSilhouette({ ...PAST, red: { ...PAST.red, strikes: null }, blue: { ...PAST.blue, strikes: null } })).toBeNull();
+  });
+
   it("no zone data on either side (old fights): null, the band is not drawn", () => {
     expect(buildFightSilhouette({ ...PAST, red: { ...PAST.red, strikes: EMPTY }, blue: { ...PAST.blue, strikes: EMPTY } })).toBeNull();
   });

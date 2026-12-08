@@ -47,16 +47,19 @@ describe("mapFightStrikeZoneRows", () => {
       { corner: "red", ...row(3, 2, 4) },
     ];
     const zones = mapFightStrikeZoneRows(rows)!;
-    expect(zones.red.head).toEqual({ landed: 3, attempted: 4 });
-    expect(zones.red.totalLanded).toBe(9);
-    expect(zones.blue.head.landed).toBe(17);
-    expect(zones.blue.totalLanded).toBe(21);
+    expect(zones.red!.head).toEqual({ landed: 3, attempted: 4 });
+    expect(zones.red!.totalLanded).toBe(9);
+    expect(zones.blue!.head.landed).toBe(17);
+    expect(zones.blue!.totalLanded).toBe(21);
   });
 
-  it("no rows (no acta) → null; a missing corner → zeros, not a crash", () => {
+  // Review of 8-dic-2026, finding 8: a corner without its row was NOT measured.
+  // Zeros would read «no conectó ningún golpe»; the absence is kept as null.
+  it("no rows (no acta) → null; a missing corner → null (not measured), never zeros", () => {
     expect(mapFightStrikeZoneRows([])).toBeNull();
     const one = mapFightStrikeZoneRows([{ corner: "red", ...row(3, 2, 4) }])!;
-    expect(one.blue.totalLanded).toBe(0);
+    expect(one.red?.totalLanded).toBe(9);
+    expect(one.blue).toBeNull();
   });
 });
 
@@ -84,7 +87,7 @@ describe("the queries degrade, never throw (the page's Promise.all must not fall
   it("getFightStrikeZones: SQL by fight with the corner solved against fights; null on error", async () => {
     vi.mocked(sql).mockResolvedValueOnce([{ corner: "red", ...row(3, 2, 4) }] as never);
     const ok = await getFightStrikeZones(101);
-    expect(ok?.red.totalLanded).toBe(9);
+    expect(ok?.red?.totalLanded).toBe(9);
     const [text, params] = vi.mocked(sql).mock.calls.at(-1)!;
     expect(text).toMatch(/from fight_stats s\s+join fights f on f\.id = s\.fight_id/);
     expect(text).toContain("where s.fight_id = $1");
