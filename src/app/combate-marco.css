@@ -67,6 +67,10 @@
 /* ── Slot 9 · «Sus peleas entre ellos»: one row per meeting, a button-plate */
 .hd{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
 .hd>li{display:grid;grid-template-columns:minmax(9rem,auto) minmax(0,1fr) auto;align-items:center;gap:14px 24px;padding:18px 0;border-bottom:1px solid var(--rule)}
+.hd .hd__res{display:flex;align-items:center;gap:10px}
+.hd .hd__face{position:relative;display:block;width:64px;height:64px;flex:none;clip-path:var(--cut-oct);background:var(--plate-2);overflow:hidden}
+.hd .hd__face>*{width:100%!important;height:100%!important}
+.hd .hd__face img{object-fit:cover;object-position:50% 4%}
 .hd .hd__w{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 .hd .hd__w b{font:800 1.4rem/1 var(--f-display);font-stretch:72%;text-transform:uppercase;color:var(--ink)}
 .hd .hd__m{min-width:0}

@@ -618,8 +618,8 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
       {fight.red.id != null && fight.blue.id != null ? (
         <FightHeadToHead
           fightId={fightId}
-          red={{ id: fight.red.id, name: fight.red.name }}
-          blue={{ id: fight.blue.id, name: fight.blue.name }}
+          red={{ id: fight.red.id, name: fight.red.name, headshotUrl: fight.red.headshotUrl }}
+          blue={{ id: fight.blue.id, name: fight.blue.name, headshotUrl: fight.blue.headshotUrl }}
           current={{
             fightId,
             eventName: fight.eventName,
