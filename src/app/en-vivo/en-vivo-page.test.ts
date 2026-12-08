@@ -217,12 +217,17 @@ describe("/en-vivo · estados-directo (the seven states, canned 1100)", () => {
     expect(count(html, /<h1[ >]/)).toBe(1);
     expect(html).toMatch(/<h1 class="sala__h" id="idle-h">La sala <span>(Semana de la velada|Pesaje y pronóstico)<\/span><\/h1>/);
     const order = [...html.matchAll(/<section [^>]*aria-labelledby="([^"]+)"/g)].map((m) => m[1]);
-    expect(order).toEqual(["idle-h", "semana-t", "horario-t", "ver-t", "previa-t"]);
+    // [d-20] the porra «¿Quién gana? Tú contra el modelo» closes the Thursday
+    expect(order).toEqual(["idle-h", "semana-t", "horario-t", "ver-t", "previa-t", "porra-t"]);
     expect(html).toContain("Pesaje oficial");
     expect(texto(html)).not.toMatch(/El modelo acertó/);
     expect(srMessages(html)).toEqual(["Ahora no hay velada en directo."]);
     expect(pace(html)).toBeNull();
-    expect(liveRegions(html)).toHaveLength(1);
+    // The page's own region, plus the porra's score: it only speaks when the visitor picks
+    // (a reply to their own click, never a broadcast of the night).
+    const porraScore = (tag: string) => tag.startsWith('<div class="sala__pscore"');
+    expect(liveRegions(html).filter((tag) => !porraScore(tag))).toHaveLength(1);
+    expect(liveRegions(html).filter(porraScore)).toHaveLength(1);
   });
 
   it("previa: the event's h1, «Previa», «La velada empieza hoy a las 16:00.» and 90 s", async () => {

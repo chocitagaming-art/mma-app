@@ -10,7 +10,8 @@
    [d-20] «La sala» (maqueta-envivo, phase 1, approved 8-dic-2026): the head
    (.sala, always on air), «Así acabó la última» (.sala-acabo), the week of the
    night (.sala-semana), the schedule (.sala-horario), where to watch it
-   (.sala-ver) and the model's preview (.sala-previa). The live states draw
+   (.sala-ver), the model's preview (.sala-previa) and the porra «¿Quién gana?»
+   with its Sunday result «Tu porra» (.sala__porra, .sala__pvs). The live states draw
    none of these classes: the Saturday is not touched. */
 
 @layer components {
@@ -444,6 +445,123 @@
   .dir .sala__conf i span { display: block; width: 7px; height: 10px; background: var(--plate-2); transform: skewX(-12deg); }
   .dir .sala__conf i span.on { background: var(--ink); }
 
+  /* ---------- «¿Quién gana? Tú contra el modelo» (the porra, Fase 2) ---------- */
+  /* maqueta-envivo's .porra/.pq/.porra__score, still: no press animation (this sheet moves nothing) */
+  .dir .sala__pscore {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px var(--s5);
+    margin: 0 0 var(--s4);
+    padding: 14px var(--s4);
+    background: var(--air-panel);
+    border: 1px solid var(--rule);
+  }
+  .dir .sala__pscore .num { font-size: var(--n-l); color: var(--ink); }
+  .dir .sala__pscore p { margin: 0; color: var(--ink-2); font-size: .92rem; }
+  .dir .sala__porra {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .dir .sala__pq {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: var(--s2);
+    align-items: stretch;
+    padding: 10px;
+    background: var(--air-panel);
+    border: 1px solid var(--rule);
+    min-width: 0;
+  }
+  .dir .sala__pq--main {
+    grid-column: 1 / -1;
+    border-color: #4a1015;
+    background: linear-gradient(90deg, rgba(210, 10, 10, .12), var(--air-panel) 35%, var(--air-panel) 65%, rgba(10, 95, 194, .12));
+  }
+  .dir .sala__pq button {
+    min-height: 48px;
+    min-width: 0;
+    padding: 6px 10px;
+    border: 0;
+    background: var(--plate);
+    cursor: pointer;
+    font: 800 1.02rem/1 var(--f-display);
+    font-stretch: 72%;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+    clip-path: polygon(.4em 0, 100% 0, calc(100% - .4em) 100%, 0 100%);
+  }
+  .dir .sala__pq--main button { font-size: 1.25rem; }
+  .dir .sala__pq button:hover:not(:disabled) { background: var(--plate-2); color: var(--ink); }
+  .dir .sala__pq button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; clip-path: none; }
+  .dir .sala__pq button.r[aria-pressed="true"] { background: var(--tally-fill); color: #fff; }
+  .dir .sala__pq button.b[aria-pressed="true"] { background: var(--blue-fill); color: #fff; }
+  .dir .sala__pq button:disabled { cursor: default; }
+  .dir .sala__pq button:disabled:not([aria-pressed="true"]) { color: var(--ink-3); }
+  .dir .sala__pq .mid {
+    display: grid;
+    place-items: center;
+    min-width: 70px;
+    font: 600 .8125rem/1.15 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    text-align: center;
+    color: var(--ink-3);
+  }
+  .dir .sala__pq .mid em { display: block; font-style: normal; color: var(--ink-2); }
+
+  /* Sunday: «Tu porra» */
+  .dir .sala__pscore .sala__pres {
+    font: 800 clamp(1.6rem, 2.6vw, 2.2rem)/.95 var(--f-display);
+    font-stretch: 68%;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .dir .sala__pscore .sala__pres b { font-stretch: 118%; }
+  .dir .sala__pvs { max-width: 760px; }
+  .dir .sala__pvs h3 {
+    margin: 0 0 var(--s2);
+    font: 800 1.2rem/1 var(--f-display);
+    font-stretch: 72%;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .dir .sala__pvs ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .dir .sala__pvs li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px var(--s3);
+    align-items: center;
+    padding: 10px 14px;
+    background: var(--plate);
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--ink-3);
+  }
+  .dir .sala__pvs li.is-you { border-left-color: var(--win-hot); }
+  .dir .sala__pvs li > b {
+    font: 800 1.05rem/1.1 var(--f-display);
+    font-stretch: 72%;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .dir .sala__pvs li > span:not(.sala__pwho) { grid-column: 1; font-size: .86rem; color: var(--ink-2); }
+  .dir .sala__pwho {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    font: 700 .8125rem/1 var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .dir .sala__pvs li.is-you .sala__pwho { color: var(--win-hot); }
+
   /* error.tsx: «Automático», the note under the buttons */
   .dir .auto {
     display: flex;
@@ -468,6 +586,7 @@
     .dir .sala__grid, .dir .sala-acabo__g { grid-template-columns: minmax(0, 1fr); }
     .dir .sala__cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .dir .sala__horario, .dir .sala__vids { grid-template-columns: minmax(0, 1fr); }
+    .dir .sala__porra { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 600px) {
     .dir .sala__week { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -480,6 +599,9 @@
     .dir .sala__duo { flex-wrap: wrap; }
     .dir .sala__duon { flex-basis: calc(100% - 140px); }
     .dir .sala__act .btn { flex: 1 1 100%; }
+    /* the porra: the weight class and «Modelo» over the two buttons (the mock-up's 600 px) */
+    .dir .sala__pq { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .dir .sala__pq .mid { grid-column: 1 / -1; grid-row: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; min-width: 0; text-align: left; }
     /* «3 h 10 min» in a half-width box: never cut */
     .dir .sala__cifrap { font-size: clamp(1.3rem, 6.4vw, 2rem); }
   }

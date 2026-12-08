@@ -317,7 +317,7 @@ const PREVIEW = (pRed: number) => ({
 describe("LiveIdle · «semana»: the week, the schedule, where to watch it and the preview", () => {
   it("no videos and no weigh-in: no «Semana de la velada» block at all (no gap)", () => {
     const out = render({ hero: hero(), last: LAST, now: THURSDAY, sala: semana(nextEvent(), { 40001: PREVIEW(0.53) }) });
-    expect(sectionIds(out)).toEqual(["idle-h", "horario-t", "ver-t", "previa-t"]);
+    expect(sectionIds(out)).toEqual(["idle-h", "horario-t", "ver-t", "previa-t", "porra-t"]);
     // the last night is not told on a Thursday
     expect(text(out)).not.toContain("El modelo acertó");
   });
@@ -410,6 +410,52 @@ describe("LiveIdle · «semana»: the week, the schedule, where to watch it and 
     });
     expect(h1s(out)).toEqual(["La sala Pesaje y pronóstico"]);
     expect(out.indexOf("Pesaje oficial")).toBeLessThan(out.indexOf('plate--tally">Rueda de prensa'));
+  });
+});
+
+// [d-20] «¿Quién gana? Tú contra el modelo» (maqueta-envivo, Friday pane, Fase
+// 2): after the preview in «semana», every fight of the next card; its Sunday
+// result renders nothing on the server (the picks are in the browser).
+describe("LiveIdle · the porra", () => {
+  it("«semana»: after the preview, every fight of the next card, the main event first, closing at the first segment", () => {
+    const out = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(nextEvent(), { 40001: PREVIEW(0.47) }) });
+    const ids = sectionIds(out);
+    expect(ids.indexOf("porra-t")).toBe(ids.indexOf("previa-t") + 1);
+    const porra = out.slice(out.indexOf('aria-labelledby="porra-t"'));
+    expect(text(porra)).toContain("¿Quién gana? Tú contra el modelo · elige antes de las 16:00 del sábado");
+    expect(porra.match(/class="sala__pq[ "]/g)).toHaveLength(2);
+    expect(porra).toMatch(/sala__pq--main" role="group" aria-label="Adesanya contra Magomedov"/);
+    // the model's favourite where the preview has one, nothing where it has none
+    expect(text(porra)).toContain("Modelo: Magomedov");
+    expect(text(porra.slice(porra.indexOf('aria-label="Rojo contra Azul"')))).not.toContain("Modelo");
+    expect(porra).not.toContain("disabled");
+  });
+
+  it("with no forecast at all the porra still lists the card (no preview block, no «Modelo»)", () => {
+    const out = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(nextEvent()) });
+    expect(sectionIds(out)).toEqual(["idle-h", "horario-t", "ver-t", "porra-t"]);
+    expect(text(out.slice(out.indexOf('aria-labelledby="porra-t"')))).not.toContain("Modelo");
+  });
+
+  it("[pro] with the switch on, the favourite is there and no % leaves the server in the porra", () => {
+    const out = render({ hero: hero(), last: null, now: THURSDAY, sala: semana(nextEvent(), { 40001: PREVIEW(0.47) }), pro: true });
+    const porra = out.slice(out.indexOf('aria-labelledby="porra-t"'));
+    expect(text(porra)).toContain("Modelo: Magomedov");
+    expect(porra).not.toMatch(/%|53|47/);
+  });
+
+  it("Saturday, after the first segment started (still no live event): drawn closed", () => {
+    const after = new Date("2026-12-05T15:30:00Z");
+    const out = render({ hero: hero(), last: null, now: after, sala: semana(nextEvent()) });
+    const porra = out.slice(out.indexOf('aria-labelledby="porra-t"'));
+    expect(porra.match(/disabled=""/g)).toHaveLength(4);
+    expect(text(porra)).toContain("La porra se cerró al empezar la velada.");
+  });
+
+  it("«revive»: no porra, and Sunday's «Tu porra» draws nothing on the server", () => {
+    const out = render({ hero: hero(), last: LAST, sala: { last: forecasts(), next: null } });
+    expect(out).not.toContain("porra-t");
+    expect(out).not.toContain("porra-res-t");
   });
 });
 
