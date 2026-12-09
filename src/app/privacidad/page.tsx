@@ -85,7 +85,9 @@ export const metadata: Metadata = {
 // /contacto form, which writes to contact_messages (point 2).
 // 10-dic-2026 [c3]: the mailbox delivers since 9-dic (c8, ImprovMX forwarding
 // to the owner's inbox), so points 5 and 6 give it again NEXT TO the form.
-// A message sent by e-mail is not stored by this web: nothing new is collected.
+// A message sent by e-mail is not stored by this web, but ImprovMX (forwarder)
+// and Google (Gmail inbox) handle it, so point 4 lists them; point 7 (minors)
+// covers both channels.
 
 export default function PrivacidadPage() {
   return (
@@ -179,9 +181,9 @@ export default function PrivacidadPage() {
         <p>
           <strong>Si escribes al correo.</strong> Lo que mandes a{" "}
           <a href={CONTACTO_MAILTO}>{CONTACTO_EMAIL}</a> no pasa por esta web ni
-          por su base de datos: llega al buzón del responsable, con tu dirección
-          de correo, y se usa solo para contestarte. Puedes pedir que se borre
-          cuando quieras (punto 6).
+          por su base de datos: lo reenvía ImprovMX al buzón del responsable, en
+          Gmail (punto 4), con tu dirección de correo, y se usa solo para
+          contestarte. Puedes pedir que se borre cuando quieras (punto 6).
         </p>
       </LegalSection>
 
@@ -253,6 +255,11 @@ export default function PrivacidadPage() {
           <li>
             <strong>Render</strong> — solo si pides una predicción; recibe
             estadísticas deportivas de los dos luchadores, nada tuyo.
+          </li>
+          <li>
+            <strong>ImprovMX y Google (Gmail)</strong> — solo si escribes al
+            correo: ImprovMX reenvía el mensaje y Gmail lo guarda en el buzón del
+            responsable, con tu dirección de correo.
           </li>
         </ul>
         <p>
@@ -433,8 +440,8 @@ export default function PrivacidadPage() {
       <LegalSection numero={7} titulo="Menores y cambios">
         <p>
           La web no está dirigida a menores de 14 años. No hay registro, así que
-          lo único que un menor podría enviar es un mensaje por /contacto: si nos
-          damos cuenta de que quien escribe es menor de 14, se borra sin más.
+          lo único que un menor podría enviar es un mensaje por /contacto o al
+          correo: si nos damos cuenta de que quien escribe es menor de 14, se borra sin más.
         </p>
         <p>
           Si algún día cambia lo que se recoge, se actualiza esta página y su fecha.

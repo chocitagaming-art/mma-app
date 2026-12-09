@@ -563,6 +563,30 @@ describe("[c3] el correo de contacto en los puntos que lo piden", () => {
     expect(punto).toContain(MAILTO);
     expect(punto).toContain('href="/contacto"');
   });
+
+  it("/privacidad punto 7 (menores): un menor puede escribir por /contacto o al correo, y se borra igual", () => {
+    // Since [c3] the mailbox is published, so "the only thing a minor could
+    // send is a message through /contacto" stopped being true.
+    const punto = textoDe(puntoDe(renderToStaticMarkup(PrivacidadPage()), 7));
+    expect(punto).toMatch(/un mensaje por \/contacto o al correo: si nos damos cuenta/);
+    expect(punto).not.toMatch(/mensaje por \/contacto:/);
+  });
+
+  it("/privacidad punto 4 (quién más interviene) cuenta quién lleva el correo: ImprovMX y Gmail", () => {
+    // c8: contacto@ goes through the ImprovMX forwarder to a Gmail inbox. Both
+    // handle the sender's address and message, so the list of providers is not
+    // complete without them, and point 2 must not say it reaches the inbox directly.
+    const texto = textoDe(renderToStaticMarkup(PrivacidadPage()));
+    const inicio = texto.indexOf("Quién más interviene");
+    const proveedores = texto.slice(inicio, texto.indexOf("Algunos están fuera", inicio));
+    expect(inicio).toBeGreaterThan(-1);
+    expect(proveedores).toMatch(/ImprovMX/);
+    expect(proveedores).toMatch(/Gmail/);
+    expect(proveedores).toMatch(/solo si escribes al correo/);
+    const punto2 = textoDe(puntoDe(renderToStaticMarkup(PrivacidadPage()), 2));
+    expect(punto2).not.toMatch(/llega al buzón del responsable/);
+    expect(punto2).toMatch(/ImprovMX/);
+  });
 });
 
 describe("[c3] el correo se escribe en un solo sitio", () => {
