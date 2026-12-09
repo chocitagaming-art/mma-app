@@ -51,7 +51,13 @@ describe("/como-predecimos", () => {
     expect(t).toContain("62,9 %");
     expect(t).toContain("0,2266");
     // congelar_pronosticos.py: immutable, never over a night with a result.
-    expect(t).toMatch(/no se toca/);
+    // [p-5] But nothing in the BASE forbids it: the script inserts with ON
+    // CONFLICT DO NOTHING and only --reemplazar overwrites, on purpose. «El
+    // sistema no deja sobrescribirla» was false; say what the program does.
+    expect(t).not.toMatch(/el sistema no deja/);
+    expect(t).toMatch(/no la tocamos/);
+    expect(t).toMatch(/no pisa lo que ya hay/);
+    expect(t).toMatch(/se niega a guardar nada de una velada que ya tenga algún resultado/);
   });
 
   it("Brier is the mean SQUARED error (what forecasts.ts computes), not a mean distance", () => {
