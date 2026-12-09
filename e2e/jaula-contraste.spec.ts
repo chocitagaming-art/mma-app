@@ -192,6 +192,30 @@ for (const [path, selector, band, ready] of MORE_CAGE_FIGURES) {
   }
 }
 
+// d-13 «sobras» (c), 9-dic-2026: on the fighter page the cage's lit top rail
+// runs right behind the subtitle of the «Silueta de golpes» band (.rotulo__m,
+// --ink-2): measured on /fighters/7090 against main 8886cb0, 1.27:1 at 1440 and
+// 1280, 4.47:1 at 1024 and 2.52:1 at 768 (390 already passed, 8.81:1). The band
+// is named by its heading: the fighter page has several cage bands (FocoBand)
+// and «.ficha .jaula» would wait for the first one, not this one.
+for (const width of [390, 768, 1024, 1280, 1440]) {
+  test(`a ${width} px, el subtítulo de la silueta de /fighters/7090 sobre la foto de la jaula llega a 4,5:1 medido en píxeles`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/fighters/7090");
+    const band = 'section[aria-labelledby="sl-t"]';
+    await expect(page.locator(band)).toBeAttached();
+    let ratio = 0;
+    await expect(async () => {
+      ratio = await worstContrast(page, `${band} .rotulo__m`, band);
+    }).toPass({ intervals: [500, 1_000, 2_000], timeout: 45_000 });
+    expect(ratio, `${band} .rotulo__m a ${width} px: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(MIN);
+  });
+}
+
 // t1/final-plantilla (8-dic-2026): the fight page template put new text on its
 // cage bands («La clave», «Dónde pegó», the radar): the bands' titles, the key
 // figures' «who» and label, and the captions under the two silhouettes. The
