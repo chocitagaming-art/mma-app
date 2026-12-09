@@ -56,6 +56,9 @@ describe("/como-predecimos", () => {
     // sistema no deja sobrescribirla» was false; say what the program does.
     expect(t).not.toMatch(/el sistema no deja/);
     expect(t).toMatch(/no la tocamos/);
+    // OPERACIONES.md: when a fight changes opponent but keeps its fight_id, the
+    // procedure overwrites `modelo` with --reemplazar. Say so: not an absolute.
+    expect(t).toMatch(/no la tocamos, salvo si un combate cambia de rival antes de la velada/);
     expect(t).toMatch(/no pisa lo que ya hay/);
     expect(t).toMatch(/se niega a guardar nada de una velada que ya tenga algún resultado/);
   });

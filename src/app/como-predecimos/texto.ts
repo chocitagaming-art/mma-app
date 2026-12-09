@@ -91,7 +91,7 @@ export const TEXTO: {
     {
       titulo: "Se guarda antes de la velada",
       parrafos: [
-        "Antes de cada velada guardamos, combate a combate, la cifra del modelo y la de las casas. Una vez guardada no la tocamos: el programa que la guarda no pisa lo que ya hay y se niega a guardar nada de una velada que ya tenga algún resultado.",
+        "Antes de cada velada guardamos, combate a combate, la cifra del modelo y la de las casas. Una vez guardada no la tocamos, salvo si un combate cambia de rival antes de la velada: el programa que la guarda no pisa lo que ya hay y se niega a guardar nada de una velada que ya tenga algún resultado.",
         "Así, lo que se mide después es lo que se dijo antes, y no lo que se habría dicho a toro pasado.",
       ],
     },
