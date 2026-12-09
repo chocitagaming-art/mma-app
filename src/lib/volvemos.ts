@@ -41,6 +41,24 @@ export function volvemos(target: number | null, now: number): { lead: string; st
   return { lead: `Volvemos ${when} a las`, strong: MADRID_HOUR.format(new Date(target)) };
 }
 
+/**
+ * The footer's «Faltan 2 días y 5 horas.» A zero unit is not said [v-3]: on
+ * the day of the card it read «Faltan 0 días y 5 horas»; now «Faltan 5 horas.»
+ * (the same rule as «La sala» of d-20, never «00 días»). Under an hour,
+ * «Falta menos de una hora.»; with nothing left, null (say nothing).
+ */
+export function faltan(left: { days: number; hours: number; minutes: number }): string | null {
+  const { days, hours, minutes } = left;
+  const dias = `${days} ${days === 1 ? "día" : "días"}`;
+  const horas = `${hours} ${hours === 1 ? "hora" : "horas"}`;
+  if (days > 0) {
+    if (hours > 0) return `Faltan ${dias} y ${horas}.`;
+    return `${days === 1 ? "Falta" : "Faltan"} ${dias}.`;
+  }
+  if (hours > 0) return `${hours === 1 ? "Falta" : "Faltan"} ${horas}.`;
+  return minutes > 0 ? "Falta menos de una hora." : null;
+}
+
 // The countdown lives in cuenta-atras.ts (the header and its chip use it on every
 // page; the month and weekday names above only the footer, which loads lazily).
 export { cuentaAtras } from "@/lib/cuenta-atras";
