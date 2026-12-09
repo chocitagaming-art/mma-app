@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { useTurnBlocker } from "@/components/playback/playback-turn-provider";
-import { nextShortId, pickShort, pinnedShortId } from "@/lib/pick-short";
+import { monitorShown, nextShortId, pickShort, pinnedShortId } from "@/lib/pick-short";
 import { isYouTubeVideoId } from "@/lib/playback-turn";
 
 // «▶ Shorts» at the end of the results ticker (retransmision.css §8; owner
@@ -82,6 +82,16 @@ const emptySubscribe = () => () => {};
 // (`coversPlayers`): on the home and the fighter page no automatic player
 // sits under the ticker, and UFC TV keeps playing with the monitor open
 // (e2e/hero-shorts.spec.ts).
+//
+// Review of c-t6 (Codex, 9-dic), two holes closed:
+//   · the blocker and the open state hang on a monitor ON SCREEN
+//     (monitorShown): a refresh that brings an empty list closes it, and its
+//     blocker goes with it (before, `open` stayed true and the broadcast
+//     waited on its poster with no monitor to close);
+//   · a broadcast the VISITOR put on (unmuted it: a tap inside makes it
+//     theirs) used to go on playing under the open monitor at 1440 px. The
+//     blocker parks it (`parksVisitor`), as the videos modal does: back to its
+//     poster, and it does not come back on its own; its ▶ starts it again.
 const SHORTS_BLOCKER = "ticker-shorts";
 
 export function TickerShorts({
@@ -105,10 +115,11 @@ export function TickerShorts({
   const [currentId, setCurrentId] = useState<string | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const popId = useId();
-  useTurnBlocker(SHORTS_BLOCKER, coversPlayers && open);
+  const shown = monitorShown(shorts, open);
+  useTurnBlocker(SHORTS_BLOCKER, coversPlayers && shown, { parksVisitor: true });
 
   useEffect(() => {
-    if (!open) return;
+    if (!shown) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setOpen(false);
@@ -117,8 +128,12 @@ export function TickerShorts({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [shown]);
 
+  // No short left with the monitor open: it closes (set during render, as
+  // React's "adjusting state when a prop changes"), so when the list comes
+  // back the monitor does not reappear on its own, nor its blocker.
+  if (open && !shown) setOpen(false);
   if (shorts.length === 0) return null;
   const { short } = pickShort(shorts, currentId);
   // While open, the short on show is the pinned one (lib/pick-short.ts). Set

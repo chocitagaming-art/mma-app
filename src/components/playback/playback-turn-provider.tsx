@@ -212,15 +212,18 @@ export function usePlaybackTurn(id: string) {
 /**
  * While `active` (the mobile menu is open, the videos modal is up) the
  * automatic player goes and nothing starts, not even from a poster; the
- * visitor's player stays.
+ * visitor's player stays. With `parksVisitor` (/en-vivo's shorts monitor,
+ * which hangs over the broadcast) the visitor's player goes too, parked: it
+ * does not come back on its own (turn-controller.ts addBlocker).
  */
-export function useTurnBlocker(name: string, active: boolean) {
+export function useTurnBlocker(name: string, active: boolean, options: { parksVisitor?: boolean } = {}) {
   const controller = useTurnController();
+  const parksVisitor = options.parksVisitor ?? false;
   useEffect(() => {
     if (!active) return;
-    controller.addBlocker(name);
+    controller.addBlocker(name, { parksVisitor });
     return () => controller.removeBlocker(name);
-  }, [controller, name, active]);
+  }, [controller, name, active, parksVisitor]);
 }
 
 /**

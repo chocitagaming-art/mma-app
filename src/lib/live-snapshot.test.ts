@@ -18,6 +18,7 @@ const state: {
   rounds: string | undefined;
   odds: string | undefined;
   signal: string | undefined;
+  shorts: string | undefined;
   candidate: LiveEventCandidate | null;
   weighInsFail: boolean;
   sqlFail: RegExp | null;
@@ -26,6 +27,7 @@ const state: {
   rounds: undefined,
   odds: undefined,
   signal: undefined,
+  shorts: undefined,
   candidate: null,
   weighInsFail: false,
   sqlFail: null,
@@ -39,6 +41,7 @@ vi.mock("next/headers", () => ({
       en_vivo_fixture_asaltos: state.rounds,
       en_vivo_fixture_cuotas: state.odds,
       en_vivo_fixture_senal: state.signal,
+      en_vivo_fixture_shorts: state.shorts,
     };
     return { get: (name: string) => (jar[name] ? { name, value: jar[name] } : undefined) };
   },
@@ -84,13 +87,17 @@ vi.mock("@/lib/queries/events", () => ({
 }));
 
 const {
+  EN_VIVO_FIXTURE_SHORTS_COOKIE,
   EN_VIVO_FIXTURE_SIGNAL_COOKIE,
   EN_VIVO_FIXTURE_STATES,
+  enVivoShorts,
   loadLiveSnapshot,
   readEnVivoFixture,
   readEnVivoFixtureOdds,
   readEnVivoFixtureRounds,
+  readEnVivoFixtureShorts,
   readEnVivoFixtureSignal,
+  withFixtureShorts,
   withFixtureSignal,
 } = await import("@/lib/live-snapshot");
 
@@ -121,6 +128,7 @@ beforeEach(() => {
   state.rounds = undefined;
   state.odds = undefined;
   state.signal = undefined;
+  state.shorts = undefined;
   state.candidate = null;
   state.weighInsFail = false;
   state.sqlFail = null;
@@ -319,6 +327,62 @@ describe("readEnVivoFixtureSignal (el «En directo» enlatado, d-16)", () => {
     expect(readEnVivoFixtureSignal({}, "directo")).toBeNull();
     expect(readEnVivoFixtureSignal({ EN_VIVO_FIXTURE: "combate" }, "directo")).toBeNull();
     expect(readEnVivoFixtureSignal({ EN_VIVO_FIXTURE: "1", VERCEL_ENV: "production" }, "directo")).toBeNull();
+  });
+});
+
+// Review of c-t6 (Codex, 9-dic): the e2e of «▶ Shorts» on /en-vivo needs the
+// list to CHANGE between two refreshes of the page: empty (the monitor open
+// must close and free the broadcast) and a new short in front of the one
+// playing (the monitor keeps it by id, the same <iframe> node). A fifth canned
+// cookie, `en_vivo_fixture_shorts`, as the other four: only with the canned
+// mode on, never in production.
+describe("the canned shorts list of /en-vivo (review of c-t6)", () => {
+  const list = {
+    fetchedAt: "2026-12-09T20:00:00.000Z",
+    shorts: [
+      { id: "fixShort-01", title: "one", seconds: 15, format: "9:16" as const, thumbnail: "data:x" },
+      { id: "fixShort-02", title: "two", seconds: 20, format: "9:16" as const, thumbnail: "data:x" },
+    ],
+  };
+
+  it("the cookie is en_vivo_fixture_shorts", () => {
+    expect(EN_VIVO_FIXTURE_SHORTS_COOKIE).toBe("en_vivo_fixture_shorts");
+  });
+
+  it("«vacia» and «nuevo», and only with the canned mode on outside production", () => {
+    expect(readEnVivoFixtureShorts({ EN_VIVO_FIXTURE: "1" }, "vacia")).toBe("vacia");
+    expect(readEnVivoFixtureShorts({ EN_VIVO_FIXTURE: "1" }, "nuevo")).toBe("nuevo");
+    expect(readEnVivoFixtureShorts({ EN_VIVO_FIXTURE: "1" }, "x")).toBeNull();
+    expect(readEnVivoFixtureShorts({ EN_VIVO_FIXTURE: "1" }, undefined)).toBeNull();
+    expect(readEnVivoFixtureShorts({}, "vacia")).toBeNull();
+    expect(readEnVivoFixtureShorts({ EN_VIVO_FIXTURE: "1", VERCEL_ENV: "production" }, "vacia")).toBeNull();
+  });
+
+  it("withFixtureShorts: «vacia» → no shorts; «nuevo» → fixShort-00 FIRST, then the list as it was; null → the same object", () => {
+    expect(withFixtureShorts(list, "vacia").shorts).toEqual([]);
+    const fresh = withFixtureShorts(list, "nuevo");
+    expect(fresh.shorts.map((s) => s.id)).toEqual(["fixShort-00", "fixShort-01", "fixShort-02"]);
+    expect(list.shorts).toHaveLength(2);
+    expect(withFixtureShorts(list, null)).toBe(list);
+  });
+
+  it("enVivoShorts: on the real path it hands back the list untouched and reads no cookie", async () => {
+    state.shorts = "vacia";
+    expect(await enVivoShorts(Promise.resolve(list))).toBe(list);
+    process.env.EN_VIVO_FIXTURE = "1";
+    process.env.VERCEL_ENV = "production";
+    expect(await enVivoShorts(Promise.resolve(list))).toBe(list);
+    expect(calls).not.toContain("cookies");
+  });
+
+  it("enVivoShorts: with the canned mode on, the cookie decides", async () => {
+    process.env.EN_VIVO_FIXTURE = "1";
+    state.shorts = "vacia";
+    expect((await enVivoShorts(Promise.resolve(list))).shorts).toEqual([]);
+    state.shorts = "nuevo";
+    expect((await enVivoShorts(Promise.resolve(list))).shorts[0].id).toBe("fixShort-00");
+    state.shorts = undefined;
+    expect(await enVivoShorts(Promise.resolve(list))).toBe(list);
   });
 });
 

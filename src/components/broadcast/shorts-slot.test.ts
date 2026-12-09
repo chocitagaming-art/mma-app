@@ -61,9 +61,17 @@ describe("the three pages use the shared slot", () => {
       expect(source).toContain('import { ShortsSlot } from "@/components/broadcast/shorts-slot";');
       expect(source).not.toMatch(/function ShortsSlot/);
       expect(source).toMatch(/<Suspense fallback=\{null\}>\s*<ShortsSlot shorts=\{shortsPromise\}( coversPlayers)? \/>\s*<\/Suspense>/);
-      expect(source).toMatch(/const shortsPromise = getUfcShorts\(\);/);
+      // /en-vivo wraps it in enVivoShorts: the canned cookie of its e2e
+      // (lib/live-snapshot.ts); on the real path the same list.
+      expect(source).toMatch(/const shortsPromise = (getUfcShorts\(\)|enVivoShorts\(getUfcShorts\(\)\));/);
     });
   }
+
+  it("/en-vivo hands its list through enVivoShorts (the e2e's canned cookie), not awaited", () => {
+    const page = read("../../app/en-vivo/page.tsx");
+    expect(page).toMatch(/const shortsPromise = enVivoShorts\(getUfcShorts\(\)\);/);
+    expect(page).not.toMatch(/await enVivoShorts/);
+  });
 
   // Review of c-t6: YouTube's rules, nothing in front of the player. On
   // /en-vivo the open monitor hangs over the broadcast's column (1440 px:
@@ -82,16 +90,24 @@ describe("the three pages use the shared slot", () => {
     expect(page).toMatch(/<LiveTicker\s[^>]*slot=\{/);
     // Started before the first await: YouTube never adds to the page's wait
     // (getUfcShorts never throws; cached 30 min).
-    expect(page.indexOf("const shortsPromise = getUfcShorts();")).toBeGreaterThan(-1);
-    expect(page.indexOf("const shortsPromise = getUfcShorts();")).toBeLessThan(page.indexOf("await loadLiveSnapshot()"));
+    const asked = "const shortsPromise = enVivoShorts(getUfcShorts());";
+    expect(page.indexOf(asked)).toBeGreaterThan(-1);
+    expect(page.indexOf(asked)).toBeLessThan(page.indexOf("await loadLiveSnapshot()"));
   });
 });
 
 describe("ticker-shorts.tsx: the open monitor over a player is a blocker of the turn manager", () => {
   const source = read("./ticker-shorts.tsx");
 
-  it("puts up its blocker only while open AND coversPlayers", () => {
-    expect(source).toMatch(/useTurnBlocker\(SHORTS_BLOCKER, coversPlayers && open\)/);
+  it("puts up its blocker only while the monitor is ON SCREEN (open with a short) AND coversPlayers", () => {
+    expect(source).toMatch(/useTurnBlocker\(SHORTS_BLOCKER, coversPlayers && shown, \{ parksVisitor: true \}\)/);
+  });
+
+  // Review of c-t6 (Codex, 9-dic): the visitor's own broadcast (they unmuted
+  // it: touched, so theirs) went on playing UNDER the open monitor at 1440 px.
+  // As the videos modal: the visitor's player is taken away and parked.
+  it("and it parks the visitor's player under it, as the videos modal does", () => {
+    expect(source).toMatch(/\{ parksVisitor: true \}/);
   });
 
   it("its own player is exempt from it (ownBlocker), or the short's ▶ would do nothing", () => {

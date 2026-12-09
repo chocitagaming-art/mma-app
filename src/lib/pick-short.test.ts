@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { nextShortId, pickShort, pinnedShortId } from "@/lib/pick-short";
+import { monitorShown, nextShortId, pickShort, pinnedShortId } from "@/lib/pick-short";
 
 // [c-t6] The ticker's «▶ Shorts» picks its short BY ID, not by position. The
 // list comes from the server (getUfcShorts) and comes again with every refresh
@@ -19,6 +19,25 @@ const A = short("aaaaaaaaaaa");
 const B = short("bbbbbbbbbbb");
 const C = short("ccccccccccc");
 const NEW = short("nnnnnnnnnnn");
+
+// Review of c-t6 (Codex, 9-dic): with the monitor open, a refresh that
+// brought an empty list hid the button, the dialog and the short, but left
+// `open` true and the blocker of the turn manager up: /en-vivo's broadcast
+// stayed on its poster with no monitor on screen and nothing to close.
+describe("monitorShown: the monitor is on screen only while open AND with a short", () => {
+  it("open with shorts → shown", () => {
+    expect(monitorShown([A, B], true)).toBe(true);
+  });
+
+  it("open, and the list comes back EMPTY → not shown (no blocker, no open state)", () => {
+    expect(monitorShown([], true)).toBe(false);
+  });
+
+  it("closed → not shown, with or without shorts", () => {
+    expect(monitorShown([A], false)).toBe(false);
+    expect(monitorShown([], false)).toBe(false);
+  });
+});
 
 describe("pickShort: the monitor's short, by its id", () => {
   it("no short chosen yet → the first one", () => {
@@ -115,6 +134,16 @@ describe("ticker-shorts.tsx keeps the id, not a position", () => {
   it("while open, it keeps the short it SHOWS (pinnedShortId), so a pinned short that leaves and comes back cuts nothing", () => {
     expect(source).toMatch(/pinnedShortId\(shorts, currentId, open\)/);
     expect(source).toMatch(/if \(pinned !== currentId\) setCurrentId\(pinned\)/);
+  });
+
+  it("the blocker and the open state hang on a monitor ON SCREEN (monitorShown), not on `open` alone", () => {
+    expect(source).toMatch(/const shown = monitorShown\(shorts, open\);/);
+    expect(source).toMatch(/useTurnBlocker\(SHORTS_BLOCKER, coversPlayers && shown, \{ parksVisitor: true \}\);/);
+    // An empty list closes it: when the shorts come back the monitor does not
+    // reappear on its own, nor its blocker with it.
+    expect(source).toMatch(/if \(open && !shown\) setOpen\(false\);/);
+    expect(source.indexOf("if (open && !shown) setOpen(false);")).toBeLessThan(source.indexOf("if (shorts.length === 0) return null;"));
+    expect(source).not.toMatch(/coversPlayers && open\b/);
   });
 
   it("no position into the list (shorts[index % shorts.length]) is left", () => {

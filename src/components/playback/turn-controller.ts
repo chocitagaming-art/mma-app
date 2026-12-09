@@ -515,9 +515,25 @@ export function createTurnController(env: TurnEnvironment) {
       return action;
     },
 
-    addBlocker(name: string) {
+    // `parksVisitor` (review of c-t6, Codex 9-dic: /en-vivo's shorts monitor
+    // hangs over the broadcast): the visitor's player goes too, parked as
+    // the videos modal parks it (no automatic start until the visitor starts
+    // it again). Never the blocker's own player (ownBlocker === name). A tap
+    // inside the holder's iframe just before (WebKit: no blur) counts first.
+    addBlocker(name: string, options: { parksVisitor?: boolean } = {}) {
       blockers.add(name);
+      if (options.parksVisitor) {
+        noticeTouch();
+        const holder = current ? players.get(current.id) : undefined;
+        if (holder && current?.owner === "user" && holder.ownBlocker !== name) {
+          holder.parked = true;
+          unmount(holder);
+          current = null;
+        }
+      }
       evaluate();
+      // evaluate() commits only once started; the unmount above must show anyway.
+      commit();
     },
 
     removeBlocker(name: string) {

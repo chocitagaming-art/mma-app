@@ -27,6 +27,16 @@ export function nextShortId<T extends PickableShort>(shorts: T[], currentId: str
 }
 
 /**
+ * Is the monitor on screen? Only open AND with a short to show. Review of c-t6
+ * (Codex, 9-dic): a refresh that brought an empty list with the monitor open
+ * hid it, but left `open` true and the blocker of the turn manager up, and
+ * /en-vivo's broadcast stayed on its poster with nothing on screen to close.
+ */
+export function monitorShown(shorts: PickableShort[], open: boolean): boolean {
+  return open && shorts.length > 0;
+}
+
+/**
  * The id the monitor keeps. Closed: whatever it had (opening pins the short
  * on show). Open: the short it SHOWS. When the pinned short leaves the list
  * the first one shows, and that one becomes the pinned one: otherwise the old

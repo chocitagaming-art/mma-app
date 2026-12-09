@@ -29,7 +29,7 @@ import { loadLiveExtras } from "@/lib/live-extras";
 import { closedRoundCalls, closedThrough } from "@/lib/live-round-winner";
 import { modelWhyFor } from "@/lib/live-why";
 import { LIVE_PLAYER_COLUMN } from "@/lib/live-player-column";
-import { loadLiveSnapshot, withFixtureSignal } from "@/lib/live-snapshot";
+import { enVivoShorts, loadLiveSnapshot, withFixtureSignal } from "@/lib/live-snapshot";
 import { alignForecasts } from "@/lib/model-tally";
 import { getModelForecasts } from "@/lib/queries/model-forecasts";
 import { buildLiveView, liveSegmentAt, screenOff, type ScreenOffReason } from "@/lib/live-view";
@@ -227,8 +227,9 @@ export default async function LivePage() {
   // [c-t6] The ticker's «▶ Shorts», started BEFORE the reads and not awaited
   // here: the promise goes down to the <Suspense> in the ticker's slot, so
   // YouTube never holds the night back (getUfcShorts never throws; cached
-  // 30 min and shared with the home: no extra quota per refresh).
-  const shortsPromise = getUfcShorts();
+  // 30 min and shared with the home: no extra quota per refresh). enVivoShorts
+  // only changes it in the canned mode (the e2e's cookie, lib/live-snapshot.ts).
+  const shortsPromise = enVivoShorts(getUfcShorts());
   const snap = await loadLiveSnapshot();
   const { fixture, now, candidate, event, weighIns, liveStats, sampleSeries } = snap;
   const view = buildLiveView(snap, now);

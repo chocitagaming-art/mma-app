@@ -1252,6 +1252,94 @@ describe("turn controller · the videos modal: its own blocker, one at a time", 
   });
 });
 
+// Review of c-t6 (Codex, 9-dic): /en-vivo's «▶ Shorts» monitor hangs over
+// the broadcast's column. A plain blocker takes only the AUTOMATIC player
+// away, so a broadcast the visitor had made theirs (unmuted it: a tap inside,
+// "touched") went on playing under the open monitor at 1440 px. Its blocker
+// parks the visitor's player too (`parksVisitor`), as the videos modal does:
+// back to its poster, and it does not come back on its own when it closes.
+describe("turn controller · a blocker that parks the visitor's player (the shorts monitor)", () => {
+  const SHORTS = "ticker-shorts";
+
+  function withShortsMonitor() {
+    const t = setup();
+    const short = box(240, 346);
+    t.controller.register({ id: "short", element: short, ownBlocker: SHORTS });
+    return { ...t, short, ids: watchSinglePlayer(t.controller, ["hero", "tv-bucle", "short"]) };
+  }
+
+  it("the broadcast the VISITOR made theirs (touched inside): goes when it opens, and does NOT come back on its own", () => {
+    const { controller, see, advance, tv, page, ids } = withShortsMonitor();
+    see(tv, 1);
+    advance(500);
+    const iframe = {};
+    controller.setIframe("tv-bucle", iframe);
+    page.active = iframe;
+    controller.windowBlurred();
+    advance(0);
+    expect(controller.getView("tv-bucle")).toMatchObject({ mounted: true, owner: "user" });
+
+    page.active = null;
+    controller.addBlocker(SHORTS, { parksVisitor: true });
+    expect(controller.getView("tv-bucle").mounted).toBe(false);
+    controller.removeBlocker(SHORTS);
+    advance(10_000);
+    see(tv, 0.9);
+    advance(10_000);
+    expect(controller.getView("tv-bucle").mounted).toBe(false);
+    // Its ▶: theirs again.
+    expect(controller.userStart("tv-bucle")).toBe("started");
+    expect(controller.getView("tv-bucle")).toMatchObject({ mounted: true, owner: "user" });
+    expect(ids.mounted).toBe(1);
+  });
+
+  it("a tap inside the iframe with no window blur (WebKit) is noticed first: parked too", () => {
+    const { controller, see, advance, tv, page } = withShortsMonitor();
+    see(tv, 1);
+    advance(500);
+    const iframe = {};
+    controller.setIframe("tv-bucle", iframe);
+    page.active = iframe;
+    controller.addBlocker(SHORTS, { parksVisitor: true });
+    expect(controller.getView("tv-bucle").mounted).toBe(false);
+    page.active = null;
+    controller.removeBlocker(SHORTS);
+    advance(10_000);
+    expect(controller.getView("tv-bucle").mounted).toBe(false);
+  });
+
+  it("the AUTOMATIC broadcast: goes while it is open, comes back on its own when it closes (as any blocker)", () => {
+    const { controller, see, advance, tv, ids } = withShortsMonitor();
+    see(tv, 1);
+    advance(500);
+    controller.addBlocker(SHORTS, { parksVisitor: true });
+    expect(controller.getView("tv-bucle").mounted).toBe(false);
+    controller.removeBlocker(SHORTS);
+    expect(controller.getView("tv-bucle")).toMatchObject({ mounted: true, owner: "auto" });
+    expect(ids.mounted).toBe(1);
+  });
+
+  it("its OWN player (the monitor's short) is never parked by it", () => {
+    const { controller, see, advance, tv } = withShortsMonitor();
+    see(tv, 1);
+    advance(500);
+    controller.addBlocker(SHORTS, { parksVisitor: true });
+    expect(controller.userStart("short")).toBe("started");
+    // The effect runs again (StrictMode): the short it plays stays.
+    controller.removeBlocker(SHORTS);
+    controller.addBlocker(SHORTS, { parksVisitor: true });
+    expect(controller.getView("short")).toMatchObject({ mounted: true, owner: "user" });
+  });
+
+  it("a plain blocker (the mobile menu) still leaves the visitor's player alone", () => {
+    const { controller, see, tv } = withShortsMonitor();
+    see(tv, 0.9);
+    expect(controller.userStart("tv-bucle")).toBe("started");
+    controller.addBlocker("menu");
+    expect(controller.getView("tv-bucle")).toMatchObject({ mounted: true, owner: "user" });
+  });
+});
+
 describe("turn controller · the end of the hero short (its timer)", () => {
   it("untouched and fully in view: back to its poster, and no short starts on its own after it", () => {
     const { controller, see, advance, hero, mounts } = setup();

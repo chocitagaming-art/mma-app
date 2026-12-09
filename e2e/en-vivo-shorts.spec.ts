@@ -1,4 +1,4 @@
-import { expect, test as base, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test as base, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 import { esperarHidratacion, fakeYouTubeEmbeds } from "./helpers";
 
@@ -23,15 +23,23 @@ import { esperarHidratacion, fakeYouTubeEmbeds } from "./helpers";
 //   · closing the monitor takes the short away and the broadcast comes back
 //     on its own, muted;
 //   · a refresh cycle of the page (refrescarDirecto, the Server Action every
-//     20 s) with the short playing keeps the SAME short <iframe> node: the
-//     list comes again and the monitor keeps its short by id (pick-short.ts).
+//     20 s) with the short playing, that brings a NEW short in front of it
+//     ([nuevo, anterior, …]), keeps the SAME short <iframe> node: the monitor
+//     keeps its short by id (pick-short.ts), never by position;
+//   · review of c-t6 (Codex, 9-dic): a refresh that brings an EMPTY list with
+//     the monitor open closes it and frees the broadcast (before, its blocker
+//     stayed up and the broadcast waited on its poster with nothing to close);
+//     and a broadcast the VISITOR put on (touched inside) never plays under
+//     the open monitor: it is parked, as the videos modal parks it.
 //
 // Needs the server started with EN_VIVO_FIXTURE=1 and UFC_SHORTS_FIXTURE=list
 // (how playwright.config.ts starts its own). Every test FAILS, it does not
-// skip, when the page is not canned: a green that measured the real /en-vivo
-// of a Tuesday would be a lie. No network: the shorts are canned
-// («fixShort-NN», inline SVG thumbnails) and every iframe loads the fake
-// YouTube of helpers.ts.
+// skip, when the page or its shorts are not canned (openState checks both on
+// the page itself, whatever the runner's variables say): a green that
+// measured the real /en-vivo of a Tuesday would be a lie. No network: the
+// shorts are canned («fixShort-NN», inline SVG thumbnails) and every iframe
+// loads the fake YouTube of helpers.ts. The list changes between refreshes
+// with the canned cookie `en_vivo_fixture_shorts` (lib/live-snapshot.ts).
 //
 // ⚠️ Y NADA de `test.only`: con CI=true, `forbidOnly` tumba la recolección.
 
@@ -75,13 +83,12 @@ const test = base.extend<
   },
 });
 
+// Review of c-t6 (Codex, 9-dic): no skip on the runner's variables any more.
+// With PLAYWRIGHT_BASE_URL and them missing, this file used to skip whole,
+// although it promised to fail. Whether the server is canned is measured on
+// the page (openState), and a server that is not FAILS every test.
 test.beforeEach(({}, testInfo) => {
   test.skip(testInfo.project.name !== "escritorio-dark", "cada test fija su tamaño: basta un proyecto");
-  test.skip(
-    Boolean(process.env.PLAYWRIGHT_BASE_URL) &&
-      (process.env.UFC_SHORTS_FIXTURE !== "list" || process.env.EN_VIVO_FIXTURE !== "1"),
-    "con PLAYWRIGHT_BASE_URL hacen falta UFC_SHORTS_FIXTURE=list y EN_VIVO_FIXTURE=1",
-  );
 });
 
 const WIDTHS = [
@@ -108,7 +115,34 @@ async function openState(page: Page, contexto: BrowserContext, baseURL: string |
     page.locator(`[data-en-vivo-fixture="${state}"]`),
     `el servidor no está en modo de datos fijos (EN_VIVO_FIXTURE=1) o no sirvió «${state}»: esta prueba no mediría nada`,
   ).toHaveCount(1, { timeout: 90_000 });
+  // The shorts too: the monitor's «Ver en YouTube» is in the DOM, closed.
+  await expect(
+    page.locator(".dir .shpop .short__yt"),
+    "el servidor no sirve los shorts fijos (UFC_SHORTS_FIXTURE=list): esta prueba no mediría nada",
+  ).toHaveAttribute("href", /^https:\/\/www\.youtube\.com\/shorts\/fixShort-\d\d$/, { timeout: 30_000 });
   await esperarHidratacion(page);
+}
+
+/** The canned shorts list of the NEXT render (a refresh): «vacia», «nuevo», or null for the plain list. */
+async function setShortsList(contexto: BrowserContext, baseURL: string | undefined, mode: "vacia" | "nuevo" | null) {
+  await contexto.clearCookies({ name: "en_vivo_fixture_shorts" });
+  if (mode == null) return;
+  const host = new URL(baseURL ?? "http://localhost:3217").hostname;
+  await contexto.addCookies([{ name: "en_vivo_fixture_shorts", value: mode, domain: host, path: "/" }]);
+}
+
+const isRefreshAction = (request: { method(): string; url(): string; headers(): Record<string, string> }) =>
+  request.method() === "POST" && new URL(request.url()).pathname === "/en-vivo" && Boolean(request.headers()["next-action"]);
+
+/** One refresh cycle of the page (AutoRefresh's Server Action), with the clock installed; its answer's body. */
+async function refreshCycle(page: Page): Promise<string> {
+  const action = page.waitForResponse((response) => isRefreshAction(response.request()), { timeout: 20_000 });
+  await page.clock.fastForward(21_000);
+  const response = await action;
+  expect(response.status()).toBe(200);
+  const body = await response.text();
+  await page.waitForTimeout(1_500);
+  return body;
 }
 
 const shortsButton = (page: Page) => page.locator(".dir .ticker .ticker__sh");
@@ -149,13 +183,14 @@ async function watchIframes(page: Page) {
 }
 
 /**
- * YouTube's rules: nothing in front of the player. While the broadcast plays
- * on its own, the open monitor's box must not cross its box (review of c-t6:
- * at 1440 px it covered ~208x188 px of the playing iframe).
+ * YouTube's rules: nothing in front of the player. While the broadcast plays,
+ * on its own OR as the visitor's, the open monitor's box must not cross its
+ * box (review of c-t6: at 1440 px it covered ~208x188 px of the playing
+ * iframe; Codex, 9-dic: the visitor's one was never measured).
  */
 async function expectNothingPlaysUnderMonitor(page: Page) {
   const state = await broadcast(page).getAttribute("data-turn-state");
-  if (state !== "playing-auto") return;
+  if (!state?.startsWith("playing-")) return;
   const [mon, player] = await Promise.all([monitor(page).boundingBox(), broadcast(page).boundingBox()]);
   if (!mon || !player) return;
   const crossX = Math.min(mon.x + mon.width, player.x + player.width) - Math.max(mon.x, player.x);
@@ -170,6 +205,45 @@ async function watched(page: Page) {
   return page.evaluate(() => {
     const w = window as unknown as { __max: number; __samples: number };
     return { max: w.__max, samples: w.__samples };
+  });
+}
+
+/** A tap in the middle of this box, as a finger: inside an iframe it is the visitor's «touch». */
+async function clickCenter(page: Page, locator: Locator) {
+  const box = await locator.boundingBox();
+  expect(box, "no hay caja que tocar").not.toBeNull();
+  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+}
+
+// Codex, 9-dic: the geometric check only ran between steps. This one looks on
+// every DOM change and every 20 ms: the largest area (px²) of the broadcast's
+// <iframe> under the OPEN monitor, at any moment.
+async function watchCover(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __covered: number; __coverSamples: number };
+    w.__covered = 0;
+    w.__coverSamples = 0;
+    const look = () => {
+      w.__coverSamples += 1;
+      const frame = document.querySelector('[data-turn="evento"] iframe');
+      const open = document.querySelector('.shpop[data-open="true"]');
+      if (!frame || !open) return;
+      const a = frame.getBoundingClientRect();
+      const b = open.getBoundingClientRect();
+      const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      if (x > 0 && y > 0) w.__covered = Math.max(w.__covered, x * y);
+    };
+    new MutationObserver(look).observe(document.body, { childList: true, subtree: true, attributes: true });
+    window.setInterval(look, 20);
+    look();
+  });
+}
+
+async function covered(page: Page) {
+  return page.evaluate(() => {
+    const w = window as unknown as { __covered: number; __coverSamples: number };
+    return { area: w.__covered, samples: w.__coverSamples };
   });
 }
 
@@ -271,10 +345,105 @@ for (const motor of ["chromium", "webkit"] as const) {
         expect(watch.max, "dos iframes de YouTube a la vez en algún momento").toBe(1);
       });
     }
+
+    // Codex, 9-dic: a broadcast the VISITOR put on (they unmuted it: a tap
+    // inside makes it theirs) used to go on playing under the open monitor at
+    // 1440 px. Its blocker parks it, as the videos modal does: back to its
+    // poster, and it does not come back on its own; its ▶ starts it again.
+    test("escritorio 1440: la retransmisión que puso el VISITANTE no suena nunca bajo el monitor: se aparca y vuelve solo con su ▶", async ({
+      pagina: page,
+      contexto,
+      baseURL,
+    }) => {
+      test.setTimeout(120_000);
+      await openState(page, contexto, baseURL, "combate", 1440);
+      await broadcastPlaying(page);
+      // A tap inside the playing iframe: from now on it is the visitor's.
+      await clickCenter(page, broadcast(page).locator("iframe"));
+      await expect(broadcast(page), "el toque dentro no la hizo del visitante").toHaveAttribute(
+        "data-turn-state",
+        "playing-user",
+      );
+      await watchIframes(page);
+      await watchCover(page);
+
+      await shortsButton(page).click();
+      await expect(monitor(page)).toBeVisible();
+      await expect(broadcast(page), "la retransmisión del visitante sigue sonando bajo el monitor").toHaveAttribute(
+        "data-turn-state",
+        "poster",
+      );
+      await expectNothingPlaysUnderMonitor(page);
+      await page.waitForTimeout(1_500);
+      await expect(broadcast(page)).toHaveAttribute("data-turn-state", "poster");
+      await expect(youtubeIframes(page)).toHaveCount(0);
+
+      // Closed: parked, it does not come back on its own (as with the videos modal).
+      await monitor(page).getByRole("button", { name: "Cerrar los shorts" }).click();
+      await expect(monitor(page)).toBeHidden();
+      await page.waitForTimeout(2_000);
+      await expect(broadcast(page), "la del visitante volvió sola tras cerrar el monitor").toHaveAttribute(
+        "data-turn-state",
+        "poster",
+      );
+      // Its ▶ (the poster): theirs again.
+      await clickCenter(page, broadcast(page));
+      await expect(broadcast(page)).toHaveAttribute("data-turn-state", "playing-user");
+
+      const cover = await covered(page);
+      expect(cover.samples, "el vigilante del monitor no llegó a correr").toBeGreaterThan(0);
+      expect(cover.area, `el monitor abierto tapó la retransmisión sonando (${Math.round(cover.area)} px²)`).toBe(0);
+      expect((await watched(page)).max, "dos iframes de YouTube a la vez en algún momento").toBe(1);
+      expect(page.context().pages(), "se abrió otra pestaña").toHaveLength(1);
+    });
   });
 }
 
-test("un ciclo de refrescarDirecto con el short sonando → el mismo nodo iframe (marcado)", async ({
+// Codex, 9-dic (Alta): with the monitor open, a refresh that brought an empty
+// list hid the button, the monitor and the short, but left the monitor «open»
+// and its blocker up: the broadcast stayed on its poster for the rest of the
+// night, with nothing on screen to close.
+test("con el monitor abierto, un refresco con la lista VACÍA lo cierra y libera la retransmisión; cuando vuelve la lista, el monitor sigue cerrado", async ({
+  pagina: page,
+  contexto,
+  baseURL,
+}) => {
+  test.setTimeout(150_000);
+  await page.clock.install();
+  await openState(page, contexto, baseURL, "combate", 1440);
+  await expect(page.locator('[data-fresh="run"]')).toHaveCount(1);
+  await broadcastPlaying(page);
+
+  await shortsButton(page).click();
+  await expect(monitor(page)).toBeVisible();
+  await expect(broadcast(page)).toHaveAttribute("data-turn-state", "poster");
+
+  await setShortsList(contexto, baseURL, "vacia");
+  await refreshCycle(page);
+  await expect(shortsButton(page), "la cinta sigue con «▶ Shorts» sin shorts").toHaveCount(0);
+  await expect(page.locator(".shpop"), "el monitor sigue en la página sin shorts").toHaveCount(0);
+  // The blocker went with it: the broadcast comes back on its own, muted.
+  await broadcastPlaying(page);
+  await broadcast(page).locator("iframe").evaluate((node) => node.setAttribute("data-e2e-same-node", "evento"));
+
+  // The list comes back: «▶ Shorts» again, the monitor CLOSED, the broadcast untouched.
+  await setShortsList(contexto, baseURL, null);
+  await refreshCycle(page);
+  await expect(shortsButton(page)).toHaveCount(1);
+  await expect(shortsButton(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(monitor(page)).toBeHidden();
+  await expect(broadcast(page)).toHaveAttribute("data-turn-state", "playing-auto");
+  await expect(
+    page.locator('[data-turn="evento"] iframe[data-e2e-same-node="evento"]'),
+    "volver la lista quitó la retransmisión",
+  ).toHaveCount(1);
+});
+
+// Review of c-t6 (Codex, 9-dic): the refresh used to bring the SAME list, so
+// the old index-based monitor passed too. Now it brings a new upload in front
+// ([fixShort-00, fixShort-01, …]): a monitor that kept position 0 would jump
+// to fixShort-00 and its player, keyed by the id, would be a new <iframe>.
+test("un ciclo de refrescarDirecto que trae [nuevo, anterior, …] con «anterior» sonando → el mismo nodo iframe (marcado)", async ({
   pagina: page,
   contexto,
   baseURL,
@@ -290,6 +459,7 @@ test("un ciclo de refrescarDirecto con el short sonando → el mismo nodo iframe
   await shortsButton(page).click();
   await playHere(page).click();
   await expect(monitorPlayer(page)).toHaveCount(1);
+  await expect(monitorPlayer(page)).toHaveAttribute("src", /\/embed\/fixShort-01\?/);
   await expect(broadcast(page)).toHaveAttribute("data-turn-state", "poster");
   await monitorPlayer(page).evaluate((node) => node.setAttribute("data-e2e-same-node", "short"));
 
@@ -297,14 +467,15 @@ test("un ciclo de refrescarDirecto con el short sonando → el mismo nodo iframe
   page.on("domcontentloaded", () => {
     documentLoads += 1;
   });
-  const isAction = (request: { method(): string; url(): string; headers(): Record<string, string> }) =>
-    request.method() === "POST" &&
-    new URL(request.url()).pathname === "/en-vivo" &&
-    Boolean(request.headers()["next-action"]);
-  const action = page.waitForResponse((response) => isAction(response.request()), { timeout: 20_000 });
-  await page.clock.fastForward(21_000);
-  expect((await action).status()).toBe(200);
-  await page.waitForTimeout(1_500);
+  // The next render brings a new short in FRONT of the one playing.
+  await setShortsList(contexto, baseURL, "nuevo");
+  const body = await refreshCycle(page);
+  // The client got that order: the new one first, then the one playing.
+  const fresh = body.indexOf("fixShort-00");
+  const before = body.indexOf("fixShort-01");
+  expect(fresh, "el refresco no trajo el short nuevo (¿cookie en_vivo_fixture_shorts sin modo enlatado?)").toBeGreaterThan(-1);
+  expect(before, "el refresco no trajo el short que sonaba").toBeGreaterThan(-1);
+  expect(fresh, "el short nuevo no llegó DELANTE del que sonaba").toBeLessThan(before);
 
   expect(documentLoads, "la página se volvió a cargar entera").toBe(0);
   await expect(page.locator('iframe[data-e2e-same-node="short"]'), "el <iframe> del short no es el mismo nodo").toHaveCount(1);
