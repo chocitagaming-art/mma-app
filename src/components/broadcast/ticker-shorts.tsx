@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import dynamic from "next/dynamic";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
+import { useTurnBlocker } from "@/components/playback/playback-turn-provider";
 import { nextShortId, pickShort, pinnedShortId } from "@/lib/pick-short";
 import { isYouTubeVideoId } from "@/lib/playback-turn";
 
@@ -70,7 +71,27 @@ function MonitorFace({ short }: { short: TickerShort }) {
 
 const emptySubscribe = () => () => {};
 
-export function TickerShorts({ shorts }: { shorts: TickerShort[] }) {
+// Review of c-t6 (YouTube's rules: nothing in front of the player; e2e/
+// lo-que-tapa.spec.ts). On /en-vivo the open monitor hangs over the
+// broadcast's column (at 1440 px it covered ~208x188 px of the playing
+// iframe), so there it is a blocker of the turn manager, as the mobile menu
+// and the videos modal: while it is open the AUTOMATIC broadcast goes to its
+// poster, and it comes back on its own, muted, when the monitor closes. What
+// the visitor put on stays (the blockers' rule). The monitor's own player is
+// exempt (ownBlocker), or its ▶ would be refused. Only where the page says so
+// (`coversPlayers`): on the home and the fighter page no automatic player
+// sits under the ticker, and UFC TV keeps playing with the monitor open
+// (e2e/hero-shorts.spec.ts).
+const SHORTS_BLOCKER = "ticker-shorts";
+
+export function TickerShorts({
+  shorts,
+  coversPlayers = false,
+}: {
+  shorts: TickerShort[];
+  // The open monitor falls over a player of the page (/en-vivo).
+  coversPlayers?: boolean;
+}) {
   // Hydrated? Until React runs the button would be dead (no bundles, a slow
   // network): it keeps its room but is not shown (retransmision.css §8,
   // `.ticker__sh:not([data-ready])`), as «Siguiente ›» did in the old hero.
@@ -84,6 +105,7 @@ export function TickerShorts({ shorts }: { shorts: TickerShort[] }) {
   const [currentId, setCurrentId] = useState<string | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const popId = useId();
+  useTurnBlocker(SHORTS_BLOCKER, coversPlayers && open);
 
   useEffect(() => {
     if (!open) return;
@@ -137,6 +159,7 @@ export function TickerShorts({ shorts }: { shorts: TickerShort[] }) {
             linkLabel={`Ver: ${short.title}`}
             poster={<MonitorFace short={short} />}
             className="mon shpop__mon aspect-[9/13]"
+            ownBlocker={coversPlayers ? SHORTS_BLOCKER : undefined}
           />
         ) : (
           // Closed (or an id the player cannot take): the same face, no player.

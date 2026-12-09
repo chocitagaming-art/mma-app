@@ -37,6 +37,13 @@ describe("ShortsSlot (components/broadcast/shorts-slot.tsx)", () => {
     expect(shorts[0]).toEqual({ id: "fixShort-01", title: "Short 1", thumbnail: "https://i.ytimg.com/vi/x0/hqdefault.jpg" });
   });
 
+  it("coversPlayers reaches TickerShorts; without it, false (the home and the fighter page)", async () => {
+    const over = await ShortsSlot({ shorts: Promise.resolve(list(3)), coversPlayers: true });
+    expect((over.props as { coversPlayers?: boolean }).coversPlayers).toBe(true);
+    const plain = await ShortsSlot({ shorts: Promise.resolve(list(3)) });
+    expect((plain.props as { coversPlayers?: boolean }).coversPlayers).toBe(false);
+  });
+
   it("an empty list → TickerShorts with none (it draws nothing)", async () => {
     const element = await ShortsSlot({ shorts: Promise.resolve(list(0)) });
     expect((element.props as { shorts: unknown[] }).shorts).toEqual([]);
@@ -53,10 +60,22 @@ describe("the three pages use the shared slot", () => {
       const source = read(path);
       expect(source).toContain('import { ShortsSlot } from "@/components/broadcast/shorts-slot";');
       expect(source).not.toMatch(/function ShortsSlot/);
-      expect(source).toMatch(/<Suspense fallback=\{null\}>\s*<ShortsSlot shorts=\{shortsPromise\} \/>\s*<\/Suspense>/);
+      expect(source).toMatch(/<Suspense fallback=\{null\}>\s*<ShortsSlot shorts=\{shortsPromise\}( coversPlayers)? \/>\s*<\/Suspense>/);
       expect(source).toMatch(/const shortsPromise = getUfcShorts\(\);/);
     });
   }
+
+  // Review of c-t6: YouTube's rules, nothing in front of the player. On
+  // /en-vivo the open monitor hangs over the broadcast's column (1440 px:
+  // ~208x188 px of a playing iframe), so there it is a blocker of the turn
+  // manager, as the mobile menu and the videos modal. On the home and the
+  // fighter page no automatic player sits under the ticker, and UFC TV keeps
+  // playing with the monitor open (e2e/hero-shorts.spec.ts).
+  it("only /en-vivo marks its slot coversPlayers", () => {
+    expect(read("../../app/en-vivo/page.tsx")).toMatch(/<ShortsSlot shorts=\{shortsPromise\} coversPlayers \/>/);
+    expect(read("../../app/(portada)/page.tsx")).not.toMatch(/coversPlayers/);
+    expect(read("../../app/fighters/[id]/page.tsx")).not.toMatch(/coversPlayers/);
+  });
 
   it("/en-vivo: the shorts go in the LiveTicker's slot, and the list is asked for before the snapshot is awaited", () => {
     const page = read("../../app/en-vivo/page.tsx");
@@ -65,5 +84,17 @@ describe("the three pages use the shared slot", () => {
     // (getUfcShorts never throws; cached 30 min).
     expect(page.indexOf("const shortsPromise = getUfcShorts();")).toBeGreaterThan(-1);
     expect(page.indexOf("const shortsPromise = getUfcShorts();")).toBeLessThan(page.indexOf("await loadLiveSnapshot()"));
+  });
+});
+
+describe("ticker-shorts.tsx: the open monitor over a player is a blocker of the turn manager", () => {
+  const source = read("./ticker-shorts.tsx");
+
+  it("puts up its blocker only while open AND coversPlayers", () => {
+    expect(source).toMatch(/useTurnBlocker\(SHORTS_BLOCKER, coversPlayers && open\)/);
+  });
+
+  it("its own player is exempt from it (ownBlocker), or the short's ▶ would do nothing", () => {
+    expect(source).toMatch(/ownBlocker=\{coversPlayers \? SHORTS_BLOCKER : undefined\}/);
   });
 });

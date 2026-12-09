@@ -11,8 +11,11 @@ import { esperarHidratacion, fakeYouTubeEmbeds } from "./helpers";
 // it, in a real browser:
 //   · the ticker carries «▶ Shorts» in previa, combate and terminado, at 390
 //     and at 1440 px;
-//   · opening the monitor WITHOUT ▶ mounts nothing and leaves the broadcast
-//     playing (it plays on, the same <iframe> node);
+//   · opening the monitor WITHOUT ▶ mounts nothing of its own, and the
+//     broadcast goes to its poster while it is open: the monitor hangs over
+//     the broadcast's column, and YouTube's rules say nothing in front of the
+//     player (review of c-t6; e2e/lo-que-tapa.spec.ts). At no moment is the
+//     open monitor's box over the broadcast while it plays on its own;
 //   · the monitor's ▶ plays the short as the visitor's player: the broadcast
 //     goes to its poster, and there is never more than ONE YouTube iframe in
 //     the page, not even for a moment (watched on every DOM change and every
@@ -145,6 +148,24 @@ async function watchIframes(page: Page) {
   });
 }
 
+/**
+ * YouTube's rules: nothing in front of the player. While the broadcast plays
+ * on its own, the open monitor's box must not cross its box (review of c-t6:
+ * at 1440 px it covered ~208x188 px of the playing iframe).
+ */
+async function expectNothingPlaysUnderMonitor(page: Page) {
+  const state = await broadcast(page).getAttribute("data-turn-state");
+  if (state !== "playing-auto") return;
+  const [mon, player] = await Promise.all([monitor(page).boundingBox(), broadcast(page).boundingBox()]);
+  if (!mon || !player) return;
+  const crossX = Math.min(mon.x + mon.width, player.x + player.width) - Math.max(mon.x, player.x);
+  const crossY = Math.min(mon.y + mon.height, player.y + player.height) - Math.max(mon.y, player.y);
+  expect(
+    crossX > 0 && crossY > 0,
+    `el monitor abierto tapa la retransmisión sonando (${Math.round(crossX)}x${Math.round(crossY)} px)`,
+  ).toBe(false);
+}
+
 async function watched(page: Page) {
   return page.evaluate(() => {
     const w = window as unknown as { __max: number; __samples: number };
@@ -191,14 +212,14 @@ for (const state of ["previa", "combate", "terminado"] as const) {
   }
 }
 
-// ── The turn manager: the short never cuts the broadcast for good ───────────
+// ── The turn manager: the monitor never cuts the broadcast for good ─────────
 
 for (const motor of ["chromium", "webkit"] as const) {
   test.describe(`el ▶ del short y la retransmisión · ${motor}`, () => {
     test.use({ motor });
 
     for (const [name, width] of WIDTHS) {
-      test(`${name} ${width}: abrir el monitor no la quita; el ▶ la pasa a póster, nunca 2 iframes; cerrar la devuelve, muda`, async ({
+      test(`${name} ${width}: abrir el monitor la pasa a póster (nada suena detrás); el ▶ pone el short, nunca 2 iframes; cerrar la devuelve, muda`, async ({
         pagina: page,
         contexto,
         baseURL,
@@ -206,19 +227,24 @@ for (const motor of ["chromium", "webkit"] as const) {
         test.setTimeout(120_000);
         await openState(page, contexto, baseURL, "combate", width);
         await broadcastPlaying(page);
-        await broadcast(page).locator("iframe").evaluate((node) => node.setAttribute("data-e2e-same-node", "directo"));
         await watchIframes(page);
 
-        // Opening the monitor WITHOUT ▶ mounts nothing and cuts nothing.
+        // Opening the monitor WITHOUT ▶ mounts nothing of its own, and the
+        // broadcast waits on its poster: nothing plays behind the monitor.
         await shortsButton(page).click();
         await expect(monitor(page)).toBeVisible();
+        await expect(broadcast(page), "la retransmisión sigue sonando con el monitor abierto").toHaveAttribute(
+          "data-turn-state",
+          "poster",
+        );
         await page.waitForTimeout(1_500);
         await expect(monitorPlayer(page), "abrir el monitor montó un reproductor").toHaveCount(0);
-        await expect(broadcast(page), "abrir el monitor quitó la retransmisión").toHaveAttribute(
+        await expect(broadcast(page), "la retransmisión volvió con el monitor abierto").toHaveAttribute(
           "data-turn-state",
-          "playing-auto",
+          "poster",
         );
-        await expect(page.locator('iframe[data-e2e-same-node="directo"]'), "el <iframe> del directo cambió").toHaveCount(1);
+        await expect(youtubeIframes(page)).toHaveCount(0);
+        await expectNothingPlaysUnderMonitor(page);
 
         // ▶: the short plays in the monitor, the broadcast waits on its poster.
         await playHere(page).click();
@@ -231,6 +257,7 @@ for (const motor of ["chromium", "webkit"] as const) {
           "poster",
         );
         await expect(youtubeIframes(page)).toHaveCount(1);
+        await expectNothingPlaysUnderMonitor(page);
         expect(page.context().pages(), "se abrió otra pestaña").toHaveLength(1);
 
         // Closing the monitor: the short goes, the broadcast comes back on its own, muted.

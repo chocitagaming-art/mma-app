@@ -381,17 +381,19 @@ export default async function LivePage() {
 
   return (
     <div className="dir" {...fixtureMark}>
-      {/* [c-t6] With «▶ Shorts», as the mock-up's ticker. A short played in
-          its monitor is the visitor's player: the broadcast waits on its
-          poster and comes back, muted, when the monitor closes (the turn
-          manager: never two iframes; e2e/en-vivo-shorts.spec.ts). */}
+      {/* [c-t6] With «▶ Shorts», as the mock-up's ticker. The open monitor
+          hangs over the broadcast's column (coversPlayers): while it is open
+          the broadcast waits on its poster, nothing plays behind it, and it
+          comes back, muted, when the monitor closes. A short played in it is
+          the visitor's player (the turn manager: never two iframes;
+          e2e/en-vivo-shorts.spec.ts). */}
       <LiveTicker
         view={view}
         event={headEvent}
         now={now}
         slot={
           <Suspense fallback={null}>
-            <ShortsSlot shorts={shortsPromise} />
+            <ShortsSlot shorts={shortsPromise} coversPlayers />
           </Suspense>
         }
       />
