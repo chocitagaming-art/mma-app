@@ -1024,6 +1024,9 @@ button.nav-a{border:0;background:none;cursor:pointer}
 .lg-end{border-top:1px solid var(--rule)}
 .lg-end__in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s4) var(--s6)}
 .lg-end__q{margin:0;font:800 clamp(1.3rem,2vw,1.7rem)/1.05 var(--f-display);font-stretch:72%;text-transform:uppercase;color:var(--ink)}
+/* c3: the form and the mailbox, side by side; the address reads as written (lowercase) and may break on a phone */
+.lg-end__a{display:flex;flex-wrap:wrap;gap:var(--s3) var(--s4)}
+.lg-end__mail{text-transform:none;letter-spacing:.02em;overflow-wrap:anywhere}
 /* on a phone the long plate and the long button break into two lines instead of widening the page */
 @media (max-width:480px){
   .ph__meta .plate{white-space:normal;line-height:1.25}

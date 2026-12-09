@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { LegalPage, LegalSection } from "@/components/legal-page";
+import { CONTACTO_EMAIL, CONTACTO_MAILTO, LegalPage, LegalSection } from "@/components/legal-page";
 
 export const metadata: Metadata = {
   title: "Aviso legal",
@@ -15,7 +15,7 @@ export default function AvisoLegalPage() {
     <LegalPage
       doc="aviso"
       titulo="Aviso legal"
-      actualizado="8 de diciembre de 2026"
+      actualizado="10 de diciembre de 2026"
       entradilla={
         <>
           Condiciones de uso de <strong>mmastatus.app</strong>. Al navegar por esta
@@ -45,7 +45,8 @@ export default function AvisoLegalPage() {
         </p>
         <p>
           Canal de contacto para cualquier asunto, incluidos los legales: el{" "}
-          <Link href="/contacto">formulario de contacto</Link>.
+          <Link href="/contacto">formulario de contacto</Link> o el correo{" "}
+          <a href={CONTACTO_MAILTO}>{CONTACTO_EMAIL}</a>.
         </p>
       </LegalSection>
 
@@ -159,7 +160,8 @@ export default function AvisoLegalPage() {
         <p>
           Si eres titular de derechos sobre algún contenido de esta web y crees que
           se está usando indebidamente o mal atribuido, escríbenos por el{" "}
-          <Link href="/contacto">formulario de contacto</Link>{" "}
+          <Link href="/contacto">formulario de contacto</Link> o a{" "}
+          <a href={CONTACTO_MAILTO}>{CONTACTO_EMAIL}</a>{" "}
           indicando el contenido concreto. Se revisa y, si procede, se retira o se
           corrige la atribución <strong>sin discutir</strong>.
         </p>
