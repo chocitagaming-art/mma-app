@@ -8,7 +8,7 @@ import { FooterEstelar, FooterEstelarHueco } from "@/components/footer-estelar";
 import { useLiveNow } from "@/components/live/use-live-now";
 import { useNow } from "@/components/use-now";
 import { leerEstelar, modoDelPie, type Estelar } from "@/lib/footer-estelar";
-import { cuentaAtras, volvemos } from "@/lib/volvemos";
+import { cuentaAtras, faltan, volvemos } from "@/lib/volvemos";
 
 // The top of footer 3: «Volvemos el sábado 5 de diciembre» over the cage seen
 // from the front, the main event and the time left, and the way to the card.
@@ -70,6 +70,8 @@ export function FooterShow() {
       : volvemos(hasCard ? prelims : null, now);
 
   const left = ready && hasCard ? cuentaAtras(prelims, now) : null;
+  // [v-3] «Faltan 5 horas.», never «Faltan 0 días y 5 horas».
+  const leftText = left ? faltan(left) : null;
 
   // The caption: wanted only with a card ahead or on air, for THAT card.
   const modo = ready ? modoDelPie({ live, hasCard }) : null;
@@ -140,9 +142,7 @@ export function FooterShow() {
                   </>
                 ) : null}
                 .
-                {left
-                  ? ` Faltan ${left.days} ${left.days === 1 ? "día" : "días"} y ${left.hours} ${left.hours === 1 ? "hora" : "horas"}.`
-                  : null}
+                {leftText ? ` ${leftText}` : null}
               </>
             ) : (
               <>

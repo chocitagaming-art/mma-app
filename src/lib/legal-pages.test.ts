@@ -313,8 +313,10 @@ describe("/privacidad cuenta lo que hace el reproductor de YouTube", () => {
     // 28-nov (s22 + c3) el canal para ejercer los derechos pasa del correo,
     // que rebota (mmastatus.app no tiene MX), al formulario de /contacto. El
     // 2-dic, los pósters de los reproductores pasan a ser la miniatura real.
-    // El 8-dic [d-6], la rueda de prensa entra en la lista de vídeos.
-    expect(texto).toContain("Última actualización: 8 de diciembre de 2026");
+    // El 8-dic [d-6], la rueda de prensa entra en la lista de vídeos. El
+    // 10-dic [c3] vuelve el correo contacto@, que ya entrega (c8, ImprovMX),
+    // junto al formulario en los puntos 5 y 6.
+    expect(texto).toContain("Última actualización: 10 de diciembre de 2026");
   });
 
   // 2-dic-2026 (el dueño): el póster de las peleas del Salón, de UFC TV y del
@@ -407,16 +409,28 @@ describe("/aviso-legal dice con qué reproductor van los vídeos", () => {
   it("lleva la fecha del cambio", () => {
     // Era el 18-oct; el 28-nov (s22 + c3) el contacto de los puntos 1, 3 y 7
     // pasa del correo, que rebota, al formulario. El 8-dic [d-6], la rueda de
-    // prensa entra en la lista de vídeos incrustados.
-    expect(texto).toContain("Última actualización: 8 de diciembre de 2026");
+    // prensa entra en la lista de vídeos incrustados. El 10-dic [c3] vuelve el
+    // correo contacto@ (ya entrega, c8) junto al formulario, puntos 1 y 7.
+    expect(texto).toContain("Última actualización: 10 de diciembre de 2026");
   });
 });
 
 // ── Remodelación s22 + c3 (28-nov-2026): one design for the three texts ──────
-// contacto@mmastatus.app BOUNCES: the domain has no MX record (checked on
-// 28-nov with Resolve-DnsName: only the SOA of Vercel DNS). A legal page that
-// sends people to a mailbox that does not exist is worse than none, so the
-// three texts send them to the /contacto form, the only channel that works.
+// On 28-nov contacto@mmastatus.app bounced (the domain had no MX record), so
+// the three texts sent people only to the /contacto form. Since 9-dic (c8) the
+// mailbox delivers (ImprovMX forwarding), and the LSSI asks for an e-mail in
+// the legal notice: from 10-dic [c3] the texts give BOTH, the form and the
+// address, each in its own link.
+const CORREO = "contacto@mmastatus.app";
+const MAILTO = `href="mailto:${CORREO}"`;
+
+// The markup of the numbered point n (its <section id="punto-n">…</section>).
+function puntoDe(html: string, n: number): string {
+  const inicio = html.indexOf(`<section class="sec" id="punto-${n}"`);
+  expect(inicio, `no hay punto ${n}`).toBeGreaterThan(-1);
+  return html.slice(inicio, html.indexOf("</section>", inicio));
+}
+
 const PAGINAS = [
   { doc: "aviso", href: "/aviso-legal", render: () => AvisoLegalPage(), puntos: 8 },
   { doc: "privacidad", href: "/privacidad", render: () => PrivacidadPage(), puntos: 7 },
@@ -429,7 +443,7 @@ function enlacesDe(html: string): string[] {
   return html.match(/<a\b[^>]*>/g) ?? [];
 }
 
-describe("los tres textos legales: un solo diseño y el formulario como contacto", () => {
+describe("los tres textos legales: un solo diseño, el formulario y el correo como contacto", () => {
   for (const pagina of PAGINAS) {
     const html = renderToStaticMarkup(pagina.render());
     const texto = textoDe(html);
@@ -440,9 +454,21 @@ describe("los tres textos legales: un solo diseño y el formulario como contacto
         expect(html.match(/<h1\b/g) ?? []).toHaveLength(1);
       });
 
-      it("no enlaza ningún mailto: el buzón no existe", () => {
-        expect(html).not.toContain("mailto:");
-        expect(html).not.toContain("contacto@mmastatus.app");
+      it("[c3] el pie da el correo con su mailto, en un enlace aparte del formulario", () => {
+        const inicio = html.indexOf("¿Dudas sobre este texto?");
+        expect(inicio).toBeGreaterThan(-1);
+        const pie = html.slice(inicio);
+        const correo = pie.match(/<a\b[^>]*href="mailto:[^"]*"[^>]*>[\s\S]*?<\/a>/)?.[0];
+        expect(correo, "el pie no enlaza ningún mailto").toBeTruthy();
+        expect(correo).toContain(MAILTO);
+        expect(textoDe(correo!)).toContain(CORREO);
+        // Its own link: the form link keeps its exact name (the e2e looks it up
+        // by role and name, and it must stay unique).
+        expect(textoDe(correo!)).not.toMatch(/formulario/);
+        // The same button as the form link: an inline link would not reach 32 px.
+        expect(correo).toMatch(/class="btn btn--line"/);
+        // Only mailto links to the one address.
+        for (const a of enlaces.filter((e) => e.includes("mailto:"))) expect(a).toContain(MAILTO);
       });
 
       it("remite al formulario: «Escríbenos por el formulario de contacto»", () => {
@@ -513,11 +539,61 @@ describe("/creditos: autor, licencia y «Ver en Commons» de cada foto", () => {
   });
 });
 
-describe("ninguna fuente de la web vuelve a escribir el correo que rebota", () => {
-  it("contacto@mmastatus.app no sale en app/, components/ ni lib/", () => {
-    const conCorreo = FUENTES.filter(([, fuente]) => fuente.includes("contacto@mmastatus.app")).map(
-      ([ruta]) => ruta,
-    );
-    expect(conCorreo).toEqual([]);
+describe("[c3] el correo de contacto en los puntos que lo piden", () => {
+  it("/aviso-legal punto 1 (identificación, LSSI) da el correo con mailto, además del formulario", () => {
+    const punto = puntoDe(renderToStaticMarkup(AvisoLegalPage()), 1);
+    expect(punto).toContain(MAILTO);
+    expect(punto).toContain('href="/contacto"');
+  });
+
+  it("/aviso-legal punto 7 (propiedad intelectual) da el correo con mailto, además del formulario", () => {
+    const punto = puntoDe(renderToStaticMarkup(AvisoLegalPage()), 7);
+    expect(punto).toContain(MAILTO);
+    expect(punto).toContain('href="/contacto"');
+  });
+
+  it("/privacidad punto 5 (datos de los deportistas) da el correo con mailto, además del formulario", () => {
+    const punto = puntoDe(renderToStaticMarkup(PrivacidadPage()), 5);
+    expect(punto).toContain(MAILTO);
+    expect(punto).toContain('href="/contacto"');
+  });
+
+  it("/privacidad punto 6 (tus derechos) da el correo con mailto, además del formulario", () => {
+    const punto = puntoDe(renderToStaticMarkup(PrivacidadPage()), 6);
+    expect(punto).toContain(MAILTO);
+    expect(punto).toContain('href="/contacto"');
+  });
+
+  it("/privacidad punto 7 (menores): un menor puede escribir por /contacto o al correo, y se borra igual", () => {
+    // Since [c3] the mailbox is published, so "the only thing a minor could
+    // send is a message through /contacto" stopped being true.
+    const punto = textoDe(puntoDe(renderToStaticMarkup(PrivacidadPage()), 7));
+    expect(punto).toMatch(/un mensaje por \/contacto o al correo: si nos damos cuenta/);
+    expect(punto).not.toMatch(/mensaje por \/contacto:/);
+  });
+
+  it("/privacidad punto 4 (quién más interviene) cuenta quién lleva el correo: ImprovMX y Gmail", () => {
+    // c8: contacto@ goes through the ImprovMX forwarder to a Gmail inbox. Both
+    // handle the sender's address and message, so the list of providers is not
+    // complete without them, and point 2 must not say it reaches the inbox directly.
+    const texto = textoDe(renderToStaticMarkup(PrivacidadPage()));
+    const inicio = texto.indexOf("Quién más interviene");
+    const proveedores = texto.slice(inicio, texto.indexOf("Algunos están fuera", inicio));
+    expect(inicio).toBeGreaterThan(-1);
+    expect(proveedores).toMatch(/ImprovMX/);
+    expect(proveedores).toMatch(/Gmail/);
+    expect(proveedores).toMatch(/solo si escribes al correo/);
+    const punto2 = textoDe(puntoDe(renderToStaticMarkup(PrivacidadPage()), 2));
+    expect(punto2).not.toMatch(/llega al buzón del responsable/);
+    expect(punto2).toMatch(/ImprovMX/);
+  });
+});
+
+describe("[c3] el correo se escribe en un solo sitio", () => {
+  it("contacto@mmastatus.app solo sale, literal, en components/legal-page.tsx", () => {
+    // Every other source uses CONTACTO_EMAIL: if the address ever changes, it
+    // changes in one place.
+    const conCorreo = FUENTES.filter(([, fuente]) => fuente.includes(CORREO)).map(([ruta]) => ruta);
+    expect(conCorreo).toEqual(["components/legal-page.tsx"]);
   });
 });

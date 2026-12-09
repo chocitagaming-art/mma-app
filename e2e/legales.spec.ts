@@ -3,8 +3,9 @@ import { expect, test, type Page } from "@playwright/test";
 // Remodelación s22 (Tanda 3, «páginas tranquilas»): /aviso-legal, /privacidad
 // and /creditos share one design (final/legal.html): the three texts as tabs,
 // a pinned index of the numbered points, and the shared ending «¿Dudas sobre
-// este texto?», which sends people to the /contacto form (c3: the mailbox
-// contacto@mmastatus.app bounces, the domain has no MX record).
+// este texto?», which sends people to the /contacto form and, in its own
+// button, to the mailbox contacto@mmastatus.app (c3: it bounced on 28-nov,
+// with no MX record; since 9-dic it delivers, c8, and it is back on 10-dic).
 // The three URLs stay separate (funciones.md 15.6: the footer links them and
 // Google indexes them).
 
@@ -21,7 +22,7 @@ async function visibleH1s(page: Page): Promise<number> {
 }
 
 for (const texto of TEXTOS) {
-  test(`${texto.href}: un solo h1, pestañas y el formulario en vez del correo`, async ({ page }) => {
+  test(`${texto.href}: un solo h1, pestañas, el formulario y el correo`, async ({ page }) => {
     await page.goto(texto.href);
     await expect(page.getByRole("heading", { level: 1, name: texto.h1 })).toBeVisible();
     expect(await visibleH1s(page), "h1 visibles").toBe(1);
@@ -30,7 +31,12 @@ for (const texto of TEXTOS) {
     await expect(pestanas.locator("a")).toHaveCount(3);
     await expect(pestanas.locator('a[aria-current="page"]')).toHaveAttribute("href", texto.href);
 
-    await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
+    // [c3] the mailbox, in its own link (the form link below must stay unique
+    // by name), and every mailto goes to the one address.
+    const correos = page.getByRole("main").locator('a[href="mailto:contacto@mmastatus.app"]');
+    expect(await correos.count(), "enlaces mailto a contacto@").toBeGreaterThanOrEqual(1);
+    await expect(correos.last()).toBeVisible();
+    await expect(page.locator('a[href^="mailto:"]:not([href="mailto:contacto@mmastatus.app"])')).toHaveCount(0);
     await expect(
       page.getByRole("main").getByRole("link", { name: /Escríbenos por el formulario de contacto/ }),
     ).toHaveAttribute("href", "/contacto");

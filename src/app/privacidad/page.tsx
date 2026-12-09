@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { LegalPage, LegalSection } from "@/components/legal-page";
+import { CONTACTO_EMAIL, CONTACTO_MAILTO, LegalPage, LegalSection } from "@/components/legal-page";
 
 export const metadata: Metadata = {
   title: "Privacidad",
@@ -81,15 +81,20 @@ export const metadata: Metadata = {
 // change. Point 5 lists them among the athletes' published data.
 //
 // 28-nov-2026 (s22 + c3): points 5 and 6 sent people to the contacto@ mailbox of the domain,
-// which BOUNCES (the domain has no MX record). They now point to the /contacto
-// form, which writes to contact_messages (point 2): nothing new is collected.
+// which then bounced (the domain had no MX record), so they were left with the
+// /contacto form, which writes to contact_messages (point 2).
+// 10-dic-2026 [c3]: the mailbox delivers since 9-dic (c8, ImprovMX forwarding
+// to the owner's inbox), so points 5 and 6 give it again NEXT TO the form.
+// A message sent by e-mail is not stored by this web, but ImprovMX (forwarder)
+// and Google (Gmail inbox) handle it, so point 4 lists them; point 7 (minors)
+// covers both channels.
 
 export default function PrivacidadPage() {
   return (
     <LegalPage
       doc="privacidad"
       titulo="Privacidad"
-      actualizado="8 de diciembre de 2026"
+      actualizado="10 de diciembre de 2026"
       entradilla={
         <>
           Resumen: <strong>no hay cuentas, esta web no usa cookies y no se vende
@@ -173,6 +178,13 @@ export default function PrivacidadPage() {
           incidencias, y puedes pedir que se borre el tuyo cuando quieras
           (punto 6).
         </p>
+        <p>
+          <strong>Si escribes al correo.</strong> Lo que mandes a{" "}
+          <a href={CONTACTO_MAILTO}>{CONTACTO_EMAIL}</a> no pasa por esta web ni
+          por su base de datos: lo reenvía ImprovMX al buzón del responsable, en
+          Gmail (punto 4), con tu dirección de correo, y se usa solo para
+          contestarte. Puedes pedir que se borre cuando quieras (punto 6).
+        </p>
       </LegalSection>
 
       <LegalSection numero={3} titulo="Lo que se queda en TU navegador (y no viaja)">
@@ -243,6 +255,11 @@ export default function PrivacidadPage() {
           <li>
             <strong>Render</strong> — solo si pides una predicción; recibe
             estadísticas deportivas de los dos luchadores, nada tuyo.
+          </li>
+          <li>
+            <strong>ImprovMX y Google (Gmail)</strong> — solo si escribes al
+            correo: ImprovMX reenvía el mensaje y Gmail lo guarda en el buzón del
+            responsable, con tu dirección de correo.
           </li>
         </ul>
         <p>
@@ -378,7 +395,8 @@ export default function PrivacidadPage() {
         <p>
           Si eres uno de ellos o su representante y quieres corregir o retirar
           algún dato, escribe por el{" "}
-          <Link href="/contacto">formulario de contacto</Link> y se atiende.
+          <Link href="/contacto">formulario de contacto</Link> o a{" "}
+          <a href={CONTACTO_MAILTO}>{CONTACTO_EMAIL}</a> y se atiende.
         </p>
       </LegalSection>
 
@@ -386,7 +404,8 @@ export default function PrivacidadPage() {
         <p>
           Puedes solicitar acceso, rectificación, supresión, oposición, limitación
           y portabilidad de tus datos escribiendo por el{" "}
-          <Link href="/contacto">formulario de contacto</Link>.
+          <Link href="/contacto">formulario de contacto</Link> o a{" "}
+          <a href={CONTACTO_MAILTO}>{CONTACTO_EMAIL}</a>.
         </p>
         <p>
           Aviso honesto sobre esto: como esta web{" "}
@@ -400,10 +419,10 @@ export default function PrivacidadPage() {
           trata cada uno de ellos.
         </p>
         <p>
-          <strong>La excepción es si escribiste por /contacto</strong>: ahí sí hay
-          un mensaje tuyo con tu correo, y ese sí se puede buscar y borrar. Pídelo
-          por el mismo formulario, con la misma dirección con la que escribiste, y
-          se hace.
+          <strong>La excepción es si escribiste por /contacto o al correo</strong>:
+          ahí sí hay un mensaje tuyo con tu dirección, y ese sí se puede buscar y
+          borrar. Pídelo por el mismo canal, con la misma dirección con la que
+          escribiste, y se hace.
         </p>
         <p>
           Si crees que tus datos no se están tratando bien, puedes reclamar ante la{" "}
@@ -421,8 +440,8 @@ export default function PrivacidadPage() {
       <LegalSection numero={7} titulo="Menores y cambios">
         <p>
           La web no está dirigida a menores de 14 años. No hay registro, así que
-          lo único que un menor podría enviar es un mensaje por /contacto: si nos
-          damos cuenta de que quien escribe es menor de 14, se borra sin más.
+          lo único que un menor podría enviar es un mensaje por /contacto o al
+          correo: si nos damos cuenta de que quien escribe es menor de 14, se borra sin más.
         </p>
         <p>
           Si algún día cambia lo que se recoge, se actualiza esta página y su fecha.

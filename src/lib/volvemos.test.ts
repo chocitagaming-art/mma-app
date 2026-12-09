@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { cuentaAtras, volvemos } from "@/lib/volvemos";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+import { cuentaAtras, faltan, volvemos } from "@/lib/volvemos";
 
 // Footer 3 «Volvemos el sábado» (remodelación s22) and the header countdown.
 // Cases from final/cabecera-pie/notas.md: the headline says the REAL date when
@@ -51,5 +54,40 @@ describe("cuentaAtras", () => {
 
   it("never goes negative once the time has passed", () => {
     expect(cuentaAtras(VELADA, at("2026-12-05T16:00:00Z"))).toEqual({ days: 0, hours: 0, minutes: 0 });
+  });
+});
+
+// [v-3] The footer said «Faltan 0 días y 5 horas» on the day of the card. Like
+// «La sala» of d-20 (never «00 días»), a zero unit is not said.
+describe("faltan (the footer's sentence)", () => {
+  const left = (days: number, hours: number, minutes = 0) => ({ days, hours, minutes });
+
+  it("days and hours → «Faltan 2 días y 5 horas.»", () => {
+    expect(faltan(left(2, 5))).toBe("Faltan 2 días y 5 horas.");
+    expect(faltan(left(1, 1))).toBe("Faltan 1 día y 1 hora.");
+  });
+
+  it("0 days → only the hours: «Faltan 5 horas.», «Falta 1 hora.»", () => {
+    expect(faltan(left(0, 5, 30))).toBe("Faltan 5 horas.");
+    expect(faltan(left(0, 1))).toBe("Falta 1 hora.");
+  });
+
+  it("0 hours → only the days: «Faltan 3 días.», «Falta 1 día.»", () => {
+    expect(faltan(left(3, 0, 12))).toBe("Faltan 3 días.");
+    expect(faltan(left(1, 0))).toBe("Falta 1 día.");
+  });
+
+  it("0 days and 0 hours → «Falta menos de una hora.»", () => {
+    expect(faltan(left(0, 0, 40))).toBe("Falta menos de una hora.");
+  });
+
+  it("nothing left → nothing (never «Falta menos de una hora» for a time already reached)", () => {
+    expect(faltan(left(0, 0, 0))).toBeNull();
+  });
+
+  it("the footer uses it: it no longer builds «Faltan N días y N horas» by hand", () => {
+    const fuente = readFileSync(fileURLToPath(new URL("../components/footer-show.tsx", import.meta.url)), "utf8");
+    expect(fuente).not.toMatch(/Faltan \$\{left\.days\}/);
+    expect(fuente).toMatch(/faltan\(left\)/);
   });
 });

@@ -11,10 +11,14 @@ import { LegalIndex, type LegalPoint } from "@/components/legal-index";
 // reading band, and the shared ending. The three URLs stay separate: the
 // footer links them and Google indexes them (funciones.md 15.6).
 //
-// Contact = the /contacto form, never a mailbox (c3, 28-nov-2026): the
-// address that lived here, the contacto@ mailbox of the domain, BOUNCES because the domain
-// has no MX record. If one day it gets a real mailbox, it goes back here, in
-// ONE place, and src/lib/legal-pages.test.ts has to change with it.
+// Contact = the /contacto form AND the mailbox (c3). On 28-nov-2026 the
+// mailbox bounced (the domain had no MX record) and only the form was left;
+// since 9-dic (c8) it forwards for real (ImprovMX), and the LSSI asks for an
+// e-mail in the legal notice, so from 10-dic it is back next to the form. The
+// address is written HERE and only here: the other texts import it
+// (src/lib/legal-pages.test.ts guards it).
+export const CONTACTO_EMAIL = "contacto@mmastatus.app";
+export const CONTACTO_MAILTO = `mailto:${CONTACTO_EMAIL}`;
 
 export type LegalDoc = "aviso" | "privacidad" | "creditos";
 
@@ -66,9 +70,16 @@ export function LegalShell({
       <section className="band band--2 band--tight lg-end" aria-label="Dudas y otros textos legales">
         <div className="wrap lg-end__in">
           <p className="lg-end__q">¿Dudas sobre este texto?</p>
-          <BroadcastLink href="/contacto" variant="line">
-            Escríbenos por el formulario de contacto
-          </BroadcastLink>
+          {/* Two links, not one: the form keeps its exact name, and the
+              address is its own button (an inline link would not reach 32 px). */}
+          <div className="lg-end__a">
+            <BroadcastLink href="/contacto" variant="line">
+              Escríbenos por el formulario de contacto
+            </BroadcastLink>
+            <BroadcastLink href={CONTACTO_MAILTO} variant="line">
+              o al correo <span className="lg-end__mail">{CONTACTO_EMAIL}</span>
+            </BroadcastLink>
+          </div>
           <p className="lg-end__x">
             Ver también
             {others.map((d) => (
