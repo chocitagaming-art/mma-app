@@ -126,6 +126,21 @@ describe("ficha-silueta.css", () => {
     expect(css).not.toMatch(/@keyframes[^}]*\{[^}]*\b(width|height|top|left)\s*:/);
   });
 
+  // d-13 «sobras» (c): the cage's lit top rail ran behind the band's subtitle
+  // (1.27:1 at 1440). The pixels are measured by e2e/jaula-contraste.spec.ts,
+  // which needs the database; this guards the veil in the CI.
+  it("the band's subtitle has a dark static veil behind it, only in the silhouette band", () => {
+    const rules = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    const veil = /\.ficha \.jaula\[aria-labelledby="sl-t"\] \.rotulo__m::before\s*\{([^}]*)\}/.exec(rules)?.[1] ?? "";
+    expect(veil).toMatch(/z-index:\s*-1/);
+    expect(veil).toMatch(/background:\s*rgba\(8,\s*8,\s*10,\s*0\.9\)/);
+    expect(veil).toMatch(/filter:\s*blur\(/);
+    expect(veil).not.toMatch(/animation|transition/);
+    expect(rules).toMatch(/\.ficha \.jaula\[aria-labelledby="sl-t"\] \.rotulo__m\s*\{[^}]*position:\s*relative/);
+    // never every subtitle of every cage band of the page
+    expect(rules).not.toMatch(/\.ficha \.jaula \.rotulo__m/);
+  });
+
   it("no red: the silhouette is ink, not the accent", () => {
     expect(css).not.toMatch(/var\(--(acc|red|primary)/);
   });

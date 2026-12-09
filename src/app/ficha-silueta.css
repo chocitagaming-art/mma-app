@@ -167,6 +167,26 @@
     color: var(--ink-3);
   }
 
+  /* the subtitle over the cage PHOTO (d-13, «sobras» c): the cage's lit top
+     rail runs right behind it from 768 up (measured 1.27:1 at 1440 for the
+     --ink-2 text). The same dark, blurred veil as «.jaula .titular::before»
+     (retransmision.css), tighter: a 0.82rem line under the headline's 28px blur
+     would barely darken. Only in this band (it is named by its heading: the page
+     has other cage bands). Static paint: no animation. Measured in pixels by
+     e2e/jaula-contraste.spec.ts (≥ 7.4:1 at every width). */
+  .ficha .jaula[aria-labelledby="sl-t"] .rotulo__m {
+    position: relative;
+  }
+  .ficha .jaula[aria-labelledby="sl-t"] .rotulo__m::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -1.6em -2em;
+    background: rgba(8, 8, 10, 0.9);
+    filter: blur(18px);
+    pointer-events: none;
+  }
+
   /* the spotlight: off only while the band waits below the fold (FocoBand) */
   .ficha .jaula[data-luz="apagada"] .jaula__luz {
     opacity: 0;
