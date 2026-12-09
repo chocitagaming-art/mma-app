@@ -1,0 +1,27 @@
+// [c-t6] The ticker's «▶ Shorts» (components/broadcast/ticker-shorts.tsx)
+// keeps the OPEN short by its id, never by its position in the list. The list
+// is the server's (getUfcShorts) and comes again with every refresh of the
+// page (/en-vivo re-renders every 20 s): a new upload arrives first, and a
+// position would move the monitor to another short, cutting the one playing
+// (its player is keyed by the short's id). Pure, so vitest can pin it
+// (pick-short.test.ts).
+
+export type PickableShort = { id: string };
+
+/**
+ * The short the monitor shows: the one with `currentId` if it is still in the
+ * list, else the first one (a short that left the list takes its player with
+ * it: the first one shows its poster). `shorts` must not be empty (the ticker
+ * draws no «▶ Shorts» without shorts).
+ */
+export function pickShort<T extends PickableShort>(shorts: T[], currentId: string | null): { short: T; index: number } {
+  const found = currentId == null ? -1 : shorts.findIndex((one) => one.id === currentId);
+  const index = found >= 0 ? found : 0;
+  return { short: shorts[index], index };
+}
+
+/** «Siguiente»: the id of the short after the one shown, back to the first after the last. */
+export function nextShortId<T extends PickableShort>(shorts: T[], currentId: string | null): string {
+  const { index } = pickShort(shorts, currentId);
+  return shorts[(index + 1) % shorts.length].id;
+}
