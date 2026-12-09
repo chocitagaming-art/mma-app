@@ -10,7 +10,7 @@ import { BroadcastLink } from "@/components/broadcast/broadcast-link";
 import { Racha, ResultMark } from "@/components/broadcast/result-mark";
 import { ResultsTicker } from "@/components/broadcast/results-ticker";
 import { Rotulo } from "@/components/broadcast/rotulo";
-import { TickerShorts } from "@/components/broadcast/ticker-shorts";
+import { ShortsSlot } from "@/components/broadcast/shorts-slot";
 import { Fig } from "@/components/broadcast/titular";
 import { Pais } from "@/components/country-flag";
 import { FavoriteToggle } from "@/components/favorites/favorite-toggle";
@@ -75,7 +75,7 @@ import { parseId } from "@/lib/route-params";
 import { buildFighterSocialLinks } from "@/lib/social-links";
 import { buildFighterJsonLd, serializeJsonLd } from "@/lib/structured-data";
 import type { FighterHistoryItem } from "@/lib/types";
-import { getUfcShorts, type UfcShortsList } from "@/lib/ufc-shorts";
+import { getUfcShorts } from "@/lib/ufc-shorts";
 import { resolveFightVideoUrl } from "@/lib/video";
 
 import "./ficha.css";
@@ -131,16 +131,6 @@ export async function generateMetadata({
     // metadataBase del layout compone la absoluta a partir de SITE_URL.
     alternates: { canonical: `/fighters/${fighterId}` },
   };
-}
-
-/** The «▶ Shorts» of the ticker: it waits for YouTube on its own, inside a Suspense. */
-async function ShortsSlot({ shorts }: { shorts: Promise<UfcShortsList> }) {
-  const list = await shorts;
-  return (
-    <TickerShorts
-      shorts={list.shorts.slice(0, 8).map(({ id, title, thumbnail }) => ({ id, title, thumbnail }))}
-    />
-  );
 }
 
 function resultWord(result: FighterHistoryItem["result"]): string {

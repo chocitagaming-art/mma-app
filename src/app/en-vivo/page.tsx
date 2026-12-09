@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, ChevronDown } from "lucide-react";
 
 import { Rotulo } from "@/components/broadcast/rotulo";
+import { ShortsSlot } from "@/components/broadcast/shorts-slot";
 import { EventLiveEmbed } from "@/components/event-live-embed";
 import { EventWeighInsSection } from "@/components/event-weigh-ins";
 import { FightVideoPlayer } from "@/components/fight-video-player";
@@ -33,6 +35,7 @@ import { getModelForecasts } from "@/lib/queries/model-forecasts";
 import { buildLiveView, liveSegmentAt, screenOff, type ScreenOffReason } from "@/lib/live-view";
 import type { LiveRow, LiveView } from "@/lib/live-view-types";
 import { getLivePick, needsLiveDetection, resolveEventVideo } from "@/lib/ufc-tv";
+import { getUfcShorts } from "@/lib/ufc-shorts";
 import { diasHastaLaVelada } from "@/lib/ufc-today";
 
 // Route CSS of /en-vivo, all under .dir (amendment 3 of plan-t6b; guarded by
@@ -220,6 +223,12 @@ export default async function LivePage() {
   // With EN_VIVO_FIXTURE=1 and its cookie (never in production) the data are
   // canned; `fixture` says which state, and is marked on the page's root so an
   // e2e can FAIL (not skip) against a real server.
+  //
+  // [c-t6] The ticker's «▶ Shorts», started BEFORE the reads and not awaited
+  // here: the promise goes down to the <Suspense> in the ticker's slot, so
+  // YouTube never holds the night back (getUfcShorts never throws; cached
+  // 30 min and shared with the home: no extra quota per refresh).
+  const shortsPromise = getUfcShorts();
   const snap = await loadLiveSnapshot();
   const { fixture, now, candidate, event, weighIns, liveStats, sampleSeries } = snap;
   const view = buildLiveView(snap, now);
@@ -372,7 +381,20 @@ export default async function LivePage() {
 
   return (
     <div className="dir" {...fixtureMark}>
-      <LiveTicker view={view} event={headEvent} now={now} />
+      {/* [c-t6] With «▶ Shorts», as the mock-up's ticker. A short played in
+          its monitor is the visitor's player: the broadcast waits on its
+          poster and comes back, muted, when the monitor closes (the turn
+          manager: never two iframes; e2e/en-vivo-shorts.spec.ts). */}
+      <LiveTicker
+        view={view}
+        event={headEvent}
+        now={now}
+        slot={
+          <Suspense fallback={null}>
+            <ShortsSlot shorts={shortsPromise} />
+          </Suspense>
+        }
+      />
 
       {/* AHORA: the event, the state line, the duel, the player and the odds. */}
       <section className="ahora air" aria-labelledby="ev-h">

@@ -25,7 +25,8 @@ import { diaLogicoDeVelada, diasHastaLaVelada } from "@/lib/ufc-today";
 //   the REAL rounds (R1-R3, or R1-R5 for the main event; the ones not fought
 //   struck through), ESPN's clock or state, and the freshness line, which is
 //   AutoRefresh itself (the drain bar, no figures).
-// - LiveTicker: the results ticker, live, with no «▶ Shorts» (D7).
+// - LiveTicker: the results ticker, live, with the «▶ Shorts» the page passes
+//   in `slot` ([c-t6]; D7, «no Shorts on /en-vivo», is over).
 // Every text comes from the view and the event; nothing is copied from the
 // mock-up's demo data. Drawn on the server (AutoRefresh and the ticker are the
 // client islands); it is never imported by the site header, so lib/format.ts
@@ -714,9 +715,27 @@ export function liveTickerData(view: LiveView, event: LiveHeadEvent, now: Date):
   return items.length > 0 ? { label: "En directo", detail: name, items, live: true } : null;
 }
 
-/** The results ticker of /en-vivo: live during the night, and never with Shorts (D7). */
-export function LiveTicker({ view, event, now }: { view: LiveView; event: LiveHeadEvent; now: Date }) {
+/**
+ * The results ticker of /en-vivo: live during the night. [c-t6] D7 is over:
+ * the page passes its «▶ Shorts» in `slot` (the shared ShortsSlot), as the
+ * mock-up's ticker (v2/directo.html) and the home's. A short the visitor plays
+ * is the turn manager's visitor player: the broadcast goes to its poster while
+ * it plays and comes back on its own when the monitor closes (never two
+ * iframes, e2e/en-vivo-shorts.spec.ts). No ticker («sin», or nothing to say):
+ * no Shorts either.
+ */
+export function LiveTicker({
+  view,
+  event,
+  now,
+  slot,
+}: {
+  view: LiveView;
+  event: LiveHeadEvent;
+  now: Date;
+  slot?: ReactNode;
+}) {
   const data = liveTickerData(view, event, now);
   if (!data) return null;
-  return <ResultsTicker label={data.label} detail={data.detail} items={data.items} live={data.live} />;
+  return <ResultsTicker label={data.label} detail={data.detail} items={data.items} live={data.live} slot={slot} />;
 }
