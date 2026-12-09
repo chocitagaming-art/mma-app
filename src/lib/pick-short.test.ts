@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { nextShortId, pickShort } from "@/lib/pick-short";
+import { nextShortId, pickShort, pinnedShortId } from "@/lib/pick-short";
 
 // [c-t6] The ticker's «▶ Shorts» picks its short BY ID, not by position. The
 // list comes from the server (getUfcShorts) and comes again with every refresh
@@ -68,6 +68,39 @@ describe("nextShortId: «Siguiente», from the open short's id", () => {
   });
 });
 
+describe("pinnedShortId: the id the monitor keeps (review of c-t6)", () => {
+  it("closed → whatever it had (opening pins the one shown)", () => {
+    expect(pinnedShortId([NEW, A, C], B.id, false)).toBe(B.id);
+    expect(pinnedShortId([A, B], null, false)).toBeNull();
+  });
+
+  it("open, the pinned one still in the list → the same id", () => {
+    expect(pinnedShortId([NEW, A, B, C], B.id, true)).toBe(B.id);
+  });
+
+  it("open, the pinned one gone → the one SHOWN (the first) becomes the pinned one", () => {
+    expect(pinnedShortId([NEW, A, C], B.id, true)).toBe(NEW.id);
+  });
+
+  it("B fijado, B desaparece (se enseña el primero), B vuelve → se sigue enseñando el primero", () => {
+    // As the component does on every render while the monitor is open:
+    // show pickShort, then keep pinnedShortId.
+    let pinned: string | null = B.id;
+    const shown = (list: Short[]) => {
+      const { short } = pickShort(list, pinned);
+      pinned = pinnedShortId(list, pinned, true);
+      return short.id;
+    };
+    expect(shown([A, B, C])).toBe(B.id);
+    // A refresh without B: the first one shows (the visitor may press its ▶).
+    expect(shown([NEW, A, C])).toBe(NEW.id);
+    // B comes back (another instance's list, a filter that lets it through
+    // again): the monitor stays on NEW, its player is not cut.
+    expect(shown([NEW, A, B, C])).toBe(NEW.id);
+    expect(shown([B, NEW, A, C])).toBe(NEW.id);
+  });
+});
+
 describe("ticker-shorts.tsx keeps the id, not a position", () => {
   const source = readFileSync(
     fileURLToPath(new URL("../components/broadcast/ticker-shorts.tsx", import.meta.url)),
@@ -77,6 +110,11 @@ describe("ticker-shorts.tsx keeps the id, not a position", () => {
   it("picks with pickShort and moves on with nextShortId", () => {
     expect(source).toMatch(/pickShort\(shorts, /);
     expect(source).toMatch(/nextShortId\(shorts, /);
+  });
+
+  it("while open, it keeps the short it SHOWS (pinnedShortId), so a pinned short that leaves and comes back cuts nothing", () => {
+    expect(source).toMatch(/pinnedShortId\(shorts, currentId, open\)/);
+    expect(source).toMatch(/if \(pinned !== currentId\) setCurrentId\(pinned\)/);
   });
 
   it("no position into the list (shorts[index % shorts.length]) is left", () => {

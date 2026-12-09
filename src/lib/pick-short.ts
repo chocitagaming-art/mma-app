@@ -25,3 +25,16 @@ export function nextShortId<T extends PickableShort>(shorts: T[], currentId: str
   const { index } = pickShort(shorts, currentId);
   return shorts[(index + 1) % shorts.length].id;
 }
+
+/**
+ * The id the monitor keeps. Closed: whatever it had (opening pins the short
+ * on show). Open: the short it SHOWS. When the pinned short leaves the list
+ * the first one shows, and that one becomes the pinned one: otherwise the old
+ * id, coming back in a later refresh (another instance's list, a filter that
+ * lets it through again), would take the monitor back to it and cut the short
+ * the visitor put on meanwhile (review of c-t6).
+ */
+export function pinnedShortId<T extends PickableShort>(shorts: T[], currentId: string | null, open: boolean): string | null {
+  if (!open || shorts.length === 0) return currentId;
+  return pickShort(shorts, currentId).short.id;
+}

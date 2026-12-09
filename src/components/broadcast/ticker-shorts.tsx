@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import dynamic from "next/dynamic";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
-import { nextShortId, pickShort } from "@/lib/pick-short";
+import { nextShortId, pickShort, pinnedShortId } from "@/lib/pick-short";
 import { isYouTubeVideoId } from "@/lib/playback-turn";
 
 // «▶ Shorts» at the end of the results ticker (retransmision.css §8; owner
@@ -26,7 +26,8 @@ import { isYouTubeVideoId } from "@/lib/playback-turn";
 // position: the list comes again with every refresh of the page (/en-vivo,
 // every 20 s) and a new upload arrives first. Opening the monitor pins the
 // short it shows; «Siguiente» moves to the one after it. A short that leaves
-// the list gives way to the first one, on its poster.
+// the list gives way to the first one, on its poster, and that one is pinned
+// from then on (pinnedShortId): the old one coming back later cuts nothing.
 
 export type TickerShort = { id: string; title: string; thumbnail: string };
 
@@ -98,6 +99,11 @@ export function TickerShorts({ shorts }: { shorts: TickerShort[] }) {
 
   if (shorts.length === 0) return null;
   const { short } = pickShort(shorts, currentId);
+  // While open, the short on show is the pinned one (lib/pick-short.ts). Set
+  // during render, as React's "adjusting state when a prop changes": the
+  // re-render shows the same short, so its player (keyed by the id) stays.
+  const pinned = pinnedShortId(shorts, currentId, open);
+  if (pinned !== currentId) setCurrentId(pinned);
   const youtubeUrl = `https://www.youtube.com/shorts/${encodeURIComponent(short.id)}`;
 
   return (
