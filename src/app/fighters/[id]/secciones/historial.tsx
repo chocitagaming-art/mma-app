@@ -4,8 +4,8 @@ import { ChevronDown, Play } from "lucide-react";
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { Racha, ResultMark } from "@/components/broadcast/result-mark";
 import { Rotulo } from "@/components/broadcast/rotulo";
-import { Fig } from "@/components/broadcast/titular";
 import { Pais } from "@/components/country-flag";
+import { FocoCifra } from "@/components/fighter/foco-cifra";
 import { historyHeadline } from "@/lib/ficha-view";
 import { formatDate, formatMethod } from "@/lib/format";
 import { promotionBadge, titlePlate } from "@/lib/promotion-badge";
@@ -121,10 +121,10 @@ export function HistorialSection({
         />
         {fullHistory.length ? (
           <>
+            {/* d-7 «A + C»: the section's one protagonist figure, on its
+                band (gold when it counts title fights, red when it counts wins) */}
             {histTitle ? (
-              <p className="titular titular--b">
-                <Fig tone={histTitle.tone}>{histTitle.figure}</Fig> {histTitle.text}
-              </p>
+              <FocoCifra figure={histTitle.figure} tone={histTitle.tone ?? "key"} title={histTitle.text} />
             ) : null}
             <Racha
               results={fullHistory.slice(0, 10).map((fight) => fight.result)}
@@ -133,11 +133,11 @@ export function HistorialSection({
             <div className="fs-legend">
               <span>
                 <ResultMark result="win" />
-                Victoria
+                Victoria (esquina roja: gana él)
               </span>
               <span>
                 <ResultMark result="loss" />
-                Derrota
+                Derrota (azul: gana el rival)
               </span>
               <span className="racha__dir">
                 <ArrowIcon />
