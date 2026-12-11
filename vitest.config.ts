@@ -1,7 +1,9 @@
 import { defineConfig } from "vitest/config";
 import { fileURLToPath } from "node:url";
 
-// Unit tests de lógica pura (sin Next ni DOM). El QA de UI se hace con Playwright.
+// Unit tests: "node" por defecto, sin Next ni DOM; DOM (happy-dom) solo en los
+// *.dom.test.tsx que lo piden con su comentario (ver abajo). El QA de UI en
+// navegador real sigue siendo Playwright (e2e/).
 export default defineConfig({
   test: {
     // Todo corre en "node". El DOM (happy-dom) es POR FICHERO y a propósito:
@@ -9,7 +11,10 @@ export default defineConfig({
     // (las pruebas de componente montado, *.dom.test.tsx; la primera,
     // components/broadcast/ticker-shorts.dom.test.tsx, 11-dic). No se pone aquí
     // globalmente: el resto de la suite sigue igual y un test sin ese comentario
-    // sigue sin `document`.
+    // sigue sin `document`. 🪤 Vitest lee esa directiva en CUALQUIER comentario
+    // del fichero de test, no solo en la primera línea: citarla en un test que
+    // corre en "node" lo pasa a happy-dom sin avisar (11-dic: 17 rojos en
+    // video-titles-callsites.test.ts, con import.meta.url ya sin esquema file:).
     environment: "node",
     // El `.tsx` está a propósito. Con el glob antiguo, solo `.ts`, un test de
     // componente añadido por descuido se IGNORABA EN SILENCIO y el megatest

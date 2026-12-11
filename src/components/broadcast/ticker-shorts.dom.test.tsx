@@ -12,8 +12,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TickerShorts, type TickerShort } from "@/components/broadcast/ticker-shorts";
 
 // The real ClickToPlay needs the turn manager and, on a tap, YouTube's iframe.
-// This stand-in draws the poster and counts its mounts: a remount of the
-// player (a cut short) shows up as a second entry for the same id.
+// This stand-in draws the poster and records each MOUNT (not each id change):
+// the effect has no deps, so a player that is reused with a new videoId adds
+// nothing. That is what makes these tests catch a missing `key={short.id}`:
+// «Siguiente» must unmount A's player and mount B's, or the real ClickToPlay
+// would keep A's playback state for B.
 const playerMounts = vi.hoisted(() => [] as string[]);
 
 vi.mock("@/components/playback/click-to-play", async () => {
@@ -21,7 +24,8 @@ vi.mock("@/components/playback/click-to-play", async () => {
   function ClickToPlay({ videoId, poster }: { videoId: string; poster?: ReactNode }) {
     useEffect(() => {
       playerMounts.push(videoId);
-    }, [videoId]);
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- mounts only, on purpose (see above)
+    }, []);
     return (
       <div data-testid="player" data-video-id={videoId}>
         {poster}
@@ -89,6 +93,37 @@ describe("TickerShorts mounted (happy-dom)", () => {
     fireEvent.click(shortsButton());
     expect(monitor().getAttribute("data-open")).toBe("true");
     expect((await screen.findByTestId("player")).dataset.videoId).toBe(N.id);
+  });
+
+  it("opening pins the short on show: a refresh with a new one in front keeps the same player on it", async () => {
+    const { rerender } = render(<TickerShorts shorts={[A, B]} />);
+
+    fireEvent.click(shortsButton());
+    const playerA = await screen.findByTestId("player");
+    expect(playerA.dataset.videoId).toBe(A.id);
+    expect(playerMounts).toEqual([A.id]);
+
+    // No «Siguiente» here: the pin comes from opening alone. A position would
+    // now point at N and cut A in the middle.
+    rerender(<TickerShorts shorts={[N, A, B]} />);
+    expect(screen.getByTestId("player")).toBe(playerA);
+    expect(playerA.dataset.videoId).toBe(A.id);
+    expect(playerMounts).toEqual([A.id]);
+    expect(monitor().getAttribute("data-open")).toBe("true");
+  });
+
+  it("the ✕ closes the monitor, takes the player away and gives the focus back to «▶ Shorts»", async () => {
+    render(<TickerShorts shorts={[A, B]} />);
+    fireEvent.click(shortsButton());
+    await screen.findByTestId("player");
+
+    const close = screen.getByRole("button", { name: "Cerrar los shorts" });
+    close.focus();
+    fireEvent.click(close);
+    expect(shortsButton().getAttribute("aria-expanded")).toBe("false");
+    expect(monitor().getAttribute("data-open")).toBe("false");
+    expect(screen.queryByTestId("player")).toBeNull();
+    expect(document.activeElement).toBe(shortsButton());
   });
 
   it("Escape closes the monitor, takes the player away and gives the focus back to «▶ Shorts»", async () => {
