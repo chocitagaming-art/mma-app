@@ -104,7 +104,7 @@ async function abrirPortada(page: Page): Promise<void> {
   await esperarHidratacion(page);
 }
 
-/** La sección del hero: la única con el h1 «Inteligencia de combate». */
+/** La sección del hero: la única con el h1 «Estadísticas y predicciones de cada combate de la UFC». */
 function hero(page: Page) {
   return page.locator("section").filter({ has: page.locator("h1") }).first();
 }

@@ -45,12 +45,13 @@ function Top({
   return (
     <div className="hh__top">
       <h1 className="hh__h" id="h1">
-        <span className="ln">Inteligencia</span>
+        <span className="ln">Estadísticas</span>{" "}
         <span className="ln">
-          de <em>combate</em>
-        </span>
+          y <em>predicciones</em>
+        </span>{" "}
+        <span className="ln ln--s">de cada combate de la UFC</span>
       </h1>
-      <p className="hh__p">Estadísticas, cara a cara y predicciones de cada combate de la UFC.</p>
+      <p className="hh__p">Cara a cara, cuotas de las casas y resultados en directo, en español.</p>
       {/* Where it was (enmienda T5): the search with its three groups and the star (1.3-1.7). */}
       <div className="hh__search">
         <SearchHero />

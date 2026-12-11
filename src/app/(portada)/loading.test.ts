@@ -23,7 +23,7 @@ describe("/: el esqueleto de carga de la portada", () => {
     expect(html).toContain("Cargando la portada…");
     expect(html).not.toMatch(/<h1[\s>]/);
     const titular = html.match(/<p class="pcarga__h"[^>]*>[\s\S]*?<\/p>/)?.[0] ?? "";
-    expect(titular.replace(/<[^>]+>/g, "")).toBe("Inteligenciade combate");
+    expect(titular.replace(/<[^>]+>/g, "")).toBe("Estadísticasy prediccionesde cada combate de la UFC");
   });
 
   it("va en el orden de la portada nueva: cinta, cabecera C, comparativa y Resultados", () => {
