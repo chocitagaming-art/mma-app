@@ -1,6 +1,50 @@
 /* /fighters/[id] · d-7 «A + C» · 7 · Historial (secciones/historial.tsx).
    Only this section's rules, all under .ficha, all in @layer components.
-   Imported by page.tsx after ficha.css and ficha-foco.css. */
+   Imported by page.tsx after ficha.css and ficha-foco.css.
+
+   The history is a duel (him against each rival), so its marks speak the
+   corner code of the duels: V = red filled (he wins), D = blue hollow (the
+   rival wins). NC and draw keep their grey .res--n. Scoped to #historial: the
+   header's squares stay grey (the mockup) and ResultMark/Racha keep their
+   classes and their colour on /en-vivo, the event card and /fights. */
 
 @layer components {
+  /* the foco band (FocoCifra): gold for title fights, red for wins */
+  .ficha #historial .foco-cifra {
+    margin: var(--s6) 0;
+  }
+
+  /* the last ten: 32 px squares, 5 px apart (mockup) */
+  .ficha #historial .racha {
+    gap: 5px;
+  }
+  .ficha #historial .racha .res {
+    width: 32px;
+    height: 32px;
+    font-size: 0.82rem;
+  }
+
+  /* V: the red fill with a WHITE letter. retransmision.css draws it in
+     var(--bg), ~3.6:1 on --tally-fill; white gives 5.5:1 (crítica C). Same
+     pair as .plate--tally. */
+  .ficha #historial .res--v {
+    background: var(--tally-fill);
+    color: #fff;
+  }
+  /* D: hollow, blue edge and blue letter. Beats the system's «the latest
+     loss weighs more» ink edge too: here the colour already says it. */
+  .ficha #historial .res--d {
+    background: none;
+    color: var(--blue-hot);
+    box-shadow: inset 0 0 0 2px var(--blue-hot);
+  }
+  .ficha #historial .fs-legend .res--d {
+    box-shadow: inset 0 0 0 1.5px var(--blue-hot);
+  }
+
+  /* a lost fight: the rival who won it goes in blue (his flag, country and
+     title plate keep their own colours) */
+  .ficha #historial .hr--loss .hr__who > b {
+    color: var(--blue-hot);
+  }
 }
