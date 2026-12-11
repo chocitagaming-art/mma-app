@@ -135,7 +135,6 @@ describe("buildEventVideos: the Countdown, the first video of the week", () => {
   });
 
   it("without the countdown the list is exactly today's", () => {
-    expect(buildEventVideos(ALL)).toEqual(buildEventVideos({ ...ALL, countdownVideoId: null, countdownVideoTitle: null }));
     expect(kinds(ALL)).toEqual(["careo", "prensa", "pesaje"]);
     expect(buildEventVideos({ ...ALL, countdownVideoId: " " }).sources.map((s) => s.kind)).toEqual(["careo", "prensa", "pesaje"]);
   });

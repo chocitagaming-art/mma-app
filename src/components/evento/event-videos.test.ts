@@ -213,7 +213,15 @@ describe("EventVideosPlayer: the Countdown", () => {
   });
 
   it("without the countdown the list is exactly today's", () => {
-    expect(player({ ...ALL, countdownVideoId: null, countdownVideoTitle: null })).toBe(player(ALL));
+    // Written by hand, not compared with itself: ALL already has no countdown.
+    const html = player(ALL);
+    const list = buttons(html);
+    expect(list.map((b) => /<b>([^<]*)<\/b>/.exec(b)?.[1])).toEqual(["Careo oficial", "Rueda de prensa", "Pesaje oficial"]);
+    expect(list.map((b) => /aria-pressed="(true|false)"/.exec(b)?.[1])).toEqual(["false", "false", "true"]);
+    expect(html).not.toMatch(/countdown/i);
+    const countdownIcon = /<svg[\s\S]*?<\/svg>/.exec(buttons(player(WITH_COUNTDOWN))[0])?.[0];
+    expect(countdownIcon).toBeDefined();
+    expect(html).not.toContain(countdownIcon);
   });
 
   it("the band's rótulo names it first", () => {
