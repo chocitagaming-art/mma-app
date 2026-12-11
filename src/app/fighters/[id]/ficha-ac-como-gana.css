@@ -1,6 +1,72 @@
 /* /fighters/[id] · d-7 «A + C» · 4 · Cómo gana (secciones/como-gana.tsx).
    Only this section's rules, all under .ficha, all in @layer components.
-   Imported by page.tsx after ficha.css and ficha-foco.css. */
+   Imported by page.tsx after ficha.css and ficha-foco.css.
+
+   The drawing of option C (Op-AC-foco-y-esquinas, section 4): a bare headline,
+   no plate and no rule (crítica A7), with its figure in red at the size of its
+   words; and ONE method in red in both bars and the legend, the dominant one of
+   the career (D4, crítica A8). The rest stays grey: KO ink, submission grey
+   hatch (ficha.css), decision hollow, others dashed. */
 
 @layer components {
+  /* the headline: «22 de sus 37 victorias, / por sumisión», the figure inline,
+     as big as its words (32-48 px, not the --n-foco of the bands) */
+  .ficha .foco-cifra--bare:has(> .wins-t) {
+    margin: var(--s5) 0 var(--s6);
+  }
+  .ficha .wins-t.foco-cifra__t {
+    display: block;
+    max-width: 24ch;
+    font-size: clamp(32px, 3.6vw, 48px);
+  }
+  .ficha .wins-t .foco-cifra__txt {
+    display: inline;
+  }
+  .ficha .wins-t .num-foco {
+    font-size: 1em;
+    line-height: inherit;
+    letter-spacing: -0.02em;
+  }
+
+  /* the bars keep ficha.css's height (52 px, 46 on a phone); the dominant
+     figure goes one step up */
+  .ficha .seg--dec {
+    background: none;
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1.5px var(--ink-3);
+  }
+  .ficha .seg--oth {
+    background: none;
+    color: var(--ink-2);
+    box-shadow: none;
+    outline: 1.5px dashed var(--ink-3);
+    outline-offset: -1.5px;
+  }
+  /* the dominant method: red fill, WHITE letters (#fff on --tally-fill ≈ 5.5:1;
+     the --bg letters of the ink segment would give ≈ 3.6:1, crítica C) */
+  .ficha .seg.seg--top {
+    background: var(--tally-fill);
+    color: #fff;
+    box-shadow: none;
+    outline: 0;
+  }
+  .ficha .seg.seg--top b {
+    font-size: 1.25rem;
+  }
+
+  /* the legend: the same swatches, the dominant one red */
+  .ficha .wbar__legend .d {
+    background: none;
+    box-shadow: inset 0 0 0 1.5px var(--ink-3);
+  }
+  .ficha .wbar__legend .o {
+    box-shadow: none;
+    outline: 1.5px dashed var(--ink-3);
+    outline-offset: -1.5px;
+  }
+  .ficha .wbar__legend .is-top i {
+    background: var(--tally-fill);
+    box-shadow: none;
+    outline: 0;
+  }
 }
