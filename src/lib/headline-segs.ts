@@ -4,7 +4,8 @@
 // says which figure is about belts or champions (gold) and which only frames
 // another one («5 de los 6»: the 6 in plain ink). Never guessed from the text.
 
-export type FigureTone = "key" | "belt" | "plain";
+// d-7 «A + C»: «blue» is the rival's side of a duel (`b.t-blue`, ficha-foco.css).
+export type FigureTone = "key" | "belt" | "plain" | "blue";
 export type HeadSeg = string | { b: string; tone?: FigureTone };
 
 /** «A, B y C» for pieces: each item is a run of segments. */

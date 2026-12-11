@@ -322,8 +322,9 @@ describe("octagonDebut call sites", () => {
     const mentioning = sourceFiles("")
       .filter((file) => /\boctagonDebut\b/.test(read(file)))
       .sort();
+    // d-7 (T0): the fighter page's header lives in secciones/cabecera.tsx.
     expect(mentioning).toEqual([
-      "app/fighters/[id]/page.tsx",
+      "app/fighters/[id]/secciones/cabecera.tsx",
       "lib/fighter-highlights.ts",
       "lib/queries/fighters.mappers.ts",
       "lib/types.ts",
@@ -331,7 +332,7 @@ describe("octagonDebut call sites", () => {
   });
 
   it("the fighter page only hands it to resolveUfcDebut", () => {
-    const page = read("app/fighters/[id]/page.tsx");
+    const page = read("app/fighters/[id]/secciones/cabecera.tsx");
     expect(page.match(/fighter\.octagonDebut\b/g)).toHaveLength(1);
     expect(page).toMatch(/resolveUfcDebut\(\{[^}]*octagonDebut: fighter\.octagonDebut[^}]*\}\)/);
   });

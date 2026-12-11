@@ -345,7 +345,8 @@ describe("/privacidad cuenta los enlaces a Instagram y X de la ficha", () => {
     const sitios = FUENTES.filter(([, fuente]) =>
       fuente.includes("<FighterSocialLinks"),
     ).map(([ruta]) => ruta);
-    expect(sitios).toEqual(["app/fighters/[id]/page.tsx"]);
+    // d-7 (T0): the fighter page's header lives in secciones/cabecera.tsx.
+    expect(sitios).toEqual(["app/fighters/[id]/secciones/cabecera.tsx"]);
   });
 
   it("los nombra entre los datos de los deportistas, con su origen", () => {

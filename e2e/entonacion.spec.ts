@@ -54,16 +54,23 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-// Every headline of the page: at most two red figures, and nothing green.
-async function expectToneRules(page: Page, where: string) {
-  const all = await page.locator(".titular").evaluateAll((nodes) =>
+// Each headline of the page with how many of its figures are red. A figure
+// is red unless it says otherwise: t-belt (gold), t-plain (ink), t-blue (the
+// rival in a duel, d-7).
+async function toneCounts(page: Page) {
+  return page.locator(".titular").evaluateAll((nodes) =>
     nodes.map((t) => {
       const figs = [...t.querySelectorAll(":scope > b")];
-      const reds = figs.filter((b) => !b.classList.contains("t-belt") && !b.classList.contains("t-plain"));
+      const reds = figs.filter((b) => !["t-belt", "t-plain", "t-blue"].some((tone) => b.classList.contains(tone)));
       const colors = [...t.querySelectorAll("b")].map((b) => getComputedStyle(b).color);
       return { text: (t.textContent ?? "").slice(0, 90), reds: reds.length, colors };
     }),
   );
+}
+
+// Every headline of the page: at most two red figures, and nothing green.
+async function expectToneRules(page: Page, where: string) {
+  const all = await toneCounts(page);
   for (const t of all) {
     expect.soft(t.reds, `${where}: «${t.text}» lleva más de dos cifras en rojo`).toBeLessThanOrEqual(2);
     for (const c of t.colors) {
@@ -83,6 +90,14 @@ async function expectToneRules(page: Page, where: string) {
 }
 
 test.describe("entonación de los titulares (opción B)", () => {
+  // d-7 «A + C»: in a duel the rival's figure is blue (`b.t-blue`, «y recibe
+  // 3,05»). Blue is not red: it does not count towards the two red figures.
+  test("una cifra t-blue no cuenta como roja", async ({ page }) => {
+    await page.setContent('<p class="titular"><b>57 %</b> frente al <b class="t-blue">43 %</b></p>');
+    const [headline] = await toneCounts(page);
+    expect(headline.reds, `«${headline.text}»: la cifra azul cuenta como roja`).toBe(1);
+  });
+
   test("/clasificacion: la cifra de la cabecera en rojo, la del libra por libra (cinturones) en oro, la entradilla en blanco y negrita", async ({
     page,
   }, testInfo) => {

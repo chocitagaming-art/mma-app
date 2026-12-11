@@ -1,0 +1,110 @@
+/* /fighters/[id] · d-7 «A + C» (Op-AC-foco-y-esquinas): the pieces the
+   sections share. The «banda foco» (src/components/fighter/foco-cifra.tsx), the
+   foco figure size, the blue hatch of the rival/reference side and the colour
+   swatches of the legends. Each section's own rules live in its
+   ficha-ac-<sección>.css (imported after this one, so they can tune these).
+
+   🪤 Every rule hangs from .ficha (Next keeps a route's CSS loaded after a
+   client navigation) and sits in @layer components, like ficha.css and
+   retransmision.css: an unlayered rule would beat every Tailwind utility.
+   Tokens: only those of retransmision.css, no new hex. */
+
+@layer components {
+  /* D1: the foco figure, a fourth size that only lives on this page; the
+     header's streak stays the page's one .num-xl */
+  .ficha {
+    --n-foco: clamp(84px, 9vw, 128px);
+  }
+
+  /* the band: a flat plate (D5: axe cannot measure contrast on a gradient)
+     with a 5 px rule of the tone's colour on the left */
+  .ficha .foco-cifra {
+    --foco-rule: var(--tally-hot);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s3) var(--s6);
+    padding: 22px 28px;
+    background: var(--air-plate);
+    border-left: 5px solid var(--foco-rule);
+  }
+  .ficha .foco-cifra--key {
+    --foco-rule: var(--tally-hot);
+  }
+  .ficha .foco-cifra--blue {
+    --foco-rule: var(--blue-hot);
+  }
+  .ficha .foco-cifra--belt {
+    --foco-rule: var(--gold);
+  }
+  .ficha .foco-cifra--plain {
+    --foco-rule: var(--air-ink);
+  }
+  /* a duel (the next bout): his corner red on the left, the rival's blue on the right */
+  .ficha .foco-cifra--duel {
+    --foco-rule: var(--tally-hot);
+    border-right: 5px solid var(--blue-hot);
+  }
+  /* option C («Cómo gana»): only the headline, no plate and no rule */
+  .ficha .foco-cifra--bare {
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+
+  /* the headline inside: the figure, then its words */
+  .ficha .foco-cifra__t {
+    flex: 1 1 280px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s3) var(--s6);
+    max-width: none;
+    margin: 0;
+    font-size: clamp(28px, 3.2vw, 44px);
+  }
+  .ficha .foco-cifra__txt {
+    flex: 1 1 14ch;
+    min-width: 0;
+  }
+  .ficha .foco-cifra__aside {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .ficha .num-foco {
+    font-size: var(--n-foco);
+    font-stretch: 80%;
+    line-height: 0.8;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+  }
+
+  /* blue as a figure: the rival's side of a duel (FigureTone «blue») */
+  .ficha .titular b.t-blue {
+    color: var(--blue-hot);
+  }
+
+  /* the rival / reference side: blue hatch with its blue edge */
+  .ficha .hb,
+  .ficha .sw--b {
+    background: repeating-linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--blue-hot) 60%, transparent) 0 3px,
+      color-mix(in srgb, var(--blue-hot) 8%, transparent) 3px 7px
+    );
+    border: 1.5px solid var(--blue-hot);
+  }
+
+  /* the legends' swatches: red filled = him, blue hatched = the other side */
+  .ficha .sw {
+    display: inline-block;
+    flex: none;
+    width: 14px;
+    height: 14px;
+    vertical-align: middle;
+  }
+  .ficha .sw--r {
+    background: var(--tally-fill);
+  }
+}

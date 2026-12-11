@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -7,7 +7,17 @@ import { describe, expect, it } from "vitest";
 // English, while the fight page (face-off.tsx) already says «Rusia». The page is
 // a server component that needs the whole base to render, so this guards the
 // wiring in its source; the translation itself is tested in lib/flags.test.ts.
-const page = readFileSync(join(process.cwd(), "src/app/fighters/[id]/page.tsx"), "utf8");
+// d-7 (T0): the page is cut into secciones/, so «the page's source» is
+// page.tsx plus every section.
+const pageDir = join(process.cwd(), "src/app/fighters/[id]");
+const page = [
+  "page.tsx",
+  ...readdirSync(join(pageDir, "secciones"))
+    .filter((file) => file.endsWith(".tsx"))
+    .map((file) => `secciones/${file}`),
+]
+  .map((file) => readFileSync(join(pageDir, file), "utf8"))
+  .join("\n");
 
 describe("/fighters/[id]: el país en español", () => {
   // banderas (6-dic): the plate is THE piece (<Pais>, flag 16×11 + countryNameEs), as banderas.html §3.4.
