@@ -15,10 +15,19 @@ const noComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 const SECTIONS = ["cabecera", "proximo", "rendimiento", "como-gana", "silueta", "ranking", "historial", "noticias"];
 
 describe("ficha-ac-<sección>.css", () => {
-  it.each(SECTIONS)("ficha-ac-%s.css exists and is born empty, inside @layer components", (section) => {
+  // Born empty in T0; each task (T1-T8) fills its own. What holds for all of
+  // them: one @layer components block, every rule under .ficha, no new hex.
+  it.each(SECTIONS)("ficha-ac-%s.css exists, all inside one @layer components, every rule under .ficha", (section) => {
     const file = join(dir, `ficha-ac-${section}.css`);
     expect(existsSync(file), file).toBe(true);
-    expect(noComments(readFileSync(file, "utf8")).replace(/\s+/g, "")).toBe("@layercomponents{}");
+    const css = noComments(readFileSync(file, "utf8"));
+    expect(css.trim()).toMatch(/^@layer components \{[\s\S]*\}$/);
+    expect(css.match(/@layer/g)).toHaveLength(1);
+    const selectors = (css.match(/[^{}]+(?=\{)/g) ?? []).map((s) => s.trim()).filter((s) => !s.startsWith("@"));
+    for (const selector of selectors) {
+      for (const part of selector.split(",")) expect(part.trim(), selector).toMatch(/^\.ficha( |$)/);
+    }
+    expect(css).not.toMatch(/#[0-9a-f]{3,8}\b/i);
   });
 });
 

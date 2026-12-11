@@ -5,6 +5,7 @@ import {
   finishHeadline,
   fighterPercentiles,
   historyHeadline,
+  percentileTone,
   performanceHeadline,
 } from "@/lib/ficha-view";
 import type { SkillRadarEntry } from "@/lib/skill-radar";
@@ -109,7 +110,16 @@ describe("performanceHeadline", () => {
       pre: "Conecta",
       figure: "4,03",
       text: "golpes significativos por minuto y recibe 3,22",
+      received: "3,22",
     });
+  });
+
+  // d-7 «A + C» (T3): «y recibe 3,05» is the other side of the duel, a blue
+  // figure of its own, so it comes apart from the words.
+  it("🔴 gives the absorbed per minute apart (received), Spanish decimals", () => {
+    const headline = performanceHeadline({ slpm: 3.23, sapm: 3.05, timedFightsCount: 37 });
+    expect(headline?.figure).toBe("3,23");
+    expect(headline?.received).toBe("3,05");
   });
 
   it("no timed UFC fight → null (no zeros)", () => {
@@ -189,5 +199,17 @@ describe("fighterPercentiles", () => {
 
   it("not in the radar (fewer than 3 UFC fights with stats) → null", () => {
     expect(fighterPercentiles(entries, 8)).toBeNull();
+  });
+});
+
+// d-7 «A + C» (T3, D6): a percentile from 50 up is his strength, in red; under
+// 50 it goes grey (the mock-up's «Defensa 41»).
+describe("percentileTone", () => {
+  it("🔴 50 and up → key (red); under 50 → plain (grey)", () => {
+    expect(percentileTone(50)).toBe("key");
+    expect(percentileTone(97)).toBe("key");
+    expect(percentileTone(49)).toBe("plain");
+    expect(percentileTone(41)).toBe("plain");
+    expect(percentileTone(0)).toBe("plain");
   });
 });

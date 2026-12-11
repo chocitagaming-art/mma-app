@@ -141,16 +141,24 @@ export function finishHeadline(highlights: FinishHighlights, careerWins: number)
 
 const es2 = (value: number) => value.toFixed(2).replace(".", ",");
 
-/** «Perfil de rendimiento»: strikes landed vs absorbed per minute, UFC only. */
+/** «Perfil de rendimiento»: strikes landed vs absorbed per minute, UFC only.
+ *  `received` (d-7 «A + C»): the absorbed per minute apart, the blue figure of
+ *  «y recibe 3,05» (the other side of the duel). */
 export function performanceHeadline(
   rate: Pick<FighterRateStats, "slpm" | "sapm" | "timedFightsCount">,
-): Headline | null {
+): (Headline & { received: string }) | null {
   if (rate.timedFightsCount <= 0) return null;
   return {
     pre: "Conecta",
     figure: es2(rate.slpm),
     text: `golpes significativos por minuto y recibe ${es2(rate.sapm)}`,
+    received: es2(rate.sapm),
   };
+}
+
+/** d-7 «A + C» (D6): a percentile from 50 up is his strength (red); under 50, grey. */
+export function percentileTone(value: number): "key" | "plain" {
+  return value >= 50 ? "key" : "plain";
 }
 
 /**

@@ -1,6 +1,251 @@
 /* /fighters/[id] · d-7 «A + C» · 3 · Perfil de rendimiento (secciones/rendimiento.tsx).
    Only this section's rules, all under .ficha, all in @layer components.
-   Imported by page.tsx after ficha.css and ficha-foco.css. */
+   Imported by page.tsx after ficha.css and ficha-foco.css.
+
+   Op-AC-foco-y-esquinas §3: one protagonist figure in the «banda foco»; where
+   there are two sides he is red and filled (--tally-fill, --tally-hot) and the
+   other side blue, hatched or dashed (--blue-hot, the .hb of ficha-foco.css);
+   everything else grey. Tokens only, no hex. */
 
 @layer components {
+  /* ---------- the band: «3,23 · Conecta 3,23 golpes… · y recibe 3,05» ---------- */
+  .ficha .rend .foco-cifra {
+    margin: 28px 0 44px;
+  }
+  .ficha .rend .pf-rec {
+    display: block;
+    margin-top: 8px;
+    font: 700 1.125rem / 1.1 var(--f-display);
+    font-stretch: 100%;
+    letter-spacing: 0;
+    color: var(--ink-2);
+  }
+  .ficha .rend .pf-rec b {
+    font-stretch: 100%;
+    font-weight: 700;
+  }
+  /* the legend: him (red swatch) and the other side (blue hatch) */
+  .ficha .rend .pf-leg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+  }
+  .ficha .rend .pf-leg > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* ---------- the columns' heads, in grey ---------- */
+  .ficha .rend .perf .sub {
+    margin-bottom: 14px;
+    font-size: 1.25rem;
+    color: var(--ink-2);
+  }
+
+  /* ---------- the striking duel: him red, what he takes blue ---------- */
+  .ficha .rend .duel__v .num {
+    color: var(--tally-hot);
+  }
+  .ficha .rend .duel__v--r .num {
+    color: var(--blue-hot);
+  }
+  .ficha .rend .duel__v p {
+    font-size: 0.8125rem;
+    color: var(--ink-3);
+  }
+  .ficha .rend .duel__v p b {
+    color: var(--ink-2);
+  }
+  /* one bar cut in two, each side as wide as its figure (--f) */
+  .ficha .rend .dbar {
+    display: flex;
+    gap: 3px;
+    height: 14px;
+    margin: 12px 0 6px;
+  }
+  .ficha .rend .dbar span {
+    flex: var(--f) 1 0%;
+    width: auto;
+    min-width: 0;
+  }
+  .ficha .rend .dbar .a {
+    background: var(--tally-fill);
+  }
+  .ficha .rend .dbar .b {
+    box-shadow: none;
+  }
+  .ficha .rend .dbar-cap {
+    margin-bottom: 22px;
+    font-size: 0.75rem;
+  }
+
+  /* ---------- the minis: grey figures, a swatch on the two per minute ---------- */
+  .ficha .rend .minis {
+    border-top: 1px solid var(--rule);
+  }
+  .ficha .rend .minis > div {
+    padding: 12px 8px 12px 0;
+    border-bottom-color: var(--plate-2);
+  }
+  .ficha .rend .minis dd {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--ink-2);
+  }
+  .ficha .rend .minis dt {
+    font-size: 0.75rem;
+    color: var(--ink-3);
+  }
+  .ficha .rend .minis .sw {
+    width: 9px;
+    height: 9px;
+  }
+  .ficha .rend .minis .sw--b {
+    border-width: 1px;
+  }
+
+  /* ---------- the meters: grey, the white mark at 50 ---------- */
+  .ficha .rend .perf .meter {
+    padding: 12px 0;
+    border-top: 0;
+    border-bottom: 1px solid var(--plate-2);
+  }
+  .ficha .rend .perf .meter__h {
+    color: var(--ink-2);
+  }
+  .ficha .rend .perf .meter__h b {
+    font-size: 0.8125rem;
+  }
+  .ficha .rend .perf .meter__h .num {
+    font-size: 1.0625rem;
+  }
+  .ficha .rend .perf .meter__track {
+    height: 6px;
+    margin: 7px 0;
+    background: var(--plate-2);
+    box-shadow: none;
+  }
+  .ficha .rend .perf .meter__track::after {
+    inset: -3px auto -3px calc(50% - 1px);
+    width: 2px;
+    background: var(--ink);
+    opacity: 1;
+  }
+  .ficha .rend .perf .meter__fill {
+    background: var(--ink-3);
+  }
+  .ficha .rend .perf .meter small {
+    font-size: 0.75rem;
+  }
+
+  /* ---------- percentiles: the radar and the bars ---------- */
+  .ficha .rend .pctl {
+    margin-top: 56px;
+  }
+  .ficha .rend .pctl .sub {
+    margin: 0;
+    padding-bottom: 12px;
+    border-bottom: 2px solid var(--ink);
+  }
+  .ficha .rend .pctl .sub small b {
+    color: var(--ink);
+  }
+  .ficha .rend .pctl__body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 24px 56px;
+    margin-top: 20px;
+  }
+  .ficha .rend .pctl__bars {
+    flex: 1 1 420px;
+    min-width: 0;
+  }
+  .ficha .rend .pctl__list {
+    gap: 0;
+    padding: 0;
+    border-top: 0;
+  }
+  .ficha .rend .pctl__list li {
+    padding: 7px 0;
+  }
+  .ficha .rend .pctl__track {
+    position: relative;
+    display: block;
+    height: 14px;
+    background: var(--plate);
+  }
+  .ficha .rend .pctl__fill {
+    display: block;
+    width: var(--w);
+    height: 100%;
+    background: var(--tally-fill);
+  }
+  .ficha .rend .pctl__p50 {
+    position: absolute;
+    left: 50%;
+    top: -4px;
+    width: 3px;
+    height: 22px;
+    background: var(--blue-hot);
+  }
+  .ficha .rend .pctl__list li[data-tone="key"] .num {
+    color: var(--tally-hot);
+  }
+  .ficha .rend .pctl__list li[data-tone="plain"] .num {
+    color: var(--ink-2);
+  }
+  .ficha .rend .pctl__list li[data-tone="plain"] .pctl__fill {
+    opacity: 0.7;
+  }
+
+  /* the radar (components/fighter/percentile-radar.tsx): his pentagon red,
+     the division's 50th blue and dashed, over the frame at 100 */
+  .ficha .rend .prad {
+    flex: 0 1 320px;
+    width: 100%;
+    max-width: 320px;
+    height: auto;
+  }
+  .ficha .rend .prad__frame,
+  .ficha .rend .prad__spokes {
+    fill: none;
+    stroke: var(--rule);
+  }
+  .ficha .rend .prad__p50 {
+    fill: color-mix(in srgb, var(--blue-hot) 10%, transparent);
+    stroke: var(--blue-hot);
+    stroke-width: 2;
+    stroke-dasharray: 5 4;
+  }
+  .ficha .rend .prad__own {
+    fill: color-mix(in srgb, var(--tally-fill) 35%, transparent);
+    stroke: var(--tally-hot);
+    stroke-width: 2.5;
+  }
+  .ficha .rend .prad__dot {
+    fill: var(--tally-hot);
+  }
+  .ficha .rend .prad__lbl {
+    font: 700 12px var(--f-display);
+    fill: var(--ink-2);
+  }
+
+  @media (max-width: 480px) {
+    .ficha .rend .foco-cifra {
+      padding: 18px 20px;
+    }
+    .ficha .rend .prad {
+      margin: 0 auto;
+    }
+    /* the mock-up keeps the minis in two columns on a phone (ficha.css drops to one) */
+    .ficha .rend .minis {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
 }
