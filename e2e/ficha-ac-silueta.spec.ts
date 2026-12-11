@@ -116,6 +116,19 @@ test("Strickland: su mayor cifra es lo que lanza, «81 %» en rojo, y la cabeza 
   await expect(page.locator(`${BAND} .sil__col--d .body__z--hot`)).toHaveCount(0);
 });
 
+test("Oliveira: las barras de Distancia, Clinch y Suelo van en gris en las dos columnas (ni tinta blanca ni rojo)", async ({
+  page,
+}) => {
+  // The d-13 drawing painted «Lanza»'s bars in --ink, the brightest thing of
+  // the column; the mock-up has no white there (meta 2: the rest goes grey).
+  await open(page, OLIVEIRA);
+  for (const col of ["o", "d"]) {
+    const bars = page.locator(`${BAND} .sil__col--${col} .pos .tr i`);
+    expect(await bars.count(), `columna ${col}: sus barras de posición`).toBeGreaterThan(0);
+    for (const bar of await bars.all()) expect((await style(bar)).bg, `columna ${col}`).toBe(INK_3);
+  }
+});
+
 test("Oliveira: sin desbordes a 390 y 1440", async ({ page }) => {
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });

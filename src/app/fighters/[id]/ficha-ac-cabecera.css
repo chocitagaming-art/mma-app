@@ -72,6 +72,29 @@
     height: 64px;
   }
 
+  /* «Última pelea»: «event · date». The «·» (.lastf__sep) sits in the 8 px
+     gap before the date; when a long event name («Dana White's Contender
+     Series: Season 10, Week 9») pushes the date to its own line, the dot falls
+     left of this box and is clipped, like .lastf__res::before. 1 px of inline
+     padding only (wider would show the dot); the links ring inwards instead. */
+  .ficha .lastf__ev {
+    overflow: hidden;
+    padding: 4px 0 4px 1px;
+    margin: calc(var(--s3) - 4px) 0 -4px -1px;
+  }
+  .ficha .lastf__ev a:focus-visible {
+    outline-offset: -2px;
+  }
+  .ficha .lastf__date {
+    white-space: nowrap;
+  }
+  .ficha .lastf__sep {
+    display: inline-block;
+    width: 8px;
+    margin-inline-start: -8px;
+    text-align: center;
+  }
+
   /* one column (phone and small tablet): the band takes the whole width, so
      the figure goes back to the mock-up's 120 px and the words to 34 px */
   @media (max-width: 900px) {

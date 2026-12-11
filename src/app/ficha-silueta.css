@@ -202,9 +202,8 @@
     transform-origin: left;
     forced-color-adjust: none;
   }
-  .ficha .sil__col--o .pos .tr i {
-    background: var(--ink);
-  }
+  /* d-7: «Lanza»'s bars go grey too (they were --ink, the brightest thing of
+     the column): only the headline's zone takes a side's colour (Op-AC §5). */
   .ficha .sil .pos .num {
     text-align: right;
     font-size: 1rem;

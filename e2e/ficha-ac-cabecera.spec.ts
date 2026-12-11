@@ -138,3 +138,44 @@ test("debutante: la banda sin cifra dentro del estado vacío", async ({ page }) 
   await expect(band.locator("b")).toHaveCount(0);
   await expectNoHorizontalOverflow(page, "/fighters/263");
 });
+
+test("a 390 los botones van justo después del récord, antes del próximo combate y de la racha (orden de la maqueta)", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "movil-dark", "el orden del móvil");
+  await open(page, "/fighters/6493");
+  const [acts, side, rec] = await Promise.all([
+    page.locator(".fh__acts").boundingBox(),
+    page.locator(".fh__side").boundingBox(),
+    page.locator(".fh .rec").boundingBox(),
+  ]);
+  expect(acts!.y, "los botones, por debajo del récord").toBeGreaterThanOrEqual(rec!.y + rec!.height - 0.5);
+  expect(acts!.y + acts!.height, "los botones, antes de la racha y del próximo combate").toBeLessThanOrEqual(side!.y + 0.5);
+  await expectNoHorizontalOverflow(page, "/fighters/6493 a 390");
+});
+
+test("«Última pelea»: el «·» entre el evento y la fecha nunca abre una línea él solo", async ({ page }) => {
+  // Roque Conceição (6806): «Dana White's Contender Series: Season 10, Week 9»
+  // fills the line at 1440 and the date wraps. The dot either stays at the end
+  // of the event's line or, when the date starts its own, is clipped out.
+  for (const url of ["/fighters/6806", "/fighters/6493"]) {
+    for (const width of [390, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, url);
+      const ev = page.getByTestId("last-fight").locator(".lastf__ev");
+      await expect(ev).toHaveCount(1);
+      const m = await ev.evaluate((box) => {
+        const dot = [...box.querySelectorAll('[aria-hidden="true"]')].find((n) => n.textContent?.trim() === "·");
+        const b = box.getBoundingClientRect();
+        const cs = getComputedStyle(box);
+        const left = b.left + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth);
+        const d = dot?.getBoundingClientRect();
+        return { found: !!dot, left, dotLeft: d?.left ?? 0, dotRight: d?.right ?? 0, overflow: cs.overflowX };
+      });
+      expect(m.found, `${url} a ${width}: el separador`).toBe(true);
+      const clipped = m.dotRight <= m.left + 0.5 && m.overflow !== "visible";
+      const startsLine = m.dotLeft <= m.left + 2;
+      expect(!startsLine || clipped, `${url} a ${width}: el «·» abre la línea (x=${m.dotLeft}, caja ${m.left})`).toBe(true);
+    }
+  }
+});

@@ -24,9 +24,18 @@
     border-left: 5px solid var(--tally-hot);
     border-right: 5px solid var(--blue-hot);
     text-align: left;
-    /* the face-off's centre panel is narrower than the mock-up's (≈ 380 px at
-       1440, ≈ 330 at 390): the figures scale with the plate, not the window */
+    /* the figures follow the mock-up's window sizes (7vw, 3.4vw), capped by
+       the plate's width (cqi) so they never leave it */
     container-type: inline-size;
+  }
+
+  /* The mock-up's centre panel is the wide one (flex 2 against 1 + 1: ≈ 600 px
+     at 1440); the shared grid caps it at 400 (retransmision.css §20). Only
+     here, from 901 px (below, the panel already takes the whole row). */
+  @media (min-width: 901px) {
+    .ficha [data-face-off="ficha"] .cara__grid--io {
+      grid-template-columns: minmax(0, 1fr) minmax(280px, clamp(400px, 42vw, 620px)) minmax(0, 1fr);
+    }
   }
   .ficha .cfoco__h {
     margin: 0 0 10px;
@@ -54,7 +63,7 @@
     flex: none;
   }
   .ficha .cfoco .num-foco {
-    font-size: clamp(48px, 22cqi, 104px);
+    font-size: clamp(60px, min(7vw, 22cqi), 104px);
   }
   .ficha .cfoco .foco-cifra__aside {
     min-width: 0;
@@ -82,7 +91,7 @@
     text-align: right;
   }
   .ficha .cfoco__n {
-    font: 800 clamp(28px, 11cqi, 48px) / 0.8 var(--f-display);
+    font: 800 clamp(32px, min(3.4vw, 11cqi), 48px) / 0.8 var(--f-display);
     font-stretch: 80%;
     white-space: nowrap;
     color: var(--tally-hot);
@@ -142,6 +151,107 @@
   .ficha .cfoco--sin .foco-cifra__t {
     font-size: 20px;
     font-stretch: 80%;
+  }
+
+  /* «Próxima velada»: the mock-up's small seal (a grey border, grey letters),
+     not the system's big on-air plate (Rotulo major, shared with /eventos and
+     the home); the date and venue centred under it */
+  .ficha [data-face-off="ficha"] .panel .rotulo--major {
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 var(--s3);
+  }
+  .ficha [data-face-off="ficha"] .panel .rotulo--major .rotulo__t {
+    padding: 2px 10px;
+    border: 1px solid var(--air-ink-3);
+    background: none;
+    color: var(--air-ink-2);
+    clip-path: none;
+    font: 700 12px / 1.2 var(--f-display);
+    font-stretch: 100%;
+    letter-spacing: 0.02em;
+  }
+  .ficha [data-face-off="ficha"] .panel .rotulo--major .rotulo__t::before,
+  .ficha [data-face-off="ficha"] .panel .rotulo--major .rotulo__w::after {
+    content: none;
+  }
+  .ficha [data-face-off="ficha"] .panel .rotulo--major .rotulo__m {
+    margin: 0;
+    text-align: center;
+    font-size: 12px;
+    color: var(--air-ink-3);
+  }
+
+  /* the countdown: the mock-up's one grey line of text («03 días : 01 horas
+     : …», 18 px, --air-ink-2), not the shared big clock of white digits, which
+     competed with the protagonist figure. /fights and the home keep theirs. */
+  .ficha [data-face-off="ficha"] .clock {
+    padding: 0;
+    margin: 0 0 var(--s3);
+    border-bottom: 0;
+  }
+  .ficha [data-face-off="ficha"] .clock__row {
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.3em;
+    font: 700 18px / 1.2 var(--f-display);
+    color: var(--air-ink-2);
+  }
+  .ficha [data-face-off="ficha"] .clock__row::before {
+    content: "Faltan" / "";
+  }
+  .ficha [data-face-off="ficha"] .clock__u {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.25em;
+    min-width: 0;
+  }
+  .ficha [data-face-off="ficha"] .clock__u .num,
+  .ficha [data-face-off="ficha"] .clock__u small,
+  .ficha [data-face-off="ficha"] .clock__sep {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    font: inherit;
+    letter-spacing: 0;
+    text-transform: none;
+    color: inherit;
+  }
+  .ficha [data-face-off="ficha"] .clock__sub {
+    margin-top: 8px;
+    font-size: 12px;
+  }
+  /* the phone: «01 días : 05 horas : 33 min : 05 seg» still in one line */
+  @media (max-width: 480px) {
+    .ficha [data-face-off="ficha"] .clock__row {
+      font-size: 15px;
+    }
+    .ficha [data-face-off="ficha"] .clock__row::before {
+      content: none;
+    }
+  }
+
+  /* the names: ink on the dark, with a 6 px rule of their corner's colour
+     (Op-AC §2), not the light plate with dark letters of the other face-offs.
+     The dark ground is the mock-up's section colour: the name sits over the
+     photo's fading foot, and a contrast checker cannot compose a photo. */
+  .ficha [data-face-off="ficha"] .l3__name {
+    background: var(--air-panel);
+    color: var(--air-ink);
+    padding: 0 0 2px 10px;
+    border-left: 6px solid var(--tally-fill);
+  }
+  .ficha [data-face-off="ficha"] .l3--b .l3__name {
+    padding: 0 10px 2px 0;
+    border-left: 0;
+    border-right: 6px solid var(--blue-hot);
+  }
+  @media (min-width: 901px) {
+    .ficha [data-face-off="ficha"] .l3__name {
+      font-size: clamp(1.6rem, 2vw, 1.75rem);
+      font-stretch: 72%;
+    }
   }
 
   /* the records under the names, in their corner's colour */

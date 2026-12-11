@@ -1158,15 +1158,17 @@
       background: rgba(8, 8, 10, 0.82);
       box-shadow: inset 0 0 0 1px var(--air-rule);
     }
+    /* d-7 (Op-AC §1 at 390): name, record, the buttons, then the streak and
+       the next bout; the buttons used to come last, under «Próximo combate» */
     .ficha .fh__side {
       grid-column: 1;
-      grid-row: 3;
-      padding: var(--s5) 0 0;
+      grid-row: 4;
+      padding: 0 0 var(--s6);
     }
     .ficha .fh__acts {
-      grid-row: 4;
+      grid-row: 3;
       align-items: stretch;
-      padding: var(--s5) 0 var(--s6);
+      padding: var(--s5) 0;
     }
     .ficha .fh__acts > div {
       width: 100%;

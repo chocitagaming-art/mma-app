@@ -335,8 +335,15 @@ export function CabeceraSection({
                 ) : (
                   <span>{lastFight.eventName ?? "Evento desconocido"}</span>
                 )}
-                <span aria-hidden="true">·</span>
-                <span>{formatDate(lastFight.eventDate)}</span>
+                {/* The «·» sits in the gap before the date; when a long event name
+                    pushes the date to its own line, it falls left of the box and is
+                    clipped (ficha-ac-cabecera.css), never left opening the line. */}
+                <span className="lastf__date">
+                  <span className="lastf__sep" aria-hidden="true">
+                    ·
+                  </span>
+                  {formatDate(lastFight.eventDate)}
+                </span>
               </p>
               {/* The fightId of an ESPN row is fight_history_espn's, not
                   `fights`': /fights/{id} would open another fight. */}
