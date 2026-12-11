@@ -104,6 +104,13 @@ describe("HomeHero", () => {
     expect(html).toMatch(/href="\/enfrentamiento\?red=1&amp;blue=2"[^>]*>Predecir Adesanya vs Magomedov/);
     expect(html).toContain("Ver la cartelera del sábado");
     expect(count(html, /<h1/g)).toBe(1);
+    // v-3 (owner, 9-dic): the h1 says what the site is, read as one sentence.
+    const h1 = html.match(/<h1[^>]*>[\s\S]*?<\/h1>/)?.[0] ?? "";
+    expect(h1.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim()).toBe(
+      "Estadísticas y predicciones de cada combate de la UFC",
+    );
+    expect(html).not.toContain("Inteligencia");
+    expect(h1, "no line of the h1 may be hidden from screen readers").not.toMatch(/aria-hidden="true"/);
     // the ranks in the plates, the old «PRÓXIMO EVENTO» card is gone
     expect(html).toContain("· #9");
     expect(html).not.toContain("PRÓXIMO EVENTO");

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import dynamic from "next/dynamic";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
+import { monitorAfterRefresh, nextShortId, pickShort, pinnedShortId } from "@/lib/pick-short";
 import { isYouTubeVideoId } from "@/lib/playback-turn";
 
 // «▶ Shorts» at the end of the results ticker (retransmision.css §8; owner
@@ -20,6 +21,13 @@ import { isYouTubeVideoId } from "@/lib/playback-turn";
 // for whoever wants it there. «Siguiente» and closing the monitor take the
 // player away (the next short shows its poster; a closed monitor plays
 // nothing behind it). Escape and the ✕ close it and give the focus back.
+//
+// [c-t6] The open short is kept by its ID (lib/pick-short.ts), never by its
+// position: the list comes again with every refresh of the page (/en-vivo,
+// every 20 s) and a new upload arrives first. Opening the monitor pins the
+// short it shows; «Siguiente» moves to the one after it. A short that leaves
+// the list gives way to the first one, on its poster, and that one is pinned
+// from then on (pinnedShortId): the old one coming back later cuts nothing.
 
 export type TickerShort = { id: string; title: string; thumbnail: string };
 
@@ -72,7 +80,8 @@ export function TickerShorts({ shorts }: { shorts: TickerShort[] }) {
     () => false,
   );
   const [open, setOpen] = useState(false);
-  const [index, setIndex] = useState(0);
+  // The open short's id; null until the monitor opens (then the first one).
+  const [currentId, setCurrentId] = useState<string | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const popId = useId();
 
@@ -88,8 +97,20 @@ export function TickerShorts({ shorts }: { shorts: TickerShort[] }) {
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
-  if (shorts.length === 0) return null;
-  const short = shorts[index % shorts.length];
+  if (shorts.length === 0) {
+    // An empty refresh closes and unpins the monitor (lib/pick-short.ts,
+    // monitorAfterRefresh), so it never comes back open by itself.
+    const after = monitorAfterRefresh(shorts.length, open, currentId);
+    if (after.open !== open) setOpen(after.open);
+    if (after.currentId !== currentId) setCurrentId(after.currentId);
+    return null;
+  }
+  const { short } = pickShort(shorts, currentId);
+  // While open, the short on show is the pinned one (lib/pick-short.ts). Set
+  // during render, as React's "adjusting state when a prop changes": the
+  // re-render shows the same short, so its player (keyed by the id) stays.
+  const pinned = pinnedShortId(shorts, currentId, open);
+  if (pinned !== currentId) setCurrentId(pinned);
   const youtubeUrl = `https://www.youtube.com/shorts/${encodeURIComponent(short.id)}`;
 
   return (
@@ -101,7 +122,12 @@ export function TickerShorts({ shorts }: { shorts: TickerShort[] }) {
         aria-expanded={open}
         aria-controls={popId}
         data-ready={ready ? "" : undefined}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          // Opening pins the short on show: a refresh that brings a new one
+          // in front does not change it under the visitor's eyes.
+          if (!open) setCurrentId(short.id);
+          setOpen(!open);
+        }}
       >
         <PlayIcon />
         <span className="ticker__sh-t">Shorts</span>
@@ -149,7 +175,7 @@ export function TickerShorts({ shorts }: { shorts: TickerShort[] }) {
             Ver en YouTube
           </a>
           {shorts.length > 1 ? (
-            <button className="short__next" type="button" onClick={() => setIndex((value) => value + 1)}>
+            <button className="short__next" type="button" onClick={() => setCurrentId(nextShortId(shorts, short.id))}>
               Siguiente <ArrowIcon />
             </button>
           ) : null}

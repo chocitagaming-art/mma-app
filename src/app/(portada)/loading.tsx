@@ -100,11 +100,13 @@ export default function HomeLoading() {
             {/* A <p>, not the h1: skeleton and page live together for a moment
                 while the page swaps in, and the page brings the real h1. */}
             <p className="pcarga__h">
-              Inteligencia
+              Estadísticas
               <br />
-              de <em>combate</em>
+              y <em>predicciones</em>
+              <br />
+              <span className="ln--s">de cada combate de la UFC</span>
             </p>
-            <p className="pcarga__p">Estadísticas, cara a cara y predicciones de cada combate de la UFC.</p>
+            <p className="pcarga__p">Cara a cara, cuotas de las casas y resultados en directo, en español.</p>
             <span className="sk pcarga__search" aria-hidden="true" />
             <span className="pcarga__act" aria-hidden="true">
               <span className="sk sk--btn" />
