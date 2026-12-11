@@ -1,12 +1,12 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { Pais } from "@/components/country-flag";
 import { FighterFullBody } from "@/components/fighter/fighter-full-body";
 import { VsGlove } from "@/components/vs-glove";
 import type { BodyPhotoPreference } from "@/lib/fighter-photo";
 import { countryNameEs } from "@/lib/flags";
-import type { TapeRow } from "@/lib/tale-tape";
+import { mirrorBars, type TapeRow } from "@/lib/tale-tape";
 
 // THE face-off (s22, tanda 4 «cara-a-cara-unico»): one component for the
 // fighter page (next bout), the fight page and /enfrentamiento. It replaces
@@ -175,8 +175,45 @@ function Corner({
   );
 }
 
+/** A bar's width as the CSS wants it: «98.9%», «100%». */
+function barWidth(share: number): string {
+  return `${(share * 100).toFixed(1).replace(/\.0$/, "")}%`;
+}
+
+/**
+ * d-7 «A + C» (T2, only the fighter page): under a measured row, a red filled
+ * bar against a blue hatched one, each as long as its figure against the
+ * larger of the two. Decoration: the figures above already say it.
+ */
+function TapeBars({ row }: { row: TapeRow }) {
+  if (row.redN == null || row.blueN == null) return null;
+  const bars = mirrorBars(row.redN, row.blueN);
+  if (bars.adv == null) return null;
+  return (
+    <span className="cr" aria-hidden="true">
+      <span className="cr__l">
+        <i style={{ "--w": barWidth(bars.red) } as CSSProperties}></i>
+      </span>
+      <span className="cr__r">
+        <i className="hb" style={{ "--w": barWidth(bars.blue) } as CSSProperties}></i>
+      </span>
+    </span>
+  );
+}
+
 /** The one «tale of the tape»: red square = left fighter, blue square = right. */
-export function TaleTape({ rows, label, extra }: { rows: TapeRow[]; label: string; extra?: ReactNode }) {
+export function TaleTape({
+  rows,
+  label,
+  extra,
+  bars = false,
+}: {
+  rows: TapeRow[];
+  label: string;
+  extra?: ReactNode;
+  /** d-7 (T2): the small red / blue bars under each measure. Only the fighter page («ficha») asks for them. */
+  bars?: boolean;
+}) {
   // The CSS picks the columns from the width the tape has (§20, container
   // query): «wide» = every cell in one line (8, the fight's tape: two even
   // lines); «mid» = two even lines; narrower than that, a list.
@@ -199,6 +236,7 @@ export function TaleTape({ rows, label, extra }: { rows: TapeRow[]; label: strin
           >
             {row.blue}
           </span>
+          {bars ? <TapeBars row={row} /> : null}
         </div>
       ))}
       {/* [d-19] a wide row under the cells («Últimas 5»), across every column */}
@@ -293,6 +331,7 @@ export function FaceOff({
               rows={tape}
               label={`Cara a cara: ${red.name} a la izquierda (cuadro rojo), ${blue.name} a la derecha (cuadro azul)`}
               extra={tapeExtra}
+              bars={variant === "ficha"}
             />
           ) : null}
           {actions ? <div className="cara__acts">{actions}</div> : null}

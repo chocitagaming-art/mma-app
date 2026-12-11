@@ -95,6 +95,28 @@ describe("buildTapeRows: the one tale of the tape", () => {
     const rows = buildTapeRows(side(), side(), { ref: REF });
     expect(rows.every((r) => r.adv === null)).toBe(true);
   });
+
+  // d-7 «A + C» (T2): the fighter page draws a small bar under each measure of
+  // the tape (red filled against blue hatched). The bars need the numbers, not
+  // the formatted words: each measured row carries them as redN / blueN.
+  it("the measured rows carry their numbers (altura, peso, alcance, pierna, edad); the rest carry none", () => {
+    const rows = buildTapeRows(
+      side({ heightCm: 178, weightGrams: 70300, reachCm: 188, legReachCm: 104, birthDate: "1989-10-17" }),
+      side({ heightCm: 180, weightGrams: 65800, reachCm: 183, legReachCm: null, birthDate: "1995-01-12" }),
+      { lastFight: true, ref: REF },
+    );
+    const byKey = Object.fromEntries(rows.map((r) => [r.key, r]));
+    expect(byKey.height).toMatchObject({ redN: 178, blueN: 180 });
+    expect(byKey.weight).toMatchObject({ redN: 70300, blueN: 65800 });
+    expect(byKey.reach).toMatchObject({ redN: 188, blueN: 183 });
+    // A missing side is null, never 0: no bar is invented for it.
+    expect(byKey.leg).toMatchObject({ redN: 104, blueN: null });
+    expect(byKey.age).toMatchObject({ redN: 37, blueN: 31 });
+    for (const key of ["record", "last", "stance"]) {
+      expect(byKey[key].redN, key).toBeUndefined();
+      expect(byKey[key].blueN, key).toBeUndefined();
+    }
+  });
 });
 
 describe("lastFightValue (kept from tale-of-the-tape.tsx)", () => {
