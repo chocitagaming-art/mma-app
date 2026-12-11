@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { nextShortId, pickShort, pinnedShortId } from "@/lib/pick-short";
+import { monitorAfterRefresh, nextShortId, pickShort, pinnedShortId } from "@/lib/pick-short";
 
 // [c-t6] The ticker's «▶ Shorts» picks its short BY ID, not by position. The
 // list comes from the server (getUfcShorts) and comes again with every refresh
@@ -101,6 +101,22 @@ describe("pinnedShortId: the id the monitor keeps (review of c-t6)", () => {
   });
 });
 
+describe("monitorAfterRefresh: an empty refresh (Codex, 11-dic)", () => {
+  it("abierto en B, llega [] → cerrado y sin fijar; luego llega [N, B] → no se abre solo", () => {
+    const afterEmpty = monitorAfterRefresh(0, true, B.id);
+    expect(afterEmpty).toEqual({ open: false, currentId: null });
+    // Shorts come back: nothing reopens it, and the next opening pins the first one shown.
+    const N = short("nnnnnnnnnnn");
+    expect(monitorAfterRefresh(2, afterEmpty.open, afterEmpty.currentId)).toEqual({ open: false, currentId: null });
+    expect(pickShort([N, B], afterEmpty.currentId).short).toBe(N);
+  });
+
+  it("with shorts, the state is kept as is (open or closed)", () => {
+    expect(monitorAfterRefresh(3, true, B.id)).toEqual({ open: true, currentId: B.id });
+    expect(monitorAfterRefresh(1, false, null)).toEqual({ open: false, currentId: null });
+  });
+});
+
 describe("ticker-shorts.tsx keeps the id, not a position", () => {
   const source = readFileSync(
     fileURLToPath(new URL("../components/broadcast/ticker-shorts.tsx", import.meta.url)),
@@ -115,6 +131,15 @@ describe("ticker-shorts.tsx keeps the id, not a position", () => {
   it("while open, it keeps the short it SHOWS (pinnedShortId), so a pinned short that leaves and comes back cuts nothing", () => {
     expect(source).toMatch(/pinnedShortId\(shorts, currentId, open\)/);
     expect(source).toMatch(/if \(pinned !== currentId\) setCurrentId\(pinned\)/);
+  });
+
+  it("an empty refresh closes and unpins the monitor (monitorAfterRefresh), before drawing nothing", () => {
+    const empty = source.indexOf("if (shorts.length === 0) {");
+    expect(empty, "the empty list must be handled in a block").toBeGreaterThanOrEqual(0);
+    const block = source.slice(empty, source.indexOf("return null;", empty));
+    expect(block).toMatch(/monitorAfterRefresh\(shorts\.length, open, currentId\)/);
+    expect(block).toMatch(/setOpen\(after\.open\)/);
+    expect(block).toMatch(/setCurrentId\(after\.currentId\)/);
   });
 
   it("no position into the list (shorts[index % shorts.length]) is left", () => {

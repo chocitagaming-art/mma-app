@@ -23,7 +23,11 @@ describe("/: el esqueleto de carga de la portada", () => {
     expect(html).toContain("Cargando la portada…");
     expect(html).not.toMatch(/<h1[\s>]/);
     const titular = html.match(/<p class="pcarga__h"[^>]*>[\s\S]*?<\/p>/)?.[0] ?? "";
-    expect(titular.replace(/<[^>]+>/g, "")).toBe("Estadísticasy prediccionesde cada combate de la UFC");
+    // Each <br> is a line break: read as spaces, the three lines make the sentence.
+    expect(titular.match(/<br\/?>/g) ?? []).toHaveLength(2);
+    expect(titular.replace(/<br\/?>/g, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim()).toBe(
+      "Estadísticas y predicciones de cada combate de la UFC",
+    );
   });
 
   it("va en el orden de la portada nueva: cinta, cabecera C, comparativa y Resultados", () => {

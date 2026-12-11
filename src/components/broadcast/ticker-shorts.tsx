@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import dynamic from "next/dynamic";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
-import { nextShortId, pickShort, pinnedShortId } from "@/lib/pick-short";
+import { monitorAfterRefresh, nextShortId, pickShort, pinnedShortId } from "@/lib/pick-short";
 import { isYouTubeVideoId } from "@/lib/playback-turn";
 
 // «▶ Shorts» at the end of the results ticker (retransmision.css §8; owner
@@ -97,7 +97,14 @@ export function TickerShorts({ shorts }: { shorts: TickerShort[] }) {
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
-  if (shorts.length === 0) return null;
+  if (shorts.length === 0) {
+    // An empty refresh closes and unpins the monitor (lib/pick-short.ts,
+    // monitorAfterRefresh), so it never comes back open by itself.
+    const after = monitorAfterRefresh(shorts.length, open, currentId);
+    if (after.open !== open) setOpen(after.open);
+    if (after.currentId !== currentId) setCurrentId(after.currentId);
+    return null;
+  }
   const { short } = pickShort(shorts, currentId);
   // While open, the short on show is the pinned one (lib/pick-short.ts). Set
   // during render, as React's "adjusting state when a prop changes": the

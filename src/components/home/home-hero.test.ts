@@ -110,6 +110,7 @@ describe("HomeHero", () => {
       "Estadísticas y predicciones de cada combate de la UFC",
     );
     expect(html).not.toContain("Inteligencia");
+    expect(h1, "no line of the h1 may be hidden from screen readers").not.toContain("aria-hidden");
     // the ranks in the plates, the old «PRÓXIMO EVENTO» card is gone
     expect(html).toContain("· #9");
     expect(html).not.toContain("PRÓXIMO EVENTO");

@@ -38,3 +38,18 @@ export function pinnedShortId<T extends PickableShort>(shorts: T[], currentId: s
   if (!open || shorts.length === 0) return currentId;
   return pickShort(shorts, currentId).short.id;
 }
+
+/**
+ * A refresh that brings NO shorts takes the button and the monitor away. The
+ * monitor must also forget it was open: otherwise, when shorts come back in a
+ * later refresh, it would reappear open on its own (Codex, 11-dic). Returns
+ * the state to keep: closed and unpinned when the list is empty, as is if not.
+ */
+export function monitorAfterRefresh(
+  count: number,
+  open: boolean,
+  currentId: string | null,
+): { open: boolean; currentId: string | null } {
+  if (count > 0) return { open, currentId };
+  return { open: false, currentId: null };
+}

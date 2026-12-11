@@ -93,6 +93,10 @@ async function medirHero(page: Page, width: number, height: number): Promise<Her
   await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0, { timeout: 20_000 });
   const h1 = page.getByRole("heading", { level: 1 });
   await expect(h1).toBeVisible();
+  // v-3: ONE h1, and a screen reader hears the whole sentence (no line hidden or glued).
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Estadísticas y predicciones de cada combate de la UFC", exact: true }),
+  ).toHaveCount(1);
   if ((await page.locator('[data-face-off="home-hero"]').count()) === 0) return null;
   await page.waitForFunction(() =>
     document
@@ -105,8 +109,22 @@ async function medirHero(page: Page, width: number, height: number): Promise<Her
     const caja = (r: DOMRect) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height });
     const seccion = titular.closest("section") as HTMLElement;
     const linea = titular.querySelector(".ln") as HTMLElement;
-    const rango = document.createRange();
-    rango.selectNodeContents(linea);
+    // v-3 (9-dic): three lines now; the TEXT of every one must fit (a block box
+    // always fits: measure the glyphs with a Range, line by line).
+    const textos = [...titular.querySelectorAll<HTMLElement>(".ln")].map((l) => {
+      const r = document.createRange();
+      r.selectNodeContents(l);
+      return r.getBoundingClientRect();
+    });
+    const rango = {
+      getBoundingClientRect: () =>
+        DOMRect.fromRect({
+          x: Math.min(...textos.map((t) => t.left)),
+          y: Math.min(...textos.map((t) => t.top)),
+          width: Math.max(...textos.map((t) => t.right)) - Math.min(...textos.map((t) => t.left)),
+          height: Math.max(...textos.map((t) => t.bottom)) - Math.min(...textos.map((t) => t.top)),
+        }),
+    };
     const foto = (esquina: string) =>
       seccion.querySelector(`[data-face-off-corner="${esquina}"] .cara__ph`) as HTMLElement;
     return {
@@ -142,9 +160,9 @@ for (const [width, height] of [
   }) => {
     const m = await medirHero(page, width, height);
     if (sinCaraACara(m)) return;
-    expect(m.palabra, "el titular ha cambiado: revisa qué palabra medir").toBe("INTELIGENCIA");
-    expect(m.inteligencia.left, "«INTELIGENCIA» se sale por la izquierda").toBeGreaterThanOrEqual(0);
-    expect(m.inteligencia.right, "«INTELIGENCIA» se sale de la pantalla").toBeLessThanOrEqual(m.anchoUtil);
+    expect(m.palabra, "el titular ha cambiado: revisa qué palabra medir").toBe("ESTADÍSTICAS");
+    expect(m.inteligencia.left, "una línea del titular se sale por la izquierda").toBeGreaterThanOrEqual(0);
+    expect(m.inteligencia.right, "una línea del titular se sale de la pantalla").toBeLessThanOrEqual(m.anchoUtil);
     expect(m.h1.bottom, "el titular queda por debajo del pliegue").toBeLessThanOrEqual(m.alto);
     // The two corners side by side, their photo boxes level (CLS 0, same height).
     expect(m.rojo.right, "la roja no está a la izquierda de la azul").toBeLessThanOrEqual(m.azul.left + 0.5);
@@ -166,7 +184,7 @@ for (const [width, height] of [
   }) => {
     const m = await medirHero(page, width, height);
     if (sinCaraACara(m)) return;
-    expect(m.palabra).toBe("INTELIGENCIA");
+    expect(m.palabra).toBe("ESTADÍSTICAS");
     // The headline centred in the page, between the two corners' columns.
     const centro = (m.inteligencia.left + m.inteligencia.right) / 2;
     expect(Math.abs(centro - m.anchoUtil / 2), "el titular no va centrado").toBeLessThanOrEqual(3);
