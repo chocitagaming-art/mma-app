@@ -16,7 +16,10 @@ const SECTIONS = ["cabecera", "proximo", "rendimiento", "como-gana", "silueta", 
 
 describe("ficha-ac-<sección>.css", () => {
   // Born empty in T0; each task (T1-T8) fills its own. What holds for all of
-  // them: one @layer components block, every rule under .ficha, no new hex.
+  // them: one @layer components block, every rule under .ficha, no new hex
+  // (#fff is the system's letter on a red/blue fill, as in .plate--tally:
+  // the critique's «color:#fff» for the V of the history and the dominant
+  // method, ≈5.5:1 on --tally-fill).
   it.each(SECTIONS)("ficha-ac-%s.css exists, all inside one @layer components, every rule under .ficha", (section) => {
     const file = join(dir, `ficha-ac-${section}.css`);
     expect(existsSync(file), file).toBe(true);
@@ -27,7 +30,34 @@ describe("ficha-ac-<sección>.css", () => {
     for (const selector of selectors) {
       for (const part of selector.split(",")) expect(part.trim(), selector).toMatch(/^\.ficha( |$)/);
     }
-    expect(css).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    expect(css.replace(/#fff\b/gi, "")).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+  });
+});
+
+describe("ficha.css after the integration (T9)", () => {
+  // The rules of ficha.css that the section sheets replaced, or whose markup is
+  // gone, are deleted, not left to be overridden: a dead rule is a trap for the
+  // next one who reads the file.
+  const css = noComments(read("ficha.css"));
+
+  it.each([
+    [".ficha .note--top", "no element carries it"],
+    [".ficha .dbar {", "ficha-ac-rendimiento.css draws the bar (.rend .dbar, flex)"],
+    [".ficha .dbar .a", "ficha-ac-rendimiento.css paints both halves"],
+    [".ficha .dbar .b", "ficha-ac-rendimiento.css paints both halves"],
+    [".ficha .pctl__list .meter__track", "the percentiles use .pctl__track"],
+    [".ficha .seg--dec", "ficha-ac-como-gana.css: decision hollow"],
+    [".ficha .seg--oth", "ficha-ac-como-gana.css: others dashed"],
+    [".ficha .wbar__legend .d", "ficha-ac-como-gana.css"],
+    [".ficha .wbar__legend .o", "ficha-ac-como-gana.css"],
+    [".ficha .news", "the news use .nw-* (ficha-ac-noticias.css)"],
+  ])("has no %s rule (%s)", (selector) => {
+    expect(css).not.toContain(selector);
+  });
+
+  it("keeps the phone's one-column minis out (the mock-up keeps two: ficha-ac-rendimiento.css)", () => {
+    const phone = css.slice(css.indexOf("@media (max-width: 480px)"));
+    expect(phone).not.toMatch(/\.ficha \.minis\s*\{/);
   });
 });
 

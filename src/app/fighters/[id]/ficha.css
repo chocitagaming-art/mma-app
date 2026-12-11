@@ -465,9 +465,6 @@
     font-size: 0.86rem;
     color: var(--ink-3);
   }
-  .ficha .note--top {
-    margin: 0 0 var(--s5);
-  }
   .ficha .empty {
     margin: 0;
     padding: var(--s6) var(--s5);
@@ -506,26 +503,9 @@
   .ficha .duel__k {
     padding-bottom: 10px;
   }
-  .ficha .dbar {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 3px;
-    height: 22px;
-    margin-bottom: var(--s3);
-  }
   .ficha .dbar span {
     display: block;
     height: 100%;
-    width: var(--w);
-  }
-  .ficha .dbar .a {
-    background: var(--ink);
-    justify-self: end;
-    transform-origin: right;
-  }
-  .ficha .dbar .b {
-    box-shadow: inset 0 0 0 2px var(--ink-3);
-    transform-origin: left;
   }
   .ficha .dbar-cap {
     display: flex;
@@ -628,9 +608,6 @@
     align-items: center;
     gap: var(--s4);
   }
-  .ficha .pctl__list .meter__track {
-    margin: 0;
-  }
   .ficha .pctl__list .num {
     text-align: right;
     color: var(--ink);
@@ -682,16 +659,6 @@
     background: repeating-linear-gradient(135deg, var(--ink-2) 0 6px, var(--ink-3) 6px 12px);
     color: var(--bg);
   }
-  .ficha .seg--dec {
-    background: var(--plate-2);
-    color: var(--ink);
-    box-shadow: inset 0 0 0 1px var(--rule);
-  }
-  .ficha .seg--oth {
-    background: none;
-    color: var(--ink-2);
-    box-shadow: inset 0 0 0 1px var(--ink-3);
-  }
   .ficha .wbar__legend {
     display: flex;
     flex-wrap: wrap;
@@ -714,13 +681,6 @@
   }
   .ficha .wbar__legend .s {
     background: repeating-linear-gradient(135deg, var(--ink-2) 0 3px, var(--ink-3) 3px 6px);
-  }
-  .ficha .wbar__legend .d {
-    background: var(--plate-2);
-    box-shadow: inset 0 0 0 1px var(--ink-3);
-  }
-  .ficha .wbar__legend .o {
-    box-shadow: inset 0 0 0 1px var(--ink-3);
   }
   .ficha .fact {
     padding-top: var(--s4);
@@ -1036,64 +996,6 @@
     color: var(--ink-2);
   }
 
-  /* ---------- 9 · news ---------- */
-  .ficha .news {
-    display: grid;
-    gap: 0;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    border-top: 2px solid var(--ink);
-  }
-  .ficha .news__i {
-    padding: var(--s5) 0;
-    border-bottom: 1px solid var(--rule);
-  }
-  .ficha .news__tags {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 14px;
-    margin: 0 0 var(--s3);
-  }
-  .ficha .news__h {
-    margin: 0;
-    font: 800 1.45rem / 1.1 var(--f-display);
-    font-stretch: 80%;
-    text-transform: uppercase;
-    color: var(--ink);
-  }
-  .ficha .news__h a {
-    color: inherit;
-    text-decoration: none;
-  }
-  .ficha .news__h a:hover {
-    text-decoration: underline;
-  }
-  .ficha .news__s {
-    margin: var(--s3) 0;
-    max-width: 75ch;
-    line-height: 1.6;
-    color: var(--ink-2);
-  }
-  .ficha .news__go {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4em;
-    min-height: 44px;
-    font: 700 0.95rem / 1 var(--f-cond);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--ink);
-    text-decoration: none;
-  }
-  .ficha .news__go:hover .ico {
-    transform: translateX(3px);
-  }
-  .ficha .news__go .ico {
-    transition: transform 0.2s var(--ease-out);
-  }
-
   /* ---------- the Shorts monitor's thumbnail (whole, never cropped) ---------- */
   .ficha .shpop__mon {
     display: block;
@@ -1338,9 +1240,6 @@
     }
     .ficha .duel__v .num {
       font-size: 2rem;
-    }
-    .ficha .minis {
-      grid-template-columns: 1fr;
     }
     .ficha .hr__video,
     .ficha .hr__go {
