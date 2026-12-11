@@ -81,9 +81,12 @@ export type CardFace = "box" | "bust";
 /**
  * The bust's own box: the ESPN 600×436 head-and-shoulders photo at 88 px high
  * (76 on a phone), centred over the 76/60 px column and standing on its foot.
+ * The column is as tall as the photo (evento.css), so the bust never paints
+ * over the row above (Codex, 11-dic). 🪤 Tailwind's max-[701px] is
+ * «width < 701px», the same ≤ 700 px as evento.css's max-width: 700px.
  */
 export const BUST_BOX =
-  "absolute bottom-0 left-1/2 -translate-x-1/2 h-[88px] w-[121px] max-[700px]:h-[76px] max-[700px]:w-[105px]";
+  "absolute bottom-0 left-1/2 -translate-x-1/2 h-[88px] w-[121px] max-[701px]:h-[76px] max-[701px]:w-[105px]";
 
 /**
  * A row with a result, on one line (≥ 1101 px), also carries the method, the

@@ -42,8 +42,15 @@ describe("evento.css: the card rows' faces (r-9)", () => {
 });
 
 // caras-busto (the owner, 11-dic, option A of maqueta-cabezas): on /eventos and
-// /ufc-hoy the face has no box: a bigger bust over a thin rule, 76 px wide and
-// 64 high (60 × 56 on a phone), the photo rising above it.
+// /ufc-hoy the face has no box: a bigger bust over a thin rule. Its column is
+// exactly as tall as the photo card-row.tsx paints (BUST_BOX): 76 × 88 px,
+// 60 × 76 on a phone and 64 × 80 in a row with a result on one line. A photo
+// taller than its column = the head over the row above (Codex, 11-dic).
+const cardRow = readFileSync(
+  fileURLToPath(new URL("../../../components/evento/card-row.tsx", import.meta.url)),
+  "utf8",
+);
+
 describe("evento.css: the card rows' bust (caras-busto)", () => {
   const bustRules = () => {
     const phoneStart = css.indexOf("@media (max-width: 700px)");
@@ -54,25 +61,31 @@ describe("evento.css: the card rows' bust (caras-busto)", () => {
     }));
   };
 
-  it("76 × 64 px from 701 px up, no box and the bust may rise out of it", () => {
+  it("76 × 88 px from 701 px up, no box, as tall as the 88 px photo", () => {
     const desktop = bustRules().filter((r) => !r.phone);
     expect(desktop).toHaveLength(1);
     expect(desktop[0].body).toMatch(/width:\s*76px/);
-    expect(desktop[0].body).toMatch(/height:\s*64px/);
-    expect(desktop[0].body).toMatch(/overflow:\s*visible/);
+    expect(desktop[0].body).toMatch(/height:\s*88px/);
+    expect(cardRow).toMatch(/BUST_BOX =\s*"[^"]*\bh-\[88px\]/);
     expect(desktop[0].body).toMatch(/background:\s*none/);
     expect(desktop[0].body).toMatch(/box-shadow:\s*none/);
   });
 
-  it("60 × 56 px on a phone (≤700 px)", () => {
+  it("60 × 76 px on a phone (≤700 px), as tall as the 76 px photo, and the same breakpoint", () => {
     const phone = bustRules().filter((r) => r.phone);
     expect(phone).toHaveLength(1);
     expect(phone[0].body).toMatch(/width:\s*60px/);
-    expect(phone[0].body).toMatch(/height:\s*56px/);
+    expect(phone[0].body).toMatch(/height:\s*76px/);
+    // max-width: 700px is ≤ 700; Tailwind's max-[701px] is < 701: the same widths
+    expect(cardRow).toMatch(/max-\[701px\]:h-\[76px\]/);
+    expect(cardRow).not.toMatch(/max-\[700px\]/);
   });
 
-  it("a row with a result on one line (≥1101 px): a 64 px column, so the names keep their width", () => {
-    expect(css).toMatch(/@media \(min-width: 1101px\) \{\s*\.evd \.fr__av--bust\.fr__av--res \{\s*width:\s*64px;/);
+  it("a row with a result on one line (≥1101 px): 64 × 80 px, as tall as its 80 px photo", () => {
+    expect(css).toMatch(
+      /@media \(min-width: 1101px\) \{\s*\.evd \.fr__av--bust\.fr__av--res \{\s*width:\s*64px;\s*height:\s*80px;/,
+    );
+    expect(cardRow).toMatch(/min-\[1101px\]:h-\[80px\]/);
   });
 
   it("the foot: a 1 px rule, the winner's 3 px in white, over the photo", () => {

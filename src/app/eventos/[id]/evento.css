@@ -751,13 +751,14 @@
       inset 0 0 0 1px var(--rule);
   }
   /* caras-busto (the owner, 11-dic, option A of maqueta-cabezas): no box. The
-     bust (card-row.tsx BUST_BOX, 88 px high) stands on the column's foot and
-     rises above it; its sides fade out instead of being cut by a frame. The
-     foot is a thin rule, the winner's a 3 px white one, drawn OVER the photo
-     (an inset shadow would sit under the shoulders). */
+     bust (card-row.tsx BUST_BOX, 88 px high) stands on the column's foot; its
+     sides fade out instead of being cut by a frame. The column is as tall as
+     the photo: rising out of it, the head painted 10 px over the row above
+     (Codex, 11-dic). The foot is a thin rule, the winner's a 3 px white one,
+     drawn OVER the photo (an inset shadow would sit under the shoulders). */
   .evd .fr__av--bust {
     width: 76px;
-    height: 64px;
+    height: 88px;
     overflow: visible;
     background: none;
     box-shadow: none;
@@ -792,6 +793,7 @@
   @media (min-width: 1101px) {
     .evd .fr__av--bust.fr__av--res {
       width: 64px;
+      height: 80px;
     }
   }
   .evd .fr__f.win .fr__av--bust::after {
@@ -1222,7 +1224,7 @@
     }
     .evd .fr__av--bust {
       width: 60px;
-      height: 56px;
+      height: 76px;
     }
     .evd .rx {
       grid-template-columns: 1fr;
