@@ -687,6 +687,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           weighinVideoTitle: event.weighinVideoTitle,
           today: madridToday(new Date()),
           hasWeighIns: weighIns.length > 0,
+          broadcastVideoId: eventVideo && eventVideo !== "off" ? eventVideo.videoId : null,
         })}
         weighIns={weighIns}
         bouts={event.bouts}

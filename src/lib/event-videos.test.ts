@@ -134,6 +134,12 @@ describe("buildEventVideos: the Countdown, the first video of the week", () => {
     expect(countdown.fallbackTitle).toBe("Countdown · UFC 335: Pereira vs. Ankalaev 3");
   });
 
+  it("the countdown is not listed again when the broadcast block above plays it (Codex, 11-dic)", () => {
+    expect(kinds({ ...ALL, ...COUNTDOWN, broadcastVideoId: " pNMSq3ligSo " })).toEqual(["careo", "prensa", "pesaje"]);
+    // another live video above: the countdown stays
+    expect(kinds({ ...ALL, ...COUNTDOWN, broadcastVideoId: "qM-h-OudTqM" })).toEqual(["countdown", "careo", "prensa", "pesaje"]);
+  });
+
   it("without the countdown the list is exactly today's", () => {
     expect(kinds(ALL)).toEqual(["careo", "prensa", "pesaje"]);
     expect(buildEventVideos({ ...ALL, countdownVideoId: " " }).sources.map((s) => s.kind)).toEqual(["careo", "prensa", "pesaje"]);

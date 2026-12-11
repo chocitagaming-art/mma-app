@@ -747,7 +747,7 @@ export function resolveEventVideo(
     }
     return { videoId: manual, title: manualTitle ?? null, channel: null, state: manualBroadcastState(manualTitle) };
   }
-  if (!detected || alreadyShown.includes(detected.videoId)) {
+  if (!detected || alreadyShown.some((shown) => shown?.trim() === detected.videoId.trim())) {
     return null;
   }
   return {

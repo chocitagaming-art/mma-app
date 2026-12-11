@@ -71,6 +71,12 @@ export type EventVideosInput = {
   today: string;
   /** The weigh-in table has rows already: no «Pronto» over a table that is full. */
   hasWeighIns: boolean;
+  /**
+   * The video the page's broadcast block shows (resolveEventVideo), if any:
+   * the countdown is not listed again when it is that same video (Codex,
+   * 11-dic: a countdown also set by hand as the live one showed twice).
+   */
+  broadcastVideoId?: string | null;
 };
 
 const POST_FIGHT = /\bpost[\s-]?(fight|pelea|combate|evento)\b|\bposterior\b|\btras la velada\b|\bdespu[eé]s de la velada\b/i;
@@ -138,7 +144,10 @@ export function buildEventVideos(input: EventVideosInput): EventVideos {
   const prensaId = [careoId, pesajeId].includes(id(input.pressVideoId)) ? null : id(input.pressVideoId);
   // The countdown yields to any of the others (the raw ids: one that yielded
   // to the weigh-in is still the weigh-in's video).
-  const countdownId = [id(input.faceoffVideoId), id(input.pressVideoId), pesajeId].includes(id(input.countdownVideoId))
+  // Nor is it listed when the broadcast block above already plays it.
+  const countdownId = [id(input.faceoffVideoId), id(input.pressVideoId), pesajeId, id(input.broadcastVideoId ?? null)].includes(
+    id(input.countdownVideoId),
+  )
     ? null
     : id(input.countdownVideoId);
 
