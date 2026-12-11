@@ -165,6 +165,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
     event.faceoffVideoId,
     event.pressVideoId,
     event.weighinVideoId,
+    event.countdownVideoId,
   ]);
 
   // FE5b: hora de inicio de cada segmento para su encabezado de sección.
@@ -676,6 +677,8 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           eventName: event.name,
           eventDate: event.eventDate,
           upcoming: isUpcoming,
+          countdownVideoId: event.countdownVideoId,
+          countdownVideoTitle: event.countdownVideoTitle,
           faceoffVideoId: event.faceoffVideoId,
           faceoffVideoTitle: event.faceoffVideoTitle,
           pressVideoId: event.pressVideoId,

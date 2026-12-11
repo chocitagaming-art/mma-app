@@ -10,6 +10,8 @@ const NONE: EventVideosInput = {
   eventName: "UFC 335: Pereira vs. Ankalaev 3",
   eventDate: "2026-12-12",
   upcoming: true,
+  countdownVideoId: null,
+  countdownVideoTitle: null,
   faceoffVideoId: null,
   faceoffVideoTitle: null,
   pressVideoId: null,
@@ -101,6 +103,65 @@ describe("buildEventVideos: the one that plays first is the LAST published (2.2)
     const v = buildEventVideos({ ...ALL, pressVideoTitle: "UFC 335: Post-Fight Press Conference" });
     expect(v.sources.map((s) => s.kind)).toEqual(["careo", "prensa", "pesaje"]);
     expect(v.defaultKind).toBe("prensa");
+  });
+});
+
+// [countdown] (11-dic-2026) The UFC «Countdown» episode is the first video of
+// the week: it goes FIRST in the list, and plays first only while it is the
+// only one (the last published still plays first). Real case: UFC 335's,
+// pNMSq3ligSo, «UFC 335 Countdown - Full Episode», published on 6-dic.
+describe("buildEventVideos: the Countdown, the first video of the week", () => {
+  const COUNTDOWN = { countdownVideoId: "pNMSq3ligSo", countdownVideoTitle: "UFC 335 Countdown - Full Episode" };
+
+  it("with the countdown: four entries, in the week's order (countdown, careo, rueda de prensa, pesaje)", () => {
+    expect(kinds({ ...ALL, ...COUNTDOWN })).toEqual(["countdown", "careo", "prensa", "pesaje"]);
+  });
+
+  it("it carries its id, the label «Countdown» and its REAL title", () => {
+    const [countdown] = buildEventVideos({ ...ALL, ...COUNTDOWN }).sources;
+    expect(countdown).toMatchObject({
+      kind: "countdown",
+      videoId: "pNMSq3ligSo",
+      label: "Countdown",
+      title: "UFC 335 Countdown - Full Episode",
+      soon: null,
+    });
+  });
+
+  it("without a title: null on screen, and «Countdown · <evento>» only for the accessible name", () => {
+    const [countdown] = buildEventVideos({ ...ALL, countdownVideoId: "pNMSq3ligSo", countdownVideoTitle: "  " }).sources;
+    expect(countdown.title).toBeNull();
+    expect(countdown.fallbackTitle).toBe("Countdown · UFC 335: Pereira vs. Ankalaev 3");
+  });
+
+  it("without the countdown the list is exactly today's", () => {
+    expect(buildEventVideos(ALL)).toEqual(buildEventVideos({ ...ALL, countdownVideoId: null, countdownVideoTitle: null }));
+    expect(kinds(ALL)).toEqual(["careo", "prensa", "pesaje"]);
+    expect(buildEventVideos({ ...ALL, countdownVideoId: " " }).sources.map((s) => s.kind)).toEqual(["careo", "prensa", "pesaje"]);
+  });
+
+  it("a countdown with the same id as another video is not listed twice (the other one stays)", () => {
+    expect(kinds({ ...ALL, countdownVideoId: ALL.faceoffVideoId })).toEqual(["careo", "prensa", "pesaje"]);
+    expect(kinds({ ...ALL, countdownVideoId: ALL.pressVideoId })).toEqual(["careo", "prensa", "pesaje"]);
+    expect(kinds({ ...ALL, countdownVideoId: ALL.weighinVideoId })).toEqual(["careo", "prensa", "pesaje"]);
+    // …even when that other one yielded to the weigh-in itself
+    expect(kinds({ ...ALL, faceoffVideoId: ALL.weighinVideoId, countdownVideoId: ` ${ALL.weighinVideoId} ` })).toEqual(["prensa", "pesaje"]);
+  });
+
+  it("the last published still plays first: with the face-off out, the face-off", () => {
+    const v = buildEventVideos({ ...NONE, ...COUNTDOWN, faceoffVideoId: "careo123456" });
+    expect(v.sources.map((s) => s.kind)).toEqual(["countdown", "careo", "pesaje"]);
+    expect(v.defaultKind).toBe("careo");
+    expect(buildEventVideos({ ...ALL, ...COUNTDOWN }).defaultKind).toBe("pesaje");
+  });
+
+  it("the Monday, only the countdown: it plays, and the weigh-in waits «Pronto» beside it", () => {
+    const v = buildEventVideos({ ...NONE, ...COUNTDOWN, today: "2026-12-07" });
+    expect(v.defaultKind).toBe("countdown");
+    expect(v.sources.map((s) => [s.kind, s.videoId])).toEqual([
+      ["countdown", "pNMSq3ligSo"],
+      ["pesaje", null],
+    ]);
   });
 });
 

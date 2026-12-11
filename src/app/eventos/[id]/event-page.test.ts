@@ -155,6 +155,8 @@ function setEvent(times: { eventDate: string; prelims: string; main: string }, m
     weighinVideoTitle: null,
     pressVideoId: null,
     pressVideoTitle: null,
+    countdownVideoId: null,
+    countdownVideoTitle: null,
     broadcast: null,
     ticketUrl: null,
     tagline: null,
