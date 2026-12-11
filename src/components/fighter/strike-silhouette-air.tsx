@@ -1,5 +1,7 @@
 import { Fragment, type CSSProperties } from "react";
 
+import { HeadlineSegs } from "@/components/broadcast/titular";
+import { FocoCifra } from "@/components/fighter/foco-cifra";
 import { formatCount } from "@/lib/format";
 import {
   pct,
@@ -12,11 +14,18 @@ import {
 import type { FighterStrikeProfile } from "@/lib/types";
 
 // «Silueta de golpes» of the fighter page in the Retransmisión design (d-13,
-// final/ficha.html §5, DESIGN.md «Silueta de golpes»): two columns, «Lanza» in
-// ink and «Recibe» in ink-3, on the cage band. No red and no cards: the old
-// StrikeSilhouette (premium tile, blue figure tinted red) stays for /compare
-// until d-11. Styles: src/app/ficha-silueta.css. A server component: the
-// numbers are in the HTML; the only motion is the band's (FocoBand).
+// final/ficha.html §5, DESIGN.md «Silueta de golpes»): two columns, «Lanza»
+// and «Recibe», on the cage band. No cards: the old StrikeSilhouette (premium
+// tile) stays for /compare until d-11. Styles: src/app/ficha-silueta.css. A
+// server component: the numbers are in the HTML; the only motion is the band's
+// (FocoBand).
+//
+// d-7 «A + C» (Op-AC-foco-y-esquinas §5, D7): the corner code of the duels.
+// What he lands is red (his corner), what he receives is blue (the rivals').
+// The headline is a banda foco (FocoCifra) whose figure takes its side's
+// colour; «Lanza» and «Recibe» carry a red and a blue hatched swatch; both
+// figures are grey and only the zone the headline speaks of is painted, in
+// its side's colour, on its side's figure.
 //
 // The figure is the CC0 mask the old component already uses
 // (public/brand/strike-silhouette-mask.png, svgsilh.com/image/154300), cut in
@@ -35,7 +44,7 @@ const vars = (values: Record<string, string>) => values as CSSProperties;
 
 const strikes = (n: number) => `${formatCount(n)} ${n === 1 ? "golpe" : "golpes"}`;
 
-function Figure({ side, kind }: { side: SilSide; kind: Kind }) {
+function Figure({ side, kind, hot }: { side: SilSide; kind: Kind; hot: readonly SilZoneKey[] }) {
   const zones = side.zones!;
   return (
     <div className="body" role="img" aria-label={silhouetteFigureLabel(zones, kind)}>
@@ -43,7 +52,7 @@ function Figure({ side, kind }: { side: SilSide; kind: Kind }) {
       {zones.map((zone, index) => (
         <span
           key={zone.key}
-          className={`body__z body__z--${LEADS[zone.key].cls}`}
+          className={`body__z body__z--${LEADS[zone.key].cls}${hot.includes(zone.key) ? " body__z--hot" : ""}`}
           style={{ opacity: zone.opacity, animationDelay: `${index * 120}ms` }}
         />
       ))}
@@ -52,7 +61,11 @@ function Figure({ side, kind }: { side: SilSide; kind: Kind }) {
         return (
           <Fragment key={zone.key}>
             <span className="body__lead" style={vars({ "--x": `${lead.x}%`, "--y": `${lead.y}%` })} />
-            <span className="body__lab" style={vars({ "--y": `${lead.y}%` })} aria-hidden="true">
+            <span
+              className={`body__lab${hot.includes(zone.key) ? " body__lab--hot" : ""}`}
+              style={vars({ "--y": `${lead.y}%` })}
+              aria-hidden="true"
+            >
               <span className="lbl">{zone.label}</span>
               <span className="num num-m">{pct(zone.share)}</span>
               <small>{strikes(zone.landed)}</small>
@@ -64,12 +77,17 @@ function Figure({ side, kind }: { side: SilSide; kind: Kind }) {
   );
 }
 
-function Column({ side, kind }: { side: SilSide | null; kind: Kind }) {
+const NO_ZONE: readonly SilZoneKey[] = [];
+
+function Column({ side, kind, hot }: { side: SilSide | null; kind: Kind; hot: readonly SilZoneKey[] }) {
   const offense = kind === "offense";
   return (
     <div className={`sil__col sil__col--${offense ? "o" : "d"}`} data-testid={`sil-${kind}`}>
-      <h3 className="sub">{offense ? "Lanza" : "Recibe"}</h3>
-      {side?.zones ? <Figure side={side} kind={kind} /> : null}
+      <h3 className="sub">
+        <span className={`sw ${offense ? "sw--r" : "sw--b"}`} aria-hidden="true" />
+        {offense ? "Lanza" : "Recibe"}
+      </h3>
+      {side?.zones ? <Figure side={side} kind={kind} hot={hot} /> : null}
       {side ? (
         <div className="sil__rest">
           <div className="sil__tot">
@@ -105,15 +123,25 @@ function Column({ side, kind }: { side: SilSide | null; kind: Kind }) {
   );
 }
 
-/** The band's headline, written from the data (silhouetteHeadline); nothing when there is none. */
+/** The band's headline, written from the data (silhouetteHeadline), on its
+ *  banda foco: blue when the figure is what he receives, red when it is what
+ *  he lands. Nothing when there is none. */
 export function StrikeSilhouetteHeadline({ profile }: { profile: FighterStrikeProfile }) {
   const headline = silhouetteHeadline(profile);
   if (!headline) return null;
   return (
-    <p className="titular titular--b" data-testid="sil-headline">
-      <b>{headline.figure}</b> {headline.text}
-      <small>{headline.small}</small>
-    </p>
+    <FocoCifra
+      figure={headline.figure}
+      tone={headline.side === "recibe" ? "blue" : "key"}
+      title={
+        <>
+          {headline.text}
+          <small>
+            <HeadlineSegs segs={headline.smallSegs} />
+          </small>
+        </>
+      }
+    />
   );
 }
 
@@ -127,10 +155,12 @@ export function StrikeSilhouetteAir({ profile }: { profile: FighterStrikeProfile
       </p>
     );
   }
+  // the zone the headline speaks of, painted on its side's figure only
+  const headline = silhouetteHeadline(profile);
   return (
     <div className="sil">
-      <Column side={offense} kind="offense" />
-      <Column side={defense} kind="defense" />
+      <Column side={offense} kind="offense" hot={headline?.side === "lanza" ? headline.lead : NO_ZONE} />
+      <Column side={defense} kind="defense" hot={headline?.side === "recibe" ? headline.lead : NO_ZONE} />
     </div>
   );
 }

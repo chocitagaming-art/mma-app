@@ -29,6 +29,8 @@ function breakdown(
 }
 
 const EMPTY = breakdown(0, 0, 0);
+// Thrown at, nothing landed.
+const MISSED: FighterStrikeBreakdown = { ...EMPTY, head: z(0, 12), distance: z(0, 12) };
 
 // The mock-up's fighter (final/ficha.html): 645/274/394 landed, 609/224/216 received.
 const ADESANYA = {
@@ -106,6 +108,74 @@ describe("silhouetteHeadline", () => {
       figure: `58${NBSP}%`,
       text: "de lo que le conectan va a la cabeza",
       small: `Reparte más a las piernas: 30${NBSP}% de lo que conecta, frente al 21${NBSP}% de lo que recibe.`,
+      side: "recibe",
+      lead: ["head"],
+      smallSegs: [
+        "Reparte más a las piernas: ",
+        { b: `30${NBSP}%`, tone: "key" },
+        " de lo que conecta, frente al ",
+        { b: `21${NBSP}%`, tone: "blue" },
+        " de lo que recibe.",
+      ],
+    });
+  });
+
+  // d-7 «A + C» (D7): the corner code of the duels. What he lands is red (his
+  // corner), what he receives is blue (the rivals'). The headline says which
+  // side its figure is from, so the band paints it in that colour.
+  describe("d-7: the side of the figure and the lede in pieces", () => {
+    const text = (h: NonNullable<ReturnType<typeof silhouetteHeadline>>) =>
+      h.smallSegs.map((seg) => (typeof seg === "string" ? seg : seg.b)).join("");
+
+    // The mock-up's figures (Op-AC-foco-y-esquinas §5): Oliveira lands
+    // 565/246/143 (59/26/15) and receives 658/168/74 (73/19/8).
+    const OLIVEIRA = { offense: breakdown(565, 246, 143), defense: breakdown(658, 168, 74) };
+
+    it("Oliveira: the 73 % he receives at the head, «recibe», in blue; the 59 % in red, the 73 % in blue", () => {
+      const h = silhouetteHeadline(OLIVEIRA)!;
+      expect(h.figure).toBe(`73${NBSP}%`);
+      expect(h.side).toBe("recibe");
+      expect(h.lead).toEqual(["head"]);
+      expect(h.smallSegs).toEqual([
+        "Reparte menos a la cabeza: ",
+        { b: `59${NBSP}%`, tone: "key" },
+        " de lo que conecta, frente al ",
+        { b: `73${NBSP}%`, tone: "blue" },
+        " de lo que recibe.",
+      ]);
+      expect(text(h)).toBe(h.small);
+    });
+
+    it("the biggest figure is what he lands: «lanza», in red", () => {
+      const h = silhouetteHeadline({ offense: breakdown(80, 10, 10), defense: breakdown(50, 25, 25) })!;
+      expect(h.side).toBe("lanza");
+      expect(h.lead).toEqual(["head"]);
+      expect(h.smallSegs.filter((seg) => typeof seg !== "string")).toEqual([
+        { b: `80${NBSP}%`, tone: "key" },
+        { b: `50${NBSP}%`, tone: "blue" },
+      ]);
+    });
+
+    it("two zones tied at the top: both lead", () => {
+      const h = silhouetteHeadline({ offense: breakdown(20, 40, 40), defense: EMPTY })!;
+      expect(h.side).toBe("lanza");
+      expect(h.lead).toEqual(["body", "leg"]);
+    });
+
+    it("only one side with data: the lede is plain text, no coloured figure", () => {
+      const only = silhouetteHeadline({ offense: EMPTY, defense: ADESANYA.defense })!;
+      expect(only.side).toBe("recibe");
+      expect(only.smallSegs.every((seg) => typeof seg === "string")).toBe(true);
+      expect(text(only)).toBe(only.small);
+      const lands = silhouetteHeadline({ offense: ADESANYA.offense, defense: MISSED })!;
+      expect(lands.side).toBe("lanza");
+      expect(text(lands)).toBe(lands.small);
+    });
+
+    it("almost the same split: the lede stays plain (three figures of one side, none against another)", () => {
+      const h = silhouetteHeadline({ offense: breakdown(60, 22, 18), defense: breakdown(58, 23, 19) })!;
+      expect(h.smallSegs.every((seg) => typeof seg === "string")).toBe(true);
+      expect(text(h)).toBe(h.small);
     });
   });
 

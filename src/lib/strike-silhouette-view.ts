@@ -1,4 +1,5 @@
 import { formatCount } from "@/lib/format";
+import type { HeadSeg } from "@/lib/headline-segs";
 import type { FighterStrikeBreakdown, FighterStrikeProfile } from "@/lib/types";
 
 // «Silueta de golpes» on the fighter page (d-13, final/ficha.html §5): what the
@@ -115,7 +116,20 @@ export function silhouetteFigureLabel(zones: SilZone[], kind: "offense" | "defen
   return `${kind === "offense" ? "Golpes que lanza" : "Golpes que recibe"}: ${parts}`;
 }
 
-export type SilHeadline = { figure: string; text: string; small: string };
+export type SilHeadline = {
+  figure: string;
+  text: string;
+  /** The lede as plain text (the same words as smallSegs). */
+  small: string;
+  /** d-7 «A + C» (D7): the side the figure is from. «lanza» = what he lands
+   *  (his corner, red); «recibe» = what he receives (the rivals', blue). */
+  side: "lanza" | "recibe";
+  /** The zone(s) the headline speaks of (two when tied at the top). */
+  lead: SilZoneKey[];
+  /** The lede in pieces: his figure in red (key), the rivals' in blue. Plain
+   *  text when it does not set one side against the other. */
+  smallSegs: HeadSeg[];
+};
 
 const landedTotal = (data: FighterStrikeBreakdown) => data.head.landed + data.body.landed + data.leg.landed;
 
@@ -164,7 +178,7 @@ export function silhouetteHeadline(profile: FighterStrikeProfile): SilHeadline |
   const where = leaders.length > 1 ? `${leaders[0].to} y otro tanto ${leaders[1].to}` : leaders[0].to;
   const text = `${useDefense ? "de lo que le conectan" : "de lo que conecta"} va ${where}`;
 
-  let small: string;
+  let smallSegs: HeadSeg[];
   if (o && d) {
     const gaps = SIL_ZONES.map((zone, index) => ({ ...zone, index, gap: o[zone.key] - d[zone.key] }));
     // Biggest gap first; on a tie, the zone where he hands out more, then the zone order.
@@ -173,15 +187,33 @@ export function silhouetteHeadline(profile: FighterStrikeProfile): SilHeadline |
         Math.abs(b.gap) - Math.abs(a.gap) || Number(b.gap > 0) - Number(a.gap > 0) || a.index - b.index,
     );
     const g = gaps[0];
-    small =
+    smallSegs =
       Math.abs(g.gap) < SAME_SPLIT
-        ? `Reparte casi igual que recibe: ${pct(o.head)} a la cabeza, ${pct(o.body)} al cuerpo y ${pct(o.leg)} a las piernas.`
-        : `Reparte ${g.gap > 0 ? "más" : "menos"} ${g.to}: ${pct(o[g.key])} de lo que conecta, frente al ${pct(d[g.key])} de lo que recibe.`;
+        ? [`Reparte casi igual que recibe: ${pct(o.head)} a la cabeza, ${pct(o.body)} al cuerpo y ${pct(o.leg)} a las piernas.`]
+        : [
+            `Reparte ${g.gap > 0 ? "más" : "menos"} ${g.to}: `,
+            { b: pct(o[g.key]), tone: "key" },
+            " de lo que conecta, frente al ",
+            { b: pct(d[g.key]), tone: "blue" },
+            " de lo que recibe.",
+          ];
   } else if (o) {
-    small = `De ${formatCount(landedTotal(profile.offense))} golpes significativos conectados; ${missedClause(profile.defense, "defense")}.`;
+    smallSegs = [
+      `De ${formatCount(landedTotal(profile.offense))} golpes significativos conectados; ${missedClause(profile.defense, "defense")}.`,
+    ];
   } else {
-    small = `De ${formatCount(landedTotal(profile.defense))} golpes significativos recibidos; ${missedClause(profile.offense, "offense")}.`;
+    smallSegs = [
+      `De ${formatCount(landedTotal(profile.defense))} golpes significativos recibidos; ${missedClause(profile.offense, "offense")}.`,
+    ];
   }
+  const small = smallSegs.map((seg) => (typeof seg === "string" ? seg : seg.b)).join("");
 
-  return { figure: pct(best), text, small };
+  return {
+    figure: pct(best),
+    text,
+    small,
+    side: useDefense ? "recibe" : "lanza",
+    lead: leaders.map(({ key }) => key),
+    smallSegs,
+  };
 }

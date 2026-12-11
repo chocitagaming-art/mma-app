@@ -34,12 +34,14 @@ const render = (profile: FighterStrikeProfile) =>
 describe("StrikeSilhouetteAir", () => {
   const html = render(PROFILE);
 
-  it("two columns, «Lanza» in ink and «Recibe» in ink-3, with the figure and the positions", () => {
+  // d-7 «A + C» (D7): the corner code of the duels. «Lanza» carries the red
+  // swatch (his corner), «Recibe» the blue hatched one (the rivals').
+  it("two columns, «Lanza» with the red swatch and «Recibe» with the blue one, with the figure and the positions", () => {
     expect(html).toContain('class="sil"');
     expect(html).toContain('class="sil__col sil__col--o"');
     expect(html).toContain('class="sil__col sil__col--d"');
-    expect(html).toMatch(/<h3 class="sub">Lanza<\/h3>/);
-    expect(html).toMatch(/<h3 class="sub">Recibe<\/h3>/);
+    expect(html).toMatch(/<h3 class="sub"><span class="sw sw--r" aria-hidden="true"><\/span>Lanza<\/h3>/);
+    expect(html).toMatch(/<h3 class="sub"><span class="sw sw--b" aria-hidden="true"><\/span>Recibe<\/h3>/);
     expect(html.match(/class="body" role="img"/g)).toHaveLength(2);
     expect(html).toContain('aria-label="Golpes que lanza: cabeza 49 %, cuerpo 21 %, pierna 30 %"');
     expect(html).toContain('aria-label="Golpes que recibe: cabeza 58 %, cuerpo 21 %, pierna 21 %"');
@@ -74,6 +76,24 @@ describe("StrikeSilhouetteAir", () => {
     expect(one).toContain('<li><b>Clinch</b><span class="tr" aria-hidden="true"><i style="--w:0%"></i></span><span class="num"></span><small>sin intentos</small></li>');
   });
 
+  // d-7 (D7): the zone the headline speaks of is painted in its side's colour
+  // on its figure: blue in «Recibe» when the figure is what he receives, red in
+  // «Lanza» when it is what he lands. Only that zone, only on that figure.
+  it("the headline's zone is hot on the headline's side only (here: the head he receives)", () => {
+    const [offense, defense] = html.split('class="sil__col sil__col--d"');
+    expect(offense).not.toContain("--hot");
+    expect(defense.match(/class="body__z body__z--h body__z--hot"/g)).toHaveLength(1);
+    expect(defense.match(/body__z--hot/g)).toHaveLength(1);
+    expect(defense.match(/class="body__lab body__lab--hot"/g)).toHaveLength(1);
+  });
+
+  it("when what he lands stands out, the hot zone is on «Lanza»", () => {
+    const lands = render({ offense: side(80, 10, 10), defense: side(50, 25, 25) });
+    const [offense, defense] = lands.split('class="sil__col sil__col--d"');
+    expect(offense.match(/class="body__z body__z--h body__z--hot"/g)).toHaveLength(1);
+    expect(defense).not.toContain("--hot");
+  });
+
   it("no strike at all: one empty state, no figure and no zeros", () => {
     const none = render({ offense: EMPTY, defense: EMPTY });
     expect(none).toContain('data-testid="sil-empty"');
@@ -82,10 +102,24 @@ describe("StrikeSilhouetteAir", () => {
 });
 
 describe("StrikeSilhouetteHeadline", () => {
-  it("a .titular--b written from the data, its lede in <small>", () => {
+  const NBSP = " ";
+
+  // d-7 «A + C»: the section's one protagonist figure, on its banda foco
+  // (FocoCifra). Blue when it is what he receives, red when it is what he
+  // lands; in the lede, his figure red and the rivals' blue.
+  it("a banda foco written from the data: the figure he receives in blue, the lede's figures in his and their colour", () => {
     const html = renderToStaticMarkup(createElement(StrikeSilhouetteHeadline, { profile: PROFILE }));
     expect(html).toBe(
-      '<p class="titular titular--b" data-testid="sil-headline"><b>58 %</b> de lo que le conectan va a la cabeza<small>Reparte más a las piernas: 30 % de lo que conecta, frente al 21 % de lo que recibe.</small></p>',
+      `<div class="foco-cifra foco-cifra--blue"><p class="titular foco-cifra__t"><b class="num num-foco t-blue">58${NBSP}%</b><span class="foco-cifra__txt">de lo que le conectan va a la cabeza<small>Reparte más a las piernas: <b>30${NBSP}%</b> de lo que conecta, frente al <b class="t-blue">21${NBSP}%</b> de lo que recibe.</small></span></p></div>`,
+    );
+  });
+
+  it("what he lands stands out: the band and its figure in red (key)", () => {
+    const html = renderToStaticMarkup(
+      createElement(StrikeSilhouetteHeadline, { profile: { offense: side(80, 10, 10), defense: side(50, 25, 25) } }),
+    );
+    expect(html).toMatch(
+      new RegExp(`^<div class="foco-cifra foco-cifra--key"><p class="titular foco-cifra__t"><b class="num num-foco">80${NBSP}%</b>`),
     );
   });
 
@@ -141,7 +175,20 @@ describe("ficha-silueta.css", () => {
     expect(rules).not.toMatch(/\.ficha \.jaula \.rotulo__m/);
   });
 
-  it("no red: the silhouette is ink, not the accent", () => {
-    expect(css).not.toMatch(/var\(--(acc|red|primary)/);
+  // d-7 «A + C» (D7): the rule «no red» became the corner code of the duels:
+  // what he lands red (--tally-*), what he receives blue (--blue-hot). Still
+  // never the accent nor the old theme's colours.
+  it("never the accent: red only as his corner (--tally-*), blue as the rivals' (--blue-hot)", () => {
+    const rules = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(rules).not.toMatch(/var\(--(acc|red|primary|corner)/);
+    expect(rules).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    expect(rules).toMatch(/\.ficha \.sil \.sil__col--o \.body__z--hot\s*\{[^}]*background:\s*var\(--tally-fill\)/);
+    expect(rules).toMatch(/\.ficha \.sil \.sil__col--d \.body__z--hot\s*\{[^}]*background:\s*var\(--blue-hot\)/);
+  });
+
+  it("both figures are grey (ink-3): only the hot zone takes a colour", () => {
+    const rules = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(rules).toMatch(/\.ficha \.sil \.body__z:not\(\.body__z--base\)\s*\{[^}]*background:\s*var\(--ink-3\)/);
+    expect(rules).not.toMatch(/\.sil__col--o \.body__z:not\(\.body__z--base\)/);
   });
 });
