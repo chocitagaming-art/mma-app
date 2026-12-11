@@ -26,12 +26,16 @@ const points = (html: string, cls: string) => html.match(new RegExp(`class="${cl
 describe("PercentileRadar", () => {
   const { cx, cy, radius } = PERCENTILE_RADAR;
 
-  it("🔴 the mock-up's box: a 300 × 300 image with its spoken label (values and what the blue means)", () => {
+  it("🔴 the mock-up's box: a 300 × 300 image whose label says what the shapes mean, WITHOUT the figures", () => {
+    // The list beside it (rendimiento.tsx, ol.pctl__list) already reads the five
+    // percentiles: the radar repeating them made a screen reader hear them twice.
     const html = render();
     expect(html).toMatch(/^<svg class="prad" viewBox="0 0 300 300" role="img"/);
     expect(html).toContain(
-      'aria-label="Radar de percentiles: golpeo 73, grappling 79, defensa 41, experiencia 97, cardio 57; el pentágono azul es el percentil 50 de su división (Peso ligero)"',
+      'aria-label="Radar de percentiles: el pentágono rojo es el suyo y el azul, el percentil 50 de su división (Peso ligero); las cifras están en la lista"',
     );
+    const label = html.match(/aria-label="([^"]*)"/)?.[1] ?? "";
+    for (const axis of AXES) expect(label).not.toContain(String(axis.value));
   });
 
   it("🔴 his pentagon: 5 vertices on lib/skill-radar.ts's geometry, a square on each", () => {

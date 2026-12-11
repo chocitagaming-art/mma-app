@@ -81,7 +81,9 @@ describe("NextBoutFaceOff (ficha)", () => {
     expect(html).toMatch(/<b class="num num-foco">59 %<\/b>/);
     expect(html).toMatch(/class="cfoco__r"[^>]*--w:59%/);
     expect(html).toMatch(/class="cfoco__b hb"[^>]*--w:41%/);
-    expect(html).toContain("Las casas de apuestas dan a Israel Adesanya un 59 % y a Shara Magomedov un 41 %");
+    // the figures are text, read once: the bar is drawing (aria-hidden), no label repeating them
+    expect(html).toMatch(/<div class="cfoco__bar" aria-hidden="true">/);
+    expect(html).not.toContain("Las casas de apuestas dan a Israel Adesanya");
     // `rotulo-casas`: a bar from odds never calls itself the model's.
     expect(texto(html)).not.toContain("Predicción del modelo");
     // The shared bar of the other pages is not drawn here any more.

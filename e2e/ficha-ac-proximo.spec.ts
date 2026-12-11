@@ -21,6 +21,9 @@ import { expectNoHorizontalOverflow } from "./helpers";
 const RED_TEXT = "rgb(255, 79, 86)"; // --tally-hot
 const RED_FILL = "rgb(210, 10, 10)"; // --tally-fill
 const BLUE = "rgb(90, 166, 245)"; // --blue-hot
+const INK = "rgb(245, 243, 239)"; // --air-ink
+const INK_2 = "rgb(194, 190, 183)"; // --air-ink-2
+const INK_3 = "rgb(154, 150, 160)"; // --air-ink-3
 const MEASURES = ["Altura", "Peso", "Alcance", "Pierna", "Edad"];
 
 type Bout = { fightId: number; redId: number; blueId: number; redName: string; blueName: string; pctRed: number };
@@ -135,12 +138,11 @@ test("esquina roja: su % grande y rojo, el del rival pequeño y azul, barra roja
   expect(await css(casas, "border-left-color")).toBe(RED_TEXT);
   expect(await css(casas, "border-right-color")).toBe(BLUE);
 
-  // the bar: red filled, blue hatched, in proportion; and it says it in words
+  // the bar: red filled, blue hatched, in proportion; drawing only (the two
+  // figures are text: a screen reader hears them once)
   const bar = casas.locator(".cfoco__bar");
-  await expect(bar).toHaveAttribute(
-    "aria-label",
-    `Las casas de apuestas dan a ${b.redName} un ${b.pctRed} % y a ${b.blueName} un ${100 - b.pctRed} %`,
-  );
+  await expect(bar).toHaveAttribute("aria-hidden", "true");
+  await expect(bar).not.toHaveAttribute("role", "img");
   expect(await css(casas.locator(".cfoco__r"), "background-color")).toBe(RED_FILL);
   expect(await css(casas.locator(".cfoco__b"), "background-image")).toContain("repeating-linear-gradient");
   const [r, bl] = [await casas.locator(".cfoco__r").boundingBox(), await casas.locator(".cfoco__b").boundingBox()];
@@ -169,6 +171,80 @@ test("D3 · esquina azul: su % grande y azul, a la derecha, y la placa sigue dic
   // red stays on the left: his (blue) figure is to the right of the rival's
   expect((await figure.boundingBox())!.x).toBeGreaterThan((await rival.boundingBox())!.x);
   expect(await css(casas, "border-left-color")).toBe(RED_TEXT);
+});
+
+test("la cuenta atrás de la ficha es una línea gris pequeña: la cifra de las casas es la única protagonista", async ({
+  page,
+}) => {
+  // Op-AC §2: «Faltan 03 días : 01 h : 11 min : 51 s», 18 px in --air-ink-2.
+  // The shared clock (37 px white digits) outgrew the rival's figure.
+  const b = await requireOdds();
+  const cara = await openFaceOff(page, `/fighters/${b.redId}`);
+  const digits = cara.locator(".clock__u .num");
+  test.skip((await digits.count()) === 0, "este combate aún no tiene hora: sin cuenta atrás");
+  const figure = cara.locator(".cfoco .titular > b");
+  const big = parseFloat(await css(figure, "font-size"));
+  const rival = parseFloat(await css(cara.locator(".cfoco__rv b"), "font-size"));
+  for (const d of await digits.all()) {
+    const size = parseFloat(await css(d, "font-size"));
+    expect(size, "los dígitos, a tamaño de texto").toBeLessThanOrEqual(20);
+    expect(size).toBeLessThan(rival);
+    expect(await css(d, "color")).toBe(INK_2);
+  }
+  expect(big).toBeGreaterThan(rival);
+  // one line: every unit on the same row
+  const tops = await digits.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(new Set(tops).size, "la cuenta atrás en una sola línea").toBe(1);
+});
+
+test("a 1280 la cifra de las casas mide lo de la maqueta (7vw) y la del rival 3,4vw: el panel central es ancho", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "escritorio-dark", "el tamaño de escritorio");
+  const b = await requireOdds();
+  const cara = await openFaceOff(page, `/fighters/${b.redId}`);
+  const width = page.viewportSize()!.width;
+  const big = parseFloat(await css(cara.locator(".cfoco .titular > b"), "font-size"));
+  const rival = parseFloat(await css(cara.locator(".cfoco__rv b"), "font-size"));
+  expect(Math.abs(big - Math.min(104, Math.max(60, width * 0.07))), `la cifra mide ${big}px`).toBeLessThan(2);
+  expect(Math.abs(rival - Math.min(48, Math.max(32, width * 0.034))), `la del rival mide ${rival}px`).toBeLessThan(2);
+  // and it fits: no figure leaves the plate
+  const [plate, fig, rv] = await Promise.all([
+    cara.locator(".cfoco").boundingBox(),
+    cara.locator(".cfoco .titular > b").boundingBox(),
+    cara.locator(".cfoco__rv b").boundingBox(),
+  ]);
+  expect(fig!.x).toBeGreaterThanOrEqual(plate!.x);
+  expect(rv!.x + rv!.width).toBeLessThanOrEqual(plate!.x + plate!.width);
+  await expectNoHorizontalOverflow(page, `/fighters/${b.redId}`);
+});
+
+test("los nombres llevan el filete de su esquina, sin placa clara; «Próxima velada» es un sello pequeño; /fights no cambia", async ({
+  page,
+}) => {
+  const b = await requireOdds();
+  const cara = await openFaceOff(page, `/fighters/${b.redId}`);
+  const redName = cara.locator('[data-face-off-corner="red"] .l3__name');
+  const blueName = cara.locator('[data-face-off-corner="blue"] .l3__name');
+  expect(await css(redName, "border-left-width")).toBe("6px");
+  expect(await css(redName, "border-left-color")).toBe(RED_FILL);
+  expect(await css(blueName, "border-right-width")).toBe("6px");
+  expect(await css(blueName, "border-right-color")).toBe(BLUE);
+  for (const name of [redName, blueName]) {
+    expect(await css(name, "background-color"), "sin la placa clara de antes").not.toBe(INK);
+    expect(await css(name, "color")).toBe(INK);
+  }
+  const seal = cara.locator(".panel .rotulo--major .rotulo__t");
+  await expect(seal).toHaveText("Próxima velada");
+  expect(parseFloat(await css(seal, "font-size"))).toBeLessThanOrEqual(14);
+  expect(await css(seal, "border-top-color")).toBe(INK_3);
+  expect(await css(seal, "background-color")).not.toBe(INK);
+
+  // the fight page keeps its plates
+  await page.goto(`/fights/${b.fightId}`);
+  const fightName = page.locator('[data-face-off="fight"] [data-face-off-corner="red"] .l3__name');
+  await expect(fightName).toHaveCount(1);
+  expect(await css(fightName, "background-color")).toBe(INK);
 });
 
 test("sin cuotas: la banda lo dice, sin cifra y sin barra", async ({ page }) => {

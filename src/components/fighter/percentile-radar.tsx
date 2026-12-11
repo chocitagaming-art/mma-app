@@ -52,9 +52,10 @@ export function PercentileRadar({ axes, divisionLabel }: { axes: PercentileAxis[
       return `M${cx} ${cy} ${round2(end.x)} ${round2(end.y)}`;
     })
     .join("");
-  const label = `Radar de percentiles: ${axes
-    .map((axis) => `${axis.label.toLocaleLowerCase("es")} ${axis.value}`)
-    .join(", ")}; el pentágono azul es el percentil 50 de su división (${divisionLabel})`;
+  // What the shapes mean, not the figures: the list beside it (rendimiento.tsx,
+  // ol.pctl__list) already reads the five percentiles, and saying them here too
+  // made a screen reader hear them twice.
+  const label = `Radar de percentiles: el pentágono rojo es el suyo y el azul, el percentil 50 de su división (${divisionLabel}); las cifras están en la lista`;
 
   return (
     <svg className="prad" viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label}>

@@ -31,7 +31,8 @@ describe("CasasFoco", () => {
     expect(texto(html)).toContain("Favorito de las casas · Peso Ligero");
     expect(html).toMatch(/class="cfoco__r" style="--w:58%"/);
     expect(html).toMatch(/class="cfoco__b hb" style="--w:42%"/);
-    expect(html).toContain('role="img" aria-label="Las casas de apuestas dan a Charles Oliveira un 58 % y a Diego Lopes un 42 %"');
+    // the bar is drawing only: the figures are already text, read once (no role="img" repeating them)
+    expect(html).toMatch(/<div class="cfoco__bar" aria-hidden="true">/);
     // the legend says which is which without colour
     expect(texto(html)).toContain("Oliveira (lleno)");
     expect(texto(html)).toContain("Lopes (rayado)");
@@ -45,6 +46,33 @@ describe("CasasFoco", () => {
     expect(html).toMatch(/class="cfoco__rv"[^>]*><b class="num cfoco__n">58 %<\/b>/);
     expect(html).toMatch(/class="cfoco__r" style="--w:58%"/);
     expect(texto(html)).toContain("Lopes");
+  });
+
+  it("names them by their real surname (displayLastName): «Zhang Weili» is Zhang, not Weili", () => {
+    const html = renderToStaticMarkup(
+      createElement(CasasFoco, {
+        redImplied: 0.62,
+        red: { name: "Zhang Weili" },
+        blue: { name: "Li Jingliang" },
+        own: "red",
+      }),
+    );
+    const words = texto(html);
+    expect(html).toMatch(/<b class="num num-foco">62 %<\/b><span class="foco-cifra__txt">Zhang<\/span>/);
+    expect(html).toContain('<span class="cfoco__nm">Li</span>');
+    expect(words).toContain("Zhang (lleno)");
+    expect(words).toContain("Li (rayado)");
+    expect(words).not.toMatch(/Weili|Jingliang/);
+  });
+
+  it("the percentages are read ONCE: as text; the bar and the legend are hidden from screen readers", () => {
+    const html = renderToStaticMarkup(createElement(CasasFoco, { redImplied: 0.577, red: RED, blue: BLUE, own: "red" }));
+    // what a screen reader gets: drop every aria-hidden subtree
+    const spoken = texto(html.replace(/<(\w+)[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/\1>/g, ""));
+    expect(spoken.match(/58 %/g)).toHaveLength(1);
+    expect(spoken.match(/42 %/g)).toHaveLength(1);
+    expect(html).not.toContain('role="img"');
+    expect(html).not.toMatch(/aria-label="[^"]*%/);
   });
 
   it("uses the site's rounding: red rounded, blue the rest (0.425 → 43 / 57, never 43 / 58)", () => {

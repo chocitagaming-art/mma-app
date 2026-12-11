@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 
 import { CASAS_NOTE, splitPercents } from "@/components/broadcast/split-bar";
 import { FocoCifra } from "@/components/fighter/foco-cifra";
+import { displayLastName } from "@/lib/fight-headline";
 
 // d-7 «A + C» (T2, Op-AC-foco-y-esquinas §2): «Favorito de las casas» on the
 // fighter page, as the next bout's banda foco. HIS percentage is the
@@ -32,10 +33,12 @@ export type CasasFocoProps = {
   division?: string | null;
 };
 
-/** «Charles Oliveira» → «Oliveira» (the mock-up names them by their surname). */
+/** «Charles Oliveira» → «Oliveira» (the mock-up names them by their surname).
+ *  The site's surname (lib/fight-headline.ts, with its hand-checked list): a
+ *  «drop the first word» rule gave «Weili» for Zhang Weili, the paid-for
+ *  failure that list exists for. */
 function shortName(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  return parts.length > 1 ? parts.slice(1).join(" ") : name;
+  return displayLastName(name) || name;
 }
 
 export function CasasFoco({ redImplied, red, blue, own, division }: CasasFocoProps) {
@@ -82,11 +85,9 @@ export function CasasFoco({ redImplied, red, blue, own, division }: CasasFocoPro
             </>
           }
         />
-        <div
-          className="cfoco__bar"
-          role="img"
-          aria-label={`Las casas de apuestas dan a ${red.name} un ${pct.red} % y a ${blue.name} un ${pct.blue} %`}
-        >
+        {/* Drawing only: both percentages are already text above (his figure
+            and the rival's), so a screen reader hears them once. */}
+        <div className="cfoco__bar" aria-hidden="true">
           <span className="cfoco__r" style={{ "--w": `${pct.red}%` } as CSSProperties}></span>
           <span className="cfoco__b hb" style={{ "--w": `${pct.blue}%` } as CSSProperties}></span>
         </div>
