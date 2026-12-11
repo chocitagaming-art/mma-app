@@ -15,8 +15,8 @@ const noComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 const SECTIONS = ["cabecera", "proximo", "rendimiento", "como-gana", "silueta", "ranking", "historial", "noticias"];
 
 describe("ficha-ac-<sección>.css", () => {
-  // Born empty in T0; each task fills its own. What stays: one @layer
-  // components block, and every rule under .ficha.
+  // Born empty in T0; each task (T1-T8) fills its own. What holds for all of
+  // them: one @layer components block, every rule under .ficha, no new hex.
   it.each(SECTIONS)("ficha-ac-%s.css exists, all inside one @layer components, every rule under .ficha", (section) => {
     const file = join(dir, `ficha-ac-${section}.css`);
     expect(existsSync(file), file).toBe(true);
@@ -27,6 +27,7 @@ describe("ficha-ac-<sección>.css", () => {
     for (const selector of selectors) {
       for (const part of selector.split(",")) expect(part.trim(), selector).toMatch(/^\.ficha( |$)/);
     }
+    expect(css).not.toMatch(/#[0-9a-f]{3,8}\b/i);
   });
 });
 

@@ -1,5 +1,10 @@
+import type { CSSProperties } from "react";
+
 import { Rotulo } from "@/components/broadcast/rotulo";
-import { fighterPercentiles, performanceHeadline } from "@/lib/ficha-view";
+import { FocoCifra } from "@/components/fighter/foco-cifra";
+import { PercentileRadar } from "@/components/fighter/percentile-radar";
+import { displayLastName } from "@/lib/fight-headline";
+import { fighterPercentiles, percentileTone, performanceHeadline } from "@/lib/ficha-view";
 import { formatControlTime } from "@/lib/format";
 import { controlTileNote } from "@/lib/queries/fighters";
 import type { getSkillRadarEntries } from "@/lib/queries/skill-radar";
@@ -9,6 +14,13 @@ import { widthVar, type FichaDetail, type FichaFighter } from "./comun";
 // 3 · Performance: UFC only (fight_stats). The striking duel, the minis, the
 // meters and the percentiles against his division. Styles: ficha.css and
 // ficha-ac-rendimiento.css.
+//
+// d-7 «A + C» (T3, Op-AC-foco-y-esquinas §3): ONE protagonist figure, the
+// strikes he lands per minute, in its «banda foco» (red), with «y recibe» in
+// blue. Where there are two sides (the striking duel, the two per-minute minis,
+// the percentiles against the division's 50th) he goes red and filled, the
+// other side blue and hatched or dashed. Everything else is grey: the minis'
+// figures and the meters.
 
 /** A meter with the 50 % mark (final/ficha.html «Precisión y defensa»). */
 function Meter({ label, value, helper }: { label: string; value: number; helper: string }) {
@@ -29,7 +41,8 @@ function Meter({ label, value, helper }: { label: string; value: number; helper:
 
 const es1 = (value: number) => value.toFixed(1).replace(".", ",");
 const es2 = (value: number) => value.toFixed(2).replace(".", ",");
-const share = (part: number, whole: number) => `${((part / whole) * 100).toFixed(2)}%`;
+/** The duel bar is ONE bar cut in two, each side as wide as its figure (the mock-up's flex). */
+const growVar = (value: number) => ({ "--f": String(Math.max(value, 0)) }) as CSSProperties;
 
 export function RendimientoSection({
   fighter,
@@ -58,10 +71,10 @@ export function RendimientoSection({
     aggregateStats.fightsWithControl,
     aggregateStats.totalFightStats,
   );
-  const perFightMax = Math.max(rateStats.sigStrikesLandedPerFight, rateStats.sigStrikesAbsorbedPerFight, 0.0001);
+  const lastName = displayLastName(fighter.name) || fighter.name;
 
   return (
-    <section className="band" aria-labelledby="pf-t">
+    <section className="band rend" aria-labelledby="pf-t">
       <div className="wrap">
         <Rotulo
           id="pf-t"
@@ -81,9 +94,38 @@ export function RendimientoSection({
         {hasUfcStats ? (
           <>
             {perfTitle ? (
-              <p className="titular titular--b">
-                {perfTitle.pre} <b>{perfTitle.figure}</b> {perfTitle.text}
-              </p>
+              <FocoCifra
+                tone="key"
+                figure={perfTitle.figure}
+                title={
+                  <>
+                    {/* Crítica E: the mock-up writes the figure twice («3,23 ·
+                        Conecta 3,23…»). A screen reader gets it once: the
+                        visible words are hidden from it, and it hears «3,23
+                        golpes significativos conectados por minuto». */}
+                    <span className="sr-only">golpes significativos conectados por minuto</span>
+                    <span aria-hidden="true">
+                      {perfTitle.pre} {perfTitle.figure} golpes significativos por minuto
+                    </span>
+                    <span className="pf-rec">
+                      {" "}
+                      y recibe <b className="t-blue">{perfTitle.received}</b>
+                    </span>
+                  </>
+                }
+                aside={
+                  <p className="pf-leg">
+                    <span>
+                      <span className="sw sw--r" aria-hidden="true" />
+                      {lastName}
+                    </span>
+                    <span>
+                      <span className="sw sw--b" aria-hidden="true" />
+                      Sus rivales / referencia
+                    </span>
+                  </p>
+                }
+              />
             ) : null}
             <div className="perf">
               <div>
@@ -108,12 +150,12 @@ export function RendimientoSection({
                   role="img"
                   aria-label={`Por pelea conecta ${es1(rateStats.sigStrikesLandedPerFight)} y recibe ${es1(rateStats.sigStrikesAbsorbedPerFight)} golpes significativos`}
                 >
-                  <span className="a" style={widthVar(share(rateStats.sigStrikesLandedPerFight, perFightMax))} />
-                  <span className="b" style={widthVar(share(rateStats.sigStrikesAbsorbedPerFight, perFightMax))} />
+                  <span className="a" style={growVar(rateStats.sigStrikesLandedPerFight)} />
+                  <span className="b hb" style={growVar(rateStats.sigStrikesAbsorbedPerFight)} />
                 </div>
                 <div className="dbar-cap">
                   <span>Conecta (lleno)</span>
-                  <span>Recibe (hueco)</span>
+                  <span>Recibe (rayado)</span>
                 </div>
                 <dl className="minis">
                   <div>
@@ -143,11 +185,17 @@ export function RendimientoSection({
                     <>
                       <div>
                         <dt>golpes conectados por minuto (SLpM)</dt>
-                        <dd className="num num-m">{es2(rateStats.slpm)}</dd>
+                        <dd className="num num-m">
+                          <span className="sw sw--r" aria-hidden="true" />
+                          {es2(rateStats.slpm)}
+                        </dd>
                       </div>
                       <div>
                         <dt>golpes recibidos por minuto (SApM)</dt>
-                        <dd className="num num-m">{es2(rateStats.sapm)}</dd>
+                        <dd className="num num-m">
+                          <span className="sw sw--b" aria-hidden="true" />
+                          {es2(rateStats.sapm)}
+                        </dd>
                       </div>
                       <div>
                         <dt>derribos cada 15 min</dt>
@@ -210,27 +258,37 @@ export function RendimientoSection({
             <div className="pctl" data-testid="fighter-percentiles">
               <h3 className="sub">
                 Percentiles{" "}
-                {percentiles ? <small>frente a su división · {percentiles.divisionLabel}</small> : null}
+                {percentiles ? (
+                  <small>
+                    frente a su división · <b>{percentiles.divisionLabel}</b>
+                  </small>
+                ) : null}
               </h3>
               {percentiles ? (
-                <>
-                  <ol className="pctl__list">
-                    {percentiles.axes.map((axis) => (
-                      <li key={axis.key}>
-                        <span className="pctl__k">{axis.label}</span>
-                        <span className="meter__track" aria-hidden="true">
-                          <span className="meter__fill" style={widthVar(`${axis.value}%`)} />
-                        </span>
-                        <span className="num num-m">{axis.value}</span>
-                      </li>
-                    ))}
-                  </ol>
-                  <p className="note">
-                    Percentil de 0 a 100 entre los luchadores de su categoría con 3 o más peleas UFC con estadísticas:
-                    un {percentiles.axes[0].value} en golpeo quiere decir que supera al {percentiles.axes[0].value} % de
-                    ellos.
-                  </p>
-                </>
+                <div className="pctl__body">
+                  <PercentileRadar axes={percentiles.axes} divisionLabel={percentiles.divisionLabel} />
+                  <div className="pctl__bars">
+                    {/* Red bars (his), the blue mark at the division's 50th;
+                        the figure red from 50 up, grey under it (D6). */}
+                    <ol className="pctl__list">
+                      {percentiles.axes.map((axis) => (
+                        <li key={axis.key} data-tone={percentileTone(axis.value)}>
+                          <span className="pctl__k">{axis.label}</span>
+                          <span className="pctl__track" aria-hidden="true">
+                            <span className="pctl__fill" style={widthVar(`${axis.value}%`)} />
+                            <span className="pctl__p50" />
+                          </span>
+                          <span className="num num-m">{axis.value}</span>
+                        </li>
+                      ))}
+                    </ol>
+                    <p className="note">
+                      Percentil de 0 a 100 entre los luchadores de su categoría con 3 o más peleas UFC con
+                      estadísticas: un {percentiles.axes[0].value} en golpeo quiere decir que supera al{" "}
+                      {percentiles.axes[0].value} % de ellos.
+                    </p>
+                  </div>
+                </div>
               ) : (
                 <p className="empty">
                   Aún no tiene tres peleas en la UFC con estadísticas: sin percentiles frente a su división todavía.
