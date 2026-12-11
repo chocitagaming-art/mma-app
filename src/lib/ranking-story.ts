@@ -236,6 +236,25 @@ export function rankHeadline(s: RankSeries): RankHeadline {
   return { segs: ["Número ", { b: String(last.rank) }, where], lede: sinceFirstSnapshot(s, first) };
 }
 
+/** The protagonist figure of the section's «banda foco» (d-7 «A + C»). */
+export type RankFocus = { figure: string; tone: "key" | "belt" };
+
+/**
+ * d-7 «A + C» (crítica A10): the band's figure is the headline's OWN figure,
+ * never a second reading of the data. A number becomes «#N» (red, or its own
+ * tone); the gold word of a current champion becomes a gold «C» (D8); an old
+ * champion («Fue campeón hasta…») has no figure. A headline out of the ranking
+ * that still names a place («Número 5 …, y fuera») keeps it.
+ */
+export function rankFocus(h: RankHeadline, s: RankSeries): RankFocus | undefined {
+  const seg = h.segs.find((x): x is Exclude<HeadSeg, string> => typeof x !== "string");
+  if (!seg) return undefined;
+  const tone = seg.tone === "belt" ? "belt" : "key";
+  if (/^\d+$/.test(seg.b)) return { figure: `#${seg.b}`, tone };
+  if (seg.tone === "belt" && s.current !== false) return { figure: "C", tone: "belt" };
+  return undefined;
+}
+
 /**
  * The lede when the same place runs from our FIRST snapshot (not an observed
  * start): he may have held it long before, so no «desde» in the headline. With

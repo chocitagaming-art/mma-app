@@ -13,6 +13,14 @@
    with reduced motion nothing moves. */
 
 @layer components {
+  /* ---------- d-7 «A + C»: the «banda foco» that opens the section ----------
+     (FocoCifra, ficha-foco.css: plate, rule and figure). Here only its place:
+     the mock-up leaves 32 px before the tabs. The aria-live wrapper is the
+     band's box, so a tab change announces the new words. */
+  .ficha .rk .rk__foco {
+    margin: 0 0 var(--s6);
+  }
+
   /* ---------- tabs (only with more than one series) ---------- */
   .ficha .rk .chart-tabs {
     display: inline-flex;
@@ -85,9 +93,11 @@
     fill: var(--ink-3);
     text-transform: uppercase;
   }
+  /* d-7 «A + C»: one protagonist figure (the band) and the rest in grey: the
+     line goes grey (the mock-up's #9a96a0 = --ink-3); gold stays for the belt */
   .ficha .rk .ln {
     fill: none;
-    stroke: var(--ink);
+    stroke: var(--ink-3);
     stroke-width: 3;
     stroke-linejoin: round;
     stroke-linecap: round;
@@ -105,10 +115,12 @@
     fill: var(--gold-ink);
     fill-opacity: 0.1;
   }
+  /* d-7: the milestones are round grey markers (the mock-up), not squares */
   .ficha .rk .mk rect {
-    fill: var(--bg);
-    stroke: var(--ink);
-    stroke-width: 2;
+    rx: 11px;
+    fill: var(--air-plate-2);
+    stroke: var(--ink-2);
+    stroke-width: 1;
   }
   .ficha .rk .mk text {
     font: 800 12px var(--f-display);
@@ -232,11 +244,14 @@
     place-items: center;
     width: 26px;
     height: 26px;
-    box-shadow: inset 0 0 0 2px var(--ink);
+    border-radius: 50%;
+    background: var(--air-plate-2);
+    box-shadow: inset 0 0 0 1px var(--ink-2);
     font: 800 0.8rem/1 var(--f-display);
   }
   .ficha .rk .hitos b {
     display: block;
+    color: var(--ink-2);
     font: 800 1.05rem/1.1 var(--f-display);
     font-stretch: 85%;
     text-transform: uppercase;

@@ -5,6 +5,7 @@ import {
   buildRankSeries,
   dayMonthYear,
   monthYear,
+  rankFocus,
   rankHeadline,
   rankMilestones,
   shortMonth,
@@ -265,6 +266,90 @@ describe("rankHeadline", () => {
     const h = rankHeadline(s);
     expect(text(h.segs)).toBe("Su mejor puesto: número [3]");
     expect(h.lede).toBe("En la última clasificación que tenemos, el 9.");
+  });
+});
+
+// d-7 «A + C» (crítica A10): the band's protagonist figure comes from the
+// headline's OWN <b> segment (no second logic): «#» before a number, in red;
+// a current champion's gold word becomes a gold «C»; an old champion («Fue
+// campeón hasta…») has no figure.
+describe("rankFocus", () => {
+  const focusOf = (rows: FighterRankingHistoryEntry[], sn: RankSnapshots | null) => {
+    const [s] = buildRankSeries(rows, sn);
+    return rankFocus(rankHeadline(s), s);
+  };
+
+  it("from champion to a number: «#9» in red (the mock-up's «#3»)", () => {
+    expect(
+      focusOf(
+        [row("middleweight", "2023-01-01", 0, true), row("middleweight", "2023-06-01", 9)],
+        snaps("middleweight"),
+      ),
+    ).toEqual({ figure: "#9", tone: "key" });
+  });
+
+  it("a current champion: a gold «C», whatever the words around it", () => {
+    // «Del número 6 a campeón»
+    expect(
+      focusOf([row("middleweight", "2023-05-01", 6), row("middleweight", "2023-06-01", 0, true)], snaps("middleweight")),
+    ).toEqual({ figure: "C", tone: "belt" });
+    // «Campeona» (a woman), «Campeón desde…», «De nuevo campeón»
+    expect(
+      focusOf(
+        [row("womens_flyweight", "2023-01-01", 0, true), row("womens_flyweight", "2023-06-01", 0, true)],
+        snaps("womens_flyweight", ["2023-01-01", "2023-06-01"]),
+      ),
+    ).toEqual({ figure: "C", tone: "belt" });
+    expect(
+      focusOf([row("middleweight", "2023-01-01", 0, true), row("middleweight", "2023-06-01", 0, true)], null),
+    ).toEqual({ figure: "C", tone: "belt" });
+    expect(
+      focusOf(
+        [row("middleweight", "2023-01-01", 0, true), row("middleweight", "2023-02-01", 1), row("middleweight", "2023-04-01", 0, true), row("middleweight", "2023-06-01", 0, true)],
+        snaps("middleweight"),
+      ),
+    ).toEqual({ figure: "C", tone: "belt" });
+  });
+
+  it("an old champion out of the ranking («Fue campeón hasta…»): no figure", () => {
+    expect(
+      focusOf([row("heavyweight", "2023-01-01", 0, true), row("heavyweight", "2023-03-01", 0, true)], snaps("heavyweight")),
+    ).toBeUndefined();
+  });
+
+  it("out of the ranking WITH a number keeps its figure (the headline names it)", () => {
+    // «Del número 5 al 15 del libra por libra, y fuera»
+    expect(
+      focusOf(
+        [row("mens_pound_for_pound", "2023-01-01", 5), row("mens_pound_for_pound", "2023-04-01", 15)],
+        snaps("mens_pound_for_pound", ["2023-01-01", "2023-04-01", "2023-06-01"]),
+      ),
+    ).toEqual({ figure: "#15", tone: "key" });
+    // «Número 7 en enero de 2023, y fuera»
+    expect(
+      focusOf([row("flyweight", "2023-01-01", 7)], snaps("flyweight", ["2023-01-01", "2023-02-01"])),
+    ).toEqual({ figure: "#7", tone: "key" });
+    // «De campeón a número 3, y fuera»
+    expect(
+      focusOf(
+        [row("lightweight", "2023-01-01", 0, true), row("lightweight", "2023-03-01", 3)],
+        snaps("lightweight"),
+      ),
+    ).toEqual({ figure: "#3", tone: "key" });
+  });
+
+  it("the figure is the headline's own: «Su mejor puesto: número 3» gives «#3», not today's 9", () => {
+    expect(
+      focusOf(
+        [row("welterweight", "2023-01-01", 6), row("welterweight", "2023-03-01", 3), row("welterweight", "2023-06-01", 9)],
+        snaps("welterweight", ["2023-01-01", "2023-03-01", "2023-06-01"]),
+      ),
+    ).toEqual({ figure: "#3", tone: "key" });
+  });
+
+  it("a headline without a <b> has no figure", () => {
+    const [s] = buildRankSeries([row("welterweight", "2023-01-01", 5)], null);
+    expect(rankFocus({ segs: ["Sin cifra"] }, s)).toBeUndefined();
   });
 });
 

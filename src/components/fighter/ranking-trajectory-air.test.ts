@@ -41,11 +41,53 @@ describe("RankingTrajectoryAir", () => {
     const html = paint([row("lightweight", "2023-01-01", 8), row("lightweight", "2023-06-01", 4)]);
     expect(html).not.toContain("tablist");
     expect(html).not.toContain("tabpanel");
-    expect(html).toContain("Del número 8 al <b>4</b>");
+    expect(html).toContain('<span class="foco-cifra__txt">Del número 8 al 4</span>');
   });
 
-  it("the headline of the selected series, from the data (the mock-up's «De campeón a número 9»)", () => {
-    expect(paint(TWO)).toMatch(/<p class="titular titular--b" aria-live="polite">De campeón a número <b>9<\/b><\/p>/);
+  // d-7 «A + C»: the headline opens a «banda foco» (FocoCifra) whose figure
+  // comes from the headline's own <b> (crítica A10). The words keep the whole
+  // sentence in ink; the big figure is aria-hidden so a screen reader does not
+  // hear the number twice (crítica E).
+  it("the headline of the selected series, from the data (the mock-up's «De campeón a número 9»), in a foco band", () => {
+    expect(paint(TWO)).toMatch(
+      /<div class="rk__foco" aria-live="polite"><div class="foco-cifra foco-cifra--key"><p class="titular foco-cifra__t"><b class="num num-foco"><span aria-hidden="true">#9<\/span><\/b><span class="foco-cifra__txt">De campeón a número 9<\/span><\/p><\/div><\/div>/,
+    );
+  });
+
+  it("the band is the first thing of the section and there is only one (the selected tab's)", () => {
+    const html = paint(TWO);
+    expect(html.match(/class="foco-cifra /g)).toHaveLength(1);
+    expect(html).toMatch(/^<div class="rk"><div class="rk__foco"/);
+    // the old loose headline is gone
+    expect(html).not.toContain("titular--b");
+  });
+
+  it("a current champion: gold «C» on a gold-ruled band, the gold word only in the figure", () => {
+    const html = paint([row("middleweight", "2023-01-01", 0, true), row("middleweight", "2023-06-01", 0, true)], {
+      middleweight: ["2023-01-01", "2023-06-01"],
+    });
+    expect(html).toContain('<div class="foco-cifra foco-cifra--belt">');
+    expect(html).toContain('<b class="num num-foco t-belt"><span aria-hidden="true">C</span></b>');
+    expect(html).toContain('<span class="foco-cifra__txt">Campeón<small>');
+  });
+
+  it("an old champion («Fue campeón hasta…»): the band without a figure, «campeón» still gold in the words", () => {
+    const html = paint([row("heavyweight", "2023-01-01", 0, true), row("heavyweight", "2023-03-01", 0, true)], {
+      heavyweight: ["2023-01-01", "2023-03-01", "2023-06-01"],
+    });
+    expect(html).toContain('<div class="foco-cifra foco-cifra--belt">');
+    expect(html).not.toMatch(/num-foco/);
+    expect(html).toContain('<span class="foco-cifra__txt">Fue <b class="t-belt">campeón</b> hasta marzo de 2023</span>');
+  });
+
+  it("the lede stays under the words, inside the band", () => {
+    const html = paint(
+      [row("welterweight", "2023-01-01", 6), row("welterweight", "2023-03-01", 3), row("welterweight", "2023-06-01", 9)],
+      { welterweight: ["2023-01-01", "2023-03-01", "2023-06-01"] },
+    );
+    expect(html).toContain(
+      '<span aria-hidden="true">#3</span></b><span class="foco-cifra__txt">Su mejor puesto: número 3<small>Hoy es el 9.</small></span>',
+    );
   });
 
   it("never a <div> inside a <p> (hydration)", () => {

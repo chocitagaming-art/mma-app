@@ -11,6 +11,8 @@ import {
 } from "react";
 
 import { HeadlineSegs } from "@/components/broadcast/titular";
+import { FocoCifra } from "@/components/fighter/foco-cifra";
+import type { HeadSeg } from "@/lib/headline-segs";
 import type { ChartGeometry, ChartLayout, RankTab } from "@/lib/ranking-chart";
 
 // «Trayectoria de ranking» of the fighter page in the Retransmisión design
@@ -20,6 +22,18 @@ import type { ChartGeometry, ChartLayout, RankTab } from "@/lib/ranking-chart";
 // tooltip (pointer, touch or keyboard) and plays the entrance ONCE, when the
 // chart first enters the screen. At rest the chart is fully drawn (the server
 // HTML, no JavaScript, printing, reduced motion): the entrance is a bonus.
+//
+// d-7 «A + C»: the headline opens a «banda foco» (FocoCifra) with the tab's
+// figure (tab.focus: «#3» red, «C» gold), inside the aria-live zone so a tab
+// change announces the new words. With a figure the words go in plain ink
+// (the mock-up) and the big figure is aria-hidden: the sentence already says
+// the number, so a screen reader hears it once. Without one («Fue campeón
+// hasta…») the words keep their own gold.
+
+/** The headline as one plain sentence (the figure already stands big beside it). */
+function plainText(segs: HeadSeg[]): string {
+  return segs.map((x) => (typeof x === "string" ? x : x.b)).join("");
+}
 
 type Tip = { i: number; layout: ChartLayout; keyboard: boolean };
 
@@ -195,10 +209,18 @@ export function RankingTrajectoryAir({ tabs }: { tabs: RankTab[] }) {
 
   return (
     <div ref={root} className={seen ? "rk in" : "rk"}>
-      <p className="titular titular--b" aria-live="polite">
-        <HeadlineSegs segs={tab.headline.segs} />
-        {tab.headline.lede ? <small>{tab.headline.lede}</small> : null}
-      </p>
+      <div className="rk__foco" aria-live="polite">
+        <FocoCifra
+          figure={tab.focus ? <span aria-hidden="true">{tab.focus.figure}</span> : undefined}
+          tone={tab.focus?.tone ?? (tab.headline.segs.some((x) => typeof x !== "string" && x.tone === "belt") ? "belt" : "plain")}
+          title={
+            <>
+              {tab.focus ? plainText(tab.headline.segs) : <HeadlineSegs segs={tab.headline.segs} />}
+              {tab.headline.lede ? <small>{tab.headline.lede}</small> : null}
+            </>
+          }
+        />
+      </div>
       {multi ? (
         <div className="chart-tabs" role="tablist" aria-label="Clasificación">
           {tabs.map((t, i) => (
