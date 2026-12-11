@@ -87,7 +87,7 @@ const EVENT_DETAIL_KEYS = {
   id: true, name: true, eventDate: true, location: true, status: true,
   startTime: true, imageUrl: true, faceoffVideoId: true, faceoffVideoTitle: true,
   weighinVideoId: true, weighinVideoTitle: true, pressVideoId: true,
-  pressVideoTitle: true, liveVideoId: true, liveVideoTitle: true, broadcast: true,
+  pressVideoTitle: true, countdownVideoId: true, countdownVideoTitle: true, liveVideoId: true, liveVideoTitle: true, broadcast: true,
   ticketUrl: true, tagline: true, headliner: true, source: true, sourceId: true,
   earlyPrelimsTime: true, prelimsTime: true, bouts: true, cancelledBouts: true,
 } satisfies Record<keyof EventDetail, true>;

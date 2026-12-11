@@ -188,6 +188,8 @@ describe("el vídeo de la rueda de prensa", () => {
     eventName: "UFC 333",
     eventDate: "2026-10-31",
     upcoming: false,
+    countdownVideoId: null,
+    countdownVideoTitle: null,
     faceoffVideoId: "careo",
     faceoffVideoTitle: null,
     pressVideoId: "rueda",
@@ -242,6 +244,32 @@ describe("el vídeo de la rueda de prensa", () => {
       .filter((ruta) => leerFuente(ruta).includes("pressVideo"))
       .sort();
     expect(sitios).toEqual([FICHA, SALA].sort());
+  });
+});
+
+// [countdown] (11-dic-2026) El episodio «Countdown» (migración 038): la ficha lo
+// cablea con su título real y el directo detectado no lo repite.
+describe("el vídeo del countdown", () => {
+  it("la ficha le pasa el vídeo y su título real a la lista", () => {
+    const llamada = llamadaVideos();
+    expect(llamada).toContain("countdownVideoId: event.countdownVideoId");
+    expect(llamada, "sin su título, el reproductor rotularía un vídeo que no sabe nombrar").toContain(
+      "countdownVideoTitle: event.countdownVideoTitle",
+    );
+  });
+
+  it("el directo detectado tampoco repite el countdown", () => {
+    const src = leerFuente(FICHA);
+    const inicio = src.indexOf("resolveEventVideo(");
+    const llamada = src.slice(inicio, src.indexOf(");", inicio));
+    expect(llamada).toContain("event.countdownVideoId");
+  });
+
+  it("nada lo pinta fuera de la ficha (la sala de /en-vivo no lo usa)", () => {
+    const sitios = [...recorrerTsx("app/"), ...recorrerTsx("components/")]
+      .filter((ruta) => leerFuente(ruta).includes("countdownVideo"))
+      .sort();
+    expect(sitios).toEqual([FICHA]);
   });
 });
 

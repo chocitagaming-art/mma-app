@@ -73,7 +73,13 @@ function EventVideoPoster({ videoId, label }: { videoId: string; label: string }
 function Icon({ kind }: { kind: EventVideoKind }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      {kind === "careo" ? (
+      {kind === "countdown" ? (
+        // [countdown] a stopwatch: the episode that counts down to the night
+        <>
+          <circle cx="12" cy="14" r="7" />
+          <path d="M12 14V10.5M10 3h4M12 3v4M18.5 7.5l1.5-1.5" />
+        </>
+      ) : kind === "careo" ? (
         <>
           <circle cx="7" cy="7" r="3" />
           <circle cx="17" cy="7" r="3" />

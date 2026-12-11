@@ -790,6 +790,11 @@ describe("resolveEventVideo", () => {
     });
   });
 
+  it("un vídeo ya enseñado en la página no se repite como directo, aunque su id lleve espacios en la base (Codex, 11-dic)", () => {
+    expect(resolveEventVideo(null, null, detectado, [" yLuMxIVAIaI "])).toBeNull();
+    expect(resolveEventVideo(null, null, detectado, [null, "otroIdVideo"])).not.toBeNull();
+  });
+
   it("needsLiveDetection: con cualquier cosa escrita a mano no se pregunta a YouTube", () => {
     expect(needsLiveDetection(null)).toBe(true);
     expect(needsLiveDetection(undefined)).toBe(true);

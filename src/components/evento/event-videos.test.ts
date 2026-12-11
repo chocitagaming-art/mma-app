@@ -18,6 +18,8 @@ const BASE: EventVideosInput = {
   eventName: "UFC 335: Pereira vs. Ankalaev 3",
   eventDate: "2026-12-12",
   upcoming: false,
+  countdownVideoId: null,
+  countdownVideoTitle: null,
   faceoffVideoId: null,
   faceoffVideoTitle: null,
   pressVideoId: null,
@@ -171,6 +173,61 @@ describe("EventVideosPlayer: one player and its list", () => {
 
   it("claims no channel: the videos are third parties' as often as the UFC's", () => {
     expect(player(ALL)).not.toMatch(/canal oficial|Rueda de prensa oficial/i);
+  });
+});
+
+// [countdown] (11-dic-2026) The UFC «Countdown» episode, the first video of the
+// week: first in the list, with its own icon, same design as the others.
+describe("EventVideosPlayer: the Countdown", () => {
+  const WITH_COUNTDOWN: EventVideosInput = {
+    ...ALL,
+    countdownVideoId: "pNMSq3ligSo",
+    countdownVideoTitle: "UFC 335 Countdown - Full Episode",
+  };
+
+  it("four entries, in the week's order: Countdown, careo, rueda de prensa, pesaje", () => {
+    expect(buttons(player(WITH_COUNTDOWN)).map((b) => /<b>([^<]*)<\/b>/.exec(b)?.[1])).toEqual([
+      "Countdown",
+      "Careo oficial",
+      "Rueda de prensa",
+      "Pesaje oficial",
+    ]);
+  });
+
+  it("its entry shows its real title, is not on (the weigh-in is the last published) and has its own icon", () => {
+    const [countdown, careo, , pesaje] = buttons(player(WITH_COUNTDOWN));
+    expect(text(countdown)).toBe("Countdown UFC 335 Countdown - Full Episode");
+    expect(countdown).toContain('aria-pressed="false"');
+    expect(pesaje).toContain('aria-pressed="true"');
+    const icon = (b: string) => /<svg[\s\S]*?<\/svg>/.exec(b)?.[0];
+    expect(icon(countdown)).toBeDefined();
+    expect(icon(countdown)).not.toBe(icon(pesaje));
+    expect(icon(countdown)).not.toBe(icon(careo));
+  });
+
+  it("only the countdown: it is on, in the player and on the band, with its REAL title", () => {
+    const html = player({ ...BASE, countdownVideoId: "pNMSq3ligSo", countdownVideoTitle: "UFC 335 Countdown - Full Episode" });
+    expect(html).toContain('aria-label="Countdown: UFC 335 Countdown - Full Episode"');
+    expect(html).toContain('<h3 class="bcast__t">UFC 335 Countdown - Full Episode</h3>');
+    expect(html).toMatch(/\/vi\/pNMSq3ligSo\//);
+  });
+
+  it("without the countdown the list is exactly today's", () => {
+    // Written by hand, not compared with itself: ALL already has no countdown.
+    const html = player(ALL);
+    const list = buttons(html);
+    expect(list.map((b) => /<b>([^<]*)<\/b>/.exec(b)?.[1])).toEqual(["Careo oficial", "Rueda de prensa", "Pesaje oficial"]);
+    expect(list.map((b) => /aria-pressed="(true|false)"/.exec(b)?.[1])).toEqual(["false", "false", "true"]);
+    expect(html).not.toMatch(/countdown/i);
+    const countdownIcon = /<svg[\s\S]*?<\/svg>/.exec(buttons(player(WITH_COUNTDOWN))[0])?.[0];
+    expect(countdownIcon).toBeDefined();
+    expect(html).not.toContain(countdownIcon);
+  });
+
+  it("the band's rótulo names it first", () => {
+    expect(text(band(WITH_COUNTDOWN))).toContain(
+      "Countdown, careo, rueda de prensa y pesaje · en el mismo reproductor",
+    );
   });
 });
 

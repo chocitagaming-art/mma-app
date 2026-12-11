@@ -165,6 +165,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
     event.faceoffVideoId,
     event.pressVideoId,
     event.weighinVideoId,
+    event.countdownVideoId,
   ]);
 
   // FE5b: hora de inicio de cada segmento para su encabezado de sección.
@@ -676,6 +677,8 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           eventName: event.name,
           eventDate: event.eventDate,
           upcoming: isUpcoming,
+          countdownVideoId: event.countdownVideoId,
+          countdownVideoTitle: event.countdownVideoTitle,
           faceoffVideoId: event.faceoffVideoId,
           faceoffVideoTitle: event.faceoffVideoTitle,
           pressVideoId: event.pressVideoId,
@@ -684,6 +687,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           weighinVideoTitle: event.weighinVideoTitle,
           today: madridToday(new Date()),
           hasWeighIns: weighIns.length > 0,
+          broadcastVideoId: eventVideo && eventVideo !== "off" ? eventVideo.videoId : null,
         })}
         weighIns={weighIns}
         bouts={event.bouts}
