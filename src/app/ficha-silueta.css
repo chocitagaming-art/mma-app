@@ -6,8 +6,13 @@
    🪤 Every rule hangs from the page root, .ficha: Next keeps a route's CSS
    loaded after a client navigation, and .body, .pos, .tr are generic names.
    Keyframes are global: name them sil-*.
-   Tokens: only those of retransmision.css. «Lanza» in ink, «Recibe» in ink-3;
-   no red (it is not an action, the live show or a result).
+   Tokens: only those of retransmision.css.
+   d-7 «A + C» (Op-AC-foco-y-esquinas §5, D7): the corner code of the duels.
+   Both figures grey (ink-3); the zone the headline speaks of in its side's
+   colour (what he lands red --tally-*, what he receives blue --blue-hot), on
+   its side's figure only. «Lanza»/«Recibe» carry the legend's swatches
+   (.sw--r/.sw--b, ficha-foco.css). The headline is a banda foco (FocoCifra)
+   whose lede figures are his (red) and theirs (blue). Never the accent.
    Motion: transform/opacity only, only once the band lights up as it scrolls
    in (data-luz, set by FocoBand), and never under reduced motion. The rest
    state is the final frame. */
@@ -30,7 +35,40 @@
   }
   .ficha .sil__col > h3 {
     grid-area: h;
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
     margin: 0;
+    color: var(--ink-2);
+  }
+  /* the mock-up's 12 px swatch, its hatch edge 1 px */
+  .ficha .sil__col > h3 .sw {
+    width: 12px;
+    height: 12px;
+  }
+  .ficha .sil__col > h3 .sw--b {
+    border-width: 1px;
+  }
+
+  /* the banda foco over the cage photo: the plate keeps it legible; the lede's
+     figures speak the corner code (his red, theirs blue), not the system's
+     «lede figures in ink» */
+  .ficha .jaula[aria-labelledby="sl-t"] .foco-cifra {
+    margin: 0 0 var(--s7);
+  }
+  /* one running line, as in the mock-up: the headline's «balance» would cut
+     the lede in two halves, and the lede's 60ch would cut its 84 characters */
+  .ficha .jaula[aria-labelledby="sl-t"] .foco-cifra small {
+    max-width: none;
+    font-size: 0.95rem;
+    text-wrap: pretty;
+  }
+  .ficha .jaula[aria-labelledby="sl-t"] .foco-cifra small b {
+    font-weight: inherit;
+    color: var(--tally-hot);
+  }
+  .ficha .jaula[aria-labelledby="sl-t"] .foco-cifra small b.t-blue {
+    color: var(--blue-hot);
   }
   .ficha .sil__col > .body {
     grid-area: fig;
@@ -72,11 +110,22 @@
   .ficha .sil .body__z--l {
     clip-path: inset(60% 0 0 0);
   }
-  .ficha .sil__col--o .body__z:not(.body__z--base) {
-    background: var(--ink);
-  }
-  .ficha .sil__col--d .body__z:not(.body__z--base) {
+  .ficha .sil .body__z:not(.body__z--base) {
     background: var(--ink-3);
+  }
+  /* the headline's zone: red on «Lanza», blue on «Recibe» (as specific as the
+     grey above, and after it) */
+  .ficha .sil .sil__col--o .body__z--hot {
+    background: var(--tally-fill);
+  }
+  .ficha .sil .sil__col--d .body__z--hot {
+    background: var(--blue-hot);
+  }
+  .ficha .sil__col--o .body__lab--hot .num {
+    color: var(--tally-hot);
+  }
+  .ficha .sil__col--d .body__lab--hot .num {
+    color: var(--blue-hot);
   }
   .ficha .sil .body__lead {
     position: absolute;
