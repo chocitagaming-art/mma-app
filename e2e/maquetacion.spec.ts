@@ -78,6 +78,9 @@ type HeroMedido = {
   alto: number;
   h1: Caja;
   palabra: string;
+  lineas: number;
+  filasPorLinea: number[];
+  centros: number[];
   inteligencia: Caja;
   rojo: Caja;
   azul: Caja;
@@ -111,10 +114,17 @@ async function medirHero(page: Page, width: number, height: number): Promise<Her
     const linea = titular.querySelector(".ln") as HTMLElement;
     // v-3 (9-dic): three lines now; the TEXT of every one must fit (a block box
     // always fits: measure the glyphs with a Range, line by line).
-    const textos = [...titular.querySelectorAll<HTMLElement>(".ln")].map((l) => {
+    const lineas = [...titular.querySelectorAll<HTMLElement>(".ln")];
+    const textos = lineas.map((l) => {
       const r = document.createRange();
       r.selectNodeContents(l);
       return r.getBoundingClientRect();
+    });
+    // Each .ln is ONE visual line (its text fragments share a top).
+    const filasPorLinea = lineas.map((l) => {
+      const r = document.createRange();
+      r.selectNodeContents(l);
+      return new Set([...r.getClientRects()].filter((c) => c.width > 0).map((c) => Math.round(c.top))).size;
     });
     const rango = {
       getBoundingClientRect: () =>
@@ -132,6 +142,9 @@ async function medirHero(page: Page, width: number, height: number): Promise<Her
       alto: window.innerHeight,
       h1: caja(titular.getBoundingClientRect()),
       palabra: (linea.textContent ?? "").trim().toUpperCase(),
+      lineas: textos.length,
+      filasPorLinea,
+      centros: textos.map((t) => (t.left + t.right) / 2),
       inteligencia: caja(rango.getBoundingClientRect()),
       rojo: caja(foto("red").getBoundingClientRect()),
       azul: caja(foto("blue").getBoundingClientRect()),
@@ -161,6 +174,8 @@ for (const [width, height] of [
     const m = await medirHero(page, width, height);
     if (sinCaraACara(m)) return;
     expect(m.palabra, "el titular ha cambiado: revisa qué palabra medir").toBe("ESTADÍSTICAS");
+    expect(m.lineas, "el titular son tres líneas (.ln)").toBe(3);
+    expect(m.filasPorLinea, "una línea del titular se parte en dos").toEqual([1, 1, 1]);
     expect(m.inteligencia.left, "una línea del titular se sale por la izquierda").toBeGreaterThanOrEqual(0);
     expect(m.inteligencia.right, "una línea del titular se sale de la pantalla").toBeLessThanOrEqual(m.anchoUtil);
     expect(m.h1.bottom, "el titular queda por debajo del pliegue").toBeLessThanOrEqual(m.alto);
@@ -185,9 +200,12 @@ for (const [width, height] of [
     const m = await medirHero(page, width, height);
     if (sinCaraACara(m)) return;
     expect(m.palabra).toBe("ESTADÍSTICAS");
-    // The headline centred in the page, between the two corners' columns.
-    const centro = (m.inteligencia.left + m.inteligencia.right) / 2;
-    expect(Math.abs(centro - m.anchoUtil / 2), "el titular no va centrado").toBeLessThanOrEqual(3);
+    expect(m.lineas, "el titular son tres líneas (.ln)").toBe(3);
+    expect(m.filasPorLinea, "una línea del titular se parte en dos").toEqual([1, 1, 1]);
+    // The headline centred in the page, between the two corners' columns: every line.
+    for (const centro of m.centros) {
+      expect(Math.abs(centro - m.anchoUtil / 2), "una línea del titular no va centrada").toBeLessThanOrEqual(3);
+    }
     expect(m.rojo.right, "la esquina roja no queda a la izquierda del panel").toBeLessThanOrEqual(m.panel.left + 0.5);
     expect(m.azul.left, "la esquina azul no queda a la derecha del panel").toBeGreaterThanOrEqual(m.panel.right - 0.5);
     expect(m.panel.top, "el panel no va debajo del titular").toBeGreaterThan(m.h1.bottom);
