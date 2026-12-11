@@ -66,33 +66,72 @@ function fight(extra: Partial<FightDetail> = {}): FightDetail {
 const texto = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
 describe("NextBoutFaceOff (ficha)", () => {
-  it("with odds, the panel has the bar «Favorito de las casas», red left and blue right, adding up to 100 %", () => {
+  // d-7 «A + C» (T2): «Favorito de las casas» is the section's banda foco
+  // (CasasFoco): HIS percentage is the protagonist figure, in his corner's
+  // colour, and the bar is red filled against blue hatched. Until d-7 it was
+  // the shared CasasPred (both corners in solid colour, no figure).
+  it("with odds, the panel has «Favorito de las casas» as its banda foco, red left and blue right, adding up to 100 %", () => {
     // 1.62 / 2.35 → 59 % / 41 % without the bookmaker's margin.
     const html = renderToStaticMarkup(
-      createElement(NextBoutFaceOff, { fight: fight({ oddsRed: 1.62, oddsBlue: 2.35 }), count: 1 }),
+      createElement(NextBoutFaceOff, { fight: fight({ oddsRed: 1.62, oddsBlue: 2.35 }), count: 1, fighterId: 1 }),
     );
-    expect(html).toContain('class="pred"');
+    expect(html).toMatch(/class="cfoco"[^>]*data-own="red"/);
+    expect(html).toContain('class="foco-cifra ');
     expect(texto(html)).toContain("Favorito de las casas");
-    expect(html).toMatch(/class="pred__r"[^>]*--w:59%/);
-    expect(html).toMatch(/class="pred__b"[^>]*--w:41%/);
+    expect(html).toMatch(/<b class="num num-foco">59 %<\/b>/);
+    expect(html).toMatch(/class="cfoco__r"[^>]*--w:59%/);
+    expect(html).toMatch(/class="cfoco__b hb"[^>]*--w:41%/);
     expect(html).toContain("Las casas de apuestas dan a Israel Adesanya un 59 % y a Shara Magomedov un 41 %");
     // `rotulo-casas`: a bar from odds never calls itself the model's.
     expect(texto(html)).not.toContain("Predicción del modelo");
+    // The shared bar of the other pages is not drawn here any more.
+    expect(html).not.toContain('class="pred__bar"');
   });
 
-  it("without odds there is no bar", () => {
-    const html = renderToStaticMarkup(createElement(NextBoutFaceOff, { fight: fight(), count: 1 }));
+  it("D3: on the blue corner's page his figure is his, in blue, and the corners stay where they are", () => {
+    const html = renderToStaticMarkup(
+      createElement(NextBoutFaceOff, { fight: fight({ oddsRed: 1.62, oddsBlue: 2.35 }), count: 1, fighterId: 2 }),
+    );
+    expect(html).toMatch(/class="cfoco"[^>]*data-own="blue"/);
+    expect(html).toMatch(/<b class="num num-foco t-blue">41 %<\/b>/);
+    // the red corner is still Adesanya, on the left; the bar still starts red
+    expect(html).toMatch(/data-face-off-corner="red"[\s\S]*Israel Adesanya[\s\S]*data-face-off-corner="blue"/);
+    expect(html).toMatch(/class="cfoco__r"[^>]*--w:59%/);
+  });
+
+  it("without odds there is no bar and no figure: the band says the odds are not out yet", () => {
+    const html = renderToStaticMarkup(createElement(NextBoutFaceOff, { fight: fight(), count: 1, fighterId: 1 }));
     expect(html).not.toContain('class="pred"');
+    expect(html).not.toContain("cfoco__bar");
+    expect(html).not.toMatch(/<b class="num num-foco/);
     expect(texto(html)).not.toContain("Favorito de las casas");
+    expect(texto(html)).toContain("Las casas aún no dan cuotas");
+  });
+
+  it("the ficha's tape carries a bar under each measure (5 rows); the fight page's tape, none", () => {
+    const full = (id: number, name: string, over: Partial<FightCompetitor>): FightCompetitor => ({
+      ...corner(id, name),
+      weightGrams: 70300,
+      legReachCm: 104,
+      birthDate: "1989-10-17",
+      ...over,
+    });
+    const f = fight({ red: full(1, "Charles Oliveira", { heightCm: 178 }), blue: full(2, "Diego Lopes", { heightCm: 180 }) });
+    const ficha = renderToStaticMarkup(createElement(NextBoutFaceOff, { fight: f, count: 1, fighterId: 1 }));
+    expect(ficha.match(/class="cr"/g) ?? []).toHaveLength(5);
+    expect(ficha).toMatch(/class="cr__l"><i style="--w:98\.9%"><\/i>/);
+    expect(ficha).toMatch(/class="cr__r"><i class="hb" style="--w:100%"><\/i>/);
+    const pelea = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: f }));
+    expect(pelea).not.toContain('class="cr"');
   });
 
   it("the rank goes on each plate when there is one («Esquina roja · #9», «Esquina azul · C»)", () => {
     const html = renderToStaticMarkup(
-      createElement(NextBoutFaceOff, { fight: fight(), count: 1, ranks: { red: "#9", blue: "C" } }),
+      createElement(NextBoutFaceOff, { fight: fight(), count: 1, fighterId: 1, ranks: { red: "#9", blue: "C" } }),
     );
     expect(texto(html)).toContain("Esquina roja · #9");
     expect(texto(html)).toContain("Esquina azul · C");
-    const sin = renderToStaticMarkup(createElement(NextBoutFaceOff, { fight: fight(), count: 1 }));
+    const sin = renderToStaticMarkup(createElement(NextBoutFaceOff, { fight: fight(), count: 1, fighterId: 1 }));
     expect(sin).not.toContain("l3__rk");
   });
 
@@ -100,7 +139,7 @@ describe("NextBoutFaceOff (ficha)", () => {
   // under it; the data plate keeps only country and record.
   it("the nickname sits on the name's plate, not on the country's («Do Bronxs» under Charles Oliveira)", () => {
     const red = { ...corner(1, "Charles Oliveira"), nickname: "Do Bronxs", nationality: "Brazil" };
-    const html = renderToStaticMarkup(createElement(NextBoutFaceOff, { fight: fight({ red }), count: 1 }));
+    const html = renderToStaticMarkup(createElement(NextBoutFaceOff, { fight: fight({ red }), count: 1, fighterId: 1 }));
     const nombre = html.match(/<p class="l3__name">[\s\S]*?<\/p>/)?.[0] ?? "";
     const datos = html.match(/<p class="l3__sub">[\s\S]*?<\/p>/)?.[0] ?? "";
     expect(texto(nombre)).toBe("Charles Oliveira «Do Bronxs»");
@@ -112,7 +151,7 @@ describe("NextBoutFaceOff (ficha)", () => {
   // Review of 29-nov: on the fighter page the face-off starts ~1.900 px down at
   // 390, and its two <img> loaded eagerly, competing with the hero's LCP.
   it("its photos load lazily: it sits far below the first screen", () => {
-    const html = renderToStaticMarkup(createElement(NextBoutFaceOff, { fight: fight(), count: 1 }));
+    const html = renderToStaticMarkup(createElement(NextBoutFaceOff, { fight: fight(), count: 1, fighterId: 1 }));
     const fotos = html.match(/<img[^>]*data-testid="face-off-photo"[^>]*>/g) ?? [];
     expect(fotos).toHaveLength(2);
     for (const foto of fotos) expect(foto).toContain('loading="lazy"');
@@ -125,6 +164,7 @@ describe("NextBoutFaceOff (ficha)", () => {
       createElement(NextBoutFaceOff, {
         fight: fight({ prelimsTime: "2026-12-05 15:00:00+00", startTime: "2026-12-05 18:00:00+00" }),
         count: 1,
+        fighterId: 1,
       }),
     );
     expect(html).toContain('class="clock"');
@@ -140,19 +180,20 @@ describe("NextBoutFaceOff (ficha)", () => {
       createElement(NextBoutFaceOff, {
         fight: fight({ prelimsTime: "2026-12-05 15:00:00+00", startTime: "2026-12-05 18:00:00+00" }),
         count: 1,
+        fighterId: 1,
       }),
     );
     expect(html).toContain(
       'role="timer" aria-label="Cuenta atrás hasta las preliminares del sábado 5 de diciembre a las 15:00"',
     );
     const soloEstelar = renderToStaticMarkup(
-      createElement(NextBoutFaceOff, { fight: fight({ startTime: "2026-12-06 03:00:00+00" }), count: 1 }),
+      createElement(NextBoutFaceOff, { fight: fight({ startTime: "2026-12-06 03:00:00+00" }), count: 1, fighterId: 1 }),
     );
     expect(soloEstelar).toContain('aria-label="Cuenta atrás hasta el estelar del domingo 6 de diciembre a las 03:00"');
   });
 
   it("without any time there is no countdown (not even to midnight of the day)", () => {
-    const html = renderToStaticMarkup(createElement(NextBoutFaceOff, { fight: fight(), count: 1 }));
+    const html = renderToStaticMarkup(createElement(NextBoutFaceOff, { fight: fight(), count: 1, fighterId: 1 }));
     expect(html).not.toContain('class="clock"');
     expect(html).not.toContain('role="timer"');
   });

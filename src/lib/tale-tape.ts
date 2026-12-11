@@ -50,6 +50,11 @@ export type TapeRow = {
   blueTone?: ResultTone | null;
   /** Words, not figures: drawn a size smaller so they fit their cell. */
   text?: boolean;
+  /** d-7 (T2): the numbers behind a measured row (altura, peso, alcance,
+   *  pierna, edad), for the fighter page's small bars. null = that side has no
+   *  data; absent = the row is not a measure (récord, última pelea, guardia). */
+  redN?: number | null;
+  blueN?: number | null;
 };
 
 const LAST_RESULT_LABEL: Record<ResultTone, string> = {
@@ -128,6 +133,8 @@ export function buildTapeRows(
     red: formatHeight(red.heightCm),
     blue: formatHeight(blue.heightCm),
     adv: higher(red.heightCm, blue.heightCm),
+    redN: red.heightCm,
+    blueN: blue.heightCm,
   });
 
   if (hasAny(red.weightGrams, blue.weightGrams)) {
@@ -137,6 +144,8 @@ export function buildTapeRows(
       red: formatWeight(red.weightGrams ?? null),
       blue: formatWeight(blue.weightGrams ?? null),
       adv: null,
+      redN: red.weightGrams ?? null,
+      blueN: blue.weightGrams ?? null,
     });
   }
 
@@ -146,6 +155,8 @@ export function buildTapeRows(
     red: formatReach(red.reachCm),
     blue: formatReach(blue.reachCm),
     adv: higher(red.reachCm, blue.reachCm),
+    redN: red.reachCm,
+    blueN: blue.reachCm,
   });
 
   if (hasAny(red.legReachCm, blue.legReachCm)) {
@@ -155,6 +166,8 @@ export function buildTapeRows(
       red: formatReach(red.legReachCm ?? null),
       blue: formatReach(blue.legReachCm ?? null),
       adv: higher(red.legReachCm, blue.legReachCm),
+      redN: red.legReachCm ?? null,
+      blueN: blue.legReachCm ?? null,
     });
   }
 
@@ -167,6 +180,8 @@ export function buildTapeRows(
       red: redAge != null ? String(redAge) : "—",
       blue: blueAge != null ? String(blueAge) : "—",
       adv: null,
+      redN: redAge,
+      blueN: blueAge,
     });
   }
 

@@ -15,8 +15,9 @@ import type { FichaDetail, FichaUpcomingBout } from "./comun";
 
 export type NextFight = ComponentProps<typeof NextBoutFaceOff>["fight"];
 
-// `fighterId` is not read yet: T2 (d-7) uses it to find his corner.
+// `fighterId` finds his corner (d-7, D3): his figure in «Favorito de las casas».
 export function ProximoSection({
+  fighterId,
   nextFight,
   upcomingBouts,
   rankings,
@@ -36,6 +37,7 @@ export function ProximoSection({
       {nextFight ? (
         <NextBoutFaceOff
           fight={nextFight}
+          fighterId={fighterId}
           count={upcomingBouts.length}
           ranks={{
             red: fighterRankLabel(rankings, nextFight.red.id, nextFight.weightClass),

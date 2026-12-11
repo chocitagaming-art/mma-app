@@ -1,6 +1,220 @@
 /* /fighters/[id] · d-7 «A + C» · 2 · Próximo combate (secciones/proximo.tsx).
    Only this section's rules, all under .ficha, all in @layer components.
-   Imported by page.tsx after ficha.css and ficha-foco.css. */
+   Imported by page.tsx after ficha.css and ficha-foco.css.
+
+   Op-AC-foco-y-esquinas §2: the next bout is a duel, so it takes the colours of
+   its corners. «Favorito de las casas» (CasasFoco, components/fighter/
+   casas-foco.tsx) is the section's banda foco: HIS figure big in his corner's
+   colour, the rival's small in the other; red filled against blue hatched.
+   Under it, the tape as a mirrored list (red values on the left, blue on the
+   right) with a small bar under each measure (TaleTape `bars`, only here).
+
+   🪤 The face-off (FaceOff, TaleTape) is shared with the home, /eventos,
+   /fights and /enfrentamiento: every rule here hangs from
+   `.ficha [data-face-off="ficha"]`. The container queries of
+   retransmision.css (§20, `.ctape--fit[data-mid=…]`) reach (0,5,0) on the
+   values: these go one class above. */
 
 @layer components {
+  /* ── «Favorito de las casas»: the duel plate ─────────────────────────── */
+  .ficha .cfoco {
+    margin-top: var(--s3);
+    padding: 18px 18px 16px;
+    background: var(--air-plate);
+    border-left: 5px solid var(--tally-hot);
+    border-right: 5px solid var(--blue-hot);
+    text-align: left;
+    /* the face-off's centre panel is narrower than the mock-up's (≈ 380 px at
+       1440, ≈ 330 at 390): the figures scale with the plate, not the window */
+    container-type: inline-size;
+  }
+  .ficha .cfoco__h {
+    margin: 0 0 10px;
+    font-size: 11px;
+    color: var(--air-ink-2);
+  }
+
+  /* inside, the banda foco goes bare (the plate is .cfoco): his figure and the rival's */
+  .ficha .cfoco .foco-cifra {
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .ficha .cfoco .foco-cifra__t {
+    flex: 0 1 auto;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 18px;
+    line-height: 1;
+    font-stretch: 72%;
+  }
+  .ficha .cfoco .foco-cifra__txt {
+    flex: none;
+  }
+  .ficha .cfoco .num-foco {
+    font-size: clamp(48px, 22cqi, 104px);
+  }
+  .ficha .cfoco .foco-cifra__aside {
+    min-width: 0;
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+  }
+  .ficha .cfoco__vs {
+    flex: none;
+    align-self: center;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+    background: var(--air-plate-2);
+    font: 800 15px/1 var(--f-display);
+    color: var(--air-ink);
+  }
+  .ficha .cfoco__rv {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    text-align: right;
+  }
+  .ficha .cfoco__n {
+    font: 800 clamp(28px, 11cqi, 48px) / 0.8 var(--f-display);
+    font-stretch: 80%;
+    white-space: nowrap;
+    color: var(--tally-hot);
+  }
+  .ficha .cfoco__n.t-blue {
+    color: var(--blue-hot);
+  }
+  .ficha .cfoco__nm {
+    font: 800 18px/1 var(--f-display);
+    font-stretch: 72%;
+    text-transform: uppercase;
+    color: var(--air-ink-2);
+  }
+
+  /* D3 · his page in the blue corner: red stays on the left, so his figure goes right */
+  .ficha .cfoco[data-own="blue"] .foco-cifra,
+  .ficha .cfoco[data-own="blue"] .foco-cifra__aside {
+    flex-direction: row-reverse;
+  }
+  .ficha .cfoco[data-own="blue"] .foco-cifra__t {
+    align-items: flex-end;
+    text-align: right;
+  }
+  .ficha .cfoco[data-own="blue"] .cfoco__rv {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  /* the bar: red filled against blue hatched (.hb, ficha-foco.css) */
+  .ficha .cfoco__bar {
+    display: flex;
+    gap: 3px;
+    height: 16px;
+    margin-top: 14px;
+  }
+  .ficha .cfoco__r,
+  .ficha .cfoco__b {
+    flex: 0 1 var(--w);
+    min-width: 0;
+  }
+  .ficha .cfoco__r {
+    background: var(--tally-fill);
+  }
+  .ficha .cfoco__leg {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: var(--air-ink-3);
+  }
+  .ficha .panel .cfoco__nota {
+    margin: 8px 0 var(--s3);
+  }
+
+  /* without odds: the plate with its words, no figure */
+  .ficha .cfoco--sin .foco-cifra__t {
+    font-size: 20px;
+    font-stretch: 80%;
+  }
+
+  /* the records under the names, in their corner's colour */
+  .ficha [data-face-off="ficha"] .cara__c--r .l3__sub b {
+    color: var(--tally-hot);
+  }
+  .ficha [data-face-off="ficha"] .cara__c--b .l3__sub b {
+    color: var(--blue-hot);
+  }
+
+  /* ── the tape: a mirrored list, red values left and blue right ───────── */
+  .ficha [data-face-off="ficha"] {
+    /* the label column: 112 px on the phone (as the tape had), the mock-up's 150 on the desktop */
+    --cr-k: clamp(112px, 20vw, 150px);
+  }
+  .ficha [data-face-off="ficha"] .ctape.ctape--fit {
+    grid-template-columns: 1fr;
+    max-width: 760px;
+    margin-inline: auto;
+  }
+  .ficha [data-face-off="ficha"] .ctape--fit .ctape__c {
+    grid-template-columns: 1fr var(--cr-k) 1fr;
+    grid-template-areas: "l k r" "cr cr cr";
+    align-items: center;
+    gap: 0 10px;
+    margin: -1px 0 0;
+    padding: 9px 0;
+    border-left: 0;
+  }
+  /* the mock-up's values: reading text, a size under the display figures */
+  .ficha [data-face-off="ficha"] .ctape--fit .ctape__c .v {
+    font: 600 0.95rem/1.2 var(--f-text);
+  }
+  .ficha [data-face-off="ficha"] .ctape--fit .ctape__c .v.l {
+    justify-content: flex-end;
+    text-align: right;
+    color: var(--tally-hot);
+  }
+  .ficha [data-face-off="ficha"] .ctape--fit .ctape__c .v.r {
+    justify-content: flex-start;
+    color: var(--blue-hot);
+  }
+  /* the colour already says the side: no squares */
+  .ficha [data-face-off="ficha"] .ctape--fit .ctape__c .v.l::before,
+  .ficha [data-face-off="ficha"] .ctape--fit .ctape__c .v.r::after {
+    content: none;
+  }
+
+  /* the small bar under each measure (TaleTape `bars`): his share against the larger figure */
+  .ficha [data-face-off="ficha"] .cr {
+    grid-area: cr;
+    display: grid;
+    grid-template-columns: 1fr var(--cr-k) 1fr;
+    column-gap: 10px;
+    height: 5px;
+    margin-top: 6px;
+  }
+  .ficha [data-face-off="ficha"] .cr__l {
+    display: flex;
+    justify-content: flex-end;
+  }
+  .ficha [data-face-off="ficha"] .cr__r {
+    grid-column: 3;
+    display: flex;
+  }
+  .ficha [data-face-off="ficha"] .cr i {
+    display: block;
+    width: var(--w);
+  }
+  .ficha [data-face-off="ficha"] .cr__l i {
+    background: var(--tally-fill);
+  }
+  .ficha [data-face-off="ficha"] .cr__r i {
+    border-width: 1px;
+  }
 }

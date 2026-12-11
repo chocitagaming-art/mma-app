@@ -26,7 +26,9 @@ describe("SplitBar", () => {
 });
 
 describe("nobody draws the bar by hand any more", () => {
-  for (const ruta of ["../fight/fight-face-off.tsx", "../market-model-comparison.tsx"]) {
+  // d-7 (T2): the fighter page's «Favorito de las casas» band (casas-foco.tsx)
+  // draws its own hatched bar, but with splitPercents and CASAS_NOTE from here.
+  for (const ruta of ["../fight/fight-face-off.tsx", "../market-model-comparison.tsx", "../fighter/casas-foco.tsx"]) {
     it(`${ruta.split("/").pop()} uses SplitBar / CasasPred`, () => {
       const src = readFileSync(fileURLToPath(new URL(ruta, import.meta.url)), "utf8");
       expect(src).not.toContain('className="pred__bar"');

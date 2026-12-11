@@ -6,6 +6,7 @@ import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { FaceOff, type FaceOffFighter } from "@/components/broadcast/face-off";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { CasasPred } from "@/components/broadcast/split-bar";
+import { CasasFoco } from "@/components/fighter/casas-foco";
 import { EventCountdown } from "@/components/home/event-countdown";
 import { ModelPanel } from "@/components/market-model-comparison";
 import {
@@ -571,8 +572,11 @@ export function NextBoutFaceOff({
   fight,
   count,
   ranks,
+  fighterId,
 }: {
   fight: FightDetail;
+  /** Whose page this is (d-7, D3): his corner is not always the red one. */
+  fighterId: number;
   /** Bouts announced in total (the rest are listed under it). */
   count: number;
   /** «#9» / «C» per corner, from the current rankings (fighterRankLabel). */
@@ -589,6 +593,11 @@ export function NextBoutFaceOff({
     earlyPrelimsTime: fight.earlyPrelimsTime ?? null,
   };
   const hasTime = firstSegmentStart({ eventDate: null, ...times }) != null;
+  // d-7 «A + C» (T2): «Favorito de las casas» is this section's banda foco,
+  // HIS figure in his corner's colour. Not CasasBar: that one is shared with
+  // /fights and /eventos and does not change (crítica A4).
+  const market = marketFavorite(fight.oddsRed, fight.oddsBlue);
+  const own = fight.blue.id != null && fight.blue.id === fighterId ? "blue" : "red";
   return (
     <FaceOff
       variant="ficha"
@@ -625,6 +634,14 @@ export function NextBoutFaceOff({
               </>
             }
           />
+          {/* Op-AC §2: the band right under the event's date, before the countdown */}
+          <CasasFoco
+            redImplied={market?.redImplied ?? null}
+            red={{ name: fight.red.name }}
+            blue={{ name: fight.blue.name }}
+            own={own}
+            division={fight.weightClass ? formatWeightClass(fight.weightClass) : null}
+          />
           {hasTime ? <EventCountdown look="clock" eventDate={null} {...times} /> : null}
           <div className="fin">
             <div className="fin__m">
@@ -645,7 +662,6 @@ export function NextBoutFaceOff({
               ) : null}
             </p>
           </div>
-          <CasasBar fight={fight} />
         </>
       }
       tape={buildTapeRows(fight.red, fight.blue, { lastFight: true })}
