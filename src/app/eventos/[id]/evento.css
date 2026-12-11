@@ -750,6 +750,54 @@
       inset 0 -3px 0 var(--ink),
       inset 0 0 0 1px var(--rule);
   }
+  /* caras-busto (the owner, 11-dic, option A of maqueta-cabezas): no box. The
+     bust (card-row.tsx BUST_BOX, 88 px high) stands on the column's foot and
+     rises above it; its sides fade out instead of being cut by a frame. The
+     foot is a thin rule, the winner's a 3 px white one, drawn OVER the photo
+     (an inset shadow would sit under the shoulders). */
+  .evd .fr__av--bust {
+    width: 76px;
+    height: 64px;
+    overflow: visible;
+    background: none;
+    box-shadow: none;
+  }
+  /* the shoulders fade out before the column's edge (24 %), and the column
+     keeps 6 px more air on the name's side: the «Actuación» plate under the
+     name never touches the photo (the owner, 11-dic) */
+  .evd .fr__av--bust > div {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 24%, #000 76%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 24%, #000 76%, transparent 100%);
+  }
+  .evd .fr__f--r .fr__av--bust {
+    margin-right: 6px;
+  }
+  .evd .fr__f--b .fr__av--bust {
+    margin-left: 6px;
+  }
+  .evd .fr__av--bust::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: var(--rule);
+  }
+  .evd .fr__f.win .fr__av--bust {
+    box-shadow: none;
+  }
+  /* a row with a result on one line: three more columns (method, round, odds),
+     so a narrower column (card-row.tsx BUST_BOX_RESULT, 80 px high) */
+  @media (min-width: 1101px) {
+    .evd .fr__av--bust.fr__av--res {
+      width: 64px;
+    }
+  }
+  .evd .fr__f.win .fr__av--bust::after {
+    height: 3px;
+    background: var(--ink);
+  }
   .evd .fr__div .plate {
     margin-top: 7px;
   }
@@ -1086,8 +1134,12 @@
 
   /* ---------- the desktop rows (≥ 1101 px): one line per fight ---------- */
   @media (min-width: 1101px) {
+    /* caras-busto (11-dic): the division and odds columns gave 44 px back to
+       the names (with the 56 px box 11 of the 28 names of 1105 already broke at
+       1440 px; they were 44 px wide at 1101). The round keeps its 84 px: at 76
+       «R5 · 5:00» broke in two. */
     .evd .board .fr {
-      grid-template-columns: 110px minmax(0, 1fr) 30px minmax(0, 1fr) 150px 84px 170px 44px;
+      grid-template-columns: 96px minmax(0, 1fr) 30px minmax(0, 1fr) 150px 84px 140px 44px;
     }
     .evd .board--next .fr {
       grid-template-columns: 110px minmax(0, 1fr) 30px minmax(0, 1fr) 200px 44px;
@@ -1167,6 +1219,10 @@
     .evd .fr__av {
       width: 52px;
       height: 52px;
+    }
+    .evd .fr__av--bust {
+      width: 60px;
+      height: 56px;
     }
     .evd .rx {
       grid-template-columns: 1fr;

@@ -18,7 +18,8 @@ import "./evento.css";
 function Corner({ side }: { side: "r" | "b" }) {
   return (
     <span className={`fr__f fr__f--${side}`}>
-      <span className="fr__av">
+      {/* caras-busto: the same 76/60 px column as the real bust, so nothing jumps */}
+      <span className="fr__av fr__av--bust">
         <span className="sk size-full" />
       </span>
       <span className="fr__n">

@@ -41,6 +41,46 @@ describe("evento.css: the card rows' faces (r-9)", () => {
   });
 });
 
+// caras-busto (the owner, 11-dic, option A of maqueta-cabezas): on /eventos and
+// /ufc-hoy the face has no box: a bigger bust over a thin rule, 76 px wide and
+// 64 high (60 × 56 on a phone), the photo rising above it.
+describe("evento.css: the card rows' bust (caras-busto)", () => {
+  const bustRules = () => {
+    const phoneStart = css.indexOf("@media (max-width: 700px)");
+    const phoneEnd = css.indexOf("@media", phoneStart + 1);
+    return [...css.matchAll(/\.evd \.fr__av--bust \{([^}]*)\}/g)].map((m) => ({
+      phone: (m.index ?? 0) > phoneStart && (m.index ?? 0) < phoneEnd,
+      body: m[1],
+    }));
+  };
+
+  it("76 × 64 px from 701 px up, no box and the bust may rise out of it", () => {
+    const desktop = bustRules().filter((r) => !r.phone);
+    expect(desktop).toHaveLength(1);
+    expect(desktop[0].body).toMatch(/width:\s*76px/);
+    expect(desktop[0].body).toMatch(/height:\s*64px/);
+    expect(desktop[0].body).toMatch(/overflow:\s*visible/);
+    expect(desktop[0].body).toMatch(/background:\s*none/);
+    expect(desktop[0].body).toMatch(/box-shadow:\s*none/);
+  });
+
+  it("60 × 56 px on a phone (≤700 px)", () => {
+    const phone = bustRules().filter((r) => r.phone);
+    expect(phone).toHaveLength(1);
+    expect(phone[0].body).toMatch(/width:\s*60px/);
+    expect(phone[0].body).toMatch(/height:\s*56px/);
+  });
+
+  it("a row with a result on one line (≥1101 px): a 64 px column, so the names keep their width", () => {
+    expect(css).toMatch(/@media \(min-width: 1101px\) \{\s*\.evd \.fr__av--bust\.fr__av--res \{\s*width:\s*64px;/);
+  });
+
+  it("the foot: a 1 px rule, the winner's 3 px in white, over the photo", () => {
+    expect(css).toMatch(/\.evd \.fr__av--bust::after \{[^}]*height:\s*1px[^}]*background:\s*var\(--rule\)/);
+    expect(css).toMatch(/\.evd \.fr__f\.win \.fr__av--bust::after \{[^}]*height:\s*3px[^}]*background:\s*var\(--ink\)/);
+  });
+});
+
 describe("evento.css: the «Dónde verlo» chevron (r-8)", () => {
   it("open beats hover: the open rule also names :hover", () => {
     expect(css).toMatch(/\.evd \.ev-watch\[aria-expanded="true"\]:hover \.chev/);
