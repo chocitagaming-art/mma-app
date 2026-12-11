@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { layoutRankChart, rankChartSummary } from "@/lib/ranking-chart";
+import { buildRankTabs, layoutRankChart, rankChartSummary } from "@/lib/ranking-chart";
 import { buildRankSeries, rankMilestones, type RankSnapshots } from "@/lib/ranking-story";
 import type { FighterRankingHistoryEntry } from "@/lib/types";
 
@@ -96,6 +96,37 @@ describe("layoutRankChart", () => {
   it("is deterministic (same input, same drawing: server and client agree)", () => {
     const [s] = buildRankSeries(LONG, LONG_SNAPS);
     expect(layoutRankChart(s, rankMilestones(s, []), "wide")).toEqual(layoutRankChart(s, rankMilestones(s, []), "wide"));
+  });
+});
+
+describe("buildRankTabs: the band's figure (d-7 «A + C», crítica A10)", () => {
+  it("each tab carries its own figure, from its own headline", () => {
+    const tabs = buildRankTabs(
+      [
+        row("lightweight", "2023-01-01", 0, true),
+        row("lightweight", "2023-06-01", 3),
+        row("mens_pound_for_pound", "2023-01-01", 5),
+        row("mens_pound_for_pound", "2023-06-01", 12),
+      ],
+      [],
+      null,
+    );
+    expect(tabs.map((t) => [t.key, t.focus])).toEqual([
+      ["lightweight", { figure: "#3", tone: "key" }],
+      // «Su mejor puesto del libra por libra: número 5» (today the 12): the headline's own figure
+      ["mens_pound_for_pound", { figure: "#5", tone: "key" }],
+    ]);
+  });
+
+  it("a current champion: gold «C»; an old one («Fue campeón hasta…»): no figure", () => {
+    const [now] = buildRankTabs([row("middleweight", "2023-01-01", 0, true), row("middleweight", "2023-06-01", 0, true)], [], {
+      middleweight: ["2023-01-01", "2023-06-01"],
+    });
+    expect(now.focus).toEqual({ figure: "C", tone: "belt" });
+    const [old] = buildRankTabs([row("heavyweight", "2023-01-01", 0, true), row("heavyweight", "2023-03-01", 0, true)], [], {
+      heavyweight: ["2023-01-01", "2023-03-01", "2023-06-01"],
+    });
+    expect(old.focus).toBeUndefined();
   });
 });
 

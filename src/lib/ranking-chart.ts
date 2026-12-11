@@ -3,9 +3,11 @@ import {
   dayIndex,
   dayMonthYear,
   monthTick,
+  rankFocus,
   rankHeadline,
   rankLabel,
   rankMilestones,
+  type RankFocus,
   type RankHeadline,
   type RankMilestone,
   type RankSeries,
@@ -213,6 +215,8 @@ export type RankTab = {
   key: string;
   label: string;
   headline: RankHeadline;
+  /** The band's figure (d-7): from the headline's own <b>; none for «Fue campeón hasta…». */
+  focus?: RankFocus;
   summary: string;
   milestones: RankMilestone[];
   wide: ChartGeometry;
@@ -230,10 +234,13 @@ export function buildRankTabs(
   return buildRankSeries(rows, snapshots).map((s) => {
     const milestones = rankMilestones(s, fights);
     const wide = layoutRankChart(s, milestones, "wide");
+    const headline = rankHeadline(s);
+    const focus = rankFocus(headline, s);
     return {
       key: s.division,
       label: s.label,
-      headline: rankHeadline(s),
+      headline,
+      ...(focus ? { focus } : {}),
       summary: rankChartSummary(s),
       milestones,
       wide,
