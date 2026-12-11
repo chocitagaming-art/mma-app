@@ -31,6 +31,22 @@ describe("/fighters/[id]: el esqueleto de carga", () => {
     expect(css).toMatch(/\.ficha\.ficha--carga\s*\{[^}]*min-height:\s*100svh/);
   });
 
+  // d-7 «A + C» (T1): the streak is a «banda foco» now (a flat plate with a
+  // 5 px rule on the left, the XL figure and its words). The skeleton draws the
+  // same band with the system's shapes, so the column does not jump when the
+  // real one swaps in. Its CSS is the header's own sheet, which loading.tsx
+  // imports (the page's sheets do not load with the skeleton).
+  it("la racha es una banda foco: placa con filete, la cifra XL y sus palabras", () => {
+    expect(html).toMatch(
+      /<div class="fh__side"><div class="sk-foco"><span class="sk sk--xl"><\/span><span class="sk sk--words"><\/span><\/div>/,
+    );
+    const source = readFileSync(join(process.cwd(), "src/app/fighters/[id]/loading.tsx"), "utf8");
+    expect(source).toContain('import "./ficha-ac-cabecera.css";');
+    const css = readFileSync(join(process.cwd(), "src/app/fighters/[id]/ficha-ac-cabecera.css"), "utf8");
+    expect(css).toMatch(/\.ficha \.sk-foco\s*\{[^}]*background:\s*var\(--air-plate\)/);
+    expect(css).toMatch(/\.ficha \.sk-foco\s*\{[^}]*border-left:\s*5px solid/);
+  });
+
   it("dice que carga, sin h1 y sin listas de verdad", () => {
     expect(html).toContain('role="status"');
     expect(html).not.toMatch(/<h1[\s>]/);

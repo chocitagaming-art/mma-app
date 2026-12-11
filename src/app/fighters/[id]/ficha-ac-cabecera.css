@@ -1,6 +1,89 @@
 /* /fighters/[id] · d-7 «A + C» · 1 · Cabecera (secciones/cabecera.tsx).
    Only this section's rules, all under .ficha, all in @layer components.
-   Imported by page.tsx after ficha.css and ficha-foco.css. */
+   Imported by page.tsx after ficha.css and ficha-foco.css, and by loading.tsx
+   (the skeleton's band: the page's other sheets do not load with it).
+
+   The streak is the section's «banda foco» (FocoCifra, Op-AC-foco-y-esquinas
+   §1): a flat plate (D5) with a 5 px rule on the left, the figure at 120 px
+   and its words in two lines at 34 px. The figure stays the page's one
+   .num-xl (D1), grown only here. The squares under it stay grey. */
 
 @layer components {
+  /* the band: the mock-up's 18 / 22 px padding and 18 px gap */
+  .ficha .fh .foco-cifra {
+    gap: var(--s3) 18px;
+    margin: 0 0 var(--s4);
+    padding: 18px 22px;
+  }
+  /* The plate is solid: the dark veil every cage headline carries
+     (retransmision.css, .jaula .titular::before) would only smudge the photo
+     around the band. Contrast on the plate: #ff4f56 on #1a1a20 = 5.6:1. */
+  .ficha .fh .foco-cifra .titular::before {
+    content: none;
+  }
+  /* the words: 34 px at 1440, a step down where the third column narrows
+     (1024: ~250 px); they drop under the figure rather than overflow */
+  .ficha .fh .foco-cifra__t.racha-t {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2) 18px;
+    margin: 0;
+    font-size: clamp(1.5rem, 2.4vw, 2.125rem);
+    line-height: 0.95;
+  }
+  .ficha .fh .racha-t .num-xl {
+    font-size: clamp(84px, 8.4vw, 120px);
+    font-stretch: 80%;
+    line-height: 0.8;
+  }
+  /* a small basis keeps the words NEXT TO the figure, breaking in two lines
+     («Victorias / seguidas», balanced by .titular); only when not even one
+     word fits do they drop under it */
+  .ficha .fh .racha-t .foco-cifra__txt {
+    flex: 1 1 4.5em;
+    min-width: 0;
+    padding-bottom: 0;
+  }
+  /* «Sin racha activa» / «Aún sin peleas en la UFC»: words only, a step down */
+  .ficha .fh .foco-cifra__t.racha-t--none {
+    font-size: clamp(1.6rem, 2.4vw, 2.2rem);
+  }
+
+  /* loading.tsx: the same band with the system's shapes. Its height is the
+     real one's: the figure's line (0.8 × its size) plus the padding. */
+  .ficha .sk-foco {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin: 0 0 var(--s4);
+    padding: 18px 22px;
+    background: var(--air-plate);
+    border-left: 5px solid color-mix(in srgb, var(--ink) 11%, transparent);
+  }
+  .ficha .sk-foco .sk--xl {
+    width: clamp(48px, 4.8vw, 64px);
+    height: clamp(67px, 6.72vw, 96px);
+    margin: 0;
+  }
+  .ficha .sk-foco .sk--words {
+    width: 45%;
+    height: 64px;
+  }
+
+  /* one column (phone and small tablet): the band takes the whole width, so
+     the figure goes back to the mock-up's 120 px and the words to 34 px */
+  @media (max-width: 900px) {
+    .ficha .fh .racha-t .num-xl {
+      font-size: 120px;
+    }
+    .ficha .fh .foco-cifra__t.racha-t {
+      font-size: 2.125rem;
+    }
+    .ficha .sk-foco .sk--xl {
+      width: 64px;
+      height: 96px;
+    }
+  }
 }

@@ -9,6 +9,7 @@ import { ResultMark } from "@/components/broadcast/result-mark";
 import { Pais } from "@/components/country-flag";
 import { FavoriteToggle } from "@/components/favorites/favorite-toggle";
 import { FighterFullBody } from "@/components/fighter/fighter-full-body";
+import { FocoCifra } from "@/components/fighter/foco-cifra";
 import { FighterSocialLinks } from "@/components/fighter/fighter-social-links";
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { computeDivisionHistory, formatDivisionStint } from "@/lib/division-history";
@@ -39,7 +40,8 @@ import { recordLabels, type FichaDetail, type FichaUpcomingBout } from "./comun"
 // 1 · Presentation over the cage (.fh): «Luchadores» to go back, the plates,
 // the name (the page's one h1), the record «Carrera» / «En la UFC», the
 // actions; the fighter at full height in the middle; on the right the streak
-// in squares (newest on the LEFT) with the page's one XL figure, the last fight
+// in squares (newest on the LEFT) under its «banda foco» with the page's one XL
+// figure (d-7 «A + C»), the last fight
 // and the way to the next one; the data strip at the foot. A debutant with no
 // fight gets the empty state, never a row of zeros. Styles: ficha.css §1 and
 // ficha-ac-cabecera.css.
@@ -239,13 +241,22 @@ export function CabeceraSection({
         <div className="fh__side">
           {racha ? (
             <>
+              {/* d-7 «A + C» (T1): the streak is the section's «banda foco». The
+                  figure stays the page's one .num-xl, the direct child of
+                  h2.racha-t (D1). D2: a losing streak keeps today's red, only
+                  the frame is new. With no active streak, a band with no figure. */}
               {racha.kind ? (
-                <h2 className="titular racha-t" aria-label={`${racha.count} ${racha.words}`}>
-                  <b className="num num-xl">{racha.count}</b>
-                  <span>{racha.words}</span>
-                </h2>
+                <FocoCifra
+                  as="h2"
+                  tone="key"
+                  size="xl"
+                  figure={racha.count}
+                  title={racha.words}
+                  className="racha-t"
+                  ariaLabel={`${racha.count} ${racha.words}`}
+                />
               ) : (
-                <h2 className="titular racha-t racha-t--none">Sin racha activa</h2>
+                <FocoCifra as="h2" tone="plain" title="Sin racha activa" className="racha-t racha-t--none" />
               )}
               <ol className="racha" aria-label="Últimas peleas en la UFC, de la más reciente a la más antigua">
                 {racha.squares.map((square, index) => (
@@ -266,7 +277,7 @@ export function CabeceraSection({
             </>
           ) : (
             <div className="fh__empty" data-testid="fighter-debutant">
-              <h2 className="titular racha-t racha-t--none">Aún sin peleas en la UFC</h2>
+              <FocoCifra as="h2" tone="plain" title="Aún sin peleas en la UFC" className="racha-t racha-t--none" />
               <p className="racha__txt">
                 {fullHistory.length > 0
                   ? "Su carrera fuera de la UFC está en el historial, más abajo. La racha y las estadísticas llegarán con su primera pelea en el octógono."

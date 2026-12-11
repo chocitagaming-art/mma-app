@@ -1,4 +1,6 @@
 import "./ficha.css";
+// the header's own sheet (d-7 T1): the skeleton's streak band lives there
+import "./ficha-ac-cabecera.css";
 
 // Loading UI for /fighters/[id] (s22, tanda 4; final/carga.html?vista=ficha):
 // the presentation over the cage drawn with the system's shapes, the same grid
@@ -44,7 +46,12 @@ export default function FighterDetailLoading() {
             <div className="fh__frame sk" />
           </div>
           <div className="fh__side">
-            <span className="sk sk--xl" />
+            {/* d-7 «A + C» (T1): the streak's «banda foco», drawn with the
+                system's shapes (ficha-ac-cabecera.css) */}
+            <div className="sk-foco">
+              <span className="sk sk--xl" />
+              <span className="sk sk--words" />
+            </div>
             <div className="sk-row">
               {Array.from({ length: 5 }).map((_, index) => (
                 <span key={index} className="sk sk--sq" />
