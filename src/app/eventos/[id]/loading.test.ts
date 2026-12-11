@@ -80,6 +80,7 @@ function filaReal(): string {
   return renderToStaticMarkup(
     createElement(EventCardRow, {
       bout,
+      face: "bust",
       past: false,
       showRanks: true,
       eventDate: "2026-12-05",
@@ -101,12 +102,15 @@ describe("el esqueleto de /eventos/[id], con la forma de la página real", () =>
 
   it("🔴 cada fila es la de verdad sin el enlace: dos caras .fr__av, el centro y el botón .tog", () => {
     // La fila real lleva las mismas piezas (si cambian allí, esto es rojo).
-    for (const pieza of ['class="fr"', 'class="fr__av"', 'class="fr__vs"', 'class="fr__info"', 'class="tog"']) {
+    for (const pieza of ['class="fr"', 'class="fr__av fr__av--bust"', 'class="fr__vs"', 'class="fr__info"', 'class="tog"']) {
       expect(real, `la fila real ya no tiene ${pieza}`).toContain(pieza);
     }
     for (const fila of filas) {
       const dentro = arbol.filter((n) => n.padres.some((p) => p === fila));
       expect(dentro.filter((n) => clases(n.el).includes("fr__av"))).toHaveLength(2);
+      // caras-busto (11-dic): the skeleton keeps the bust's 76/60 px column, as the page does.
+      expect(dentro.filter((n) => clases(n.el).includes("fr__av--bust"))).toHaveLength(2);
+      expect(real, "la fila real ya no dibuja el busto").toContain('"fr__av fr__av--bust"');
       expect(dentro.filter((n) => clases(n.el).includes("fr__vs"))).toHaveLength(1);
       expect(dentro.filter((n) => clases(n.el).includes("tog"))).toHaveLength(1);
       expect(dentro.filter((n) => clases(n.el).includes("fr__go"))).toHaveLength(0);

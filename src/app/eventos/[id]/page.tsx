@@ -574,6 +574,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
                         eventDate={event.eventDate}
                         form={form}
                         formCutoff={formCutoff}
+                        face="bust"
                       />
                     ))}
                   </ol>

@@ -418,6 +418,7 @@ export default async function UfcHoyPage() {
                         eventDate={detalle?.eventDate ?? null}
                         form={form}
                         formCutoff={past && detalle?.eventDate ? formatDate(detalle.eventDate) : null}
+                        face="bust"
                       />
                     ))}
                   </ol>
