@@ -226,6 +226,8 @@ describe("cabecera: «Próximo combate» en cartel", () => {
   it("sin rival conocido no hay cartel (ni silueta de nadie)", () => {
     const html = next({ opponentId: null, opponentName: null });
     expect(html).toContain("vs. oponente por confirmar");
+    expect(html).toContain("Ver el combate");
+    expect(html).not.toContain("Cara a cara");
     expect(html).not.toContain("cartel");
     expect(html).not.toContain("<img");
   });

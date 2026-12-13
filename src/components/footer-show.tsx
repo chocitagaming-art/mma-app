@@ -8,7 +8,7 @@ import { FooterEstelar, FooterEstelarHueco } from "@/components/footer-estelar";
 import { useLiveNow } from "@/components/live/use-live-now";
 import { useNow } from "@/components/use-now";
 import { leerEstelar, modoDelPie, type Estelar } from "@/lib/footer-estelar";
-import { cuentaAtras, faltan, volvemos } from "@/lib/volvemos";
+import { cuentaAtras, faltan, horasDeLaVelada, volvemos } from "@/lib/volvemos";
 
 // The top of footer 3: «Volvemos el sábado 5 de diciembre» over the cage seen
 // from the front, the main event and the time left, and the way to the card.
@@ -26,13 +26,6 @@ import { cuentaAtras, faltan, volvemos } from "@/lib/volvemos";
 
 /** Give up on the caption after this long: the footer stays as it was. */
 const ESTELAR_TIMEOUT_MS = 8_000;
-
-const HOUR = new Intl.DateTimeFormat("es-ES", {
-  timeZone: "Europe/Madrid",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
 
 /** «Adesanya vs. Magomedov» out of «UFC Fight Night: Adesanya vs. Magomedov». */
 function mainEvent(name: string | null): string | null {
@@ -130,12 +123,7 @@ export function FooterShow() {
               </>
             ) : hasCard ? (
               <>
-                Preliminares{city ? ` de UFC ${city}` : ""} a las{" "}
-                {HOUR.format(new Date(prelims))}
-                {Number.isNaN(main)
-                  ? ""
-                  : ` y estelar a las ${HOUR.format(new Date(main))}`}{" "}
-                (hora de España)
+                {horasDeLaVelada(prelims, main, city)} (hora de España)
                 {pair ? (
                   <>
                     , con <b>{pair}</b>

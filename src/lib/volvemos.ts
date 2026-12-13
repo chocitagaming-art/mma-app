@@ -42,6 +42,19 @@ export function volvemos(target: number | null, now: number): { lead: string; st
 }
 
 /**
+ * «Preliminares de UFC Dallas a las 23:00 y estelar a las 02:00». A card whose
+ * sources only give one time (or the same one twice) does not say it twice:
+ * «La velada de UFC Dallas, a las 02:00» (owner's footer, 13-dic-2026).
+ */
+export function horasDeLaVelada(prelims: number, main: number, city: string | null): string {
+  const hour = (ms: number) => MADRID_HOUR.format(new Date(ms));
+  const where = city ? ` de UFC ${city}` : "";
+  if (main === prelims) return `La velada${where}, a las ${hour(prelims)}`;
+  const first = `Preliminares${where} a las ${hour(prelims)}`;
+  return Number.isNaN(main) ? first : `${first} y estelar a las ${hour(main)}`;
+}
+
+/**
  * The footer's «Faltan 2 días y 5 horas.» A zero unit is not said [v-3]: on
  * the day of the card it read «Faltan 0 días y 5 horas»; now «Faltan 5 horas.»
  * (the same rule as «La sala» of d-20, never «00 días»). Under an hour,

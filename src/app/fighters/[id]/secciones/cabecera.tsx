@@ -396,7 +396,8 @@ export function CabeceraSection({
                 <span className="nx__d">{formatDate(nextBout.eventDate)}</span>
                 <small>{nextBout.eventName ?? "Evento por confirmar"}</small>
                 <span className="nx__go">
-                  Cara a cara
+                  {/* without a rival there is no face-off below, only the date */}
+                  {nextBout.opponentName ? "Cara a cara" : "Ver el combate"}
                   <ArrowIcon />
                 </span>
               </span>

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { cuentaAtras, faltan, volvemos } from "@/lib/volvemos";
+import { cuentaAtras, faltan, horasDeLaVelada, volvemos } from "@/lib/volvemos";
 
 // Footer 3 «Volvemos el sábado» (remodelación s22) and the header countdown.
 // Cases from final/cabecera-pie/notas.md: the headline says the REAL date when
@@ -44,6 +44,23 @@ describe("volvemos", () => {
 
   it("no card announced → «Volvemos pronto»", () => {
     expect(volvemos(null, at("2026-12-07T10:00:00Z"))).toEqual({ lead: "Volvemos", strong: "pronto" });
+  });
+});
+
+describe("horasDeLaVelada (the footer's sentence)", () => {
+  const at = (iso: string) => Date.parse(iso);
+  it("preliminares y estelar, en hora de España", () => {
+    expect(horasDeLaVelada(at("2027-01-16T22:00:00Z"), at("2027-01-17T01:00:00Z"), "Dallas")).toBe(
+      "Preliminares de UFC Dallas a las 23:00 y estelar a las 02:00",
+    );
+  });
+  it("la misma hora no se dice dos veces", () => {
+    const t = at("2027-01-17T01:00:00Z");
+    expect(horasDeLaVelada(t, t, "Dallas")).toBe("La velada de UFC Dallas, a las 02:00");
+    expect(horasDeLaVelada(t, t, null)).toBe("La velada, a las 02:00");
+  });
+  it("sin hora de la estelar, solo las preliminares", () => {
+    expect(horasDeLaVelada(at("2027-01-16T22:00:00Z"), NaN, null)).toBe("Preliminares a las 23:00");
   });
 });
 

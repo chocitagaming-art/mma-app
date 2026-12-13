@@ -304,7 +304,7 @@ describe("La noche, en 4 cifras", () => {
     expect(upset.figure).toBe(pct(27));
     expect(upset.text).toBe("Mairon Santos tumba a Abdullaev en el 2.º asalto.");
     expect(upset.lead).toBe("La mayor sorpresa para las casas.");
-    expect(upset.short).toBe("La sorpresa: Mairon Santos, KO en el 2.º");
+    expect(upset.short).toBe("Sorpresa para las casas: Mairon Santos, KO en el 2.º");
     // [cartel] the two figures with an owner carry him and his corner; the other two, nobody
     expect(night.boxes.map((b) => b.who?.name ?? null)).toEqual([null, "Jafel Filho", "Mairon Santos", null]);
     for (const box of [fastest, upset]) {

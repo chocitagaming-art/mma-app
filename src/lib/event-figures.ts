@@ -441,7 +441,7 @@ export function buildNightFigures(bouts: EventBout[]): NightFigures | null {
       // «para las casas» is what says the «27 %» is theirs
       lead: "La mayor sorpresa para las casas.",
       text: `${w} ${how}.`,
-      short: `La sorpresa: ${w}${shortHow}`,
+      short: `Sorpresa para las casas: ${w}${shortHow}`,
       who: owner(b, corner as "red" | "blue"),
     });
   }

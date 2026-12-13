@@ -38,7 +38,19 @@ const SPAIN_TIME = new Intl.DateTimeFormat("es-ES", {
   timeZone: "Europe/Madrid",
 });
 
-const MADRID_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" });
+const MADRID_DAY = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Madrid",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** «2027-01-17» in Madrid, from the parts: some engines write en-CA as «1/17/2027». */
+function madridDay(date: Date): string {
+  const parts = MADRID_DAY.formatToParts(date);
+  const value = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${value("year")}-${value("month")}-${value("day")}`;
+}
 
 /** «sáb 5 dic» of a civil day («2026-12-05»), or without its month. */
 function shortDay(day: string, month = true): string {
@@ -61,7 +73,7 @@ export function panelWhen(times: LiveEventTimes): { day: string; time: string | 
   if (!dia) return null;
   const first = firstSegmentStart(times);
   const time = first ? SPAIN_TIME.format(first) : null;
-  const civil = first ? MADRID_DAY.format(first) : dia;
+  const civil = first ? madridDay(first) : dia;
   if (civil !== dia) {
     // the month once, unless the night crosses it: «Noche del sáb 31 oct al dom 1 nov»
     const sameMonth = civil.slice(0, 7) === dia.slice(0, 7);
