@@ -116,7 +116,8 @@ export default function EventDetailLoading() {
               {/* «Próxima velada», the countdown (taller on a phone) and the bar. */}
               <span className="sk h-10 w-48 max-w-full" />
               <span className="sk mt-3 h-36 w-full md:h-24" />
-              <span className="sk mt-3 h-14 w-full" />
+              {/* the odds bar («Favorito de las casas», 75 px): 56 was the card with no odds yet */}
+              <span className="sk mt-3 h-20 w-full" />
             </div>
           </div>
           <FaceOffCorner side="b" />
