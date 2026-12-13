@@ -202,6 +202,16 @@ test(`${EVENTO}: las cifras con dueño llevan su cartel, recortado por la caja y
   for (const width of [1440, 1280, 1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await relayout(page);
+    await page.locator(".ncf").scrollIntoViewIfNeeded();
+    await expect
+      .poll(
+        () =>
+          page
+            .locator(".ncf .cartel img")
+            .evaluateAll((imgs) => imgs.filter((i) => (i as HTMLImageElement).naturalWidth > 0).length),
+        { message: `a ${width}: las dos fotos cargan` },
+      )
+      .toBe(2);
     const cajas = await page.locator(".ncf__box").evaluateAll((els) =>
       els.map((el) => {
         const cartel = el.querySelector(".cartel");

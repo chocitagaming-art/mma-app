@@ -907,6 +907,9 @@ button.nav-a{border:0;background:none;cursor:pointer}
    overlap 2 × --medio so the slant falls on the centre line. */
 .p3e__duo{--asoma:24px;--medio:15px;--sesgo:34px;position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .p3e__row{position:relative;display:flex;flex-direction:column;min-width:0;color:inherit;text-decoration:none}
+/* what a finger hits follows the slant: the clipped field, not the row's box */
+.p3e__row{pointer-events:none}
+.p3e__pic>span,.p3e__cap{pointer-events:auto}
 .p3e__row--b{align-items:flex-end;text-align:right}
 .p3e__pic{position:relative;width:100%;height:206px}
 .p3e__pic>span{position:absolute;inset:0}
