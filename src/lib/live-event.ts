@@ -556,13 +556,17 @@ export function liveSignals(
         closedIds.add(stats.fightId);
       }
     } else if (stats.state === "in" && (stats.period ?? 0) >= 1) {
-      const wait = lastRoundWaitOf(
-        stats,
-        samples.get(stats.fightId) ?? [],
-        scheduledRounds?.get(stats.fightId),
-        now,
-        heldUntil(now, stats.updatedAt),
-      );
+      // [n-20] Stopped by a foul, ESPN may say «End R3» with the clock held for
+      // minutes (401937587, 13-dic): the fight is on, not waiting for a winner.
+      const wait = stats.pause
+        ? null
+        : lastRoundWaitOf(
+            stats,
+            samples.get(stats.fightId) ?? [],
+            scheduledRounds?.get(stats.fightId),
+            now,
+            heldUntil(now, stats.updatedAt),
+          );
       if (!wait) {
         inProgressIds.add(stats.fightId);
         continue;

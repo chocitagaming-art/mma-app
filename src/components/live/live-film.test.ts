@@ -466,6 +466,12 @@ describe("LiveFilm · barritas por asalto y reloj «quedan» (1105, 21254)", () 
       createElement(LiveFilm, { samples, red: A, blue: O, live: true, now: new Date(ko + 300_000), lastPass: iso(ko + 10_000) }),
     );
     expect(clk(down)).toBe("R2 4:15 quedan");
+    // [n-20] The same «End R2 · 4:15», held, but the fight is stopped by a foul: the clock waits, nothing ended.
+    const pause = { reason: "low_blow", round: 2, clock: "4:15" };
+    const foul = renderToStaticMarkup(
+      createElement(LiveFilm, { samples, red: A, blue: O, live: true, now: new Date(ko + 300_000), pause }),
+    );
+    expect(clk(foul)).toBe("R2 4:15 quedan");
   });
 
   // [reloj] fix 6-dic (revisión): once over, the film's clock is the OFFICIAL one when there is a
