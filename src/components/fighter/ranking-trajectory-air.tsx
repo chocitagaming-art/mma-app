@@ -78,9 +78,20 @@ function ChartSvg({ geo, layout, tip }: { geo: ChartGeometry; layout: ChartLayou
         <path className="ln" d={geo.line} />
         {geo.champ ? <path className="ln ln--champ" d={geo.champ} /> : null}
       </g>
+      {/* all the guides under all the markers: two milestones of the same date are stacked */}
+      {geo.marks.map((m, i) => (
+        <line
+          key={m.n}
+          className="guide"
+          style={{ "--d": `${450 + i * 60}ms` } as CSSProperties}
+          x1={m.x}
+          x2={m.x}
+          y1={m.y}
+          y2={m.cy > m.y ? m.cy - 11 : m.cy + 11}
+        />
+      ))}
       {geo.marks.map((m, i) => (
         <g key={m.n} className={m.belt ? "mk mk--belt" : "mk"} style={{ "--d": `${450 + i * 60}ms` } as CSSProperties}>
-          <line className="guide" x1={m.x} x2={m.x} y1={m.y} y2={m.cy > m.y ? m.cy - 11 : m.cy + 11} />
           <rect x={m.cx - 11} y={m.cy - 11} width={22} height={22} />
           <text x={m.cx} y={m.cy}>
             {m.n}

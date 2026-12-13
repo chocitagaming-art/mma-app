@@ -529,7 +529,7 @@
     transform: translateX(3px);
   }
   @media (max-width: 359px), (min-width: 1181px) and (max-width: 1320px) {
-    .ficha .nx .cartel {
+    .ficha .nx .afiche {
       --bust: 132px;
     }
   }
@@ -541,7 +541,7 @@
     .ficha .nx--cartel .nx__t {
       width: auto;
     }
-    .ficha .nx .cartel {
+    .ficha .nx .afiche {
       --bust: 124px;
       top: auto;
       width: 78%;

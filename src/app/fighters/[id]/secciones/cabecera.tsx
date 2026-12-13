@@ -384,7 +384,7 @@ export function CabeceraSection({
           {nextBout ? (
             // [cartel] (owner, 13-dic, option C): the rival's bust on the field of
             // the corner they will really fight from, at the right of the words.
-            <a className={nextBout.opponentName ? "nx nx--cartel cartel-caja" : "nx"} href="#proximo">
+            <a className={nextBout.opponentName ? "nx nx--cartel afiche-caja" : "nx"} href="#proximo">
               <span className="nx__t">
                 <span className="plate plate--tally">Próximo combate</span>
                 <b

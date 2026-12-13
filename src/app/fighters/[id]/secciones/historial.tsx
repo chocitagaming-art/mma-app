@@ -118,10 +118,12 @@ export function HistorialSection({
             <>
               {ufcFights > 0 ? (
                 <>
-                  Récord UFC <b>{ufcRecordLabel}</b> ·{" "}
+                  Récord UFC <b>{ufcRecordLabel}</b>
+                  {"\u00a0· "}
                 </>
               ) : null}
-              {fightsLabel} · UFC y otras promociones
+              {fightsLabel}
+              {"\u00a0· "}UFC y otras promociones
             </>
           }
         />

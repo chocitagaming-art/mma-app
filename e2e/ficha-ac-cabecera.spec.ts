@@ -353,12 +353,12 @@ test("«Próximo combate»: las palabras no pisan la cara del rival, de 320 a 14
   let seen = 0;
   for (const url of ["/fighters/6310", "/fighters/6205", "/fighters/7032"]) {
     await open(page, url);
-    if ((await page.locator(".nx .cartel").count()) === 0) continue; // no bout announced any more
+    if ((await page.locator(".nx .afiche").count()) === 0) continue; // no bout announced any more
     seen++;
     for (const width of [320, 360, 390, 768, 901, 1024, 1180, 1181, 1280, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const m = await page.locator(".nx").evaluate((nx) => {
-        const img = nx.querySelector(".cartel img")!.getBoundingClientRect();
+        const img = nx.querySelector(".afiche img")!.getBoundingClientRect();
         // the head of an 8:5 bust: the middle third of its width, over the shoulders
         const head = { left: img.left + img.width * 0.36, right: img.right - img.width * 0.36, top: img.top, bottom: img.top + img.height * 0.7 };
         const box = nx.getBoundingClientRect();

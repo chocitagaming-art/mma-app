@@ -340,6 +340,12 @@
       font-size: 1.6rem;
     }
   }
+  /* 320 px: room for «Peso Pluma» and the surnames between the two faces */
+  @media (max-width: 345px) {
+    .uh .vel__face {
+      --h: 62px;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     .uh .ver__w,
     .uh .ver__t,

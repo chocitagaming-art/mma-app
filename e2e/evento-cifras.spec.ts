@@ -103,7 +103,7 @@ async function cajas(page: Page) {
       for (const el of sec.querySelectorAll("*")) {
         const r = el.getBoundingClientRect();
         if (r.width === 0 || getComputedStyle(el).display === "none") continue;
-        if (el.closest(".cartel")) continue; // el busto sale de su caja a propósito y ella lo recorta
+        if (el.closest(".afiche")) continue; // el busto sale de su caja a propósito y ella lo recorta
         if (r.left < s.left - 1 || r.right > s.right + 1) {
           fuera.push(`${sel} > ${el.className || el.tagName}: ${r.left.toFixed(0)}-${r.right.toFixed(0)} en ${s.left.toFixed(0)}-${s.right.toFixed(0)}`);
         }
@@ -207,14 +207,14 @@ test(`${EVENTO}: las cifras con dueño llevan su cartel, recortado por la caja y
       .poll(
         () =>
           page
-            .locator(".ncf .cartel img")
+            .locator(".ncf .afiche img")
             .evaluateAll((imgs) => imgs.filter((i) => (i as HTMLImageElement).naturalWidth > 0).length),
         { message: `a ${width}: las dos fotos cargan` },
       )
       .toBe(2);
     const cajas = await page.locator(".ncf__box").evaluateAll((els) =>
       els.map((el) => {
-        const cartel = el.querySelector(".cartel");
+        const cartel = el.querySelector(".afiche");
         const texto = [...el.querySelectorAll(".ncf__long, .ncf__short")].find((t) => t.getClientRects().length > 0)!;
         const r = document.createRange();
         r.selectNodeContents(texto);
@@ -231,7 +231,7 @@ test(`${EVENTO}: las cifras con dueño llevan su cartel, recortado por la caja y
       const conDueno = c.cifra === "fastest" || c.cifra === "upset";
       expect.soft(c.cartel != null, `a ${width}: ${c.cifra}`).toBe(conDueno);
       if (!conDueno) continue;
-      expect.soft(c.cartel, `a ${width}: ${c.cifra}, con el color de su esquina`).toMatch(/cartel--(red|blue)/);
+      expect.soft(c.cartel, `a ${width}: ${c.cifra}, con el color de su esquina`).toMatch(/afiche--(red|blue)/);
       expect.soft(c.recorta, `a ${width}: ${c.cifra}`).toBe("hidden");
       expect.soft(c.aire, `a ${width}: ${c.cifra}, el texto acaba antes del cartel`).toBeGreaterThanOrEqual(0);
       expect.soft(c.foto, `a ${width}: ${c.cifra}, el busto se ve`).toBeGreaterThan(60);
@@ -306,7 +306,7 @@ async function columnas(page: Page): Promise<Columnas> {
     for (const el of document.querySelectorAll(".ncf *")) {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || getComputedStyle(el).display === "none") continue;
-      if (el.closest(".cartel")) continue;
+      if (el.closest(".afiche")) continue;
       if (r.left < s.left - 1 || r.right > s.right + 1) fuera.push(`${el.className || el.tagName}`);
     }
     const filas = new Map<number, number>();

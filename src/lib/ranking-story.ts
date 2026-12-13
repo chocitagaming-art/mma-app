@@ -288,7 +288,16 @@ type Candidate = RankMilestone & { prio: number };
 // Lower = kept first when there are more than `max`.
 const PRIO = { title: 1, entry: 2, move: 3, best: 4, first: 5 } as const;
 
-/** His title fight with this result, between two snapshots, in this division. */
+/** The ranking runs a few days behind the fights: 4 at most in the belts we have. */
+const RANKING_LAG_DAYS = 7;
+
+/**
+ * The title fight behind a change of belt between two snapshots, in this division.
+ * First, one fought just BEFORE the older snapshot, which had not counted it yet:
+ * Van beat Pantoja on 6-dic-2025, the ranking of the 8th still had him at #1, and
+ * the page said he had won the belt against Taira, his first defence. If there is
+ * none, the newest one in between (the interim belt is won before the real one).
+ */
 function titleFight(
   fights: FighterHistoryItem[],
   s: RankSeries,
@@ -299,10 +308,11 @@ function titleFight(
   const matches = fights.filter((f) => {
     if (!f.isTitleFight || f.result !== result || !f.eventDate || !f.opponentName) return false;
     const d = f.eventDate.slice(0, 10);
-    if (!(d > from && d <= to)) return false;
+    if (!(dayIndex(d) > dayIndex(from) - RANKING_LAG_DAYS && d <= to)) return false;
     return !f.weightClass || formatWeightClass(f.weightClass) === s.label;
   });
-  return matches.sort((a, b) => (a.eventDate! < b.eventDate! ? 1 : -1))[0] ?? null;
+  const newestFirst = matches.sort((a, b) => (a.eventDate! < b.eventDate! ? 1 : -1));
+  return newestFirst.find((f) => f.eventDate!.slice(0, 10) <= from) ?? newestFirst[0] ?? null;
 }
 
 /**

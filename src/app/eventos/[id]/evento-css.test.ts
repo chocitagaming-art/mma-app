@@ -27,7 +27,8 @@ describe("evento.css: no frame round a face (13-dic)", () => {
   });
 
   it("the forecasts: only the height of the plate, 60 px and 46 on a phone, and no rule over it", () => {
-    const media = css.lastIndexOf("@media", css.indexOf("--h: 46px"));
+    // the last TOP-LEVEL @media before it: the forecasts have a nested one for 320 px
+    const media = css.lastIndexOf("\n  @media", css.indexOf("--h: 46px"));
     expect(css.slice(media, css.indexOf("{", media)).trim()).toBe("@media (max-width: 640px)");
     expect(rules(".pvf").map(([selector, body]) => [selector, body.trim()])).toEqual([
       [".evd .pvf", "--h: 60px;"],

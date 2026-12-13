@@ -123,6 +123,34 @@ test("con ?red=&blue= ningún desplegable se abre solo ni se busca al cargar", a
   ).toBeVisible();
 });
 
+// Revisión del 13-dic: en el móvil los dos buscadores van uno encima del otro y el
+// de la esquina azul se pintaba sobre la lista del de la roja: el toque caía en él.
+test("en el móvil la lista del primer buscador no queda debajo del segundo", async ({ page }) => {
+  await page.route("**/api/fighters/search**", (route) =>
+    route.fulfill({
+      json: [1, 2, 3, 4, 5].map((n) => ({ id: 6000 + n, name: `Diego Lopes ${n}`, headshotUrl: null })),
+    }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/enfrentamiento");
+  await page.locator(".search input").first().fill("lopes");
+  const options = page.locator(".sugg a, .sugg [role=option]");
+  await expect(options.first()).toBeVisible();
+  const covered = await options.evaluateAll((list) =>
+    list
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        const box = el.closest(".sugg")!.getBoundingClientRect();
+        const y = r.top + r.height / 2;
+        if (y > box.bottom || y > innerHeight) return false; // scrolled out of the list
+        const hit = document.elementFromPoint(r.left + r.width / 2, y);
+        return !(hit && (el.contains(hit) || hit.contains(el)));
+      })
+      .map((el) => el.textContent),
+  );
+  expect(covered).toEqual([]);
+});
+
 test("el cara a cara pinta las dos esquinas y sus medidas", async ({ page }) => {
   await page.goto(PAREJA);
 

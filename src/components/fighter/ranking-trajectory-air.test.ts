@@ -122,6 +122,15 @@ describe("RankingTrajectoryAir", () => {
     expect(html).not.toContain("--belt");
   });
 
+  it("no guide is painted over a marker (two milestones of the same date are stacked)", () => {
+    const html = paint([row("lightweight", "2023-02-01", 9), row("lightweight", "2023-03-01", 4)], {
+      lightweight: ["2023-01-01", "2023-02-01", "2023-03-01"],
+    });
+    for (const svg of html.match(/<svg[\s\S]*?<\/svg>/g)!.filter((s) => s.includes('class="guide"'))) {
+      expect(svg.lastIndexOf('class="guide"')).toBeLessThan(svg.indexOf('class="mk"'));
+    }
+  });
+
   it("the title won is gold in both drawings and in the list, and nothing else is", () => {
     const html = paint([
       row("middleweight", "2023-01-01", 2),

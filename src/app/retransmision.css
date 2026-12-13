@@ -341,6 +341,9 @@
 
 /* ---------- 9. SEARCH with suggestions --------------------------------- */
 .search{position:relative;z-index:5;max-width:560px}
+/* two searches one above the other (/enfrentamiento on a phone): the second one's
+   box was painted over the list of the first, and took its taps */
+.search:focus-within{z-index:6}
 .search__box{display:flex;align-items:center;gap:var(--s3);height:56px;padding:0 var(--s4);background:var(--air-field);box-shadow:inset 0 0 0 1px var(--rule);transition:box-shadow var(--d-fast) var(--ease-out)}
 .search__box:focus-within{box-shadow:inset 0 0 0 2px var(--acc)}
 .search__box .ico{color:var(--ink-3);width:1.25em;height:1.25em}
@@ -2164,6 +2167,8 @@ textarea.inp{min-height:216px;resize:vertical}
 .pf__cut img{filter:drop-shadow(0 0 calc(var(--h)*.05) rgba(0,0,0,.65))}
 .pf--full::before{inset:0}
 .pf--full .pf__cut{clip-path:polygon(var(--d) 0,100% 0,calc(100% - var(--d)) 100%,0 100%)}
+/* Frank Trigg's face touches the right edge of his only photo: no slanted cut on that side */
+.pf--full:has(img[src*="frank-trigg"]) .pf__cut,.pf--full:has(img[src*="frank-trigg"])::before{clip-path:polygon(var(--d) 0,100% 0,100% 100%,0 100%)}
 /* without a photo, ufc.com's silhouette is nearly black: its head over the plate
    was lost on the dark page. The plate takes the whole height behind it. :has()
    and not a class: the silhouette also comes in when a photo fails to load. */
@@ -2177,13 +2182,13 @@ textarea.inp{min-height:216px;resize:vertical}
 /* [cartel] The poster side of a box (cartel.tsx): the corner's slanted field at
    the right, behind the text, and the bust on the box's foot. */
 @layer components {
-.cartel-caja{position:relative;overflow:hidden;isolation:isolate}
-.cartel{--bust:164px;position:absolute;z-index:-1;inset:1px 1px 1px auto;width:45%}
-.cartel--red{--c:var(--tally-fill);--c2:#350505}
-.cartel--blue{--c:var(--blue-fill);--c2:#041d3a}
-.cartel::before{content:"";position:absolute;inset:0;clip-path:polygon(24% 0,100% 0,100% 100%,0 100%);background:linear-gradient(160deg,var(--c),var(--c2))}
-.cartel img{filter:drop-shadow(0 0 8px rgba(0,0,0,.6))}
-.cartel--full>div{clip-path:polygon(24% 0,100% 0,100% 100%,0 100%)}
+.afiche-caja{position:relative;overflow:hidden;isolation:isolate}
+.afiche{--bust:164px;position:absolute;z-index:-1;inset:1px 1px 1px auto;width:45%}
+.afiche--red{--c:var(--tally-fill);--c2:#350505}
+.afiche--blue{--c:var(--blue-fill);--c2:#041d3a}
+.afiche::before{content:"";position:absolute;inset:0;clip-path:polygon(24% 0,100% 0,100% 100%,0 100%);background:linear-gradient(160deg,var(--c),var(--c2))}
+.afiche img{filter:drop-shadow(0 0 8px rgba(0,0,0,.6))}
+.afiche--full>div{clip-path:polygon(24% 0,100% 0,100% 100%,0 100%)}
 }
 /* «Agarrados o de pie», the table of slot 8 (grip-table.tsx; mock-up .mir--s) */
 @layer components {

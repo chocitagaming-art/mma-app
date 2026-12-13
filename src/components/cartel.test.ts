@@ -13,10 +13,10 @@ const html = (name: string, headshotUrl: string | null, corner: "red" | "blue" =
 describe("Cartel", () => {
   it("the bust on the field of its corner, hidden from screen readers (the name is in the text)", () => {
     const out = html("Manel Kape", CUT);
-    expect(out).toMatch(/^<span class="cartel cartel--blue" aria-hidden="true">/);
+    expect(out).toMatch(/^<span class="afiche afiche--blue" aria-hidden="true">/);
     expect(out).toContain(encodeURIComponent(CUT));
     expect(out).toContain("object-contain object-bottom");
-    expect(html("Yair Rodriguez", CUT, "red")).toContain('class="cartel cartel--red"');
+    expect(html("Yair Rodriguez", CUT, "red")).toContain('class="afiche afiche--red"');
   });
 
   it("no photo: the silhouette of the division's gender", () => {
@@ -26,14 +26,24 @@ describe("Cartel", () => {
 
   it("a photo with a backdrop fills the field instead of standing as a rectangle", () => {
     const out = html("Farman Hasanov", null);
-    expect(out).toContain("cartel--full");
+    expect(out).toContain("afiche--full");
     expect(out).toContain("object-cover object-top");
   });
 
   it("nothing is drawn over the bust: the field is behind and there is no rule at its foot", () => {
     const css = readFileSync(fileURLToPath(new URL("../app/retransmision.css", import.meta.url)), "utf8");
-    expect(css).toMatch(/\.cartel-caja\{[^}]*overflow:hidden[^}]*isolation:isolate/);
-    expect(css).toMatch(/\.cartel\{[^}]*z-index:-1/);
-    expect(css).not.toContain(".cartel::after");
+    expect(css).toMatch(/\.afiche-caja\{[^}]*overflow:hidden[^}]*isolation:isolate/);
+    expect(css).toMatch(/\.afiche\{[^}]*z-index:-1/);
+    expect(css).not.toContain(".afiche::after");
+  });
+
+  // 13-dic-2026: this piece was born as `.cartel`, the class of the Hall of Fame's fight posters.
+  // Its z-index:-1 sank them, and none of the ten «Ver el vídeo» buttons took a click.
+  it("the shared stylesheet never styles `.cartel`: that class is the Hall of Fame's", () => {
+    const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
+    expect(read("../app/salon-de-la-fama/salon.css")).toMatch(/^\s*\.cartel \{/m);
+    for (const sheet of ["../app/retransmision.css", "../app/globals.css"]) {
+      expect(read(sheet).replace(/\/\*[\s\S]*?\*\//g, ""), sheet).not.toMatch(/\.cartel\b/);
+    }
   });
 });

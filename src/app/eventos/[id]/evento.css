@@ -492,7 +492,7 @@
   .evd .ncf__box--who .ncf__t {
     max-width: 56%;
   }
-  .evd .ncf__box .cartel {
+  .evd .ncf__box .afiche {
     --bust: 132px;
     width: 43%;
   }
@@ -505,7 +505,7 @@
     .evd .ncf__box--who .ncf__short {
       display: inline;
     }
-    .evd .ncf__box .cartel {
+    .evd .ncf__box .afiche {
       --bust: 100px;
     }
   }
@@ -520,12 +520,12 @@
     .evd .ncf__box {
       padding: var(--s3);
     }
-    .evd .ncf__box .cartel {
+    .evd .ncf__box .afiche {
       --bust: 88px;
     }
   }
   @container ncf (max-width: 340px) {
-    .evd .ncf__box .cartel {
+    .evd .ncf__box .afiche {
       --bust: 68px;
       width: 36%;
     }
@@ -1726,6 +1726,14 @@
     .evd .pv__tr {
       flex-direction: row;
       align-items: center;
+    }
+    /* 320 px: «CONFIANZA MEDIA» stepped on the last letters of the division: the
+       plate over the verdict, as on the desktop */
+    @media (max-width: 359px) {
+      .evd .pv__tr {
+        flex-direction: column;
+        align-items: flex-end;
+      }
     }
     /* [d-12] Under the headline on a phone: air before «Cartelera estelar». */
     .evd .pv2__chip {

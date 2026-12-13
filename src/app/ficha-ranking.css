@@ -280,6 +280,7 @@
     transform-box: view-box;
     animation: rk-draw 750ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
+  .ficha .rk.in .guide:not(.hv),
   .ficha .rk.in .mk {
     animation: rk-show 300ms var(--ease-out) both;
     animation-delay: var(--d, 450ms);
@@ -289,6 +290,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .ficha .rk.in .lns,
+    .ficha .rk.in .guide:not(.hv),
     .ficha .rk.in .mk,
     .ficha .rk.in .now rect.p {
       animation: none;

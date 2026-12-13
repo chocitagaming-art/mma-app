@@ -15,14 +15,14 @@ type CartelProps = {
  * [cartel] The poster side of a box (option C of «Última pelea», which the
  * owner placed on 13-dic where ONE fighter is the subject): a slanted field of
  * the corner's colour at the right and the bust standing on the box's foot, a
- * shoulder over the dark side. The parent takes `.cartel-caja` (it clips and
- * isolates). Decorative: the name is in the box's text. Styles: `.cartel`,
+ * shoulder over the dark side. The parent takes `.afiche-caja` (it clips and
+ * isolates). Decorative: the name is in the box's text. Styles: `.afiche` (`.cartel` is the Hall of Fame's),
  * retransmision.css (`--bust` sets the bust's height).
  */
 export function Cartel({ name, headshotUrl, division = null, corner, className }: CartelProps) {
   const full = hasBackdrop(name, headshotUrl);
   return (
-    <span className={cn("cartel", `cartel--${corner}`, full && "cartel--full", className)} aria-hidden="true">
+    <span className={cn("afiche", `afiche--${corner}`, full && "afiche--full", className)} aria-hidden="true">
       <FighterHeadshot
         name={name}
         headshotUrl={headshotUrl}

@@ -389,6 +389,33 @@ describe("rankMilestones", () => {
     ]);
   });
 
+  // 13-dic-2026: the page of Joshua Van said he had won the belt against Taira. It was his first defence.
+  it("a ranking two days behind the fight: the belt was won in THAT fight, not in the defence after it", () => {
+    const [s] = buildRankSeries([row("flyweight", "2025-12-08", 1), row("flyweight", "2026-06-18", 0, true)], null);
+    const hitos = rankMilestones(s, [
+      fight({ eventDate: "2026-05-09", isTitleFight: true, opponentName: "Tatsuro Taira", weightClass: "Flyweight" }),
+      fight({ eventDate: "2025-12-06", isTitleFight: true, opponentName: "Alexandre Pantoja", weightClass: "Flyweight" }),
+    ]);
+    expect(hitos.at(-1)?.detail).toBe("Tras ganar a Alexandre Pantoja (6 dic 2025)");
+  });
+
+  it("…and the one who lost it too: Pantoja was still champion two days later", () => {
+    const [s] = buildRankSeries([row("flyweight", "2025-12-08", 0, true), row("flyweight", "2026-06-18", 1)], null);
+    const hitos = rankMilestones(s, [
+      fight({ eventDate: "2025-12-06", isTitleFight: true, result: "loss", opponentName: "Joshua Van", weightClass: "Flyweight" }),
+    ]);
+    expect(hitos.at(-1)?.detail).toBe("Cae al n.º 1 tras perder con Joshua Van (6 dic 2025)");
+  });
+
+  it("the interim belt and then the real one between two snapshots: the real one (Gaethje)", () => {
+    const [s] = buildRankSeries([row("lightweight", "2025-12-08", 4), row("lightweight", "2026-06-18", 0, true)], null);
+    const hitos = rankMilestones(s, [
+      fight({ eventDate: "2026-01-24", isTitleFight: true, opponentName: "Interino", weightClass: "Lightweight" }),
+      fight({ eventDate: "2026-06-14", isTitleFight: true, opponentName: "Campeón", weightClass: "Lightweight" }),
+    ]);
+    expect(hitos.at(-1)?.detail).toBe("Tras ganar a Campeón (14 jun 2026)");
+  });
+
   it("without a matching title fight it says only what the ranking shows", () => {
     const [s] = buildRankSeries(
       [row("womens_bantamweight", "2023-02-01", 2), row("womens_bantamweight", "2023-03-01", 0, true)],

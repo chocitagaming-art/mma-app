@@ -108,7 +108,7 @@ export function NightFiguresPanel({ figures }: { figures: NightFigures }) {
       </h2>
       <ul className="ncf__grid">
         {figures.boxes.map((box) => (
-          <li className={box.who ? "ncf__box ncf__box--who cartel-caja" : "ncf__box"} key={box.key} data-cifra={box.key}>
+          <li className={box.who ? "ncf__box ncf__box--who afiche-caja" : "ncf__box"} key={box.key} data-cifra={box.key}>
             <b className="ncf__n">{box.figure}</b>
             {box.split ? (
               <span className="ncf__bar" aria-hidden="true">

@@ -214,8 +214,8 @@ describe("cabecera: «Próximo combate» en cartel", () => {
   };
 
   it("el campo lleva el color de la esquina del RIVAL, no la del dueño de la ficha", () => {
-    expect(next({ corner: "blue" })).toContain('class="cartel cartel--red"');
-    expect(next({ corner: "red" })).toContain('class="cartel cartel--blue"');
+    expect(next({ corner: "blue" })).toContain('class="afiche afiche--red"');
+    expect(next({ corner: "red" })).toContain('class="afiche afiche--blue"');
   });
 
   it("las palabras: placa, rival, fecha, evento y «Cara a cara»", () => {
@@ -228,7 +228,7 @@ describe("cabecera: «Próximo combate» en cartel", () => {
     expect(html).toContain("vs. oponente por confirmar");
     expect(html).toContain("Ver el combate");
     expect(html).not.toContain("Cara a cara");
-    expect(html).not.toContain("cartel");
+    expect(html).not.toContain("afiche");
     expect(html).not.toContain("<img");
   });
 
