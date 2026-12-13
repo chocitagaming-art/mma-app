@@ -8,7 +8,7 @@ import { EARLY_PRELIMS_NAME } from "@/lib/event-sections";
 import { parseEventTimestamp } from "@/lib/event-time";
 import { formatMethodCategory, formatWeightClass, isDecisionMethod } from "@/lib/format";
 import { endedWords, liveClock, REST_WORD, WAIT_TITLE } from "@/lib/live-clock";
-import { roundCallTitle, roundsLegend, type RoundCall } from "@/lib/live-round-winner";
+import { JUDGES_WARNING, roundCallTitle, roundsLegend, type RoundCall } from "@/lib/live-round-winner";
 import {
   eventDay,
   eventSlots,
@@ -364,9 +364,9 @@ function sidePlate(view: LiveView, event: LiveHeadEvent, now: Date): ReactNode {
  * [t6-4] The line under the pills: «Asaltos con más golpes: X n · Y m» and the
  * note ([n-18] the figures are ROUNDS: «Más golpes: X 0 · Y 1» read as strikes). In
  * the state line it is `hold` (there, hidden, before the first round closes:
- * P0-4); on phones (≤ 600 px) the state line has no room for it without
- * pushing the player, so the page puts a second one in the film's strip,
- * under the player, and CSS shows one of the two.
+ * P0-4); at ≤ 900 px the state line has no room for it without pushing the
+ * player, so the page puts it under the player (on phones in the film's strip,
+ * from 601 px in .rd-under), and CSS shows one of them.
  */
 export function RoundsLegendLine({
   calls,
@@ -388,6 +388,10 @@ export function RoundsLegendLine({
       </p>
     ) : null;
   }
+  // [n-18] The tie-breaks' detail and the warning apart: with no room for both in the state line,
+  // the detail takes the ellipsis (its pill's title tells it whole), never the warning.
+  const tail = ` · ${JUDGES_WARNING}`;
+  const detail = legend.note.endsWith(tail) ? legend.note.slice(0, -tail.length) : null;
   return (
     <p className="rd-l">
       <span className="rd-l__m">
@@ -398,7 +402,16 @@ export function RoundsLegendLine({
         {legend.even > 0 ? ` · ${legend.even} ${legend.even === 1 ? "igualado" : "igualados"}` : null}
         {legend.pending > 0 ? ` · ${legend.pending} sin desempatar` : null}
       </span>
-      <span className="rd-l__n">{legend.note}</span>
+      <span className="rd-l__n">
+        {detail ? (
+          <>
+            <span className="rd-l__t">{detail}</span>
+            <span className="rd-l__w">{tail}</span>
+          </>
+        ) : (
+          legend.note
+        )}
+      </span>
     </p>
   );
 }

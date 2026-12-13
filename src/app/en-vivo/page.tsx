@@ -357,10 +357,11 @@ export default async function LivePage() {
   const predictionWhy = prediction
     ? modelWhyFor(view.rows, modelForecasts ?? [], prediction.row.bout)
     : null;
-  // [t6-4] On phones the pills' line goes in the strip, under the player (no room above it).
-  const stripLegend =
-    filmProps && roundCalls && roundCalls.length > 0 ? (
-      <RoundsLegendLine calls={roundCalls} redName={filmProps.red.name} blueName={filmProps.blue.name} />
+  // [t6-4] At ≤ 900 px the pills' line goes under the player (no room above it): on phones in the
+  // strip, from 601 px in a row of its own ([n-18] .rd-under; CSS shows one of the copies).
+  const underLegend =
+    focus && roundCalls && roundCalls.length > 0 ? (
+      <RoundsLegendLine calls={roundCalls} redName={focus.bout.red.name} blueName={focus.bout.blue.name} />
     ) : null;
 
   const groups = cardGroups(view.rows, slots);
@@ -419,7 +420,8 @@ export default async function LivePage() {
               wider and, on phones, hides the same two in «Combate a combate»,
               whose legend and note stay there. Below the player on purpose: it
               grows and shrinks with the fight and must never push it (P0-4). */}
-          {filmProps ? <LiveFilm {...filmProps} part="strip" roundsLegend={stripLegend} /> : null}
+          {filmProps ? <LiveFilm {...filmProps} part="strip" roundsLegend={underLegend} /> : null}
+          {underLegend ? <div className="rd-under">{underLegend}</div> : null}
           {prediction ? (
             <LivePrediction
               fase={view.state}

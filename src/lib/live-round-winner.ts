@@ -156,6 +156,9 @@ export type RoundsLegend = {
   note: string;
 };
 
+/** How the note always ends: the state line may cut the tie-breaks' detail before it, never this (RoundsLegendLine). */
+export const JUDGES_WARNING = "no es la tarjeta de los jueces";
+
 /**
  * The line under the pills: «Asaltos con más golpes: Adesanya 3 · Kopylov 0 · 1
  * desempatado» and its note. Review 8-dic (Codex, finding 6): it
@@ -168,7 +171,7 @@ export function roundsLegend(calls: readonly RoundCall[], redName: string, blueN
   const red = lastOf(redName);
   const blue = lastOf(blueName);
   const notes = calls.map((c) => tieNote(c, red, blue)).filter((n): n is string => n != null);
-  const warning = "no es la tarjeta de los jueces";
+  const warning = JUDGES_WARNING;
   const bySsl = (side: Side) => calls.filter((c) => c.by === "ssl" && c.winner === side).length;
   return {
     red: { name: red, n: bySsl("red") },

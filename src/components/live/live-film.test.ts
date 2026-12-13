@@ -70,12 +70,12 @@ const text = (html: string) =>
     .replace(/&#x27;|&#39;/g, "'")
     .replace(/\s+/g, " ");
 
-type CssRule = { selectors: string[]; body: string; maxWidth: number | null; otherMedia: boolean };
+type CssRule = { selectors: string[]; body: string; minWidth: number; maxWidth: number | null; otherMedia: boolean };
 
-/** Flat list of the rules of a stylesheet, in source order, with the max-width of their @media. */
+/** Flat list of the rules of a stylesheet, in source order, with the width range of their @media. */
 function cssRules(css: string): CssRule[] {
   const rules: CssRule[] = [];
-  const walk = (src: string, maxWidth: number | null, otherMedia: boolean) => {
+  const walk = (src: string, minWidth: number, maxWidth: number | null, otherMedia: boolean) => {
     let i = 0;
     while (i < src.length) {
       const open = src.indexOf("{", i);
@@ -90,17 +90,18 @@ function cssRules(css: string): CssRule[] {
       }
       const body = src.slice(open + 1, j - 1);
       if (prelude.startsWith("@media")) {
-        const mw = /max-width:\s*(\d+)px/.exec(prelude);
-        walk(body, mw ? Number(mw[1]) : maxWidth, otherMedia || !mw);
+        const min = /min-width:\s*([\d.]+)px/.exec(prelude);
+        const max = /max-width:\s*([\d.]+)px/.exec(prelude);
+        walk(body, min ? Number(min[1]) : minWidth, max ? Number(max[1]) : maxWidth, otherMedia || (!min && !max));
       } else if (prelude.startsWith("@layer")) {
-        walk(body, maxWidth, otherMedia);
+        walk(body, minWidth, maxWidth, otherMedia);
       } else if (!prelude.startsWith("@")) {
-        rules.push({ selectors: prelude.split(",").map((s) => s.trim()), body, maxWidth, otherMedia });
+        rules.push({ selectors: prelude.split(",").map((s) => s.trim()), body, minWidth, maxWidth, otherMedia });
       }
       i = j;
     }
   };
-  walk(css.replace(/\/\*[\s\S]*?\*\//g, ""), null, false);
+  walk(css.replace(/\/\*[\s\S]*?\*\//g, ""), 0, null, false);
   return rules;
 }
 
@@ -109,7 +110,7 @@ function cssFontSizePx(css: string, selector: string, screen: number): number {
   let size = NaN;
   for (const rule of cssRules(css)) {
     if (rule.otherMedia || !rule.selectors.includes(selector)) continue;
-    if (rule.maxWidth != null && screen > rule.maxWidth) continue;
+    if (screen < rule.minWidth || (rule.maxWidth != null && screen > rule.maxWidth)) continue;
     const decl =
       /font-size:\s*([\d.]+)(px|rem)/.exec(rule.body) ?? /(?:^|;)\s*font:[^;]*?\s([\d.]+)(px|rem)/.exec(rule.body);
     if (decl) size = Number(decl[1]) * (decl[2] === "rem" ? 16 : 1);
@@ -233,7 +234,7 @@ function cssDecl(css: string, selector: string, prop: string, screen: number): s
   let value: string | null = null;
   for (const rule of cssRules(css)) {
     if (rule.otherMedia || !rule.selectors.includes(selector)) continue;
-    if (rule.maxWidth != null && screen > rule.maxWidth) continue;
+    if (screen < rule.minWidth || (rule.maxWidth != null && screen > rule.maxWidth)) continue;
     const m = new RegExp(`(?:^|;|\\s)${prop}:\\s*([^;]+)`).exec(rule.body);
     if (m) value = m[1].trim();
   }
@@ -295,27 +296,50 @@ describe("LiveFilm · la tira del móvil (opción D)", () => {
 
   it("[t6-4] CSS: la línea de las pastillas no añade alto a la línea de estado en ningún ancho", () => {
     const css = readFileSync(join(process.cwd(), "src/app/en-vivo/directo-cabecera.css"), "utf8");
-    // ≤ 600 px: hidden in the state line (the strip's copy, under the player, is the one shown)
-    for (const w of [600, 390, 360]) {
+    // ≤ 900 px: hidden in the state line (the copy under the player is the one shown: [n-18], with
+    // the longer legend the gap between the pills and ESPN's figure, 174 px at 601, cut the figures)
+    for (const w of [900, 768, 601, 600, 390, 360]) {
       expect(cssDecl(css, ".dir .st .rd-l", "display", w), `a ${w}`).toBe("none");
       expect(cssDecl(css, ".dir .st__r", "grid-template-areas", w), `a ${w}`).toBe('"lb lb" "rd n"');
+      // the same two rows everywhere: never a third one
+      expect(cssDecl(css, ".dir .st__r", "grid-template-rows", w), `a ${w}`).toBe(".9rem 2.125rem");
     }
-    // 601-900 px: in the pills' own row, between them and ESPN's figure
-    for (const w of [900, 768]) {
-      expect(cssDecl(css, ".dir .st__r", "grid-template-areas", w), `a ${w}`).toBe('"lb lb lb" "rd lg n"');
-      expect(cssDecl(css, ".dir .st .rd-l", "grid-area", w), `a ${w}`).toBe("lg");
+    // ≥ 901 px: under the pills. Its third row (a long pair of surnames) is taken back by the
+    // margin, so the state line only ever counts two.
+    for (const w of [1440, 901]) {
+      expect(cssDecl(css, ".dir .st .rd-l", "display", w), `a ${w}`).toBeNull();
+      expect(cssDecl(css, ".dir .st .rd-l", "min-height", w), `a ${w}`).toBe("3.9em");
+      expect(cssDecl(css, ".dir .st .rd-l", "margin-bottom", w), `a ${w}`).toBe("-1.3em");
     }
-    // the same two rows everywhere: never a third one
-    for (const w of [900, 768, 600, 390]) expect(cssDecl(css, ".dir .st__r", "grid-template-rows", w), `a ${w}`).toBe(".9rem 2.125rem");
-    for (const w of [1440, 901]) expect(cssDecl(css, ".dir .st .rd-l", "display", w), `a ${w}`).toBeNull();
   });
 
   // [n-18] «Asaltos con más golpes: Prochazka 2 · Stirling 1» takes 314 px and the strip has 288
   // at 320. The strip is UNDER the player, so there the line may take a second row, never an ellipsis.
-  it("[n-18] CSS: en la tira del móvil la línea salta de renglón en vez de cortarse", () => {
+  it("[n-18] CSS: bajo el vídeo (≤ 900 px) la línea salta de renglón en vez de cortarse", () => {
     const css = readFileSync(join(process.cwd(), "src/app/en-vivo/directo-cabecera.css"), "utf8");
-    for (const w of [600, 390, 320]) expect(cssDecl(css, ".dir .fstrip .rd-l > span", "white-space", w), `a ${w}`).toBe("normal");
-    for (const w of [768, 1440]) expect(cssDecl(css, ".dir .fstrip .rd-l > span", "white-space", w), `a ${w}`).toBeNull();
+    // The line and its note wrap; only the state line (≥ 901 px), with no height to spare, cuts
+    // its note, and there the tie-breaks' detail gives way, never the warning.
+    for (const w of [1440, 901, 768, 390]) {
+      expect(cssDecl(css, ".dir .rd-l > span", "white-space", w), `a ${w}`).toBeNull();
+      expect(cssDecl(css, ".dir .rd-l > span", "text-overflow", w), `a ${w}`).toBeNull();
+      expect(cssDecl(css, ".dir .st .rd-l__t", "text-overflow", w), `a ${w}`).toBe("ellipsis");
+      expect(cssDecl(css, ".dir .st .rd-l__w", "flex", w), `a ${w}`).toBe("none");
+    }
+  });
+
+  it("[n-18] CSS: de 601 a 900 px la línea tiene su propia fila (.rd-under), justo debajo del vídeo; fuera de ahí, no se ve", () => {
+    const head = readFileSync(join(process.cwd(), "src/app/en-vivo/directo-cabecera.css"), "utf8");
+    const page = readFileSync(join(process.cwd(), "src/app/en-vivo/directo-pagina.css"), "utf8");
+    const areas = (w: number) => cssDecl(page, ".dir .ahora__g:has(> .rd-under)", "grid-template-areas", w);
+    for (const w of [900, 768, 601]) {
+      expect(cssDecl(head, ".dir .rd-under", "display", w), `a ${w}`).toBe("block");
+      expect(cssDecl(head, ".dir .rd-under", "grid-area", w), `a ${w}`).toBe("under");
+      expect(areas(w), `a ${w}`).toBe('"ev" "head" "duel" "tv" "under" "pr"');
+    }
+    for (const w of [1440, 901, 600, 390]) {
+      expect(cssDecl(head, ".dir .rd-under", "display", w), `a ${w}`).toBe("none");
+      expect(areas(w), `a ${w}`).toBeNull();
+    }
   });
 
   it("tira sin muestras → null (no deja un título «La película» vacío bajo el vídeo)", () => {
@@ -366,7 +390,7 @@ describe("LiveFilm · la tira del móvil (opción D)", () => {
     const grid = src.indexOf('<div className="wrap ahora__g">');
     const tvw = src.indexOf('<div className="tvw">', grid);
     // [t6-4] the strip also carries the pills' line on phones (roundsLegend)
-    const stripAt = src.indexOf('<LiveFilm {...filmProps} part="strip" roundsLegend={stripLegend} />', grid);
+    const stripAt = src.indexOf('<LiveFilm {...filmProps} part="strip" roundsLegend={underLegend} />', grid);
     const odds = src.indexOf("<LivePrediction", grid);
     const sectionEnd = src.indexOf("</section>", grid);
     expect(grid).toBeGreaterThan(0);

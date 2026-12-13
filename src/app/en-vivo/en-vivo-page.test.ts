@@ -546,6 +546,21 @@ describe("/en-vivo · the page around the states", () => {
     expect(bare).not.toMatch(/id="pelicula-detalle"><h3>La película<\/h3>(?:<p>[^<]*<\/p>)?<\/div><figure class="film"/);
   });
 
+  // [n-18] 601-900 px: the rounds' line does not fit beside the pills, so it goes whole under the
+  // player (.rd-under), and also with the night over, when there is no strip (the pills keep their colours).
+  it("[n-18] the rounds' line under the player, after .tvw and before the odds; only with a closed round", async () => {
+    for (const state of ["combate", "resultado", "terminado"] as const) {
+      const html = await render(state);
+      const under = html.indexOf('<div class="rd-under"><p class="rd-l">');
+      expect(under, state).toBeGreaterThan(html.indexOf('class="tvw"'));
+      expect(under, state).toBeLessThan(html.indexOf('class="pr', under - 1));
+      expect(html.slice(under).replace(/<[^>]+>/g, ""), state).toMatch(/^Asaltos con más golpes: \S+ \d · \S+ \d/);
+    }
+    for (const state of ["previa", "entre"] as const) expect(await render(state), state).not.toContain("rd-under");
+    fixture.tweak = (s) => ({ ...s, sampleSeries: new Map() });
+    expect(await render("combate")).not.toContain("rd-under");
+  });
+
   it("the card's Rótulo in the singular: a card of one fight says «1 combate»", async () => {
     fixture.tweak = (s) => (s.event ? { ...s, event: { ...s.event, bouts: s.event.bouts.slice(0, 1) } } : s);
     const previa = cardRotulo(await render("previa"));

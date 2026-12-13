@@ -15,7 +15,7 @@ import { expectNoHorizontalOverflow, fakeYouTubeEmbeds } from "./helpers";
 // Every test FAILS, it does not skip, when the page is not canned.
 
 const PROJECTS = new Set(["escritorio-dark", "movil-dark"]);
-type State = "combate" | "descanso" | "resultado" | "entre";
+type State = "combate" | "descanso" | "sellando" | "resultado" | "entre" | "terminado";
 
 // Review 8-dic (Codex, finding 8): every test FAILS on a page error or a
 // console error (a hydration mismatch, React #418, only says so there). The
@@ -89,6 +89,98 @@ test("mejora 3 · combate: el R1 (cerrado) va de azul, el R2 en curso sin color,
   await expect(page.locator(".dir")).not.toContainText(/ganó el asalto|asalto para/i);
   await expectNoHorizontalOverflow(page, "/en-vivo «combate» con las pastillas pintadas");
 });
+
+// [n-18] Review of 13-dic: the canned pair is short («Topuria 0 · Luna 3») and hid that the longer
+// legend lost the second figure or «1 desempatado» at 601-768 and 901-1099 px with real surnames.
+// They go into the legend's own nodes and back in one go (React keeps its nodes). One project:
+// the widths are set by hand.
+const PAIRS = [
+  ["Cavalcanti 1", "Montague 0", "", ""],
+  ["Daniyalbekov 2", "Magomedov 1", "", ""],
+  ["Pavlovich 1", "Pereira 0", " · 1 desempatado", "R2: 7 a 7, desempatan los derribos de Pavlovich (2 a 1)"],
+  ["Hill 1", "Conceição 1", " · 1 sin desempatar", "R3: 9 a 9, sin datos de derribos para desempatar"],
+  ["Daniyalbekov 1", "Magomedov 1", " · 1 desempatado · 1 igualado", "R2: 7 a 7, desempata el control de Daniyalbekov (2:10 a 1:05) · R4: 9 a 9, igualado en todo"],
+] as const;
+const LEGEND_WIDTHS = [320, 390, 600, 601, 640, 680, 768, 900, 901, 980, 1024, 1099, 1100, 1280, 1440] as const;
+
+/** In the page: how much of each pair's line is out of its box, and what it moves. */
+function readLegend(pairs: typeof PAIRS) {
+  const seen = [...document.querySelectorAll<HTMLElement>(".dir .rd-l")].filter((el) => el.getClientRects().length > 0);
+  if (seen.length !== 1) return { seen: seen.length, readings: [] };
+  const [line] = seen;
+  const st = document.querySelector(".dir .st")!;
+  const tv = document.querySelector(".dir .tvw")!;
+  const duel = document.querySelector(".dir .duel")!;
+  const fresh = document.querySelector<HTMLElement>(".dir .st__fresh > span:not(.fresh__bar):not([role])")!;
+  const ink = (el: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getBoundingClientRect();
+  };
+  const inState = line.closest(".st") != null;
+  const at = () => [st.getBoundingClientRect().height, duel.getBoundingClientRect().top, tv.getBoundingClientRect().top];
+  const before = at();
+  const original = [...line.childNodes];
+  const readings = pairs.map(([red, blue, tail, detail]) => {
+    line.innerHTML =
+      `<span class="rd-l__m">Asaltos con más golpes: <b class="rd-l__r">${red}</b> · <b class="rd-l__b">${blue}</b>${tail}</span>` +
+      (detail
+        ? `<span class="rd-l__n"><span class="rd-l__t">${detail}</span><span class="rd-l__w"> · no es la tarjeta de los jueces</span></span>`
+        : `<span class="rd-l__n">No es la tarjeta de los jueces</span>`);
+    const box = line.getBoundingClientRect();
+    const out = (r: DOMRect) => Math.max(box.left - r.left, r.right - box.right, r.bottom - box.bottom);
+    return {
+      pair: `${red} · ${blue}${tail}`,
+      figuresOut: out(ink(line.querySelector(".rd-l__m")!)),
+      warningOut: out(ink(line.querySelector(".rd-l__w") ?? line.querySelector(".rd-l__n")!)),
+      // in the state line its last row goes into the gap over the duel, never on it
+      overDuel: inState ? ink(line).bottom - duel.getBoundingClientRect().top : -1,
+      freshCut: fresh.scrollWidth - fresh.clientWidth,
+      // open() serves the video as «En directo»: over the line at every width ≤ 900 px
+      moved: at().some((n, i) => Math.abs(n - before[i]) > 0.05),
+    };
+  });
+  line.replaceChildren(...original);
+  return { seen: 1, readings };
+}
+
+for (const rounds of ["3", "5"] as const) {
+  test(`[n-18] a ${rounds} asaltos, la línea de los asaltos sale entera con apellidos largos en ${LEGEND_WIDTHS.length} anchos`, async ({
+    page,
+    context,
+    baseURL,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "escritorio-dark", "los anchos se ponen a mano: un proyecto basta");
+    test.setTimeout(180_000);
+    const host = new URL(baseURL ?? "http://localhost:3217").hostname;
+    if (rounds === "5") await context.addCookies([{ name: "en_vivo_fixture_asaltos", value: rounds, domain: host, path: "/" }]);
+    for (const state of ["sellando", "resultado", "terminado"] as const) {
+      await open(page, context, baseURL, state);
+      await page.evaluate(() => document.fonts.ready);
+      for (const width of LEGEND_WIDTHS) {
+        // the night over has no strip on the phone, so no line there
+        if (state === "terminado" && width <= 600) continue;
+        await page.setViewportSize({ width, height: 900 });
+        // 15: a scrollbar that takes room (Windows), which 100vw still counts; here the page is narrowed by hand
+        for (const bar of [0, 15]) {
+          await page.evaluate((px) => {
+            document.documentElement.style.paddingRight = `${px}px`;
+          }, bar);
+          const { seen, readings } = await page.evaluate(readLegend, PAIRS);
+          const where = `«${state}» a ${rounds} asaltos, ${width} px, barra de ${bar} px`;
+          expect(seen, `${where}: la línea se ve ${seen} veces`).toBe(1);
+          for (const r of readings) {
+            expect(r.figuresOut, `${where}: «${r.pair}» sale cortado`).toBeLessThanOrEqual(0.5);
+            expect(r.warningOut, `${where}, «${r.pair}»: «no es la tarjeta de los jueces» sale cortado`).toBeLessThanOrEqual(0.5);
+            expect(r.overDuel, `${where}, «${r.pair}»: la línea pisa el cara a cara`).toBeLessThanOrEqual(0);
+            expect(r.freshCut, `${where}, «${r.pair}»: el aviso de la tele sale cortado`).toBeLessThanOrEqual(0);
+            expect(r.moved, `${where}, «${r.pair}»: la línea mueve la línea de estado, el cara a cara o el vídeo`).toBe(false);
+          }
+        }
+      }
+    }
+  });
+}
 
 test("mejora 3 · descanso tras el R2: el R2 recién cerrado ya se pinta", async ({ page, context, baseURL }) => {
   await open(page, context, baseURL, "descanso");
