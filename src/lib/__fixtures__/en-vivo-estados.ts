@@ -80,6 +80,7 @@ const INSTANTS: Record<EnVivoFixtureState, number> = {
   "tarjetas-final": ms(POST_18718) + 5 * MINUTE,
   parado: ms(SAMPLE_18724_R2_159) + 10 * SECOND,
   "parado-sin-motivo": ms(SAMPLE_18724_R2_159) + 10 * SECOND,
+  "reloj-quieto": ms(SAMPLE_18724_R2_159) + 10 * SECOND,
   // 15.5 min after the end (> RESULT_MAX_MS) and ~1 min before 18721's first `in`.
   entre: ms(POST_18724) + 15 * MINUTE + 30 * SECOND,
   // The main event decided 5 min ago (reveal at +90 s).
@@ -217,6 +218,13 @@ function withPause(s: LiveSnapshot, reason: string | null): LiveSnapshot {
   };
 }
 
+/** The focus with ESPN's clock still: its samples 100 s earlier, its live row as fresh as ever. */
+function withStillClock(s: LiveSnapshot): LiveSnapshot {
+  const series = s.sampleSeries.get(EN_VIVO_FIXTURE_FOCUS) ?? [];
+  const earlier = series.map((x) => ({ ...x, sampledAt: shiftText(x.sampledAt, -100 * SECOND) ?? x.sampledAt }));
+  return { ...s, sampleSeries: new Map(s.sampleSeries).set(EN_VIVO_FIXTURE_FOCUS, earlier) };
+}
+
 export function enVivoFixtureSnapshot(
   state: EnVivoFixtureState,
   now: Date,
@@ -229,6 +237,7 @@ export function enVivoFixtureSnapshot(
   if (state === "tarjetas" || state === "tarjetas-final") return withCards(snapshot);
   if (state === "parado") return withPause(snapshot, "low_blow");
   if (state === "parado-sin-motivo") return withPause(snapshot, null);
+  if (state === "reloj-quieto") return withStillClock(snapshot);
   return snapshot;
 }
 

@@ -864,7 +864,7 @@ describe("buildLiveView · the judges' cards", () => {
 
 describe("buildLiveView · a fight stopped by a foul", () => {
   // 401937587, 13-dic, 01:27:21Z: «End R2 · 3:31» held for five minutes.
-  const stopped = (pause: LiveFightStats["pause"], rounds = 3) => {
+  const stopped = (pause: LiveFightStats["pause"], rounds = 3, silentMs = 0) => {
     const bouts = afterOpener().map((b) => (b.fightId === 102 ? { ...b, scheduledRounds: rounds } : b));
     const at = PRELIMS + 40 * MIN;
     return buildLiveView(
@@ -873,6 +873,7 @@ describe("buildLiveView · a fight stopped by a foul", () => {
         bouts,
         live: [{
           ...liveRow(byId(bouts, 102), "in", { period: 2, clock: "3:31", statusName: "STATUS_END_OF_ROUND" }),
+          updatedAt: pg(at + 5 * MIN - silentMs),
           ...(pause ? { pause } : {}),
         }],
         samples: [[102, [{ state: "in", statusName: "STATUS_END_OF_ROUND", period: 2, displayClock: "3:31", byFighter: {}, sampledAt: pg(at) }]]],
@@ -905,6 +906,115 @@ describe("buildLiveView · a fight stopped by a foul", () => {
         "Combate parado: Aleksandre Topuria contra Santiago Luna. No ha terminado.",
       );
     }
+  });
+
+  it("the writer down for 2 min: nobody knows if it goes on → no notice, and no end nor break made up either", () => {
+    for (const rounds of [3, 2]) {
+      const alive = stopped(PAUSE, rounds, 119_000);
+      expect(alive.focus?.pause).toEqual(PAUSE);
+      for (const silent of [121_000, 4 * MIN]) {
+        const view = stopped(PAUSE, rounds, silent);
+        expect(view.state).toBe("combate");
+        expect(view.focus?.pause).toBeUndefined();
+        expect(view.focus?.clockHeld).toBeUndefined();
+        expect(view.focus?.stopped).toBeUndefined();
+        expect(view.focus).toMatchObject({ clock: "3:31", status: null });
+        expect(view.srMessage).toBe("En curso: Aleksandre Topuria contra Santiago Luna.");
+      }
+    }
+  });
+});
+
+// [n-20] The second sign: ESPN marks the pause late. 22271 (401937587, 13-dic), its real samples:
+// R2 3:31 «in progress» from 01:21:54Z to 01:26:48Z, with no pause (the one before, at 4:15, was lifted).
+describe("buildLiveView · 22271: ESPN's clock stands still and it has not said why", () => {
+  // the night of 13-dic moved to this file's card: 01:21:54Z is PRELIMS + 40 min
+  const HELD = PRELIMS + 40 * MIN;
+  const at = (clock: string) => HELD + Date.parse(`2026-12-13T${clock}Z`) - Date.parse("2026-12-13T01:21:54Z");
+  type Over = { row?: LiveOpts; tail?: Partial<FightTimelineSample>; pause?: LiveFightStats["pause"]; pass?: string | null; state?: "in" | "post" };
+  const seen = (clock: string, { row = {}, tail = {}, pause, pass = clock, state = "in" }: Over = {}) => {
+    const bouts = afterOpener();
+    const smp = (over: Partial<FightTimelineSample>, ms: number): FightTimelineSample => ({
+      state: "in", statusName: "STATUS_IN_PROGRESS_2", period: 2, displayClock: "3:31", byFighter: {}, sampledAt: pg(ms), ...over,
+    });
+    return buildLiveView(
+      snap({
+        now: at(clock),
+        bouts,
+        live: [{
+          ...liveRow(byId(bouts, 102), state, { period: 2, clock: "3:31", statusName: "STATUS_IN_PROGRESS_2", ...row }),
+          updatedAt: pass && pg(at(pass)),
+          ...(pause ? { pause } : {}),
+        }],
+        samples: [
+          [102, [
+            smp({ displayClock: "4:15" }, HELD - 40_000),
+            smp(tail, HELD),
+            // a figure ESPN corrected with the clock still: the same standstill
+            smp(tail, HELD + 31_000),
+          ]],
+        ],
+      }),
+    ).focus;
+  };
+  const NEUTRAL = { round: 2, clock: "3:31" };
+
+  it("01:23:16 (82 s): nothing yet; 01:23:30 (96 s): the neutral notice", () => {
+    expect(seen("01:23:16")?.clockHeld).toBeUndefined();
+    expect(seen("01:23:23")?.clockHeld).toBeUndefined();
+    expect(seen("01:23:24")?.clockHeld).toEqual(NEUTRAL);
+    const focus = seen("01:23:30");
+    expect(focus).toMatchObject({ state: "live", clock: "3:31", clockHeld: NEUTRAL });
+    expect(focus?.pause).toBeUndefined();
+    expect(focus?.stopped).toBeUndefined();
+  });
+
+  it("01:27:21: ESPN's mark arrives → the notice with its reason, not this one", () => {
+    const pause = { reason: "low_blow", round: 2, clock: "3:31" };
+    const focus = seen("01:27:21", { row: { statusName: "STATUS_END_OF_ROUND" }, pause });
+    expect(focus?.pause).toEqual(pause);
+    expect(focus?.clockHeld).toBeUndefined();
+    // and with the status still «in progress»
+    expect(seen("01:27:21", { pause })?.clockHeld).toBeUndefined();
+  });
+
+  it("01:29:16: the final → nothing", () => {
+    expect(seen("01:29:16", { state: "post", row: { clock: "1:28" } })?.clockHeld).toBeUndefined();
+  });
+
+  it("the clock goes down or the round changes → gone, even before the new sample", () => {
+    expect(seen("01:25:19", { row: { clock: "3:12" } })?.clockHeld).toBeUndefined();
+    expect(seen("01:25:19", { row: { period: 3 } })?.clockHeld).toBeUndefined();
+  });
+
+  it("the round run out, or a break, is no standstill", () => {
+    for (const clock of ["0:01", "0:00", "-"]) {
+      expect(seen("01:25:19", { row: { clock }, tail: { displayClock: clock } })?.clockHeld, clock).toBeUndefined();
+    }
+    const end = { statusName: "STATUS_END_OF_ROUND" };
+    expect(seen("01:25:19", { row: end, tail: end })?.clockHeld).toBeUndefined();
+  });
+
+  it("the writer down: five minutes since its last pass say nothing of ESPN", () => {
+    // it fell right after the sample, and once the clock had stood for 96 s
+    expect(seen("01:26:54", { pass: "01:22:04" })?.clockHeld).toBeUndefined();
+    expect(seen("01:28:30", { pass: "01:23:30" })?.clockHeld).toBeUndefined();
+  });
+
+  it("the screen reader hears it too, and never that the fight is stopped", () => {
+    const bouts = afterOpener();
+    const said = buildLiveView(
+      snap({
+        now: at("01:23:30"),
+        bouts,
+        live: [liveRow(byId(bouts, 102), "in", { period: 2, clock: "3:31" })],
+        samples: [[102, [{ state: "in", statusName: "STATUS_IN_PROGRESS", period: 2, displayClock: "3:31", byFighter: {}, sampledAt: pg(HELD) }]]],
+      }),
+    );
+    expect(said.state).toBe("combate");
+    expect(said.srMessage).toBe(
+      "En curso: Aleksandre Topuria contra Santiago Luna. El reloj está parado y ESPN aún no dice por qué.",
+    );
   });
 });
 

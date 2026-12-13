@@ -336,18 +336,42 @@ function Sealing({ row, now }: { row: LiveRow; now: Date }) {
  */
 function Stopped({ pause }: { pause: LivePause }) {
   const reason = pauseReason(pause.reason);
-  const at = pause.clock ? `El reloj espera en ${pause.clock}${pause.round != null ? ` del asalto ${pause.round}` : ""}` : null;
+  const at = pause.clock ? `El reloj espera en ${pause.clock}${inRound(pause.round)}` : null;
+  return (
+    <StillNotice
+      title={`Combate parado${reason ? ` · ${reason}` : ""}`}
+      long={`El combate no ha terminado. ${at ? `${at} y los` : "Los"} golpes vuelven aquí cuando se reanude.`}
+      short={`No ha terminado${pause.clock ? `: el reloj espera en ${pause.clock}` : ""}`}
+    />
+  );
+}
+
+/**
+ * [n-20] ESPN's clock still and no pause marked (LiveRow.clockHeld): it may be
+ * a foul, the end or a delay of ESPN's, so it only says what ESPN shows.
+ */
+function ClockHeld({ held }: { held: NonNullable<LiveRow["clockHeld"]> }) {
+  return (
+    <StillNotice
+      title="El reloj está parado"
+      long={`ESPN lo tiene en ${held.clock}${inRound(held.round)} desde hace más de un minuto y aún no dice por qué.`}
+      short={`En ${held.clock} desde hace más de un minuto`}
+    />
+  );
+}
+
+const inRound = (round: number | null) => (round != null ? ` del asalto ${round}` : "");
+
+function StillNotice({ title, long, short }: { title: string; long: string; short: string }) {
   return (
     <div className="sealing paused">
       <span className="paused__i" aria-hidden="true">
         <i className="pz" />
       </span>
       <p>
-        <b>Combate parado{reason ? ` · ${reason}` : ""}</b>
-        <span className="sealing__l">
-          El combate no ha terminado. {at ? `${at} y los` : "Los"} golpes vuelven aquí cuando se reanude.
-        </span>
-        <span className="sealing__s">No ha terminado{pause.clock ? `: el reloj espera en ${pause.clock}` : ""}</span>
+        <b>{title}</b>
+        <span className="sealing__l">{long}</span>
+        <span className="sealing__s">{short}</span>
       </p>
     </div>
   );
@@ -512,6 +536,7 @@ export function LiveDuel({
   let foot: ReactNode = null;
   if (fase === "sellando") foot = <Sealing row={row} now={now} />;
   else if (fase === "combate" && row.pause) foot = <Stopped pause={row.pause} />;
+  else if (fase === "combate" && row.clockHeld) foot = <ClockHeld held={row.clockHeld} />;
   else if (fase === "combate" || fase === "resultado") foot = <LeadBar row={row} sig={strikes} total={fase === "resultado"} />;
   else if (fase === "entre")
     foot = <p className="lb__note">Empieza cuando ESPN lo dé en curso: entonces aquí saldrán los golpes en directo.</p>;

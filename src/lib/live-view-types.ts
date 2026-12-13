@@ -70,8 +70,13 @@ export type LiveRow = {
    * Optional: absent, a clock with time left is a clock.
    */
   stopped?: true;
-  /** [n-20] The fight is on but stopped (a low blow, an eye poke…): not over, not a break. Optional, as the rest. */
+  /**
+   * [n-20] The fight is on but stopped (a low blow, an eye poke…): not over, not a break. Optional, as
+   * the rest; absent too when the writer has been silent too long to say so (lib/live-view.ts).
+   */
   pause?: LivePause;
+  /** [n-20] ESPN's clock has stood still (clockHeld) and ESPN has not marked a pause: nobody knows why. */
+  clockHeld?: { round: number | null; clock: string };
   /** [n-20] A decision's cards, when ESPN has them and they agree with the result stored (lib/live-judges.ts). */
   judges?: JudgesDecision;
 };

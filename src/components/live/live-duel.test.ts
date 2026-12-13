@@ -1038,6 +1038,19 @@ describe("LiveDuel: the judges' cards and a fight stopped by a foul [n-20]", () 
     expect(bare).not.toMatch(/espera en/);
   });
 
+  it("ESPN's clock still and no reason yet: the same place, and not a word about the fight being stopped or not over", () => {
+    const html = duel("combate", row(bout(), { clock: "3:31", clockHeld: { round: 2, clock: "3:31" } }));
+    const slot = html.slice(html.indexOf('class="duel__slot"'));
+    expect(slot).toContain("<b>El reloj está parado</b>");
+    expect(slot).toContain(
+      '<span class="sealing__l">ESPN lo tiene en 3:31 del asalto 2 desde hace más de un minuto y aún no dice por qué.</span>',
+    );
+    expect(slot).toContain('<span class="sealing__s">En 3:31 desde hace más de un minuto</span>');
+    expect(html).not.toContain('class="lb"');
+    expect(text(html)).not.toMatch(/terminado|combate parado|golpe bajo|piquete/i);
+    expect(html).not.toMatch(/role="(status|alert)"|aria-live/);
+  });
+
   it("it is not a live region: the page's p.sr says it, once", () => {
     expect(stopped({ reason: "low_blow", round: 2, clock: "3:31" })).not.toMatch(/role="(status|alert)"|aria-live/);
   });

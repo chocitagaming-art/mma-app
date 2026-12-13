@@ -5,7 +5,9 @@ import { boutOutcome } from "@/lib/fight-result";
 import type { FightTimelineSample } from "@/lib/fight-timeline";
 import { formatMethod } from "@/lib/format";
 import {
+  clockHeld,
   computeBoutStates,
+  heldUntil,
   isMainEventFinished,
   liveSignals,
   stoppageHeld,
@@ -290,8 +292,15 @@ function resultMessage(row: LiveRow): string {
   return `Resultado provisional: ${bout.red.name} y ${bout.blue.name} empatan${tail}.`;
 }
 
-function onMessage({ bout, pause }: LiveRow): string {
+/**
+ * [n-20] With the writer quiet this long (it passes every 20-35 s; live_watch.py's
+ * STALE_SNAPSHOT_SECONDS), a stopped fight may have resumed or ended: no notice.
+ */
+const WRITER_QUIET_MS = 2 * 60_000;
+
+function onMessage({ bout, pause, clockHeld }: LiveRow): string {
   const who = `${bout.red.name} contra ${bout.blue.name}`;
+  if (clockHeld) return `En curso: ${who}. El reloj está parado y ESPN aún no dice por qué.`;
   if (!pause) return `En curso: ${who}.`;
   const reason = pauseReason(pause.reason);
   return `Combate parado${reason ? ` por ${reason}` : ""}: ${who}. No ha terminado.`;
@@ -406,6 +415,9 @@ export function buildLiveView(s: LiveSnapshot, now: Date = s.now): LiveView {
     // [n-20] ESPN may say «End R2» of a fight stopped by a foul: neither its
     // status nor how long it has held the clock says anything then.
     const pause = confirmed ? live?.pause : undefined;
+    const series = s.sampleSeries.get(bout.fightId) ?? [];
+    const known = now.getTime() - heldUntil(now, live?.updatedAt).getTime() <= WRITER_QUIET_MS;
+    const still = confirmed && known && !pause && live?.displayClock && clockHeld(live, series, now);
     const outcome = boutOutcome({
       winnerId: bout.winnerId,
       method: bout.method,
@@ -425,10 +437,9 @@ export function buildLiveView(s: LiveSnapshot, now: Date = s.now): LiveView {
       endedAt: signals.endedAt.get(bout.fightId) ?? null,
       status: confirmed && !pause ? (live?.statusName ?? null) : null,
       lastRound: wait ? { round: wait.round, judges: wait.judges } : null,
-      ...(confirmed && !pause && stoppageHeld(s.sampleSeries.get(bout.fightId) ?? [], now, live?.updatedAt)
-        ? { stopped: true as const }
-        : {}),
-      ...(pause ? { pause } : {}),
+      ...(confirmed && !pause && stoppageHeld(series, now, live?.updatedAt) ? { stopped: true as const } : {}),
+      ...(pause && known ? { pause } : {}),
+      ...(still ? { clockHeld: { round: live.period, clock: live.displayClock!.trim() } } : {}),
       ...(judges ? { judges } : {}),
     };
   });

@@ -366,7 +366,7 @@ describe("loadLiveSnapshot · canned mode", () => {
   // [n-20] 13-dic: + the judges' cards («tarjetas», «tarjetas-final») and the stopped fight («parado», with and without reason).
   it("the seven states of the page, plus the judges' wait, the break, the cards, the stopped fight and the room's Thursday and Friday", () => {
     expect([...EN_VIVO_FIXTURE_STATES].sort()).toEqual(
-      ["combate", "descanso", "entre", "jueces", "parado", "parado-sin-motivo", "previa", "resultado", "sellando", "sin", "sin-semana", "sin-viernes", "tarjetas", "tarjetas-final", "terminado"],
+      ["combate", "descanso", "entre", "jueces", "parado", "parado-sin-motivo", "previa", "reloj-quieto", "resultado", "sellando", "sin", "sin-semana", "sin-viernes", "tarjetas", "tarjetas-final", "terminado"],
     );
   });
 
@@ -383,6 +383,10 @@ describe("loadLiveSnapshot · canned mode", () => {
       pause: { reason: "low_blow", round: 2, clock: "1:59" },
     });
     expect((await canned("parado-sin-motivo", now)).liveStats.get(18724)?.pause?.reason).toBeNull();
+    const still = await canned("reloj-quieto", now);
+    expect(still.liveStats.get(18724)).toMatchObject({ statusName: "STATUS_IN_PROGRESS_2", displayClock: "1:59" });
+    expect(still.liveStats.get(18724)?.pause).toBeUndefined();
+    expect(Date.parse(still.sampleSeries.get(18724)!.at(-1)!.sampledAt.replace("+00", "Z"))).toBe(now.getTime() - 110_000);
     // the states of before keep none of it
     expect((await canned("resultado", now)).liveStats.get(18724)?.judges).toBeUndefined();
   });

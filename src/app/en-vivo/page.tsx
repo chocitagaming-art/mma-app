@@ -298,6 +298,9 @@ export default async function LivePage() {
   const focus = view.focus;
   const focusStats = focus ? liveStats.get(focus.bout.fightId) : undefined;
   const period = focusStats?.period ?? null;
+  // [n-20] The raw mark: focus.pause goes when the writer falls silent, and then ESPN's «End R2»
+  // still means neither a break nor an end.
+  const pause = focus?.confirmed ? focusStats?.pause : undefined;
 
   // [t6-4] Mejora 3: who landed more in each CLOSED round of the focus, for the
   // pills of the state line. Never a round half way: in combate the ones
@@ -310,7 +313,7 @@ export default async function LivePage() {
         closedThrough({
           state: view.state,
           period,
-          rest: !focus.pause && liveClock(period, focusStats?.displayClock ?? null, focusStats?.statusName ?? null).rest,
+          rest: !pause &&liveClock(period, focusStats?.displayClock ?? null, focusStats?.statusName ?? null).rest,
           endRound: focus.bout.endRound,
         }),
       )
@@ -348,7 +351,7 @@ export default async function LivePage() {
           // [e-ko-mitad] the view's time, so the film and the scoreboard agree on a held «End»
           now,
           lastPass: focusStats?.updatedAt ?? null,
-          pause: focus.pause,
+          pause,
         }
       : null;
   const film = filmProps ? <LiveFilm {...filmProps} /> : null;

@@ -46,6 +46,8 @@ export const EN_VIVO_FIXTURE_STATES = [
   "tarjetas-final",
   "parado",
   "parado-sin-motivo",
+  // [n-20] ESPN's clock still for over 90 s and no pause marked (22271).
+  "reloj-quieto",
   // [d-20] «La sala» on its Thursday: no event, the next one two days ahead
   // («semana»: the week, the schedule, the preview). «sin» is its Tuesday («revive»).
   "sin-semana",

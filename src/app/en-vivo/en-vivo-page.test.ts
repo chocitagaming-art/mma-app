@@ -594,6 +594,23 @@ describe("/en-vivo · the page around the states", () => {
     expect(terminado.some((r) => r.line)).toBe(false);
   });
 
+  it("n-20: stopped and the writer down → the last clock, in the scoreboard AND in the film: no end made up", async () => {
+    const ago = (ms: number) => new Date(Date.parse(NOW) - ms).toISOString().replace("T", " ").replace("Z", "+00");
+    fixture.tweak = (s) => {
+      const row = s.liveStats.get(18724)!;
+      const series = s.sampleSeries.get(18724)!;
+      const end = { ...series.at(-1)!, statusName: "STATUS_END_OF_ROUND", sampledAt: ago(6 * 60_000) };
+      return {
+        ...s,
+        liveStats: new Map(s.liveStats).set(18724, { ...row, updatedAt: ago(3 * 60_000) }),
+        sampleSeries: new Map(s.sampleSeries).set(18724, [...series.slice(0, -1), end]),
+      };
+    };
+    const page = texto(await render("parado"));
+    expect(page).not.toMatch(/Combate parado|no ha terminado|esperando a ESPN|Fin del R2|Descanso/i);
+    expect(page).toMatch(/1:59 quedan/);
+  });
+
   // The block's React key must not follow its rows, or the 20 s router.refresh
   // remounts the whole block once per fight.
   it("each block keeps its React key while the night moves on (combate → sellando → resultado → entre)", async () => {

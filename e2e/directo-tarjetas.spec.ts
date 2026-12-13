@@ -7,8 +7,9 @@ import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } fro
 // it) and 11B (the notice of a stopped fight, in the place of the strikes bar).
 //
 // Canned (EN_VIVO_FIXTURE=1, src/lib/__fixtures__/en-vivo-estados.ts): «tarjetas» is «resultado»
-// with the cards, «parado» and «parado-sin-motivo» are «combate» with the pause. Every test FAILS
-// when the page is not canned. Widths by hand: one project is enough.
+// with the cards, «parado» and «parado-sin-motivo» are «combate» with the pause, «reloj-quieto» is
+// «combate» with ESPN's clock still and no pause. Every test FAILS when the page is not canned.
+// Widths by hand: one project is enough.
 
 const WIDTHS = [320, 360, 390, 430, 600, 601, 768, 900, 901, 1023, 1024, 1100, 1101, 1280, 1440] as const;
 
@@ -17,7 +18,7 @@ test.beforeEach(({}, testInfo) => {
   test.setTimeout(180_000);
 });
 
-type Canned = "combate" | "resultado" | "tarjetas" | "tarjetas-final" | "parado" | "parado-sin-motivo";
+type Canned = "combate" | "resultado" | "tarjetas" | "tarjetas-final" | "parado" | "parado-sin-motivo" | "reloj-quieto";
 
 async function openState(page: Page, context: BrowserContext, baseURL: string | undefined, state: Canned, rounds: 3 | 5 = 3) {
   const domain = new URL(baseURL ?? "http://localhost:3217").hostname;
@@ -64,6 +65,7 @@ for (const [before, after, rounds] of [
   ["resultado", "tarjetas", 5],
   ["combate", "parado", 3],
   ["combate", "parado-sin-motivo", 3],
+  ["combate", "reloj-quieto", 3],
 ] as const) {
   test(`de «${before}» a «${after}» (${rounds} asaltos) no se mueve nada, en cada ancho`, async ({ page, context, baseURL }) => {
     await fakeYouTubeEmbeds(page);
@@ -177,9 +179,17 @@ test("11B: el aviso ocupa el sitio de la barra de golpes, entero, con el reloj a
   baseURL,
 }) => {
   await fakeYouTubeEmbeds(page);
-  for (const [state, title] of [
-    ["parado", "combate parado · golpe bajo"],
-    ["parado-sin-motivo", "combate parado"],
+  const waits = /^(No ha terminado: el|El combate no ha terminado\. El) reloj espera en 1:59/;
+  for (const [state, title, line, said, inTheCard] of [
+    ["parado", "combate parado · golpe bajo", waits, "Combate parado por golpe bajo", /Parado\s*Golpe bajo · quedan 1:59/i],
+    ["parado-sin-motivo", "combate parado", waits, "Combate parado:", /Parado\s*Asalto 2 · quedan 1:59/i],
+    [
+      "reloj-quieto",
+      "el reloj está parado",
+      /^(En 1:59|ESPN lo tiene en 1:59 del asalto 2) desde hace más de un minuto( y aún no dice por qué\.)?$/,
+      "El reloj está parado y ESPN aún no dice por qué.",
+      /En curso\s*Asalto 2 · quedan 1:59/i,
+    ],
   ] as const) {
     await openState(page, context, baseURL, state);
     for (const width of WIDTHS) {
@@ -199,7 +209,7 @@ test("11B: el aviso ocupa el sitio de la barra de golpes, entero, con el reloj a
       );
       const label = `«${state}» a ${width} px`;
       expect(m.texts[0].toLowerCase(), label).toBe(title);
-      expect(m.texts[1], label).toMatch(/^(No ha terminado: el|El combate no ha terminado\. El) reloj espera en 1:59/);
+      expect(m.texts[1], label).toMatch(line);
       expect(m.cut, `${label}: el aviso sale cortado («${m.texts.join(" / ")}»)`).toBe(false);
       expect(m.inside, `${label}: el aviso se sale de su sitio`).toBe(true);
     }
@@ -212,11 +222,12 @@ test("11B: el aviso ocupa el sitio de la barra de golpes, entero, con el reloj a
     // the screen reader: the page's live region says it, the notice is in none
     const region = page.locator('p.sr[aria-live="polite"]');
     await expect(region).toHaveCount(1);
-    await expect(region).toContainText(state === "parado" ? "Combate parado por golpe bajo" : "Combate parado:");
+    await expect(region).toContainText(said);
     expect(await page.locator(".dir .paused").evaluate((el) => el.closest("[aria-live], [role=status], [role=alert]") === null)).toBe(true);
-    await expect(page.locator('.dir li[data-fight="18724"] .fr__st')).toContainText(
-      state === "parado" ? /Parado\s*Golpe bajo · quedan 1:59/i : /Parado\s*Asalto 2 · quedan 1:59/i,
-    );
+    await expect(page.locator('.dir li[data-fight="18724"] .fr__st')).toContainText(inTheCard);
+    if (state === "reloj-quieto") {
+      await expect(page.locator(".dir"), "un reloj quieto puede ser el final").not.toContainText(/combate parado|no ha terminado/i);
+    }
   }
 });
 

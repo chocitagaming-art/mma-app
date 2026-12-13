@@ -468,6 +468,26 @@ export function stoppageHeld(
 }
 
 /**
+ * [n-20] ESPN's row is in progress with time left, and that same clock of the
+ * same round has stood STOPPAGE_HELD_MS (no later than the writer's last pass:
+ * heldUntil). ESPN marks a pause late (22271: 3:31 for five minutes before its
+ * second mark), but it can also be the end or a delay of ESPN's (16353, 17440,
+ * 18250): it says the clock is still, never that the fight is stopped.
+ */
+export function clockHeld(
+  row: Pick<LiveFightStats, "state" | "statusName" | "period" | "displayClock" | "updatedAt">,
+  series: readonly FightTimelineSample[],
+  now: Date,
+): boolean {
+  const on = (s: { state: string; statusName: string | null }) =>
+    s.state === "in" && (s.statusName?.startsWith("STATUS_IN_PROGRESS") ?? false);
+  const clock = row.displayClock?.trim() ?? "";
+  if (!on(row) || !/^\d+:\d\d$/.test(clock) || clockRanOut(clock)) return false;
+  const since = trailingRunStart(series, (s) => on(s) && s.period === row.period && s.displayClock?.trim() === clock);
+  return since != null && heldUntil(now, row.updatedAt).getTime() - since.getTime() >= STOPPAGE_HELD_MS;
+}
+
+/**
  * Codex c1 (W1/W2): a sample's clock run out (m:ss, ≤ 0:01), the only one that
  * may stand for a bell the dedup dropped. A KO with 1 s left reads the same
  * (W1): as with a sampled «End R3 · 0:01» (roundWentDistance), it is the bell.
