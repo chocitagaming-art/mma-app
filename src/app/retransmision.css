@@ -65,9 +65,8 @@
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:72px; --s9:112px;
   --gut:clamp(16px,4vw,56px); --max:1320px;
 
-  /* radii: none. Shapes come from cuts: plate cut, 12° parallelogram, octagon */
+  /* radii: none. Shapes come from cuts: plate cut, 12° parallelogram */
   --cut-plate:polygon(0 0,100% 0,calc(100% - .55em) 100%,0 100%);
-  --cut-oct:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%);
 
   /* motion */
   --ease-out:cubic-bezier(0.16,1,0.3,1);    /* everything that arrives */

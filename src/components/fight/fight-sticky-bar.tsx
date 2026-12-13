@@ -86,7 +86,21 @@ export function FightStickyBar({
                     ? "plate plate--blue"
                     : "plate plate--dim"
               }
-            >{view.plate}</span>
+            >
+              {winner && view.plate.startsWith("Gana ") ? (
+                // [n-22] on the phone just «Gana» and an arrow to the winner: with
+                // the surname in the plate, the two beside the faces were cut to a letter
+                <>
+                  {winner === "red" ? <i className="mini__pt mini__pt--r" /> : null}
+                  <span>
+                    Gana<span className="mini__w"> {view.plate.slice("Gana ".length)}</span>
+                  </span>
+                  {winner === "blue" ? <i className="mini__pt" /> : null}
+                </>
+              ) : (
+                view.plate
+              )}
+            </span>
           ) : null}
           {view?.sub === "Faltan" ? <span className="lbl">{view.sub}</span> : null}
           {view?.main ? <span className="num">{view.main}</span> : null}

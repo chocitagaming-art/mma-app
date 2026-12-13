@@ -433,7 +433,7 @@
     width: 52px;
     height: 52px;
     overflow: hidden;
-    clip-path: var(--cut-oct);
+    clip-path: polygon(13% 0, 100% 0, 87% 100%, 0 100%); /* [n-22] the cut of the faces' plates (.pf) */
     background: var(--plate-2);
     font: 800 1.15rem/1 var(--f-display);
     font-stretch: 80%;
