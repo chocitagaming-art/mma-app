@@ -169,7 +169,7 @@ describe("LiveFilm", () => {
 
   it("caras: cuatro (cabecera y leyenda), decorativas, la de sin foto con silueta", () => {
     const html = render();
-    expect(html.match(/class="film__av film__av--[rb]( film__av--s)?" aria-hidden="true"/g)).toHaveLength(4);
+    expect(html.match(/class="pf pf--(red|blue) film__av film__av--[rb]( film__av--s)?" aria-hidden="true"/g)).toHaveLength(4);
     expect(html).toContain("islam.png");
     expect(html).toMatch(/silueta|silhouette/i);
   });

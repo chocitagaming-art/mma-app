@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { FighterHeadshot } from "@/components/fighter-headshot";
+import { PlateFace } from "@/components/plate-face";
 import { CountUp } from "@/components/live/count-up";
 import { FilmRounds, FilmRoundsKey, filmRoundsHaveTotals } from "@/components/live/film-rounds";
 import { displayLastName } from "@/lib/fight-headline";
@@ -140,17 +140,14 @@ function Face({ fighter, corner, small, weightClass }: {
 }) {
   // Decorative: the surname is always next to it.
   return (
-    <div className={`film__av film__av--${corner}${small ? " film__av--s" : ""}`} aria-hidden="true">
-      <FighterHeadshot
-        name={fighter.name}
-        headshotUrl={fighter.headshotUrl}
-        division={weightClass}
-        size="sm"
-        quality="base"
-        sizes={small ? "39px" : "64px"}
-        className="size-full rounded-none border-0"
-      />
-    </div>
+    <PlateFace
+      name={fighter.name}
+      headshotUrl={fighter.headshotUrl}
+      division={weightClass}
+      corner={corner === "r" ? "red" : "blue"}
+      sizes={small ? "39px" : "64px"}
+      className={`film__av film__av--${corner}${small ? " film__av--s" : ""}`}
+    />
   );
 }
 

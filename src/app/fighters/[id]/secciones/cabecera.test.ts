@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import type { FighterHistoryItem } from "@/lib/types";
+import type { FighterHistoryItem, FighterUpcomingBout } from "@/lib/types";
 
 import type { FichaDetail } from "./comun";
 import { CabeceraSection } from "./cabecera";
@@ -196,5 +196,42 @@ describe("cabecera: one UFC bout, a no contest", () => {
     expect(recordLabels(none, [espn]).ufcFights).toBe(0);
     const some = recordLabels({ wins: 3, losses: 1, draws: 0 }, [fight("nc", "Max Holloway", "2026-03-07")]);
     expect(some).toMatchObject({ ufcFights: 5, ufcRecordLabel: "3-1-0" });
+  });
+});
+
+// [cartel] option C (owner, 13-dic): the next rival as a poster.
+describe("cabecera: «Próximo combate» en cartel", () => {
+  const next = (over: Partial<FighterUpcomingBout> = {}): string => {
+    const bout = {
+      fightId: 1, eventId: 1104, eventName: "UFC Fight Night: Rodriguez vs. Garcia", eventDate: "2027-01-16",
+      opponentId: 7032, opponentName: "Yair Rodriguez", opponentHeadshotUrl: null,
+      opponentWins: 21, opponentLosses: 6, opponentDraws: 0, corner: "blue", eventTier: null, ...over,
+    } as FighterUpcomingBout;
+    const html = renderToStaticMarkup(
+      createElement(CabeceraSection, { detail: detail([]), fullHistory: [], upcomingBouts: [bout] }),
+    );
+    return html.slice(html.indexOf('<a class="nx'), html.indexOf('<dl class="ttape"'));
+  };
+
+  it("el campo lleva el color de la esquina del RIVAL, no la del dueño de la ficha", () => {
+    expect(next({ corner: "blue" })).toContain('class="cartel cartel--red"');
+    expect(next({ corner: "red" })).toContain('class="cartel cartel--blue"');
+  });
+
+  it("las palabras: placa, rival, fecha, evento y «Cara a cara»", () => {
+    const words = next().replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    expect(words).toBe("Próximo combate vs. Yair Rodriguez 16 ene 2027 UFC Fight Night: Rodriguez vs. Garcia Cara a cara");
+  });
+
+  it("sin rival conocido no hay cartel (ni silueta de nadie)", () => {
+    const html = next({ opponentId: null, opponentName: null });
+    expect(html).toContain("vs. oponente por confirmar");
+    expect(html).not.toContain("cartel");
+    expect(html).not.toContain("<img");
+  });
+
+  it("un apellido largo estrecha su letra", () => {
+    expect(next({ opponentName: "Zabit Magomedsharipov" })).toContain('data-long="" style="--n:15"');
+    expect(next()).not.toContain("data-long");
   });
 });

@@ -92,11 +92,12 @@ test("d-15 · las dos caras de la tira se ven en el móvil", async ({ page, cont
       const label = `${width} px, cara ${i === 0 ? "roja" : "azul"}`;
       expect(face.display, `${label}: está oculta (display:none)`).not.toBe("none");
       expect(face.visibility, `${label}: está oculta (visibility)`).toBe("visible");
-      expect(Math.abs(face.width - 32), `${label}: mide ${face.width} px de ancho, no 32`).toBeLessThanOrEqual(0.5);
+      // the bust's plate (.pf) is 1.02 times as wide as it is tall
+      expect(Math.abs(face.width - 32 * 1.02), `${label}: mide ${face.width} px de ancho, no 32 × 1,02`).toBeLessThanOrEqual(0.5);
       expect(Math.abs(face.height - 32), `${label}: mide ${face.height} px de alto, no 32`).toBeLessThanOrEqual(0.5);
       expect(face.inWindow, `${label}: se sale de la ventana`).toBe(true);
-      // the corner's rule is the ::after's inset shadow; a border would be a second rule
-      expect(face.borderBottom, `${label}: lleva un borde inferior además de la raya del ::after`).toBe("0px");
+      // nothing is drawn over the bust: no rule at its foot (owner, 13-dic)
+      expect(face.borderBottom, `${label}: lleva una raya al pie del busto`).toBe("0px");
     });
   }
 });
@@ -303,9 +304,10 @@ test("d-15 · por encima de 600 px el marcador sigue en una fila", async ({ page
     m.faces.forEach((face, i) => {
       const label = `${width} px, cara ${i === 0 ? "roja" : "azul"}`;
       expect(face.shown, `${label}: no se ve`).toBe(true);
-      expect(Math.abs(face.width - 40), `${label}: mide ${face.width} px de ancho, no 40`).toBeLessThanOrEqual(0.5);
+      // the bust's plate (.pf) is 1.02 times as wide as it is tall
+      expect(Math.abs(face.width - 40 * 1.02), `${label}: mide ${face.width} px de ancho, no 40 × 1,02`).toBeLessThanOrEqual(0.5);
       expect(Math.abs(face.height - 40), `${label}: mide ${face.height} px de alto, no 40`).toBeLessThanOrEqual(0.5);
-      expect(face.borderBottom, `${label}: lleva un borde inferior además de la raya del ::after`).toBe("0px");
+      expect(face.borderBottom, `${label}: lleva una raya al pie del busto`).toBe("0px");
     });
   }
 });

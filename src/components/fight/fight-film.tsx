@@ -1,7 +1,7 @@
 import { ActaGripRounds } from "@/components/fight/acta-film";
 import { FightFilmChart } from "@/components/fight/fight-film-chart";
 import { Titular } from "@/components/broadcast/titular";
-import { FighterHeadshot } from "@/components/fighter-headshot";
+import { PlateFace } from "@/components/plate-face";
 import { FilmRounds, FilmRoundsKey, filmRoundsHaveTotals } from "@/components/live/film-rounds";
 import { FILM_SUB_PATH, FILM_TD_PATH } from "@/lib/film-geometry";
 import {
@@ -41,7 +41,7 @@ import type { FightCompetitor } from "@/lib/types";
 //     what this one has; and the note (lib/film-ficha.ts).
 // Its CSS is the `.pfilm` block of retransmision.css (pfilm-css.test.ts).
 //
-// 🪤 FighterHeadshot paints a div: never inside a paragraph (React error #418,
+// 🪤 PlateFace paints a div: never inside a paragraph (React error #418,
 // megatest of 3-dic). The scoreboard sides are divs, each face in its span.
 // 🪤 House words (decision 5): «agarre», «sujeta». Never «control» on screen
 // nor in the aria (fight-film.test.ts reads the HTML).
@@ -89,13 +89,6 @@ export type FightFilmProps = {
 
 type Corner = "r" | "b";
 
-/**
- * The crop of v2 (directo.html .film__av img: object-position 50% 12%) and of
- * the live row's faces (live-bout-row.tsx FACE_IMG): a vertical photo in a
- * square face shows the forehead to the chin, not the top of the head.
- */
-const FACE_IMG = "object-[50%_12%]";
-
 function Face({
   corner,
   small = false,
@@ -108,17 +101,14 @@ function Face({
   division: string | null;
 }) {
   return (
-    <span className={`pfilm__av pfilm__av--${corner}${small ? " pfilm__av--s" : ""}`} aria-hidden="true">
-      <FighterHeadshot
-        name={fighter.name}
-        headshotUrl={fighter.headshotUrl}
-        division={division}
-        size="sm"
-        sizes={small ? "38px" : "64px"}
-        className="pfilm__face size-full rounded-none border-0 bg-transparent"
-        imageClassName={FACE_IMG}
-      />
-    </span>
+    <PlateFace
+      name={fighter.name}
+      headshotUrl={fighter.headshotUrl}
+      division={division}
+      corner={corner === "r" ? "red" : "blue"}
+      sizes={small ? "38px" : "64px"}
+      className={`pfilm__av pfilm__av--${corner}${small ? " pfilm__av--s" : ""}`}
+    />
   );
 }
 

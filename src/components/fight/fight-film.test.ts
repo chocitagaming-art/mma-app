@@ -117,7 +117,7 @@ describe("FightFilm · la película de la ficha", () => {
 
   it("caras: 4 .pfilm__av (marcador y leyenda), aria-hidden", () => {
     const out = html();
-    const faces = [...out.matchAll(/<span class="(pfilm__av[^"]*)"([^>]*)>/g)];
+    const faces = [...out.matchAll(/<span class="(pf [^"]*pfilm__av[^"]*)"([^>]*)>/g)];
     expect(faces).toHaveLength(4);
     for (const [, , attrs] of faces) expect(attrs).toContain('aria-hidden="true"');
     // two 40 px ones in the scoreboard, two small (24 px) ones in the legend
@@ -126,13 +126,15 @@ describe("FightFilm · la película de la ficha", () => {
     expect(faces.filter(([, cls]) => cls.includes("pfilm__av--b"))).toHaveLength(2);
   });
 
-  // Codex (3-dic): the faces inherited object-top; the mock-up crops at 50% 12%.
-  it("caras: el recorte de la maqueta (object-position 50% 12%), en las 4 y no el «object-top» heredado", () => {
+  // 13-dic: the square crop is gone; the whole bust stands on its corner's plate.
+  it("caras: el busto entero sobre la placa de su esquina, en las 4", () => {
+    expect(html().match(/class="pf pf--red pfilm__av/g)).toHaveLength(2);
+    expect(html().match(/class="pf pf--blue pfilm__av/g)).toHaveLength(2);
     const out = html();
     const imgs = [...out.matchAll(/<img[^>]*class="([^"]*)"/g)].map(([, cls]) => cls);
     expect(imgs).toHaveLength(4);
     for (const cls of imgs) {
-      expect(cls).toContain("object-[50%_12%]");
+      expect(cls).toContain("object-contain object-bottom");
       expect(cls.split(/\s+/)).not.toContain("object-top");
     }
   });

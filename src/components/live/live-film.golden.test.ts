@@ -30,6 +30,11 @@ import type { EventBoutFighter } from "@/lib/types";
 // goldens have no record, so the decided film loses its «<small>final</small>»
 // and nothing else (word diff checked: three files, one word each).
 //
+// And on 13-dic-2026 ([d-7], the owner's «fuera los restos viejos»): the four
+// faces are PlateFace busts on their corner's plate instead of a square with a
+// stripe over the chest. With the faces taken out, the five files are identical
+// to the previous ones (checked by script).
+//
 // The fixture is the one of live-film.test.ts:52-59 (copied: importing a test
 // file would run its tests twice). CountUp gives the final value on the first
 // render (count-up.tsx), so the markup is stable.

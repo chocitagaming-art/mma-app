@@ -284,6 +284,37 @@ test("de 901 a 1100 px la racha y «Próximo combate» no se salen de su columna
   }
 });
 
+// [cartel] option C: the next rival as a poster. No word may touch the rival's face.
+test("«Próximo combate»: las palabras no pisan la cara del rival, de 320 a 1440", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "escritorio-dark", "los anchos los pone la prueba");
+  let seen = 0;
+  for (const url of ["/fighters/6310", "/fighters/6205", "/fighters/7032"]) {
+    await open(page, url);
+    if ((await page.locator(".nx .cartel").count()) === 0) continue; // no bout announced any more
+    seen++;
+    for (const width of [320, 360, 390, 768, 901, 1024, 1180, 1181, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const m = await page.locator(".nx").evaluate((nx) => {
+        const img = nx.querySelector(".cartel img")!.getBoundingClientRect();
+        // the head of an 8:5 bust: the middle third of its width, over the shoulders
+        const head = { left: img.left + img.width * 0.36, right: img.right - img.width * 0.36, top: img.top, bottom: img.top + img.height * 0.7 };
+        const box = nx.getBoundingClientRect();
+        const words = [...nx.querySelectorAll(".plate, b, .nx__d, small, .nx__go")].map((el) => {
+          const r = document.createRange();
+          r.selectNodeContents(el);
+          return { word: el.textContent, rects: [...r.getClientRects()] };
+        });
+        return {
+          onFace: words.filter((w) => w.rects.some((r) => r.right > head.left && r.left < head.right && r.bottom > head.top && r.top < head.bottom)).map((w) => w.word),
+          outside: words.filter((w) => w.rects.some((r) => r.right > box.right || r.bottom > box.bottom)).map((w) => w.word),
+        };
+      });
+      expect.soft(m, `${url} a ${width}`).toEqual({ onFace: [], outside: [] });
+    }
+  }
+  test.skip(seen === 0, "ninguno de los tres tiene combate anunciado");
+});
+
 test("en escritorio la foto no se amplía más que su columna, y la columna del nombre va centrada", async ({
   page,
 }, testInfo) => {

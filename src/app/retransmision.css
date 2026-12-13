@@ -1948,18 +1948,13 @@ textarea.inp{min-height:216px;resize:vertical}
 .pfilm__mk{display:inline-block;flex:none;width:.62em;height:.62em;background:currentColor}
 .pfilm__mk--r{border-radius:50%;color:var(--acc)}
 .pfilm__mk--b{transform:rotate(45deg) scale(.86);color:var(--blue)}
-/* the faces: the corner's stripe + a 1 px edge drawn OVER the photo (an inset shadow of the box would sit under it) */
-.pfilm__av{position:relative;flex:none;display:block;width:40px;height:40px;overflow:hidden;background:var(--plate-2)}
-.pfilm__av::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 1px var(--rule)}
-.pfilm__av--r::after{box-shadow:inset 0 -3px 0 var(--acc),inset 0 0 0 1px var(--rule)}
-.pfilm__av--b::after{box-shadow:inset 0 -3px 0 var(--blue),inset 0 0 0 1px var(--rule)}
-.pfilm__av--s{width:24px;height:24px}
-.pfilm__av--s.pfilm__av--r::after{box-shadow:inset 0 -2px 0 var(--acc),inset 0 0 0 1px var(--rule)}
-.pfilm__av--s.pfilm__av--b::after{box-shadow:inset 0 -2px 0 var(--blue),inset 0 0 0 1px var(--rule)}
+/* the faces: the bust on its corner's plate (.pf, §n-21) */
+.pfilm__av{--h:40px}
+.pfilm__av--s{--h:24px}
 .pfilm__clk{position:relative;display:flex;flex:none;flex-direction:column;align-items:center;gap:3px;margin:0;font:700 .75rem/1 var(--f-display);font-stretch:114%;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
 .pfilm__clk b{font:800 1.05rem/1 var(--f-display);font-stretch:112%;letter-spacing:.02em;color:var(--ink);font-variant-numeric:tabular-nums}
 @media (max-width:600px){
-  .pfilm__av:not(.pfilm__av--s){width:32px;height:32px}
+  .pfilm__av:not(.pfilm__av--s){--h:32px}
   /* the surname keeps its .8rem (12,8 px, as d-15's live strip): .72rem was 11,5 px, under DESIGN's 12 px floor */
   .pfilm__num{font-size:1.7rem}
 }

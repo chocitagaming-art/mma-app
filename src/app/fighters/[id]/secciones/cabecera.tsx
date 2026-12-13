@@ -11,6 +11,7 @@ import { FavoriteToggle } from "@/components/favorites/favorite-toggle";
 import { FighterFullBody } from "@/components/fighter/fighter-full-body";
 import { FocoCifra } from "@/components/fighter/foco-cifra";
 import { FighterSocialLinks } from "@/components/fighter/fighter-social-links";
+import { Cartel } from "@/components/cartel";
 import { PlateFace } from "@/components/plate-face";
 import { computeDivisionHistory, formatDivisionStint } from "@/lib/division-history";
 import { fighterExternalLinks } from "@/lib/external-links";
@@ -86,6 +87,7 @@ export function CabeceraSection({
   const lastRivalLetters = longestWordLength(lastRival);
   const lastFightBadge = lastFight && isRegionalLastFight ? promotionBadge(lastFight) : null;
   const nextBout = upcomingBouts[0] ?? null;
+  const nextRivalLetters = longestWordLength(nextBout?.opponentName ?? "confirmar");
   const division = detail.latestWeightClass ? formatWeightClass(detail.latestWeightClass) : null;
   // u-i6e: «· Peso Medio» after the name in the h1, only for a real homonym.
   const homonymLabel = homonymSuffix(detail.homonymWeightClass);
@@ -380,21 +382,32 @@ export function CabeceraSection({
           ) : null}
 
           {nextBout ? (
-            <a className="nx" href="#proximo">
-              <span>
-                {/* The date may start its own line: its «·» is clipped then (ficha.css .nx__d). */}
-                <span className="plate plate--tally">
-                  <span className="nx__k">
-                    <span>Próximo combate</span>{" "}
-                    <span className="nx__d">
-                      <span aria-hidden="true">·</span> {formatDate(nextBout.eventDate)}
-                    </span>
-                  </span>
-                </span>
-                <b>vs. {nextBout.opponentName ?? "oponente por confirmar"}</b>
+            // [cartel] (owner, 13-dic, option C): the rival's bust on the field of
+            // the corner they will really fight from, at the right of the words.
+            <a className={nextBout.opponentName ? "nx nx--cartel cartel-caja" : "nx"} href="#proximo">
+              <span className="nx__t">
+                <span className="plate plate--tally">Próximo combate</span>
+                <b
+                  data-long={nextRivalLetters >= LONG_WORD ? "" : undefined}
+                  style={{ "--n": nextRivalLetters } as CSSProperties}
+                >
+                  vs. {nextBout.opponentName ?? "oponente por confirmar"}
+                </b>
+                <span className="nx__d">{formatDate(nextBout.eventDate)}</span>
                 <small>{nextBout.eventName ?? "Evento por confirmar"}</small>
+                <span className="nx__go">
+                  Cara a cara
+                  <ArrowIcon />
+                </span>
               </span>
-              <ArrowIcon />
+              {nextBout.opponentName ? (
+                <Cartel
+                  name={nextBout.opponentName}
+                  headshotUrl={nextBout.opponentHeadshotUrl}
+                  division={detail.latestWeightClass}
+                  corner={nextBout.corner === "red" ? "blue" : "red"}
+                />
+              ) : null}
             </a>
           ) : null}
         </div>
