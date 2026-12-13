@@ -1,0 +1,12 @@
+/* n-23: the families of fonts.ts. The fallbacks are Arial stretched to each font's
+   metrics (next/font's own numbers), so the text does not jump when the font lands. */
+@font-face{font-family:"Saira Condensed Fallback";src:local("Arial");ascent-override:143.34%;descent-override:55.44%;line-gap-override:0.0%;size-adjust:79.18%}
+@font-face{font-family:"Saira Fallback";src:local("Arial");ascent-override:109.52%;descent-override:42.36%;line-gap-override:0.0%;size-adjust:103.63%}
+@font-face{font-family:"Archivo Fallback";src:local("Arial");ascent-override:88.96%;descent-override:21.28%;line-gap-override:0.0%;size-adjust:98.7%}
+@font-face{font-family:"IBM Plex Mono Fallback";src:local("Arial");ascent-override:76.16%;descent-override:20.43%;line-gap-override:0.0%;size-adjust:134.59%}
+:root{
+  --font-saira:"Saira Condensed","Saira Condensed Fallback";
+  --font-saira-var:"Saira","Saira Fallback";
+  --font-archivo:"Archivo","Archivo Fallback";
+  --font-plex-mono:"IBM Plex Mono","IBM Plex Mono Fallback";
+}
