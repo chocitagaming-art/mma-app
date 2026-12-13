@@ -5,10 +5,11 @@ import { expect, test } from "@playwright/test";
 // outside is blocked here, so all the photos of the page fail. One project is
 // enough: each test sets its own size.
 
-test.beforeEach(async ({ page }, info) => {
+test.beforeEach(async ({ page, baseURL }, info) => {
   test.skip(info.project.name !== "escritorio-dark", "un solo proyecto: cada test fija su tamaño");
+  const own = new URL(baseURL!).hostname;
   await page.route(
-    (url) => !["localhost", "127.0.0.1"].includes(url.hostname),
+    (url) => url.hostname !== own,
     (route) => route.abort(),
   );
 });
@@ -19,6 +20,8 @@ for (const width of [360, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(path);
       const lead = page.locator(".lead").first();
+      // With very few news the page draws no lead at all (tendencias/page.tsx).
+      test.skip((await lead.count()) === 0, "hoy no hay noticia destacada");
       await lead.scrollIntoViewIfNeeded();
       const logo = lead.locator(".news-nophoto__logo");
       await expect(logo).toBeVisible();
