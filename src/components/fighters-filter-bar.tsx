@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { Pais } from "@/components/country-flag";
-import { FighterHeadshot } from "@/components/fighter-headshot";
+import { PlateFace } from "@/components/plate-face";
 import { fighterDisplayName } from "@/lib/fighter-display-name";
 import { countryOptionValue, countryOptions } from "@/lib/flags";
 import { formatStance, formatWeightClass } from "@/lib/format";
@@ -284,11 +284,11 @@ export function FightersFilterBar({ weightClasses, stances, nationalities, curre
                 }}
               >
                 <span className="sg__who">
-                  <FighterHeadshot
+                  <PlateFace
                     name={fighter.name}
                     headshotUrl={fighter.headshotUrl}
-                    size="sm"
-                    className="size-9 shrink-0"
+                    corner="none"
+                    className="[--h:42px]"
                   />
                   <b>{fighterDisplayName(fighter.name, fighter.homonymWeightClass)}</b>
                 </span>

@@ -68,6 +68,7 @@ describe("NoticiasSection: the big story and the cards (A + C)", () => {
   it("the kicker reads «Categoría · Fuente · fecha», like the mock-up", () => {
     const html = render([article({ category: "fight_announcement", source: "ESPN Deportes" })]);
     expect(html).toMatch(/class="nw__k"[^>]*>[^<]+ · ESPN Deportes · [^<]+</);
+    expect(html).toContain("· 8\u00a0oct\u00a02026<"); // the date in one piece
   });
 
   it("NewsImage's Tailwind classes are steered by its className (bg-transparent), never by layered CSS", () => {
@@ -105,6 +106,36 @@ describe("NoticiasSection: D9, a story without a photo", () => {
     expect(cards[0].match(/^<li class="([^"]*)"/)![1].split(" ")).toContain("nw--txt");
   });
 
+  it("ESPN's share-image generator is not a photo (it is a 404 once the event is over: Adesanya's news)", () => {
+    for (const host of ["s.espncdn.com", "s.secure.espncdn.com"]) {
+      const html = render([
+        article({
+          headline: "Foto caída",
+          imageUrl: `https://${host}/stitcher/sports/mma/ufc/events/600062700.png?templateId=espn.com.share.1`,
+        }),
+        article({ headline: "Con foto", imageUrl: "https://a.espncdn.com/photo/2026/1203/r1.jpg" }),
+      ]);
+      expect(items(html, "nw--lead")[0]).toContain("Con foto");
+      const card = items(html, "nw--card")[0];
+      expect(card).toContain("Foto caída");
+      expect(card).not.toContain("<img");
+      expect(html).not.toContain("stitcher");
+    }
+  });
+
+  it("the subtitle promises the date order only when it is kept", () => {
+    expect(render([article(), article()])).toContain(
+      "<b>Artículos que mencionan a Charles Oliveira</b>, del más reciente al más antiguo",
+    );
+    const moved = render([article({ imageUrl: null }), article()]);
+    expect(moved).not.toContain("del más reciente al más antiguo");
+    expect(moved).toContain(
+      "<b>Artículos que mencionan a Charles Oliveira</b>: primero, el más reciente con foto; después, el resto por fecha",
+    );
+    // without any photo the lead is the newest: the order is kept
+    expect(render([article({ imageUrl: null }), article({ imageUrl: null })])).toContain("del más reciente al más antiguo");
+  });
+
   it("no story has a photo: the newest is still the big one, as text, and no <img> at all", () => {
     const html = render([article({ imageUrl: null, headline: "Grande sin foto" }), article({ imageUrl: null })]);
     const lead = items(html, "nw--lead")[0];
@@ -136,6 +167,17 @@ describe("NoticiasSection: more than five stories", () => {
     expect(html).toMatch(/Ver 1 noticia más</);
   });
 
+  it("a folded row keeps its summary (180 characters at most); without one, nothing", () => {
+    const five = Array.from({ length: 5 }, () => article());
+    const rows = items(
+      render([...five, article({ summary: "El sexto. ".repeat(30) }), article({ summary: null })]),
+      "nw-row",
+    );
+    expect(rows[0]).toMatch(/<p class="nw__s">(El sexto\. )+[^<]{0,12}…<\/p>/);
+    expect(rows[0].match(/<p class="nw__s">([^<]*)</)![1].length).toBeLessThanOrEqual(181);
+    expect(rows[1]).not.toContain("nw__s");
+  });
+
   it("5 or fewer: no fold", () => {
     expect(render(Array.from({ length: 5 }, () => article()))).not.toContain("nw-more");
   });
@@ -162,7 +204,7 @@ describe("ficha-ac-noticias.css", () => {
   );
 
   it("styles the cards (it is not the empty sheet T0 left)", () => {
-    for (const piece of [".ficha .nw--lead", ".ficha .nw--card", ".ficha .nw__m", ".ficha .nw--txt"]) {
+    for (const piece of [".ficha .nw--lead", ".ficha .nw--card", ".ficha .nw__m", ".ficha .nw-row"]) {
       expect(css, piece).toContain(piece);
     }
   });

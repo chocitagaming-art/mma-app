@@ -141,6 +141,45 @@ test("percentiles: el radar con su pentágono rojo frente al P50 azul discontinu
   await expectNoHorizontalOverflow(page, "ficha de Oliveira, rendimiento");
 });
 
+test("percentiles: un 100 cabe en su columna a 390 y a 1440", async ({ page }) => {
+  await open(page, OLIVEIRA);
+  const figure = page.getByTestId("fighter-percentiles").locator("li .num").first();
+  // Nobody has a 100 today, but the formula allows it.
+  await figure.evaluate((el) => {
+    el.textContent = "100";
+  });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [wide, box] = await figure.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+    expect(wide, `a ${width} px`).toBeLessThanOrEqual(box);
+  }
+});
+
+test("a 768 la cifra va a la izquierda, su titular al lado y la leyenda debajo; el «VS», a la altura del texto", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  const perf = await open(page, OLIVEIRA);
+  const box = async (selector: string) => (await perf.locator(selector).first().boundingBox())!;
+  const figure = await box(".foco-cifra .num-foco");
+  const words = await box(".foco-cifra__txt");
+  const legend = await box(".foco-cifra__aside");
+  expect(words.x).toBeGreaterThan(figure.x + figure.width);
+  expect(legend.y).toBeGreaterThanOrEqual(words.y + words.height);
+  const versus = await box(".duel__k");
+  const value = await box(".duel__v .num");
+  expect(versus.y, "el «VS» por debajo de las cifras").toBeGreaterThanOrEqual(value.y + value.height);
+});
+
+test("percentiles sin datos (Soldić): el aviso deja aire bajo la raya del título", async ({ page }) => {
+  await open(page, "/fighters/9137");
+  const pctl = page.getByTestId("fighter-percentiles");
+  const empty = pctl.locator(".empty");
+  test.skip((await empty.count()) === 0, "Soldić ya tiene tres peleas con estadísticas");
+  const title = (await pctl.locator(".sub").boundingBox())!;
+  expect((await empty.boundingBox())!.y - (title.y + title.height)).toBeGreaterThanOrEqual(19);
+});
+
 test("un debutante sin peleas en la UFC: ni banda foco ni radar en el rendimiento", async ({ page }) => {
   const perf = await open(page, DEBUTANT);
   await expect(page.getByTestId("perf-empty")).toBeVisible();

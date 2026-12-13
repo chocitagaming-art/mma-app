@@ -1,8 +1,10 @@
+import type { CSSProperties } from "react";
+
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { FocoCifra } from "@/components/fighter/foco-cifra";
 import { dominantMethod, type WinMethod } from "@/lib/como-gana";
 import { finishHeadline } from "@/lib/ficha-view";
-import { countCareerFinishes, resolveFinishHighlights } from "@/lib/fighter-highlights";
+import { bucketWinMethod, countCareerFinishes, resolveFinishHighlights } from "@/lib/fighter-highlights";
 import type { FighterHistoryItem } from "@/lib/types";
 
 import { widthVar, type FichaDetail, type FichaFighter } from "./comun";
@@ -18,9 +20,47 @@ import { widthVar, type FichaDetail, type FichaFighter } from "./comun";
 // dashed. No reliable career breakdown → no headline and no red at all.
 
 type WinSegment = { kind: "ko" | "sub" | "dec" | "oth"; value: number; text: string };
+type CareerBreakdown = { ko: number; sub: number; dec: number; oth: number };
+
+const othersWord = (count: number) => (count === 1 ? "otra" : "otras");
+const winsLabel = (count: number) => `${count} ${count === 1 ? "victoria" : "victorias"}`;
+
+/**
+ * The career by method. ufc.com only gives the KO and the submissions; the rest
+ * is NOT all decisions (a disqualification is neither), so the decisions are the
+ * ones the fights themselves record and what is left over is «otras». More
+ * decisions on record than room for them → the stored KO or submissions count
+ * too many: null, like every other impossible of resolveFinishHighlights.
+ */
+function careerByMethod(
+  finish: ReturnType<typeof resolveFinishHighlights>,
+  wins: number,
+  fullHistory: FighterHistoryItem[],
+  ufcDecisions: number,
+): CareerBreakdown | null {
+  if (finish.winsByKo == null || finish.winsBySubmission == null || wins <= 0) return null;
+  const rest = wins - finish.winsByKo - finish.winsBySubmission;
+  const recorded = fullHistory.filter(
+    (fight) => fight.result === "win" && bucketWinMethod(fight.method) === "decision",
+  ).length;
+  const dec = Math.max(recorded, ufcDecisions);
+  if (dec > rest) return null;
+  return { ko: finish.winsByKo, sub: finish.winsBySubmission, dec, oth: rest - dec };
+}
+
+/** The method he wins by most, only when no «otras» could change the answer. */
+function certainDominant({ ko, sub, dec, oth }: CareerBreakdown): WinMethod | null {
+  const top = dominantMethod({ ko, sub, dec: dec + oth });
+  return top === "dec" && dec <= Math.max(ko, sub) ? null : top;
+}
+
+/** The method after a bar's figure. «/TKO» is a word of its own: it is the first to go. */
+const METHOD_WORDS: Record<string, string[]> = { "KO/TKO": ["KO", "/TKO"] };
 
 /** One bar of «Cómo gana»: the dominant method red (seg--top); otherwise ink =
- *  KO, hatched = submission, hollow = decision, dashed = others. */
+ *  KO, hatched = submission, hollow = decision, dashed = others. The figure
+ *  always fits; a method word with no room goes whole, never cut (ficha.css
+ *  .seg): the legend and the bar's accessible name still say it. */
 function WinBar({
   label,
   segments,
@@ -32,20 +72,29 @@ function WinBar({
 }) {
   const total = segments.reduce((sum, segment) => sum + segment.value, 0);
   const shown = segments.filter((segment) => segment.value > 0);
+  const spoken = segments.filter((segment) => segment.value > 0 || segment.kind !== "oth");
   return (
     <div
       className="wbar__bar"
       role="img"
-      aria-label={`${label}: ${segments.map((segment) => `${segment.value} ${segment.text}`).join(", ")}`}
+      aria-label={`${label}: ${spoken.map((segment) => `${segment.value} ${segment.text}`).join(", ")}`}
     >
       {shown.map((segment) => (
         <span
           key={segment.kind}
           className={`seg seg--${segment.kind}${segment.kind === dominant ? " seg--top" : ""}`}
-          style={widthVar(`${((segment.value / total) * 100).toFixed(2)}%`)}
+          style={
+            {
+              ...widthVar(`${((segment.value / total) * 100).toFixed(2)}%`),
+              "--digits": String(segment.value).length,
+            } as CSSProperties
+          }
         >
           <b>
-            {segment.value} {segment.text}
+            <span>{segment.value}</span>{" "}
+            {(METHOD_WORDS[segment.text] ?? [segment.text]).map((word) => (
+              <span key={word}>{word}</span>
+            ))}
           </b>
         </span>
       ))}
@@ -73,17 +122,17 @@ export function ComoGanaSection({
     countCareerFinishes(fullHistory),
     fighter.wins,
   );
-  const finishTitle = finishHeadline(finish, fighter.wins);
-  const careerBreakdown =
-    finish.winsByKo != null && finish.winsBySubmission != null && fighter.wins > 0
-      ? {
-          ko: finish.winsByKo,
-          sub: finish.winsBySubmission,
-          dec: Math.max(fighter.wins - finish.winsByKo - finish.winsBySubmission, 0),
-        }
-      : null;
-  // D4: computed ONCE from the career figures (those of finishHeadline).
-  const dominant = careerBreakdown ? dominantMethod(careerBreakdown) : null;
+  const careerBreakdown = careerByMethod(finish, fighter.wins, fullHistory, winMethods.decision);
+  // D4: computed ONCE from the career figures; the headline names the same method.
+  const dominant = careerBreakdown ? certainDominant(careerBreakdown) : null;
+  const headline = dominant ? finishHeadline(finish, fighter.wins) : null;
+  // finishHeadline counts everything left over as decisions: here, only the real ones.
+  const finishTitle =
+    headline && dominant === "dec" && careerBreakdown && careerBreakdown.oth > 0
+      ? { ...headline, figure: careerBreakdown.dec }
+      : headline;
+  const careerOthers = careerBreakdown !== null && careerBreakdown.oth > 0;
+  const finishes = careerBreakdown ? careerBreakdown.ko + careerBreakdown.sub : 0;
   const legendClass = (method: WinMethod) => (method === dominant ? "is-top" : undefined);
   // «22 de sus 37 victorias,» / «por sumisión»: the mock-up's two lines.
   const comma = finishTitle ? finishTitle.text.lastIndexOf(", ") : -1;
@@ -129,7 +178,7 @@ export function ComoGanaSection({
               {careerBreakdown ? (
                 <div className="wbar" data-testid="wins-career">
                   <h3 className="sub">
-                    Carrera <small>{fighter.wins} victorias</small>
+                    Carrera <small>{winsLabel(fighter.wins)}</small>
                   </h3>
                   <WinBar
                     label="Carrera"
@@ -138,6 +187,7 @@ export function ComoGanaSection({
                       { kind: "ko", value: careerBreakdown.ko, text: "KO" },
                       { kind: "sub", value: careerBreakdown.sub, text: "sum." },
                       { kind: "dec", value: careerBreakdown.dec, text: "dec." },
+                      { kind: "oth", value: careerBreakdown.oth, text: othersWord(careerBreakdown.oth) },
                     ]}
                   />
                 </div>
@@ -151,7 +201,7 @@ export function ComoGanaSection({
               {winMethods.total > 0 ? (
                 <div className="wbar" data-testid="wins-ufc">
                   <h3 className="sub">
-                    Solo UFC <small>{winMethods.total} victorias</small>
+                    Solo UFC <small>{winsLabel(winMethods.total)}</small>
                   </h3>
                   <WinBar
                     label="Solo UFC"
@@ -160,7 +210,7 @@ export function ComoGanaSection({
                       { kind: "ko", value: winMethods.koTko, text: "KO/TKO" },
                       { kind: "sub", value: winMethods.submission, text: "sum." },
                       { kind: "dec", value: winMethods.decision, text: "dec." },
-                      { kind: "oth", value: winMethods.other, text: "otras" },
+                      { kind: "oth", value: winMethods.other, text: othersWord(winMethods.other) },
                     ]}
                   />
                 </div>
@@ -176,22 +226,37 @@ export function ComoGanaSection({
                   <span className={legendClass("dec")}>
                     <i className="d"></i>Decisión
                   </span>
-                  {winMethods.other > 0 ? (
+                  {careerOthers || winMethods.other > 0 ? (
                     <span>
-                      <i className="o"></i>Otras (descalificación…)
+                      <i className="o"></i>
+                      {careerOthers ? "Otras o sin clasificar" : "Otras (descalificación…)"}
                     </span>
                   ) : null}
                 </div>
               ) : null}
-              {careerBreakdown ? <p className="note">Decisiones de la carrera = victorias − KO − sumisiones.</p> : null}
+              {careerOthers ? (
+                <p className="note">
+                  Otras: descalificaciones y victorias de su carrera cuyo método no consta en el historial.
+                </p>
+              ) : null}
             </div>
             <div className="fact" data-testid="first-round">
               {finish.firstRoundFinishes != null ? (
                 <>
                   <span className="num num-l">{finish.firstRoundFinishes}</span>
                   <p>
-                    <b>finalizaciones en el primer asalto</b> en su carrera profesional
-                    {careerBreakdown ? `, de sus ${careerBreakdown.ko + careerBreakdown.sub} finalizaciones` : ""}.
+                    <b>
+                      {finish.firstRoundFinishes === 1 ? "finalización" : "finalizaciones"} en el primer asalto
+                    </b>{" "}
+                    en su carrera profesional
+                    {finishes > 1
+                      ? `, de sus ${finishes} finalizaciones`
+                      : finishes === 1
+                        ? finish.firstRoundFinishes === 1
+                          ? ", la única que tiene"
+                          : ", de una sola en total"
+                        : ""}
+                    .
                   </p>
                 </>
               ) : (

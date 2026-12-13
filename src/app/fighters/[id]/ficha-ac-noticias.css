@@ -3,7 +3,7 @@
    Imported by page.tsx after ficha.css and ficha-foco.css.
 
    Op-AC-foco-y-esquinas §9: one big story (a flat plate with a white 5 px
-   rule, photo and text side by side, wrapping to one column on a phone) and
+   rule, photo and text side by side, one column where they do not fit) and
    four cards on --air-bg-2 with a hairline on top, each with its 16:9 photo.
    D5: the plate is flat --air-plate, not the mock-up's gradient (axe cannot
    measure contrast on one).
@@ -14,6 +14,9 @@
    Tokens only, no new hex. */
 
 @layer components {
+  .ficha .nw-box {
+    container: nw-box / inline-size;
+  }
   .ficha .nw-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
@@ -59,7 +62,11 @@
     color: var(--air-ink-2);
     overflow-wrap: anywhere;
   }
+  /* a one-line headline is 20 px: the padding gives the link its 32 */
   .ficha .nw__h a {
+    display: block;
+    margin-block: -6px;
+    padding-block: 6px;
     color: inherit;
     text-decoration: none;
   }
@@ -99,24 +106,32 @@
     border-top: 1px solid var(--air-rule);
   }
 
-  /* the big story: the whole row, photo beside the text */
+  /* the big story: the whole row. One column, the photo edge to edge; side by
+     side from 780 px (measured on the box, not on the screen) */
   .ficha .nw--lead {
     grid-column: 1 / -1;
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     background: var(--air-plate);
     border-left: 5px solid var(--air-ink);
   }
-  .ficha .nw--lead .nw__m {
-    flex: 1 1 420px;
-    max-width: 620px;
-  }
   .ficha .nw--lead .nw__b {
-    flex: 1 1 360px;
     display: flex;
     flex-direction: column;
     justify-content: center;
     padding: var(--s5) 28px;
+  }
+  @container nw-box (min-width: 780px) {
+    .ficha .nw--lead {
+      flex-direction: row;
+    }
+    .ficha .nw--lead .nw__m {
+      flex: 1 1 420px;
+      max-width: 620px;
+    }
+    .ficha .nw--lead .nw__b {
+      flex: 1 1 360px;
+    }
   }
   .ficha .nw--lead .nw__k {
     font-size: 12px;
@@ -134,19 +149,13 @@
     font-size: 14px;
     color: var(--air-ink);
   }
-  /* a phone: the photo takes the whole width, the text under it */
   @media (max-width: 640px) {
-    .ficha .nw--lead .nw__m {
-      max-width: none;
-    }
     .ficha .nw--lead .nw__b {
       padding: 18px;
     }
-  }
-
-  /* D9: a story without a photo, as text (the big one keeps its plate) */
-  .ficha .nw--txt .nw__b {
-    flex: 1 1 100%;
+    .ficha .nw__go {
+      min-height: 44px;
+    }
   }
 
   /* the sixth story on: folded text rows (like the history's «Ver más») */
@@ -181,8 +190,8 @@
     border-bottom: 1px solid var(--air-rule);
   }
   .ficha .nw-row__h {
-    display: inline-block;
-    margin-top: var(--s1);
+    display: block;
+    padding-block: 7px;
     font: 800 17px / 1.1 var(--f-display);
     font-stretch: 80%;
     text-transform: uppercase;

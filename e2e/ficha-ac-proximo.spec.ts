@@ -120,7 +120,8 @@ test("esquina roja: su % grande y rojo, el del rival pequeño y azul, barra roja
   const casas = cara.locator(".cfoco");
   await expect(casas).toHaveCount(1);
   await expect(casas).toHaveAttribute("data-own", "red");
-  await expect(casas).toContainText("Favorito de las casas");
+  // the big figure is his, so only a favourite's is called one
+  await expect(casas.locator(".cfoco__h")).toContainText(b.pctRed > 50 ? "Favorito de las casas" : "Según las casas");
   // ONE banda foco in the section, one protagonist figure
   await expect(cara.locator(".foco-cifra")).toHaveCount(1);
   const figure = casas.locator(".titular > b");
@@ -257,6 +258,77 @@ test("sin cuotas: la banda lo dice, sin cifra y sin barra", async ({ page }) => 
   await expect(casas.locator("b")).toHaveCount(0);
   await expect(casas.locator(".cfoco__bar")).toHaveCount(0);
   await expect(cara).not.toContainText("Favorito de las casas");
+  // its words centred whatever the corner, and air before what follows
+  const m = await casas.evaluate((plate) => {
+    const range = document.createRange();
+    range.selectNodeContents(plate.querySelector(".foco-cifra__txt")!);
+    const words = range.getBoundingClientRect();
+    const box = plate.getBoundingClientRect();
+    return {
+      off: (words.left + words.right) / 2 - (box.left + box.right) / 2,
+      air: plate.nextElementSibling!.getBoundingClientRect().top - box.bottom,
+    };
+  });
+  expect(Math.abs(m.off), "el texto no va centrado en la placa").toBeLessThanOrEqual(2);
+  expect(m.air, "la placa toca la línea siguiente").toBeGreaterThanOrEqual(8);
+});
+
+test("el VS va a medio camino entre las dos cifras, sin el guante encima; la nota y los botones, centrados", async ({
+  page,
+}) => {
+  const b = await requireOdds();
+  for (const id of [b.redId, b.blueId]) {
+    const cara = await openFaceOff(page, `/fighters/${id}`);
+    const m = await cara.evaluate((root) => {
+      const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+      const centre = (r: DOMRect) => (r.left + r.right) / 2;
+      const text = (selector: string) => {
+        const range = document.createRange();
+        range.selectNodeContents(root.querySelector(selector)!);
+        return centre(range.getBoundingClientRect());
+      };
+      const [left, right] = [box(".cfoco .titular > b"), box(".cfoco__rv b")].sort((x, y) => x.left - y.left);
+      const vs = box(".cfoco__vs");
+      const buttons = [...root.querySelectorAll(".cara__acts .btn")].map((el) => el.getBoundingClientRect());
+      return {
+        before: vs.left - left.right,
+        after: right.left - vs.right,
+        panel: centre(box(".panel")),
+        note: text(".cfoco__nota"),
+        model: text(".cara__acts p"),
+        buttons: (Math.min(...buttons.map((r) => r.left)) + Math.max(...buttons.map((r) => r.right))) / 2,
+        low: Math.min(...buttons.map((r) => r.height)),
+      };
+    });
+    expect(Math.abs(m.before - m.after), `/fighters/${id}: el VS, pegado a una de las cifras`).toBeLessThanOrEqual(30);
+    for (const at of [m.note, m.model, m.buttons]) expect(Math.abs(at - m.panel), `/fighters/${id}`).toBeLessThanOrEqual(3);
+    expect(m.low).toBeGreaterThanOrEqual(44);
+    await expect(cara.locator(".cara__mid > .vs")).toBeHidden();
+  }
+  await page.goto(`/fights/${b.fightId}`);
+  await expect(page.locator('[data-face-off="fight"] .cara__mid > .vs'), "/fights conserva su guante").toBeVisible();
+});
+
+test("el puesto sale en las placas de esquina también en el móvil, sin chocar de 320 a 390", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "movil-dark", "el móvil");
+  const b = await requireOdds();
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const cara = await openFaceOff(page, `/fighters/${b.redId}`);
+    // the longest rank on both plates, whoever fights this week
+    const gap = await cara.evaluate((root) => {
+      const plates = [...root.querySelectorAll(".l3 > .plate:first-child")];
+      for (const plate of plates) {
+        plate.querySelector(".l3__rk")?.remove();
+        plate.insertAdjacentHTML("beforeend", '<span class="l3__rk"> · #15</span>');
+      }
+      const [red, blue] = plates.map((plate) => plate.getBoundingClientRect());
+      return { gap: blue.left - red.right, shown: root.querySelector(".l3__rk")!.getBoundingClientRect().width };
+    });
+    expect(gap.shown, `a ${width}: el puesto no se ve`).toBeGreaterThan(0);
+    expect(gap.gap, `a ${width}: las dos placas chocan`).toBeGreaterThanOrEqual(4);
+    await expectNoHorizontalOverflow(page, `a ${width}`);
+  }
 });
 
 test("la cinta: valores rojos a la izquierda y azules a la derecha, y una barrita bajo cada medida; /fights, sin barritas", async ({

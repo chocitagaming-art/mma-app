@@ -23,7 +23,7 @@ import type { FighterHistoryItem, FighterRankingHistoryEntry } from "@/lib/types
 
 export type ChartLayout = "wide" | "narrow";
 
-export type ChartMark = { n: number; x: number; y: number; cx: number; cy: number };
+export type ChartMark = { n: number; x: number; y: number; cx: number; cy: number; belt?: true };
 
 export type ChartGeometry = {
   w: number;
@@ -36,7 +36,8 @@ export type ChartGeometry = {
   line: string;
   gaps: string;
   champ: string;
-  end: { x: number; y: number; label: string; current: boolean };
+  /** The diamond, its label and where the label goes (clear of the marks). */
+  end: { x: number; y: number; label: string; tx: number; ty: number; current: boolean };
   marks: ChartMark[];
   /** Every snapshot, for the tooltip: where it is and what it says. */
   points: { x: number; y: number; tip: string }[];
@@ -48,6 +49,8 @@ const SIZE = {
 } as const;
 
 const MARK = 11; // half side of a milestone square
+const LABEL_CHAR = 11; // the end label (800 14px, stretched): width of a character
+const LABEL_CAP = 11; // and its cap height
 const LONG_AXIS_DAYS = 540; // from 18 months on, the axis counts years
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -60,10 +63,8 @@ function monthStart(y: number, m: number): number {
   return Date.UTC(y, m, 1) / 86_400_000;
 }
 
-/** Time domain and ticks: years for a long career, months for a short one. */
-function timeAxis(ts: number[], layout: ChartLayout) {
-  const a = ts[0];
-  const z = ts[ts.length - 1];
+/** Time domain and ticks (years for a long career, months for a short one), from day `a` to day `z`. */
+function timeAxis(a: number, z: number, layout: ChartLayout) {
   const first = new Date(a * 86_400_000);
   const lastD = new Date(z * 86_400_000);
   const ticks: { t: number; label: string }[] = [];
@@ -93,7 +94,10 @@ export function layoutRankChart(s: RankSeries, milestones: RankMilestone[], layo
   const size = SIZE[layout];
   const pts = s.points;
   const ts = pts.map((p) => dayIndex(p.date));
-  const { t0, t1, ticks } = timeAxis(ts, layout);
+  // «Sale del ranking» comes after his last snapshot (months later, when the
+  // division was not published in between): the axis reaches that far.
+  const lastDay = Math.max(ts[ts.length - 1], ...milestones.map((m) => dayIndex(m.anchor.date)));
+  const { t0, t1, ticks } = timeAxis(ts[0], lastDay, layout);
 
   // Narrow: the milestone squares go in rows under the axis (the line is too
   // tight to carry them), so the box grows by the rows it needs.
@@ -168,7 +172,7 @@ export function layoutRankChart(s: RankSeries, milestones: RankMilestone[], layo
     const x = X(dayIndex(m.anchor.date));
     const y = Y(m.anchor.rank);
     if (layout === "narrow") {
-      const mark = { n: i + 1, x, y, cx: x, cy: bottom + 42 + rowOf[i] * 25 };
+      const mark: ChartMark = { n: i + 1, x, y, cx: x, cy: bottom + 42 + rowOf[i] * 25, ...(m.belt ? { belt: m.belt } : {}) };
       placed.push(mark);
       return mark;
     }
@@ -176,10 +180,26 @@ export function layoutRankChart(s: RankSeries, milestones: RankMilestone[], layo
     const oy = nearTop ? 26 : -26;
     let cy = y + oy;
     while (placed.some((o) => Math.abs(o.cx - x) < 2 * MARK + 2 && Math.abs(o.cy - cy) < 2 * MARK + 2)) cy += oy;
-    const mark = { n: i + 1, x, y, cx: x, cy: r1(cy) };
+    const mark: ChartMark = { n: i + 1, x, y, cx: x, cy: r1(cy), ...(m.belt ? { belt: m.belt } : {}) };
     placed.push(mark);
     return mark;
   });
+
+  // The label goes up and to the right of the diamond. When a mark is there
+  // («Sale del ranking», days after the last snapshot), below it; with no room
+  // below (#15, over the years), past the mark.
+  const tw = endLabel.length * LABEL_CHAR;
+  const hits = (tx: number, ty: number) =>
+    marks.filter(
+      (m) => m.cx + MARK > tx && m.cx - MARK < tx + tw && m.cy + MARK > ty - LABEL_CAP && m.cy - MARK < ty,
+    );
+  let tx = r1(ex + 10);
+  let ty = r1(ly - 10);
+  const inTheWay = hits(tx, ty);
+  if (inTheWay.length) {
+    if (ly + 20 <= bottom && !hits(tx, ly + 20).length) ty = r1(ly + 20);
+    else tx = r1(Math.max(...inTheWay.map((m) => m.cx)) + MARK + 6);
+  }
 
   return {
     w: size.w,
@@ -191,7 +211,7 @@ export function layoutRankChart(s: RankSeries, milestones: RankMilestone[], layo
     line,
     gaps,
     champ,
-    end: { x: ex, y: ly, label: endLabel, current },
+    end: { x: ex, y: ly, label: endLabel, tx, ty, current },
     marks,
     points: pts.map((p, i) => ({ x: X(ts[i]), y: Y(p.rank), tip: `${dayMonthYear(p.date)} · ${rankLabel(s, p)}` })),
   };

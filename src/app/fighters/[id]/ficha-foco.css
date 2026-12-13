@@ -52,9 +52,11 @@
     border: 0;
   }
 
-  /* the headline inside: the figure, then its words */
+  /* the headline inside: the figure, then its words. The basis is the figure
+     plus its words, so on a tablet the aside drops to its own line instead of
+     pushing the words under the figure (mockup at 768) */
   .ficha .foco-cifra__t {
-    flex: 1 1 280px;
+    flex: 1 1 460px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -63,8 +65,10 @@
     margin: 0;
     font-size: clamp(28px, 3.2vw, 44px);
   }
+  /* 280 px (mockup): next to the figure when there is room, always under it on
+     a phone, whatever the figure's width */
   .ficha .foco-cifra__txt {
-    flex: 1 1 14ch;
+    flex: 1 1 280px;
     min-width: 0;
   }
   .ficha .foco-cifra__aside {

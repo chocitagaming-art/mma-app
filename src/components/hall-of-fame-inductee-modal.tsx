@@ -6,7 +6,7 @@ import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
-import { FighterHeadshot } from "@/components/fighter-headshot";
+import { PlateFace } from "@/components/plate-face";
 import { HofPhoto, useHofPhoto } from "@/components/hof-photo";
 import { ClickToPlay } from "@/components/playback/click-to-play";
 import {
@@ -259,7 +259,7 @@ function CornerLink({
   headshot,
 }: {
   id: number | null;
-  // fighters.name (FighterHeadshot finds the local photo by it) and what the
+  // fighters.name (PlateFace finds the local photo by it) and what the
   // corner says (cornerLabels: the title's spelling, with its accents).
   name: string | null;
   label: string | null;
@@ -267,9 +267,10 @@ function CornerLink({
 }) {
   const inner = (
     <>
-      {/* quality="hd" (Salón HD): the 64 px face is painted 102 px wide, so a
-          3x phone takes the 500 original and 1x/2x keep the stored 256. */}
-      <FighterHeadshot name={name ?? "?"} headshotUrl={headshot} size="md" quality="hd" className="hof-corner__ph" />
+      {/* quality="hd" (Salón HD): the 72 px face is painted 115 px wide, so a
+          3x phone takes the 500 original and 1x/2x keep the stored 256. The
+          plate is grey: the hall does not say who was in which corner. */}
+      <PlateFace name={name ?? "?"} headshotUrl={headshot} corner="none" quality="hd" sizes="115px" className="hof-corner__ph" />
       <span className="hof-corner__n">{label ?? "—"}</span>
       {id ? <span className="hof-corner__go">Ver su ficha</span> : null}
     </>

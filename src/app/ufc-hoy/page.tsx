@@ -8,8 +8,8 @@ import { Rotulo } from "@/components/broadcast/rotulo";
 import { Titular } from "@/components/broadcast/titular";
 import { EventBoutRow } from "@/components/event-bout-row";
 import { EventCardRow } from "@/components/evento/card-row";
-import { FighterHeadshot } from "@/components/fighter-headshot";
 import { EventCountdown } from "@/components/home/event-countdown";
+import { PlateFace } from "@/components/plate-face";
 import { cardHeadline, cardHeadlineNoOdds, mainBoutOf } from "@/lib/event-card";
 import { EARLY_PRELIMS_LABEL, groupBoutsBySegment } from "@/lib/event-sections";
 import { displayLastName } from "@/lib/fight-headline";
@@ -96,20 +96,20 @@ function OutIcon() {
   );
 }
 
-/** One face of the main event, in the side panel (the corner's rule at the bottom). */
+/** One face of the main event, in the side panel, on its corner's plate. */
 function MainFace({ bout, side }: { bout: EventBout; side: "r" | "b" }) {
   const f = side === "r" ? bout.red : bout.blue;
   return (
-    <span className={`vel__face vel__face--${side}`} aria-hidden="true">
-      <FighterHeadshot
-        name={f.name}
-        headshotUrl={f.headshotUrl}
-        division={bout.weightClass}
-        size="lg"
-        sizes="154px"
-        priority
-      />
-    </span>
+    <PlateFace
+      name={f.name}
+      headshotUrl={f.headshotUrl}
+      division={bout.weightClass}
+      corner={side === "r" ? "red" : "blue"}
+      quality="hd"
+      sizes="(max-width: 640px) 128px, 167px"
+      priority
+      className="vel__face"
+    />
   );
 }
 
@@ -316,7 +316,7 @@ export default async function UfcHoyPage() {
                       <b>{displayLastName(mainKnown.red.name) || mainKnown.red.name}</b>
                       <span className="vs-t">vs.</span>
                       <b>{displayLastName(mainKnown.blue.name) || mainKnown.blue.name}</b>
-                      <small>Combate estelar · {formatWeightClass(mainKnown.weightClass)}</small>
+                      <small>Combate estelar{"\u00a0"}· {formatWeightClass(mainKnown.weightClass)}</small>
                     </p>
                     <MainFace bout={mainKnown} side="b" />
                     <span className="sr">

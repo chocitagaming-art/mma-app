@@ -86,7 +86,7 @@ describe("RankingTrajectoryAir", () => {
       { welterweight: ["2023-01-01", "2023-03-01", "2023-06-01"] },
     );
     expect(html).toContain(
-      '<span aria-hidden="true">#3</span></b><span class="foco-cifra__txt">Su mejor puesto: número 3<small>Hoy es el 9.</small></span>',
+      '<span aria-hidden="true">#9</span></b><span class="foco-cifra__txt">Hoy, número 9<small>Su mejor puesto: número 3.</small></span>',
     );
   });
 
@@ -119,6 +119,25 @@ describe("RankingTrajectoryAir", () => {
     expect(html).toContain('<ol class="hitos"');
     expect(html).toContain("<b>Entra en el ranking</b>");
     expect(html).toContain("<b>Mejor puesto: n.º 4</b>");
+    expect(html).not.toContain("--belt");
+  });
+
+  it("the title won is gold in both drawings and in the list, and nothing else is", () => {
+    const html = paint([
+      row("middleweight", "2023-01-01", 2),
+      row("middleweight", "2023-06-01", 0, true),
+      row("middleweight", "2023-09-01", 4),
+    ]);
+    expect(html.match(/class="mk mk--belt"/g)).toHaveLength(2);
+    expect(html.match(/class="n n--belt"/g)).toHaveLength(1);
+    expect(html).toMatch(/class="n n--belt" aria-hidden="true">2<\/span><div><b>Gana el título<\/b>/);
+  });
+
+  it("the date of a milestone and its «n.º N» never break across lines", () => {
+    const html = paint([row("lightweight", "2023-02-01", 9), row("lightweight", "2023-03-01", 4)], {
+      lightweight: ["2023-01-01", "2023-02-01", "2023-03-01", "2023-04-01"],
+    });
+    expect(html).toContain("abr\u00a02023 · Su última clasificación: n.º\u00a04 (mar\u00a02023)");
   });
 
   it("is the same HTML every time (no clock, no randomness)", () => {

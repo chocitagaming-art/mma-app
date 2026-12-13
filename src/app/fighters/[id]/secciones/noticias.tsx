@@ -15,7 +15,8 @@ import type { FichaDetail } from "./comun";
 // (ficha.css §9 is the list before d-7).
 //
 // D9: a story without a photo is a text card, never a broken image; the big one
-// is the first story WITH a photo (the newest if none has one). A photo the CDN
+// is the first story WITH a photo (the newest if none has one), and then the
+// subtitle does not promise the plain date order. A photo the CDN
 // blocks turns NewsImage into our grey logo (aria-hidden): the CSS hides that
 // frame (.nw__m:has([aria-hidden])) and the card reads as text too.
 //
@@ -30,39 +31,57 @@ import type { FichaDetail } from "./comun";
 
 const IN_SIGHT = 5;
 
-function trimSummary(summary: string | null, max: number): string {
-  if (!summary?.length) return "No hay resumen disponible para este artículo.";
+/**
+ * ESPN's share-image generator (s.espncdn.com, s.secure.espncdn.com) answers
+ * 404 once the event is over: not a photo (Adesanya, 13-dic: the only dead one
+ * of the 171 in the ranked fighters' pages).
+ */
+const ESPN_STITCHER = /^https?:\/\/s\.(secure\.)?espncdn\.com\/stitcher\//i;
+
+function photoOf(article: NewsArticle): string | null {
+  return article.imageUrl && !ESPN_STITCHER.test(article.imageUrl) ? article.imageUrl : null;
+}
+
+function trimSummary(summary: string, max: number): string {
   return summary.length > max ? `${summary.slice(0, max).trimEnd()}…` : summary;
 }
 
-/** «Anuncio de pelea · Marca · 8 oct 2026». */
+/** «Anuncio de pelea · Marca · 8 oct 2026»; the date never breaks across two lines. */
 function kicker(article: NewsArticle): string {
   return [
     formatNewsCategory(article.category),
     article.source ?? "Fuente desconocida",
-    formatDate(article.publishedAt),
+    formatDate(article.publishedAt).replace(/ /g, "\u00a0"),
   ].join(" · ");
 }
 
+type Arranged = { lead: NewsArticle; cards: NewsArticle[]; rest: NewsArticle[]; byDate: boolean };
+
 /** The lead first (the first story with a photo, or the newest), then the rest in order. */
-function arrangeNews(news: NewsArticle[]): { lead: NewsArticle; cards: NewsArticle[]; rest: NewsArticle[] } {
+function arrangeNews(news: NewsArticle[]): Arranged {
   const leadIndex = Math.max(
     0,
-    news.findIndex((article) => Boolean(article.imageUrl)),
+    news.findIndex((article) => photoOf(article) !== null),
   );
   const others = news.filter((_, index) => index !== leadIndex);
-  return { lead: news[leadIndex], cards: others.slice(0, IN_SIGHT - 1), rest: others.slice(IN_SIGHT - 1) };
+  return {
+    lead: news[leadIndex],
+    cards: others.slice(0, IN_SIGHT - 1),
+    rest: others.slice(IN_SIGHT - 1),
+    byDate: leadIndex === 0,
+  };
 }
 
 function Story({ article, lead = false }: { article: NewsArticle; lead?: boolean }) {
   const href = safeExternalUrl(article.url);
-  const classes = ["nw", lead ? "nw--lead" : "nw--card", article.imageUrl ? null : "nw--txt"].filter(Boolean).join(" ");
+  const photo = photoOf(article);
+  const classes = ["nw", lead ? "nw--lead" : "nw--card", photo ? null : "nw--txt"].filter(Boolean).join(" ");
   return (
     <li className={classes}>
-      {article.imageUrl ? (
+      {photo ? (
         <div className="nw__m">
           {/* Decorative: the headline says it, right beside it. */}
-          <NewsImage src={article.imageUrl} alt="" className="size-full bg-transparent" />
+          <NewsImage src={photo} alt="" className="size-full bg-transparent" />
         </div>
       ) : null}
       <div className="nw__b">
@@ -72,7 +91,11 @@ function Story({ article, lead = false }: { article: NewsArticle; lead?: boolean
             {article.headline}
           </a>
         </h3>
-        <p className="nw__s">{trimSummary(article.summary, lead ? 280 : 180)}</p>
+        <p className="nw__s">
+          {article.summary
+            ? trimSummary(article.summary, lead ? 280 : 180)
+            : "No hay resumen disponible para este artículo."}
+        </p>
         <a className="nw__go" href={href} target="_blank" rel="noreferrer">
           Leer artículo
           <ArrowIcon />
@@ -90,7 +113,14 @@ export function NoticiasSection({ fighterName, news }: { fighterName: string; ne
         <Rotulo
           id="nw-t"
           title="Noticias"
-          meta={`Artículos que mencionan a ${fighterName}, del más reciente al más antiguo`}
+          meta={
+            <>
+              <b>{`Artículos que mencionan a ${fighterName}`}</b>
+              {!arranged || arranged.byDate
+                ? ", del más reciente al más antiguo"
+                : ": primero, el más reciente con foto; después, el resto por fecha"}
+            </>
+          }
         />
         {arranged ? (
           <div className="nw-box" data-testid="fighter-news">
@@ -113,6 +143,7 @@ export function NoticiasSection({ fighterName, news }: { fighterName: string; ne
                       <a className="nw-row__h" href={safeExternalUrl(article.url)} target="_blank" rel="noreferrer">
                         {article.headline}
                       </a>
+                      {article.summary ? <p className="nw__s">{trimSummary(article.summary, 180)}</p> : null}
                     </li>
                   ))}
                 </ul>

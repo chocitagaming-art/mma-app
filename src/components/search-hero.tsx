@@ -12,8 +12,8 @@ import {
 import { useRouter } from "next/navigation";
 
 import { Pais } from "@/components/country-flag";
-import { FighterHeadshot } from "@/components/fighter-headshot";
 import { useFavorites } from "@/components/favorites/use-favorites";
+import { PlateFace } from "@/components/plate-face";
 import { Input } from "@/components/ui/input";
 import { fighterDisplayName } from "@/lib/fighter-display-name";
 import { formatDate } from "@/lib/format";
@@ -271,12 +271,12 @@ export function SearchHero() {
             // .search__box). The `dark:` copy is what makes twMerge replace the
             // Input's `dark:bg-input/30`; the border is --air-ink-3 because
             // --rule gives <3:1 against the dark set.
-            className="h-12 border-[var(--air-ink-3)] bg-[var(--air-field)] dark:bg-[var(--air-field)] pl-11 text-base text-[var(--air-ink)] placeholder:text-[var(--air-ink-3)] hover:border-[var(--air-ink-2)] focus-visible:border-[var(--tally-hot)] focus-visible:ring-[var(--tally-hot)]/40"
+            className="h-12 rounded-none border-[var(--air-ink-3)] bg-[var(--air-field)] dark:bg-[var(--air-field)] pl-11 text-base text-[var(--air-ink)] placeholder:text-[var(--air-ink-3)] hover:border-[var(--air-ink-2)] focus-visible:border-[var(--tally-hot)] focus-visible:ring-[var(--tally-hot)]/40"
           />
         </div>
       </form>
       {listboxVisible ? (
-        <div className="absolute z-30 mt-2 w-full overflow-hidden rounded-lg border border-border bg-popover py-2 shadow-xl">
+        <div className="absolute z-30 mt-2 w-full overflow-hidden border border-border bg-popover py-2 shadow-xl">
           <div
             id={listboxId}
             role="listbox"
@@ -311,17 +311,18 @@ export function SearchHero() {
                       role="option"
                       aria-selected={isActive}
                       type="button"
-                      className={`flex w-full items-center gap-3 rounded-md px-3 py-3 text-left transition-colors hover:bg-muted ${
+                      className={`flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-muted ${
                         isActive ? "bg-muted" : ""
                       }`}
                       onMouseMove={() => setActiveIndex(itemIndex)}
                       onClick={() => closeAndPush(`/fighters/${fighter.id}`)}
                     >
-                      <FighterHeadshot
+                      {/* 47 px wide: the event's and the news' icon boxes copy it */}
+                      <PlateFace
                         name={fighter.name}
                         headshotUrl={fighter.headshotUrl}
-                        size="sm"
-                        className="size-10 shrink-0"
+                        corner="none"
+                        className="[--h:46px]"
                       />
                       <div className="min-w-0">
                         {/* La elipsis vive en un span interno: text-overflow no
@@ -371,13 +372,13 @@ export function SearchHero() {
                       role="option"
                       aria-selected={isActive}
                       type="button"
-                      className={`flex w-full items-center gap-3 rounded-md px-3 py-3 text-left transition-colors hover:bg-muted ${
+                      className={`flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-muted ${
                         isActive ? "bg-muted" : ""
                       }`}
                       onMouseMove={() => setActiveIndex(itemIndex)}
                       onClick={() => closeAndPush(`/eventos/${event.id}`)}
                     >
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground">
+                      <span className="flex size-[47px] shrink-0 items-center justify-center border border-border bg-muted text-muted-foreground">
                         <Calendar className="size-4" />
                       </span>
                       <div className="min-w-0">
@@ -420,13 +421,13 @@ export function SearchHero() {
                       href={article.url}
                       target="_blank"
                       rel="noreferrer"
-                      className={`flex w-full items-center gap-3 rounded-md px-3 py-3 text-left transition-colors hover:bg-muted ${
+                      className={`flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-muted ${
                         isActive ? "bg-muted" : ""
                       }`}
                       onMouseMove={() => setActiveIndex(itemIndex)}
                       onClick={() => setOpen(false)}
                     >
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground">
+                      <span className="flex size-[47px] shrink-0 items-center justify-center border border-border bg-muted text-muted-foreground">
                         <Newspaper className="size-4" />
                       </span>
                       <div className="min-w-0">

@@ -309,6 +309,35 @@ describe("EventCardRow: la variante sin plegable no cambia la de siempre", () =>
   });
 });
 
+// The owner, 13-dic: the small faces on their corner's plate, and no rule across the neck. Who won
+// is the V and the bold name; the loser greys, plate included.
+describe("EventCardRow: la cara sobre la placa de su esquina («Resultados» de la portada)", () => {
+  const fila = (datos: Partial<EventBout>) =>
+    renderToStaticMarkup(
+      createElement(EventCardRow, {
+        bout: combate(101, datos),
+        past: true,
+        showRanks: false,
+        eventDate: "2026-12-12",
+        form: null,
+        formCutoff: null,
+        fold: false,
+      }),
+    );
+  const placas = (out: string) => [...out.matchAll(/<span class="(pf [^"]*)"/g)].map((m) => m[1]);
+
+  it("red and blue, and only the loser greys", () => {
+    expect(placas(fila({ winnerId: 1011 }))).toEqual(["pf pf--red fr__av", "pf pf--blue pf--dim fr__av"]);
+    expect(placas(fila({ winnerId: 1012 }))).toEqual(["pf pf--red pf--dim fr__av", "pf pf--blue fr__av"]);
+  });
+
+  it("a draw greys nobody, and no photo is the silhouette", () => {
+    const out = fila({ winnerId: null, method: "Draw" });
+    expect(placas(out)).toEqual(["pf pf--red fr__av", "pf pf--blue fr__av"]);
+    expect(out.match(/silhouette-headshot-male/g)!.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
 // banderas (the owner, 6-dic, option 1 of banderas.html; lifts F4): the flag AND
 // the country in Spanish in each corner of the card, also on the phone. BEFORE,
 // only the flag, hidden under 640 px («hidden sm:inline-block»).

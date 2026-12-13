@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { ChevronDown, Play } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { Racha, ResultMark } from "@/components/broadcast/result-mark";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { Pais } from "@/components/country-flag";
 import { FocoCifra } from "@/components/fighter/foco-cifra";
-import { historyHeadline } from "@/lib/ficha-view";
+import { historyHeadline, isFought } from "@/lib/ficha-view";
 import { formatDate, formatMethod } from "@/lib/format";
 import { promotionBadge, titlePlate } from "@/lib/promotion-badge";
 import type { FighterHistoryItem } from "@/lib/types";
@@ -23,9 +23,17 @@ function HistoryRow({ fight, fighterName }: { fight: FighterHistoryItem; fighter
   // [b-regionales]: «Título LFA» for another promotion's belt, «Título» for the UFC one
   const plate = titlePlate(fight);
   const isUfcRow = fight.origin !== "espn";
+  const known = isFought(fight);
+  const when = [fight.endRound != null ? `R${fight.endRound}` : null, fight.endTime].filter(Boolean).join(" ");
   return (
     <li className={fight.result === "loss" ? "hr hr--loss" : "hr"} data-origin={fight.origin ?? "ufc"}>
-      <ResultMark result={fight.result} />
+      {known ? (
+        <ResultMark result={fight.result} />
+      ) : (
+        <span className="res res--n" role="img" aria-label="Resultado desconocido">
+          —
+        </span>
+      )}
       <div className="hr__who">
         <b>
           {fight.opponentId ? (
@@ -42,9 +50,9 @@ function HistoryRow({ fight, fighterName }: { fight: FighterHistoryItem; fighter
           ) : null}
         </b>
         <span className="hr__ev">
-          {/* UFC rows: an ink outline, not the red tint (red only means
-              action, live or result; and 3.95:1 on the light band). The
-              other promotions keep their colours (promotion-badge.ts). */}
+          {/* UFC rows: plain grey words, not the red tint (red only means
+              action, live or result). The other promotions keep their colours
+              (promotion-badge.ts). */}
           <span title={badge.label} className={`org ${isUfcRow ? "org--ufc" : badge.className}`}>
             <span>{badge.label}</span>
           </span>
@@ -56,11 +64,8 @@ function HistoryRow({ fight, fighterName }: { fight: FighterHistoryItem; fighter
         </span>
       </div>
       <span className="hr__info">
-        <span className="hr__m">{formatMethod(fight.method)}</span>
-        <span className="hr__t">
-          {fight.endRound != null ? `R${fight.endRound}` : "—"}
-          {fight.endTime ? ` · ${fight.endTime}` : ""}
-        </span>
+        <span className="hr__m">{known ? formatMethod(fight.method) : "Resultado desconocido"}</span>
+        {when ? <span className="hr__t">{when}</span> : null}
         <span className="hr__d">{formatDate(fight.eventDate)}</span>
       </span>
       <span className="hr__acts">
@@ -71,7 +76,6 @@ function HistoryRow({ fight, fighterName }: { fight: FighterHistoryItem; fighter
           rel="noreferrer"
           aria-label={`Ver el combate ${fighterName} vs ${fight.opponentName ?? "oponente"}`}
         >
-          <Play className="ico" aria-hidden />
           Vídeo
         </a>
         {isUfcRow ? (
@@ -101,6 +105,8 @@ export function HistorialSection({
   ufcRecord: FichaDetail["ufcRecord"];
 }) {
   const histTitle = historyHeadline(fullHistory);
+  // The same last ten the headline counts: without the rows of unknown result.
+  const lastTen = fullHistory.filter(isFought).slice(0, 10);
   const { ufcRecordLabel, ufcFights, fightsLabel } = recordLabels(ufcRecord, fullHistory);
   return (
     <section className="band" id="historial" aria-labelledby="hs-t">
@@ -126,27 +132,33 @@ export function HistorialSection({
             {histTitle ? (
               <FocoCifra figure={histTitle.figure} tone={histTitle.tone ?? "key"} title={histTitle.text} />
             ) : null}
-            <Racha
-              results={fullHistory.slice(0, 10).map((fight) => fight.result)}
-              label="Últimas diez peleas, de la más reciente a la más antigua"
-            />
-            <div className="fs-legend">
-              <span>
-                <ResultMark result="win" />
-                Victoria (esquina roja: gana él)
-              </span>
-              <span>
-                <ResultMark result="loss" />
-                Derrota (azul: gana el rival)
-              </span>
-              <span className="racha__dir">
-                <ArrowIcon />
-                La más reciente a la izquierda
-              </span>
-            </div>
+            {lastTen.length ? (
+              <>
+                <Racha
+                  results={lastTen.map((fight) => fight.result)}
+                  label="Resultados de sus últimas peleas, de la más reciente a la más antigua"
+                />
+                <div className="fs-legend">
+                  <span>
+                    <ResultMark result="win" />
+                    Victoria
+                  </span>
+                  <span>
+                    <ResultMark result="loss" />
+                    Derrota
+                  </span>
+                  {lastTen.length > 1 ? (
+                    <span className="racha__dir">
+                      <ArrowIcon />
+                      La más reciente a la izquierda
+                    </span>
+                  ) : null}
+                </div>
+              </>
+            ) : null}
             <p className="note">
-              La carrera completa: UFC y también Bellator u otras promociones (vía ESPN). Las estadísticas de la ficha
-              solo cuentan peleas UFC.
+              Peleas registradas en la UFC y en otras promociones (datos de ESPN); puede faltar alguna. Las estadísticas
+              de la ficha solo cuentan peleas UFC.
             </p>
             {/* The ten most recent in sight; the rest of the career folded
                 (in the DOM, so nothing is lost without JavaScript). */}

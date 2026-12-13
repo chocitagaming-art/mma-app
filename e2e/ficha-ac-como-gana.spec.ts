@@ -15,6 +15,8 @@ import { expectNoHorizontalOverflow } from "./helpers";
 
 const OLIVEIRA = "/fighters/6493"; // 10 KO, 22 sum., 5 dec. (11-dic-2026)
 const MERAB = "/fighters/6204"; // Merab Dvalishvili: 3 KO, 2 sum., 16 dec.
+const TOPURIA = "/fighters/5828";
+const SOLDIC = "/fighters/9137"; // Roberto Soldić: one submission among 22 wins, the thinnest segment
 const PEREIRA = "/fighters/6601"; // Alex Pereira: 11 KO, 0 sum., 2 dec.
 
 const RED_TEXT = "rgb(255, 79, 86)"; // --tally-hot (= --acc)
@@ -102,6 +104,51 @@ test("Oliveira: titular C sin placa, la sumisión en rojo en las dos barras y en
   // no more than two red figures in the headline (entonación), nothing overflows
   await expect(section.locator(".titular > b")).toHaveCount(1);
   await expectNoHorizontalOverflow(page, `${OLIVEIRA} (Cómo gana)`);
+});
+
+test("ningún texto de las barras sale cortado: cada palabra entera o no está, y la cifra siempre", async ({ page }) => {
+  // «5 de», «4 KO/», «1 s» on a phone: the words used to be clipped by the bar.
+  for (const [name, url] of [
+    ["Oliveira", OLIVEIRA],
+    ["Topuria", TOPURIA],
+    ["Soldić", SOLDIC],
+  ]) {
+    const section = await open(page, url);
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [360, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      // toPass: while the page still streams, a resize can be read half styled.
+      await expect(async () => {
+        const segs = await section.locator(".seg").evaluateAll((nodes) =>
+          nodes.map((seg) => {
+            const box = seg.getBoundingClientRect();
+            const clip = seg.querySelector("b")!.getBoundingClientRect();
+            return [...seg.querySelectorAll("b > span")].map((word) => {
+              const r = word.getBoundingClientRect();
+              return {
+                text: word.textContent,
+                // display: none, or on the second line that the bar does not show
+                hidden: r.width === 0 || r.top >= clip.bottom - 1,
+                whole:
+                  r.left >= box.left && r.right <= box.right + 0.5 && r.top >= clip.top - 1 && r.bottom <= clip.bottom + 1,
+              };
+            });
+          }),
+        );
+        expect(segs.length, `${name}: hay barras`).toBeGreaterThan(0);
+        for (const [figure, ...words] of segs) {
+          expect(figure, `${name} a ${width}: la cifra «${figure.text}» se ve entera`).toMatchObject({
+            hidden: false,
+            whole: true,
+          });
+          for (const word of words) {
+            expect(word.hidden || word.whole, `${name} a ${width}: «${figure.text} ${word.text}» cortado`).toBe(true);
+          }
+        }
+      }).toPass({ timeout: 5_000 });
+      await expectNoHorizontalOverflow(page, `${url} a ${width} px (Cómo gana)`);
+    }
+  }
 });
 
 test("Merab: gana a los puntos, y la decisión es la roja (D4)", async ({ page }) => {

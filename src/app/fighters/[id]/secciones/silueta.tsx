@@ -18,7 +18,15 @@ export function SiluetaSection({
   if (!hasUfcStats) return null;
   return (
     <FocoBand labelledBy="sl-t">
-      <Rotulo id="sl-t" title="Silueta de golpes" meta="Dónde golpea y dónde le golpean · golpes significativos UFC" />
+      <Rotulo
+        id="sl-t"
+        title="Silueta de golpes"
+        meta={
+          <>
+            <b>Dónde golpea y dónde le golpean</b> · golpes significativos UFC
+          </>
+        }
+      />
       <StrikeSilhouetteHeadline profile={profile} />
       <StrikeSilhouetteAir profile={profile} />
     </FocoBand>

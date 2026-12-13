@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 
 import { ResultMark } from "@/components/broadcast/result-mark";
 import { Pais } from "@/components/country-flag";
-import { FighterHeadshot } from "@/components/fighter-headshot";
 import { JudgesBoard } from "@/components/live/judges-board";
 import { LIVE_ROW_LAYOUT } from "@/components/live/live-row-layout";
+import { PlateFace } from "@/components/plate-face";
 import type { CardPick } from "@/lib/event-card";
 import { displayLastName } from "@/lib/fight-headline";
 import { countryNameEs } from "@/lib/flags";
@@ -25,9 +25,8 @@ import type { EventBoutFighter } from "@/lib/types";
 // - the corner marks ● / ◆ while the fight is not over, V / D once it is
 //   (shape + letter + a word for screen readers, never colour alone), both in
 //   the same fixed slot (.fr__mk), so every row's face and name line up;
-// - a face in EVERY row (40 px, 36 at ≤ 480: D6; no photo → silhouette), the
-//   loser's in grey (a static filter, directo-fila.css) and the winner's with
-//   the ink rule;
+// - a face in EVERY row, on its corner's plate (40 px, 36 at ≤ 480: D6; no
+//   photo → silhouette), the loser's in grey (a static filter, .pf--dim);
 // - «EMPATE» / «SIN RESULTADO» with no V/D (boutOutcome, in the row);
 // - the bookmakers' favourite (cardPick: never the model). An even line names
 //   nobody and never prints «50/50».
@@ -126,11 +125,6 @@ function StateColumn({ row, kind, round }: { row: LiveRow; kind: RowKind; round:
   );
 }
 
-/** FighterHeadshot's frame undone, so the face fills .fr__av (see Corner). */
-const FACE_BOX = "size-full rounded-none border-0 border-transparent bg-transparent";
-/** The mock-up's crop of the face: the head, a little below the top. */
-const FACE_IMG = "object-[50%_12%]";
-
 function Corner({
   row,
   fighter,
@@ -160,25 +154,14 @@ function Corner({
       {/* The dot and the V/D box differ in width (~9 against ~25 px): one fixed slot for both, or the
           face and the name of a «Por empezar» row slide ~15 px from a «Finalizada» one (5-dic). */}
       <span className={LIVE_ROW_LAYOUT.mark}>{mark}</span>
-      {/* Decoration, as the mock-up's face(): the name follows, so the link
-          must not read «Foto de X» before each name. */}
-      <span className={LIVE_ROW_LAYOUT.face} aria-hidden="true">
-        <FighterHeadshot
-          name={fighter.name}
-          headshotUrl={fighter.headshotUrl}
-          division={row.bout.weightClass}
-          size="sm"
-          sizes="64px"
-          quality="base"
-          // 🪤 directo-fila.css lives in @layer components and Tailwind's
-          // utilities (size-12, rounded-md, border, bg-muted, object-top) beat
-          // it whatever the specificity: the frame is undone here (twMerge
-          // replaces them), so the face fills its 40/36 px box and the box's
-          // inset rule (ink / corner colour) shows.
-          className={FACE_BOX}
-          imageClassName={FACE_IMG}
-        />
-      </span>
+      <PlateFace
+        name={fighter.name}
+        headshotUrl={fighter.headshotUrl}
+        division={row.bout.weightClass}
+        corner={side === "r" ? "red" : "blue"}
+        dim={won === false}
+        className={LIVE_ROW_LAYOUT.face}
+      />
       <span className={LIVE_ROW_LAYOUT.name}>
         {fighter.name}
         {/* banderas (6-dic): flag · country · record, banderas.html §3.2 (the «·» off on the phone) */}

@@ -66,13 +66,17 @@
     font-size: clamp(60px, min(7vw, 22cqi), 104px);
   }
   .ficha .cfoco .foco-cifra__aside {
+    flex: 1 1 auto;
     min-width: 0;
     display: flex;
     align-items: flex-end;
+    justify-content: space-between;
     gap: 10px;
   }
+  /* halfway between the two figures, not glued to the rival's */
   .ficha .cfoco__vs {
     flex: none;
+    margin-inline: auto;
     align-self: center;
     display: grid;
     place-items: center;
@@ -145,12 +149,26 @@
   }
   .ficha .panel .cfoco__nota {
     margin: 8px 0 var(--s3);
+    text-align: center;
   }
 
-  /* without odds: the plate with its words, no figure */
-  .ficha .cfoco--sin .foco-cifra__t {
+  /* without odds: the plate with its words, no figure, centred whatever his corner */
+  .ficha .cfoco.cfoco--sin {
+    margin-bottom: var(--s3);
+  }
+  .ficha .cfoco.cfoco--sin .foco-cifra {
+    justify-content: center;
+  }
+  .ficha .cfoco.cfoco--sin .foco-cifra__t {
+    align-items: center;
+    text-align: center;
     font-size: 20px;
     font-stretch: 80%;
+  }
+
+  /* with odds the plate has its own VS: the glove over the panel would be a second one */
+  .ficha [data-face-off="ficha"] .cara__mid:has(.cfoco__vs) > .vs {
+    display: none;
   }
 
   /* «Próxima velada»: the mock-up's small seal (a grey border, grey letters),
@@ -239,11 +257,10 @@
   .ficha [data-face-off="ficha"] .l3__name {
     background: var(--air-panel);
     color: var(--air-ink);
-    padding: 0 0 2px 10px;
+    padding: 0 10px 2px;
     border-left: 6px solid var(--tally-fill);
   }
   .ficha [data-face-off="ficha"] .l3--b .l3__name {
-    padding: 0 10px 2px 0;
     border-left: 0;
     border-right: 6px solid var(--blue-hot);
   }
@@ -260,6 +277,52 @@
   }
   .ficha [data-face-off="ficha"] .cara__c--b .l3__sub b {
     color: var(--blue-hot);
+  }
+
+  /* «· #3» in the corner's plate on the phone too (the other face-offs hide it there) */
+  .ficha [data-face-off="ficha"] .l3__rk {
+    display: inline;
+  }
+  @media (max-width: 480px) {
+    .ficha [data-face-off="ficha"] .l3 .plate {
+      font-stretch: 100%;
+      letter-spacing: 0.03em;
+    }
+  }
+
+  /* the model's note and the buttons, centred under the tape */
+  .ficha [data-face-off="ficha"] .cara__acts {
+    flex-direction: column;
+    gap: var(--s4);
+    text-align: center;
+  }
+  .ficha [data-face-off="ficha"] .cara__acts p {
+    max-width: none;
+    text-wrap: balance;
+    font-size: 12px;
+    color: var(--air-ink-3);
+  }
+  .ficha [data-face-off="ficha"] .cara__acts p b {
+    color: inherit;
+  }
+  .ficha [data-face-off="ficha"] .cara__acts div {
+    justify-content: center;
+  }
+  .ficha [data-face-off="ficha"] .cara__acts .btn {
+    flex: 0 1 auto;
+  }
+  /* the phone: «Predecir» across, the other two sharing the next row */
+  @media (max-width: 480px) {
+    .ficha [data-face-off="ficha"] .cara__acts div {
+      gap: var(--s3);
+    }
+    .ficha [data-face-off="ficha"] .cara__acts .btn {
+      flex: 1 1 100%;
+    }
+    .ficha [data-face-off="ficha"] .cara__acts .btn--line {
+      flex: 1 1 130px;
+      padding-inline: 0.6em;
+    }
   }
 
   /* ── the tape: a mirrored list, red values left and blue right ───────── */

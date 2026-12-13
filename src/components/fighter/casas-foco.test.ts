@@ -48,6 +48,20 @@ describe("CasasFoco", () => {
     expect(texto(html)).toContain("Lopes");
   });
 
+  it("only a favourite's figure reads «Favorito de las casas»; the underdog's and a 50/50 read «Según las casas»", () => {
+    const label = (redImplied: number, own: "red" | "blue") =>
+      texto(renderToStaticMarkup(createElement(CasasFoco, { redImplied, red: RED, blue: BLUE, own, division: "Peso Ligero" })));
+    expect(label(0.65, "red")).toMatch(/^Favorito de las casas · Peso Ligero/);
+    expect(label(0.35, "blue")).toMatch(/^Favorito de las casas · Peso Ligero/);
+    expect(label(0.65, "blue")).toMatch(/^Según las casas · Peso Ligero/);
+    expect(label(0.35, "red")).toMatch(/^Según las casas · Peso Ligero/);
+    // what counts is what is drawn: 50,3 % is «50 %» against «50 %»
+    for (const own of ["red", "blue"] as const) {
+      expect(label(0.5, own)).toMatch(/^Según las casas/);
+      expect(label(0.503, own)).toMatch(/^Según las casas/);
+    }
+  });
+
   it("names them by their real surname (displayLastName): «Zhang Weili» is Zhang, not Weili", () => {
     const html = renderToStaticMarkup(
       createElement(CasasFoco, {

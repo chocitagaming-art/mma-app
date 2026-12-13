@@ -74,7 +74,13 @@ export type Racha = {
   text: string;
 };
 
-const isFought = (fight: FighterHistoryItem) => !(fight.result === "draw" && fight.method === null);
+/**
+ * A draw with no method is a row whose result nobody recorded (a booked bout, or
+ * an ESPN row with its data missing), not a draw. One rule for the streak, the
+ * history's headline, its squares and the mark of its rows.
+ */
+export const isFought = (fight: Pick<FighterHistoryItem, "result" | "method">) =>
+  !(fight.result === "draw" && fight.method === null);
 
 /**
  * The streak of the presentation, over the UFC fights (the owner's note,
@@ -134,6 +140,8 @@ export function finishHeadline(highlights: FinishHighlights, careerWins: number)
     { figure: dec, how: "a los puntos", other: undefined },
   ].sort((a, b) => b.figure - a.figure);
   const top = options[0];
+  // «1 de sus 1 victorias»: with only one, the words are the figure.
+  if (careerWins === 1) return { figure: "Su única", text: `victoria, ${top.how}` };
   const out: Headline = { figure: top.figure, text: `de sus ${careerWins} victorias, ${top.how}` };
   if (top.other) out.tail = top.other;
   return out;
@@ -164,18 +172,26 @@ export function percentileTone(value: number): "key" | "plain" {
 /**
  * «Historial»: title fights among the last ten, or the wins among them. Only
  * the UFC belt is «el título» [b-regionales]: the regional belts of the ESPN
- * rows («Título LFA» on their plate) are not counted.
+ * rows («Título LFA» on their plate) are not counted. Fights with no recorded
+ * result are skipped, and then the headline says so.
  */
 export function historyHeadline(fullHistory: FighterHistoryItem[]): Headline | null {
   const last = fullHistory.filter(isFought).slice(0, 10);
   if (last.length === 0) return null;
+  const gaps = fullHistory.slice(0, 10).some((fight) => !isFought(fight));
+  const known = gaps ? " con resultado conocido" : "";
+  const only = last.length === 1;
   const titles = last.filter((fight) => fight.isTitleFight && fight.origin !== "espn").length;
   if (titles > 0) {
     // Title fights are about belts: gold.
-    return { figure: titles, text: `de sus últimas ${last.length} peleas fueron por el título`, tone: "belt" };
+    const text = only
+      ? `pelea${known || " registrada"}, y fue por el título`
+      : `de sus últimas ${last.length} peleas${known} ${titles === 1 ? "fue" : "fueron"} por el título`;
+    return { figure: titles, text, tone: "belt" };
   }
   const wins = last.filter((fight) => fight.result === "win").length;
-  return { figure: wins, text: `victorias en sus últimas ${last.length} peleas` };
+  const where = only ? `su única pelea${known || " registrada"}` : `sus últimas ${last.length} peleas${known}`;
+  return { figure: wins, text: `${wins === 1 ? "victoria" : "victorias"} en ${where}` };
 }
 
 export type FighterPercentiles = {

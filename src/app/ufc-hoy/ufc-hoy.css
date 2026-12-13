@@ -170,36 +170,7 @@
     border-top: 1px solid var(--air-rule);
   }
   .uh .vel__face {
-    position: relative;
-    display: block;
-    flex: none;
-    width: 96px;
-    height: 88px;
-    overflow: hidden;
-    background: var(--air-plate);
-    box-shadow: inset 0 0 0 1px var(--air-rule);
-  }
-  .uh .vel__face > div {
-    width: 100%;
-    height: 100%;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-  }
-  .uh .vel__face::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 1;
-    height: 3px;
-  }
-  .uh .vel__face--r::after {
-    background: var(--tally-fill);
-  }
-  .uh .vel__face--b::after {
-    background: var(--blue-fill);
+    --h: 104px;
   }
   .uh .vel__xm {
     display: flex;
@@ -229,6 +200,7 @@
   .uh .vel__xm small {
     margin-top: 2px;
     font-size: 0.82rem;
+    text-wrap: balance;
     color: var(--air-ink-2);
   }
 
@@ -359,8 +331,7 @@
       gap: var(--s3);
     }
     .uh .vel__face {
-      width: 80px;
-      height: 74px;
+      --h: 80px;
     }
     .uh .horas div {
       padding-left: var(--s2);

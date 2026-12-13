@@ -2,42 +2,37 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-// r-9 (30-nov-2026): the owner wants bigger faces in the «Cartelera estelar»
-// and «Preliminares» rows of /eventos/[id] (EventCardRow, `.fr__av`). They were
-// 40 px (36 on a phone), almost the mock-up's 44/40/34. Now 56 px from 701 px
-// up and 52 px on a phone: a conscious step past final/v2, asked by the owner.
-// loading.tsx draws the same `.fr__av`, so the skeleton grows with it and
-// nothing jumps (e2e/evento-caras.spec.ts measures both). The real sizes in a
-// browser: e2e/portada-cartelera.spec.ts (comprobarFicha).
+// The faces of /eventos/[id]. The rows of the card: a bust with no box
+// (caras-busto, 11-dic), and loading.tsx draws the same `.fr__av--bust`, so
+// nothing jumps (e2e/evento-caras.spec.ts measures both). The forecasts: the
+// small face on its corner's plate (13-dic, plate-face.tsx), 60 px and 46 on a
+// phone. The old frame, with a rule across the neck, is gone from both.
 // Also r-8: the «Dónde verlo» chevron must stay turned while hovered.
 
 const css = readFileSync(fileURLToPath(new URL("./evento.css", import.meta.url)), "utf8");
 
-/** The body of every `.evd .fr__av {…}` rule, with whether it sits inside the ≤700 px block. */
-function faceRules(): { phone: boolean; body: string }[] {
-  const phoneStart = css.indexOf("@media (max-width: 700px)");
-  const phoneEnd = css.indexOf("@media", phoneStart + 1);
-  const out: { phone: boolean; body: string }[] = [];
-  for (const m of css.matchAll(/\.evd \.fr__av \{([^}]*)\}/g)) {
-    const at = m.index ?? 0;
-    out.push({ phone: at > phoneStart && at < phoneEnd, body: m[1] });
-  }
-  return out;
-}
+describe("evento.css: no frame round a face (13-dic)", () => {
+  /** Every rule whose selector names `cls`, as [selector, body]. */
+  const rules = (cls: string) =>
+    [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]*)\{([^{}]*)\}/g)]
+      .map((m) => [m[1].trim(), m[2]] as const)
+      .filter(([selector]) => selector.includes(cls));
 
-describe("evento.css: the card rows' faces (r-9)", () => {
-  it("56 px from 701 px up", () => {
-    const desktop = faceRules().filter((r) => !r.phone);
-    expect(desktop).toHaveLength(1);
-    expect(desktop[0].body).toMatch(/width:\s*56px/);
-    expect(desktop[0].body).toMatch(/height:\s*56px/);
+  it("the card rows: no background, shadow or cut on the face's box", () => {
+    const face = rules(".fr__av").filter(([selector]) => !/::after|img/.test(selector));
+    expect(face.length).toBeGreaterThan(0);
+    for (const [selector, body] of face) {
+      expect(body, selector).not.toMatch(/background|box-shadow|border|overflow/);
+    }
   });
 
-  it("52 px on a phone (≤700 px)", () => {
-    const phone = faceRules().filter((r) => r.phone);
-    expect(phone).toHaveLength(1);
-    expect(phone[0].body).toMatch(/width:\s*52px/);
-    expect(phone[0].body).toMatch(/height:\s*52px/);
+  it("the forecasts: only the height of the plate, 60 px and 46 on a phone, and no rule over it", () => {
+    const media = css.lastIndexOf("@media", css.indexOf("--h: 46px"));
+    expect(css.slice(media, css.indexOf("{", media)).trim()).toBe("@media (max-width: 640px)");
+    expect(rules(".pvf").map(([selector, body]) => [selector, body.trim()])).toEqual([
+      [".evd .pvf", "--h: 60px;"],
+      [".evd .pvf", "--h: 46px;"],
+    ]);
   });
 });
 
@@ -79,8 +74,6 @@ describe("evento.css: the card rows' bust (caras-busto)", () => {
     expect(desktop[0].body).toMatch(/width:\s*76px/);
     expect(desktop[0].body).toMatch(/height:\s*88px/);
     expect(cardRow).toMatch(/BUST_BOX =\s*"[^"]*\bh-\[88px\]/);
-    expect(desktop[0].body).toMatch(/background:\s*none/);
-    expect(desktop[0].body).toMatch(/box-shadow:\s*none/);
   });
 
   it("60 × 76 px on a phone (≤700 px), as tall as the 76 px photo, and the same breakpoint", () => {

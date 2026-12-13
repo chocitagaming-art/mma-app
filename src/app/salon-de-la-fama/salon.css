@@ -28,7 +28,6 @@
     --hof-rule: color-mix(in srgb, var(--gold) 22%, transparent);
     --hof-rule-2: color-mix(in srgb, var(--gold) 30%, transparent);
     --hof-frame: color-mix(in srgb, var(--gold) 38%, transparent);
-    --hof-frame-2: color-mix(in srgb, var(--gold) 50%, transparent);
     --hof-frame-hi: color-mix(in srgb, var(--gold) 85%, transparent);
     --hof-fade: color-mix(in srgb, var(--gold) 60%, transparent);
     --hof-fade-end: color-mix(in srgb, var(--gold) 8%, transparent);
@@ -936,7 +935,7 @@
     margin-top: var(--s5);
   }
   .hof-corners__vs {
-    margin-top: 22px;
+    margin-top: 34px;
     font: 600 0.85rem/1 var(--f-display);
     font-stretch: 118%;
     letter-spacing: 0.22em;
@@ -955,7 +954,7 @@
     color: var(--air-ink);
   }
   .hof-corner__ph {
-    border: 1px solid var(--hof-frame-2);
+    --h: 72px;
   }
   .hof-corner__n {
     font: 700 1.05rem/1 var(--f-display);

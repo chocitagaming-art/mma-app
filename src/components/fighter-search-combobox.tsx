@@ -10,7 +10,7 @@ import {
 } from "react";
 
 import { Pais } from "@/components/country-flag";
-import { FighterHeadshot } from "@/components/fighter-headshot";
+import { PlateFace } from "@/components/plate-face";
 import { fighterDisplayName } from "@/lib/fighter-display-name";
 import { shouldSearchFighter } from "@/lib/fighter-search";
 import type { FighterSearchResult } from "@/lib/types";
@@ -276,11 +276,11 @@ export function FighterSearchCombobox({
                 onClick={() => selectFighter(fighter)}
               >
                 <span className="sg__who">
-                  <FighterHeadshot
+                  <PlateFace
                     name={fighter.name}
                     headshotUrl={fighter.headshotUrl}
-                    size="sm"
-                    className="size-9 shrink-0"
+                    corner="none"
+                    className="[--h:42px]"
                   />
                   {/* u-i6e: the two Bruno Silva, each with his weight class. The box
                       keeps the plain name once chosen (s22 compares with it). */}
