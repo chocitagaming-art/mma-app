@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { FighterHeadshot } from "@/components/fighter-headshot";
+import { PlateFace } from "@/components/plate-face";
 import { stickyBarCenter, type StickyBarInput } from "@/lib/fight-frame";
 
 // pc-orden (owner, option A «Retransmisión», 8-dic-2026): once the face-off
@@ -70,9 +70,7 @@ export function FightStickyBar({
     <div className={on ? "mini on" : "mini"} aria-hidden="true" data-sticky-bar>
       <div className="wrap">
         <div className={red.lost ? "mini__f mini__f--r mini__f--lose" : "mini__f mini__f--r"}>
-          <span className="mini__face">
-            <FighterHeadshot name={red.name} headshotUrl={red.headshotUrl} size="sm" />
-          </span>
+          <PlateFace name={red.name} headshotUrl={red.headshotUrl} corner="red" className="mini__face" />
           <span className="mini__n">
             {red.label.name}
             {red.label.note ? <small>{red.label.note}</small> : null}
@@ -95,9 +93,7 @@ export function FightStickyBar({
           {view?.sub && view.sub !== "Faltan" ? <span className="lbl">{view.sub}</span> : null}
         </div>
         <div className={blue.lost ? "mini__f mini__f--b mini__f--lose" : "mini__f mini__f--b"}>
-          <span className="mini__face">
-            <FighterHeadshot name={blue.name} headshotUrl={blue.headshotUrl} size="sm" />
-          </span>
+          <PlateFace name={blue.name} headshotUrl={blue.headshotUrl} corner="blue" className="mini__face" />
           <span className="mini__n">
             {blue.label.name}
             {blue.label.note ? <small>{blue.label.note}</small> : null}

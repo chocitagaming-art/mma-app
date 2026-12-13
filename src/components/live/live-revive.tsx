@@ -12,7 +12,7 @@ import {
   type RefObject,
 } from "react";
 
-import { FighterHeadshot } from "@/components/fighter-headshot";
+import { PlateFace } from "@/components/plate-face";
 import {
   ROUND_SECONDS,
   allDone,
@@ -317,18 +317,13 @@ function Film({ f, t, started }: { f: ReviveFight; t: number; started: boolean }
 
 function Face({ fighter, division, corner }: { fighter: ReviveFighter; division: string | null; corner: ReviveCorner }) {
   return (
-    <span className={`rv__face rv__face--${corner === "red" ? "r" : "b"}`} aria-hidden="true">
-      <FighterHeadshot
-        name={fighter.fullName}
-        headshotUrl={fighter.headshotUrl}
-        division={division}
-        size="sm"
-        sizes="64px"
-        quality="base"
-        className="size-full rounded-none border-0 bg-transparent"
-        imageClassName="object-[50%_12%]"
-      />
-    </span>
+    <PlateFace
+      name={fighter.fullName}
+      headshotUrl={fighter.headshotUrl}
+      division={division}
+      corner={corner}
+      className="rv__face"
+    />
   );
 }
 

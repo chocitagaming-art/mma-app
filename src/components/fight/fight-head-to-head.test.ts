@@ -55,7 +55,7 @@ describe("FightHeadToHead", () => {
 
   it("🪤 the winner's face beside each row with a winner (hd__face)", () => {
     const out = html(m(20, ADE, "2023-04-08"), [m(20, ADE, "2023-04-08"), m(10, PER, "2022-11-12")]);
-    expect(out.match(/class="hd__face"/g) ?? []).toHaveLength(2);
+    expect(out.match(/class="pf pf--none hd__face"/g) ?? []).toHaveLength(2);
     expect(out).toContain("ade.png");
     expect(out).toContain("per.png");
   });
@@ -73,7 +73,7 @@ describe("HeadToHeadMeetings (/enfrentamiento)", () => {
       createElement(HeadToHeadMeetings, { red: oli, blue: top, rows: [m(3422, 5828, "2025-06-28")], currentId: null }),
     );
     expect(text(out)).toContain("Se han cruzado 1 vez, y ganó Topuria");
-    expect(out.match(/class="hd__face"/g) ?? []).toHaveLength(1);
+    expect(out.match(/class="pf pf--none hd__face"/g) ?? []).toHaveLength(1);
     expect(out).toMatch(/<a class="btn btn--go hd__go" href="\/fights\/3422">Ver la pelea/);
     expect(out).not.toContain("Este combate");
   });

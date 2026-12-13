@@ -119,17 +119,7 @@
     padding-top: var(--s3);
     border-top: 1px solid var(--rule);
   }
-  .dir .sala__face {
-    position: relative;
-    width: 48px;
-    height: 48px;
-    flex: none;
-    clip-path: var(--cut-oct);
-    background: var(--plate-2);
-    overflow: hidden;
-  }
-  .dir .sala__face--r { box-shadow: inset 0 0 0 2px var(--tally-fill); }
-  .dir .sala__face--b { box-shadow: inset 0 0 0 2px var(--blue-fill); }
+  .dir .sala__face { --h: 62px; }
   .dir .sala__vs { font: 700 .8125rem/1 var(--f-display); color: var(--ink-3); }
   .dir .sala__duon {
     min-width: 0;
