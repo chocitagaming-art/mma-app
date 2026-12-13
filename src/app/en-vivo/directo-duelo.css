@@ -623,12 +623,28 @@
   @media (max-width:359.98px) {
     .dir .duel[data-fase="previa"] .clockrow__h { font-size: .68rem; }
   }
+  /* [n-20] the method plate with no figures («Decisión unánime», 0.725 em a letter) took two lines
+     at 901 px, over the two-line reserve of its 11 px floor: the duel grew 7 px. From 1000 px the
+     slot reserves three. */
+  @media (min-width: 901px) and (max-width: 999.98px) {
+    .dir .seal .seal__m { font-size: max(11px, min(.88rem, calc(100cqi / (var(--seal-m) * 0.73 + 1.85)))); }
+  }
+  /* [n-20] the notice of a stopped fight on the narrowest desktop: the long line took three rows and the foot grew 18 px (P0-4) */
+  @media (min-width: 901px) and (max-width: 1023.98px) {
+    .dir .paused .sealing__l { display: none; }
+    .dir .paused .sealing__s { display: inline; }
+  }
   /* sellando (review of 6-dic): «ESPN lo cerró hace menos de 1 min» is 218 px at .86rem and the
      foot's line has 204 at 320 (218 at 360: just fits); a hair smaller on the narrowest phones,
      the same words (the owner's text). The line box is p's, so the fixed 4.25rem foot does not
      move (P0-4). Its own block: the 359.98 one above is the previa's (directo-previa-movil.test) */
   @media (max-width:360px) {
     .dir .sealing__s { font-size: .78rem; }
+    /* [n-20] «No ha terminado: el reloj espera en 1:59» lost the clock at 320 px */
+    .dir .paused { padding: var(--s2) 10px; gap: 8px; }
+    .dir .paused__i { width: 30px; height: 30px; }
+    .dir .paused p b { font-size: 1rem; }
+    .dir .paused .sealing__s { font-size: .74rem; }
   }
 }
 

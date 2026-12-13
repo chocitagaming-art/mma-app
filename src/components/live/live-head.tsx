@@ -359,11 +359,11 @@ function stateParts(
         espn: main?.judges
           ? judgesEspn(main, main.judges, true)
           : main
-          ? {
-              label: method ? methodLabel("Estelar · ", main, "") : "Estelar",
-              value: end != null ? `R${end}${main.bout.endTime ? ` · ${main.bout.endTime}` : ""}` : word("Final"),
-            }
-          : null,
+            ? {
+                label: method ? methodLabel("Estelar · ", main, "") : "Estelar",
+                value: end != null ? `R${end}${main.bout.endTime ? ` · ${main.bout.endTime}` : ""}` : word("Final"),
+              }
+            : null,
       };
     }
     default:

@@ -264,7 +264,7 @@ function Info({ row, kind, model }: { row: LiveRow; kind: RowKind; model: ReactN
         <span className={LIVE_ROW_LAYOUT.info}>
           <span className={`${LIVE_ROW_LAYOUT.method} fr__m--jb`}>
             <span>
-              {verdict} <b className="jb__t">{time}</b>
+              {verdict}{"\u00a0"} <b className="jb__t">{time}</b>
             </span>
             <JudgesBoard bout={bout} judges={row.judges} at="row" />
             <small>{weight}</small>
