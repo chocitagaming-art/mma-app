@@ -19,14 +19,27 @@
 .mini__c{display:flex;align-items:center;gap:10px;white-space:nowrap}
 .mini__c .num{font-size:1.35rem;color:var(--air-ink)}
 .mini__c .lbl{color:var(--air-ink-2)}
+.mini__pt{display:none}
 @media (max-width:767px){
-  .mini .wrap{gap:8px}
+  .mini .wrap{gap:6px}
+  .mini__f{gap:8px}
   .mini__face{--h:32px} /* [n-21] no wider than the octagon was: the name needs it beside the plate */
-  .mini__n{font-size:1rem}
+  .mini__n{font-size:1rem;font-stretch:66%}
   .mini__n small{display:none}
   .mini__c .lbl{display:none}
   .mini__c .num{font-size:1.05rem}
   .mini__c .plate{font-size:.8125rem;padding:.35em .7em .3em .5em}
+}
+/* [n-22] a finished fight up to the tablet: the plate over the time, and «Gana»
+   points at the winner. With the surname in the plate (and the method beside it)
+   the two beside the faces were cut. After the phone's block: it wins there. */
+@media (max-width:1023px){
+  .mini__c:has(.plate){flex-direction:column;gap:4px}
+  .mini__c:has(.plate) .num{font-size:.95rem;line-height:1}
+  .mini__c:has(.plate) .lbl{display:none}
+  .mini__w{display:none}
+  .mini__pt{display:block;width:0;height:0;border:.34em solid transparent;border-left:.5em solid currentColor;border-right:0}
+  .mini__pt--r{border-right:.5em solid currentColor;border-left:0}
 }
 @media (prefers-reduced-motion:reduce){.mini{transition:none}}
 @media print{.mini{display:none}}
