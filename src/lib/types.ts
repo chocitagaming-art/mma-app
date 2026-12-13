@@ -504,7 +504,7 @@ export type EventDetail = {
   //
   // ⚠️ NO es el combate estelar: ese es de pago (Paramount+ / DAZN según el
   // mercado). Lo que la UFC publica gratis es la PREVIA y, a veces, las
-  // preliminares iniciales. Por eso el rótulo de pantalla sale del título real
+  // preliminares tempranas. Por eso el rótulo de pantalla sale del título real
   // del vídeo y no de una frase escrita a mano: si el vídeo se llama «UFC 330 |
   // Previa del Evento», eso es lo que se lee, y nadie se sienta a esperar el
   // combate estelar delante de una tertulia.

@@ -5,6 +5,7 @@ import { Pais } from "@/components/country-flag";
 import { FighterFullBody } from "@/components/fighter/fighter-full-body";
 import { ProOnly } from "@/components/pro-only";
 import { VsGlove } from "@/components/vs-glove";
+import { favoriteWord } from "@/lib/event-card";
 import { displayLastName } from "@/lib/fight-headline";
 import { countryNameEs } from "@/lib/flags";
 import { formatMethod, formatRecord, isDecisionMethod } from "@/lib/format";
@@ -590,8 +591,10 @@ function verdictOf(fase: DuelPhase, row: LiveRow): Verdict | null {
           text: `Ganó ${winner}${how ? ` ${how}` : ""}; las casas daban a ${fav} un ${pct}.`,
         };
   }
+  // [n-18] The sentence names the winner, so it agrees with her or him; the title names nobody.
+  const whom = favoriteWord(row.bout) === "favorita" ? "a la que" : "al que";
   return pick.hit
-    ? { kind: "ok", title: "Ganó el favorito", text: `Ganó ${winner}, al que las casas daban un ${pct}.` }
+    ? { kind: "ok", title: "Ganó el favorito", text: `Ganó ${winner}, ${whom} las casas daban un ${pct}.` }
     : { kind: "ko", title: "Sorpresa", text: `Ganó ${winner}; las casas daban a ${fav} un ${pct}.` };
 }
 

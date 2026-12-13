@@ -1,3 +1,5 @@
+import { EARLY_PRELIMS_NAME } from "@/lib/event-sections";
+
 // Dónde ver UFC en España (S2-F). Config ESTÁTICA es-ES, investigada el
 // 11-jul-2026 (Eurosport, La Jaula MMA, MMA Magazine, HBO Max) y no comprobada
 // desde entonces. Solo fuentes oficiales/legales.
@@ -30,7 +32,7 @@ export function buildWatchOptions({
     {
       label: "YouTube de UFC",
       detail: hasEarlyPrelims
-        ? "Resúmenes oficiales y, en algunas veladas, las preliminares tempranas en abierto."
+        ? `Resúmenes oficiales y, en algunas veladas, las ${EARLY_PRELIMS_NAME} en abierto.`
         : "Resúmenes y mejores momentos oficiales tras la velada.",
       url: "https://www.youtube.com/@UFC",
       kind: "free",
@@ -49,7 +51,7 @@ export function buildWatchOptions({
     },
     {
       label: "UFC Fight Pass",
-      detail: "La biblioteca de combates de la UFC y, en algunas veladas, las preliminares tempranas.",
+      detail: `La biblioteca de combates de la UFC y, en algunas veladas, las ${EARLY_PRELIMS_NAME}.`,
       url: "https://ufcfightpass.com/",
       kind: "paid",
     },

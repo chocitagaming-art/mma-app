@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { Clock } from "lucide-react";
 
+import { EARLY_PRELIMS_LABEL } from "@/lib/event-sections";
 import { parseEventTimestamp } from "@/lib/event-time";
 
 // FE5b: horarios por tramo de la cartelera en la zona horaria del VISITANTE.
@@ -56,7 +57,7 @@ export function EventScheduleLine({
   const mounted = useMounted();
 
   const segments = [
-    { label: "Preliminares tempranas", date: parseEventTimestamp(earlyPrelimsTime) },
+    { label: EARLY_PRELIMS_LABEL, date: parseEventTimestamp(earlyPrelimsTime) },
     { label: "Preliminares", date: parseEventTimestamp(prelimsTime) },
     { label: "Estelar", date: parseEventTimestamp(startTime) },
   ].filter(

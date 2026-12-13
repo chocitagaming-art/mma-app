@@ -100,7 +100,7 @@ export type LiveFilmProps = {
    * its own; its SVG ids carry a suffix so the two never collide.
    */
   part?: "full" | "strip";
-  /** [t6-4] Only in the strip: the line of the pills («Más golpes: …»), which on phones has no room above the player. */
+  /** [t6-4] Only in the strip: the line of the pills («Asaltos con más golpes: …»), which on phones has no room above the player. */
   roundsLegend?: ReactNode;
   /**
    * [reloj] The record of the fight (bout.endRound / bout.endTime), when there is

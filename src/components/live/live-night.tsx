@@ -13,7 +13,8 @@ import {
   type Slot,
   type SlotTimes,
 } from "@/components/live/live-stats-band";
-import { favoriteTally, type FavoriteTally } from "@/lib/event-card";
+import { favoriteTally, favoriteWord, type FavoriteTally } from "@/lib/event-card";
+import { EARLY_PRELIMS_LABEL } from "@/lib/event-sections";
 import { bucketWinMethod } from "@/lib/fighter-highlights";
 import type { LiveRow, LiveView } from "@/lib/live-view-types";
 import { modelTally, type ModelForecast, type ModelTally } from "@/lib/model-tally";
@@ -39,7 +40,7 @@ import { modelTally, type ModelForecast, type ModelTally } from "@/lib/model-tal
 // Server only (it imports lib/format.ts; never from the header).
 
 const SLOT_LABEL: Record<Slot, string> = {
-  early_prelims: "Preliminares tempranas",
+  early_prelims: EARLY_PRELIMS_LABEL,
   prelims: "Preliminares",
   main: "Estelar",
 };
@@ -170,14 +171,17 @@ function Group({ slot, rows, at, model }: { slot: Slot; rows: LiveRow[]; at: str
   );
 }
 
-/** «Caen A y B, que eran favoritos.» / «Cae A, que era favorito.» */
+/**
+ * «Caen A y B, que eran favoritos.» / «Cae A, que era favorito.» [n-18] In the feminine when it is
+ * a woman, or all of them are; with men and women, the masculine plural.
+ */
 function fallen(rows: LiveRow[]): string | null {
-  const names = inRunningOrder(rows)
-    .filter((r) => r.state === "finished" && r.pick.kind === "fav" && r.pick.hit === false)
-    .map((r) => (r.pick.kind === "fav" ? lastName(r.pick.name) : ""));
+  const down = inRunningOrder(rows).filter((r) => r.state === "finished" && r.pick.kind === "fav" && r.pick.hit === false);
+  const names = down.map((r) => (r.pick.kind === "fav" ? lastName(r.pick.name) : ""));
   if (names.length === 0) return null;
-  if (names.length === 1) return `Cae ${names[0]}, que era favorito.`;
-  return `Caen ${names.slice(0, -1).join(", ")} y ${names[names.length - 1]}, que eran favoritos.`;
+  const word = down.every((r) => favoriteWord(r.bout) === "favorita") ? "favorita" : "favorito";
+  if (names.length === 1) return `Cae ${names[0]}, que era ${word}.`;
+  return `Caen ${names.slice(0, -1).join(", ")} y ${names[names.length - 1]}, que eran ${word}s.`;
 }
 
 /** «los cinco del estelar» / «4 de 5 en el estelar»; null with nothing to count there. */

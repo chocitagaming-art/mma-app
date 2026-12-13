@@ -223,7 +223,7 @@
       overflow: hidden; white-space: nowrap; clip-path: inset(50%);
     }
   }
-  /* a narrow freshness line takes the short form, as the phone: «la tele puede ir por detrás»
+  /* a narrow freshness line takes the short form, as the phone: «la tele puede no ir a la par»
      (the warning against spoilers) is never what the ellipsis cuts */
   @container st-f (max-width: 31rem) {
     .dir .fr-l { display: none; }
@@ -239,10 +239,11 @@
   /* ---------- the phone and the tablet (≤ 900): h1 alone, then three rows l / r / f ----------
      P0-4 on the phone: .st__r is a grid of two rows with a SET height (ESPN's label; the rounds
      and the figure), so no text can make it taller. Five rounds are narrower here (5 × 34 + 4 × 6
-     = 194 px) and the figure scales with the viewport: «R3 · 5:00» is ~4.9 em and at 360 px
-     328 - 194 - 10 = 124 px are left for it, so (100vw - 236px) / 5 always fits, on one line, and
-     never runs into the rounds. With no rounds (previa, entre: .st__r--solo) the label takes their
-     room, up to three lines beside the figure: «Empiezan las preliminares iniciales (16:00 CET) en»
+     = 194 px) and the figure scales with the ROW: «R3 · 5:00» is ~4.9 em and at 360 px
+     328 - 194 - 10 = 124 px are left for it, so (100cqi - 204px) / 5 always fits, on one line, and
+     never runs into the rounds. [n-18] The row is a container because 100vw counts a scrollbar that
+     takes room: in a 390 px window with the bar, «R1 · 0:56» ran over the R5. With no rounds (previa, entre: .st__r--solo) the label takes their
+     room, up to three lines beside the figure: «Empiezan las preliminares tempranas (16:00 CET) en»
      (~440 px) is never cut, and the block is just as tall. */
   @media (max-width: 900px) {
     .dir .ev { padding-bottom: var(--s3); gap: 6px 16px; }
@@ -258,6 +259,7 @@
     }
     .dir .st__r {
       width: 100%;
+      container: st-r / inline-size;
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);
       grid-template-areas: "lb lb" "rd n";
@@ -293,7 +295,9 @@
     .dir .espn .num {
       grid-area: n;
       justify-self: end;
-      font-size: clamp(1rem, calc((100vw - 236px) / 5), 2.1rem);
+      /* Safari 15 has no cqi and would drop the rule: first the same width from the window */
+      font-size: clamp(.8rem, calc((100vw - 236px) / 5), 2.1rem);
+      font-size: clamp(.8rem, calc((100cqi - 204px) / 5), 2.1rem);
     }
     .dir .st__r--solo .espn .num { align-self: center; }
     .dir .fr-l { display: none; }
@@ -317,14 +321,17 @@
 /* ---------- [t6-4] Mejora 3: the pills painted by who landed more, and the line beside them ----------
    maqueta-t6-4-directo-4-mejoras.html (.rd--r/.rd--b/.rd--tb, .rd-l; option 3 + 3b-2: «no añade ni
    un píxel»). Only the CLOSED rounds take a colour (LiveHead's Rounds). P0-4: the line is always
-   there (hidden, .rd-l--hold, until a round closes), each of its two lines ONE line cut with an
-   ellipsis, so .st is as tall in every state and the player never moves:
-   - desktop: under the pills, in the height ESPN's three lines already give .st__r;
-   - 601-900 px: between the pills and ESPN's figure, in the row they already have (two short
-     lines fit its 2.125rem). A third row pushed the player at 768 × 900 under half visible, and
-     the turn manager (lib/playback-turn.ts) unmounted it;
-   - ≤ 600 px: no room at all (at 390 the player must start above 700 px): hidden here, and the
-     page puts a copy in the film's strip, right under the player (LiveFilm part="strip").
+   there (hidden, .rd-l--hold, until a round closes) and .st counts TWO rows of it whatever it
+   says, so .st is as tall in every state and the player never moves:
+   - ≥ 901 px: under the pills, in the height ESPN's three lines already give .st__r. [n-18] The
+     figures are never cut: a long pair («Asaltos con más golpes: Pavlovich 1 · Pereira 0 · 1
+     desempatado», 366 px of 278 at 901) takes a second row, and the note's goes into the gap over
+     the duel (min-height and the negative margin). The note is one row: the tie-breaks' detail
+     gives way with an ellipsis (its pill's title has it whole), never the warning;
+   - ≤ 900 px: hidden here, whole under the player. On phones in the film's strip (LiveFilm
+     part="strip"), from 601 px in .rd-under. [n-18] Between the pills and ESPN's figure, where it
+     was, there are 174 px at 601 with five rounds, and a third row pushed the player at 768 × 900
+     under half visible, so the turn manager (lib/playback-turn.ts) unmounted it.
    Nothing here moves. */
 @layer components {
   .dir .rwrap { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 0; }
@@ -336,43 +343,43 @@
     border-left: 7px solid transparent; border-top: 7px solid var(--ink);
   }
   .dir .rd-l {
-    margin: 0; max-width: 26rem; min-width: 0; text-align: right;
+    margin: 0; min-width: 0;
     font: 500 .74rem/1.3 var(--f-text); color: var(--ink-2);
   }
-  .dir .rd-l > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dir .rd-l > span { display: block; }
   .dir .rd-l__n { color: var(--ink-3); }
+  /* a surname never parts from its figure */
   .dir .rd-l b {
     font: 800 .8rem/1 var(--f-display); font-stretch: 112%; text-transform: uppercase; letter-spacing: .03em;
+    white-space: nowrap;
   }
   .dir .rd-l__r { color: var(--tally-hot); }
   .dir .rd-l__b { color: var(--blue-hot); }
   .dir .rd-l--hold { visibility: hidden; }
 
+  /* three rows of room, two of them counted (1.3em each) */
+  .dir .st .rd-l { max-width: 26rem; text-align: right; min-height: 3.9em; margin-bottom: -1.3em; }
+  .dir .st .rd-l__n { display: flex; justify-content: flex-end; white-space: nowrap; }
+  .dir .st .rd-l__t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .dir .st .rd-l__w { flex: none; white-space: pre; }
+  .dir .rd-under { display: none; }
+
   @media (max-width: 900px) {
-    .dir .st__r {
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      grid-template-areas: "lb lb lb" "rd lg n";
-    }
-    /* no pills, no line: the two columns of before (same specificity as .st__r, so restated after it) */
-    .dir .st__r--solo {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: "lb n" "lb n";
-    }
     .dir .rwrap { display: contents; }
-    .dir .st .rd-l { grid-area: lg; max-width: none; text-align: left; font-size: .7rem; line-height: 1.2; }
-    .dir .st .rd-l b { font-size: .72rem; }
+    .dir .st .rd-l { display: none; }
+  }
+  @media (min-width: 600.02px) and (max-width: 900px) {
+    .dir .rd-under { display: block; grid-area: under; min-width: 0; }
   }
   @media (max-width: 600px) {
-    /* the state line's grid of before (the phone block above) */
-    .dir .st__r {
-      grid-template-columns: auto minmax(0, 1fr);
-      grid-template-areas: "lb lb" "rd n";
-    }
-    .dir .st__r--solo {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: "lb n" "lb n";
-    }
-    .dir .st .rd-l { display: none; }
-    .dir .fstrip .rd-l { max-width: none; text-align: left; margin-top: var(--s2); }
+    .dir .fstrip .rd-l { margin-top: var(--s2); }
+  }
+  /* [n-18] 901-1099 px: the legend may not widen .st__r, or the freshness line beside it loses «la
+     tele puede no ir a la par» (416 px of legend left it 134 of its 153 at 1024, five rounds and
+     «Sellando»). 17.4rem leave it enough at 901, also with a scrollbar that takes room (15 px,
+     counted in 100vw), and from there the legend takes four of every five pixels the window grows. */
+  @media (min-width: 900.02px) and (max-width: 1099.98px) {
+    .dir .st .rd-l { max-width: min(26rem, 17.4rem + (100vw - 901px) * .8); font-size: .7rem; }
+    .dir .st .rd-l b { font-size: .72rem; }
   }
 }

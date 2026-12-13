@@ -229,7 +229,7 @@ estado servido con `data-en-vivo-fixture="…"`: una e2e que no lo encuentre deb
 |---|---|
 | `sin` | Ningún evento (`candidate: null`) |
 | `previa` | Fase `pre`: el primer tramo dentro de 3 h, nadie con resultado |
-| `combate` | Fase `live`: preliminares iniciales resueltas (12872, 14022), **14232 en curso** (asalto 2, muestra 20 de su serie real) y el estelar dentro de 1 h |
+| `combate` | Fase `live`: preliminares tempranas resueltas (12872, 14022), **14232 en curso** (asalto 2, muestra 20 de su serie real) y el estelar dentro de 1 h |
 | `sellando` | Igual, pero la `post` de 14232 llegó hace 1 min y aún no hay ganador ni método → «Sellando» |
 
 Detalles que NO hay que "arreglar":

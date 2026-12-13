@@ -214,9 +214,10 @@
     padding-left: var(--s3);
     border-left: 1px solid var(--rule);
   }
-  /* Three sections: «Preliminares iniciales» does not fit a third of the box
+  /* Three sections: «Preliminares tempranas» does not fit a third of the box
      (it ran over its neighbour from 360 to 1440), so one row each. */
   .evd .acierto__split--rows {
+    container: acierto-split / inline-size;
     grid-auto-flow: row;
     grid-auto-columns: auto;
     gap: var(--s2);
@@ -235,6 +236,14 @@
   }
   .evd .acierto__split--rows dd {
     margin: 0;
+  }
+  /* [n-18] The box at 320-352 and 904-1180 px: the long label at its own width is 202 px and sent the
+     figure to a second row; like this, 172 px. */
+  @container acierto-split (max-width: 272px) {
+    .evd .acierto__split--rows dt {
+      font-stretch: 100%;
+      letter-spacing: 0.03em;
+    }
   }
   .evd .acierto__split dd {
     margin: 4px 0 0;

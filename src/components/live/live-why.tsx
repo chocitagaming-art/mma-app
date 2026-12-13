@@ -2,8 +2,8 @@ import type { ModelWhy } from "@/lib/live-why";
 
 /**
  * [t6-4] Mejora 1 (option 1 of maqueta-t6-4-directo-4-mejoras.html): «Por qué
- * el modelo va con X», three lines, each with the mark and colour of the corner
- * it pushes towards and the name in bold, and where they come from. Goes inside
+ * el modelo va con X», up to three lines, all in his favour ([n-18]), each with
+ * his corner's mark and colour and the name in bold, and where they come from. Goes inside
  * the AHORA cell, under the casas/modelo bar (LivePrediction's `why`): on the
  * phone that is after the player, so it never pushes it. Static: no motion.
  */
@@ -19,7 +19,7 @@ export function LiveWhy({ why }: { why: ModelWhy }) {
           </li>
         ))}
       </ul>
-      <p className="why__f">Lo que más pesó en el pronóstico guardado antes de la velada.</p>
+      <p className="why__f">Lo que más pesó a su favor en el pronóstico guardado antes de la velada.</p>
     </div>
   );
 }

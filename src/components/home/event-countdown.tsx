@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
 
+import { EARLY_PRELIMS_LABEL, EARLY_PRELIMS_NAME } from "@/lib/event-sections";
 import { parseEventTimestamp } from "@/lib/event-time";
 import { firstSegmentStart } from "@/lib/live-event";
 
@@ -201,7 +202,7 @@ export function EventCountdown({
 // `target`: how the timer's name says it (final/ficha.html §2: «Cuenta atrás
 // hasta las preliminares del sábado 5 de diciembre a las 16:00").
 const SEGMENTS = [
-  { key: "earlyPrelimsTime", label: "Preliminares tempranas", target: "las preliminares tempranas" },
+  { key: "earlyPrelimsTime", label: EARLY_PRELIMS_LABEL, target: `las ${EARLY_PRELIMS_NAME}` },
   { key: "prelimsTime", label: "Preliminares", target: "las preliminares" },
   { key: "startTime", label: "Estelar", target: "el estelar" },
 ] as const;

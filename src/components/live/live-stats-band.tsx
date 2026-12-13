@@ -5,6 +5,7 @@ import { ResultMark } from "@/components/broadcast/result-mark";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { FILM_DETAIL_ID } from "@/components/live/live-film";
 import type { CardPick } from "@/lib/event-card";
+import { EARLY_PRELIMS_NAME } from "@/lib/event-sections";
 import { displayLastName } from "@/lib/fight-headline";
 import { bucketWinMethod } from "@/lib/fighter-highlights";
 import { formatMethod, formatWeightClass } from "@/lib/format";
@@ -267,7 +268,7 @@ const hasStarted = (row: LiveRow) => isEnded(row) || (row.state === "live" && ro
 const SLOT_NAME: Record<Slot, string> = {
   main: "en el estelar",
   prelims: "en las preliminares",
-  early_prelims: "en las preliminares tempranas",
+  early_prelims: `en las ${EARLY_PRELIMS_NAME}`,
 };
 
 /** The stats in mirror: ESPN's 9 rows, the corners' surnames on top. */
@@ -436,8 +437,8 @@ export function LiveStatsBand({
         <BlockHead title="Cómo se sigue esta noche" />
         <p className="datos__nota">
           Los datos llegan de ESPN en pasadas cada 20 segundos y no van a la par de la emisión: la tele puede ir
-          varios minutos por detrás. Cada resultado es <b>provisional</b> hasta que UFCStats lo confirma al día
-          siguiente.
+          varios minutos por delante o por detrás. Cada resultado es <b>provisional</b> hasta que UFCStats lo
+          confirma al día siguiente.
         </p>
       </>
     );

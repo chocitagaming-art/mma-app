@@ -677,8 +677,8 @@
 }
 
 /* ---------- [t6-4] Mejora 1: «Por qué el modelo va con X» (LiveWhy), under the bar ----------
-   maqueta-t6-4-directo-4-mejoras.html (.why, option 1): three lines, each with the mark and
-   colour of the corner it pushes towards. Inside .pr (the AHORA cell; on phones after the
+   maqueta-t6-4-directo-4-mejoras.html (.why, option 1): up to three lines, each with the mark and
+   colour of the pick's corner ([n-18]: only the reasons in his favour). Inside .pr (the AHORA cell; on phones after the
    player). Static. */
 @layer components {
   .dir .why { margin: var(--s3) 0 0; padding-top: var(--s3); border-top: 1px solid var(--rule); }
