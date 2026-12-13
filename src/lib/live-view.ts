@@ -1,4 +1,4 @@
-import { cardPick, favoriteTally, mainBoutOf, mainResultHeadline } from "@/lib/event-card";
+import { cardPick, favoriteTally, favoriteWord, mainBoutOf, mainResultHeadline } from "@/lib/event-card";
 import { parseEventTimestamp } from "@/lib/event-time";
 import { displayLastName } from "@/lib/fight-headline";
 import { boutOutcome } from "@/lib/fight-result";
@@ -260,10 +260,11 @@ function lastResultHeadline(row: LiveRow): LiveHeadline {
   if ((outcome === "red" || outcome === "blue") && pick.kind === "fav" && pick.hit != null) {
     const w = last(outcome === "red" ? bout.red.name : bout.blue.name);
     const l = last(outcome === "red" ? bout.blue.name : bout.red.name);
+    const fav = favoriteWord(bout);
     return pick.hit
-      ? { lead: `${w} gana a ${l} y cumple como favorito de las casas, con un`, strong: `${pick.pct} %`, small: null }
+      ? { lead: `${w} gana a ${l} y cumple como ${fav} de las casas, con un`, strong: `${pick.pct} %`, small: null }
       : {
-          lead: `${w} gana a ${l} y cae el favorito: las casas daban a ${last(pick.name)} un`,
+          lead: `${w} gana a ${l} y cae ${fav === "favorita" ? "la" : "el"} ${fav}: las casas daban a ${last(pick.name)} un`,
           strong: `${pick.pct} %`,
           small: null,
         };

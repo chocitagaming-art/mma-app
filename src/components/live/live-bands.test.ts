@@ -465,6 +465,22 @@ describe("LiveNight: «La noche»", () => {
     expect(html).not.toContain('class="methods"');
   });
 
+  // [n-18] (the owner, 12-dic): «Cae Dyer, que era favorito», for a woman. The division says it
+  // (isWomensDivision, the silhouettes' rule). Fallen so far: index 2 (Pardo) and 4 (Leal).
+  it("[n-18] quien cae concuerda en género: una, varias, y mezclados en masculino", () => {
+    const women = "Women's Strawweight";
+    const lede = (view: LiveView) => text(block(nightHtml(view), "titular")).replace(/^.*resueltos? ?/, "");
+    const one = (weightClass: string) =>
+      rebuilt(viewOf("combate", 3, "live", { confirmed: true }), (b, i) => (i === 2 ? { ...b, weightClass } : b));
+    expect(lede(one(women))).toBe("Cae Pardo, que era favorita.");
+    expect(lede(one("Lightweight"))).toBe("Cae Pardo, que era favorito.");
+    const two = (at: number[]) =>
+      rebuilt(viewOf("combate", 6, "live", { confirmed: true }), (b, i) => (at.includes(i) ? { ...b, weightClass: women } : b));
+    expect(lede(two([2, 4]))).toBe("Caen Pardo y Leal, que eran favoritas.");
+    expect(lede(two([2]))).toBe("Caen Pardo y Leal, que eran favoritos.");
+    expect(lede(two([]))).toBe("Caen Pardo y Leal, que eran favoritos.");
+  });
+
   // [b-sellando-corta] (the owner, 7-dic): the short word is «Esperando», as the rows.
   it("b-sellando-corta: the sealing node says «Esperando», never «Sellando»", () => {
     const view = viewOf("sellando", 6, "sealing");

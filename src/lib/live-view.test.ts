@@ -387,6 +387,26 @@ describe("buildLiveView · the seven states", () => {
     });
   });
 
+  // [n-18] The same sentence for a women's fight: the favourite is a woman.
+  it("entre, tras un combate de mujeres: «cae la favorita» y «cumple como favorita»", () => {
+    const end = MAIN - 36 * MIN;
+    const after = (winnerId: number) => {
+      const bouts = withResult(afterOpener(), 102, { winnerId, method: "Decision", endRound: 3, endTime: "5:00" }).map((b) =>
+        b.fightId === 102 ? { ...b, weightClass: "Women's Flyweight" } : b,
+      );
+      return buildLiveView(
+        snap({
+          now: end + 16 * MIN,
+          bouts,
+          live: [liveRow(byId(bouts, 102), "post")],
+          samples: [postSample(101, PRELIMS + 12 * MIN), postSample(102, end)],
+        }),
+      ).headline.lead;
+    };
+    expect(after(4)).toBe("Luna gana a Topuria y cae la favorita: las casas daban a Topuria un");
+    expect(after(3)).toBe("Topuria gana a Luna y cumple como favorita de las casas, con un");
+  });
+
   it("terminado: the main event decided → «Velada terminada: 4 de 4 …», no refresh", () => {
     let bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
     bouts = withResult(bouts, 103, { winnerId: 6, method: "Submission", endRound: 1, endTime: "3:30" });

@@ -183,6 +183,12 @@ describe("mainResultHeadline (the titular of a past event, from its main event)"
       winnerCorner: "blue",
     });
   });
+  it("[n-18] a women's fight: «Era la favorita de las casas»", () => {
+    const h = mainResultHeadline(
+      bout({ weightClass: "Women's Bantamweight", oddsRed: 2.58, oddsBlue: 1.59, winnerId: 6667, method: "KO/TKO", endRound: 2, endTime: "4:58" }),
+    );
+    expect(h?.lede).toBe("KO/TKO a los 4:58 del asalto 2. Era la favorita de las casas, con un 62 %.");
+  });
   it("[e-metodos] the method's detail goes in the lede and the verb still reads the family", () => {
     const ko = mainResultHeadline(
       bout({ oddsRed: 2.58, oddsBlue: 1.59, winnerId: 6667, method: "KO/TKO - Punches", endRound: 2, endTime: "3:10" }),
