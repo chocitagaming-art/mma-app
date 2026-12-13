@@ -11,7 +11,7 @@ import { FavoriteToggle } from "@/components/favorites/favorite-toggle";
 import { FighterFullBody } from "@/components/fighter/fighter-full-body";
 import { FocoCifra } from "@/components/fighter/foco-cifra";
 import { FighterSocialLinks } from "@/components/fighter/fighter-social-links";
-import { FighterHeadshot } from "@/components/fighter-headshot";
+import { PlateFace } from "@/components/plate-face";
 import { computeDivisionHistory, formatDivisionStint } from "@/lib/division-history";
 import { fighterExternalLinks } from "@/lib/external-links";
 import { buildRacha } from "@/lib/ficha-view";
@@ -56,6 +56,13 @@ function resultWord(result: FighterHistoryItem["result"]): string {
         : "Sin resultado";
 }
 
+/** «Victoria», «Decisión unánime», «R5 5:00»: the round and its minute never part (no-break space). */
+function lastFightBits(fight: FighterHistoryItem): string[] {
+  const when = [fight.endRound != null ? `R${fight.endRound}` : null, fight.endTime].filter(Boolean).join("\u00a0");
+  // a Set: a no contest is «Sin resultado» as a result and as a method; «—» is a method we do not have
+  return [...new Set([resultWord(fight.result), formatMethod(fight.method), when])].filter((bit) => bit && bit !== "—");
+}
+
 export function CabeceraSection({
   detail,
   fullHistory,
@@ -75,6 +82,8 @@ export function CabeceraSection({
   // i7: the most recent fight, UFC or not.
   const lastFight = latestFight(history, detail.espnHistory);
   const isRegionalLastFight = lastFight?.origin === "espn";
+  const lastRival = lastFight?.opponentName ?? "Oponente desconocido";
+  const lastRivalLetters = longestWordLength(lastRival);
   const lastFightBadge = lastFight && isRegionalLastFight ? promotionBadge(lastFight) : null;
   const nextBout = upcomingBouts[0] ?? null;
   const division = detail.latestWeightClass ? formatWeightClass(detail.latestWeightClass) : null;
@@ -288,23 +297,30 @@ export function CabeceraSection({
 
           {lastFight ? (
             <div className="lastf" data-testid="last-fight">
-              <p className="lbl lastf__k">Última pelea</p>
+              {/* Option B of the owner (13-dic): the rival's face on his blue plate, the
+                  result's mark on its bottom left corner, off the face and the neck. */}
               <div className="lastf__row">
-                <ResultMark result={lastFight.result} />
-                <FighterHeadshot
-                  name={lastFight.opponentName ?? "Oponente desconocido"}
-                  headshotUrl={lastFight.opponentHeadshotUrl ?? null}
-                  division={detail.latestWeightClass}
-                  size="sm"
-                />
+                <div className="lastf__face">
+                  <PlateFace
+                    name={lastRival}
+                    headshotUrl={lastFight.opponentHeadshotUrl ?? null}
+                    division={detail.latestWeightClass}
+                    corner="blue"
+                    className="lastf__pf"
+                  />
+                  <ResultMark result={lastFight.result} role="img" />
+                </div>
                 <div className="lastf__who">
-                  <b>
+                  <p className="lbl lastf__k">Última pelea</p>
+                  {/* a long surname narrows its letters, as the h1 does (lib/long-name.ts) */}
+                  <b
+                    data-long={lastRivalLetters >= LONG_WORD ? "" : undefined}
+                    style={{ "--n": lastRivalLetters } as CSSProperties}
+                  >
                     {lastFight.opponentId ? (
-                      <Link href={`/fighters/${lastFight.opponentId}`}>
-                        {lastFight.opponentName ?? "Oponente desconocido"}
-                      </Link>
+                      <Link href={`/fighters/${lastFight.opponentId}`}>{lastRival}</Link>
                     ) : (
-                      (lastFight.opponentName ?? "Oponente desconocido")
+                      lastRival
                     )}
                   </b>
                   <span>
@@ -315,9 +331,11 @@ export function CabeceraSection({
                       <Pais nationality={lastFight.opponentNationality} size="s" />
                     ) : null}
                     <span className="lastf__res">
-                      {resultWord(lastFight.result)} · {formatMethod(lastFight.method)}
-                      {lastFight.endRound != null ? ` · R${lastFight.endRound}` : ""}
-                      {lastFight.endTime ? ` ${lastFight.endTime}` : ""}
+                      <span className="lastf__bits">
+                        {lastFightBits(lastFight).map((bit) => (
+                          <span key={bit}>{bit}</span>
+                        ))}
+                      </span>
                     </span>
                   </span>
                 </div>
@@ -364,7 +382,15 @@ export function CabeceraSection({
           {nextBout ? (
             <a className="nx" href="#proximo">
               <span>
-                <span className="plate plate--tally">Próximo combate · {formatDate(nextBout.eventDate)}</span>
+                {/* The date may start its own line: its «·» is clipped then (ficha.css .nx__d). */}
+                <span className="plate plate--tally">
+                  <span className="nx__k">
+                    <span>Próximo combate</span>{" "}
+                    <span className="nx__d">
+                      <span aria-hidden="true">·</span> {formatDate(nextBout.eventDate)}
+                    </span>
+                  </span>
+                </span>
                 <b>vs. {nextBout.opponentName ?? "oponente por confirmar"}</b>
                 <small>{nextBout.eventName ?? "Evento por confirmar"}</small>
               </span>

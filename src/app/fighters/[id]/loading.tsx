@@ -54,7 +54,7 @@ export default function FighterDetailLoading() {
             </div>
             <div className="sk-row">
               {Array.from({ length: 5 }).map((_, index) => (
-                <span key={index} className="sk sk--sq" />
+                <span key={index} className="sk sk--res" />
               ))}
             </div>
             <span className="sk sk--t" />

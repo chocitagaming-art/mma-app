@@ -20,19 +20,24 @@ export function ConoceSection({
       <div className="wrap">
         <details className="more">
           <summary className="rotulo more__s">
-            <span className="rotulo__w">
-              <h2 className="rotulo__t" id="ab-t">
-                {`Conoce a ${fighterName}`}
-              </h2>
-            </span>
-            <span className="rotulo__m">
-              {[
-                facts.length > 0 ? `${facts.length} ${facts.length === 1 ? "dato" : "datos"}` : null,
-                qa.length > 0 ? `${qa.length} ${qa.length === 1 ? "pregunta" : "preguntas"}` : null,
-              ]
-                .filter(Boolean)
-                .join(" y ")}{" "}
-              · publicados por la UFC, en español
+            {/* title and subtitle wrap together: the arrow stays level with the title */}
+            <span className="more__t">
+              <span className="rotulo__w">
+                <h2 className="rotulo__t" id="ab-t">
+                  {`Conoce a ${fighterName}`}
+                </h2>
+              </span>
+              <span className="rotulo__m">
+                <b>
+                  {[
+                    facts.length > 0 ? `${facts.length} ${facts.length === 1 ? "dato" : "datos"}` : null,
+                    qa.length > 0 ? `${qa.length} ${qa.length === 1 ? "pregunta" : "preguntas"}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" y ")}
+                </b>{" "}
+                · publicados por la UFC, en español
+              </span>
             </span>
             <ChevronDown className="ico more__i" aria-hidden />
           </summary>

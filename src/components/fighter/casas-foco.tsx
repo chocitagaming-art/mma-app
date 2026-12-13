@@ -29,7 +29,7 @@ export type CasasFocoProps = {
   blue: { name: string };
   /** Whose page this is: his corner (D3). */
   own: "red" | "blue";
-  /** «Peso Ligero», after «Favorito de las casas». */
+  /** «Peso Ligero», after «Favorito de las casas» / «Según las casas». */
   division?: string | null;
 };
 
@@ -64,7 +64,8 @@ export function CasasFoco({ redImplied, red, blue, own, division }: CasasFocoPro
     <>
       <div className="cfoco" data-own={own}>
         <p className="cfoco__h lbl">
-          Favorito de las casas
+          {/* the big figure is always HIS: only a favourite's reads as one */}
+          {pct[own] > pct[rival] ? "Favorito de las casas" : "Según las casas"}
           {division ? ` · ${division}` : ""}
         </p>
         <FocoCifra

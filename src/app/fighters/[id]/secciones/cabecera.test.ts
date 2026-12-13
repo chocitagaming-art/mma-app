@@ -6,6 +6,7 @@ import type { FighterHistoryItem } from "@/lib/types";
 
 import type { FichaDetail } from "./comun";
 import { CabeceraSection } from "./cabecera";
+import { recordLabels } from "./comun";
 
 // d-7 «A + C» (T1, Op-AC-foco-y-esquinas §1): the header's streak opens with
 // the «banda foco» (FocoCifra): a flat plate with a 5 px rule on the left and
@@ -128,5 +129,72 @@ describe("cabecera: la racha es la banda foco", () => {
       /^class="fh__side"><div class="fh__empty" data-testid="fighter-debutant"><div class="foco-cifra foco-cifra--plain"><h2 class="titular foco-cifra__t racha-t racha-t--none"><span class="foco-cifra__txt">Aún sin peleas en la UFC<\/span><\/h2><\/div>/,
     );
     expect(html).not.toContain("<b ");
+  });
+});
+
+// The owner's choice, 13-dic: option B. The rival's face on his blue plate, the
+// result's mark on the plate's corner, «Última pelea» over the name.
+describe("cabecera: «Última pelea»", () => {
+  const box = (over: Partial<FighterHistoryItem> = {}) => {
+    const html = side(render([{ ...fight("win", "Max Holloway", "2026-03-07"), opponentNationality: "United States", ...over }]));
+    return html.slice(html.indexOf('data-testid="last-fight"'));
+  };
+
+  it("the rival's plate is the blue corner's, with the mark beside it (never inside the hidden plate)", () => {
+    const html = box();
+    expect(html).toMatch(/<div class="lastf__face"><span class="pf pf--blue [^"]*lastf__pf[^"]*" aria-hidden="true">/);
+    expect(html).toMatch(/<\/span><span class="res res--v" role="img" aria-label="Victoria">V<\/span><\/div><div class="lastf__who"><p class="lbl lastf__k">Última pelea<\/p><b/);
+  });
+
+  it.each([
+    ["loss", "res res--d", "Derrota", "D"],
+    ["draw", "res res--n", "Empate", "E"],
+    ["nc", "res res--n", "Sin resultado", "NC"],
+  ] as const)("%s: the mark says it to a screen reader too", (result, cls, label, letter) => {
+    expect(box({ result })).toContain(`<span class="${cls}" role="img" aria-label="${label}">${letter}</span>`);
+  });
+
+  it("the round and its minute are joined by a no-break space", () => {
+    expect(box()).toContain("<span>Victoria</span><span>KO/TKO</span><span>R3\u00a05:00</span>");
+  });
+
+  it("a no contest is not said twice, and a missing method leaves no dash", () => {
+    expect(box({ result: "nc", method: "CNC" })).toContain('<span class="lastf__bits"><span>Sin resultado</span><span>R3\u00a05:00</span></span>');
+    expect(box({ method: null, endRound: null, endTime: null })).toContain('<span class="lastf__bits"><span>Victoria</span></span>');
+  });
+
+  it("a long surname narrows its letters (data-long, --n); a short one does not", () => {
+    expect(box({ opponentName: "Zabit Magomedsharipov" })).toContain('<b data-long="" style="--n:15">');
+    expect(box()).toContain('<b style="--n:8">');
+  });
+
+  it("with no country and no photo: the silhouette on the plate and the result first", () => {
+    const html = box({ opponentNationality: null, opponentHeadshotUrl: null });
+    expect(html).toContain("Silueta de Max Holloway");
+    expect(html).toMatch(/<\/b><span><span class="lastf__res">/);
+  });
+});
+
+describe("cabecera: one UFC bout, a no contest", () => {
+  it("never says «Sin peleas en la UFC»", () => {
+    const history = [fight("nc", "Max Holloway", "2026-03-07")];
+    const base = detail(history);
+    const html = renderToStaticMarkup(
+      createElement(CabeceraSection, {
+        detail: { ...base, ufcRecord: { wins: 0, losses: 0, draws: 0 } },
+        fullHistory: history,
+        upcomingBouts: [],
+      }),
+    );
+    expect(html).not.toContain("Sin peleas en la UFC");
+    expect(html).toContain("En la UFC <b>0-0-0 (1 sin resultado)</b> · 1 pelea registrada");
+  });
+
+  it("a no contest outside the UFC does not count, and a normal record reads as always", () => {
+    const none = { wins: 0, losses: 0, draws: 0 };
+    const espn = { ...fight("nc", "Max Holloway", "2026-03-07"), origin: "espn" as const };
+    expect(recordLabels(none, [espn]).ufcFights).toBe(0);
+    const some = recordLabels({ wins: 3, losses: 1, draws: 0 }, [fight("nc", "Max Holloway", "2026-03-07")]);
+    expect(some).toMatchObject({ ufcFights: 5, ufcRecordLabel: "3-1-0" });
   });
 });

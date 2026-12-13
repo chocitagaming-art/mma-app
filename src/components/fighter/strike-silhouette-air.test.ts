@@ -110,7 +110,7 @@ describe("StrikeSilhouetteHeadline", () => {
   it("a banda foco written from the data: the figure he receives in blue, the lede's figures in his and their colour", () => {
     const html = renderToStaticMarkup(createElement(StrikeSilhouetteHeadline, { profile: PROFILE }));
     expect(html).toBe(
-      `<div class="foco-cifra foco-cifra--blue"><p class="titular foco-cifra__t"><b class="num num-foco t-blue">58${NBSP}%</b><span class="foco-cifra__txt">de lo que le conectan va a la cabeza<small>Reparte más a las piernas: <b>30${NBSP}%</b> de lo que conecta, frente al <b class="t-blue">21${NBSP}%</b> de lo que recibe.</small></span></p></div>`,
+      `<div data-testid="sil-headline"><div class="foco-cifra foco-cifra--blue"><p class="titular foco-cifra__t"><b class="num num-foco t-blue">58${NBSP}%</b><span class="foco-cifra__txt">de lo que le conectan va a la cabeza<small>Reparte más a las piernas: <b>30${NBSP}%</b> de lo que conecta, frente al <b class="t-blue">21${NBSP}%</b> de lo que recibe.</small></span></p></div></div>`,
     );
   });
 
@@ -119,7 +119,7 @@ describe("StrikeSilhouetteHeadline", () => {
       createElement(StrikeSilhouetteHeadline, { profile: { offense: side(80, 10, 10), defense: side(50, 25, 25) } }),
     );
     expect(html).toMatch(
-      new RegExp(`^<div class="foco-cifra foco-cifra--key"><p class="titular foco-cifra__t"><b class="num num-foco">80${NBSP}%</b>`),
+      new RegExp(`^<div data-testid="sil-headline"><div class="foco-cifra foco-cifra--key"><p class="titular foco-cifra__t"><b class="num num-foco">80${NBSP}%</b>`),
     );
   });
 

@@ -19,6 +19,8 @@ const CHAMPION = "/fighters/6258";
 // Khabib Nurmagomedov: lightweight champion until his last snapshot (2021),
 // out of the ranking now: «Fue campeón hasta marzo de 2021».
 const OLD_CHAMPION = "/fighters/7582";
+// Bruno Silva (flyweight), out of the ranking months after his last snapshot.
+const LONG_OUT = "/fighters/9152";
 
 const RED = "rgb(255, 79, 86)"; // --tally-hot (= --acc)
 const GOLD = "rgb(244, 183, 64)"; // --gold
@@ -110,4 +112,59 @@ test("excampeón fuera del ranking («Fue campeón hasta…»): la banda sin cif
   await expect(band.locator(".titular > b")).toHaveCount(0);
   // «campeón» keeps its gold in the words
   expect(await color(band.locator(".foco-cifra__txt b.t-belt"))).toBe(GOLD);
+});
+
+// d-7: Fiorot, Tsarukyan and Kape opened with a giant red «#1» while being the
+// 3 and the 2. The figure is the place where the chart ends: today's.
+test("la cifra grande es su puesto de hoy, nunca su mejor puesto", async ({ page }) => {
+  for (const url of ["/fighters/1798", "/fighters/1698", "/fighters/6179"]) {
+    const rk = await open(page, url);
+    const panel = rk.locator(".rk__panel:not([hidden])");
+    const end = ((await panel.locator(".now text").first().textContent()) ?? "").trim();
+    if (!end.startsWith("#")) continue; // champion now: «C»
+    await expect(rk.locator(".foco-cifra b.num-foco"), `${url}: la cifra`).toHaveText(end);
+  }
+});
+
+test("el título ganado va en oro en el gráfico y en la lista, y los momentos llenan el ancho", async ({ page }) => {
+  const rk = await open(page, OLIVEIRA);
+  const panel = rk.locator(".rk__panel:not([hidden])");
+  await expect(panel.locator(".hitos li", { hasText: "Gana el título" }).locator(".n--belt")).toHaveCount(1);
+  const gold = await panel.locator(".hitos .n--belt").first().evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(gold).toBe(GOLD);
+  expect(await panel.locator(".mk--belt:visible rect").first().evaluate((el) => getComputedStyle(el).fill)).toBe(GOLD);
+
+  const list = (await panel.locator(".hitos").boundingBox())!;
+  const boxes = await Promise.all((await panel.locator(".hitos li").all()).map(async (li) => (await li.boundingBox())!));
+  const right = Math.max(...boxes.map((b) => b.x + b.width));
+  expect(Math.abs(list.x + list.width - right), "sin columna vacía a la derecha").toBeLessThan(2);
+});
+
+test("pestañas sueltas: 6 px entre ellas y 44 px de alto", async ({ page }) => {
+  const rk = await open(page, OLIVEIRA);
+  const tabs = rk.getByRole("tab");
+  const a = (await tabs.nth(0).boundingBox())!;
+  const b = (await tabs.nth(1).boundingBox())!;
+  expect(a.height).toBeGreaterThanOrEqual(44);
+  expect(b.x - (a.x + a.width)).toBeCloseTo(6, 0);
+});
+
+test("fuera del ranking: el último número cabe en el gráfico y no tapa la etiqueta final", async ({ page }) => {
+  // Kowalkiewicz (6584), Adesanya (7090, libra por libra), Oliveira (6493, libra por libra)
+  for (const url of [LONG_OUT, "/fighters/6584", "/fighters/7090", OLIVEIRA]) {
+    const rk = await open(page, url);
+    const tabs = rk.getByRole("tab");
+    if (await tabs.count()) await tabs.last().click();
+    const panel = rk.locator(".rk__panel:not([hidden])");
+    const box = (await panel.boundingBox())!;
+    const label = (await panel.locator(".now text:visible").boundingBox())!;
+    expect(label.x + label.width, `${url}: la etiqueta cabe`).toBeLessThanOrEqual(box.x + box.width + 1);
+    for (const mark of await panel.locator(".mk:visible rect").all()) {
+      const m = (await mark.boundingBox())!;
+      expect(m.x + m.width, `${url}: el número cabe`).toBeLessThanOrEqual(box.x + box.width + 1);
+      const w = Math.min(m.x + m.width, label.x + label.width) - Math.max(m.x, label.x);
+      const h = Math.min(m.y + m.height, label.y + label.height) - Math.max(m.y, label.y);
+      expect(w > 1 && h > 1, `${url}: un número encima de la etiqueta (${w}×${h})`).toBe(false);
+    }
+  }
 });

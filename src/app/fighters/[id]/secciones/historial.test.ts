@@ -78,12 +78,20 @@ describe("HistorialSection: the foco band", () => {
   });
 });
 
-describe("HistorialSection: the legend speaks the corner code", () => {
-  it("«esquina roja: gana él» and «azul: gana el rival», with the newest on the left", () => {
+describe("HistorialSection: the legend", () => {
+  it("«Victoria» and «Derrota», with no gender and no corner, and the newest on the left", () => {
     const html = render([fight("win"), fight("loss")]);
-    expect(html).toContain("Victoria (esquina roja: gana él)");
-    expect(html).toContain("Derrota (azul: gana el rival)");
+    expect(html).toContain('<span class="res res--v" aria-label="Victoria">V</span>Victoria</span>');
+    expect(html).toContain('<span class="res res--d" aria-label="Derrota">D</span>Derrota</span>');
+    expect(html).not.toMatch(/esquina|gana él|el rival/);
     expect(html).toContain("La más reciente a la izquierda");
+    expect(render([fight("win")]), "one square has no order to explain").not.toContain("La más reciente");
+  });
+
+  it("the note does not promise the whole career (ESPN can miss a fight)", () => {
+    const html = render([fight("win")]);
+    expect(html).not.toContain("carrera completa");
+    expect(html).toContain("puede faltar alguna");
   });
 
   it("the rows keep their structure: ol.hist > li.hr with span.org and a.hr__video, folded ones too", () => {
@@ -93,6 +101,34 @@ describe("HistorialSection: the legend speaks the corner code", () => {
     expect(html.match(/<span title="[^"]*" class="org /g)).toHaveLength(12);
     expect(html.match(/class="hr__video"/g)).toHaveLength(12);
     expect(html).toContain('<ol class="hist hist--rest" start="11">');
+  });
+});
+
+describe("HistorialSection: a fight whose result nobody recorded (draw with no method)", () => {
+  const unknown = () => fight("draw", { method: null, endRound: null, endTime: null, origin: "espn" });
+  const squares = (html: string) => html.match(/<ol class="racha"[\s\S]*?<\/ol>/)?.[0].match(/class="res /g)?.length ?? 0;
+
+  // Smilla Sundell (9160): «3 peleas registradas», V E E, under «1 victorias en sus últimas 1 peleas».
+  it("the headline, the squares and the rows follow the same rule", () => {
+    const html = render([fight("win"), unknown(), unknown()]);
+    expect(html).toContain("victoria en su única pelea con resultado conocido");
+    expect(squares(html)).toBe(1);
+    expect(html.match(/<span class="res res--n" role="img" aria-label="Resultado desconocido">—<\/span>/g)).toHaveLength(2);
+    expect(html.match(/<span class="hr__m">Resultado desconocido<\/span>/g)).toHaveLength(2);
+    expect(html).not.toContain(">E</span>");
+  });
+
+  it("a real draw keeps its «E», in the squares too", () => {
+    const html = render([fight("draw", { method: "Draw" }), fight("win")]);
+    expect(squares(html)).toBe(2);
+    expect(html.match(/>E<\/span>/g)).toHaveLength(2);
+  });
+
+  it("only unknown results: the rows, and no squares nor legend", () => {
+    const html = render([unknown()]);
+    expect(html).not.toContain('class="racha"');
+    expect(html).not.toContain("fs-legend");
+    expect(html.match(/<li class="hr"/g)).toHaveLength(1);
   });
 });
 

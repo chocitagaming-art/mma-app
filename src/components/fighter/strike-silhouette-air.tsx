@@ -130,18 +130,20 @@ export function StrikeSilhouetteHeadline({ profile }: { profile: FighterStrikePr
   const headline = silhouetteHeadline(profile);
   if (!headline) return null;
   return (
-    <FocoCifra
-      figure={headline.figure}
-      tone={headline.side === "recibe" ? "blue" : "key"}
-      title={
-        <>
-          {headline.text}
-          <small>
-            <HeadlineSegs segs={headline.smallSegs} />
-          </small>
-        </>
-      }
-    />
+    <div data-testid="sil-headline">
+      <FocoCifra
+        figure={headline.figure}
+        tone={headline.side === "recibe" ? "blue" : "key"}
+        title={
+          <>
+            {headline.text}
+            <small>
+              <HeadlineSegs segs={headline.smallSegs} />
+            </small>
+          </>
+        }
+      />
+    </div>
   );
 }
 

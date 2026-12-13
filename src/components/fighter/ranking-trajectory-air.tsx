@@ -35,6 +35,11 @@ function plainText(segs: HeadSeg[]): string {
   return segs.map((x) => (typeof x === "string" ? x : x.b)).join("");
 }
 
+/** «(15 may 2021)» and «n.º 1» never break across two lines. */
+function keepTogether(text: string): string {
+  return text.replace(/\([^)]*\)|n\.º \d+/gi, (m) => m.replace(/ /g, "\u00a0"));
+}
+
 type Tip = { i: number; layout: ChartLayout; keyboard: boolean };
 
 function ChartSvg({ geo, layout, tip }: { geo: ChartGeometry; layout: ChartLayout; tip: Tip | null }) {
@@ -74,7 +79,7 @@ function ChartSvg({ geo, layout, tip }: { geo: ChartGeometry; layout: ChartLayou
         {geo.champ ? <path className="ln ln--champ" d={geo.champ} /> : null}
       </g>
       {geo.marks.map((m, i) => (
-        <g key={m.n} className="mk" style={{ "--d": `${450 + i * 60}ms` } as CSSProperties}>
+        <g key={m.n} className={m.belt ? "mk mk--belt" : "mk"} style={{ "--d": `${450 + i * 60}ms` } as CSSProperties}>
           <line className="guide" x1={m.x} x2={m.x} y1={m.y} y2={m.cy > m.y ? m.cy - 11 : m.cy + 11} />
           <rect x={m.cx - 11} y={m.cy - 11} width={22} height={22} />
           <text x={m.cx} y={m.cy}>
@@ -101,7 +106,7 @@ function ChartSvg({ geo, layout, tip }: { geo: ChartGeometry; layout: ChartLayou
           height={10}
           transform={`rotate(45 ${end.x} ${end.y})`}
         />
-        <text x={end.x + 10} y={end.y - 10}>
+        <text x={end.tx} y={end.ty}>
           {end.label}
         </text>
       </g>
@@ -307,13 +312,13 @@ export function RankingTrajectoryAir({ tabs }: { tabs: RankTab[] }) {
             <ol className="hitos" aria-label={`Momentos clave · ${t.label}`}>
               {t.milestones.map((m, n) => (
                 <li key={`${m.date}-${m.title}`}>
-                  <span className="n" aria-hidden="true">
+                  <span className={m.belt ? "n n--belt" : "n"} aria-hidden="true">
                     {n + 1}
                   </span>
                   <div>
                     <b>{m.title}</b>
                     <span>
-                      {m.label} · {m.detail}
+                      {m.label.replace(" ", "\u00a0")} · {keepTogether(m.detail)}
                     </span>
                   </div>
                 </li>

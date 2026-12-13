@@ -98,6 +98,18 @@ describe("finishHeadline («Cómo gana»)", () => {
     });
   });
 
+  // /fighters/9008 read «1 de sus 1 victorias, por KO».
+  it("🔴 a single win: «Su única victoria, por KO», with nothing to add about the other ways", () => {
+    expect(finishHeadline({ winsByKo: 1, winsBySubmission: 0, firstRoundFinishes: 1 }, 1)).toEqual({
+      figure: "Su única",
+      text: "victoria, por KO",
+    });
+    expect(finishHeadline({ winsByKo: 0, winsBySubmission: 0, firstRoundFinishes: 0 }, 1)).toEqual({
+      figure: "Su única",
+      text: "victoria, a los puntos",
+    });
+  });
+
   it("unknown career breakdown or no wins → null", () => {
     expect(finishHeadline({ winsByKo: null, winsBySubmission: null, firstRoundFinishes: null }, 10)).toBeNull();
     expect(finishHeadline({ winsByKo: 0, winsBySubmission: 0, firstRoundFinishes: 0 }, 0)).toBeNull();
@@ -150,6 +162,36 @@ describe("historyHeadline", () => {
 
   it("no fights → null", () => {
     expect(historyHeadline([])).toBeNull();
+    expect(historyHeadline([fight({ result: "draw", method: null })])).toBeNull();
+  });
+
+  it("🔴 agrees in number: one title fight, one win, one fight, none", () => {
+    const ten = (first: Partial<FighterHistoryItem>) => [
+      fight({ result: "win", ...first }),
+      ...Array.from({ length: 9 }, () => fight({ result: "loss" })),
+    ];
+    const text = (history: FighterHistoryItem[]) => {
+      const headline = historyHeadline(history);
+      return `${headline?.figure} ${headline?.text}`;
+    };
+    expect(text(ten({ isTitleFight: true }))).toBe("1 de sus últimas 10 peleas fue por el título");
+    expect(text(ten({}))).toBe("1 victoria en sus últimas 10 peleas");
+    expect(text([fight({ result: "win" })])).toBe("1 victoria en su única pelea registrada");
+    expect(text([fight({ result: "loss" })])).toBe("0 victorias en su única pelea registrada");
+    expect(text([fight({ result: "win", isTitleFight: true })])).toBe("1 pelea registrada, y fue por el título");
+  });
+
+  it("🔴 fights with no recorded result are skipped, and the words say so", () => {
+    const unknown = () => fight({ result: "draw", method: null, origin: "espn" });
+    expect(historyHeadline([fight({ result: "win" }), unknown(), unknown()])?.text).toBe(
+      "victoria en su única pelea con resultado conocido",
+    );
+    expect(historyHeadline([fight({ result: "win" }), fight({ result: "win" }), unknown()])?.text).toBe(
+      "victorias en sus últimas 2 peleas con resultado conocido",
+    );
+    // past the last ten it changes nothing that is counted
+    const tenWins = Array.from({ length: 10 }, () => fight({ result: "win" }));
+    expect(historyHeadline([...tenWins, unknown()])?.text).toBe("victorias en sus últimas 10 peleas");
   });
 
   // [b-regionales] (the owner, 7-dic): only the UFC belt is «el título». The
@@ -164,7 +206,7 @@ describe("historyHeadline", () => {
     ];
     expect(historyHeadline(history)).toEqual({
       figure: 1,
-      text: "de sus últimas 4 peleas fueron por el título",
+      text: "de sus últimas 4 peleas fue por el título",
       tone: "belt",
     });
   });

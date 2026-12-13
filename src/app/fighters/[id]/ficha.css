@@ -36,14 +36,14 @@
   .ficha .fh__in {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 470px) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto auto;
+    /* the left column (rows 2-4) centred against the right one by the two 1fr rows */
+    grid-template-rows: 1fr auto auto auto 1fr;
     column-gap: var(--s6);
     min-height: var(--stage);
   }
   .ficha .fh__id {
     grid-column: 1;
-    grid-row: 1;
-    align-self: end;
+    grid-row: 2;
     position: relative;
     z-index: 2;
     padding-top: var(--s6);
@@ -51,7 +51,7 @@
   }
   .ficha .rec {
     grid-column: 1;
-    grid-row: 2;
+    grid-row: 3;
     position: relative;
     z-index: 2;
     display: flex;
@@ -62,14 +62,14 @@
   }
   .ficha .fh__acts {
     grid-column: 1;
-    grid-row: 3;
+    grid-row: 4;
     position: relative;
     z-index: 2;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: var(--s3);
-    padding: var(--s6) 0 var(--s7);
+    padding: var(--s6) 0;
   }
   .ficha .fh__acts > div {
     display: flex;
@@ -96,6 +96,18 @@
     min-height: calc(var(--stage) - 8px);
     -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent 99%);
     mask-image: linear-gradient(180deg, #000 70%, transparent 99%);
+  }
+  /* a ufc.com crop (460×700) is never blown up past the column's width: in a tall header the sides
+     were cut and an arm ended in a straight line. The box keeps its height; the photo stands on its
+     floor (next/image's inline inset:0, so the auto margin is what pushes it down). */
+  @media (min-width: 901px) {
+    .ficha .fh__frame[data-photo-kind="bio"] {
+      container-type: inline-size;
+    }
+    .ficha .fh__frame[data-photo-kind="bio"] img {
+      max-height: calc(100cqi * 700 / 460);
+      margin-top: auto;
+    }
   }
   .ficha .fh__frame--face {
     display: flex;
@@ -242,18 +254,21 @@
     align-items: center;
     gap: 6px;
   }
+  /* grey, not white: the streak's figure is the only protagonist (d-7) */
   .ficha .fh .racha .res {
-    width: 3.1rem;
-    height: 3.1rem;
-    font-size: 1.05rem;
+    width: 2.5rem;
+    height: 2.5rem;
+    font-size: 0.95rem;
+  }
+  .ficha .fh .racha .res--v {
+    background: var(--ink-2);
   }
   .ficha .fh .racha li:first-child .res--d {
-    box-shadow: inset 0 0 0 2.5px var(--ink);
+    box-shadow: inset 0 0 0 2.5px var(--ink-2);
   }
   .ficha .fh .racha small {
     font: 600 var(--t-xs) / 1 var(--f-display);
-    font-stretch: 110%;
-    letter-spacing: 0.04em;
+    font-stretch: 88%;
     text-transform: uppercase;
     color: var(--ink-3);
     white-space: nowrap;
@@ -283,7 +298,7 @@
   /* last fight (function 3.9) */
   .ficha .lastf {
     margin-bottom: var(--s4);
-    padding: var(--s3) var(--s4);
+    padding: var(--s4) var(--s4) var(--s3);
     background: rgba(8, 8, 10, 0.82);
     box-shadow: inset 0 0 0 1px var(--air-rule);
   }
@@ -293,17 +308,59 @@
   }
   .ficha .lastf__row {
     display: flex;
-    align-items: center;
-    gap: var(--s3);
+    align-items: flex-end;
+    gap: var(--s4);
+  }
+  .ficha .lastf__face {
+    position: relative;
+    flex: none;
+  }
+  .ficha .lastf__pf {
+    --h: 112px;
+  }
+  /* the mark: on the shoulder's corner of the plate, never over the face or the neck */
+  .ficha .lastf__face .res {
+    position: absolute;
+    z-index: 2;
+    bottom: -4px;
+    left: -2px;
+    width: 30px;
+    height: 30px;
+    font-size: 0.95rem;
+  }
+  .ficha .lastf__face .res--v {
+    background: var(--tally-fill);
+    color: #fff;
+  }
+  .ficha .lastf__face .res--d {
+    background: var(--bg);
+    color: var(--blue-hot);
+    box-shadow: inset 0 0 0 2px var(--blue-hot);
+  }
+  .ficha .lastf__face .res--n {
+    background: var(--bg);
+    color: var(--ink-2);
+    box-shadow: inset 0 0 0 2px var(--ink-3);
+    font-size: 0.75rem;
   }
   .ficha .lastf__who {
+    flex: 1 1 0;
     min-width: 0;
+    padding-bottom: 2px;
+    container-type: inline-size;
   }
+  /* --n: letters of the rival's longest word (cabecera.tsx); the same net as the h1 */
   .ficha .lastf__who b {
     display: block;
-    font: 800 1.3rem / 1 var(--f-display);
+    font: 800 1.75rem / 1 var(--f-display);
+    font-size: min(1.75rem, calc(100cqi / (var(--n) * 0.51)));
     font-stretch: 74%;
     text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+  .ficha .lastf__who b[data-long] {
+    font-stretch: 50%;
+    font-size: min(1.75rem, calc(100cqi / (var(--n) * 0.355)));
   }
   .ficha .lastf__who a,
   .ficha .lastf__ev a {
@@ -320,7 +377,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 2px 0.9em;
-    margin-top: 4px;
+    margin-top: 7px;
     /* the «·» below sits in the gap; when the result wraps, it falls left of this box and is clipped
        (1 px of padding keeps the flag's 1 px ring) */
     overflow: hidden;
@@ -331,6 +388,26 @@
   }
   /* banderas review (6-dic): «Polonia ·» hung at the end of the country's line */
   .ficha .lastf__who .pais + .lastf__res::before {
+    content: "·";
+    flex: none;
+    width: 0.9em;
+    margin-inline-start: -0.9em;
+    text-align: center;
+  }
+  .ficha .lastf__res {
+    display: flex;
+    min-width: 0;
+  }
+  /* «Victoria · Decisión unánime · R5 5:00»: each «·» goes with the piece after it, clipped when that
+     piece starts a line */
+  .ficha .lastf__bits {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 0.9em;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .ficha .lastf__bits > span + span::before {
     content: "·";
     display: inline-block;
     width: 0.9em;
@@ -388,6 +465,26 @@
   .ficha .nx:hover {
     box-shadow: inset 0 0 0 1px var(--air-ink-3);
   }
+  .ficha .nx .plate {
+    max-width: 100%;
+    white-space: normal;
+  }
+  .ficha .nx__k {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 0.9em;
+    overflow: hidden;
+  }
+  .ficha .nx__d {
+    position: relative;
+    white-space: nowrap;
+  }
+  .ficha .nx__d > span {
+    position: absolute;
+    left: -0.9em;
+    width: 0.9em;
+    text-align: center;
+  }
   .ficha .nx b {
     display: block;
     margin-top: 6px;
@@ -429,8 +526,9 @@
   }
   .ficha .ttape dd {
     margin: 0;
+    font-size: 1rem;
     font-stretch: 96%;
-    color: var(--ink);
+    color: var(--ink-2);
     overflow-wrap: anywhere;
   }
   .ficha .dvs > span {
@@ -604,7 +702,6 @@
   }
   .ficha .pctl__list li {
     display: grid;
-    grid-template-columns: 120px minmax(0, 1fr) 3ch;
     align-items: center;
     gap: var(--s4);
   }
@@ -638,18 +735,48 @@
     height: 52px;
     gap: 3px;
   }
+  /* the figure always has its room (--digits), whatever its share; a method word
+     that does not fit wraps to a second line that is not shown: whole or gone,
+     never cut («5 de») */
   .ficha .seg {
+    container-type: inline-size;
     display: flex;
     align-items: center;
-    padding: 0 12px;
     flex: 1 1 var(--w);
-    min-width: 0;
-    overflow: hidden;
+    min-width: calc(var(--digits, 1) * 14px + 10px);
   }
   .ficha .seg b {
-    font: 800 1.05rem / 1 var(--f-display);
+    display: flex;
+    flex-wrap: wrap;
+    flex: 1 1 0;
+    min-width: 0;
+    height: 1.2em;
+    padding: 0 clamp(3px, 15cqi, 12px);
+    overflow: hidden;
+    font: 800 1.05rem / 1.2 var(--f-display);
     font-stretch: 110%;
     white-space: nowrap;
+  }
+  .ficha .seg b span:nth-child(2) {
+    margin-left: 0.3em;
+  }
+  /* narrow, but with room for the word under its figure: «5 / dec.», as in the
+     mock-up (and «KO», not «KO/TKO») */
+  @container (min-width: 47px) and (max-width: 86px) {
+    .ficha .seg b,
+    .ficha .seg.seg--top b {
+      flex-flow: column nowrap;
+      height: auto;
+      padding: 0 0 0 5px;
+      font-size: 0.9rem;
+      line-height: 1.1;
+    }
+    .ficha .seg b span:nth-child(2) {
+      margin-left: 0;
+    }
+    .ficha .seg b span:nth-child(3) {
+      display: none;
+    }
   }
   .ficha .seg--ko {
     background: var(--ink);
@@ -729,23 +856,27 @@
     padding: 0;
     border-top: 2px solid var(--ink);
   }
+  /* d-7: the mockup's row, ~71 px: the mark and the buttons flush with the rule */
   .ficha .hr {
     display: grid;
-    grid-template-columns: 44px minmax(0, 1.6fr) minmax(0, 1.2fr) 136px;
-    gap: var(--s4);
+    grid-template-columns: 30px minmax(0, 1.6fr) minmax(0, 1.2fr) auto;
+    gap: 0 18px;
     align-items: center;
-    padding: 12px var(--s2);
+    padding: 14px 0;
     border-bottom: 1px solid var(--rule);
     color: var(--ink);
     transition: background-color var(--d-fast);
   }
   .ficha .hr:hover {
     background: var(--plate-2);
+    /* the lit row breathes 8 px past the marks, which sit flush with the rule */
+    box-shadow:
+      -8px 0 0 var(--plate-2),
+      8px 0 0 var(--plate-2);
   }
   .ficha .hr > .res {
-    width: 38px;
-    height: 38px;
-    font-size: 0.95rem;
+    width: 30px;
+    height: 30px;
   }
   .ficha .hr__who {
     min-width: 0;
@@ -754,9 +885,9 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
-    font: 800 1.3rem / 1.05 var(--f-display);
-    font-stretch: 78%;
+    gap: 2px 8px;
+    font: 800 1.125rem / 1.2 var(--f-display);
+    font-stretch: 80%;
     text-transform: uppercase;
   }
   .ficha .hr__who a,
@@ -765,11 +896,16 @@
     text-decoration: none;
   }
   /* name links: a 32 px touch target without moving the text */
-  .ficha .hr__who b a,
   .ficha .lastf__who b a {
     display: inline-flex;
     align-items: center;
     min-height: 32px;
+  }
+  /* in a row it grows into the padding: the rival's name upwards, the event's
+     downwards, so neither opens a gap nor covers the other */
+  .ficha .hr__who b a {
+    margin-top: -12px;
+    padding-top: 12px;
   }
   .ficha .hr__who a:hover,
   .ficha .hr__ev a:hover {
@@ -777,27 +913,26 @@
   }
   /* banderas: the rival's flag and country beside his name, in the text face */
   .ficha .hr__who .hr__pais {
-    font: 500 0.84rem / 1.2 var(--f-text);
+    font: 500 0.8rem / 1.2 var(--f-text);
     text-transform: none;
-    color: var(--ink-2);
-  }
-  .ficha .hr--loss .hr__who b {
     color: var(--ink-2);
   }
   .ficha .hr__ev {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 10px;
-    margin-top: 4px;
-    font-size: 0.84rem;
+    gap: 2px 8px;
+    font-size: 0.8rem;
+    line-height: 20px;
     color: var(--ink-3);
   }
   .ficha .hr__ev a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 32px;
-    color: var(--ink-2);
+    /* over the method's line on a phone, under the buttons */
+    position: relative;
+    z-index: 1;
+    margin-bottom: -12px;
+    padding-bottom: 12px;
+    color: var(--ink-3);
   }
   .ficha .org {
     display: inline-flex;
@@ -810,8 +945,8 @@
     white-space: nowrap;
   }
   .ficha .org--ufc {
-    color: var(--ink);
-    box-shadow: inset 0 0 0 1px var(--ink-3);
+    padding: 0;
+    color: var(--ink-2);
   }
   /* the older card components (upcoming bouts, silhouette, ranking chart) sit
      on the card surface they were measured on */
@@ -836,30 +971,46 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* method, round and date: grey and small, so the rival's name leads */
   .ficha .hr__info {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 4px 14px;
+    gap: 0 12px;
     min-width: 0;
-  }
-  .ficha .hr__m {
-    font: 700 1rem / 1.15 var(--f-display);
-    font-stretch: 92%;
-    text-transform: uppercase;
-  }
-  .ficha .hr__t {
-    font: 700 1rem / 1 var(--f-display);
-    font-stretch: 118%;
-  }
-  .ficha .hr__d {
-    font-size: 0.9rem;
+    overflow-x: clip;
+    font: 700 0.8125rem / 18px var(--f-display);
     color: var(--ink-2);
   }
+  .ficha .hr__m {
+    text-transform: uppercase;
+  }
+  .ficha .hr__t,
+  .ficha .hr__d {
+    position: relative;
+    white-space: nowrap;
+  }
+  /* the «·» sits in the gap: when its piece starts a line, it is clipped */
+  .ficha .hr__t::before,
+  .ficha .hr__d::before {
+    content: "·";
+    position: absolute;
+    left: -8px;
+  }
+  .ficha .hr__d {
+    font-family: var(--f-text);
+    font-weight: 400;
+    color: var(--ink-3);
+  }
+  /* fixed, so the columns line up between rows with one button and with two */
   .ficha .hr__acts {
+    position: relative;
+    z-index: 2;
     display: flex;
     align-items: center;
-    gap: var(--s2);
+    justify-content: flex-end;
+    gap: 6px;
+    min-width: 102px;
   }
   .ficha .hist-more {
     margin-top: var(--s5);
@@ -889,14 +1040,13 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.35em;
-    min-height: 40px;
-    min-width: 40px;
-    padding: 0 0.6em;
-    font: 700 0.9rem / 1 var(--f-cond);
+    min-height: 36px;
+    min-width: 36px;
+    padding: 0 10px;
+    font: 700 0.8125rem / 1 var(--f-cond);
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--ink);
+    color: var(--ink-2);
     text-decoration: none;
     box-shadow: inset 0 0 0 1px var(--rule);
   }
@@ -915,17 +1065,27 @@
   .ficha .more__s {
     cursor: pointer;
     list-style: none;
-    margin: 0;
+    flex-wrap: nowrap;
+    align-items: flex-start;
     min-height: 44px;
-    align-items: center;
+    margin: 0;
+    padding-block: 5px;
   }
   .ficha .more__s::-webkit-details-marker {
     display: none;
   }
+  .ficha .more__t {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s2) var(--s5);
+    min-width: 0;
+  }
   .ficha .more__i {
+    flex: none;
     width: 1.6em;
     height: 1.6em;
-    margin-left: auto;
     color: var(--ink);
     transition: transform 0.28s var(--ease-out);
   }
@@ -1105,6 +1265,48 @@
       column-gap: var(--s5);
     }
   }
+  /* the third column is 190 to 290 px here: the squares shrink to fit, and a smaller face leaves
+     the rival's name its size */
+  @media (min-width: 901px) and (max-width: 1100px) {
+    .ficha .fh .racha li {
+      flex: 1 1 0;
+      min-width: 0;
+      max-width: 2.5rem;
+    }
+    .ficha .fh .racha__sq {
+      width: 100%;
+    }
+    .ficha .fh .racha .res {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1;
+    }
+    .ficha .fh .racha small {
+      font-stretch: 75%;
+    }
+    .ficha .lastf__row {
+      gap: var(--s3);
+    }
+    .ficha .lastf__pf {
+      --h: 84px;
+    }
+    .ficha .lastf__k {
+      font-stretch: 100%;
+    }
+  }
+  /* under 1000 px not even that leaves room beside the face: the words go under it */
+  @media (min-width: 901px) and (max-width: 999px) {
+    .ficha .lastf__row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .ficha .lastf__face {
+      align-self: flex-start;
+    }
+    .ficha .lastf__who {
+      flex: none;
+    }
+  }
   @media (max-width: 900px) {
     .ficha .fh {
       --stage: auto;
@@ -1204,14 +1406,23 @@
     .ficha .duel__row {
       align-items: start;
     }
+    .ficha .duel__k {
+      align-self: end;
+      padding-bottom: 0;
+    }
     .ficha .wbar__bar {
       height: 46px;
     }
+    .ficha .pctl__list li {
+      gap: var(--s3);
+    }
+  }
+  /* the history on a phone: the buttons to the right of the method's line */
+  @media (max-width: 700px) {
     .ficha .hr {
-      grid-template-columns: 40px minmax(0, 1fr);
-      grid-template-areas: "r w" "r m" "r a";
-      row-gap: 6px;
-      padding: 14px 0;
+      grid-template-columns: 30px minmax(0, 1fr) auto;
+      grid-template-areas: "r w w" "m m a";
+      gap: 6px 14px;
     }
     .ficha .hr > .res {
       grid-area: r;
@@ -1225,10 +1436,12 @@
     }
     .ficha .hr__acts {
       grid-area: a;
+      min-width: 0;
     }
-    .ficha .pctl__list li {
-      grid-template-columns: 96px minmax(0, 1fr) 3ch;
-      gap: var(--s3);
+    .ficha .hr__video,
+    .ficha .hr__go {
+      min-height: 44px;
+      min-width: 44px;
     }
   }
   @media (max-width: 480px) {
@@ -1236,17 +1449,8 @@
       max-width: none;
       height: min(118vw, 500px);
     }
-    .ficha .fh .racha .res {
-      width: 2.8rem;
-      height: 2.8rem;
-    }
     .ficha .duel__v .num {
       font-size: 2rem;
-    }
-    .ficha .hr__video,
-    .ficha .hr__go {
-      min-height: 44px;
-      min-width: 44px;
     }
   }
 }

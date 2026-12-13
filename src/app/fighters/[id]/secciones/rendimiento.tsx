@@ -22,7 +22,8 @@ import { widthVar, type FichaDetail, type FichaFighter } from "./comun";
 // other side blue and hatched or dashed. Everything else is grey: the minis'
 // figures and the meters.
 
-/** A meter with the 50 % mark (final/ficha.html «Precisión y defensa»). */
+/** A meter with the 50 % mark (final/ficha.html «Precisión y defensa»). The bar
+ *  is aria-hidden, like the duel's: its figure is already in the text above it. */
 function Meter({ label, value, helper }: { label: string; value: number; helper: string }) {
   const percent = Math.round(Math.min(Math.max(value, 0), 1) * 100);
   return (
@@ -31,7 +32,7 @@ function Meter({ label, value, helper }: { label: string; value: number; helper:
         <b>{label}</b>
         <span className="num num-m">{percent} %</span>
       </div>
-      <div className="meter__track" role="img" aria-label={`${label}: ${percent} %`}>
+      <div className="meter__track" aria-hidden="true">
         <span className="meter__fill" style={widthVar(`${percent}%`)} />
       </div>
       <small>{helper}</small>
@@ -39,10 +40,14 @@ function Meter({ label, value, helper }: { label: string; value: number; helper:
   );
 }
 
+/** The radar only measures fighters with this many UFC sheets (queries/skill-radar.ts). */
+const MIN_RADAR_FIGHTS = 3;
+
 const es1 = (value: number) => value.toFixed(1).replace(".", ",");
 const es2 = (value: number) => value.toFixed(2).replace(".", ",");
-/** The duel bar is ONE bar cut in two, each side as wide as its figure (the mock-up's flex). */
-const growVar = (value: number) => ({ "--f": String(Math.max(value, 0)) }) as CSSProperties;
+/** The duel bar is ONE bar cut in two, each side as wide as its figure (the mock-up's
+ *  flex). As a share of both: flex-grow factors under 1 in all leave the bar short. */
+const growVar = (value: number, total: number) => ({ "--f": (value / total).toFixed(4) }) as CSSProperties;
 
 export function RendimientoSection({
   fighter,
@@ -71,6 +76,9 @@ export function RendimientoSection({
     aggregateStats.fightsWithControl,
     aggregateStats.totalFightStats,
   );
+  const landedPerFight = rateStats.sigStrikesLandedPerFight;
+  const absorbedPerFight = rateStats.sigStrikesAbsorbedPerFight;
+  const duelTotal = landedPerFight + absorbedPerFight;
   const lastName = displayLastName(fighter.name) || fighter.name;
 
   return (
@@ -132,31 +140,33 @@ export function RendimientoSection({
                 <h3 className="sub">Duelo de golpeo</h3>
                 <div className="duel__row">
                   <div className="duel__v">
-                    <span className="num num-l">{es1(rateStats.sigStrikesLandedPerFight)}</span>
+                    <span className="num num-l">{es1(landedPerFight)}</span>
                     <p>
                       golpes significativos <b>conectados</b> por pelea
                     </p>
                   </div>
                   <span className="lbl duel__k">vs</span>
                   <div className="duel__v duel__v--r">
-                    <span className="num num-l">{es1(rateStats.sigStrikesAbsorbedPerFight)}</span>
+                    <span className="num num-l">{es1(absorbedPerFight)}</span>
                     <p>
                       <b>recibidos</b> por pelea
                     </p>
                   </div>
                 </div>
-                <div
-                  className="dbar"
-                  role="img"
-                  aria-label={`Por pelea conecta ${es1(rateStats.sigStrikesLandedPerFight)} y recibe ${es1(rateStats.sigStrikesAbsorbedPerFight)} golpes significativos`}
-                >
-                  <span className="a" style={growVar(rateStats.sigStrikesLandedPerFight)} />
-                  <span className="b hb" style={growVar(rateStats.sigStrikesAbsorbedPerFight)} />
-                </div>
-                <div className="dbar-cap">
-                  <span>Conecta (lleno)</span>
-                  <span>Recibe (rayado)</span>
-                </div>
+                {duelTotal > 0 ? (
+                  <div aria-hidden="true">
+                    <div className="dbar">
+                      {landedPerFight > 0 ? <span className="a" style={growVar(landedPerFight, duelTotal)} /> : null}
+                      {absorbedPerFight > 0 ? (
+                        <span className="b hb" style={growVar(absorbedPerFight, duelTotal)} />
+                      ) : null}
+                    </div>
+                    <div className="dbar-cap">
+                      <span>Conecta (lleno)</span>
+                      <span>Recibe (rayado)</span>
+                    </div>
+                  </div>
+                ) : null}
                 <dl className="minis">
                   <div>
                     <dt>knockdowns</dt>
@@ -291,14 +301,16 @@ export function RendimientoSection({
                 </div>
               ) : (
                 <p className="empty">
-                  Aún no tiene tres peleas en la UFC con estadísticas: sin percentiles frente a su división todavía.
+                  {aggregateStats.totalFightStats >= MIN_RADAR_FIGHTS
+                    ? "Los percentiles frente a su división no están disponibles."
+                    : "No llega a tres peleas en la UFC con estadísticas: sin percentiles frente a su división."}
                 </p>
               )}
             </div>
           </>
         ) : (
           <p className="empty" data-testid="perf-empty">
-            Todavía no hay estadísticas de la UFC de {fighter.name}. Llegarán con su primera pelea en el octógono.
+            No hay estadísticas de la UFC de {fighter.name}: salen de las actas de sus peleas en el octógono.
           </p>
         )}
       </div>

@@ -189,14 +189,24 @@ describe("rankHeadline", () => {
     expect(text(rankHeadline(s).segs)).toBe("Número [7] en enero de 2023");
   });
 
-  it("his best place, when he is lower now", () => {
+  it("still ranked, his best place behind him: today's place in the headline, the best one under it", () => {
     const [s] = buildRankSeries(
       [row("welterweight", "2023-01-01", 6), row("welterweight", "2023-03-01", 3), row("welterweight", "2023-06-01", 9)],
       snaps("welterweight", ["2023-01-01", "2023-03-01", "2023-06-01"]),
     );
     const h = rankHeadline(s);
-    expect(text(h.segs)).toBe("Su mejor puesto: número [3]");
-    expect(h.lede).toBe("Hoy es el 9.");
+    expect(text(h.segs)).toBe("Hoy, número [9]");
+    expect(h.lede).toBe("Su mejor puesto: número 3.");
+  });
+
+  it("the same in the pound-for-pound, which the headline names", () => {
+    const [s] = buildRankSeries(
+      [row("mens_pound_for_pound", "2023-01-01", 5), row("mens_pound_for_pound", "2023-06-01", 12)],
+      snaps("mens_pound_for_pound", ["2023-01-01", "2023-06-01"]),
+    );
+    const h = rankHeadline(s);
+    expect(text(h.segs)).toBe("Hoy, número [12] del libra por libra");
+    expect(h.lede).toBe("Su mejor puesto: número 5.");
   });
 
   it("climbing: «Del número 12 al 5»", () => {
@@ -338,13 +348,13 @@ describe("rankFocus", () => {
     ).toEqual({ figure: "#3", tone: "key" });
   });
 
-  it("the figure is the headline's own: «Su mejor puesto: número 3» gives «#3», not today's 9", () => {
+  it("still ranked: the figure is today's «#9», never his best «#3» (Fiorot, the 3, opened with a giant «#1»)", () => {
     expect(
       focusOf(
         [row("welterweight", "2023-01-01", 6), row("welterweight", "2023-03-01", 3), row("welterweight", "2023-06-01", 9)],
         snaps("welterweight", ["2023-01-01", "2023-03-01", "2023-06-01"]),
       ),
-    ).toEqual({ figure: "#3", tone: "key" });
+    ).toEqual({ figure: "#9", tone: "key" });
   });
 
   it("a headline without a <b> has no figure", () => {

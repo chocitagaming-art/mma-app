@@ -71,6 +71,10 @@
     width: 45%;
     height: 64px;
   }
+  .ficha .sk--res {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
 
   /* «Última pelea»: «event · date». The «·» (.lastf__sep) sits in the 8 px
      gap before the date; when a long event name («Dana White's Contender

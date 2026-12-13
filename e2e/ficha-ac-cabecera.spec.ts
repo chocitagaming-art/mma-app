@@ -19,6 +19,7 @@ import { expectNoHorizontalOverflow } from "./helpers";
 const RED = "rgb(255, 79, 86)"; // --tally-hot
 const PLATE = "rgb(26, 26, 32)"; // --air-plate
 const INK = "rgb(245, 243, 239)"; // --air-ink
+const INK_2 = "rgb(194, 190, 183)"; // --air-ink-2
 
 test.beforeEach(({}, testInfo) => {
   test.skip(
@@ -79,6 +80,7 @@ test("Oliveira: la racha abre con una banda foco roja y una sola cifra, la XL de
   expect(squares.length).toBeGreaterThan(0);
   for (const colours of squares) {
     expect(colours, "un cuadro de la racha se ha teñido").not.toMatch(/rgb\(210, 10, 10\)|rgb\(255, 79, 86\)|rgb\(90, 166, 245\)/);
+    expect(colours, "un cuadro de la racha en blanco compite con la cifra").not.toContain(INK);
   }
   await expectNoHorizontalOverflow(page, "/fighters/6493");
 });
@@ -176,6 +178,137 @@ test("«Última pelea»: el «·» entre el evento y la fecha nunca abre una lí
       const clipped = m.dotRight <= m.left + 0.5 && m.overflow !== "visible";
       const startsLine = m.dotLeft <= m.left + 2;
       expect(!startsLine || clipped, `${url} a ${width}: el «·» abre la línea (x=${m.dotLeft}, caja ${m.left})`).toBe(true);
+    }
+  }
+});
+
+// «Última pelea», the owner's option B (13-dic): the rival's face on his blue
+// plate (PlateFace, 112 px) with the result's mark on its bottom left corner.
+// His warning, word for word: «cuidado con las líneas que parece que le corta
+// el cuello»: the mark stays off the middle of the plate, where the head and
+// the neck are, and under the line of the shoulders.
+//   · 6493 Oliveira (a UFC bout) · 8638 Heath Herring (Rizin: rival with no
+//     photo and no country) · 6335 Aspinall (no contest) · 9128 (draw) ·
+//     6815 (Contender Series, a photo with its backdrop).
+const LAST_FIGHTS = ["/fighters/6493", "/fighters/8638", "/fighters/6335", "/fighters/9128", "/fighters/6815"];
+for (const url of LAST_FIGHTS) {
+  test(`«Última pelea» de ${url}: la marca en la esquina de la placa, sin tocar la cara ni el cuello, y nada se sale`, async ({
+    page,
+  }) => {
+    for (const width of [320, 390, 768, 901, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, url);
+      const tile = page.getByTestId("last-fight");
+      await tile.scrollIntoViewIfNeeded();
+      const m = await tile.evaluate((box) => {
+        const rect = (selector: string) => {
+          const r = box.querySelector(selector)!.getBoundingClientRect();
+          return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+        };
+        const own = box.getBoundingClientRect();
+        // the words, not the plate: a photo is wider than its plate and cut by it
+        const out = [...box.querySelectorAll(".lastf__who *, .lastf__ev > *, .lastf__go")]
+          .filter((el) => !el.matches(".lastf__sep"))
+          .filter((el) => el.getBoundingClientRect().right > own.right + 0.5 || el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display === "block")
+          .map((el) => el.className || el.tagName);
+        return {
+          plate: rect(".pf--blue"),
+          mark: rect(".lastf__face .res"),
+          label: rect(".lastf__k"),
+          name: rect(".lastf__who b"),
+          role: box.querySelector(".lastf__face .res")!.getAttribute("role"),
+          spoken: box.querySelector(".lastf__face .res")!.getAttribute("aria-label"),
+          when: [...box.querySelectorAll(".lastf__bits > span")].map((s) => s.textContent).find((t) => /^R\d/.test(t ?? "")),
+          lines: [...box.querySelectorAll(".lastf__bits > span")]
+            .filter((s) => /^R\d/.test(s.textContent ?? ""))
+            .map((s) => {
+              const range = document.createRange();
+              range.selectNodeContents(s);
+              return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+            }),
+          out,
+        };
+      });
+      const at = `${url} a ${width}`;
+      expect(m.plate.height, `${at}: alto de la placa`).toBeCloseTo(width > 900 && width <= 1100 ? 84 : 112, 0);
+      expect(m.mark.width, at).toBeCloseTo(30, 0);
+      // head and neck: from 36 % of the plate's width on; the shoulders: its lower third
+      expect(m.mark.right, `${at}: la marca pisa el cuello`).toBeLessThanOrEqual(m.plate.left + m.plate.width * 0.36);
+      expect(m.mark.top, `${at}: la marca sube a la cara`).toBeGreaterThanOrEqual(m.plate.top + m.plate.height * 0.66);
+      expect(m.role, at).toBe("img");
+      expect(m.spoken, at).toMatch(/^(Victoria|Derrota|Empate|Sin resultado)$/);
+      expect(m.label.bottom, `${at}: «Última pelea» va encima del nombre`).toBeLessThanOrEqual(m.name.top + 1);
+      expect(m.when, `${at}: asalto y minuto con espacio duro`).toMatch(/^R\d\u00a0\d+:\d\d$/);
+      expect(m.lines, `${at}: asalto y minuto en una línea`).toEqual([1]);
+      expect(m.out, `${at}: algo se sale de la caja`).toEqual([]);
+      await expectNoHorizontalOverflow(page, at);
+    }
+  });
+}
+
+test("«Última pelea»: V roja llena, D azul hueca, empate y sin resultado neutras", async ({ page }) => {
+  // 1256 (retired): a win · 260: a loss · 9128: a draw · 6335: a no contest
+  const styles: Record<string, { background: string; color: string }> = {};
+  for (const id of [1256, 260, 9128, 6335]) {
+    await open(page, `/fighters/${id}`);
+    const mark = page.locator(".lastf__face .res");
+    styles[(await mark.textContent()) ?? "?"] = await mark.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { background: s.backgroundColor, color: s.color };
+    });
+  }
+  expect(styles.V).toEqual({ background: "rgb(210, 10, 10)", color: "rgb(255, 255, 255)" });
+  expect(styles.D).toEqual({ background: "rgb(8, 8, 10)", color: "rgb(90, 166, 245)" });
+  for (const neutral of [styles.E, styles.NC]) expect(neutral).toEqual({ background: "rgb(8, 8, 10)", color: INK_2 });
+});
+
+test("de 901 a 1100 px la racha y «Próximo combate» no se salen de su columna", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "escritorio-dark", "anchos de escritorio");
+  // 6335 and 1256 always have five squares; whoever has a bout announced brings the plate too
+  for (const url of ["/fighters/1256", "/fighters/6335", "/fighters/6205"]) {
+    for (const width of [901, 910, 1024, 1100]) {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, url);
+      const out = await page.locator(".fh__side").evaluate((side) => {
+        const right = side.getBoundingClientRect().right;
+        const plate = side.querySelector(".nx .plate");
+        const nx = side.querySelector(".nx");
+        return {
+          squares: [...side.querySelectorAll(".racha li, .racha small")].filter((el) => el.getBoundingClientRect().right > right + 0.5).length,
+          plate: plate && nx ? plate.getBoundingClientRect().right - nx.getBoundingClientRect().right : -1,
+        };
+      });
+      expect(out.squares, `${url} a ${width}: cuadros fuera de la columna`).toBe(0);
+      expect(out.plate, `${url} a ${width}: la placa se sale de su tarjeta`).toBeLessThanOrEqual(0);
+    }
+  }
+});
+
+test("en escritorio la foto no se amplía más que su columna, y la columna del nombre va centrada", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "escritorio-dark", "la cabecera de escritorio");
+  for (const url of ["/fighters/6205", "/fighters/6493"]) {
+    for (const width of [1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, url);
+      const photo = page.locator('.fh__frame[data-photo-kind="bio"] img');
+      test.skip((await photo.count()) === 0, `${url} ya no lleva el recorte de ufc.com`);
+      const m = await photo.evaluate((img) => {
+        const box = (el: Element) => el.getBoundingClientRect();
+        const stage = box(img.closest(".fh__in")!);
+        return {
+          photo: { width: box(img).width, height: box(img).height, bottom: box(img).bottom },
+          floor: box(img.closest(".fh__frame")!).bottom,
+          above: box(document.querySelector(".fh__id")!).top - stage.top,
+          below: stage.bottom - box(document.querySelector(".fh__acts")!).bottom,
+        };
+      });
+      const at = `${url} a ${width}`;
+      // 460 × 700: taller than this and object-cover cuts an arm
+      expect(m.photo.height, `${at}: la foto se amplía y se cortan los brazos`).toBeLessThanOrEqual((m.photo.width * 700) / 460 + 1);
+      expect(Math.abs(m.photo.bottom - m.floor), `${at}: la foto no apoya en el suelo`).toBeLessThanOrEqual(1);
+      expect(Math.abs(m.above - m.below), `${at}: la columna del nombre no está centrada`).toBeLessThanOrEqual(2);
     }
   }
 });

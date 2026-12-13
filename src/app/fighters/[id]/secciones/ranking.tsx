@@ -4,7 +4,7 @@ import type { getFighterRankingHistory } from "@/lib/queries/rankings";
 import type { FighterHistoryItem } from "@/lib/types";
 
 // 6 · Ranking trajectory. d-13b: headline, tabs, chart and milestones from his
-// rows. Styles: ficha-ranking.css and ficha-ac-ranking.css.
+// rows. Styles: ficha-ranking.css.
 
 export function RankingSection({
   rankingHistory,
@@ -21,7 +21,11 @@ export function RankingSection({
         <Rotulo
           id="rk-t"
           title="Trayectoria de ranking"
-          meta="Posición oficial en cada clasificación · arriba es mejor · eje de tiempo real"
+          meta={
+            <>
+              <b>Posición oficial en cada clasificación</b> · arriba es mejor · eje de tiempo real
+            </>
+          }
         />
         <RankingTrajectorySection history={rankingHistory} fights={history} />
       </div>

@@ -220,9 +220,14 @@ export function rankHeadline(s: RankSeries): RankHeadline {
   }
 
   if (best < last.rank) {
+    // Still ranked: the headline (and so the band's big figure) is today's
+    // place. A giant «#1» on a fighter who is the 3 reads as his place now.
+    if (s.current === true) {
+      return { segs: ["Hoy, número ", { b: String(last.rank) }, where], lede: `Su mejor puesto: número ${best}.` };
+    }
     return {
       segs: [`Su mejor puesto${where}: número `, { b: String(best) }],
-      lede: s.current === true ? `Hoy es el ${last.rank}.` : `En la última clasificación que tenemos, el ${last.rank}.`,
+      lede: `En la última clasificación que tenemos, el ${last.rank}.`,
     };
   }
   if (first.rank > last.rank) return { segs: [`Del número ${first.rank} al `, { b: String(last.rank) }, where] };
@@ -274,6 +279,8 @@ export type RankMilestone = {
   detail: string;
   /** Where it hangs on the chart: the date and the place. */
   anchor: { date: string; rank: number };
+  /** He wins or regains the title: its marker is gold. */
+  belt?: true;
 };
 
 type Candidate = RankMilestone & { prio: number };
@@ -309,8 +316,16 @@ export function rankMilestones(s: RankSeries, fights: FighterHistoryItem[], max 
   const c = champWord(s);
   const where = s.p4p ? " del libra por libra" : "";
   const out: Candidate[] = [];
-  const add = (date: string, title: string, detail: string, anchorRank: number, prio: number) =>
-    out.push({ date, label: shortMonth(date), title, detail, anchor: { date, rank: anchorRank }, prio });
+  const add = (date: string, title: string, detail: string, anchorRank: number, prio: number, belt = false) =>
+    out.push({
+      date,
+      label: shortMonth(date),
+      title,
+      detail,
+      anchor: { date, rank: anchorRank },
+      ...(belt ? { belt } : {}),
+      prio,
+    });
   const place = (p: RankPoint) => (p.champion ? c : `n.º ${p.rank}`);
 
   if (first.champion) {
@@ -343,6 +358,7 @@ export function rankMilestones(s: RankSeries, fights: FighterHistoryItem[], max 
         f ? `Tras ganar a ${f.opponentName} (${dayMonthYear(f.eventDate!)})` : `Pasa del n.º ${q.rank} a ${c}`,
         0,
         PRIO.title,
+        true,
       );
       everChamp = true;
     } else if (q.champion && !p.champion) {
@@ -382,5 +398,12 @@ export function rankMilestones(s: RankSeries, fights: FighterHistoryItem[], max 
     .sort((a, b) => a.prio - b.prio || (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
     .slice(0, max)
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : order.get(a)! - order.get(b)!))
-    .map((m) => ({ date: m.date, label: m.label, title: m.title, detail: m.detail, anchor: m.anchor }));
+    .map((m) => ({
+      date: m.date,
+      label: m.label,
+      title: m.title,
+      detail: m.detail,
+      anchor: m.anchor,
+      ...(m.belt ? { belt: m.belt } : {}),
+    }));
 }

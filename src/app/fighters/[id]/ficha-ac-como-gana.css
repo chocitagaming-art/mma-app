@@ -54,6 +54,11 @@
     font-size: 1.25rem;
   }
 
+  /* the column's one figure, as big as in the mock-up */
+  .ficha .fact .num {
+    font-size: 3.25rem;
+  }
+
   /* the legend: the same swatches, the dominant one red */
   .ficha .wbar__legend .d {
     background: none;

@@ -171,8 +171,16 @@
     padding: 0;
     border-top: 0;
   }
+  /* the last column fits a «100» at this size; on the right, under the rule's end */
   .ficha .rend .pctl__list li {
+    grid-template-columns: 120px minmax(0, 1fr) 56px;
     padding: 7px 0;
+  }
+  .ficha .rend .pctl__list .num {
+    font-size: 1.5rem;
+  }
+  .ficha .rend .pctl > .empty {
+    margin-top: 20px;
   }
   .ficha .rend .pctl__track {
     position: relative;
@@ -236,6 +244,18 @@
     fill: var(--ink-2);
   }
 
+  /* between the phone and the desktop the legend takes its own line: beside the
+     headline it left the words no room and they fell under the figure */
+  @media (min-width: 481px) and (max-width: 1000px) {
+    .ficha .rend .foco-cifra__aside {
+      flex-basis: 100%;
+    }
+  }
+  @media (max-width: 900px) {
+    .ficha .rend .pctl__list li {
+      grid-template-columns: 96px minmax(0, 1fr) 56px;
+    }
+  }
   @media (max-width: 480px) {
     .ficha .rend .foco-cifra {
       padding: 18px 20px;

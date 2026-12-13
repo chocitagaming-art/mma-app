@@ -22,6 +22,7 @@ const TALLY_FILL = "rgb(210, 10, 10)";
 const TALLY_HOT = "rgb(255, 79, 86)";
 const BLUE_HOT = "rgb(90, 166, 245)";
 const INK_3 = "rgb(154, 150, 160)";
+const INK_2 = "rgb(194, 190, 183)";
 const PLATE = "rgb(26, 26, 32)";
 
 test.beforeEach(({}, testInfo) => {
@@ -126,6 +127,34 @@ test("Oliveira: las barras de Distancia, Clinch y Suelo van en gris en las dos c
     const bars = page.locator(`${BAND} .sil__col--${col} .pos .tr i`);
     expect(await bars.count(), `columna ${col}: sus barras de posición`).toBeGreaterThan(0);
     for (const bar of await bars.all()) expect((await style(bar)).bg, `columna ${col}`).toBe(INK_3);
+  }
+});
+
+test("Oliveira: solo la cifra protagonista lleva color; las demás (zonas, totales, posiciones) en gris y el total a 28 px", async ({
+  page,
+}) => {
+  await open(page, OLIVEIRA);
+  const grey = page.locator(
+    `${BAND} .body__lab:not(.body__lab--hot) .num, ${BAND} .sil__tot .num, ${BAND} .pos .num`,
+  );
+  // 5 zones (the sixth is the hot one), 2 totals, 6 positions
+  await expect(grey).toHaveCount(13);
+  for (const figure of await grey.all()) expect((await style(figure)).color).toBe(INK_2);
+  for (const total of await page.locator(`${BAND} .sil__tot .num`).all()) {
+    expect(await total.evaluate((el) => getComputedStyle(el).fontSize)).toBe("28px");
+  }
+});
+
+test("Oliveira: de 600 px en adelante los datos van al lado de la figura; en el móvil, debajo", async ({ page }) => {
+  await open(page, OLIVEIRA);
+  for (const width of [390, 600, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const column = page.locator(`${BAND} .sil__col--o`);
+    const label = (await column.locator(".body__lab").first().boundingBox())!;
+    const data = (await column.locator(".sil__rest").boundingBox())!;
+    if (width >= 600) expect(data.x, `a ${width}: al lado`).toBeGreaterThan(label.x + label.width);
+    else expect(data.y, `a ${width}: debajo`).toBeGreaterThan(label.y + label.height);
+    await expectNoHorizontalOverflow(page, `${OLIVEIRA} a ${width} px`);
   }
 });
 

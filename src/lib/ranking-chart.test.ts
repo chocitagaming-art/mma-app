@@ -93,6 +93,58 @@ describe("layoutRankChart", () => {
     expect(g.end.x).toBeLessThanOrEqual(g.w);
   });
 
+  it("«Sale del ranking» months after his last snapshot: the axis reaches it (Bruno Silva floated 143 px outside)", () => {
+    const [s] = buildRankSeries(
+      [row("flyweight", "2023-04-01", 15), row("flyweight", "2025-12-01", 14)],
+      { flyweight: ["2023-01-01", "2023-04-01", "2025-12-01", "2026-06-01"] },
+    );
+    const hitos = rankMilestones(s, []);
+    expect(hitos.at(-1)).toMatchObject({ title: "Sale del ranking", date: "2026-06-01" });
+    for (const layout of ["wide", "narrow"] as const) {
+      const g = layoutRankChart(s, hitos, layout);
+      for (const m of g.marks) expect(m.cx, layout).toBeLessThanOrEqual(g.plot.right);
+      expect(g.xTicks.at(-1)!.x, layout).toBeLessThanOrEqual(g.plot.right);
+    }
+  });
+
+  it("the end label keeps clear of the last marker: under the diamond, or past the marker on the bottom row", () => {
+    const out = (rank: number) => {
+      const [s] = buildRankSeries(
+        [row("lightweight", "2019-01-01", 8), row("lightweight", "2025-05-01", rank)],
+        { lightweight: ["2018-12-01", "2019-01-01", "2025-05-01", "2025-06-01"] },
+      );
+      return layoutRankChart(s, rankMilestones(s, []), "wide");
+    };
+    for (const rank of [10, 15]) {
+      const g = out(rank);
+      const { tx, ty } = g.end;
+      const label = { l: tx, r: tx + 32, t: ty - 11, b: ty };
+      for (const m of g.marks) {
+        const apart = m.cx + 11 <= label.l || m.cx - 11 >= label.r || m.cy + 11 <= label.t || m.cy - 11 >= label.b;
+        expect(apart, `#${rank}: the mark ${m.n} over the label`).toBe(true);
+      }
+      // never on the years of the axis, nor outside the drawing
+      expect(ty).toBeLessThanOrEqual(g.plot.bottom);
+      expect(label.r).toBeLessThanOrEqual(g.w);
+    }
+    expect(out(10).end.ty).toBeGreaterThan(out(10).end.y);
+  });
+
+  it("no marker near the end: the label stays up and to the right, as it was", () => {
+    const [s] = buildRankSeries(LONG, LONG_SNAPS);
+    const { x, y, tx, ty } = layoutRankChart(s, rankMilestones(s, []), "wide").end;
+    expect([tx, ty]).toEqual([Math.round((x + 10) * 10) / 10, Math.round((y - 10) * 10) / 10]);
+  });
+
+  it("only the marker of the title won is gold", () => {
+    const [s] = buildRankSeries(LONG, LONG_SNAPS);
+    const hitos = rankMilestones(s, []);
+    for (const layout of ["wide", "narrow"] as const) {
+      const gold = layoutRankChart(s, hitos, layout).marks.filter((m) => m.belt);
+      expect(gold.map((m) => hitos[m.n - 1].title)).toEqual(["Gana el título"]);
+    }
+  });
+
   it("is deterministic (same input, same drawing: server and client agree)", () => {
     const [s] = buildRankSeries(LONG, LONG_SNAPS);
     expect(layoutRankChart(s, rankMilestones(s, []), "wide")).toEqual(layoutRankChart(s, rankMilestones(s, []), "wide"));

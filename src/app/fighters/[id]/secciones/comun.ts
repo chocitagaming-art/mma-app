@@ -16,10 +16,15 @@ export type FichaUpcomingBout = Awaited<ReturnType<typeof getFighterUpcomingBout
 /** A CSS width for the bars (`--w`). */
 export const widthVar = (value: string) => ({ "--w": value }) as CSSProperties;
 
-/** The record labels the header and the history share. */
+/** The record labels the header and the history share. `ufcFights` counts the
+ *  no contests too (they are in no V-D-E): whoever had one did fight in the UFC. */
 export function recordLabels(ufcRecord: FichaDetail["ufcRecord"], fullHistory: FighterHistoryItem[]) {
-  const ufcRecordLabel = formatRecord(ufcRecord.wins, ufcRecord.losses, ufcRecord.draws);
-  const ufcFights = ufcRecord.wins + ufcRecord.losses + ufcRecord.draws;
+  const noContests = fullHistory.filter((fight) => fight.origin !== "espn" && fight.result === "nc").length;
+  const decided = ufcRecord.wins + ufcRecord.losses + ufcRecord.draws;
+  const ufcFights = decided + noContests;
+  const record = formatRecord(ufcRecord.wins, ufcRecord.losses, ufcRecord.draws);
+  // «0-0-0» alone would read as a debutant
+  const ufcRecordLabel = decided === 0 && noContests > 0 ? `${record} (${noContests} sin resultado)` : record;
   const fightsLabel = `${fullHistory.length} ${fullHistory.length === 1 ? "pelea registrada" : "peleas registradas"}`;
   return { ufcRecordLabel, ufcFights, fightsLabel };
 }

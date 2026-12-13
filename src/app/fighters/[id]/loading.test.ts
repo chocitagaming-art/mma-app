@@ -47,6 +47,13 @@ describe("/fighters/[id]: el esqueleto de carga", () => {
     expect(css).toMatch(/\.ficha \.sk-foco\s*\{[^}]*border-left:\s*5px solid/);
   });
 
+  it("los cinco cuadros de la racha miden lo que los de verdad", () => {
+    expect(html.match(/class="sk sk--res"/g)).toHaveLength(5);
+    const read = (file: string) => readFileSync(join(process.cwd(), "src/app/fighters/[id]", file), "utf8");
+    expect(read("ficha-ac-cabecera.css")).toMatch(/\.ficha \.sk--res\s*\{\s*width: 2\.5rem;\s*height: 2\.5rem;/);
+    expect(read("ficha.css")).toMatch(/\.ficha \.fh \.racha \.res\s*\{\s*width: 2\.5rem;\s*height: 2\.5rem;/);
+  });
+
   it("dice que carga, sin h1 y sin listas de verdad", () => {
     expect(html).toContain('role="status"');
     expect(html).not.toMatch(/<h1[\s>]/);

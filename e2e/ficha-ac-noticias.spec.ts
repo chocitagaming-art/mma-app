@@ -108,3 +108,37 @@ test("Topuria: más de cinco noticias, cinco a la vista y el resto plegado dentr
   await expect(more.locator("img")).toHaveCount(0);
   await expectNoHorizontalOverflow(page, `${TOPURIA} (noticias abiertas)`);
 });
+
+// Between a phone and a desktop the photo goes above the text: it was capped at
+// 620 px and left a grey hole at its right (81 px at 768, 133 at 820).
+test("la noticia grande: la foto llega al borde cuando va encima del texto", async ({ page }) => {
+  for (const width of [700, 768, 820, 860, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, OLIVEIRA);
+    const lead = page.getByTestId("fighter-news").locator(".nw--lead");
+    await lead.scrollIntoViewIfNeeded();
+    const outer = (await lead.boundingBox())!;
+    const photo = (await lead.locator(".nw__m").boundingBox())!;
+    const text = (await lead.locator(".nw__b").boundingBox())!;
+    if (text.y >= photo.y + photo.height - 1) {
+      expect(Math.abs(outer.x + outer.width - (photo.x + photo.width)), `hueco a ${width}`).toBeLessThan(2);
+    } else {
+      expect(text.x, `al lado a ${width}`).toBeGreaterThanOrEqual(photo.x + photo.width - 1);
+    }
+  }
+});
+
+test("Conoce a…: la flecha de desplegar, a la altura del título", async ({ page }) => {
+  await open(page, OLIVEIRA);
+  const summary = page.locator("#info summary.more__s");
+  await expect(summary.locator(".more__i")).toBeVisible();
+  // one reading of the three boxes: nothing moves between them
+  const m = await summary.evaluate((el) => {
+    const arrow = el.querySelector(".more__i")!.getBoundingClientRect();
+    const title = el.querySelector("h2")!.getBoundingClientRect();
+    return { middle: arrow.top + arrow.height / 2, top: title.top, bottom: title.bottom, height: el.getBoundingClientRect().height };
+  });
+  expect(m.middle).toBeGreaterThan(m.top);
+  expect(m.middle).toBeLessThan(m.bottom);
+  expect(m.height).toBeGreaterThanOrEqual(44);
+});
