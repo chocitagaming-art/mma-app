@@ -863,6 +863,17 @@ describe("LiveTicker: the ticker, live and without Shorts (D7)", () => {
     expect(last.items).toContainEqual({ name: "Yousaf – Mitchell", text: "· Resultado anulado" });
   });
 
+  // The 1097, 12-dic: Montague won and the base said CNC WITH her as the winner for hours. The two
+  // facts contradict each other, so the ticker says neither (as before [n-18]); it never denies a win.
+  it("[n-18] un «sin resultado» que trae ganador es un dato contradictorio: sin línea hasta que se arregle", () => {
+    const rows = nightRows();
+    rows[5] = row(won(7, "red", { method: "CNC", endRound: 2, endTime: "2:20" }), { state: "finished" });
+    expect(rows[5].outcome).toBe("nc");
+    const items = liveTickerData(view("combate", rows[6], rows), EVENT, NOW)!.items;
+    expect(items).toHaveLength(5);
+    expect(JSON.stringify(items)).not.toMatch(/Sin resultado|Bautista|Falcao/);
+  });
+
   it("[n-18] un combate acabado sin ganador NI método (ESPN aún no lo ha dado) sigue sin línea", () => {
     const rows = nightRows();
     rows[5] = row(bout(7), { state: "finished" });

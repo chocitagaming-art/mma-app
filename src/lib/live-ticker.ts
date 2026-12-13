@@ -103,10 +103,12 @@ function shortName(event: LiveHeadEvent): string {
  * One line per fight with a result, the latest to end first, as the mock-up
  * (directo.html:1877), round and time on decisions too:
  * «Luna gana a Topuria · Decisión · R3 5:00». [n-18] A no contest and a draw are
- * results too: «Hooper – Padilla · Sin resultado · R2».
+ * results too: «Hooper – Padilla · Sin resultado · R2». Never a no contest that
+ * HAS a winner (21843, 12-dic: Montague won and the method said CNC for hours):
+ * the two contradict each other, so there is no line until the base is right.
  */
 function resultItems(rows: LiveRow[]): TickerItem[] {
-  const decided = rows.filter((r) => r.outcome != null);
+  const decided = rows.filter((r) => r.outcome != null && !(r.outcome === "nc" && r.bout.winnerId != null));
   decided.sort((a, b) => {
     const t = (b.endedAt?.getTime() ?? -Infinity) - (a.endedAt?.getTime() ?? -Infinity);
     return t !== 0 && Number.isFinite(t) ? t : b.position - a.position;
