@@ -220,6 +220,13 @@ type ChannelMeta = {
   subscriberCount: number | null;
 };
 
+// The API gives the logo at 800 px (58 KB) and the page paints it at 52 or 72:
+// Google's image host resizes by the «=s800-» of the URL. 176 px covers a 2x
+// screen and weighs 9 KB (measured 13-dic-2026).
+export function smallAvatar(url: string | null): string | null {
+  return url?.replace(/=s\d+(?=-|$)/, "=s176") ?? null;
+}
+
 // Título + avatar + suscriptores de varios canales en UNA llamada (1 unidad de
 // cuota, ≤50 ids). Cacheado como el resto.
 async function fetchChannelMeta(
@@ -242,7 +249,7 @@ async function fetchChannelMeta(
       : Number(it.statistics?.subscriberCount ?? "") || null;
     map.set(it.id, {
       title: decodeEntities(it.snippet?.title ?? ""),
-      avatar: t?.high?.url ?? t?.medium?.url ?? t?.default?.url ?? null,
+      avatar: smallAvatar(t?.high?.url ?? t?.medium?.url ?? t?.default?.url ?? null),
       subscriberCount: subs,
     });
   }
