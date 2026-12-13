@@ -488,6 +488,27 @@
   .evd .ncf__short {
     display: none;
   }
+  /* [cartel] a figure with an owner: his bust at the right, the words beside it */
+  .evd .ncf__box--who .ncf__t {
+    max-width: 56%;
+  }
+  .evd .ncf__box .cartel {
+    --bust: 132px;
+    width: 43%;
+  }
+  /* 2 × 2 beside the main event (901-1247 px): half a box of words, so the
+     phone's short sentence; the long one made the column ~40 px taller */
+  @container ncf (max-width: 640px) {
+    .evd .ncf__box--who .ncf__long {
+      display: none;
+    }
+    .evd .ncf__box--who .ncf__short {
+      display: inline;
+    }
+    .evd .ncf__box .cartel {
+      --bust: 100px;
+    }
+  }
   /* a narrow column (1181-1300 px, and the phone): the figures one size down */
   @container ncf (max-width: 520px) {
     .evd .ncf__n {
@@ -498,6 +519,15 @@
     }
     .evd .ncf__box {
       padding: var(--s3);
+    }
+    .evd .ncf__box .cartel {
+      --bust: 88px;
+    }
+  }
+  @container ncf (max-width: 340px) {
+    .evd .ncf__box .cartel {
+      --bust: 68px;
+      width: 36%;
     }
   }
 

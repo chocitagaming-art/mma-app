@@ -7,10 +7,9 @@ import { describe, expect, it } from "vitest";
 import { FooterEstelar, FooterEstelarHueco } from "@/components/footer-estelar";
 import type { Estelar } from "@/lib/footer-estelar";
 
-// h-9 (maqueta-h9, option A «Rótulo de tele»): two rows like a broadcast
-// caption, «contra» between them, a stripe of each corner's colour, the odds
-// underneath and the way to the face-off. A corner without a face photo is
-// drawn in letters only (option C), never with a broken box.
+// h-9, a poster since 13-dic (option C): the two busts on their corner's field,
+// «VS» between them («contra» for a screen reader), the captions under them, the
+// odds and the way to the face-off. No face photo: the silhouette.
 
 const estelar: Estelar = {
   eventId: 1105,
@@ -71,11 +70,16 @@ describe("FooterEstelar · the week before", () => {
     expect(face).toContain('alt=""');
   });
 
-  it("the corner without a photo is letters only: no face box, the surname big", () => {
-    expect(out).toContain("p3e__row--letras");
+  it("the corner without a photo: the silhouette, of the division's gender", () => {
     const azul = out.slice(out.indexOf('href="/fighters/2"'));
-    expect(azul.slice(0, azul.indexOf("</a>"))).not.toContain("p3e__face");
-    expect(azul).toContain(">Magomedov<");
+    expect(azul.slice(0, azul.indexOf("</a>"))).toContain("silhouette-headshot-male.webp");
+    expect(azul).toContain(">Shara Magomedov<");
+    expect(html({ ...estelar, division: "Peso Gallo (F)" }, "semana")).toContain("silhouette-headshot-female.webp");
+  });
+
+  it("a photo with its backdrop fills the field; a cut-out bust stands on it", () => {
+    expect(out).not.toContain("p3e__pic--fondo");
+    expect(html({ ...estelar, roja: { ...estelar.roja, fondo: true } }, "semana")).toContain("p3e__pic--fondo");
   });
 
   it("«Favorito de las casas» with both percentages and an accessible name", () => {
@@ -107,10 +111,10 @@ describe("FooterEstelar · what is missing", () => {
     expect(out).not.toContain(" %");
   });
 
-  it("no photo for either: two rows of letters, no <img> but the flags", () => {
+  it("no photo for either: two silhouettes, never an empty src", () => {
     const out = html({ ...estelar, roja: { ...estelar.roja, foto: null, bandera: null } }, "semana");
-    expect(out).not.toContain("p3e__face");
-    expect(out.match(/<img/g)?.length).toBe(1);
+    expect(out.match(/silhouette-headshot-male/g)?.length).toBe(2);
+    expect(out).not.toContain('src=""');
   });
 });
 

@@ -343,18 +343,18 @@ export type NightBox = {
   short: string;
   /** Only the methods box: the segmented bar. */
   split?: { ko: number; sub: number; dec: number };
+  /** [cartel] Whose figure it is, when it has an owner: his bust beside it. */
+  who?: { name: string; headshotUrl: string | null; corner: "red" | "blue"; division: string | null };
 };
 
 export type NightFigures = { boxes: NightBox[] };
 
-/**
- * A full stop at the end, always: «del 2.º.» as «del 1.er.» (RAE: the period of
- * an abbreviation ending in a superscript letter does not close the sentence).
- * Only a text that already ends in «.» is left alone.
- */
-function withPeriod(text: string): string {
-  return text.endsWith(".") ? text : `${text}.`;
-}
+const owner = (b: EventBout, corner: "red" | "blue"): NightBox["who"] => ({
+  name: b[corner].name,
+  headshotUrl: b[corner].headshotUrl,
+  corner,
+  division: b.weightClass,
+});
 
 export function buildNightFigures(bouts: EventBout[]): NightFigures | null {
   const done = bouts
@@ -393,7 +393,7 @@ export function buildNightFigures(bouts: EventBout[]): NightFigures | null {
   if (fastest) {
     const { b, kind, corner } = fastest.x;
     const w = corner === "red" ? b.red.name : b.blue.name;
-    const l = corner === "red" ? b.blue.name : b.red.name;
+    const l = lastName(corner === "red" ? b.blue.name : b.red.name);
     const round = ordinal(b.endRound as number);
     boxes.push({
       key: "fastest",
@@ -401,6 +401,7 @@ export function buildNightFigures(bouts: EventBout[]): NightFigures | null {
       lead: "La más rápida.",
       text: `${w} ${kind === "sub" ? "somete" : "tumba"} a ${l} en el ${round} asalto.`,
       short: `La más rápida: ${w}, ${round} asalto`,
+      who: owner(b, corner as "red" | "blue"),
     });
   }
 
@@ -417,18 +418,15 @@ export function buildNightFigures(bouts: EventBout[]): NightFigures | null {
     const { b, kind, corner } = upset.x;
     const w = corner === "red" ? b.red.name : b.blue.name;
     const l = lastName(corner === "red" ? b.blue.name : b.red.name);
-    const when =
-      b.endRound != null && clockSeconds(b.endTime) != null
-        ? ` a los ${(b.endTime ?? "").trim()} del ${ordinal(b.endRound)}`
-        : "";
+    const when = b.endRound != null ? ` en el ${ordinal(b.endRound)} asalto` : "";
     const how =
       kind === "ko"
-        ? `tumbó a ${l}${when}`
+        ? `tumba a ${l}${when}`
         : kind === "sub"
-          ? `sometió a ${l}${when}`
+          ? `somete a ${l}${when}`
           : kind === "dec"
-            ? `ganó a ${l} a los puntos`
-            : `ganó a ${l}`;
+            ? `gana a ${l} a los puntos`
+            : `gana a ${l}`;
     const shortHow =
       kind === "ko" && b.endRound != null
         ? `, KO en el ${ordinal(b.endRound)}`
@@ -440,9 +438,11 @@ export function buildNightFigures(bouts: EventBout[]): NightFigures | null {
     boxes.push({
       key: "upset",
       figure: percent(upset.p),
-      lead: "La mayor sorpresa.",
-      text: withPeriod(`Las casas le daban eso a ${w}, y ${how}`),
+      // «para las casas» is what says the «27 %» is theirs
+      lead: "La mayor sorpresa para las casas.",
+      text: `${w} ${how}.`,
       short: `La sorpresa: ${w}${shortHow}`,
+      who: owner(b, corner as "red" | "blue"),
     });
   }
 

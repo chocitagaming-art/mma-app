@@ -15,8 +15,10 @@ export type EstelarEsquina = {
   record: string;
   /** «n.º 9», «Campeón» or null. */
   puesto: string | null;
-  /** The face photo only (never a body shot), or null: then the row is letters only. */
+  /** The face photo only (never a body shot), or null: then the silhouette. */
   foto: string | null;
+  /** The photo is a rectangle with its backdrop (local-headshots.ts), not a cut-out bust. */
+  fondo?: boolean;
 };
 
 export type Estelar = {
@@ -36,6 +38,11 @@ export type ModoPie = "semana" | "directo";
 export function puestoLabel(rank: number | null | undefined): string | null {
   if (rank == null) return null;
   return rank === 0 ? "Campeón" : `n.º ${rank}`;
+}
+
+/** The silhouette for a corner with no photo (or a broken one), by the division («Peso Gallo (F)»). */
+export function siluetaDelPie(division: string | null): string {
+  return `/fighters/silhouette-headshot-${division?.includes("(F)") ? "female" : "male"}.webp`;
 }
 
 export function partirNombre(name: string): { nombre: string; apellido: string } {
@@ -73,7 +80,8 @@ function esEsquina(v: unknown): v is EstelarEsquina {
     textoONulo(o.pais) &&
     textoONulo(o.bandera) &&
     textoONulo(o.puesto) &&
-    textoONulo(o.foto)
+    textoONulo(o.foto) &&
+    (o.fondo === undefined || typeof o.fondo === "boolean")
   );
 }
 

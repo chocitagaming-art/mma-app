@@ -2,7 +2,7 @@ import { splitPercents } from "@/components/broadcast/split-bar";
 import { countryNameEs, nationalityToCountryCode } from "@/lib/flags";
 import { formatRecord, formatWeightClass } from "@/lib/format";
 import { partirNombre, puestoLabel, type Estelar, type EstelarEsquina } from "@/lib/footer-estelar";
-import { localHeadshot, localHeadshotOverride } from "@/lib/local-headshots";
+import { hasBackdrop, localHeadshot, localHeadshotOverride } from "@/lib/local-headshots";
 import { marketFavorite } from "@/lib/odds";
 import { getNextEventHero } from "@/lib/queries/events";
 import { getFightDetail } from "@/lib/queries/fights";
@@ -23,6 +23,7 @@ function esquina(f: NextEventHeroFighter): EstelarEsquina | null {
     puesto: puestoLabel(f.rank),
     // Same order as FighterHeadshot: curated override > database > curated fallback.
     foto: localHeadshotOverride(f.name) ?? f.headshotUrl ?? localHeadshot(f.name),
+    fondo: hasBackdrop(f.name, f.headshotUrl),
   };
 }
 

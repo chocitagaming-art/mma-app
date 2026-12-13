@@ -897,25 +897,37 @@ button.nav-a{border:0;background:none;cursor:pointer}
   .p3e{justify-self:end;width:100%;max-width:540px}
 }
 @media (max-width:900px){.p3e{margin-top:var(--s7)}}
-.p3e{min-width:0;min-height:21rem}
+.p3e{min-width:0;min-height:27rem}
 .p3e:not(.p3e--hueco){display:flex;flex-direction:column;background:var(--air-bg)}
 .p3e__top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--s2) var(--s3);padding:var(--s3) var(--s4)}
 .p3e__dot{margin-right:2px}
 @media (prefers-reduced-motion:no-preference){.p3e__dot{animation:tally 1.8s var(--ease-out) infinite}}
-.p3e__row{display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:var(--s4);min-height:88px;padding-right:var(--s4);color:inherit;text-decoration:none;background:var(--air-bg);transition:background-color var(--d-fast)}
-.p3e__row:hover{background:var(--air-plate)}
-.p3e__row--r{box-shadow:inset 5px 0 0 var(--tally-fill)}
-.p3e__row--b{box-shadow:inset 5px 0 0 var(--blue-fill)}
-.p3e__row--letras{grid-template-columns:minmax(0,1fr) auto;padding-left:calc(5px + var(--s4))}
-.p3e__face{position:relative;align-self:stretch;overflow:hidden;margin-left:5px;background:var(--air-plate)}
-.p3e__face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top}
+/* [cartel] the poster: each corner's field, slanted in the middle, its bust
+   rising over the top edge (--asoma) and the caption under it. The two fields
+   overlap 2 × --medio so the slant falls on the centre line. */
+.p3e__duo{--asoma:24px;--medio:15px;--sesgo:34px;position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.p3e__row{position:relative;display:flex;flex-direction:column;min-width:0;color:inherit;text-decoration:none}
+.p3e__row--b{align-items:flex-end;text-align:right}
+.p3e__pic{position:relative;width:100%;height:206px}
+.p3e__pic>span{position:absolute;inset:0}
+.p3e__row--r .p3e__pic>span{right:calc(0px - var(--medio));clip-path:polygon(0 0,100% 0,100% var(--asoma),calc(100% - var(--sesgo)) 100%,0 100%)}
+.p3e__row--b .p3e__pic>span{left:calc(0px - var(--medio));clip-path:polygon(0 0,100% 0,100% 100%,0 100%,var(--sesgo) var(--asoma))}
+.p3e__pic>span::before{content:"";position:absolute;inset:var(--asoma) 0 0;background:linear-gradient(160deg,var(--c),var(--c2));transition:filter var(--d-fast)}
+.p3e__row:hover .p3e__pic>span::before{filter:brightness(1.2)}
+.p3e__row--r{--c:var(--tally-fill);--c2:#350505}
+.p3e__row--b{--c:var(--blue-fill);--c2:#041d3a}
+.p3e__pic img{position:absolute;bottom:0;left:50%;width:auto;max-width:none;height:100%;aspect-ratio:8/5;transform:translateX(-50%);object-fit:contain;object-position:center bottom;filter:drop-shadow(0 0 10px rgba(0,0,0,.6))}
+.p3e__pic--fondo img{width:100%;height:calc(100% - var(--asoma));aspect-ratio:auto;object-fit:cover;object-position:center top;filter:none}
+.p3e__row:hover .p3e__n{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.14em}
+.p3e__cap{display:flex;flex-direction:column;gap:8px;min-width:0;padding:var(--s3) var(--s4) 0}
+.p3e__row--b .p3e__cap{align-items:flex-end}
 .p3e__n{margin:0;min-width:0;font:800 1.7rem/1 var(--f-display);font-stretch:70%;text-transform:uppercase;color:var(--air-ink);overflow-wrap:anywhere}
-.p3e__row--letras .p3e__n{font-size:2.4rem;line-height:.9;font-stretch:62%}
-.p3e__n small{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px;font:500 .84rem/1.25 var(--f-text);text-transform:none;color:var(--air-ink-2)}
-.p3e__flag{display:inline-block;width:20px;height:15px;object-fit:cover;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
-.p3e__rec{font:700 1.3rem/1 var(--f-display);font-stretch:110%;color:var(--air-ink);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.p3e__rec small{display:block;margin-top:5px;font:600 .7rem/1 var(--f-display);letter-spacing:.07em;text-transform:uppercase;color:var(--air-ink-3)}
-.p3e__vs{display:block;width:max-content;margin-block:-6px;margin-left:calc(5px + 76px + var(--s4));position:relative;z-index:1;padding:.3em .8em .25em .6em;font:800 .8rem/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;background:var(--air-ink);color:var(--air-bg);clip-path:var(--cut-plate)}
+.p3e__cap small{display:flex;align-items:center;gap:6px;font:500 .84rem/1.25 var(--f-text);text-transform:none;color:var(--air-ink-2)}
+.p3e__flag{flex:none;display:inline-block;width:20px;height:15px;object-fit:cover;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+.p3e__row--b small{justify-content:flex-end}
+.p3e__rec{font:700 1.3rem/1 var(--f-display);font-stretch:110%;color:var(--air-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.p3e__rec i{font:600 .7rem/1 var(--f-display);letter-spacing:.07em;text-transform:uppercase;color:var(--air-ink-3)}
+.p3e__vs{position:absolute;left:50%;top:112px;z-index:1;transform:translateX(-50%);padding:.35em .7em .3em;font:800 1.05rem/1 var(--f-display);font-stretch:72%;text-transform:uppercase;background:var(--air-ink);color:var(--air-bg);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
 .p3e__odds{padding:var(--s4) var(--s4) var(--s2)}
 .p3e__odds-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
 .p3e__pct{white-space:nowrap}
@@ -926,11 +938,10 @@ button.nav-a{border:0;background:none;cursor:pointer}
 .p3e__foot{display:flex;justify-content:flex-end;margin-top:auto;padding:0 var(--s4) var(--s2)}
 .p3e__foot .go{text-decoration:underline;text-decoration-color:var(--tally-fill);text-decoration-thickness:2px;text-underline-offset:.3em}
 @media (max-width:420px){
-  .p3e__row{grid-template-columns:64px minmax(0,1fr) auto;gap:var(--s3);padding-right:var(--s3)}
-  .p3e__row--letras{grid-template-columns:minmax(0,1fr) auto;padding-left:calc(5px + var(--s3))}
-  .p3e__vs{margin-left:calc(5px + 64px + var(--s3))}
-  .p3e__n{font-size:1.45rem}
-  .p3e__row--letras .p3e__n{font-size:2rem}
+  .p3e__duo{--medio:12px;--sesgo:28px}
+  .p3e__pic{height:186px}
+  .p3e__cap{padding-inline:0}
+  .p3e__n{font-size:1.4rem}
 }
 
 /* ---------- 19. SMALL PAGES KIT + LEGAL (Tanda 3, 28-nov) -------------
@@ -2158,6 +2169,17 @@ textarea.inp{min-height:216px;resize:vertical}
 .pf__cut img{filter:drop-shadow(0 0 calc(var(--h)*.05) rgba(0,0,0,.65))}
 .pf--full::before{inset:0}
 .pf--full .pf__cut{clip-path:polygon(var(--d) 0,100% 0,calc(100% - var(--d)) 100%,0 100%)}
+}
+/* [cartel] The poster side of a box (cartel.tsx): the corner's slanted field at
+   the right, behind the text, and the bust on the box's foot. */
+@layer components {
+.cartel-caja{position:relative;overflow:hidden;isolation:isolate}
+.cartel{--bust:164px;position:absolute;z-index:-1;inset:1px 1px 1px auto;width:45%}
+.cartel--red{--c:var(--tally-fill);--c2:#350505}
+.cartel--blue{--c:var(--blue-fill);--c2:#041d3a}
+.cartel::before{content:"";position:absolute;inset:0;clip-path:polygon(24% 0,100% 0,100% 100%,0 100%);background:linear-gradient(160deg,var(--c),var(--c2))}
+.cartel img{filter:drop-shadow(0 0 8px rgba(0,0,0,.6))}
+.cartel--full>div{clip-path:polygon(24% 0,100% 0,100% 100%,0 100%)}
 }
 /* «Agarrados o de pie», the table of slot 8 (grip-table.tsx; mock-up .mir--s) */
 @layer components {

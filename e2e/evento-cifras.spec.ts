@@ -103,6 +103,7 @@ async function cajas(page: Page) {
       for (const el of sec.querySelectorAll("*")) {
         const r = el.getBoundingClientRect();
         if (r.width === 0 || getComputedStyle(el).display === "none") continue;
+        if (el.closest(".cartel")) continue; // el busto sale de su caja a propósito y ella lo recorta
         if (r.left < s.left - 1 || r.right > s.right + 1) {
           fuera.push(`${sel} > ${el.className || el.tagName}: ${r.left.toFixed(0)}-${r.right.toFixed(0)} en ${s.left.toFixed(0)}-${s.right.toFixed(0)}`);
         }
@@ -196,6 +197,38 @@ test(`${EVENTO} a 390: el estelar entre la foto y «Favorito de las casas»; la 
   await expectNoHorizontalOverflow(page, `${EVENTO} a 390`);
 });
 
+test(`${EVENTO}: las cifras con dueño llevan su cartel, recortado por la caja y sin pisar las palabras`, async ({ page }) => {
+  await abrir(page, 1440, 1000);
+  for (const width of [1440, 1280, 1024, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await relayout(page);
+    const cajas = await page.locator(".ncf__box").evaluateAll((els) =>
+      els.map((el) => {
+        const cartel = el.querySelector(".cartel");
+        const texto = [...el.querySelectorAll(".ncf__long, .ncf__short")].find((t) => t.getClientRects().length > 0)!;
+        const r = document.createRange();
+        r.selectNodeContents(texto);
+        return {
+          cifra: el.getAttribute("data-cifra"),
+          cartel: cartel ? cartel.getAttribute("class") : null,
+          recorta: getComputedStyle(el).overflow,
+          aire: cartel ? cartel.getBoundingClientRect().left - r.getBoundingClientRect().right : 0,
+          foto: cartel ? (cartel.querySelector("img")?.getBoundingClientRect().height ?? 0) : 0,
+        };
+      }),
+    );
+    for (const c of cajas) {
+      const conDueno = c.cifra === "fastest" || c.cifra === "upset";
+      expect.soft(c.cartel != null, `a ${width}: ${c.cifra}`).toBe(conDueno);
+      if (!conDueno) continue;
+      expect.soft(c.cartel, `a ${width}: ${c.cifra}, con el color de su esquina`).toMatch(/cartel--(red|blue)/);
+      expect.soft(c.recorta, `a ${width}: ${c.cifra}`).toBe("hidden");
+      expect.soft(c.aire, `a ${width}: ${c.cifra}, el texto acaba antes del cartel`).toBeGreaterThanOrEqual(0);
+      expect.soft(c.foto, `a ${width}: ${c.cifra}, el busto se ve`).toBeGreaterThan(60);
+    }
+  }
+});
+
 test(`${EVENTO} entre 901 y 1366: sin huecos grandes y nada se sale de su panel`, async ({ page }) => {
   await abrir(page, 1024, 900);
   for (const width of [901, 1024, 1180, 1181, 1247, 1248, 1280, 1366]) {
@@ -263,6 +296,7 @@ async function columnas(page: Page): Promise<Columnas> {
     for (const el of document.querySelectorAll(".ncf *")) {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || getComputedStyle(el).display === "none") continue;
+      if (el.closest(".cartel")) continue;
       if (r.left < s.left - 1 || r.right > s.right + 1) fuera.push(`${el.className || el.tagName}`);
     }
     const filas = new Map<number, number>();

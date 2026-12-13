@@ -193,12 +193,12 @@ describe("/eventos/[id], past event: the figures under the headline", () => {
     expect(texto(ncf)).toContain("1 · 1 · 2");
     expect(texto(ncf)).toContain("3:24");
     // «1.er» with its letters raised, as the mock-up (1.<sup>er</sup>); the text stays one string.
-    expect(ncf).toContain("Jafel Filho somete a Bruno Silva en el 1.<sup>er</sup> asalto.");
+    expect(ncf).toContain("Jafel Filho somete a Silva en el 1.<sup>er</sup> asalto.");
     expect(ncf).toContain("La más rápida: Jafel Filho, 1.<sup>er</sup> asalto");
     expect(ncf).not.toMatch(/1\.er/);
     // texto() folds the no-break space of «27 %» into a plain one.
     expect(texto(ncf)).toContain("27 %");
-    expect(texto(ncf)).toContain("Las casas le daban eso a Mairon Santos, y tumbó a Abdullaev a los 0:44 del 2.º.");
+    expect(texto(ncf)).toContain("La mayor sorpresa para las casas. Mairon Santos tumba a Abdullaev en el 2.º asalto.");
     // 25:00 + 5:44 + 3:24 + 15:00 = 49:08.
     expect(texto(ncf)).toContain("49 min");
 

@@ -299,11 +299,18 @@ describe("La noche, en 4 cifras", () => {
     expect(methods.split).toEqual({ ko: 3, sub: 2, dec: 9 });
     expect(methods.text).toBe("por KO/TKO · por sumisión · a los puntos, de 14 combates");
     expect(fastest.figure).toBe("3:24");
-    expect(fastest.text).toBe("Jafel Filho somete a Bruno Silva en el 1.er asalto.");
+    expect(fastest.text).toBe("Jafel Filho somete a Silva en el 1.er asalto.");
     expect(fastest.short).toBe("La más rápida: Jafel Filho, 1.er asalto");
     expect(upset.figure).toBe(pct(27));
-    expect(upset.text).toBe("Las casas le daban eso a Mairon Santos, y tumbó a Abdullaev a los 0:44 del 2.º.");
+    expect(upset.text).toBe("Mairon Santos tumba a Abdullaev en el 2.º asalto.");
+    expect(upset.lead).toBe("La mayor sorpresa para las casas.");
     expect(upset.short).toBe("La sorpresa: Mairon Santos, KO en el 2.º");
+    // [cartel] the two figures with an owner carry him and his corner; the other two, nobody
+    expect(night.boxes.map((b) => b.who?.name ?? null)).toEqual([null, "Jafel Filho", "Mairon Santos", null]);
+    for (const box of [fastest, upset]) {
+      const bout = card1105().find((b) => b[box.who!.corner].name === box.who!.name)!;
+      expect(bout.winnerId, "el dueño de la cifra es el que ganó").toBe(bout[box.who!.corner].id);
+    }
     expect(nightTitle(night.boxes.length)).toBe("La noche, en 4 cifras");
   });
 
@@ -338,7 +345,7 @@ describe("La noche, en 4 cifras", () => {
     card[4] = { ...card[4], oddsRed: null, oddsBlue: null };
     const upset = buildNightFigures(card)!.boxes.find((b) => b.key === "upset")!;
     expect(upset.figure).toBe(pct(38));
-    expect(upset.text).toBe("Las casas le daban eso a JunYong Park, y ganó a Tulio a los puntos.");
+    expect(upset.text).toBe("JunYong Park gana a Tulio a los puntos.");
   });
 
   it("los finales raros (DQ, anulado, empate) cuentan en el total pero no en las tres cifras", () => {
@@ -396,12 +403,11 @@ describe("La noche, en 4 cifras", () => {
 
   it("la sorpresa acaba siempre en punto, sea el 1.er asalto o el 2.º", () => {
     const card = card1105();
-    // Mairon Santos's KO moved to the 1st round: «del 1.er.»
     card[4] = { ...card[4], endRound: 1 };
     const first = buildNightFigures(card)!.boxes.find((b) => b.key === "upset")!;
-    expect(first.text).toBe("Las casas le daban eso a Mairon Santos, y tumbó a Abdullaev a los 0:44 del 1.er.");
+    expect(first.text).toBe("Mairon Santos tumba a Abdullaev en el 1.er asalto.");
     const second = buildNightFigures(card1105())!.boxes.find((b) => b.key === "upset")!;
-    expect(second.text).toBe("Las casas le daban eso a Mairon Santos, y tumbó a Abdullaev a los 0:44 del 2.º.");
+    expect(second.text).toBe("Mairon Santos tumba a Abdullaev en el 2.º asalto.");
     // The sentences all end in a period (the methods box is a caption under its figure, as in the mock-up).
     for (const box of buildNightFigures(card1105())!.boxes.filter((b) => b.key !== "methods")) {
       expect(box.text).toMatch(/\.$/);

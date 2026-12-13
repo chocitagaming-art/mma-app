@@ -2,6 +2,7 @@ import { Fragment, type CSSProperties, type ReactNode } from "react";
 
 import { MirrorTable } from "@/components/broadcast/mirror-table";
 import { Titular } from "@/components/broadcast/titular";
+import { Cartel } from "@/components/cartel";
 import { nightTitle, type MainFigures, type NightFigures } from "@/lib/event-figures";
 import { displayLastName } from "@/lib/fight-headline";
 
@@ -107,7 +108,7 @@ export function NightFiguresPanel({ figures }: { figures: NightFigures }) {
       </h2>
       <ul className="ncf__grid">
         {figures.boxes.map((box) => (
-          <li className="ncf__box" key={box.key} data-cifra={box.key}>
+          <li className={box.who ? "ncf__box ncf__box--who cartel-caja" : "ncf__box"} key={box.key} data-cifra={box.key}>
             <b className="ncf__n">{box.figure}</b>
             {box.split ? (
               <span className="ncf__bar" aria-hidden="true">
@@ -124,6 +125,7 @@ export function NightFiguresPanel({ figures }: { figures: NightFigures }) {
               </span>
               <span className="ncf__short">{raiseOrdinals(box.short)}</span>
             </p>
+            {box.who ? <Cartel {...box.who} /> : null}
           </li>
         ))}
       </ul>
