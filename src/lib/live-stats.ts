@@ -40,7 +40,16 @@ export type LiveFightStats = {
   displayClock: string | null;
   updatedAt: string | null;
   byFighter: Record<string, LiveStatValues>;
+  /** [n-20] The judges' cards by fighter id (same index = same judge); absent until ESPN has them whole. */
+  judges?: Record<string, JudgeCards>;
+  /** [n-20] The fight is stopped (a low blow, an eye poke…) and not over; absent otherwise. */
+  pause?: LivePause;
 };
+
+export type JudgeCards = [number, number, number];
+
+/** `reason` is the ingest's slug; null while ESPN has not said why. */
+export type LivePause = { reason: string | null; round: number | null; clock: string | null };
 
 const STAT_KEYS: (keyof LiveStatValues)[] = [
   "kd", "tsl", "tsa", "ssl", "ssa", "hl", "ha", "bl", "ba", "ll", "la",
@@ -86,6 +95,50 @@ export function mapLiveStatsByFighter(
   return byFighter;
 }
 
+const asObject = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+
+/** [n-20] `stats.judges`, whole (two fighters, three cards each) or undefined: half a card is never shown. */
+function mapJudges(value: unknown): Record<string, JudgeCards> | undefined {
+  const entries = Object.entries(asObject(value) ?? {});
+  const whole =
+    entries.length === 2 &&
+    entries.every(
+      ([id, cards]) =>
+        /^\d+$/.test(id) &&
+        Array.isArray(cards) &&
+        cards.length === 3 &&
+        cards.every((n) => Number.isInteger(n) && n >= 1 && n <= 50),
+    );
+  return whole ? (Object.fromEntries(entries) as Record<string, JudgeCards>) : undefined;
+}
+
+const clockSeconds = (clock: string | null): number | null => {
+  const m = /^(\d+):(\d\d)$/.exec(clock?.trim() ?? "");
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+};
+
+/**
+ * [n-20] `stats.pause`. ESPN's clock stands still while a fight is stopped: if
+ * the round or the clock moved on, ESPN forgot its «Round Unpause» and the
+ * fight is not stopped.
+ */
+function mapPause(value: unknown, period: number | null, displayClock: string | null): LivePause | undefined {
+  const raw = asObject(value);
+  if (!raw) return undefined;
+  const round = toCount(raw.round) ?? period;
+  const now = clockSeconds(displayClock);
+  const own = typeof raw.clock === "string" && clockSeconds(raw.clock) != null ? raw.clock.trim() : null;
+  const at = clockSeconds(own);
+  if (period != null && round != null && period > round) return undefined;
+  if (at != null && now != null && now < at) return undefined;
+  return {
+    reason: typeof raw.reason === "string" && raw.reason.trim() ? raw.reason.trim() : null,
+    round,
+    clock: own ?? (now != null ? displayClock!.trim() : null),
+  };
+}
+
 // Fila cruda de la query -> LiveFightStats; null si la fila no es usable.
 export function mapLiveFightStatsRow(row: {
   fight_id: unknown;
@@ -105,18 +158,25 @@ export function mapLiveFightStatsRow(row: {
   if (!state) {
     return null;
   }
+  const period = toCount(row.period);
+  const displayClock =
+    typeof row.display_clock === "string" && row.display_clock.trim()
+      ? row.display_clock
+      : null;
+  const extras = asObject(row.stats);
+  const judges = mapJudges(extras?.judges);
+  const pause = state === "in" ? mapPause(extras?.pause, period, displayClock) : undefined;
   return {
     fightId,
     state,
     statusName: typeof row.status_name === "string" ? row.status_name : null,
     statusDetail: typeof row.status_detail === "string" ? row.status_detail : null,
-    period: toCount(row.period),
-    displayClock:
-      typeof row.display_clock === "string" && row.display_clock.trim()
-        ? row.display_clock
-        : null,
+    period,
+    displayClock,
     updatedAt: typeof row.updated_at === "string" ? row.updated_at : null,
     byFighter: mapLiveStatsByFighter(row.stats),
+    ...(judges ? { judges } : {}),
+    ...(pause ? { pause } : {}),
   };
 }
 
@@ -142,6 +202,10 @@ export function liveStatusLabel(stats: LiveFightStats): string | null {
   }
   if (stats.state === "post" || name === "STATUS_FINAL") {
     return "Final";
+  }
+  if (stats.pause) {
+    // [n-20] Before the break: ESPN may say «End R2» of a fight stopped by a foul.
+    return ["Parado", stats.pause.round ? `asalto ${stats.pause.round}` : null, stats.pause.clock].filter(Boolean).join(" · ");
   }
   if (name === "STATUS_PRE_FIGHT") {
     // Observado en vivo (UFC 329): ESPN marca 'in' con "Pre-fight" unos

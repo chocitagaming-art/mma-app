@@ -40,6 +40,14 @@ export const EN_VIVO_FIXTURE_STATES = [
   // states are still seven: «jueces» is a «sellando», «descanso» a «combate»).
   "jueces",
   "descanso",
+  // [n-20] 13-dic: the judges' cards on the night («resultado» and «terminado»
+  // with them) and the fight stopped by a foul, with its reason and without.
+  "tarjetas",
+  "tarjetas-final",
+  "parado",
+  "parado-sin-motivo",
+  // [n-20] ESPN's clock still for over 90 s and no pause marked (22271).
+  "reloj-quieto",
   // [d-20] «La sala» on its Thursday: no event, the next one two days ahead
   // («semana»: the week, the schedule, the preview). «sin» is its Tuesday («revive»).
   "sin-semana",
@@ -207,27 +215,39 @@ async function getFightSampleSeriesStrict(
   return map;
 }
 
-export async function loadLiveSnapshot(
-  now: Date = new Date(),
-  { strict = false }: { strict?: boolean } = {},
-): Promise<LiveSnapshot> {
+/** The canned snapshot the request's cookies ask for, or null (always null in production). */
+export async function cannedLiveSnapshot(now: Date): Promise<LiveSnapshot | null> {
   // The cookie is only read with the mode on: on the real path (production
   // included) this costs nothing and changes nothing.
-  if (fixtureModeOn(process.env)) {
-    const jar = await cookies();
-    const fixture = readEnVivoFixture(process.env, jar.get(EN_VIVO_FIXTURE_COOKIE)?.value);
-    if (fixture) {
-      const { enVivoFixtureSnapshot } = await import("@/lib/__fixtures__/en-vivo-estados");
-      const rounds = readEnVivoFixtureRounds(process.env, jar.get(EN_VIVO_FIXTURE_ROUNDS_COOKIE)?.value);
-      const odds = readEnVivoFixtureOdds(process.env, jar.get(EN_VIVO_FIXTURE_ODDS_COOKIE)?.value);
-      const signal = readEnVivoFixtureSignal(process.env, jar.get(EN_VIVO_FIXTURE_SIGNAL_COOKIE)?.value);
-      return {
-        ...enVivoFixtureSnapshot(fixture, now, { focusRounds: rounds, onlyFocusOdds: odds === "foco" }),
-        fixtureSignal: signal,
-      };
-    }
-  }
+  if (!fixtureModeOn(process.env)) return null;
+  const jar = await cookies();
+  const fixture = readEnVivoFixture(process.env, jar.get(EN_VIVO_FIXTURE_COOKIE)?.value);
+  if (!fixture) return null;
+  const { enVivoFixtureSnapshot } = await import("@/lib/__fixtures__/en-vivo-estados");
+  const rounds = readEnVivoFixtureRounds(process.env, jar.get(EN_VIVO_FIXTURE_ROUNDS_COOKIE)?.value);
+  const odds = readEnVivoFixtureOdds(process.env, jar.get(EN_VIVO_FIXTURE_ODDS_COOKIE)?.value);
+  const signal = readEnVivoFixtureSignal(process.env, jar.get(EN_VIVO_FIXTURE_SIGNAL_COOKIE)?.value);
+  return {
+    ...enVivoFixtureSnapshot(fixture, now, { focusRounds: rounds, onlyFocusOdds: odds === "foco" }),
+    fixtureSignal: signal,
+  };
+}
 
+export async function loadLiveSnapshot(
+  now: Date = new Date(),
+  options: { strict?: boolean } = {},
+): Promise<LiveSnapshot> {
+  return (await cannedLiveSnapshot(now)) ?? readLiveSnapshot(now, options);
+}
+
+/**
+ * The real reads, without looking at the request (no cookies). [n-18] The home's ticker calls it
+ * on its own from inside its cache, where a request's cookies cannot be read (lib/home-night-ticker.ts).
+ */
+export async function readLiveSnapshot(
+  now: Date,
+  { strict = false }: { strict?: boolean } = {},
+): Promise<LiveSnapshot> {
   if (strict) {
     // A cheap probe: with no candidate (or a cached one) nothing below
     // touches the base, and «the base answers» is the least a refresh needs.

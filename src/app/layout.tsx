@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { Saira, Saira_Condensed, Archivo, IBM_Plex_Mono } from "next/font/google";
 import { headers } from "next/headers";
 
 import { AnalyticsLazy } from "@/components/analytics-lazy";
@@ -11,35 +10,9 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { SITE_URL } from "@/lib/site-url";
 
+import { fontClasses } from "./fonts";
+import "./fonts.css";
 import "./globals.css";
-
-const saira = Saira_Condensed({
-  variable: "--font-saira",
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
-});
-
-// Retransmisión (s22): Saira variable with the width axis, one family for two voices
-// (narrow names via font-stretch 60-72 %, wide figures via 118-125 %). Self-hosted by
-// next/font (the CSP blocks Google's <link>). Preloaded: since batch 2 the header
-// strip and the footer use it on every page (~99 KB woff2, measured 28-nov).
-const sairaVar = Saira({
-  variable: "--font-saira-var",
-  subsets: ["latin"],
-  axes: ["wdth"],
-});
-
-const archivo = Archivo({
-  variable: "--font-archivo",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
-
-const plexMono = IBM_Plex_Mono({
-  variable: "--font-plex-mono",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-});
 
 export const metadata: Metadata = {
   // Con metadataBase puesto aquí, cada página declara su canónica como ruta
@@ -112,7 +85,7 @@ export default async function RootLayout({
       // even when the system asks for light (a .dark rule in globals.css did not
       // survive the CSS build, measured).
       style={{ colorScheme: "dark" }}
-      className={`dark ${saira.variable} ${sairaVar.variable} ${archivo.variable} ${plexMono.variable} h-full antialiased`}
+      className={`dark ${fontClasses} h-full antialiased`}
     >
       <body className="min-h-full bg-background text-foreground" data-marca-inicial={marcaInicial}>
         {/* No renderiza nada: registra el service worker de /offline. */}

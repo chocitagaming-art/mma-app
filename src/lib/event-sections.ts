@@ -4,10 +4,17 @@ import type { EventBout } from "@/lib/types";
 // evento y /en-vivo (T3-A). Mantiene el orden de aparición (los bouts ya vienen
 // ordenados por bout_order). Si todos los segmentos son NULL → una sola "Cartelera".
 
+/**
+ * [n-18] The early prelims' ONE name on the whole web (the owner, 13-dic): every
+ * page takes it from here. As a label, and inside a sentence («empiezan las …»).
+ */
+export const EARLY_PRELIMS_LABEL = "Preliminares tempranas";
+export const EARLY_PRELIMS_NAME = "preliminares tempranas";
+
 export const CARD_SEGMENT_LABELS: Record<string, string> = {
   main: "Cartelera estelar",
   prelims: "Preliminares",
-  early_prelims: "Preliminares iniciales",
+  early_prelims: EARLY_PRELIMS_LABEL,
 };
 
 export const CARD_SEGMENT_ORDER = ["main", "prelims", "early_prelims"];

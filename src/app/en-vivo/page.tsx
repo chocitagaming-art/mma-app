@@ -10,6 +10,7 @@ import { VideoBand } from "@/components/playback/broadcast-band";
 import { LiveBoutRow } from "@/components/live/live-bout-row";
 import { LiveDuel, LivePrediction, openerNoOddsNote } from "@/components/live/live-duel";
 import { LiveFilm } from "@/components/live/live-film";
+import { LiveLineRow } from "@/components/live/live-line-row";
 import { LiveHead, LiveTicker, RoundsLegendLine, type LiveHeadEvent } from "@/components/live/live-head";
 import { LiveWhy } from "@/components/live/live-why";
 import { LiveIdle } from "@/components/live/live-idle";
@@ -18,6 +19,7 @@ import { LiveNight } from "@/components/live/live-night";
 import { LiveStatsBand, type SlotTimes } from "@/components/live/live-stats-band";
 import { ResultDrop } from "@/components/live/result-drop";
 import { mainBoutOf } from "@/lib/event-card";
+import { EARLY_PRELIMS_LABEL } from "@/lib/event-sections";
 import { parseEventTimestamp } from "@/lib/event-time";
 import { cardHeading } from "@/lib/live-card-heading";
 import type { LiveFightStats } from "@/lib/live-stats";
@@ -156,15 +158,13 @@ function OffScreen({ reason, opensAt, days }: { reason: ScreenOffReason; opensAt
 const GROUP_NAME: Record<string, string> = {
   main: "Cartelera estelar",
   prelims: "Preliminares",
-  early_prelims: "Preliminares tempranas",
+  early_prelims: EARLY_PRELIMS_LABEL,
 };
 
 /**
  * `id` is the block's React key: its slot plus how many blocks of that slot
- * came before it. Never a row's fightId: the fight on or up next is lifted to
- * the top of its block (liftOnNow), so the first row changes with every fight
- * and a key built on it would remount the whole block (rows, headshots, focus)
- * once per fight on the router.refresh.
+ * came before it. Never a row's fightId: a change of order or of card would
+ * remount the whole block (rows, headshots, focus) on the router.refresh.
  */
 type CardGroup = { key: string; id: string; name: string; at: Date | null; rows: LiveRow[] };
 
@@ -298,6 +298,9 @@ export default async function LivePage() {
   const focus = view.focus;
   const focusStats = focus ? liveStats.get(focus.bout.fightId) : undefined;
   const period = focusStats?.period ?? null;
+  // [n-20] The raw mark: focus.pause goes when the writer falls silent, and then ESPN's «End R2»
+  // still means neither a break nor an end.
+  const pause = focus?.confirmed ? focusStats?.pause : undefined;
 
   // [t6-4] Mejora 3: who landed more in each CLOSED round of the focus, for the
   // pills of the state line. Never a round half way: in combate the ones
@@ -310,7 +313,7 @@ export default async function LivePage() {
         closedThrough({
           state: view.state,
           period,
-          rest: liveClock(period, focusStats?.displayClock ?? null, focusStats?.statusName ?? null).rest,
+          rest: !pause &&liveClock(period, focusStats?.displayClock ?? null, focusStats?.statusName ?? null).rest,
           endRound: focus.bout.endRound,
         }),
       )
@@ -348,6 +351,7 @@ export default async function LivePage() {
           // [e-ko-mitad] the view's time, so the film and the scoreboard agree on a held «End»
           now,
           lastPass: focusStats?.updatedAt ?? null,
+          pause,
         }
       : null;
   const film = filmProps ? <LiveFilm {...filmProps} /> : null;
@@ -356,17 +360,15 @@ export default async function LivePage() {
   const predictionWhy = prediction
     ? modelWhyFor(view.rows, modelForecasts ?? [], prediction.row.bout)
     : null;
-  // [t6-4] On phones the pills' line goes in the strip, under the player (no room above it).
-  const stripLegend =
-    filmProps && roundCalls && roundCalls.length > 0 ? (
-      <RoundsLegendLine calls={roundCalls} redName={filmProps.red.name} blueName={filmProps.blue.name} />
+  // [t6-4] At ≤ 900 px the pills' line goes under the player (no room above it): on phones in the
+  // strip, from 601 px in a row of its own ([n-18] .rd-under; CSS shows one of the copies).
+  const underLegend =
+    focus && roundCalls && roundCalls.length > 0 ? (
+      <RoundsLegendLine calls={roundCalls} redName={focus.bout.red.name} blueName={focus.bout.blue.name} />
     ) : null;
 
   const groups = cardGroups(view.rows, slots);
   const hasWeighIns = weighIns.length > 0 || Boolean(event.weighinVideoId);
-  // s22: the fight on or up next tops its block (lib/live-view.ts liftOnNow);
-  // ONE subtitle says so, only when there is one.
-  const lifted = view.rows.some((r) => r.state === "live" || r.state === "next");
   // The previa: it is the card, not «Resultados» (lib/live-card-heading.ts).
   const heading = cardHeading(view);
 
@@ -418,7 +420,8 @@ export default async function LivePage() {
               wider and, on phones, hides the same two in «Combate a combate»,
               whose legend and note stay there. Below the player on purpose: it
               grows and shrinks with the fight and must never push it (P0-4). */}
-          {filmProps ? <LiveFilm {...filmProps} part="strip" roundsLegend={stripLegend} /> : null}
+          {filmProps ? <LiveFilm {...filmProps} part="strip" roundsLegend={underLegend} /> : null}
+          {underLegend ? <div className="rd-under">{underLegend}</div> : null}
           {prediction ? (
             <LivePrediction
               fase={view.state}
@@ -445,7 +448,7 @@ export default async function LivePage() {
             meta={
               <>
                 <b>{heading.count}</b>
-                {lifted ? " · el combate que toca, arriba" : null}
+                {over ? null : " · en el orden de la noche"}
               </>
             }
           />
@@ -457,14 +460,19 @@ export default async function LivePage() {
                   {group.at ? ` · ${HOUR_ZONE.format(group.at)}` : null}
                 </p>
                 <ol className="board board--dir">
-                  {group.rows.map((row) => (
-                    <LiveBoutRow
-                      key={row.bout.fightId}
-                      row={row}
-                      round={row.confirmed ? (liveStats.get(row.bout.fightId)?.period ?? null) : null}
-                      model={modelRed.get(row.bout.fightId) ?? null}
-                    />
-                  ))}
+                  {group.rows.map((row) =>
+                    // [n-20] a finished fight, in one line until the night is over
+                    !over && row.state === "finished" ? (
+                      <LiveLineRow key={row.bout.fightId} row={row} />
+                    ) : (
+                      <LiveBoutRow
+                        key={row.bout.fightId}
+                        row={row}
+                        round={row.confirmed ? (liveStats.get(row.bout.fightId)?.period ?? null) : null}
+                        model={modelRed.get(row.bout.fightId) ?? null}
+                      />
+                    ),
+                  )}
                 </ol>
               </div>
             ))
@@ -473,8 +481,8 @@ export default async function LivePage() {
           )}
           <div className="card__foot">
             <p>
-              Los resultados de esta noche son <b>provisionales</b>: llegan de ESPN. Si la decisión fue unánime o
-              dividida, y las tarjetas de los jueces, se confirman mañana con UFCStats.
+              Los resultados de esta noche son <b>provisionales</b>: llegan de ESPN, como las tarjetas de los
+              jueces. Mañana los confirma UFCStats.
             </p>
             <Link className="btn btn--line" href={`/eventos/${event.id}`}>
               Ficha del evento

@@ -386,6 +386,25 @@ describe("LiveStatsBand: «Combate a combate»", () => {
     expect(text(block(block(band(ko), "last"), "last__m"))).toBe("KO/TKO (golpe) · R1 · 2:10 Favorito Rojas 70 %");
   });
 
+  it("n-20: the judges' cards say the kind of decision here too, as the row of the same page", () => {
+    const split = (view: LiveView, i: number): LiveView => {
+      const rows = view.rows.map((r, n): LiveRow =>
+        n === i
+          ? { ...r, bout: { ...r.bout, method: "Decision", endRound: 3, endTime: "5:00" }, judges: { method: "S-DEC", cards: [[29, 28], [28, 29], [28, 29]], votes: 2 } }
+          : r,
+      );
+      return { ...view, rows, focus: view.focus && (rows.find((r) => r.bout.fightId === view.focus!.bout.fightId) ?? null) };
+    };
+    const between = split(viewOf("entre", 7, "next"), 6);
+    expect(text(block(block(band(between), "last"), "last__m"))).toBe("Decisión dividida · R3 · 5:00 Sorpresa Topuria 70 %");
+    const over = split(viewOf("terminado", 12, null, { focusIndex: 11 }), 11);
+    expect(text(block(block(band(over), "last"), "last__m"))).toBe("Decisión dividida · R3 · 5:00 Favorito Stirling 60 %");
+    // «La noche»'s node of that fight
+    expect(renderToStaticMarkup(createElement(LiveNight, { view: between }))).toContain(
+      "gana Santiago Luna por decisión dividida, perdió el favorito",
+    );
+  });
+
   it("terminado → .last of the main event and «Después de la velada»", () => {
     const view = viewOf("terminado", 12, null, { focusIndex: 11 });
     const html = band(view);
@@ -400,7 +419,7 @@ describe("LiveStatsBand: «Combate a combate»", () => {
     expect(text(block(last, "last__m"))).toBe("KO/TKO · R2 · 4:58 Favorito Stirling 60 %");
     expect(text(html)).toContain("Después de la velada");
     expect(text(html)).toContain(
-      "Mañana UFCStats confirma si las decisiones fueron unánimes o divididas y la película de cada combate queda en su ficha.",
+      "Mañana UFCStats confirma los resultados y la película de cada combate queda en su ficha.",
     );
     expect(html).not.toContain('class="picks');
   });
@@ -417,9 +436,9 @@ describe("LiveStatsBand: «Combate a combate»", () => {
     expect(text(picks)).toMatch(/^Jared Cannonier vs\. Ikram Aliskerov Combate 8 de 12 · Peso Ligero Aliskerov 83 % Omar Rey vs\. Pau Rius Combate 11 de 12 · Peso Ligero Rey 76 %/);
     expect(text(html)).toContain("Cómo se sigue esta noche");
     expect(text(html)).toContain("Cada resultado es provisional hasta que UFCStats lo confirma al día siguiente.");
-    // 5-dic: the TV (Fight Pass) went 5-6 min BEHIND ESPN, not «uno o dos minutos» ahead of us.
+    // [n-18] Either side: the TV went 5-6 min BEHIND ESPN on 5-dic, and AHEAD of it on 12-dic.
     expect(text(html)).not.toMatch(/uno o dos minutos|1-2 min/);
-    expect(text(html)).toContain("la tele puede ir varios minutos por detrás");
+    expect(text(html)).toContain("la tele puede ir varios minutos por delante o por detrás");
   });
 
   it("an even line names nobody and never prints 50/50 (the picks)", () => {
@@ -463,6 +482,22 @@ describe("LiveNight: «La noche»", () => {
       "Cuando guardemos la predicción del modelo antes de cada velada, aquí saldrán sus aciertos.",
     );
     expect(html).not.toContain('class="methods"');
+  });
+
+  // [n-18] (the owner, 12-dic): «Cae Dyer, que era favorito», for a woman. The division says it
+  // (isWomensDivision, the silhouettes' rule). Fallen so far: index 2 (Pardo) and 4 (Leal).
+  it("[n-18] quien cae concuerda en género: una, varias, y mezclados en masculino", () => {
+    const women = "Women's Strawweight";
+    const lede = (view: LiveView) => text(block(nightHtml(view), "titular")).replace(/^.*resueltos? ?/, "");
+    const one = (weightClass: string) =>
+      rebuilt(viewOf("combate", 3, "live", { confirmed: true }), (b, i) => (i === 2 ? { ...b, weightClass } : b));
+    expect(lede(one(women))).toBe("Cae Pardo, que era favorita.");
+    expect(lede(one("Lightweight"))).toBe("Cae Pardo, que era favorito.");
+    const two = (at: number[]) =>
+      rebuilt(viewOf("combate", 6, "live", { confirmed: true }), (b, i) => (at.includes(i) ? { ...b, weightClass: women } : b));
+    expect(lede(two([2, 4]))).toBe("Caen Pardo y Leal, que eran favoritas.");
+    expect(lede(two([2]))).toBe("Caen Pardo y Leal, que eran favoritos.");
+    expect(lede(two([]))).toBe("Caen Pardo y Leal, que eran favoritos.");
   });
 
   // [b-sellando-corta] (the owner, 7-dic): the short word is «Esperando», as the rows.

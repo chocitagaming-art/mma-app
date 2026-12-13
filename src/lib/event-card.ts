@@ -1,6 +1,7 @@
 import type { FightResult } from "@/components/broadcast/result-mark";
 import { displayLastName } from "@/lib/fight-headline";
 import { isNoContestMethod } from "@/lib/fight-result";
+import { isWomensDivision } from "@/lib/fighter-silhouette";
 import { formatMethod, formatMethodCategory } from "@/lib/format";
 import { marketFavorite } from "@/lib/odds";
 import type { EventBout, EventBoutFighter, LastEventResults } from "@/lib/types";
@@ -33,6 +34,15 @@ export type CardPick =
       /** Did the favourite win? null while there is no winner. */
       hit: boolean | null;
     };
+
+/**
+ * [n-18] The word for the favourite of THIS fight when the sentence names him or her («Cae Dyer,
+ * que era favorita»): the division says it, the silhouettes' rule. A generic «el favorito de las
+ * casas», that names nobody, stays as it is.
+ */
+export function favoriteWord(bout: Pick<EventBout, "weightClass">): "favorito" | "favorita" {
+  return isWomensDivision(bout.weightClass) ? "favorita" : "favorito";
+}
 
 /**
  * «Favorito de las casas» of one bout (rotulo-casas: it comes from the odds,
@@ -213,7 +223,7 @@ export function mainResultHeadline(bout: EventBout): ResultHeadline | null {
   const market =
     pick.kind === "fav"
       ? pick.hit
-        ? ` Era el favorito de las casas, con un ${pick.pct} %.`
+        ? ` Era ${favoriteWord(bout) === "favorita" ? "la favorita" : "el favorito"} de las casas, con un ${pick.pct} %.`
         : ` Las casas iban con ${displayLastName(pick.name) || pick.name}, al ${pick.pct} %.`
       : pick.kind === "even"
         ? " Las casas lo daban igualado."
@@ -433,8 +443,9 @@ export function cardHeadline(bouts: EventBout[]): ResultHeadline | null {
   ]
     .filter(Boolean)
     .join(" ");
+  const clearest = favoriteWord(top.b) === "favorita" ? "la favorita más clara" : "el favorito más claro";
   return {
-    pre: `${displayLastName(top.pick.name) || top.pick.name}, el favorito más claro de la noche: `,
+    pre: `${displayLastName(top.pick.name) || top.pick.name}, ${clearest} de la noche: `,
     figure: String(top.pick.pct),
     post: ` % ante ${under.name}`,
     lede,

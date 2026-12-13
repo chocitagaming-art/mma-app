@@ -10,6 +10,8 @@
 import type { CardPick, FavoriteTally } from "@/lib/event-card";
 import type { BoutOutcome } from "@/lib/fight-result";
 import type { BoutLiveState } from "@/lib/live-event";
+import type { JudgesDecision } from "@/lib/live-judges";
+import type { LivePause } from "@/lib/live-stats";
 import type { WinnerBody } from "@/lib/queries/event-form";
 import type { MainFightRaw } from "@/lib/event-figures";
 import type { FichaActaRound } from "@/lib/film-ficha";
@@ -68,6 +70,15 @@ export type LiveRow = {
    * Optional: absent, a clock with time left is a clock.
    */
   stopped?: true;
+  /**
+   * [n-20] The fight is on but stopped (a low blow, an eye poke…): not over, not a break. Optional, as
+   * the rest; absent too when the writer has been silent too long to say so (lib/live-view.ts).
+   */
+  pause?: LivePause;
+  /** [n-20] ESPN's clock has stood still (clockHeld) and ESPN has not marked a pause: nobody knows why. */
+  clockHeld?: { round: number | null; clock: string };
+  /** [n-20] A decision's cards, when ESPN has them and they agree with the result stored (lib/live-judges.ts). */
+  judges?: JudgesDecision;
 };
 
 export type LiveHeadline = {

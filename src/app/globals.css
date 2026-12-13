@@ -280,18 +280,53 @@
 }
 
 @layer components {
-  /* Octagon — the signature motif (logo monogram, VS badge) */
-  .octagon {
-    clip-path: polygon(
-      29% 0%,
-      71% 0%,
-      100% 29%,
-      100% 71%,
-      71% 100%,
-      29% 100%,
-      0% 71%,
-      0% 29%
-    );
+  /* A news story whose photo is missing or does not load (news-image.tsx):
+     our logo in grey over the leaning cut of the plates (n-24, the owner's
+     option A, 13-dic; it was the last octagon of the web). */
+  .news-nophoto {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    /* a step above both backgrounds it sits on: the page's and the home band's */
+    background: #16161c;
+    color: #fff;
+  }
+  .news-nophoto::before,
+  .news-nophoto::after {
+    content: "";
+    position: absolute;
+    inset: 0 18%;
+    background: #202028;
+    transform: skewX(-12deg);
+  }
+  .news-nophoto::after {
+    inset: 0 -12% 0 90%;
+    background: #1b1b22;
+  }
+  .news-nophoto__logo {
+    position: relative;
+    width: 66%;
+    height: auto;
+    filter: grayscale(1);
+    opacity: 0.6;
+  }
+  /* The big story: its headline covers the lower half, so the logo goes up. */
+  .lead__img .news-nophoto {
+    align-items: flex-start;
+  }
+  .lead__img .news-nophoto__logo {
+    width: 46%;
+    margin-top: 9%;
+  }
+  /* On a phone a four-line headline fills the 16:11 box: a taller one leaves the
+     logo its place. */
+  @media (max-width: 480px) {
+    .lead .lead__img:has(> .news-nophoto) {
+      aspect-ratio: 1;
+    }
   }
 
   /* The home's «Mejores libra por libra» card (fighter-card.tsx), since

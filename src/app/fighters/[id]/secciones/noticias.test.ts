@@ -174,7 +174,7 @@ describe("ficha-ac-noticias.css", () => {
     expect(css).toMatch(/\.ficha \.nw__m\s*\{[^}]*aspect-ratio:\s*16 \/ 9/);
   });
 
-  it("a photo the CDN blocks (NewsImage's octagon, aria-hidden) hides its frame: the card turns into text", () => {
+  it("a photo the CDN blocks (NewsImage's grey logo, aria-hidden) hides its frame: the card turns into text", () => {
     expect(css).toMatch(/\.ficha \.nw__m:has\(\[aria-hidden\]\)\s*\{[^}]*display:\s*none/);
   });
 

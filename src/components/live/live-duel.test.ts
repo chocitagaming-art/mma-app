@@ -1004,6 +1004,58 @@ describe("h-7: the bodies in the middle, the corners at the sides, the glove bet
   });
 });
 
+describe("LiveDuel: the judges' cards and a fight stopped by a foul [n-20]", () => {
+  it("the winner's seal says the kind of decision (the round and the time are over the scoreboard)", () => {
+    const b = bout({ winnerId: 2, method: "Decision", endRound: 3, endTime: "5:00" });
+    const judges = { method: "S-DEC", cards: [[29, 28], [28, 29], [28, 29]], votes: 2 } as LiveRow["judges"];
+    const html = duel("resultado", row(b, { state: "finished", judges }));
+    expect(html).toContain('<span class="plate plate--line seal__m" style="--seal-m:17">Decisión dividida</span>');
+    expect(text(pred("terminado", row(b, { state: "finished", judges })))).toContain("Ganó Azcona por decisión dividida en el 3.er asalto");
+  });
+
+  const stopped = (pause: LiveRow["pause"]) => duel("combate", row(bout(), { clock: "3:31", pause }));
+
+  it("the notice takes the bar's place, with why and where the clock waits; resumed, the bar is back", () => {
+    const html = stopped({ reason: "low_blow", round: 2, clock: "3:31" });
+    const slot = html.slice(html.indexOf('class="duel__slot"'));
+    expect(slot).toContain("<b>Combate parado · golpe bajo</b>");
+    expect(slot).toContain(
+      "El combate no ha terminado. El reloj espera en 3:31 del asalto 2 y los golpes vuelven aquí cuando se reanude.",
+    );
+    expect(slot).toContain('<span class="sealing__s">No ha terminado: el reloj espera en 3:31</span>');
+    expect(html).not.toContain('class="lb"');
+    const on = stopped(undefined);
+    expect(on).toContain('class="lb"');
+    expect(on).not.toContain("parado");
+  });
+
+  it("no reason, or one we do not know: «Combate parado»; no clock: it is not made up", () => {
+    expect(stopped({ reason: null, round: 2, clock: "3:31" })).toContain("<b>Combate parado</b>");
+    expect(stopped({ reason: "glove", round: 2, clock: "3:31" })).toContain("<b>Combate parado</b>");
+    const bare = text(stopped({ reason: "eye_poke", round: 1, clock: null }));
+    expect(bare).toContain("Combate parado · piquete de ojos");
+    expect(bare).toContain("El combate no ha terminado. Los golpes vuelven aquí cuando se reanude.");
+    expect(bare).not.toMatch(/espera en/);
+  });
+
+  it("ESPN's clock still and no reason yet: the same place, and not a word about the fight being stopped or not over", () => {
+    const html = duel("combate", row(bout(), { clock: "3:31", clockHeld: { round: 2, clock: "3:31" } }));
+    const slot = html.slice(html.indexOf('class="duel__slot"'));
+    expect(slot).toContain("<b>El reloj está parado</b>");
+    expect(slot).toContain(
+      '<span class="sealing__l">ESPN lo tiene en 3:31 del asalto 2 desde hace más de un minuto y aún no dice por qué.</span>',
+    );
+    expect(slot).toContain('<span class="sealing__s">En 3:31 desde hace más de un minuto</span>');
+    expect(html).not.toContain('class="lb"');
+    expect(text(html)).not.toMatch(/terminado|combate parado|golpe bajo|piquete/i);
+    expect(html).not.toMatch(/role="(status|alert)"|aria-live/);
+  });
+
+  it("it is not a live region: the page's p.sr says it, once", () => {
+    expect(stopped({ reason: "low_blow", round: 2, clock: "3:31" })).not.toMatch(/role="(status|alert)"|aria-live/);
+  });
+});
+
 describe("LivePrediction: the .pr cell (odds bar + verdict, amendment 5)", () => {
   // s22 (the owner, 3-dic): on the phone the ~110 px «Se sabrá al final» /
   // «Esperando al ganador» box went; one short line under the bar says it.
@@ -1046,6 +1098,13 @@ describe("LivePrediction: the .pr cell (odds bar + verdict, amendment 5)", () =>
     const html = pred("resultado", row(FAV_WINS, { state: "finished" }));
     expect(html).toContain("verdict verdict--ok");
     expect(html).toContain("Ganó el favorito");
+  });
+
+  // [n-18] The sentence names the winner, so it agrees with her or him; the title names nobody.
+  it("[n-18] resultado, the favourite won: «al que» for a man, «a la que» for a woman", () => {
+    const her = { ...FAV_WINS, weightClass: "Women's Bantamweight" };
+    expect(text(pred("resultado", row(FAV_WINS, { state: "finished" })))).toContain(`Ganó Rojas, al que las casas daban un 71${NBSP}%.`);
+    expect(text(pred("resultado", row(her, { state: "finished" })))).toContain(`Ganó Rojas, a la que las casas daban un 71${NBSP}%.`);
   });
 
   it("resultado, the underdog won → ko, «Sorpresa», written from the data", () => {
@@ -1212,29 +1271,28 @@ describe("LivePrediction con el modelo congelado: «Casas y modelo», dos agujas
   });
 });
 
-// [t6-4] Mejora 1, option 1: «Por qué el modelo va con X», three lines with the
-// corner each pushes towards (LiveWhy), inside the AHORA cell under the bar.
+// [t6-4] Mejora 1, option 1: «Por qué el modelo va con X», up to three lines, all
+// in his favour ([n-18]), with his corner's mark (LiveWhy), inside the AHORA cell under the bar.
 describe("[t6-4] LiveWhy: por qué el modelo va con alguien", () => {
   const WHY = {
     pick: { side: "blue" as const, name: "Kopylov" },
     lines: [
       { side: "blue" as const, segs: [{ b: "Kopylov" }, " es unos 3 años más joven."] },
-      { side: "red" as const, segs: [{ b: "Adesanya" }, " conecta unos 16 golpes más por pelea."] },
       { side: "blue" as const, segs: [{ b: "Kopylov" }, " ha ganado 2 peleas más de sus últimas 5."] },
     ],
   };
   const why = () => renderToStaticMarkup(createElement(LiveWhy, { why: WHY }));
 
-  it("la cabecera, tres líneas con su marca de esquina y el nombre en negrita, y el pie", () => {
+  it("la cabecera, las líneas con su marca de esquina y el nombre en negrita, y el pie", () => {
     const html = why();
     expect(html.startsWith('<div class="why">')).toBe(true);
     expect(html).toContain('<p class="lbl why__h">Por qué el modelo va con Kopylov</p>');
     expect(html).toContain(
       '<li class="why--b"><i class="mk mk--b" aria-hidden="true"></i><span><b>Kopylov</b> es unos 3 años más joven.</span></li>',
     );
-    expect(count(html, /<li class="why--r">/)).toBe(1);
     expect(count(html, /<li class="why--b">/)).toBe(2);
-    expect(html).toContain('<p class="why__f">Lo que más pesó en el pronóstico guardado antes de la velada.</p>');
+    // [n-18] Only what pushes towards him is listed, and the foot says so.
+    expect(html).toContain('<p class="why__f">Lo que más pesó a su favor en el pronóstico guardado antes de la velada.</p>');
   });
 
   it("dentro de la barra «Casas y modelo», debajo de las dos líneas (no fuera de la celda AHORA)", () => {

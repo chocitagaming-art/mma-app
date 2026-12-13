@@ -16,7 +16,7 @@ import { liveEmbedUrl, youtubeWatchUrl, type UfcChannel } from "@/lib/ufc-tv";
 // La tentación era poner «EN DIRECTO» o «Ver la velada en directo», y las dos
 // serían falsas. La UFC NO emite los combates gratis en YouTube —el estelar es
 // de pago, Paramount+ o DAZN según el mercado— y lo que sí publica en abierto es
-// la PREVIA del evento, a veces las preliminares iniciales. Un rótulo escrito a
+// la PREVIA del evento, a veces las preliminares tempranas. Un rótulo escrito a
 // mano haría que alguien se siente a esperar el combate delante de una tertulia.
 // El título del vídeo lo dice solo: «UFC 330 | Previa del Evento ¡EN VIVO!».
 //

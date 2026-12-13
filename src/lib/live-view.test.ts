@@ -387,6 +387,26 @@ describe("buildLiveView · the seven states", () => {
     });
   });
 
+  // [n-18] The same sentence for a women's fight: the favourite is a woman.
+  it("entre, tras un combate de mujeres: «cae la favorita» y «cumple como favorita»", () => {
+    const end = MAIN - 36 * MIN;
+    const after = (winnerId: number) => {
+      const bouts = withResult(afterOpener(), 102, { winnerId, method: "Decision", endRound: 3, endTime: "5:00" }).map((b) =>
+        b.fightId === 102 ? { ...b, weightClass: "Women's Flyweight" } : b,
+      );
+      return buildLiveView(
+        snap({
+          now: end + 16 * MIN,
+          bouts,
+          live: [liveRow(byId(bouts, 102), "post")],
+          samples: [postSample(101, PRELIMS + 12 * MIN), postSample(102, end)],
+        }),
+      ).headline.lead;
+    };
+    expect(after(4)).toBe("Luna gana a Topuria y cae la favorita: las casas daban a Topuria un");
+    expect(after(3)).toBe("Topuria gana a Luna y cumple como favorita de las casas, con un");
+  });
+
   it("terminado: the main event decided → «Velada terminada: 4 de 4 …», no refresh", () => {
     let bouts = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
     bouts = withResult(bouts, 103, { winnerId: 6, method: "Submission", endRound: 1, endTime: "3:30" });
@@ -809,77 +829,234 @@ describe("buildLiveView · priorities (amendment 2, D8, D9)", () => {
   });
 });
 
-describe("buildLiveView · rows, counts and the 50 %", () => {
-  it("prelims first while they are on the air; the official order afterwards", () => {
-    const bouts = afterOpener();
-    const live = buildLiveView(
+// [n-20] The two things the live loop adds to the row: the judges' cards and the pause.
+describe("buildLiveView · the judges' cards", () => {
+  const judges = { "3": [29, 28, 28], "4": [28, 29, 29] } as LiveFightStats["judges"];
+  const decided = (winnerId: number, j: LiveFightStats["judges"]) => {
+    const bouts = withResult(afterOpener(), 102, { winnerId, method: "Decision", endRound: 3, endTime: "5:00" });
+    return buildLiveView(
       snap({
-        now: PRELIMS + 40 * MIN,
+        now: PRELIMS + 41 * MIN,
         bouts,
-        live: [liveRow(byId(bouts, 102), "in", { period: 1 })],
+        live: [{ ...liveRow(byId(bouts, 102), "post"), ...(j ? { judges: j } : {}) }],
+        samples: [postSample(102, PRELIMS + 40 * MIN)],
       }),
     );
-    expect(live.rows.map((r) => r.bout.fightId)).toEqual([102, 101, 104, 103]);
-    expect(live.rows.map((r) => r.position)).toEqual([2, 1, 4, 3]);
+  };
+
+  it("the kind of decision is said the same night, in the headline and to the screen reader", () => {
+    const view = decided(4, judges);
+    expect(view.state).toBe("resultado");
+    expect(view.focus?.judges).toEqual({ method: "S-DEC", cards: [[29, 28], [28, 29], [28, 29]], votes: 2 });
+    expect(view.headline.small).toContain("Decisión dividida tras 3 asaltos.");
+    expect(view.srMessage).toBe(
+      "Resultado provisional: Santiago Luna gana a Aleksandre Topuria por decisión dividida, asalto 3, 5:00. Perdió el favorito de las casas.",
+    );
+  });
+
+  it("no cards, or cards that contradict the winner → «Decisión», as before", () => {
+    for (const view of [decided(4, undefined), decided(3, judges)]) {
+      expect(view.focus?.judges ?? null).toBeNull();
+      expect(view.srMessage).toContain("por decisión, asalto 3");
+    }
+  });
+});
+
+describe("buildLiveView · a fight stopped by a foul", () => {
+  // 401937587, 13-dic, 01:27:21Z: «End R2 · 3:31» held for five minutes.
+  const stopped = (pause: LiveFightStats["pause"], rounds = 3, silentMs = 0) => {
+    const bouts = afterOpener().map((b) => (b.fightId === 102 ? { ...b, scheduledRounds: rounds } : b));
+    const at = PRELIMS + 40 * MIN;
+    return buildLiveView(
+      snap({
+        now: at + 5 * MIN,
+        bouts,
+        live: [{
+          ...liveRow(byId(bouts, 102), "in", { period: 2, clock: "3:31", statusName: "STATUS_END_OF_ROUND" }),
+          updatedAt: pg(at + 5 * MIN - silentMs),
+          ...(pause ? { pause } : {}),
+        }],
+        samples: [[102, [{ state: "in", statusName: "STATUS_END_OF_ROUND", period: 2, displayClock: "3:31", byFighter: {}, sampledAt: pg(at) }]]],
+      }),
+    );
+  };
+  const PAUSE = { reason: "low_blow", round: 2, clock: "3:31" };
+
+  it("stays «combate», with ESPN's clock and no «Fin del R2» nor break", () => {
+    const view = stopped(PAUSE);
+    expect(view.state).toBe("combate");
+    expect(view.focus?.pause).toEqual(PAUSE);
+    expect(view.focus).toMatchObject({ clock: "3:31", status: null });
+    expect(view.focus?.stopped).toBeUndefined();
+    expect(view.srMessage).toBe(
+      "Combate parado por golpe bajo: Aleksandre Topuria contra Santiago Luna. No ha terminado.",
+    );
+    // the control: with no pause, ESPN's «End R2» with time left, held
+    expect(stopped(undefined).focus?.stopped).toBe(true);
+  });
+
+  it("nor «Esperando al ganador» when it is the last round", () => {
+    expect(stopped(PAUSE, 2).state).toBe("combate");
+    expect(stopped(undefined, 2).state).toBe("sellando");
+  });
+
+  it("with no reason, or one we do not know: «Combate parado», nothing made up", () => {
+    for (const reason of [null, "glove"]) {
+      expect(stopped({ ...PAUSE, reason }).srMessage).toBe(
+        "Combate parado: Aleksandre Topuria contra Santiago Luna. No ha terminado.",
+      );
+    }
+  });
+
+  it("the writer down for 2 min: nobody knows if it goes on → no notice, and no end nor break made up either", () => {
+    for (const rounds of [3, 2]) {
+      const alive = stopped(PAUSE, rounds, 119_000);
+      expect(alive.focus?.pause).toEqual(PAUSE);
+      for (const silent of [121_000, 4 * MIN]) {
+        const view = stopped(PAUSE, rounds, silent);
+        expect(view.state).toBe("combate");
+        expect(view.focus?.pause).toBeUndefined();
+        expect(view.focus?.clockHeld).toBeUndefined();
+        expect(view.focus?.stopped).toBeUndefined();
+        expect(view.focus).toMatchObject({ clock: "3:31", status: null });
+        expect(view.srMessage).toBe("En curso: Aleksandre Topuria contra Santiago Luna.");
+      }
+    }
+  });
+});
+
+// [n-20] The second sign: ESPN marks the pause late. 22271 (401937587, 13-dic), its real samples:
+// R2 3:31 «in progress» from 01:21:54Z to 01:26:48Z, with no pause (the one before, at 4:15, was lifted).
+describe("buildLiveView · 22271: ESPN's clock stands still and it has not said why", () => {
+  // the night of 13-dic moved to this file's card: 01:21:54Z is PRELIMS + 40 min
+  const HELD = PRELIMS + 40 * MIN;
+  const at = (clock: string) => HELD + Date.parse(`2026-12-13T${clock}Z`) - Date.parse("2026-12-13T01:21:54Z");
+  type Over = { row?: LiveOpts; tail?: Partial<FightTimelineSample>; pause?: LiveFightStats["pause"]; pass?: string | null; state?: "in" | "post" };
+  const seen = (clock: string, { row = {}, tail = {}, pause, pass = clock, state = "in" }: Over = {}) => {
+    const bouts = afterOpener();
+    const smp = (over: Partial<FightTimelineSample>, ms: number): FightTimelineSample => ({
+      state: "in", statusName: "STATUS_IN_PROGRESS_2", period: 2, displayClock: "3:31", byFighter: {}, sampledAt: pg(ms), ...over,
+    });
+    return buildLiveView(
+      snap({
+        now: at(clock),
+        bouts,
+        live: [{
+          ...liveRow(byId(bouts, 102), state, { period: 2, clock: "3:31", statusName: "STATUS_IN_PROGRESS_2", ...row }),
+          updatedAt: pass && pg(at(pass)),
+          ...(pause ? { pause } : {}),
+        }],
+        samples: [
+          [102, [
+            smp({ displayClock: "4:15" }, HELD - 40_000),
+            smp(tail, HELD),
+            // a figure ESPN corrected with the clock still: the same standstill
+            smp(tail, HELD + 31_000),
+          ]],
+        ],
+      }),
+    ).focus;
+  };
+  const NEUTRAL = { round: 2, clock: "3:31" };
+
+  it("01:23:16 (82 s): nothing yet; 01:23:30 (96 s): the neutral notice", () => {
+    expect(seen("01:23:16")?.clockHeld).toBeUndefined();
+    expect(seen("01:23:23")?.clockHeld).toBeUndefined();
+    expect(seen("01:23:24")?.clockHeld).toEqual(NEUTRAL);
+    const focus = seen("01:23:30");
+    expect(focus).toMatchObject({ state: "live", clock: "3:31", clockHeld: NEUTRAL });
+    expect(focus?.pause).toBeUndefined();
+    expect(focus?.stopped).toBeUndefined();
+  });
+
+  it("01:27:21: ESPN's mark arrives → the notice with its reason, not this one", () => {
+    const pause = { reason: "low_blow", round: 2, clock: "3:31" };
+    const focus = seen("01:27:21", { row: { statusName: "STATUS_END_OF_ROUND" }, pause });
+    expect(focus?.pause).toEqual(pause);
+    expect(focus?.clockHeld).toBeUndefined();
+    // and with the status still «in progress»
+    expect(seen("01:27:21", { pause })?.clockHeld).toBeUndefined();
+  });
+
+  it("01:29:16: the final → nothing", () => {
+    expect(seen("01:29:16", { state: "post", row: { clock: "1:28" } })?.clockHeld).toBeUndefined();
+  });
+
+  it("the clock goes down or the round changes → gone, even before the new sample", () => {
+    expect(seen("01:25:19", { row: { clock: "3:12" } })?.clockHeld).toBeUndefined();
+    expect(seen("01:25:19", { row: { period: 3 } })?.clockHeld).toBeUndefined();
+  });
+
+  it("the round run out, or a break, is no standstill", () => {
+    for (const clock of ["0:01", "0:00", "-"]) {
+      expect(seen("01:25:19", { row: { clock }, tail: { displayClock: clock } })?.clockHeld, clock).toBeUndefined();
+    }
+    const end = { statusName: "STATUS_END_OF_ROUND" };
+    expect(seen("01:25:19", { row: end, tail: end })?.clockHeld).toBeUndefined();
+  });
+
+  it("the writer down: five minutes since its last pass say nothing of ESPN", () => {
+    // it fell right after the sample, and once the clock had stood for 96 s
+    expect(seen("01:26:54", { pass: "01:22:04" })?.clockHeld).toBeUndefined();
+    expect(seen("01:28:30", { pass: "01:23:30" })?.clockHeld).toBeUndefined();
+  });
+
+  it("the screen reader hears it too, and never that the fight is stopped", () => {
+    const bouts = afterOpener();
+    const said = buildLiveView(
+      snap({
+        now: at("01:23:30"),
+        bouts,
+        live: [liveRow(byId(bouts, 102), "in", { period: 2, clock: "3:31" })],
+        samples: [[102, [{ state: "in", statusName: "STATUS_IN_PROGRESS", period: 2, displayClock: "3:31", byFighter: {}, sampledAt: pg(HELD) }]]],
+      }),
+    );
+    expect(said.state).toBe("combate");
+    expect(said.srMessage).toBe(
+      "En curso: Aleksandre Topuria contra Santiago Luna. El reloj está parado y ESPN aún no dice por qué.",
+    );
+  });
+});
+
+describe("buildLiveView · rows, counts and the 50 %", () => {
+  // [n-20] (the owner, 13-dic, option 1A): the order of the night, 1 → N, from
+  // before it starts until it ends; only then the official order.
+  const order = (view: ReturnType<typeof buildLiveView>) => view.rows.map((r) => r.position);
+
+  it("n-20: 1 → N in the order of the night, whatever is on, next or finished", () => {
+    expect(order(buildLiveView(snap({ now: PRELIMS - 60 * MIN })))).toEqual([1, 2, 3, 4]);
+
+    const bouts = afterOpener();
+    const live = buildLiveView(
+      snap({ now: PRELIMS + 40 * MIN, bouts, live: [liveRow(byId(bouts, 102), "in", { period: 1 })] }),
+    );
+    expect(live.state).toBe("combate");
+    expect(live.rows.map((r) => r.bout.fightId)).toEqual([101, 102, 103, 104]);
+    expect(order(live)).toEqual([1, 2, 3, 4]);
 
     const done = withResult(bouts, 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
     const after = buildLiveView(snap({ now: MAIN - 10 * MIN, bouts: done }));
-    // The main card first now; inside it, 103 (up next: its slot has not
-    // started) goes first (s22, the fight that is due on top).
     expect(after.rows.find((r) => r.bout.fightId === 103)?.state).toBe("next");
-    expect(after.rows.map((r) => r.bout.fightId)).toEqual([103, 104, 102, 101]);
+    expect(order(after)).toEqual([1, 2, 3, 4]);
   });
 
-  it("s22: inside its block, the fight on goes first; the rest keep their order", () => {
-    // The opener (101, the LAST prelim in the list) is on: it tops the prelims.
-    const bouts = card();
-    const view = buildLiveView(
-      snap({ now: PRELIMS + 10 * MIN, bouts, live: [liveRow(byId(bouts, 101), "in", { period: 1 })] }),
-    );
-    expect(view.state).toBe("combate");
-    expect(view.rows.map((r) => r.bout.fightId)).toEqual([101, 102, 104, 103]);
-  });
-
-  it("s22: the fight up next (a deduced «live») goes first in its block too, never out of it", () => {
-    // Between the two prelims: 101 done, 102 deduced from the order (not
-    // confirmed by ESPN) → «next». It is already the first prelim; the main
-    // card stays in its own block, in its own order.
-    const view = buildLiveView(snap({ now: PRELIMS + 30 * MIN, bouts: afterOpener() }));
-    expect(view.rows.find((r) => r.bout.fightId === 102)?.state).toBe("next");
-    expect(view.rows.map((r) => r.bout.fightId)).toEqual([102, 101, 104, 103]);
-    // The main event (104, first in the main card's list) does not jump the
-    // block when it is on: it is already first, and 103 stays second.
-    let done = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
-    done = withResult(done, 103, { winnerId: 6, method: "Submission", endRound: 1, endTime: "3:30" });
-    const onMain = buildLiveView(
-      snap({ now: MAIN + 40 * MIN, bouts: done, live: [liveRow(byId(done, 104), "in", { period: 1 })] }),
-    );
-    expect(onMain.rows.map((r) => r.bout.fightId)).toEqual([104, 103, 102, 101]);
-  });
-
-  it("s22: with two slots of prelims the fight on is lifted inside ITS slot, so the page's blocks stay whole", () => {
-    // An early prelim on (105, early_prelims) under two prelims and two main
-    // card fights: it tops the early prelims, after the prelims block, and
-    // never cuts that block in two (the page draws one group per run of a slot).
+  it("n-20: with early prelims, each slot is one run, in the order of the night", () => {
     const early: EventBout = { ...bout(105, 6, "prelims", fighter(9, "Ana Uno"), fighter(10, "Eva Dos"), null), cardSegment: "early_prelims" };
     const early2: EventBout = { ...bout(106, 5, "prelims", fighter(11, "Ida Tres"), fighter(12, "Uma Cuatro"), null), cardSegment: "early_prelims" };
-    const bouts = [...card(), early2, early];
     const view = buildLiveView(
-      snap({ now: PRELIMS + 5 * MIN, bouts, live: [liveRow(early, "in", { period: 1 })] }),
+      snap({ now: PRELIMS + 5 * MIN, bouts: [...card(), early2, early], live: [liveRow(early, "in", { period: 1 })] }),
     );
-    expect(view.state).toBe("combate");
-    // Before: 102, 101, 106, 105 | 104, 103. Now 105 tops the early prelims only.
     expect(view.rows.map((r) => `${r.bout.cardSegment}:${r.bout.fightId}`)).toEqual([
-      "prelims:102",
-      "prelims:101",
       "early_prelims:105",
       "early_prelims:106",
-      "main:104",
+      "prelims:101",
+      "prelims:102",
       "main:103",
+      "main:104",
     ]);
   });
 
-  it("a withdrawn prelim left «pending» does not keep the prelims first once the main card is on", () => {
+  it("a withdrawn prelim left «pending» keeps its place; over, the official order", () => {
     // 101 was pulled mid-night and never marked cancelled (event 1062).
     let bouts = withResult(card(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
     const onMain = buildLiveView(
@@ -891,8 +1068,7 @@ describe("buildLiveView · rows, counts and the 50 %", () => {
     );
     expect(onMain.state).toBe("combate");
     expect(onMain.rows.find((r) => r.bout.fightId === 101)?.state).toBe("pending");
-    // 103 is on: first in the main card (s22); the prelims, after it.
-    expect(onMain.rows.map((r) => r.bout.fightId)).toEqual([103, 104, 102, 101]);
+    expect(order(onMain)).toEqual([1, 2, 3, 4]);
 
     bouts = withResult(bouts, 103, { winnerId: 6, method: "Submission", endRound: 1, endTime: "3:30" });
     bouts = withResult(bouts, 104, { winnerId: 8, method: "KO/TKO", endRound: 2, endTime: "4:58" });

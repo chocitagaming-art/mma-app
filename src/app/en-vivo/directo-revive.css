@@ -52,17 +52,7 @@
   }
   .dir .rv__f { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
   .dir .rv__f--b { flex-direction: row-reverse; text-align: right; }
-  .dir .rv__face {
-    position: relative;
-    width: 64px;
-    height: 64px;
-    flex: none;
-    clip-path: var(--cut-oct);
-    background: var(--plate-2);
-    overflow: hidden;
-  }
-  .dir .rv__face--r { box-shadow: inset 0 0 0 2px var(--tally-fill); }
-  .dir .rv__face--b { box-shadow: inset 0 0 0 2px var(--blue-fill); }
+  .dir .rv__face { --h: 96px; }
   .dir .rv__n { min-width: 0; }
   .dir .rv__n strong {
     display: block;
@@ -311,7 +301,7 @@
     .dir .rv__f--b { flex-direction: column; align-items: flex-end; }
     .dir .rv__n { max-width: 100%; }
     .dir .rv__n strong { white-space: normal; overflow: visible; overflow-wrap: anywhere; font-size: 1.45rem; }
-    .dir .rv__face { width: 46px; height: 46px; }
+    .dir .rv__face { --h: 66px; }
     .dir .rv__res { min-height: 104px; }
     .dir .rv__clock { margin-left: 0; }
     .dir .rv__ctrl .btn { flex: 1 1 auto; }

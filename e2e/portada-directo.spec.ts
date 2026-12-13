@@ -68,6 +68,64 @@ for (const width of [390, 1440]) {
   });
 }
 
+// [n-18] (the owner, 12-dic): with the 1097 on the air the home's ticker still ran the results of
+// the event before. On the night it runs the card's, the same lines as /en-vivo. The canned night
+// (EN_VIVO_FIXTURE=1 + the en_vivo_fixture cookie) serves both pages here.
+const cinta = (page: Page) =>
+  page
+    .locator("main .tkwrap")
+    .first()
+    .evaluate((el) => {
+      const clean = (node: Element | null) => (node?.textContent ?? "").replace(/\s+/g, " ").trim();
+      return {
+        rotulo: clean(el.querySelector(".ticker__lbl")),
+        live: el.querySelector(".ticker")?.getAttribute("data-live"),
+        lineas: [...el.querySelectorAll(".ticker__set:not([aria-hidden]) .ticker__item b")].map((b) => clean(b.parentElement)),
+      };
+    });
+
+for (const { estado, live, rotulo } of [
+  { estado: "combate", live: "true", rotulo: /^En directo/ },
+  { estado: "terminado", live: "false", rotulo: /^Resultados/ },
+]) {
+  test(`la cinta, con la velada en «${estado}»: los resultados de esa noche, los mismos que en /en-vivo`, async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    const host = new URL(baseURL ?? "http://localhost:3217").hostname;
+    await context.addCookies([{ name: "en_vivo_fixture", value: estado, domain: host, path: "/" }]);
+    await abrirPortada(page, LIVE, 390);
+    const portada = await cinta(page);
+    expect(portada.rotulo, "¿el servidor no está en modo de datos fijos (EN_VIVO_FIXTURE=1)?").toMatch(rotulo);
+    expect(portada.live).toBe(live);
+    expect(portada.lineas.length, "la cinta no lleva ningún resultado").toBeGreaterThan(0);
+    expect(portada.lineas.join(" | ")).toContain(" gana a ");
+    // The home keeps its «▶ Shorts» in the ticker.
+    await expect(page.locator("main .tkwrap").first().getByRole("button", { name: /Shorts/i })).toBeVisible();
+    await page.goto("/en-vivo");
+    await expect(page.locator(`[data-en-vivo-fixture="${estado}"]`)).toHaveCount(1);
+    expect(await cinta(page)).toEqual(portada);
+  });
+}
+
+test("la cinta, sin velada en marcha (también la víspera): la de siempre, nunca «En directo»", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const host = new URL(baseURL ?? "http://localhost:3217").hostname;
+  await context.addCookies([{ name: "en_vivo_fixture", value: "sin", domain: host, path: "/" }]);
+  await abrirPortada(page, { phase: "none" }, 390);
+  const semana = await cinta(page);
+  expect(semana.live).toBe("false");
+  expect(semana.rotulo).toMatch(/^(Resultados|Shorts de la UFC)/);
+  // The eve: the same ticker as any other day of the week.
+  await context.addCookies([{ name: "en_vivo_fixture", value: "previa", domain: host, path: "/" }]);
+  await page.reload();
+  expect(await cinta(page)).toEqual(semana);
+});
+
 test("sin velada y en la víspera la portada también va sin franja (lleva la cinta siempre)", async ({ page }) => {
   for (const payload of [
     { phase: "none" },

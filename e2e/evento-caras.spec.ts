@@ -533,7 +533,7 @@ test(`${EVENTO_FIJO} (UFC 333, con resultados): la cara de cada luchador, el per
     expect.soft(m.fotn, `${donde}: ninguna «Pelea de la noche»`).toBeGreaterThan(0);
     expect.soft(m.potn, `${donde}: ninguna «Actuación de la noche»`).toBeGreaterThan(0);
     // «Favorito de las casas» por tramo: la 1093 tiene los tres, y con tres
-    // columnas «PRELIMINARES INICIALES» se montaba sobre la de al lado (108 px
+    // columnas «PRELIMINARES TEMPRANAS» se montaba sobre la de al lado (108 px
     // de texto en 84-116 px de columna, de 360 a 1440).
     const etiquetas = await page.locator(".acierto__split dt").evaluateAll((dts) =>
       dts.map((dt) => {
@@ -804,6 +804,8 @@ test("/ufc-hoy: la cartelera con la cara de cada luchador y el estelar con sus d
 type BloqueEnVivo = {
   estado: string;
   clase: string;
+  /** [n-20] el combate terminado con la velada en marcha: una línea, sin caras ni placa */
+  linea: boolean;
   filaTop: number;
   caras: number[];
   columna: number;
@@ -818,6 +820,7 @@ async function bloquesEnVivo(page: Page): Promise<BloqueEnVivo[]> {
         return {
           estado: st?.textContent?.replace(/\s+/g, " ").trim() ?? "",
           clase: [...fila.classList].find((c) => c.startsWith("fr--")) ?? "",
+          linea: fila.classList.contains("frl"),
           filaTop: Math.round(fila.getBoundingClientRect().top + window.scrollY),
           caras: [...fila.querySelectorAll<HTMLElement>(".fr__av")].map((c) =>
             Math.round(c.getBoundingClientRect().width),
@@ -858,6 +861,8 @@ for (const fijo of ["combate", "previa"] as const) {
       expect(bloques.length, `${donde}: filas`).toBe(12);
       for (const b of bloques) {
         expect.soft(b.clase, `${donde}: una fila sin su clase de estado`).toMatch(/^fr--(fin|live|seal|next|pend)$/);
+        expect.soft(b.linea, `${donde}: en una línea, solo los terminados`).toBe(b.clase === "fr--fin");
+        if (b.linea) continue;
         expect.soft(b.estado, `${donde}: la columna de estado dice «${b.estado}»`).toMatch(PLACA_EN_VIVO);
         expect.soft(b.caras, `${donde}: las caras de «${b.estado}»`).toEqual([CARA_EN_VIVO(width), CARA_EN_VIVO(width)]);
         // Por encima de 1100 la columna de estado es la de la maqueta: 150 px.

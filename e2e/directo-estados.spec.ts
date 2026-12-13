@@ -351,8 +351,8 @@ for (const { name, rounds, firstResult } of TURNEROS) {
           st: await documentRect(page, ".dir .st"),
         }));
         // The texts that matter are whole: «Combate N de M» (the <b> of the
-        // line) ends inside it, and the freshness line («… la tele puede ir por
-        // detrás», the warning against spoilers) is not cut.
+        // line) ends inside it, and the freshness line («… la tele puede no ir
+        // a la par», the warning against spoilers) is not cut.
         const text = await page.evaluate(() => {
           const line = document.querySelector(".dir .st__t") as HTMLElement;
           const bold = line.querySelector("b") as HTMLElement;
@@ -460,7 +460,7 @@ for (const { name, rounds, firstResult } of TURNEROS) {
 }
 
 // «entre» has no rounds: ESPN's label is the countdown's, and the longest one
-// («Empiezan las preliminares iniciales (16:00 CET) en», ~440 px) lost the time
+// («Empiezan las preliminares tempranas (16:00 CET) en», ~440 px) lost the time
 // at 360-375 px with a one-line ellipsis. Now it takes the rounds' room on the
 // phone (up to three lines): never cut, and .st just as tall. The canned
 // «entre» says «Estado en ESPN · A continuación» (the main card has started),
@@ -499,7 +499,7 @@ test("«entre»: la etiqueta de ESPN no sale cortada en ningún ancho, ni la má
           .nextNode() as Text;
         const original = { label: textNode.data, figure: figure.data };
         const stBefore = st.getBoundingClientRect().height;
-        textNode.data = "Empiezan las preliminares iniciales (16:00 CET) en";
+        textNode.data = "Empiezan las preliminares tempranas (16:00 CET) en";
         figure.data = "180 min";
         const long = cut();
         const stWith = st.getBoundingClientRect().height;
@@ -509,7 +509,7 @@ test("«entre»: la etiqueta de ESPN no sale cortada en ningún ancho, ni la má
       }),
     );
     expect(m.real, `${width} px: «${m.real.text}» sale cortada`).toEqual({ text: m.real.text, wide: false, tall: false });
-    expect(m.long, `${width} px: «Empiezan las preliminares iniciales (16:00 CET) en» sale cortada`).toEqual({
+    expect(m.long, `${width} px: «Empiezan las preliminares tempranas (16:00 CET) en» sale cortada`).toEqual({
       wide: false,
       tall: false,
     });
@@ -552,6 +552,49 @@ test("la línea de estado mide lo mismo en todos los estados con velada, en cada
 // P2 of the same review: in «previa» on the phone the line «12 combates · abre
 // la noche Yousaf vs. Mitchell» was cut mid-surname. The opener is optional
 // words (.opt) now: the phone drops them whole and the line ends clean.
+// [n-18] The owner, 12-dic: in a 390 px window with the night over and a five-round main event,
+// «R1 · 0:56» ran over the R5. The figure was sized on 100vw, which counts a scrollbar that takes
+// room (15 px on Windows), so its row was narrower than it thought. Playwright's scrollbars take
+// none: the page is narrowed by hand with the bar's 15 px, which leaves 100vw as it was.
+test("[n-18] a cinco asaltos, la cifra de ESPN no pisa el R5, tampoco con una barra de scroll que ocupa sitio", async ({
+  context,
+  baseURL,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "escritorio-dark", "los anchos se ponen a mano: un proyecto basta");
+  test.setTimeout(120_000);
+  const page = await context.newPage();
+  await fakeYouTubeEmbeds(page);
+  await setRounds(context, baseURL, 5);
+  for (const state of ["terminado", "resultado"] as const) {
+    await openState(page, context, baseURL, state);
+    await expect(page.locator(".dir .st .rounds li")).toHaveCount(5);
+    for (const bar of [0, 15]) {
+      await page.evaluate((px) => {
+        document.documentElement.style.paddingRight = `${px}px`;
+      }, bar);
+      for (const width of [320, 360, 390, 430]) {
+        await page.setViewportSize({ width, height: 844 });
+        const m = await settled(() =>
+          page.evaluate(() => {
+            const last = document.querySelector(".dir .st .rounds li:last-child")!.getBoundingClientRect();
+            const num = document.querySelector(".dir .st .espn .num") as HTMLElement;
+            const range = document.createRange();
+            range.selectNodeContents(num);
+            const text = range.getBoundingClientRect();
+            const row = document.querySelector(".dir .st__r")!.getBoundingClientRect();
+            return { text: num.textContent, gap: text.left - last.right, over: text.right - row.right };
+          }),
+        );
+        const where = `«${state}», ${width} px, barra de ${bar} px: «${m.text}»`;
+        expect(m.text, where).toMatch(/^R\d · \d+:\d\d$/);
+        expect(m.gap, `${where} pisa el R5`).toBeGreaterThanOrEqual(6);
+        expect(m.over, `${where} se sale de su fila`).toBeLessThanOrEqual(0.5);
+      }
+    }
+  }
+  await page.close();
+});
+
 test("«previa»: la línea de estado no sale cortada en el móvil", async ({ context, baseURL }, testInfo) => {
   test.skip(testInfo.project.name !== "escritorio-dark", "los anchos se ponen a mano: un proyecto basta");
   const page = await context.newPage();
@@ -1301,39 +1344,49 @@ test("teclado: el foco se ve en las filas de la cartelera", async ({ page, conte
 // dot and the «Finalizada» ones the wider V/D box, so the red corner's face and name slid ~15 px right
 // and the blue's ~15 px left. The mark now sits in one fixed slot (.fr__mk). Measured on the TEXT of
 // each name (a Range over its first text node), not on its box: the text is what the eye lines up.
+// [n-20] With the night on the finished fights are one line (.frl: no faces, no corners), so the full
+// finished rows are measured in «terminado» and the ones to come in «entre»: both in the same place.
 test("«Resultados»: los nombres y las caras de las filas terminadas y por empezar van alineados, en cada ancho", async ({
   page,
   context,
   baseURL,
 }) => {
+  test.setTimeout(120_000);
   await fakeYouTubeEmbeds(page);
-  await openState(page, context, baseURL, "entre");
-  for (const width of [...WIDTHS, 1475]) {
-    await page.setViewportSize({ width, height: 900 });
-    const m = await settled(() =>
-      page.evaluate(() => {
-        const textOf = (el: Element) => {
-          const node = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim());
-          if (!node) throw new Error("un nombre sin texto");
-          const range = document.createRange();
-          range.selectNodeContents(node);
-          return range.getBoundingClientRect();
+  const read = () =>
+    page.evaluate(() => {
+      const textOf = (el: Element) => {
+        const node = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim());
+        if (!node) throw new Error("un nombre sin texto");
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getBoundingClientRect();
+      };
+      return [...document.querySelectorAll('.dir a[data-testid="bout-row"]:not(.frl)')].map((row) => {
+        const red = row.querySelector(".fr__f--r") as HTMLElement;
+        const blue = row.querySelector(".fr__f--b") as HTMLElement;
+        return {
+          fin: row.classList.contains("fr--fin"),
+          redText: Math.round(textOf(red.querySelector(".fr__n")!).left * 10) / 10,
+          blueText: Math.round(textOf(blue.querySelector(".fr__n")!).right * 10) / 10,
+          redFace: Math.round((red.querySelector(".fr__av") as HTMLElement).getBoundingClientRect().left * 10) / 10,
+          blueFace: Math.round((blue.querySelector(".fr__av") as HTMLElement).getBoundingClientRect().right * 10) / 10,
         };
-        return [...document.querySelectorAll('.dir a[data-testid="bout-row"]')].map((row) => {
-          const red = row.querySelector(".fr__f--r") as HTMLElement;
-          const blue = row.querySelector(".fr__f--b") as HTMLElement;
-          return {
-            fin: row.classList.contains("fr--fin"),
-            redText: Math.round(textOf(red.querySelector(".fr__n")!).left * 10) / 10,
-            blueText: Math.round(textOf(blue.querySelector(".fr__n")!).right * 10) / 10,
-            redFace: Math.round((red.querySelector(".fr__av") as HTMLElement).getBoundingClientRect().left * 10) / 10,
-            blueFace: Math.round((blue.querySelector(".fr__av") as HTMLElement).getBoundingClientRect().right * 10) / 10,
-          };
-        });
-      }),
-    );
-    expect(m.some((r) => r.fin), `${width} px: «entre» sin filas terminadas`).toBe(true);
-    expect(m.some((r) => !r.fin), `${width} px: «entre» sin filas por empezar`).toBe(true);
+      });
+    });
+  const rows: Record<number, Awaited<ReturnType<typeof read>>> = {};
+  for (const state of ["entre", "terminado"] as const) {
+    await openState(page, context, baseURL, state);
+    for (const width of [...WIDTHS, 1475]) {
+      await page.setViewportSize({ width, height: 900 });
+      const m = await settled(read);
+      expect(m.length, `${width} px: «${state}» sin filas enteras`).toBeGreaterThan(0);
+      expect(m.every((r) => r.fin === (state === "terminado")), `${width} px: «${state}» con filas de otro estado`).toBe(true);
+      rows[width] = [...(rows[width] ?? []), ...m];
+    }
+  }
+  for (const width of [...WIDTHS, 1475]) {
+    const m = rows[width];
     for (const key of ["redText", "blueText", "redFace", "blueFace"] as const) {
       const values = m.map((r) => r[key]);
       const spread = Math.max(...values) - Math.min(...values);

@@ -4,7 +4,7 @@ import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { JaulaBand } from "@/components/broadcast/jaula-band";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { Fig, Titular } from "@/components/broadcast/titular";
-import { FighterHeadshot } from "@/components/fighter-headshot";
+import { PlateFace } from "@/components/plate-face";
 import { otherMeetings } from "@/lib/fight-frame";
 import { displayLastName } from "@/lib/fight-headline";
 import { formatDate, formatMethod, formatWeightClass } from "@/lib/format";
@@ -107,9 +107,12 @@ export function HeadToHeadMeetings({
                 <div className="hd__res">
                   {/* the winner's face (mock-up A); none without a winner */}
                   {winnerPair ? (
-                    <span className="hd__face">
-                      <FighterHeadshot name={winnerPair.name} headshotUrl={winnerPair.headshotUrl ?? null} size="sm" />
-                    </span>
+                    <PlateFace
+                      name={winnerPair.name}
+                      headshotUrl={winnerPair.headshotUrl ?? null}
+                      corner="none"
+                      className="hd__face"
+                    />
                   ) : null}
                   <div className="hd__w">
                     <span className={winner ? "plate plate--win" : "plate plate--dim"}>

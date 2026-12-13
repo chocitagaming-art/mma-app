@@ -34,7 +34,7 @@
     overflow: hidden;
     background: var(--air-plate-2);
   }
-  /* D9: a photo the CDN blocks turns NewsImage into its octagon (aria-hidden):
+  /* D9: a photo the CDN blocks turns NewsImage into our grey logo (aria-hidden):
      no frame, no placeholder, the card reads as text */
   .ficha .nw__m:has([aria-hidden]) {
     display: none;

@@ -14,9 +14,10 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/app/en-vivo/actions", () => ({ refrescarDirecto: async () => ({ ok: true }) }));
 
 import { AutoRefresh } from "@/components/live/auto-refresh";
-import { LiveHead, LiveTicker, liveRounds, liveTickerData } from "@/components/live/live-head";
+import { LiveHead, LiveTicker, liveRounds } from "@/components/live/live-head";
 import { cardPick, favoriteTally } from "@/lib/event-card";
 import { boutOutcome } from "@/lib/fight-result";
+import { liveTickerData } from "@/lib/live-ticker";
 import type { LivePageState, LiveRow, LiveView } from "@/lib/live-view-types";
 import type { EventBout, EventBoutFighter } from "@/lib/types";
 import type { RoundCall } from "@/lib/live-round-winner";
@@ -396,6 +397,45 @@ describe("LiveHead · the state line (.st), state by state", () => {
     expect(st).toContain("UFCStats lo confirma mañana");
   });
 
+  // [n-20] (the owner, 13-dic, option 8B): the round and the time over the judges' scoreboard, in the figure's place.
+  it("n-20: resultado with the cards: «R3 · 5:00 Decisión dividida» over the scoreboard, and the judges' count", () => {
+    const b = won(6, "blue", { method: "Decision" });
+    const judges = { method: "S-DEC", cards: [[29, 28], [28, 29], [28, 29]], votes: 2 } as LiveRow["judges"];
+    const rows = nightRows();
+    rows[6] = row(b, { state: "finished", judges });
+    const m = html(view("resultado", rows[6], rows));
+    const espn = block(m, "espn");
+    expect(text(espn)).toBe("R3 · 5:00 Decisión dividida Topuria 29 28 28 Luna 28 29 29 2 de 3 jueces, con Luna · oficial, mañana");
+    expect(espn).toContain('<table class="jb jb--head"');
+    expect(espn).not.toContain("num-l");
+    expect(text(block(m, "st__pl"))).toBe("Finalizada Provisional");
+
+    rows[6] = row(b, { state: "finished", judges: { method: "U-DEC", cards: [[28, 29], [28, 29], [27, 30]], votes: 3 } });
+    expect(text(block(html(view("resultado", rows[6], rows)), "espn"))).toContain("los 3 jueces, con Luna · oficial, mañana");
+    // a draw names no winner
+    const draw = bout(6, { method: "Decision", endRound: 3, endTime: "5:00" });
+    rows[6] = row(draw, { state: "finished", judges: { method: null, cards: [[28, 28], [28, 28], [29, 28]], votes: 0 } });
+    expect(text(block(html(view("resultado", rows[6], rows)), "espn"))).toBe(
+      "R3 · 5:00 Empate Topuria 28 28 29 Luna 28 28 28 UFCStats lo confirma mañana",
+    );
+  });
+
+  it("n-20: terminado, the main event's cards: the same block, and it says «Estelar»", () => {
+    const b = won(1, "red", { method: "Decision", endRound: 5 });
+    const rows = [row(b, { state: "finished", judges: { method: "U-DEC", cards: [[48, 47], [48, 47], [49, 46]], votes: 3 } })];
+    expect(text(block(html(view("terminado", rows[0], rows)), "espn"))).toBe(
+      "R5 · 5:00 Estelar · Decisión unánime Prochazka 48 48 49 Stirling 47 47 46 los 3 jueces, con Prochazka · oficial, mañana",
+    );
+  });
+
+  // [n-20] (11B): the head stays as in the fight; the notice is in the duel's slot.
+  it("n-20: a fight stopped by a foul keeps the clock: «Asalto 2 · quedan 3:31», «En curso»", () => {
+    const rows = nightRows({ onAir: { clock: "3:31", status: null, pause: { reason: "low_blow", round: 2, clock: "3:31" } } });
+    const m = html(view("combate", rows[6], rows), { period: 2 });
+    expect(text(block(m, "espn"))).toBe("Asalto 2 · quedan 3:31 en la última pasada");
+    expect(text(block(m, "st__pl"))).toBe("En curso");
+  });
+
   it("resultado with a no contest: «Sin resultado · en directo», never «Por Sin resultado»", () => {
     const rows = nightRows();
     rows[6] = row(bout(6, { method: "CNC", endRound: 1, endTime: "0:45" }), { state: "finished" });
@@ -544,15 +584,22 @@ describe("LiveHead · the state line (.st), state by state", () => {
     expect(rows).not.toMatch(/auto|fr|min-content|max-content/);
     // The label's row: one line, cut with an ellipsis (nothing essential is that long with rounds beside it).
     expect(rule(PHONE, ".dir .espn .lbl")).toMatch(/white-space: nowrap; overflow: hidden; text-overflow: ellipsis/);
-    // Five narrower rounds (5 × 34 + 4 × 6 = 194 px) and a figure that scales with the
-    // viewport: «R3 · 5:00» is ~4.9 em, and 328 - 194 - 10 px at 360 is 124 px.
+    // Five narrower rounds (5 × 34 + 4 × 6 = 194 px) and a figure that scales with the row:
+    // «R3 · 5:00» is ~4.9 em, and 328 - 194 - 10 px at 360 is 124 px.
     expect(rule(PHONE, ".dir .rd")).toMatch(/min-width: 34px/);
     expect(rule(PHONE, ".dir .rounds")).toMatch(/gap: 6px/);
-    expect(rule(PHONE, ".dir .espn .num")).toMatch(/font-size: clamp\([^;]*100vw - 236px\) \/ 5[^;]*\)/);
+    // [n-18] Measured on the ROW itself (cqi), not on 100vw: 100vw counts a scrollbar that takes
+    // room (15 px), so the figure was too big for its row and ran over the R5.
+    expect(r).toMatch(/container: st-r \/ inline-size/);
+    const figure = rule(PHONE, ".dir .espn .num");
+    expect(figure).toMatch(/font-size: clamp\([^;]*100cqi - 204px\) \/ 5[^;]*\)/);
+    // 100vw only as the fallback for Safari 15 (no cqi): written BEFORE, so cqi wins wherever it exists.
+    expect(figure.match(/font-size:/g)).toHaveLength(2);
+    expect(figure).toMatch(/100vw - 236px\) \/ 5[^;]*;\s*font-size:[^;]*100cqi - 204px/);
   });
 
   it("P0-4 on the phone, «entre»: with no rounds, ESPN's label takes their room, up to three lines, so it is never cut", () => {
-    // «Empiezan las preliminares iniciales (16:00 CET) en» is ~440 px: one line
+    // «Empiezan las preliminares tempranas (16:00 CET) en» is ~440 px: one line
     // with an ellipsis lost the time at 360-375. Without rounds (previa, entre)
     // the label spans both reserved rows beside the figure: the same height.
     const solo = rule(PHONE, ".dir .st__r--solo");
@@ -708,7 +755,7 @@ describe("LiveHead · freshness (AutoRefresh inside the state line)", () => {
     expect(fresh).toMatch(/--per:20s/);
     expect(fresh).toContain('class="fresh__bar"');
     expect(text(fresh)).toContain("Próxima pasada en menos de 20 s");
-    expect(text(fresh)).toContain("la tele puede ir por detrás");
+    expect(text(fresh)).toContain("la tele puede no ir a la par");
     expect(fresh).not.toMatch(/Actualizado hace/);
   });
 
@@ -828,9 +875,59 @@ describe("LiveTicker: the ticker, live and without Shorts (D7)", () => {
       items: expected,
       live: true,
     });
-    // Only a no contest so far (no winner line): the band stays as well.
-    const nc = [row(bout(12, { method: "CNC" }), { state: "finished" }), ...rows.slice(1)];
-    expect(liveTickerData(view("resultado", nc[0], nc), EVENT, NOW)?.items).toEqual(expected);
+    // Only a no contest so far: it IS a result ([n-18]), so the band tells it.
+    const nc = [row(bout(12, { method: "CNC", endRound: 2, endTime: "1:28" }), { state: "finished" }), ...rows.slice(1)];
+    expect(liveTickerData(view("resultado", nc[0], nc), EVENT, NOW)?.items).toEqual([
+      { name: "Yousaf – Mitchell", text: "· Sin resultado · R2" },
+    ]);
+  });
+
+  // [n-18] The owner, 12-dic: Hooper-Padilla ended in a no contest and the ticker skipped it.
+  it("[n-18] un sin resultado y un empate también tienen su línea, con los dos nombres y en su orden", () => {
+    const rows = nightRows();
+    const at = (minute: number) => new Date(Date.UTC(2026, 10, 21, 16, minute));
+    rows[4] = row(bout(8, { method: "CNC", endRound: 2, endTime: "1:28" }), { state: "finished", endedAt: at(30) });
+    rows[5] = row(bout(7, { method: "M-DEC", endRound: 3, endTime: "5:00" }), { state: "finished", endedAt: at(50) });
+    rows[3] = row(won(9, "red"), { state: "finished", endedAt: at(10) });
+    const data = liveTickerData(view("combate", rows[6], rows), EVENT, NOW)!;
+    expect(data.items).toHaveLength(6);
+    expect(data.items.slice(0, 3)).toEqual([
+      { name: "Bautista – Falcao", text: "· Empate · R3" },
+      { name: "Siete – Siete", text: "· Sin resultado · R2" },
+      { name: "Ocho", text: "gana a Ocho · Decisión · R3 5:00" },
+    ]);
+    // At the end too, and an overturned result keeps its own words; with no round, no «R».
+    const end = rows.map((r) => (r.outcome == null ? row(won(r.bout.boutOrder!, "red"), { state: "finished" as const }) : r));
+    end[0] = row(bout(12, { method: "Overturned" }), { state: "finished" });
+    const last = liveTickerData(view("terminado", end[11], end), EVENT, NOW)!;
+    expect(last.items).toHaveLength(12);
+    expect(last.items).toContainEqual({ name: "Yousaf – Mitchell", text: "· Resultado anulado" });
+  });
+
+  // The 1097, 12-dic: Montague won and the base said CNC WITH her as the winner for hours. The two
+  // facts contradict each other, so the ticker says neither (as before [n-18]); it never denies a win.
+  it("[n-18] un «sin resultado» que trae ganador es un dato contradictorio: sin línea hasta que se arregle", () => {
+    const rows = nightRows();
+    rows[5] = row(won(7, "red", { method: "CNC", endRound: 2, endTime: "2:20" }), { state: "finished" });
+    expect(rows[5].outcome).toBe("nc");
+    const items = liveTickerData(view("combate", rows[6], rows), EVENT, NOW)!.items;
+    expect(items).toHaveLength(5);
+    expect(JSON.stringify(items)).not.toMatch(/Sin resultado|Bautista|Falcao/);
+  });
+
+  // Codex, 13-dic: a finish whose winner is still missing is not a draw.
+  it.each(["KO/TKO", "SUB - Kimura", "DQ"])("[n-18] %s sin ganador todavía no es un «Empate»: sin línea", (method) => {
+    const rows = nightRows();
+    rows[5] = row(bout(7, { method, endRound: 1, endTime: "0:56" }), { state: "finished" });
+    const items = liveTickerData(view("combate", rows[6], rows), EVENT, NOW)!.items;
+    expect(items).toHaveLength(5);
+    expect(JSON.stringify(items)).not.toMatch(/Empate|Bautista|Falcao/);
+  });
+
+  it("[n-18] un combate acabado sin ganador NI método (ESPN aún no lo ha dado) sigue sin línea", () => {
+    const rows = nightRows();
+    rows[5] = row(bout(7), { state: "finished" });
+    expect(liveTickerData(view("combate", rows[6], rows), EVENT, NOW)!.items).toHaveLength(5);
   });
 
   it("at the end: «Resultados · UFC Doha · 21 nov», not live", () => {
@@ -892,7 +989,7 @@ describe("ESPN's label: the method's detail never cuts «en directo» on a phone
 // [t6-4] Mejora 3, option 3 + 3b-2: the pills R1-R5 that are already there take
 // the colour of whoever landed more significant strikes in each CLOSED round
 // (lib/live-round-winner.ts); a corner marks a tie-break, the line under says
-// «Más golpes: X n · Y m» and the warning. Without `rounds`, today's markup.
+// «Asaltos con más golpes: X n · Y m» and the warning. Without `rounds`, today's markup.
 describe("[t6-4] las pastillas de los asaltos, pintadas de quien hizo más golpes", () => {
   const onAir = () => {
     const rows = nightRows();
@@ -920,7 +1017,7 @@ describe("[t6-4] las pastillas de los asaltos, pintadas de quien hizo más golpe
     expect(out).toMatch(/<li class="rd rd--live" aria-label="Asalto 3: en curso">R3<\/li>/);
     const legend = block(out, "rd-l");
     // Review 8-dic (Codex, finding 6): the R2 was not «más golpes» (7 a 7): apart, and whose in the note
-    expect(text(legend)).toMatch(/^Más golpes: \S+ 1 · \S+ 0 · 1 desempatado R2: 7 a 7, desempata 1 derribo de \S+ · no es la tarjeta de los jueces$/);
+    expect(text(legend)).toMatch(/^Asaltos con más golpes: \S+ 1 · \S+ 0 · 1 desempatado R2: 7 a 7, desempata 1 derribo de \S+ · no es la tarjeta de los jueces$/);
     expect(legend).toContain('<b class="rd-l__r">');
     expect(legend).toContain('<b class="rd-l__b">');
   });

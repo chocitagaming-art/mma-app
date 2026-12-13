@@ -41,6 +41,18 @@ describe("evento.css: the card rows' faces (r-9)", () => {
   });
 });
 
+describe("evento.css: «Favorito de las casas» by section", () => {
+  // [n-18] «Preliminares tempranas» is longer than «Preliminares iniciales» was: in a box of
+  // 240-272 px (320-352 px phones, 904-1180 px desktops) its figure fell to a second row. There the
+  // labels go at 100 % stretch and .03em (202 → 172 px, measured on the 1093).
+  it("[n-18] in a narrow box the three-row split's labels are set narrower", () => {
+    expect(css).toMatch(/\.evd \.acierto__split--rows \{[^}]*container: acierto-split \/ inline-size;/);
+    expect(css).toMatch(
+      /@container acierto-split \(max-width: 272px\) \{\s*\.evd \.acierto__split--rows dt \{\s*font-stretch: 100%;\s*letter-spacing: 0\.03em;/,
+    );
+  });
+});
+
 // caras-busto (the owner, 11-dic, option A of maqueta-cabezas): on /eventos and
 // /ufc-hoy the face has no box: a bigger bust over a thin rule. Its column is
 // exactly as tall as the photo card-row.tsx paints (BUST_BOX): 76 × 88 px,

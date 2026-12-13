@@ -65,9 +65,8 @@
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:72px; --s9:112px;
   --gut:clamp(16px,4vw,56px); --max:1320px;
 
-  /* radii: none. Shapes come from cuts: plate cut, 12° parallelogram, octagon */
+  /* radii: none. Shapes come from cuts: plate cut, 12° parallelogram */
   --cut-plate:polygon(0 0,100% 0,calc(100% - .55em) 100%,0 100%);
-  --cut-oct:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%);
 
   /* motion */
   --ease-out:cubic-bezier(0.16,1,0.3,1);    /* everything that arrives */
@@ -2148,6 +2147,18 @@ textarea.inp{min-height:216px;resize:vertical}
 }
 }
 /* fin «La pelea» · la película del acta */
+/* [n-21] The small face of a fighter (plate-face.tsx): a plate of the corner's
+   colour and the bust coming out of it. The caller's class sets --h. */
+@layer components {
+.pf{--c:#cfcdc8;--c2:#2b2b30;--d:calc(var(--h)*.13);position:relative;display:block;flex:none;width:calc(var(--h)*1.02);height:var(--h)}
+.pf--red{--c:var(--tally-fill);--c2:#4a0707}
+.pf--blue{--c:var(--blue-fill);--c2:#06305f}
+.pf::before{content:"";position:absolute;inset:30% 0 0;clip-path:polygon(var(--d) 0,100% 0,calc(100% - var(--d)) 100%,0 100%);background:linear-gradient(160deg,var(--c),var(--c2) 92%)}
+.pf__cut{position:absolute;inset:0;clip-path:polygon(0 0,100% 0,100% 30%,calc(100% - var(--d)) 100%,0 100%,calc(var(--d)*.4) 72%)}
+.pf__cut img{filter:drop-shadow(0 0 calc(var(--h)*.05) rgba(0,0,0,.65))}
+.pf--full::before{inset:0}
+.pf--full .pf__cut{clip-path:polygon(var(--d) 0,100% 0,calc(100% - var(--d)) 100%,0 100%)}
+}
 /* «Agarrados o de pie», the table of slot 8 (grip-table.tsx; mock-up .mir--s) */
 @layer components {
 .pacta__tw{max-width:760px;margin-top:var(--s6);overflow-x:auto}

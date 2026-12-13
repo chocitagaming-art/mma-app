@@ -70,3 +70,13 @@ export function localHeadshot(name: string): string | null {
 export function localHeadshotOverride(name: string): string | null {
   return LOCAL_HEADSHOT_OVERRIDES[name.trim().toLowerCase()] ?? null;
 }
+
+// The curated files cut out on transparency; every other one brings its backdrop.
+const CUT_OUT = new Set(["/fighters/josh-hokit.avif", "/fighters/forrest-griffin.webp"]);
+
+/** Whether the photo FighterHeadshot will show is a rectangle with a background (no cut-out bust). */
+export function hasBackdrop(name: string, headshotUrl: string | null): boolean {
+  const url = localHeadshotOverride(name) ?? headshotUrl ?? localHeadshot(name);
+  if (!url) return false;
+  return url.startsWith("/fighters/") ? !CUT_OUT.has(url) : /\.jpe?g(\?|$)/i.test(url);
+}

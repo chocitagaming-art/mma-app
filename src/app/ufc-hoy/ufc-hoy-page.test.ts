@@ -123,7 +123,7 @@ describe("/ufc-hoy", () => {
     expect(t).toContain("Horarios de España (península)");
     // 12.5: the three segments, early prelims included, in Madrid time.
     const horas = /<dl class="horas"[^>]*>([\s\S]*?)<\/dl>/.exec(html)?.[1] ?? "";
-    expect(texto(horas)).toBe("Preliminares iniciales 15:00 Preliminares 16:00 Cartelera estelar 19:00");
+    expect(texto(horas)).toBe("Preliminares tempranas 15:00 Preliminares 16:00 Cartelera estelar 19:00");
     // The main event: both faces, a photo for Adesanya and a silhouette for Magomedov.
     const faces = html.match(/<span class="vel__face vel__face--[rb]"[\s\S]*?<\/span>/g) ?? [];
     expect(faces).toHaveLength(2);

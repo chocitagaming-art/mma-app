@@ -191,7 +191,7 @@ describe("«Resultados» de la portada", () => {
     ];
     const out = html(evento(DOHA_ESTELAR, [...DOHA_ESTELAR, ...DOHA_PRELIMS, ...iniciales]));
     expect(out).toContain('<dl class="acierto__split acierto__split--rows">');
-    expect(textOf(out)).toContain("Preliminares iniciales1 de 2");
+    expect(textOf(out)).toContain("Preliminares tempranas1 de 2");
   });
 
   it("la nota del modelo sale en la caja de la portada", () => {

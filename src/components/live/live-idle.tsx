@@ -10,7 +10,7 @@ import { raiseOrdinals } from "@/components/evento/event-figures";
 import { EventWeighInsSection } from "@/components/event-weigh-ins";
 import { FightFilm } from "@/components/fight/fight-film";
 import { FightVideoPlayer } from "@/components/fight-video-player";
-import { FighterHeadshot } from "@/components/fighter-headshot";
+import { PlateFace } from "@/components/plate-face";
 import { EventCountdown } from "@/components/home/event-countdown";
 import { FilmRounds } from "@/components/live/film-rounds";
 import { LivePorra, LivePorraResult } from "@/components/live/live-porra";
@@ -105,18 +105,13 @@ const known = (f: { id: number | null }) => f.id != null;
 
 function Face({ fighter, division, corner }: { fighter: NextEventHeroFighter | EventBoutFighter; division: string | null; corner: "r" | "b" }) {
   return (
-    <span className={`sala__face sala__face--${corner}`} aria-hidden="true">
-      <FighterHeadshot
-        name={fighter.name}
-        headshotUrl={fighter.headshotUrl}
-        division={division}
-        size="sm"
-        sizes="48px"
-        quality="base"
-        className="size-full rounded-none border-0 bg-transparent"
-        imageClassName="object-[50%_12%]"
-      />
-    </span>
+    <PlateFace
+      name={fighter.name}
+      headshotUrl={fighter.headshotUrl}
+      division={division}
+      corner={corner === "r" ? "red" : "blue"}
+      className="sala__face"
+    />
   );
 }
 

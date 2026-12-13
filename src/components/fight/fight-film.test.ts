@@ -207,6 +207,10 @@ describe("FightFilm · la película de la ficha", () => {
     expect(textOf(scoreboard(ko))).not.toMatch(/R2 Fin|quedan|4:15/);
     expect(ko).toContain('class="pfilm__clk pfilm__clk--rest"');
     expect(ko).toMatch(/aria-label="[^"]*en el asalto 2, fin del asalto, esperando a ESPN\. /);
+    // [n-20] stopped by a foul, with the same «End» held: the clock waits, nothing ended
+    const pause = { reason: "eye_poke", round: 2, clock: "4:15" };
+    const foul = html({ samples, endRound: null, endTime: null, now: new Date(at + 300_000), pause });
+    expect(textOf(scoreboard(foul))).toMatch(/4:15 quedan/);
     // Codex review (R3): the ingest down right after the «End» (lastPass, the row's updated_at): no stoppage.
     const iso = (ms: number) => new Date(ms).toISOString().replace("T", " ").replace(".000Z", "+00");
     const down = html({ samples, endRound: null, endTime: null, now: new Date(at + 300_000), lastPass: iso(at + 10_000) });

@@ -11,7 +11,7 @@ import { EventCardRow } from "@/components/evento/card-row";
 import { FighterHeadshot } from "@/components/fighter-headshot";
 import { EventCountdown } from "@/components/home/event-countdown";
 import { cardHeadline, cardHeadlineNoOdds, mainBoutOf } from "@/lib/event-card";
-import { groupBoutsBySegment } from "@/lib/event-sections";
+import { EARLY_PRELIMS_LABEL, groupBoutsBySegment } from "@/lib/event-sections";
 import { displayLastName } from "@/lib/fight-headline";
 import { formatDate, formatWeightClass } from "@/lib/format";
 import { resolveLivePhase } from "@/lib/live-event";
@@ -154,7 +154,7 @@ export default async function UfcHoyPage() {
   // EventStartTime y Google indexa la hora correcta.
   const tramos = candidato
     ? [
-        { label: "Preliminares iniciales", hora: formatMadridTime(candidato.earlyPrelimsTime) },
+        { label: EARLY_PRELIMS_LABEL, hora: formatMadridTime(candidato.earlyPrelimsTime) },
         { label: "Preliminares", hora: formatMadridTime(candidato.prelimsTime) },
         { label: "Cartelera estelar", hora: formatMadridTime(candidato.startTime) },
       ].filter((t): t is { label: string; hora: string } => t.hora != null)

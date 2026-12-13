@@ -391,7 +391,7 @@ describe("getChannelDirectory (con API key)", () => {
               id: c.channelId,
               snippet: {
                 title: `Canal ${c.handle}`,
-                thumbnails: { high: { url: `https://yt3.ggpht.com/${c.channelId}` } },
+                thumbnails: { high: { url: `https://yt3.ggpht.com/${c.channelId}=s800-c-k-c0x00ffffff-no-rj` } },
               },
               statistics: { subscriberCount: "1234" },
             })),
@@ -416,7 +416,8 @@ describe("getChannelDirectory (con API key)", () => {
     expect(dir).toHaveLength(12);
     for (const ch of dir) {
       expect(ch.title).toContain("Canal @");
-      expect(ch.avatar).toContain("yt3.ggpht.com");
+      // [n-23] 176 px, not the 800 of the API: it is painted at 52 or 72
+      expect(ch.avatar).toMatch(/^https:\/\/yt3\.ggpht\.com\/.+=s176-c-k-c0x00ffffff-no-rj$/);
       expect(ch.subscriberCount).toBe(1234);
       expect(ch.channelUrl).toBe(`https://www.youtube.com/${ch.handle}`);
       expect(ch.videos.map((v) => v.videoId)).toEqual(["vid1"]);

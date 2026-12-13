@@ -20,12 +20,14 @@ import {
   filmMmss,
   filmRoundStrikes,
   filmTotals,
+  pausedSample,
   type FilmCornerTotals,
   type FilmMark,
   type FilmMarkKind,
 } from "@/lib/film-marks";
 import { ENDED_WAIT, REST_WORD } from "@/lib/live-clock";
 import { stoppageHeld } from "@/lib/live-event";
+import type { LivePause } from "@/lib/live-stats";
 import type { EventBoutFighter } from "@/lib/types";
 
 // «LA PELÍCULA» OF /en-vivo (B6, tanda 6b; mock-up final/v2/directo.html,
@@ -100,7 +102,7 @@ export type LiveFilmProps = {
    * its own; its SVG ids carry a suffix so the two never collide.
    */
   part?: "full" | "strip";
-  /** [t6-4] Only in the strip: the line of the pills («Más golpes: …»), which on phones has no room above the player. */
+  /** [t6-4] Only in the strip: the line of the pills («Asaltos con más golpes: …»), which on phones has no room above the player. */
   roundsLegend?: ReactNode;
   /**
    * [reloj] The record of the fight (bout.endRound / bout.endTime), when there is
@@ -113,6 +115,8 @@ export type LiveFilmProps = {
   now?: Date;
   /** [e-ko-mitad] The writer's last pass (live_fight_stats.updated_at): «held» is measured no later (heldUntil). */
   lastPass?: string | null;
+  /** [n-20] The fight is stopped by a foul (live_fight_stats' pause): its clock waits, nothing ended. */
+  pause?: LivePause | null;
 };
 
 /** The anchor of the strip's «Leyenda y detalle, más abajo ↓»: the heading of the full film's block (live-stats-band.tsx). */
@@ -209,6 +213,7 @@ export function LiveFilm({
   endTime,
   now: pageNow,
   lastPass,
+  pause,
 }: LiveFilmProps) {
   const timeline = buildFightTimeline(samples, red.id, blue.id);
   if (!timeline) return null;
@@ -223,7 +228,14 @@ export function LiveFilm({
   // 4:03); without one (sealing), the last sample's time played and no word that claims anything.
   const played = filmClock(now);
   const clock = live
-    ? { ...filmClockOn(samples[samples.length - 1], scheduledRounds, stoppageHeld(samples, pageNow, lastPass)), official: false }
+    ? {
+        ...filmClockOn(
+          pausedSample(samples[samples.length - 1], pause),
+          scheduledRounds,
+          !pause && stoppageHeld(samples, pageNow, lastPass),
+        ),
+        official: false,
+      }
     : fichaFilmClock(now, endRound ?? null, endTime ?? null);
   // [e-ko-mitad] a round ESPN ended with time left (a KO): «Fin del R2» / «esperando a ESPN»
   const clockWord = live ? (clock.left ? "quedan" : clock.ended ? ENDED_WAIT : null) : clock.official ? "final" : null;

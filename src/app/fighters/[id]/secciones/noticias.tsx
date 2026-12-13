@@ -16,7 +16,7 @@ import type { FichaDetail } from "./comun";
 //
 // D9: a story without a photo is a text card, never a broken image; the big one
 // is the first story WITH a photo (the newest if none has one). A photo the CDN
-// blocks turns NewsImage into its octagon (aria-hidden): the CSS hides that
+// blocks turns NewsImage into our grey logo (aria-hidden): the CSS hides that
 // frame (.nw__m:has([aria-hidden])) and the card reads as text too.
 //
 // 🪤 NewsImage's own classes are Tailwind utilities (bg-muted…), which beat

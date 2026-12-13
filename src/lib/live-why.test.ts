@@ -4,7 +4,7 @@ import { EN_VIVO_FIXTURE_FOCUS, enVivoFixtureModel, enVivoFixtureSnapshot } from
 import { modelWhy, modelWhyFor, type WhySeg } from "@/lib/live-why";
 
 // [t6-4] Mejora 1, option 1 of maqueta-t6-4-directo-4-mejoras.html: «Por qué el
-// modelo va con X», three lines, each with the corner it pushes towards. The
+// modelo va con X», up to three lines, all in his favour ([n-18]). The
 // sentences are factorSentence's (lib/forecast-board.ts) over the factors frozen
 // before the night (fight_forecasts.detail → topFeatures), never /api/predict.
 // The case is the 1105's main event, Adesanya (red, 7090) vs. Kopylov (blue,
@@ -22,13 +22,50 @@ const FORECAST = { fightId: 22315, redId: 7090, blueId: 6271, pRed: 0.4287, why:
 const plain = (segs: WhySeg[]) => segs.map((s) => (typeof s === "string" ? s : s.b)).join("");
 
 describe("modelWhy: por qué el modelo va con alguien", () => {
-  it("el estelar de la 1105: va con Kopylov, tres frases; la de la defensa (sin frase) se salta y entra la siguiente", () => {
+  it("el estelar de la 1105: va con Kopylov, y solo con lo que pesa a su favor; la de la defensa (sin frase) se salta", () => {
     const why = modelWhy(FORECAST, BOUT);
     expect(why?.pick).toEqual({ side: "blue", name: "Kopylov" });
     expect(why?.lines.map((l) => [l.side, plain(l.segs)])).toEqual([
       ["blue", "Kopylov es unos 3 años más joven."],
-      ["red", "Adesanya conecta unos 16 golpes más por pelea."],
       ["blue", "Kopylov ha ganado 2 peleas más de sus últimas 5."],
+      ["blue", "Kopylov mete 0,8 derribos más por pelea."],
+    ]);
+  });
+
+  // [n-18] The owner, 12-dic: «Por qué el modelo va con Elliott» listed «Wellmaker es unos 6
+  // años más joven», a reason for the rival with nothing saying so.
+  it("[n-18] una razón a favor del rival no sale, y la siguiente a favor entra en su sitio", () => {
+    const why = modelWhy(
+      {
+        ...FORECAST,
+        why: [
+          { name: "age_diff", value: -6, fighterId: 7090, weight: 0.4 },
+          { name: "total_prior_fights_diff", value: -14, fighterId: 6271, weight: 0.3 },
+          { name: "reach_cm_diff", value: 5, fighterId: 7090, weight: 0.2 },
+          { name: "wins_last_5_diff", value: -2, fighterId: 6271, weight: 0.1 },
+          { name: "height_cm_diff", value: -3, fighterId: 6271, weight: 0.05 },
+        ],
+      },
+      BOUT,
+    );
+    expect(why?.lines.map((l) => plain(l.segs))).toEqual([
+      "Kopylov lleva 14 peleas más en la UFC.",
+      "Kopylov ha ganado 2 peleas más de sus últimas 5.",
+      "Kopylov le saca 3 cm de altura.",
+    ]);
+  });
+
+  it("[n-18] si todo lo que tiene frase favorece al rival, no hay bloque", () => {
+    expect(modelWhy({ ...FORECAST, why: [FACTORS[1], FACTORS[2]] }, BOUT)).toBeNull();
+  });
+
+  // The model may read a figure the other way round (more strikes landed pushing towards the one
+  // who lands fewer): the sentence would still praise the rival under «va con Kopylov».
+  it("[n-18] una frase que habla del rival tampoco sale aunque el factor empuje hacia el elegido", () => {
+    const odd = { name: "sig_strikes_landed_per_fight_diff", value: 16.26, fighterId: 6271, weight: 0.5 };
+    expect(modelWhy({ ...FORECAST, why: [odd] }, BOUT)).toBeNull();
+    expect(modelWhy({ ...FORECAST, why: [odd, FACTORS[0]] }, BOUT)?.lines.map((l) => plain(l.segs))).toEqual([
+      "Kopylov es unos 3 años más joven.",
     ]);
   });
 
@@ -41,7 +78,7 @@ describe("modelWhy: por qué el modelo va con alguien", () => {
     const why = modelWhy(FORECAST, today);
     expect(why?.pick).toEqual({ side: "red", name: "Kopylov" });
     expect(why?.lines.map((l) => [l.side, plain(l.segs)])[0]).toEqual(["red", "Kopylov es unos 3 años más joven."]);
-    expect(why?.lines[1].side).toBe("blue");
+    expect(why?.lines.map((l) => l.side)).toEqual(["red", "red", "red"]);
   });
 
   it("sin factores, con frases que no salen, a la par o con otra pareja: nada", () => {
@@ -54,7 +91,10 @@ describe("modelWhy: por qué el modelo va con alguien", () => {
   });
 
   it("como mucho tres líneas", () => {
-    const many = [...FACTORS, { name: "reach_cm_diff", value: 5, fighterId: 7090, weight: 0.05 }];
+    const many = [
+      ...FACTORS,
+      { name: "reach_cm_diff", value: -5, fighterId: 6271, weight: 0.05 },
+    ];
     expect(modelWhy({ ...FORECAST, why: many }, BOUT)?.lines).toHaveLength(3);
   });
 });
@@ -67,19 +107,21 @@ describe("modelWhy sobre la noche enlatada", () => {
   const model = enVivoFixtureModel(bouts);
   const at = (id: number) => modelWhy(model.find((f) => f.fightId === id), bouts.find((b) => b.fightId === id)!);
 
-  it("el foco (Topuria-Luna): va con Luna, tres frases, sin la de la defensa", () => {
+  it("el foco (Topuria-Luna): va con Luna, dos frases a su favor, sin la de la defensa", () => {
     const why = at(EN_VIVO_FIXTURE_FOCUS);
     expect(why?.pick.name).toBe("Luna");
     expect(why?.lines.map((l) => [l.side, plain(l.segs)])).toEqual([
       ["blue", "Luna es unos 3 años más joven."],
-      ["red", "Topuria conecta unos 12 golpes más por pelea."],
       ["blue", "Luna le saca 8 cm de alcance."],
     ]);
   });
 
   it("el siguiente de «entre» (Cannonier-Aliskerov): va con Cannonier", () => {
     expect(at(18721)?.pick.name).toBe("Cannonier");
-    expect(at(18721)?.lines).toHaveLength(3);
+    expect(at(18721)?.lines.map((l) => plain(l.segs))).toEqual([
+      "Cannonier lleva 14 peleas más en la UFC.",
+      "Cannonier conecta unos 9 golpes más por pelea.",
+    ]);
   });
 });
 

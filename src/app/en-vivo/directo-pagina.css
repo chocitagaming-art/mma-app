@@ -216,6 +216,13 @@
       grid-template-areas: "ev" "head" "duel" "tv" "film" "pr";
     }
   }
+  /* [n-18] 601-900 px: the rounds' line (.rd-under, directo-cabecera.css) in the same place, once a
+     round has closed. Under the player, so it never pushes it. */
+  @media (min-width: 600.02px) and (max-width: 900px) {
+    .dir .ahora__g:has(> .rd-under) {
+      grid-template-areas: "ev" "head" "duel" "tv" "under" "pr";
+    }
+  }
 
   /* d-16 (4-dic, the owner's call): on phones, when the video is NOT «En directo» (the red
      label of the broadcast band, [data-broadcast-state="live"] inside .tvw) it closes the
