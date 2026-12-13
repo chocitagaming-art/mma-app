@@ -12,6 +12,7 @@ import { HomeHero } from "@/components/home/home-hero";
 import { ResultsTicker } from "@/components/broadcast/results-ticker";
 import { TickerShorts } from "@/components/broadcast/ticker-shorts";
 import { coMainOf } from "@/lib/home-hero";
+import { homeNightTicker } from "@/lib/home-night-ticker";
 import { getFighterBody } from "@/lib/queries/event-form";
 import { getEventDetail, getLastEventResults, getNextEventHero } from "@/lib/queries/events";
 import { getFightDetail } from "@/lib/queries/fights";
@@ -59,7 +60,7 @@ export default async function HomePage() {
   // Noticias recientes (12; HomeNewsSection escoge de ese conjunto sus 6 con
   // foto y las mezcla con 3 vídeos, R10). Con ISR la consulta solo corre al
   // revalidar, así que el coste es irrelevante (#68/#33).
-  const [stats, featuredMen, featuredWomen, recentNews, nextEvent, lastEvent] =
+  const [stats, featuredMen, featuredWomen, recentNews, nextEvent, lastEvent, night] =
     await Promise.all([
       getHomeStats(),
       getFeaturedFighters(6, "mens_pound_for_pound"),
@@ -70,6 +71,9 @@ export default async function HomePage() {
       // FE1/FE10: próximo evento (Up Next) y resultados del último completado.
       getNextEventHero(),
       getLastEventResults(),
+      // [n-18] With an event on, the ticker's lines of THIS night (as /en-vivo); null the rest
+      // of the week. It never throws.
+      homeNightTicker(),
     ]);
 
   // The hero's face-off: the main event's detail (odds, tape; cached 60 s,
@@ -84,10 +88,11 @@ export default async function HomePage() {
     lastWinner?.id != null ? getFighterBody(lastWinner.id) : Promise.resolve(null),
   ]);
   const coMain = nextCard && mainFightId != null ? coMainOf(nextCard.bouts, mainFightId) : null;
-  // Without a recent event with results the ticker still carries «▶ Shorts»
-  // (1.9: the home always had its shorts), under its own label.
-  // Short («UFC Doha · 21 nov», final/v2/portada.html): the full name was cut at 768 px.
-  const ticker = buildResultsTicker(lastEvent, { short: true }) ?? { label: "Shorts de la UFC", detail: undefined, items: [] };
+  // The night's card while it is on, else the last event's results. Without a recent event with
+  // results the ticker still carries «▶ Shorts» (1.9: the home always had its shorts), under its
+  // own label. Short («UFC Doha · 21 nov», final/v2/portada.html): the full name was cut at 768 px.
+  const ticker = night ??
+    buildResultsTicker(lastEvent, { short: true }) ?? { label: "Shorts de la UFC", detail: undefined, items: [] };
 
   // Formatted HERE, on the server, with the Spanish separator in every size
   // (2.892, not "2,892" from Vercel's en-US nor "2892" from es-ES by default).
@@ -109,11 +114,13 @@ export default async function HomePage() {
 
       {/* The results ticker (cinta, retransmision.css §8) with «▶ Shorts»
           (decision 1 of 27-nov): it replaces the short next to the headline,
-          at every width. Same data as the fighter page's (getLastEventResults). */}
+          at every width. Same data as the fighter page's (getLastEventResults),
+          except on the night of an event: then, /en-vivo's (homeNightTicker). */}
       <ResultsTicker
         label={ticker.label}
         detail={ticker.detail}
         items={ticker.items}
+        live={night?.live ?? false}
         slot={
           <Suspense fallback={null}>
             <ShortsSlot shorts={shortsPromise} />

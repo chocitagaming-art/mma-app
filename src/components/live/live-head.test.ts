@@ -14,9 +14,10 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/app/en-vivo/actions", () => ({ refrescarDirecto: async () => ({ ok: true }) }));
 
 import { AutoRefresh } from "@/components/live/auto-refresh";
-import { LiveHead, LiveTicker, liveRounds, liveTickerData } from "@/components/live/live-head";
+import { LiveHead, LiveTicker, liveRounds } from "@/components/live/live-head";
 import { cardPick, favoriteTally } from "@/lib/event-card";
 import { boutOutcome } from "@/lib/fight-result";
+import { liveTickerData } from "@/lib/live-ticker";
 import type { LivePageState, LiveRow, LiveView } from "@/lib/live-view-types";
 import type { EventBout, EventBoutFighter } from "@/lib/types";
 import type { RoundCall } from "@/lib/live-round-winner";
