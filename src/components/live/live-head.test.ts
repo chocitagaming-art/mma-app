@@ -397,6 +397,45 @@ describe("LiveHead · the state line (.st), state by state", () => {
     expect(st).toContain("UFCStats lo confirma mañana");
   });
 
+  // [n-20] (the owner, 13-dic, option 8B): the round and the time over the judges' scoreboard, in the figure's place.
+  it("n-20: resultado with the cards: «R3 · 5:00 Decisión dividida» over the scoreboard, and the judges' count", () => {
+    const b = won(6, "blue", { method: "Decision" });
+    const judges = { method: "S-DEC", cards: [[29, 28], [28, 29], [28, 29]], votes: 2 } as LiveRow["judges"];
+    const rows = nightRows();
+    rows[6] = row(b, { state: "finished", judges });
+    const m = html(view("resultado", rows[6], rows));
+    const espn = block(m, "espn");
+    expect(text(espn)).toBe("R3 · 5:00 Decisión dividida Topuria 29 28 28 Luna 28 29 29 2 de 3 jueces, con Luna · oficial, mañana");
+    expect(espn).toContain('<table class="jb jb--head"');
+    expect(espn).not.toContain("num-l");
+    expect(text(block(m, "st__pl"))).toBe("Finalizada Provisional");
+
+    rows[6] = row(b, { state: "finished", judges: { method: "U-DEC", cards: [[28, 29], [28, 29], [27, 30]], votes: 3 } });
+    expect(text(block(html(view("resultado", rows[6], rows)), "espn"))).toContain("los 3 jueces, con Luna · oficial, mañana");
+    // a draw names no winner
+    const draw = bout(6, { method: "Decision", endRound: 3, endTime: "5:00" });
+    rows[6] = row(draw, { state: "finished", judges: { method: null, cards: [[28, 28], [28, 28], [29, 28]], votes: 0 } });
+    expect(text(block(html(view("resultado", rows[6], rows)), "espn"))).toBe(
+      "R3 · 5:00 Empate Topuria 28 28 29 Luna 28 28 28 UFCStats lo confirma mañana",
+    );
+  });
+
+  it("n-20: terminado, the main event's cards: the same block, and it says «Estelar»", () => {
+    const b = won(1, "red", { method: "Decision", endRound: 5 });
+    const rows = [row(b, { state: "finished", judges: { method: "U-DEC", cards: [[48, 47], [48, 47], [49, 46]], votes: 3 } })];
+    expect(text(block(html(view("terminado", rows[0], rows)), "espn"))).toBe(
+      "R5 · 5:00 Estelar · Decisión unánime Prochazka 48 48 49 Stirling 47 47 46 los 3 jueces, con Prochazka · oficial, mañana",
+    );
+  });
+
+  // [n-20] (11B): the head stays as in the fight; the notice is in the duel's slot.
+  it("n-20: a fight stopped by a foul keeps the clock: «Asalto 2 · quedan 3:31», «En curso»", () => {
+    const rows = nightRows({ onAir: { clock: "3:31", status: null, pause: { reason: "low_blow", round: 2, clock: "3:31" } } });
+    const m = html(view("combate", rows[6], rows), { period: 2 });
+    expect(text(block(m, "espn"))).toBe("Asalto 2 · quedan 3:31 en la última pasada");
+    expect(text(block(m, "st__pl"))).toBe("En curso");
+  });
+
   it("resultado with a no contest: «Sin resultado · en directo», never «Por Sin resultado»", () => {
     const rows = nightRows();
     rows[6] = row(bout(6, { method: "CNC", endRound: 1, endTime: "0:45" }), { state: "finished" });

@@ -70,8 +70,13 @@ function slotsText(slots: Slot[]): string | null {
 const last = (name: string) => displayLastName(name) || name;
 export const vs = (b: EventBout) => `${last(b.red.name)} vs. ${last(b.blue.name)}`;
 
-/** The live method is generic: unanimous or split arrives the next day with UFCStats. */
-export function liveMethod(method: string | null): string | null {
+/**
+ * The method to say on the night. A decision's kind comes from the judges'
+ * cards ([n-20]); without them the live method is the bare «Decisión» until
+ * UFCStats brings it the next day.
+ */
+export function liveMethod({ bout: { method }, judges }: Pick<LiveRow, "bout" | "judges">): string | null {
+  if (judges?.method) return formatMethod(judges.method);
   if (!method?.trim()) return null;
   if (isDecisionMethod(method)) return "Decisión";
   const text = formatMethod(method);
@@ -133,7 +138,7 @@ function resultItems(rows: LiveRow[]): TickerItem[] {
     }
     const winner = outcome === "red" ? bout.red : bout.blue;
     const loser = outcome === "red" ? bout.blue : bout.red;
-    const method = liveMethod(bout.method);
+    const method = liveMethod(row);
     const when = bout.endRound != null ? ` · R${bout.endRound}${bout.endTime ? ` ${bout.endTime}` : ""}` : "";
     return { name: last(winner.name), text: `gana a ${last(loser.name)}${method ? ` · ${method}` : ""}${when}` };
   });

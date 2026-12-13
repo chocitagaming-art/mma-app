@@ -1004,6 +1004,45 @@ describe("h-7: the bodies in the middle, the corners at the sides, the glove bet
   });
 });
 
+describe("LiveDuel: the judges' cards and a fight stopped by a foul [n-20]", () => {
+  it("the winner's seal says the kind of decision (the round and the time are over the scoreboard)", () => {
+    const b = bout({ winnerId: 2, method: "Decision", endRound: 3, endTime: "5:00" });
+    const judges = { method: "S-DEC", cards: [[29, 28], [28, 29], [28, 29]], votes: 2 } as LiveRow["judges"];
+    const html = duel("resultado", row(b, { state: "finished", judges }));
+    expect(html).toContain('<span class="plate plate--line seal__m" style="--seal-m:17">Decisión dividida</span>');
+    expect(text(pred("terminado", row(b, { state: "finished", judges })))).toContain("Ganó Azcona por decisión dividida en el 3.er asalto");
+  });
+
+  const stopped = (pause: LiveRow["pause"]) => duel("combate", row(bout(), { clock: "3:31", pause }));
+
+  it("the notice takes the bar's place, with why and where the clock waits; resumed, the bar is back", () => {
+    const html = stopped({ reason: "low_blow", round: 2, clock: "3:31" });
+    const slot = html.slice(html.indexOf('class="duel__slot"'));
+    expect(slot).toContain("<b>Combate parado · golpe bajo</b>");
+    expect(slot).toContain(
+      "El combate no ha terminado. El reloj espera en 3:31 del asalto 2 y los golpes vuelven aquí cuando se reanude.",
+    );
+    expect(slot).toContain('<span class="sealing__s">No ha terminado: el reloj espera en 3:31</span>');
+    expect(html).not.toContain('class="lb"');
+    const on = stopped(undefined);
+    expect(on).toContain('class="lb"');
+    expect(on).not.toContain("parado");
+  });
+
+  it("no reason, or one we do not know: «Combate parado»; no clock: it is not made up", () => {
+    expect(stopped({ reason: null, round: 2, clock: "3:31" })).toContain("<b>Combate parado</b>");
+    expect(stopped({ reason: "glove", round: 2, clock: "3:31" })).toContain("<b>Combate parado</b>");
+    const bare = text(stopped({ reason: "eye_poke", round: 1, clock: null }));
+    expect(bare).toContain("Combate parado · piquete de ojos");
+    expect(bare).toContain("El combate no ha terminado. Los golpes vuelven aquí cuando se reanude.");
+    expect(bare).not.toMatch(/espera en/);
+  });
+
+  it("it is not a live region: the page's p.sr says it, once", () => {
+    expect(stopped({ reason: "low_blow", round: 2, clock: "3:31" })).not.toMatch(/role="(status|alert)"|aria-live/);
+  });
+});
+
 describe("LivePrediction: the .pr cell (odds bar + verdict, amendment 5)", () => {
   // s22 (the owner, 3-dic): on the phone the ~110 px «Se sabrá al final» /
   // «Esperando al ganador» box went; one short line under the bar says it.

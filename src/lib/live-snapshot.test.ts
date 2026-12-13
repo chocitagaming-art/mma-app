@@ -363,10 +363,28 @@ describe("loadLiveSnapshot · canned mode", () => {
 
   // 7-dic: + «jueces» (a «sellando») and «descanso» (a «combate»), two more instants of the night.
   // [d-20] 8-dic: + «sin-semana», «La sala» on its Thursday (a «sin»), and «sin-viernes», its Friday.
-  it("the seven states of the page, plus the judges' wait, the break and the room's Thursday and Friday", () => {
+  // [n-20] 13-dic: + the judges' cards («tarjetas», «tarjetas-final») and the stopped fight («parado», with and without reason).
+  it("the seven states of the page, plus the judges' wait, the break, the cards, the stopped fight and the room's Thursday and Friday", () => {
     expect([...EN_VIVO_FIXTURE_STATES].sort()).toEqual(
-      ["combate", "descanso", "entre", "jueces", "previa", "resultado", "sellando", "sin", "sin-semana", "sin-viernes", "terminado"],
+      ["combate", "descanso", "entre", "jueces", "parado", "parado-sin-motivo", "previa", "resultado", "sellando", "sin", "sin-semana", "sin-viernes", "tarjetas", "tarjetas-final", "terminado"],
     );
+  });
+
+  it("n-20: the cards come with the live loop's bare «Decision», and the stopped fight with ESPN's «End R2»", async () => {
+    const now = new Date("2026-12-13T12:00:00Z");
+    const cards = await canned("tarjetas", now);
+    expect(cards.event?.bouts.find((b) => b.fightId === 18724)?.method).toBe("Decision");
+    expect(cards.liveStats.get(18724)?.judges).toEqual({ "6250": [29, 28, 28], "6693": [28, 29, 29] });
+    const stopped = await canned("parado", now);
+    expect(stopped.liveStats.get(18724)).toMatchObject({
+      state: "in",
+      statusName: "STATUS_END_OF_ROUND",
+      displayClock: "1:59",
+      pause: { reason: "low_blow", round: 2, clock: "1:59" },
+    });
+    expect((await canned("parado-sin-motivo", now)).liveStats.get(18724)?.pause?.reason).toBeNull();
+    // the states of before keep none of it
+    expect((await canned("resultado", now)).liveStats.get(18724)?.judges).toBeUndefined();
   });
 
   // [d-20] «sin-viernes» at any hour: the night is «tomorrow» (diasHastaLaVelada 1) and its first

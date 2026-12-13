@@ -161,6 +161,10 @@
   .dir .espn .lbl { margin: 0 0 4px; }
   .dir .espn .num { display: block; }
   .dir .espn small { display: block; margin-top: 4px; font-size: .75rem; color: var(--ink-3); }
+  /* [n-20] the judges' scoreboard (judges-board.tsx, its look in directo-fila.css): two lines as tall
+     as the figure they replace, so nothing under the state line moves */
+  .dir .espn .jb__t { margin-right: .45em; font-weight: 800; color: var(--ink); }
+  .dir .espn .jb--head { margin-left: auto; font-size: 1.02rem; line-height: calc(var(--n-l) / 2); }
   /* a state with no ESPN block (entre with no next fight, terminado with no main event) keeps the
      three lines' box, empty, so .st is as tall as in combate (P0-4) */
   .dir .espn--hold { visibility: hidden; }
@@ -300,6 +304,7 @@
       font-size: clamp(.8rem, calc((100cqi - 204px) / 5), 2.1rem);
     }
     .dir .st__r--solo .espn .num { align-self: center; }
+    .dir .espn .jb--head { grid-area: n; justify-self: end; font-size: .92rem; line-height: 1.02rem; }
     .dir .fr-l { display: none; }
     .dir .fr-s { display: inline; }
   }
