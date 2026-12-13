@@ -71,6 +71,11 @@ describe("LiveLineRow: a finished fight in one line", () => {
     expect(m).toContain('data-outcome="pending"');
   });
 
+  it("a KO whose winner is still missing is not a draw", () => {
+    const ko = bout({ method: "KO/TKO", endRound: 1, endTime: "2:10" });
+    expect(text(line(row(ko)))).toBe("Combate 3 Wellmaker – Yannis Sin ganador aún R1 · 2:10");
+  });
+
   it("the whole line is one link to the fight, as the full row, and the drop finds it", () => {
     const m = line(row(decision));
     expect(m).toMatch(/^<li data-fight="7101"><a\b[^>]*class="fr fr--fin frl"/);

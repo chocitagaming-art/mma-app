@@ -4,7 +4,7 @@ import { LIVE_ROW_LAYOUT } from "@/components/live/live-row-layout";
 import { displayLastName } from "@/lib/fight-headline";
 import { formatMethod } from "@/lib/format";
 import { methodOf } from "@/lib/live-judges";
-import { noWinnerWords } from "@/lib/live-ticker";
+import { hasResultLine, noWinnerWords } from "@/lib/live-ticker";
 import type { LiveRow } from "@/lib/live-view-types";
 
 // [n-20] A FINISHED fight while the night is on, in one line (option 1A of the
@@ -29,7 +29,9 @@ export function LiveLineRow({ row }: { row: LiveRow }) {
   const blue = last(bout.blue.name);
   const won = outcome === "red" || outcome === "blue";
   const method = methodOf(row);
-  const how = outcome == null ? "Sin ganador aún" : won ? (method ? formatMethod(method) : null) : noWinnerWords(row);
+  // boutOutcome calls a KO whose winner is still missing a draw: that is not «Empate».
+  const missing = outcome == null || (outcome === "draw" && !hasResultLine(row));
+  const how = missing ?"Sin ganador aún" : won ? (method ? formatMethod(method) : null) : noWinnerWords(row);
   const when = [bout.endRound ? `R${bout.endRound}` : null, bout.endTime].filter(Boolean).join(" · ");
   const hit = pick.kind === "fav" ? pick.hit : null;
   return (

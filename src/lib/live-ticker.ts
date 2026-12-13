@@ -111,7 +111,7 @@ function shortName(event: LiveHeadEvent): string {
  * until the base is right. Nor a finish whose winner is still missing:
  * boutOutcome calls it a draw, and «Empate» over a KO would be false.
  */
-function hasResultLine(row: LiveRow): boolean {
+export function hasResultLine(row: LiveRow): boolean {
   const { outcome, bout } = row;
   if (outcome == null) return false;
   if (outcome === "nc") return bout.winnerId == null;
