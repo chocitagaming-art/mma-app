@@ -377,6 +377,22 @@ describe("cardHeadline (the titular over an upcoming card, from the odds)", () =
       winnerCorner: null,
     });
   });
+  // [n-18] The sentence names her, so it agrees with her (favoriteWord: the fight's division).
+  it("[n-18] a woman: «Shevchenko, la favorita más clara de la noche»", () => {
+    const h = cardHeadline([
+      bout({ fightId: 1, oddsRed: 1.61, oddsBlue: 2.35 }),
+      bout({
+        fightId: 2,
+        weightClass: "Women's Flyweight",
+        red: fighter(3, "Valentina Shevchenko"),
+        blue: fighter(4, "Erin Blanchfield"),
+        oddsRed: 1.12,
+        oddsBlue: 7,
+      }),
+    ]);
+    expect(h?.pre).toBe("Shevchenko, la favorita más clara de la noche: ");
+    expect(h?.post).toBe(" % ante Erin Blanchfield");
+  });
   it("fewer than two favourites → null (there is no «más claro» to name)", () => {
     expect(cardHeadline([bout({ oddsRed: 1.5, oddsBlue: 2.7 }), bout()])).toBeNull();
   });

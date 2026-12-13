@@ -443,8 +443,9 @@ export function cardHeadline(bouts: EventBout[]): ResultHeadline | null {
   ]
     .filter(Boolean)
     .join(" ");
+  const clearest = favoriteWord(top.b) === "favorita" ? "la favorita más clara" : "el favorito más claro";
   return {
-    pre: `${displayLastName(top.pick.name) || top.pick.name}, el favorito más claro de la noche: `,
+    pre: `${displayLastName(top.pick.name) || top.pick.name}, ${clearest} de la noche: `,
     figure: String(top.pick.pct),
     post: ` % ante ${under.name}`,
     lede,

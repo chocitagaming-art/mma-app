@@ -1048,6 +1048,13 @@ describe("LivePrediction: the .pr cell (odds bar + verdict, amendment 5)", () =>
     expect(html).toContain("Ganó el favorito");
   });
 
+  // [n-18] The sentence names the winner, so it agrees with her or him; the title names nobody.
+  it("[n-18] resultado, the favourite won: «al que» for a man, «a la que» for a woman", () => {
+    const her = { ...FAV_WINS, weightClass: "Women's Bantamweight" };
+    expect(text(pred("resultado", row(FAV_WINS, { state: "finished" })))).toContain(`Ganó Rojas, al que las casas daban un 71${NBSP}%.`);
+    expect(text(pred("resultado", row(her, { state: "finished" })))).toContain(`Ganó Rojas, a la que las casas daban un 71${NBSP}%.`);
+  });
+
   it("resultado, the underdog won → ko, «Sorpresa», written from the data", () => {
     const html = pred("resultado", row(UPSET, { state: "finished" }));
     expect(html).toContain("verdict verdict--ko");
