@@ -87,16 +87,16 @@
     justify-content: center;
     min-width: 0;
     pointer-events: none;
-    position: relative;
   }
-  /* The cage's lit top rail runs at head height and read as a line through the
-     face or the neck (owner, 13-dic): it fades out before it reaches the man.
-     Behind the photo; static paint. */
-  .ficha .fh__photo::before {
-    content: "";
-    position: absolute;
-    inset: -40px -14% 0;
-    background: radial-gradient(50% 62% at 50% 42%, var(--bg) 52%, transparent);
+  /* The cage's lit top rail ran at head height and read as a line through the face
+     or the neck (owner, 13-dic). The photo goes up until the rail (12-20 % of its
+     height) is out of the band: only the mesh behind the man, no shadow around him.
+     The phone has another photo, with the rail above the head. */
+  @media (min-width: 641px) {
+    .ficha .fh .jaula__fondo::before,
+    .ficha .fh .jaula__luz {
+      margin-top: -11.8%;
+    }
   }
   /* The photo's box: reserved before the image loads (CLS 0). */
   .ficha .fh__frame {

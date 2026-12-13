@@ -292,6 +292,29 @@ test("«Última pelea»: V roja llena, D azul hueca, empate y sin resultado neut
   for (const neutral of [styles.E, styles.NC]) expect(neutral).toEqual({ background: "rgb(8, 8, 10)", color: INK_2 });
 });
 
+// El dueño, 13-dic: la barra de arriba de la jaula parecía una línea que cruzaba la
+// cara, y la sombra que se puso para taparla, un agujero negro. La barra ocupa del
+// 12 al 20 % del alto de la foto: tiene que quedar por encima de la banda.
+test("la barra de la jaula queda fuera de la cabecera, y no hay sombra detrás del luchador", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "escritorio-dark", "recorre los anchos él mismo");
+  for (const id of [6493, 6205]) {
+    await open(page, `/fighters/${id}`);
+    for (const width of [768, 1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const { railBottom, shadow } = await page.locator(".fh").evaluate((band) => {
+        const light = band.querySelector<HTMLElement>(".jaula__luz")!;
+        const top = light.getBoundingClientRect().top - band.getBoundingClientRect().top;
+        return {
+          railBottom: top + (light.clientWidth * 941 * 0.2) / 1672,
+          shadow: getComputedStyle(band.querySelector(".fh__photo")!, "::before").content,
+        };
+      });
+      expect(railBottom, `${id} a ${width} px: la barra asoma`).toBeLessThanOrEqual(0);
+      expect(shadow, "nada pintado detrás de la foto").toBe("none");
+    }
+  }
+});
+
 // Más de la mitad de las fichas tienen un último rival sin foto: su silueta, casi
 // negra, tiene que caer ENTERA sobre la placa de color, no sobre el negro.
 test("«Última pelea» sin foto del rival: la placa cubre toda la altura de la silueta", async ({ page }) => {
