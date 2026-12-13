@@ -93,9 +93,19 @@ describe("portada-resultados.css", () => {
   it("everything is scoped to the home's section (.hres): nothing leaks to /eventos/[id]", () => {
     const selectors = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}@]+)\{/g)]
       .map((m) => m[1].trim())
-      .filter((s) => s && !/^(from|to|@|\d)/.test(s) && !s.startsWith("media") && !s.startsWith("layer") && !s.startsWith("keyframes"));
+      .filter((s) => s && !/^(from|to|@|\d)/.test(s) && !s.startsWith("media") && !s.startsWith("container") && !s.startsWith("layer") && !s.startsWith("keyframes"));
     expect(selectors.length).toBeGreaterThan(10);
     for (const sel of selectors) for (const part of sel.split(",")) expect(part.trim(), sel).toMatch(/^\.hres(:not\(\.idle__recap\))? /);
+  });
+
+  // [n-18] «Preliminares tempranas» is longer than «Preliminares iniciales» was: in a box of
+  // 240-272 px (320-352 px phones, 904-1180 px desktops) its figure fell to a second row. There the
+  // labels go at 100 % stretch and .03em (202 → 172 px, measured on the 1093).
+  it("[n-18] in a narrow box the three-row split's labels are set narrower", () => {
+    expect(css).toMatch(/\.hres \.acierto__split--rows \{[^}]*container: acierto-split \/ inline-size;/);
+    expect(css).toMatch(
+      /@container acierto-split \(max-width: 272px\) \{\s*\.hres \.acierto__split--rows dt \{\s*font-stretch: 100%;\s*letter-spacing: 0\.03em;/,
+    );
   });
 
   it("the home imports it (page.tsx), not retransmision.css", () => {
