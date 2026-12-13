@@ -160,7 +160,7 @@ describe("LiveIdle · the head of the room (every day)", () => {
 
   it("the next main event's small faces and «Cartelera» to the event", () => {
     expect(text(out)).toContain("Adesanya vs Magomedov");
-    expect(out.match(/class="sala__face sala__face--[rb]"/g)).toHaveLength(2);
+    expect(out.match(/class="pf pf--(?:red|blue) sala__face"/g)).toHaveLength(2);
     expect(links(out)).toContainEqual({ href: "/eventos/1105", label: "Cartelera" });
   });
 

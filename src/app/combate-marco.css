@@ -12,9 +12,7 @@
 .mini .wrap{height:100%;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:14px}
 .mini__f{display:flex;align-items:center;gap:10px;min-width:0}
 .mini__f--b{flex-direction:row-reverse;text-align:right}
-.mini__face{position:relative;display:block;width:38px;height:38px;flex:none;clip-path:var(--cut-oct);background:var(--plate-2);overflow:hidden}
-.mini__face>*{width:100%!important;height:100%!important}
-.mini__face img{object-fit:cover;object-position:50% 6%}
+.mini__face{--h:46px}
 .mini__n{min-width:0;font:800 1.15rem/1 var(--f-display);font-stretch:72%;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--air-ink)}
 .mini__n small{display:block;margin-top:3px;font:600 .8125rem/1 var(--f-display);font-stretch:112%;letter-spacing:.07em;color:var(--air-ink-3)}
 .mini__f--lose .mini__n{color:var(--air-ink-3)}
@@ -23,7 +21,7 @@
 .mini__c .lbl{color:var(--air-ink-2)}
 @media (max-width:767px){
   .mini .wrap{gap:8px}
-  .mini__face{width:32px;height:32px}
+  .mini__face{--h:32px} /* [n-21] no wider than the octagon was: the name needs it beside the plate */
   .mini__n{font-size:1rem}
   .mini__n small{display:none}
   .mini__c .lbl{display:none}
@@ -68,9 +66,7 @@
 .hd{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
 .hd>li{display:grid;grid-template-columns:minmax(9rem,auto) minmax(0,1fr) auto;align-items:center;gap:14px 24px;padding:18px 0;border-bottom:1px solid var(--rule)}
 .hd .hd__res{display:flex;align-items:center;gap:10px}
-.hd .hd__face{position:relative;display:block;width:64px;height:64px;flex:none;clip-path:var(--cut-oct);background:var(--plate-2);overflow:hidden}
-.hd .hd__face>*{width:100%!important;height:100%!important}
-.hd .hd__face img{object-fit:cover;object-position:50% 4%}
+.hd .hd__face{--h:78px}
 .hd .hd__w{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 .hd .hd__w b{font:800 1.4rem/1 var(--f-display);font-stretch:72%;text-transform:uppercase;color:var(--ink)}
 .hd .hd__m{min-width:0}
