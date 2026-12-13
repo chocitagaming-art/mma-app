@@ -100,15 +100,27 @@ function shortName(event: LiveHeadEvent): string {
 }
 
 /**
+ * Whether a fight has a line. [n-18] A no contest and a draw are results too.
+ * Never a no contest that HAS a winner (21843, 12-dic: Montague won and the
+ * method said CNC for hours): the two contradict each other, so there is no line
+ * until the base is right. Nor a finish whose winner is still missing:
+ * boutOutcome calls it a draw, and «Empate» over a KO would be false.
+ */
+function hasResultLine(row: LiveRow): boolean {
+  const { outcome, bout } = row;
+  if (outcome == null) return false;
+  if (outcome === "nc") return bout.winnerId == null;
+  if (outcome !== "draw" || noWinnerWords(row) !== "Empate") return true;
+  return isDecisionMethod(bout.method) || /^draw\b/iu.test(bout.method?.trim() ?? "");
+}
+
+/**
  * One line per fight with a result, the latest to end first, as the mock-up
  * (directo.html:1877), round and time on decisions too:
- * «Luna gana a Topuria · Decisión · R3 5:00». [n-18] A no contest and a draw are
- * results too: «Hooper – Padilla · Sin resultado · R2». Never a no contest that
- * HAS a winner (21843, 12-dic: Montague won and the method said CNC for hours):
- * the two contradict each other, so there is no line until the base is right.
+ * «Luna gana a Topuria · Decisión · R3 5:00», «Hooper – Padilla · Sin resultado · R2».
  */
 function resultItems(rows: LiveRow[]): TickerItem[] {
-  const decided = rows.filter((r) => r.outcome != null && !(r.outcome === "nc" && r.bout.winnerId != null));
+  const decided = rows.filter(hasResultLine);
   decided.sort((a, b) => {
     const t = (b.endedAt?.getTime() ?? -Infinity) - (a.endedAt?.getTime() ?? -Infinity);
     return t !== 0 && Number.isFinite(t) ? t : b.position - a.position;

@@ -295,6 +295,8 @@
     .dir .espn .num {
       grid-area: n;
       justify-self: end;
+      /* Safari 15 has no cqi and would drop the rule: first the same width from the window */
+      font-size: clamp(.8rem, calc((100vw - 236px) / 5), 2.1rem);
       font-size: clamp(.8rem, calc((100cqi - 204px) / 5), 2.1rem);
     }
     .dir .st__r--solo .espn .num { align-self: center; }

@@ -874,6 +874,15 @@ describe("LiveTicker: the ticker, live and without Shorts (D7)", () => {
     expect(JSON.stringify(items)).not.toMatch(/Sin resultado|Bautista|Falcao/);
   });
 
+  // Codex, 13-dic: a finish whose winner is still missing is not a draw.
+  it.each(["KO/TKO", "SUB - Kimura", "DQ"])("[n-18] %s sin ganador todavía no es un «Empate»: sin línea", (method) => {
+    const rows = nightRows();
+    rows[5] = row(bout(7, { method, endRound: 1, endTime: "0:56" }), { state: "finished" });
+    const items = liveTickerData(view("combate", rows[6], rows), EVENT, NOW)!.items;
+    expect(items).toHaveLength(5);
+    expect(JSON.stringify(items)).not.toMatch(/Empate|Bautista|Falcao/);
+  });
+
   it("[n-18] un combate acabado sin ganador NI método (ESPN aún no lo ha dado) sigue sin línea", () => {
     const rows = nightRows();
     rows[5] = row(bout(7), { state: "finished" });
