@@ -22,12 +22,15 @@ for (const width of [360, 1280]) {
       const lead = page.locator(".lead").first();
       // With very few news the page draws no lead at all (tendencias/page.tsx).
       test.skip((await lead.count()) === 0, "hoy no hay noticia destacada");
+      // Visible first: the page streams, and until then the node is still moved to its place.
+      await expect(lead).toBeVisible();
       await lead.scrollIntoViewIfNeeded();
       const logo = lead.locator(".news-nophoto__logo");
       await expect(logo).toBeVisible();
       await expect(lead.locator("img")).toHaveCount(0);
 
       const story = page.locator(":is(.card__m, .story__img)").first();
+      await expect(story).toBeVisible();
       await story.scrollIntoViewIfNeeded();
       await expect(story.locator(".news-nophoto__logo")).toBeVisible();
 
