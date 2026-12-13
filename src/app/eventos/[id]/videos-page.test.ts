@@ -103,6 +103,8 @@ function setEvent(videos: Partial<EventDetail>, eventDate = "2026-12-05") {
     weighinVideoTitle: null,
     pressVideoId: null,
     pressVideoTitle: null,
+    countdownVideoId: null,
+    countdownVideoTitle: null,
     broadcast: null,
     ticketUrl: null,
     tagline: null,
@@ -169,6 +171,14 @@ describe("/eventos/[id] [d-6]: «Vídeos de la velada», one player", () => {
     setEvent(ALL);
     const html = await render();
     expect(html).toContain('aria-label="Rueda de prensa: UFC Riyadh: Post-Fight Press Conference"');
+  });
+
+  it("[countdown] with the Countdown: four entries, the Countdown first, with its real title", async () => {
+    setEvent({ ...ALL, countdownVideoId: "pNMSq3ligSo", countdownVideoTitle: "UFC 335 Countdown - Full Episode" });
+    const html = await render();
+    const labels = [...html.matchAll(/<button[^>]*class="src"[\s\S]*?<b>([^<]*)<\/b>/g)].map((m) => m[1]);
+    expect(labels).toEqual(["Countdown", "Careo oficial", "Rueda de prensa", "Pesaje oficial"]);
+    expect(html).toContain("UFC 335 Countdown - Full Episode");
   });
 
   it("the same id twice is listed once (press = face-off)", async () => {

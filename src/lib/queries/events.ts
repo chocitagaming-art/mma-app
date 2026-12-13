@@ -332,6 +332,10 @@ type EventRow = {
   // no hay vídeo y no se pinta nada.
   press_video_id: string | null;
   press_video_title: string | null;
+  // [countdown] Migración 038. El episodio «Countdown» de la UFC y su título
+  // real. NULL = no hay vídeo y no se pinta nada.
+  countdown_video_id: string | null;
+  countdown_video_title: string | null;
   // Migración 027. El vídeo que la UFC emite EN ABIERTO la noche de la velada,
   // que NO es el combate estelar: ese es de pago. Suele ser la previa. NULL =
   // no hay directo y no se pinta nada.
@@ -563,17 +567,24 @@ async function fetchEventBouts(
   }));
 }
 
-// La rueda de prensa (migración 033), pedida de verdad o, si la base aún no la
-// tiene, como NULL: la misma consulta sirve antes y después de la migración.
-const PRESS_COLUMNS = "press_video_id, press_video_title";
-const PRESS_COLUMNS_PENDING =
-  "NULL::text AS press_video_id, NULL::text AS press_video_title";
+// Las columnas que llegan con una migración de mma-ingesta que puede ir POR
+// DETRÁS del despliegue: la rueda de prensa (033) y el countdown (038,
+// [countdown] 11-dic-2026). Cada grupo se pide de verdad o, si la base aún no
+// lo tiene, como NULL: la misma consulta sirve antes y después de la migración.
+const LATE_COLUMNS = [
+  { migration: "033", what: "rueda de prensa", prefix: "press_video_", columns: ["press_video_id", "press_video_title"] },
+  { migration: "038", what: "countdown", prefix: "countdown_video_", columns: ["countdown_video_id", "countdown_video_title"] },
+] as const;
+type LateColumns = (typeof LATE_COLUMNS)[number];
 
-function eventDetailQuery(pressColumns: string): string {
+function eventDetailQuery(pending: ReadonlySet<LateColumns>): string {
+  const late = LATE_COLUMNS.map((group) =>
+    group.columns.map((column) => (pending.has(group) ? `NULL::text AS ${column}` : column)).join(", "),
+  ).join(",\n            ");
   return `SELECT id, name, event_date::text AS event_date, location,
             status, start_time::text AS start_time, image_url, faceoff_video_id,
             faceoff_video_title, weighin_video_id, weighin_video_title,
-            ${pressColumns},
+            ${late},
             live_video_id, live_video_title,
             broadcast, ticket_url, tagline, headliner, source, source_id,
             early_prelims_time::text AS early_prelims_time,
@@ -581,35 +592,41 @@ function eventDetailQuery(pressColumns: string): string {
      FROM events WHERE id = $1`;
 }
 
-// ¿Es la 033 sin aplicar? Solo un 42703 (columna inexistente) que nombra una
-// columna de la rueda de prensa. Cualquier otro error se relanza tal cual: otra
-// columna que falte es un fallo de verdad, y un Neon caído o un GRANT olvidado
-// no se disfrazan de «no hay rueda de prensa».
-function isPressMigrationPending(error: unknown): boolean {
+// ¿Es una de esas migraciones sin aplicar? Solo un 42703 (columna inexistente)
+// que nombra una columna de un grupo que aún se pide de verdad. Cualquier otro
+// error se relanza tal cual: otra columna que falte es un fallo de verdad, y un
+// Neon caído o un GRANT olvidado no se disfrazan de «no hay rueda de prensa».
+function pendingMigration(error: unknown, pending: ReadonlySet<LateColumns>): LateColumns | null {
   const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
-  return code === "42703" && typeof message === "string" && message.includes("press_video_");
+  if (code !== "42703" || typeof message !== "string") return null;
+  return LATE_COLUMNS.find((group) => !pending.has(group) && message.includes(group.prefix)) ?? null;
 }
 
-// 🪤 RED PARA EL ORDEN DE DESPLIEGUE. La 033 la aplica otra mano en mma-ingesta
-// y Vercel despliega solo con cada merge a main: nada garantiza que la columna
-// exista cuando llegue este código. Sin esta red, un merge adelantado tumba
-// /eventos/[id] (también su generateMetadata), /en-vivo y /ufc-hoy, porque
-// ninguna captura el error. Con ella, la ficha sale entera y sin rueda de
-// prensa, como un evento que no la tiene fijada. El mismo patrón que la
+// 🪤 RED PARA EL ORDEN DE DESPLIEGUE. La 033 y la 038 las aplica otra mano en
+// mma-ingesta y Vercel despliega solo con cada merge a main: nada garantiza que
+// la columna exista cuando llegue este código. Sin esta red, un merge
+// adelantado tumba /eventos/[id] (también su generateMetadata), /en-vivo y
+// /ufc-hoy, porque ninguna captura el error. Con ella, la ficha sale entera y
+// sin ese vídeo, como un evento que no lo tiene fijado. El mismo patrón que la
 // escalera del Salón de la Fama (hall-of-fame.ts): servir antes Y después.
 //
-// Con la 033 aplicada es una sola consulta, como siempre; el segundo viaje solo
-// se paga en el hueco, y lo de dentro de la caché caduca a los 60 s.
+// Con las migraciones aplicadas es una sola consulta, como siempre; el viaje de
+// más solo se paga en el hueco (uno por grupo que falte, como mucho dos), y lo
+// de dentro de la caché caduca a los 60 s.
 async function fetchEventRow(id: number): Promise<EventRow | undefined> {
-  try {
-    return (await sql<EventRow>(eventDetailQuery(PRESS_COLUMNS), [id]))[0];
-  } catch (error) {
-    if (!isPressMigrationPending(error)) throw error;
-    console.warn(
-      `getEventDetail(${id}): la base aún no tiene la migración 033; se sirve la ficha sin rueda de prensa:`,
-      (error as { message?: string }).message,
-    );
-    return (await sql<EventRow>(eventDetailQuery(PRESS_COLUMNS_PENDING), [id]))[0];
+  const pending = new Set<LateColumns>();
+  for (;;) {
+    try {
+      return (await sql<EventRow>(eventDetailQuery(pending), [id]))[0];
+    } catch (error) {
+      const group = pendingMigration(error, pending);
+      if (!group) throw error;
+      console.warn(
+        `getEventDetail(${id}): la base aún no tiene la migración ${group.migration}; se sirve la ficha sin ${group.what}:`,
+        (error as { message?: string }).message,
+      );
+      pending.add(group);
+    }
   }
 }
 
@@ -678,6 +695,8 @@ async function getEventDetailUncached(
     weighinVideoTitle: event.weighin_video_title,
     pressVideoId: event.press_video_id,
     pressVideoTitle: event.press_video_title,
+    countdownVideoId: event.countdown_video_id,
+    countdownVideoTitle: event.countdown_video_title,
     liveVideoId: event.live_video_id,
     liveVideoTitle: event.live_video_title,
     broadcast: event.broadcast,

@@ -528,6 +528,10 @@ export type EventDetail = {
   // oficial (que la UFC publica en inglés). El rótulo lo pone el vídeo.
   pressVideoId: string | null;
   pressVideoTitle: string | null;
+  // [countdown] El episodio «Countdown» de la UFC (migración 038), con su título
+  // real: lo primero que se publica en la semana. NULL = no se pinta nada.
+  countdownVideoId: string | null;
+  countdownVideoTitle: string | null;
   broadcast: string | null;
   ticketUrl: string | null;
   tagline: string | null;

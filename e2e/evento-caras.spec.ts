@@ -349,11 +349,17 @@ async function comprobarFilasGrandes(page: Page, donde: string, width: number): 
 // abajo, y en la ficha solo sale con la velada en directo (tanda 6).
 
 // r-9 (30-nov-2026): the owner wanted bigger faces, 56 px (52 on a phone);
-// they were 40/36. Every check below fails on the old CSS.
-const CARA_TARJETA = (ancho: number) => (ancho <= 700 ? 52 : 56);
-const ANCHOS_TARJETA = [360, 390, 768, 1024, 1280, 1440, 1920];
+// they were 40/36. caras-busto (11-dic, option A): no box any more, a bigger
+// bust over a thin rule whose column is as tall as the photo: 76 × 88 px
+// (60 × 76 on a phone), 64 × 80 in a row with a result laid on one line
+// (≥ 1101 px). Every check below fails on the old CSS.
+const CARA_TARJETA = (ancho: number, conResultado = false) =>
+  ancho <= 700 ? 60 : conResultado && ancho >= 1101 ? 64 : 76;
+const ALTO_TARJETA = (ancho: number, conResultado = false) =>
+  ancho <= 700 ? 76 : conResultado && ancho >= 1101 ? 80 : 88;
+const ANCHOS_TARJETA = [360, 390, 700, 701, 768, 1024, 1101, 1280, 1440, 1920];
 
-type CaraTarjeta = { donde: string; ancho: number; alto: number; gris: boolean; gana: boolean | null };
+type CaraTarjeta = { donde: string; ancho: number; alto: number; res: boolean; gris: boolean; gana: boolean | null };
 type MedidaTarjeta = {
   filas: number;
   caras: CaraTarjeta[];
@@ -413,6 +419,17 @@ async function medirTarjeta(page: Page): Promise<MedidaTarjeta> {
         if (!dentro(rCara, rEsq)) fallos.push(`${donde}: la cara se sale de su esquina`);
         if (!dentro(caja(nombre), rEsq)) fallos.push(`${donde}: el nombre se sale de su esquina`);
         if (pisa(rCara, caja(nombre))) fallos.push(`${donde}: la cara pisa el nombre`);
+        // caras-busto (Codex, 11-dic): the photo itself (the positioned child,
+        // wider than its column) must stay inside its row, top and bottom: the
+        // head painted over the row above when the column was shorter.
+        const foto = cara.firstElementChild as HTMLElement | null;
+        if (foto) {
+          const rFoto = caja(foto);
+          if (rFoto.top < rFila.top - 0.5 || rFoto.bottom > rFila.bottom + 0.5)
+            fallos.push(`${donde}: la foto se sale de su fila por arriba o por abajo`);
+          if (rFoto.height > rCara.height + 0.5)
+            fallos.push(`${donde}: la foto (${rFoto.height} px) es más alta que su columna (${rCara.height} px)`);
+        }
         if (esquina.querySelector(":scope > .res")) marcas += 1;
         const img = cara.querySelector("img");
         if (!img) fallos.push(`${donde}: la cara sin <img> (ni foto ni silueta)`);
@@ -420,6 +437,7 @@ async function medirTarjeta(page: Page): Promise<MedidaTarjeta> {
           donde,
           ancho: rCara.width,
           alto: rCara.height,
+          res: cara.classList.contains("fr__av--res"),
           gris: img ? getComputedStyle(img).filter.includes("grayscale") : false,
           gana: esquina.classList.contains("win") ? true : esquina.classList.contains("lose") ? false : null,
         });
@@ -496,8 +514,10 @@ test(`${EVENTO_FIJO} (UFC 333, con resultados): la cara de cada luchador, el per
     expect(m.caras, `${donde}: no se midieron las dos caras de cada fila`).toHaveLength(m.filas * 2);
     expect.soft(m.fallos, `${donde}: piezas fuera de su sitio`).toEqual([]);
     for (const cara of m.caras) {
-      expect.soft(cara.ancho, `${donde}: ${cara.donde} mide ${cara.ancho} px`).toBeCloseTo(CARA_TARJETA(width), 0);
-      expect.soft(cara.alto, `${donde}: ${cara.donde} mide ${cara.alto} px de alto`).toBeCloseTo(CARA_TARJETA(width), 0);
+      expect.soft(cara.ancho, `${donde}: ${cara.donde} mide ${cara.ancho} px`).toBeCloseTo(CARA_TARJETA(width, cara.res), 0);
+      expect.soft(cara.alto, `${donde}: ${cara.donde} mide ${cara.alto} px de alto`).toBeCloseTo(ALTO_TARJETA(width, cara.res), 0);
+      // with a result, every face carries the result's column (64 px on one line)
+      if (cara.gana !== null) expect.soft(cara.res, `${donde}: ${cara.donde} con resultado sin .fr__av--res`).toBe(true);
       if (cara.gana === true) expect.soft(cara.gris, `${donde}: ${cara.donde} ganó y sale en gris`).toBe(false);
       if (cara.gana === false) expect.soft(cara.gris, `${donde}: ${cara.donde} perdió y sale a color`).toBe(true);
     }
@@ -625,6 +645,7 @@ test("el próximo evento: las caras a color, «Favorito de las casas» en cada f
     for (const cara of m.caras) {
       expect.soft(cara.gris, `${donde}: ${cara.donde} en gris en una velada sin disputar`).toBe(false);
       expect.soft(cara.ancho, `${donde}: ${cara.donde}`).toBeCloseTo(CARA_TARJETA(width), 0);
+      expect.soft(cara.alto, `${donde}: ${cara.donde} de alto`).toBeCloseTo(ALTO_TARJETA(width), 0);
     }
     expect.soft(m.marcas, `${donde}: marcas V/D en una velada sin disputar`).toBe(0);
     await expectNoHorizontalOverflow(page, donde);
@@ -717,7 +738,7 @@ test("las «Peleas canceladas» de un evento futuro siguen pequeñas (36/48 px)"
     const cartelera = await medirTarjeta(page);
     expect(cartelera.caras.length).toBeGreaterThan(0);
     for (const cara of cartelera.caras) {
-      expect.soft(cara.ancho, `${conCanceladas} a ${width}: ${cara.donde}`).toBeCloseTo(CARA_TARJETA(width), 0);
+      expect.soft(cara.ancho, `${conCanceladas} a ${width}: ${cara.donde}`).toBeCloseTo(CARA_TARJETA(width, cara.res), 0);
     }
   }
 });
@@ -754,7 +775,7 @@ test("/ufc-hoy: la cartelera con la cara de cada luchador y el estelar con sus d
     expect(m.caras, `${donde}: no se midieron las dos caras de cada fila`).toHaveLength(m.filas * 2);
     expect.soft(m.fallos, `${donde}: piezas fuera de su sitio`).toEqual([]);
     for (const cara of m.caras) {
-      expect.soft(cara.ancho, `${donde}: ${cara.donde} mide ${cara.ancho} px`).toBeCloseTo(CARA_TARJETA(width), 0);
+      expect.soft(cara.ancho, `${donde}: ${cara.donde} mide ${cara.ancho} px`).toBeCloseTo(CARA_TARJETA(width, cara.res), 0);
     }
     // Lo destacado: el estelar con sus dos caras (foto o silueta), si se sabe cuál es.
     const estelar = page.locator(".vel__x");

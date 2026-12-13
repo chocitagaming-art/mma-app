@@ -20,7 +20,12 @@ import type { EventBout, EventWeighIn } from "@/lib/types";
 //   «upcoming» on the page, the Friday is gone and nothing is promised.
 // Its CSS: evento.css, under .evd .evv (the table's own rules: pesaje.css).
 
-const WORD: Record<EventVideoKind, string> = { careo: "careo", prensa: "rueda de prensa", pesaje: "pesaje" };
+const WORD: Record<EventVideoKind, string> = {
+  countdown: "countdown",
+  careo: "careo",
+  prensa: "rueda de prensa",
+  pesaje: "pesaje",
+};
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 

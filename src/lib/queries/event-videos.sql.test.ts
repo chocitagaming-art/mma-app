@@ -297,11 +297,125 @@ describe("si la web se despliega antes que la migración 033", () => {
 
   it.each([
     ["otra columna que no existe", pgError("42703", 'column "weighin_video_title" does not exist')],
+    ["un 42703 que no nombra columna", pgError("42703", "undefined column")],
     ["un GRANT olvidado", pgError("42501", "permission denied for table events")],
     ["Neon caída", new Error("Connection terminated unexpectedly")],
   ])("🔴 %s se relanza: no se disfraza de «no hay rueda de prensa»", async (_caso, error) => {
     montarBaseQueFallaUnaVez(UFC_333, error);
     await expect(getEventDetail(1093)).rejects.toBe(error);
     expect(consultasDelEvento(), "se reintentó un fallo que no es la 033").toHaveLength(1);
+  });
+});
+
+// [countdown] (11-dic-2026) EL COUNTDOWN (migración 038 de mma-ingesta): el
+// episodio «Countdown» de la UFC, lo primero que se publica en la semana. Mismo
+// diseño que la rueda de prensa: id + título REAL, NULL = no se pinta. Caso real:
+// el del UFC 335 (evento 1097), pNMSq3ligSo, canal oficial de la UFC, 6-dic.
+
+const UFC_335 = {
+  ...UFC_333,
+  id: 1097,
+  name: "UFC 335: Pereira vs. Ankalaev 3",
+  event_date: "2026-12-12",
+  countdown_video_id: "pNMSq3ligSo",
+  countdown_video_title: "UFC 335 Countdown - Full Episode",
+};
+
+describe("el countdown (migración 038)", () => {
+  beforeEach(() => {
+    montarBase(UFC_335);
+  });
+
+  it("🔴 la consulta pide el vídeo del countdown y su título", async () => {
+    await getEventDetail(1097);
+    const query = consultaDelEvento();
+    for (const columna of ["countdown_video_id", "countdown_video_title"]) {
+      expect(query, `el SELECT de la ficha no pide ${columna}`).toContain(columna);
+    }
+  });
+
+  it("🔴 id y título llegan tal cual", async () => {
+    const evento = await getEventDetail(1097);
+    expect(evento?.countdownVideoId).toBe("pNMSq3ligSo");
+    expect(evento?.countdownVideoTitle).toBe("UFC 335 Countdown - Full Episode");
+  });
+
+  it("🔴 con las columnas a NULL los campos llegan null, no undefined", async () => {
+    montarBase({ ...UFC_335, countdown_video_id: null, countdown_video_title: null });
+    const evento = await getEventDetail(1097);
+    expect(evento?.countdownVideoId).toBeNull();
+    expect(evento?.countdownVideoTitle).toBeNull();
+  });
+});
+
+/**
+ * Producción SIN las columnas de los `prefijos` dados, como Postgres: nombrar
+ * una de verdad revienta con 42703 (con la PRIMERA que encuentra, como hace
+ * Postgres); pedirla como `NULL::text AS …` no, y la devuelve a NULL.
+ */
+function montarBaseSin(fila: Record<string, unknown>, prefijos: string[]) {
+  const ausentes = Object.keys(fila).filter((columna) => prefijos.some((p) => columna.startsWith(p)));
+  const sin = Object.fromEntries(Object.entries(fila).filter(([columna]) => !ausentes.includes(columna)));
+  sqlMock.mockReset();
+  sqlMock.mockImplementation((query: string) => {
+    if (query.includes("FROM events WHERE id")) {
+      const sinAlias = query.replace(/\bAS\s+\w+/g, "");
+      const real = ausentes
+        .map((columna) => ({ columna, en: sinAlias.indexOf(columna) }))
+        .filter((c) => c.en > -1)
+        .sort((a, b) => a.en - b.en)[0];
+      if (real) {
+        return Promise.reject(pgError("42703", `column "${real.columna}" does not exist`));
+      }
+      const aNull = ausentes.filter((columna) => query.includes(`NULL::text AS ${columna}`));
+      return Promise.resolve([
+        { ...sin, ...Object.fromEntries(aNull.map((columna) => [columna, null])) },
+      ] as never);
+    }
+    return Promise.resolve(responder(query, fila) as never);
+  });
+}
+
+describe("si la web se despliega antes que la migración 038", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("🔴 la ficha se sirve entera, con su rueda de prensa y sin countdown, en vez de caerse", async () => {
+    montarBaseSin(UFC_335, ["countdown_video_"]);
+    const evento = await getEventDetail(1097);
+    expect(evento, "sin la 038 la ficha del evento se cae").not.toBeNull();
+    expect(evento?.name).toBe("UFC 335: Pereira vs. Ankalaev 3");
+    expect(evento?.pressVideoId).toBe("g3h-jwpkxJU");
+    expect(evento?.faceoffVideoId).toBe("hVvIw8K754c");
+    expect(evento?.countdownVideoId).toBeNull();
+    expect(evento?.countdownVideoTitle).toBeNull();
+    expect(console.warn).toHaveBeenCalledTimes(1);
+    expect(String(vi.mocked(console.warn).mock.calls[0][0])).toContain("038");
+  });
+
+  it("🔴 sin la 033 NI la 038, también: sin rueda y sin countdown, y un aviso por cada una", async () => {
+    montarBaseSin(UFC_335, ["countdown_video_", "press_video_"]);
+    const evento = await getEventDetail(1097);
+    expect(evento?.name).toBe("UFC 335: Pereira vs. Ankalaev 3");
+    expect(evento?.pressVideoId).toBeNull();
+    expect(evento?.countdownVideoId).toBeNull();
+    expect(consultasDelEvento()).toHaveLength(3);
+    const avisos = vi.mocked(console.warn).mock.calls.map(([m]) => String(m));
+    expect(avisos).toHaveLength(2);
+    expect(avisos.some((m) => m.includes("033"))).toBe(true);
+    expect(avisos.some((m) => m.includes("038"))).toBe(true);
+  });
+
+  it("🔴 con la 038 aplicada va UNA sola consulta, con las columnas de verdad", async () => {
+    montarBase(UFC_335);
+    await getEventDetail(1097);
+    const consultas = consultasDelEvento();
+    expect(consultas).toHaveLength(1);
+    expect(consultas[0]).not.toMatch(/AS\s+countdown_video_/);
+    expect(console.warn).not.toHaveBeenCalled();
   });
 });

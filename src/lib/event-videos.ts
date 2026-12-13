@@ -17,14 +17,19 @@
 // 3.1 «Vídeos de peleas» (a fight's own video) is not here: EventBout carries
 // no videoUrl and getEventDetail, the hot query of the live night, is not
 // widened for it. The group is simply not drawn.
+//
+// [countdown] (11-dic-2026) The UFC «Countdown» episode (events.countdown_video_id,
+// migration 038) is the first video of the week: FIRST in the list and the
+// lowest rank, so it plays first only while it is the only one. It yields to
+// any other video with the same id. Without it the list is exactly as before.
 
-export type EventVideoKind = "careo" | "prensa" | "pesaje";
+export type EventVideoKind = "countdown" | "careo" | "prensa" | "pesaje";
 
 export type EventVideoSource = {
   kind: EventVideoKind;
   /** null: still to come (the weigh-in of an upcoming event): a disabled «Pronto» entry. */
   videoId: string | null;
-  /** What the block is: «Careo oficial», «Rueda de prensa», «Pesaje oficial». */
+  /** What the block is: «Countdown», «Careo oficial», «Rueda de prensa», «Pesaje oficial». */
   label: string;
   /** The video's REAL title, or null: nothing is written on screen that the video did not say. */
   title: string | null;
@@ -35,7 +40,7 @@ export type EventVideoSource = {
 };
 
 export type EventVideos = {
-  /** Careo, rueda de prensa, pesaje (the week's order). Empty: no player at all. */
+  /** Countdown, careo, rueda de prensa, pesaje (the week's order). Empty: no player at all. */
   sources: EventVideoSource[];
   /** The one the player shows first: the last published (null without any video). */
   defaultKind: EventVideoKind | null;
@@ -53,6 +58,9 @@ export type EventVideosInput = {
   /** The venue's civil date, «YYYY-MM-DD» (events.event_date). */
   eventDate: string | null;
   upcoming: boolean;
+  /** [countdown] The UFC «Countdown» episode (migration 038) and its REAL title. */
+  countdownVideoId: string | null;
+  countdownVideoTitle: string | null;
   faceoffVideoId: string | null;
   faceoffVideoTitle: string | null;
   pressVideoId: string | null;
@@ -63,6 +71,12 @@ export type EventVideosInput = {
   today: string;
   /** The weigh-in table has rows already: no «Pronto» over a table that is full. */
   hasWeighIns: boolean;
+  /**
+   * The video the page's broadcast block shows (resolveEventVideo), if any:
+   * the countdown is not listed again when it is that same video (Codex,
+   * 11-dic: a countdown also set by hand as the live one showed twice).
+   */
+  broadcastVideoId?: string | null;
 };
 
 const POST_FIGHT = /\bpost[\s-]?(fight|pelea|combate|evento)\b|\bposterior\b|\btras la velada\b|\bdespu[eé]s de la velada\b/i;
@@ -121,13 +135,21 @@ export function weighInDay(
   };
 }
 
-/** The videos of the night for the single player (careo, rueda de prensa, pesaje) and the one to show first: the last published. */
+/** The videos of the night for the single player (countdown, careo, rueda de prensa, pesaje) and the one to show first: the last published. */
 export function buildEventVideos(input: EventVideosInput): EventVideos {
   const pesajeId = id(input.weighinVideoId);
   // The same id is never listed twice: the weigh-in wins, then the face-off
   // (the room of /en-vivo, live-idle.tsx, uses the same rule).
   const careoId = id(input.faceoffVideoId) === pesajeId ? null : id(input.faceoffVideoId);
   const prensaId = [careoId, pesajeId].includes(id(input.pressVideoId)) ? null : id(input.pressVideoId);
+  // The countdown yields to any of the others (the raw ids: one that yielded
+  // to the weigh-in is still the weigh-in's video).
+  // Nor is it listed when the broadcast block above already plays it.
+  const countdownId = [id(input.faceoffVideoId), id(input.pressVideoId), pesajeId, id(input.broadcastVideoId ?? null)].includes(
+    id(input.countdownVideoId),
+  )
+    ? null
+    : id(input.countdownVideoId);
 
   const entry = (kind: EventVideoKind, videoId: string | null, title: string | null, label: string, short: string) => ({
     kind,
@@ -138,8 +160,11 @@ export function buildEventVideos(input: EventVideosInput): EventVideos {
     soon: null,
   });
 
-  // rank = when it was published; the list order is the kind's (careo, prensa, pesaje).
+  // rank = when it was published; the list order is the kind's (countdown, careo, prensa, pesaje).
   const ranked: { rank: number; source: EventVideoSource }[] = [];
+  if (countdownId) {
+    ranked.push({ rank: 0, source: entry("countdown", countdownId, input.countdownVideoTitle, "Countdown", "Countdown") });
+  }
   if (careoId) ranked.push({ rank: 1, source: entry("careo", careoId, input.faceoffVideoTitle, "Careo oficial", "Careo") });
   if (prensaId) {
     ranked.push({

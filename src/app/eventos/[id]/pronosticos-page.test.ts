@@ -126,6 +126,8 @@ function setEvent() {
     weighinVideoTitle: null,
     pressVideoId: null,
     pressVideoTitle: null,
+    countdownVideoId: null,
+    countdownVideoTitle: null,
     broadcast: null,
     ticketUrl: null,
     tagline: null,

@@ -55,12 +55,18 @@ describe("/como-predecimos", () => {
     // CONFLICT DO NOTHING and only --reemplazar overwrites, on purpose. «El
     // sistema no deja sobrescribirla» was false; say what the program does.
     expect(t).not.toMatch(/el sistema no deja/);
-    expect(t).toMatch(/no la tocamos/);
     // OPERACIONES.md: when a fight changes opponent but keeps its fight_id, the
     // procedure overwrites `modelo` with --reemplazar. Say so: not an absolute.
-    expect(t).toMatch(/no la tocamos, salvo si un combate cambia de rival antes de la velada/);
-    expect(t).toMatch(/no pisa lo que ya hay/);
-    expect(t).toMatch(/se niega a guardar nada de una velada que ya tenga algún resultado/);
+    // [p-5, Codex 9-dic] «el programa que la guarda no pisa lo que ya hay»,
+    // right after announcing the exception, read as an absolute again. The
+    // normal save keeps what is there; the rival change is a deliberate
+    // replacement of that one fight; a night with any result is never saved.
+    expect(t).not.toMatch(/el programa que la guarda no pisa lo que ya hay/);
+    expect(t).toMatch(/El guardado normal no pisa lo que ya hay/);
+    expect(t).toMatch(
+      /si un combate cambia de rival antes de la velada, se sustituye a propósito el pronóstico de ese combate/,
+    );
+    expect(t).toMatch(/nunca se guarda nada de una velada que ya tenga algún resultado/);
   });
 
   it("Brier is the mean SQUARED error (what forecasts.ts computes), not a mean distance", () => {

@@ -76,18 +76,39 @@ function boutResult(bout: EventBout, fighter: EventBoutFighter): FightResult | n
   return isNoContestMethod(bout.method) ? "nc" : "draw";
 }
 
+export type CardFace = "box" | "bust";
+
+/**
+ * The bust's own box: the ESPN 600×436 head-and-shoulders photo at 88 px high
+ * (76 on a phone), centred over the 76/60 px column and standing on its foot.
+ * The column is as tall as the photo (evento.css), so the bust never paints
+ * over the row above (Codex, 11-dic). 🪤 Tailwind's max-[701px] is
+ * «width < 701px», the same ≤ 700 px as evento.css's max-width: 700px.
+ */
+export const BUST_BOX =
+  "absolute bottom-0 left-1/2 -translate-x-1/2 h-[88px] w-[121px] max-[701px]:h-[76px] max-[701px]:w-[105px]";
+
+/**
+ * A row with a result, on one line (≥ 1101 px), also carries the method, the
+ * round and the odds: there the bust is 80 px high over a 64 px column, so
+ * the names keep the width they had with the 56 px box (evento.css).
+ */
+export const BUST_BOX_RESULT = `${BUST_BOX} min-[1101px]:h-[80px] min-[1101px]:w-[110px]`;
+
 function Corner({
   bout,
   fighter,
   side,
   past,
   showRank,
+  face,
 }: {
   bout: EventBout;
   fighter: EventBoutFighter;
   side: "r" | "b";
   past: boolean;
   showRank: boolean;
+  face: CardFace;
 }) {
   const result = past ? boutResult(bout, fighter) : null;
   const odds = side === "r" ? bout.oddsRed : bout.oddsBlue;
@@ -104,18 +125,36 @@ function Corner({
   return (
     <span className={cls} data-corner={side === "r" ? "red" : "blue"}>
       {result ? <ResultMark result={result} role="img" /> : null}
-      <span className="fr__av">
-        <FighterHeadshot
-          name={fighter.name}
-          headshotUrl={fighter.headshotUrl}
-          division={bout.weightClass}
-          size="sm"
-          sizes="56px"
-          // r-9: the box is 56/52 px now; the 256×160 base copy still covers
-          // it at 3x (no "hd": fotos-hd.spec.ts wants no srcset here).
-          quality="base"
-        />
-      </span>
+      {face === "bust" ? (
+        // caras-busto (the owner, 11-dic, option A of maqueta-cabezas): no box,
+        // a bigger bust standing on a thin rule and rising above it. The
+        // cutout carries only «relative», so these utilities place it
+        // (twMerge); the mask and the rule live in evento.css.
+        <span className={result ? "fr__av fr__av--bust fr__av--res" : "fr__av fr__av--bust"}>
+          <FighterHeadshot
+            name={fighter.name}
+            headshotUrl={fighter.headshotUrl}
+            division={bout.weightClass}
+            variant="cutout"
+            sizes="121px"
+            quality="base"
+            className={result ? BUST_BOX_RESULT : BUST_BOX}
+          />
+        </span>
+      ) : (
+        <span className="fr__av">
+          <FighterHeadshot
+            name={fighter.name}
+            headshotUrl={fighter.headshotUrl}
+            division={bout.weightClass}
+            size="sm"
+            sizes="56px"
+            // r-9: the box is 56/52 px now; the 256×160 base copy still covers
+            // it at 3x (no "hd": fotos-hd.spec.ts wants no srcset here).
+            quality="base"
+          />
+        </span>
+      )}
       <span className="fr__n">
         <span className="fr__nm">{fighter.name}</span>
         <small>
@@ -295,7 +334,10 @@ export function EventCardRow({
   form,
   formCutoff,
   fold = true,
+  face = "box",
 }: {
+  /** "bust" on /eventos/[id] and /ufc-hoy (.evd, caras-busto); "box" keeps the 56 px frame (the home's «Resultados»). */
+  face?: CardFace;
   bout: EventBout;
   past: boolean;
   showRanks: boolean;
@@ -344,9 +386,9 @@ export function EventCardRow({
           </>
         ) : null}
       </span>
-      <Corner bout={bout} fighter={bout.red} side="r" past={past} showRank={showRanks} />
+      <Corner bout={bout} fighter={bout.red} side="r" past={past} showRank={showRanks} face={face} />
       <span className="fr__vs">vs</span>
-      <Corner bout={bout} fighter={bout.blue} side="b" past={past} showRank={showRanks} />
+      <Corner bout={bout} fighter={bout.blue} side="b" past={past} showRank={showRanks} face={face} />
     </>
   );
 

@@ -1443,6 +1443,8 @@ textarea.inp{min-height:216px;resize:vertical}
 .hh__h{margin:0;font:800 var(--t-display)/.86 var(--f-display);font-stretch:66%;text-transform:uppercase;letter-spacing:-.012em;color:var(--air-ink);text-shadow:0 2px 30px rgba(0,0,0,.6)}
 .hh__h .ln{display:block;padding-bottom:.04em}
 .hh__h em{font-style:normal;color:var(--tally-hot)}
+/* v-3 (owner, 9-dic): the rest of the sentence, one size down, so the two big lines keep the display size. */
+.hh__h .ln--s{font-size:.36em;font-stretch:80%;line-height:1.05;letter-spacing:.01em;padding-top:.28em}
 .hh__p{margin:var(--s3) auto 0;font-size:1rem;line-height:1.5;color:var(--air-ink-2)}
 /* z-index: the suggestions hang over the panel and the corners below */
 .hh__search{position:relative;z-index:20;max-width:560px;margin:var(--s4) auto 0;text-align:left}
@@ -1771,6 +1773,7 @@ textarea.inp{min-height:216px;resize:vertical}
   .pcarga__top{grid-column:2;grid-row:1;align-self:center;text-align:center;padding:var(--s5) var(--s3) 0}
   .pcarga__h{margin:0;font:800 var(--t-display)/.86 var(--f-display);font-stretch:66%;text-transform:uppercase;letter-spacing:-.012em;color:var(--air-ink)}
   .pcarga__h em{font-style:normal;color:var(--tally-hot)}
+  .pcarga__h .ln--s{display:block;font-size:.36em;font-stretch:80%;line-height:1.05;letter-spacing:.01em;padding-top:.28em}
   .pcarga__p{max-width:44ch;margin:var(--s3) auto var(--s4);color:var(--air-ink-2)}
   .pcarga__search{height:56px;max-width:560px;margin:var(--s4) auto 0}
   .pcarga__act{display:flex;justify-content:center;gap:var(--s4);margin-top:var(--s4)}
