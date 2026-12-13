@@ -208,7 +208,19 @@ test(`${EVENTO}: las cifras con dueño llevan su cartel, recortado por la caja y
         () =>
           page
             .locator(".ncf .afiche img")
-            .evaluateAll((imgs) => imgs.filter((i) => (i as HTMLImageElement).naturalWidth > 0).length),
+            // decode() and not naturalWidth: the filler is 1 px wide, and with the HD
+            // srcset (500w at 263px) its natural width is 0.5, which reads as 0
+            .evaluateAll(async (imgs) => {
+              const good = await Promise.all(
+                imgs.map((i) =>
+                  (i as HTMLImageElement).decode().then(
+                    () => true,
+                    () => false,
+                  ),
+                ),
+              );
+              return good.filter(Boolean).length;
+            }),
         { message: `a ${width}: las dos fotos cargan` },
       )
       .toBe(2);
