@@ -651,17 +651,23 @@ function shortName(event: LiveHeadEvent): string {
 }
 
 /**
- * One line per decided fight, the latest to end first, as the mock-up
+ * One line per fight with a result, the latest to end first, as the mock-up
  * (directo.html:1877), round and time on decisions too:
- * «Luna gana a Topuria · Decisión · R3 5:00».
+ * «Luna gana a Topuria · Decisión · R3 5:00». [n-18] A no contest and a draw are
+ * results too: «Hooper – Padilla · Sin resultado · R2».
  */
 function resultItems(rows: LiveRow[]): TickerItem[] {
-  const decided = rows.filter((r) => r.outcome === "red" || r.outcome === "blue");
+  const decided = rows.filter((r) => r.outcome != null);
   decided.sort((a, b) => {
     const t = (b.endedAt?.getTime() ?? -Infinity) - (a.endedAt?.getTime() ?? -Infinity);
     return t !== 0 && Number.isFinite(t) ? t : b.position - a.position;
   });
-  return decided.map(({ bout, outcome }) => {
+  return decided.map((row) => {
+    const { bout, outcome } = row;
+    if (outcome !== "red" && outcome !== "blue") {
+      const round = bout.endRound != null ? ` · R${bout.endRound}` : "";
+      return { name: `${last(bout.red.name)} – ${last(bout.blue.name)}`, text: `· ${noWinnerWords(row)}${round}` };
+    }
     const winner = outcome === "red" ? bout.red : bout.blue;
     const loser = outcome === "red" ? bout.blue : bout.red;
     const method = liveMethod(bout.method);
@@ -709,8 +715,7 @@ export function liveTickerData(view: LiveView, event: LiveHeadEvent, now: Date):
     const day = eventDay(event);
     return { label: "Resultados", detail: day ? `${name} · ${day.short}` : name, items: results, live: false };
   }
-  // On the air with no winner yet (combate, sellando, or only a draw / no
-  // contest so far): the band STAYS with the night's lines, so the stage under
+  // On the air with no result yet (combate, sellando): the band STAYS with the night's lines, so the stage under
   // it never jumps by the ticker's height between previa and terminado.
   const items = results.length > 0 ? results : nightItems(view, event, now);
   return items.length > 0 ? { label: "En directo", detail: name, items, live: true } : null;

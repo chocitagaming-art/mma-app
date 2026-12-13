@@ -833,9 +833,39 @@ describe("LiveTicker: the ticker, live and without Shorts (D7)", () => {
       items: expected,
       live: true,
     });
-    // Only a no contest so far (no winner line): the band stays as well.
-    const nc = [row(bout(12, { method: "CNC" }), { state: "finished" }), ...rows.slice(1)];
-    expect(liveTickerData(view("resultado", nc[0], nc), EVENT, NOW)?.items).toEqual(expected);
+    // Only a no contest so far: it IS a result ([n-18]), so the band tells it.
+    const nc = [row(bout(12, { method: "CNC", endRound: 2, endTime: "1:28" }), { state: "finished" }), ...rows.slice(1)];
+    expect(liveTickerData(view("resultado", nc[0], nc), EVENT, NOW)?.items).toEqual([
+      { name: "Yousaf – Mitchell", text: "· Sin resultado · R2" },
+    ]);
+  });
+
+  // [n-18] The owner, 12-dic: Hooper-Padilla ended in a no contest and the ticker skipped it.
+  it("[n-18] un sin resultado y un empate también tienen su línea, con los dos nombres y en su orden", () => {
+    const rows = nightRows();
+    const at = (minute: number) => new Date(Date.UTC(2026, 10, 21, 16, minute));
+    rows[4] = row(bout(8, { method: "CNC", endRound: 2, endTime: "1:28" }), { state: "finished", endedAt: at(30) });
+    rows[5] = row(bout(7, { method: "M-DEC", endRound: 3, endTime: "5:00" }), { state: "finished", endedAt: at(50) });
+    rows[3] = row(won(9, "red"), { state: "finished", endedAt: at(10) });
+    const data = liveTickerData(view("combate", rows[6], rows), EVENT, NOW)!;
+    expect(data.items).toHaveLength(6);
+    expect(data.items.slice(0, 3)).toEqual([
+      { name: "Bautista – Falcao", text: "· Empate · R3" },
+      { name: "Siete – Siete", text: "· Sin resultado · R2" },
+      { name: "Ocho", text: "gana a Ocho · Decisión · R3 5:00" },
+    ]);
+    // At the end too, and an overturned result keeps its own words; with no round, no «R».
+    const end = rows.map((r) => (r.outcome == null ? row(won(r.bout.boutOrder!, "red"), { state: "finished" as const }) : r));
+    end[0] = row(bout(12, { method: "Overturned" }), { state: "finished" });
+    const last = liveTickerData(view("terminado", end[11], end), EVENT, NOW)!;
+    expect(last.items).toHaveLength(12);
+    expect(last.items).toContainEqual({ name: "Yousaf – Mitchell", text: "· Resultado anulado" });
+  });
+
+  it("[n-18] un combate acabado sin ganador NI método (ESPN aún no lo ha dado) sigue sin línea", () => {
+    const rows = nightRows();
+    rows[5] = row(bout(7), { state: "finished" });
+    expect(liveTickerData(view("combate", rows[6], rows), EVENT, NOW)!.items).toHaveLength(5);
   });
 
   it("at the end: «Resultados · UFC Doha · 21 nov», not live", () => {
