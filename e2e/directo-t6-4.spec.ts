@@ -7,7 +7,7 @@ import { expectNoHorizontalOverflow, fakeYouTubeEmbeds } from "./helpers";
 // directo-estados.spec.ts). The focus is 18724, Topuria (red) vs. Luna (blue):
 // Luna lands more in every round, wins by split decision, the bookmakers had
 // Topuria (71 %) and the canned model, Luna (57 %).
-//   1 · «Por qué el modelo va con X», three lines (also «entre», on the next fight).
+//   1 · «Por qué el modelo va con X», up to three lines, all in his favour (also «entre», on the next fight).
 //   2 · «Casas y modelo»: two needles, «≠ No coinciden», «✓ Acertó / ✗ Falló».
 //   3 · the pills R1-R3 painted by who landed more in each CLOSED round, and the line
 //       «Asaltos con más golpes: …» (on phones, in the film's strip under the player).
@@ -98,7 +98,7 @@ test("mejora 3 · descanso tras el R2: el R2 recién cerrado ya se pinta", async
   await expect(pills.nth(2)).not.toHaveClass(/\brd--[rb]\b/);
 });
 
-test("mejoras 1 y 2 · combate: «Casas y modelo» con dos agujas y «Por qué el modelo va con Luna», tres líneas", async ({
+test("mejoras 1 y 2 · combate: «Casas y modelo» con dos agujas y «Por qué el modelo va con Luna», solo con sus razones", async ({
   page,
   context,
   baseURL,
@@ -110,9 +110,10 @@ test("mejoras 1 y 2 · combate: «Casas y modelo» con dos agujas y «Por qué e
   await expect(pr.locator(".mc__ne")).toContainText("No coinciden");
   const why = pr.locator(".why");
   await expect(why.locator(".why__h")).toHaveText("Por qué el modelo va con Luna");
-  await expect(why.locator("li")).toHaveCount(3);
-  await expect(why.locator("li").nth(0)).toHaveText("Luna es unos 3 años más joven.");
-  await expect(why.locator("li").nth(1)).toHaveClass("why--r");
+  // [n-18] Only Luna's reasons: «Topuria conecta unos 12 golpes más por pelea» is the rival's.
+  await expect(why.locator("li")).toHaveText(["Luna es unos 3 años más joven.", "Luna le saca 8 cm de alcance."]);
+  await expect(why.locator("li.why--r")).toHaveCount(0);
+  await expect(why.locator(".why__f")).toContainText("a su favor");
   // the sentence-less factor (sig_strike_defense) was skipped
   await expect(why).not.toContainText(/defensa/i);
   // on the phone the «why» is AFTER the player: it never pushes it
@@ -143,5 +144,8 @@ test("mejoras 2 y 4 · resultado: «✓ Acertó» el modelo, «✗ Falló» las 
 test("mejora 1 · entre combates: el porqué va con el siguiente (Cannonier)", async ({ page, context, baseURL }) => {
   await open(page, context, baseURL, "entre");
   await expect(page.locator(".dir .pr .why__h")).toHaveText("Por qué el modelo va con Cannonier");
-  await expect(page.locator(".dir .pr .why li")).toHaveCount(3);
+  await expect(page.locator(".dir .pr .why li")).toHaveText([
+    "Cannonier lleva 14 peleas más en la UFC.",
+    "Cannonier conecta unos 9 golpes más por pelea.",
+  ]);
 });

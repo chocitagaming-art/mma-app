@@ -1212,29 +1212,28 @@ describe("LivePrediction con el modelo congelado: «Casas y modelo», dos agujas
   });
 });
 
-// [t6-4] Mejora 1, option 1: «Por qué el modelo va con X», three lines with the
-// corner each pushes towards (LiveWhy), inside the AHORA cell under the bar.
+// [t6-4] Mejora 1, option 1: «Por qué el modelo va con X», up to three lines, all
+// in his favour ([n-18]), with his corner's mark (LiveWhy), inside the AHORA cell under the bar.
 describe("[t6-4] LiveWhy: por qué el modelo va con alguien", () => {
   const WHY = {
     pick: { side: "blue" as const, name: "Kopylov" },
     lines: [
       { side: "blue" as const, segs: [{ b: "Kopylov" }, " es unos 3 años más joven."] },
-      { side: "red" as const, segs: [{ b: "Adesanya" }, " conecta unos 16 golpes más por pelea."] },
       { side: "blue" as const, segs: [{ b: "Kopylov" }, " ha ganado 2 peleas más de sus últimas 5."] },
     ],
   };
   const why = () => renderToStaticMarkup(createElement(LiveWhy, { why: WHY }));
 
-  it("la cabecera, tres líneas con su marca de esquina y el nombre en negrita, y el pie", () => {
+  it("la cabecera, las líneas con su marca de esquina y el nombre en negrita, y el pie", () => {
     const html = why();
     expect(html.startsWith('<div class="why">')).toBe(true);
     expect(html).toContain('<p class="lbl why__h">Por qué el modelo va con Kopylov</p>');
     expect(html).toContain(
       '<li class="why--b"><i class="mk mk--b" aria-hidden="true"></i><span><b>Kopylov</b> es unos 3 años más joven.</span></li>',
     );
-    expect(count(html, /<li class="why--r">/)).toBe(1);
     expect(count(html, /<li class="why--b">/)).toBe(2);
-    expect(html).toContain('<p class="why__f">Lo que más pesó en el pronóstico guardado antes de la velada.</p>');
+    // [n-18] Only what pushes towards him is listed, and the foot says so.
+    expect(html).toContain('<p class="why__f">Lo que más pesó a su favor en el pronóstico guardado antes de la velada.</p>');
   });
 
   it("dentro de la barra «Casas y modelo», debajo de las dos líneas (no fuera de la celda AHORA)", () => {
