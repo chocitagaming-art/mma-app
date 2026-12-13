@@ -386,6 +386,25 @@ describe("LiveStatsBand: «Combate a combate»", () => {
     expect(text(block(block(band(ko), "last"), "last__m"))).toBe("KO/TKO (golpe) · R1 · 2:10 Favorito Rojas 70 %");
   });
 
+  it("n-20: the judges' cards say the kind of decision here too, as the row of the same page", () => {
+    const split = (view: LiveView, i: number): LiveView => {
+      const rows = view.rows.map((r, n): LiveRow =>
+        n === i
+          ? { ...r, bout: { ...r.bout, method: "Decision", endRound: 3, endTime: "5:00" }, judges: { method: "S-DEC", cards: [[29, 28], [28, 29], [28, 29]], votes: 2 } }
+          : r,
+      );
+      return { ...view, rows, focus: view.focus && (rows.find((r) => r.bout.fightId === view.focus!.bout.fightId) ?? null) };
+    };
+    const between = split(viewOf("entre", 7, "next"), 6);
+    expect(text(block(block(band(between), "last"), "last__m"))).toBe("Decisión dividida · R3 · 5:00 Sorpresa Topuria 70 %");
+    const over = split(viewOf("terminado", 12, null, { focusIndex: 11 }), 11);
+    expect(text(block(block(band(over), "last"), "last__m"))).toBe("Decisión dividida · R3 · 5:00 Favorito Stirling 60 %");
+    // «La noche»'s node of that fight
+    expect(renderToStaticMarkup(createElement(LiveNight, { view: between }))).toContain(
+      "gana Santiago Luna por decisión dividida, perdió el favorito",
+    );
+  });
+
   it("terminado → .last of the main event and «Después de la velada»", () => {
     const view = viewOf("terminado", 12, null, { focusIndex: 11 });
     const html = band(view);

@@ -9,6 +9,7 @@ import { EARLY_PRELIMS_NAME } from "@/lib/event-sections";
 import { displayLastName } from "@/lib/fight-headline";
 import { bucketWinMethod } from "@/lib/fighter-highlights";
 import { formatMethod, formatWeightClass } from "@/lib/format";
+import { methodOf } from "@/lib/live-judges";
 import { buildLiveStatRows, type LiveFightStats } from "@/lib/live-stats";
 import type { LiveRow, LiveView } from "@/lib/live-view-types";
 import type { MirrorRow } from "@/lib/tale-tape";
@@ -162,8 +163,8 @@ function BlockHead({ title, note, id }: { title: string; note?: ReactNode; id?: 
 /** «Decisión unánime · R3 · 5:00», from the data. */
 function resultWords(row: LiveRow): string {
   const { bout, outcome } = row;
-  const how =
-    outcome === "draw" ? "Empate" : outcome === "nc" ? "Sin resultado" : bout.method?.trim() ? methodText(bout.method) : null;
+  const method = methodOf(row);
+  const how = outcome === "draw" ? "Empate" : outcome === "nc" ? "Sin resultado" : method?.trim() ? methodText(method) : null;
   return [how, bout.endRound != null ? `R${bout.endRound}` : null, bout.endTime].filter(Boolean).join(" · ");
 }
 
