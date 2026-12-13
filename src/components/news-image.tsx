@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { BrandLogo } from "@/components/broadcast/brand-logo";
 import { cn } from "@/lib/utils";
 
 type NewsImageProps = {
@@ -14,8 +15,9 @@ type NewsImageProps = {
 
 // News thumbnails come from arbitrary third-party CDNs (espncdn, …). We use a
 // native <img> — like the event posters — to avoid allowlisting every hostname
-// in next.config, and fall back to a branded octagon placeholder when there is
-// no image or the CDN blocks hotlinking.
+// in next.config, and fall back to our own logo in grey (n-24, the owner's
+// option A, 13-dic; .news-nophoto in globals.css) when there is no image or the
+// CDN blocks hotlinking. It is inline: nothing else is requested.
 export function NewsImage({ src, alt, className, eager = false }: NewsImageProps) {
   const [failed, setFailed] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -46,18 +48,15 @@ export function NewsImage({ src, alt, className, eager = false }: NewsImageProps
           alt={alt}
           loading={eager ? "eager" : "lazy"}
           // Some news CDNs (e.g. sherdog) block hotlinking by Referer; dropping
-          // the referrer lets those images load instead of 403-ing to the octagon.
+          // the referrer lets those images load instead of 403-ing to the logo.
           referrerPolicy="no-referrer"
           className="h-full w-full object-cover"
           onError={() => setFailed(true)}
         />
       ) : (
-        <div
-          aria-hidden
-          className="octagon flex size-14 items-center justify-center bg-primary/40 sm:size-20"
-        >
-          <div className="octagon size-[86%] bg-card" />
-        </div>
+        <span aria-hidden className="news-nophoto">
+          <BrandLogo className="news-nophoto__logo" />
+        </span>
       )}
     </div>
   );
