@@ -11,6 +11,9 @@ import { expectNoHorizontalOverflow } from "./helpers";
 // the event page keeps its own marks. Read-only against the real database.
 
 const OLIVEIRA = "/fighters/6493";
+// Khabib Nurmagomedov: retired, so his last ten fights never change (Oliveira's
+// «4» became a «3» the night he fought Lopes, 12-dic).
+const KHABIB = "/fighters/7582";
 // Lucas Camacho: only fights outside the UFC (ESPN). Their regional belts are
 // not «el título», so his band counts wins, in red.
 const DEBUTANT = "/fighters/263";
@@ -40,13 +43,15 @@ const style = (loc: Locator) =>
     return { bg: cs.backgroundColor, color: cs.color, shadow: cs.boxShadow, border: cs.borderLeftColor };
   });
 
-test("Oliveira: la banda foco del historial, «4» en oro y sobre la placa con su filete de oro", async ({ page }) => {
-  await open(page, OLIVEIRA);
+test("Khabib: la banda foco del historial, «4» en oro y sobre la placa con su filete de oro", async ({ page }) => {
+  await open(page, KHABIB);
   const band = page.locator("#historial .foco-cifra");
   await expect(band).toHaveCount(1);
   await expect(band).toHaveClass(/foco-cifra--belt/);
   const figure = band.locator(".titular > b.num-foco");
   await expect(figure).toHaveText("4");
+  // the figure is the «Título» plates of the ten rows in sight, no other count
+  await expect(page.locator("#historial > .wrap > .hist > li.hr .plate--gold")).toHaveCount(4);
   await expect(band.locator(".titular")).toContainText(/de sus últimas 10 peleas fueron por el título/i);
   expect((await style(figure)).color).toBe(GOLD);
   expect((await style(band)).border, "el filete de la izquierda, en oro").toBe(GOLD);
