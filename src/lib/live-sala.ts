@@ -1,4 +1,4 @@
-import type { BoutSection } from "@/lib/event-sections";
+import { EARLY_PRELIMS_LABEL, type BoutSection } from "@/lib/event-sections";
 import { parseEventTimestamp } from "@/lib/event-time";
 import { mainBoutOf } from "@/lib/event-card";
 import { displayLastName } from "@/lib/fight-headline";
@@ -184,7 +184,7 @@ export type ScheduleCard = {
 };
 
 const SEGMENT: Record<string, { label: string; time: keyof LiveEventTimes }> = {
-  early_prelims: { label: "Preliminares tempranas", time: "earlyPrelimsTime" },
+  early_prelims: { label: EARLY_PRELIMS_LABEL, time: "earlyPrelimsTime" },
   prelims: { label: "Preliminares", time: "prelimsTime" },
   main: { label: "Cartelera estelar", time: "startTime" },
 };

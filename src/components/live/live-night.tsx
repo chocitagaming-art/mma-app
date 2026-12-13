@@ -14,6 +14,7 @@ import {
   type SlotTimes,
 } from "@/components/live/live-stats-band";
 import { favoriteTally, type FavoriteTally } from "@/lib/event-card";
+import { EARLY_PRELIMS_LABEL } from "@/lib/event-sections";
 import { bucketWinMethod } from "@/lib/fighter-highlights";
 import type { LiveRow, LiveView } from "@/lib/live-view-types";
 import { modelTally, type ModelForecast, type ModelTally } from "@/lib/model-tally";
@@ -39,7 +40,7 @@ import { modelTally, type ModelForecast, type ModelTally } from "@/lib/model-tal
 // Server only (it imports lib/format.ts; never from the header).
 
 const SLOT_LABEL: Record<Slot, string> = {
-  early_prelims: "Preliminares tempranas",
+  early_prelims: EARLY_PRELIMS_LABEL,
   prelims: "Preliminares",
   main: "Estelar",
 };

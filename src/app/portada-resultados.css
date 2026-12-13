@@ -36,7 +36,7 @@
     font-stretch: 110%;
     color: var(--ink);
   }
-  /* Three sections: «Preliminares iniciales» does not fit a third of the box, so one row each. */
+  /* Three sections: «Preliminares tempranas» does not fit a third of the box, so one row each. */
   .hres .acierto__split--rows {
     grid-auto-flow: row;
     grid-auto-columns: auto;

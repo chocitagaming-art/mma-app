@@ -242,7 +242,7 @@
      = 194 px) and the figure scales with the viewport: «R3 · 5:00» is ~4.9 em and at 360 px
      328 - 194 - 10 = 124 px are left for it, so (100vw - 236px) / 5 always fits, on one line, and
      never runs into the rounds. With no rounds (previa, entre: .st__r--solo) the label takes their
-     room, up to three lines beside the figure: «Empiezan las preliminares iniciales (16:00 CET) en»
+     room, up to three lines beside the figure: «Empiezan las preliminares tempranas (16:00 CET) en»
      (~440 px) is never cut, and the block is just as tall. */
   @media (max-width: 900px) {
     .dir .ev { padding-bottom: var(--s3); gap: 6px 16px; }

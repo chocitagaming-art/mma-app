@@ -18,6 +18,7 @@ import { LiveNight } from "@/components/live/live-night";
 import { LiveStatsBand, type SlotTimes } from "@/components/live/live-stats-band";
 import { ResultDrop } from "@/components/live/result-drop";
 import { mainBoutOf } from "@/lib/event-card";
+import { EARLY_PRELIMS_LABEL } from "@/lib/event-sections";
 import { parseEventTimestamp } from "@/lib/event-time";
 import { cardHeading } from "@/lib/live-card-heading";
 import type { LiveFightStats } from "@/lib/live-stats";
@@ -156,7 +157,7 @@ function OffScreen({ reason, opensAt, days }: { reason: ScreenOffReason; opensAt
 const GROUP_NAME: Record<string, string> = {
   main: "Cartelera estelar",
   prelims: "Preliminares",
-  early_prelims: "Preliminares tempranas",
+  early_prelims: EARLY_PRELIMS_LABEL,
 };
 
 /**

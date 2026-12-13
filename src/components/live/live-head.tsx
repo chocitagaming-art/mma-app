@@ -4,6 +4,7 @@ import { CalendarDays, Check, Clock, MapPin } from "lucide-react";
 import { ResultsTicker, type TickerItem } from "@/components/broadcast/results-ticker";
 import { AutoRefresh } from "@/components/live/auto-refresh";
 import { mainBoutOf, splitEventName } from "@/lib/event-card";
+import { EARLY_PRELIMS_LABEL, EARLY_PRELIMS_NAME } from "@/lib/event-sections";
 import { parseEventTimestamp } from "@/lib/event-time";
 import { displayLastName } from "@/lib/fight-headline";
 import { formatMethod, formatMethodCategory, formatWeightClass, isDecisionMethod } from "@/lib/format";
@@ -80,7 +81,7 @@ function eventSlots(event: LiveHeadEvent): Slot[] {
   const prelims = parseEventTimestamp(event.prelimsTime);
   const main = parseEventTimestamp(event.startTime);
   const slots: Slot[] = [];
-  if (early) slots.push({ label: prelims ? "Preliminares iniciales" : "Preliminares", ...madrid(early) });
+  if (early) slots.push({ label: prelims ? EARLY_PRELIMS_LABEL : "Preliminares", ...madrid(early) });
   if (prelims) slots.push({ label: "Preliminares", ...madrid(prelims) });
   if (main) slots.push({ label: "Estelar", ...madrid(main) });
   return slots;
@@ -355,7 +356,7 @@ function stateParts(
         segment === "main"
           ? "Empieza el estelar"
           : segment === "early_prelims" && event.prelimsTime
-            ? "Empiezan las preliminares iniciales"
+            ? `Empiezan las ${EARLY_PRELIMS_NAME}`
             : "Empiezan las preliminares";
       const espn: Espn =
         start && minutes != null && minutes > 0

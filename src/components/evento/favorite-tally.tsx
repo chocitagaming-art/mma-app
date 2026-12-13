@@ -85,7 +85,7 @@ export function FavoriteTallyBox({
         })}
       </ol>
       {splits.length > 1 ? (
-        // Three sections (UFC 333): «Preliminares iniciales» does not fit a
+        // Three sections (UFC 333): «Preliminares tempranas» does not fit a
         // third of the box, so each section takes a row of its own.
         <dl className={splits.length > 2 ? "acierto__split acierto__split--rows" : "acierto__split"}>
           {splits.map((s) => (

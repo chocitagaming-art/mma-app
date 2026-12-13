@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { CasasPred } from "@/components/broadcast/split-bar";
+import { EARLY_PRELIMS_NAME } from "@/lib/event-sections";
 import { parseEventTimestamp } from "@/lib/event-time";
 import { civilDay, fightsLabel, splitEventName } from "@/lib/eventos-lista";
 import { formatWeightClass } from "@/lib/format";
@@ -38,7 +39,7 @@ function hour(value: string | null): string | null {
 export function scheduleLine(detail: Pick<EventDetail, "earlyPrelimsTime" | "prelimsTime" | "startTime"> | null): string | null {
   if (!detail) return null;
   const parts = [
-    hour(detail.earlyPrelimsTime) ? `preliminares tempranas a las ${hour(detail.earlyPrelimsTime)}` : null,
+    hour(detail.earlyPrelimsTime) ? `${EARLY_PRELIMS_NAME} a las ${hour(detail.earlyPrelimsTime)}` : null,
     hour(detail.prelimsTime) ? `preliminares a las ${hour(detail.prelimsTime)}` : null,
     hour(detail.startTime) ? `estelar a las ${hour(detail.startTime)}` : null,
   ].filter((part): part is string => part !== null);

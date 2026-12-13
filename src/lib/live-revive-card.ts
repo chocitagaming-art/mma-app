@@ -1,5 +1,5 @@
 import { mainBoutOf } from "@/lib/event-card";
-import { groupBoutsBySegment, type BoutSection } from "@/lib/event-sections";
+import { EARLY_PRELIMS_LABEL, groupBoutsBySegment, type BoutSection } from "@/lib/event-sections";
 import { fightDurationSeconds } from "@/lib/fight-grip";
 import { displayLastName } from "@/lib/fight-headline";
 import { boutOutcome } from "@/lib/fight-result";
@@ -30,7 +30,7 @@ import type { EventBout, EventBoutFighter, LastEventResults } from "@/lib/types"
 //     «a la par» counts and is never a hit, a draw or a no contest is out).
 
 const SEGMENT_LABEL: Record<string, string> = {
-  early_prelims: "Preliminares tempranas",
+  early_prelims: EARLY_PRELIMS_LABEL,
   prelims: "Preliminares",
   main: "Cartelera estelar",
   cartelera: "Cartelera",

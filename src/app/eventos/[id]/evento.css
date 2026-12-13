@@ -214,7 +214,7 @@
     padding-left: var(--s3);
     border-left: 1px solid var(--rule);
   }
-  /* Three sections: «Preliminares iniciales» does not fit a third of the box
+  /* Three sections: «Preliminares tempranas» does not fit a third of the box
      (it ran over its neighbour from 360 to 1440), so one row each. */
   .evd .acierto__split--rows {
     grid-auto-flow: row;

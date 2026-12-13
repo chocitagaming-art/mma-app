@@ -460,7 +460,7 @@ for (const { name, rounds, firstResult } of TURNEROS) {
 }
 
 // «entre» has no rounds: ESPN's label is the countdown's, and the longest one
-// («Empiezan las preliminares iniciales (16:00 CET) en», ~440 px) lost the time
+// («Empiezan las preliminares tempranas (16:00 CET) en», ~440 px) lost the time
 // at 360-375 px with a one-line ellipsis. Now it takes the rounds' room on the
 // phone (up to three lines): never cut, and .st just as tall. The canned
 // «entre» says «Estado en ESPN · A continuación» (the main card has started),
@@ -499,7 +499,7 @@ test("«entre»: la etiqueta de ESPN no sale cortada en ningún ancho, ni la má
           .nextNode() as Text;
         const original = { label: textNode.data, figure: figure.data };
         const stBefore = st.getBoundingClientRect().height;
-        textNode.data = "Empiezan las preliminares iniciales (16:00 CET) en";
+        textNode.data = "Empiezan las preliminares tempranas (16:00 CET) en";
         figure.data = "180 min";
         const long = cut();
         const stWith = st.getBoundingClientRect().height;
@@ -509,7 +509,7 @@ test("«entre»: la etiqueta de ESPN no sale cortada en ningún ancho, ni la má
       }),
     );
     expect(m.real, `${width} px: «${m.real.text}» sale cortada`).toEqual({ text: m.real.text, wide: false, tall: false });
-    expect(m.long, `${width} px: «Empiezan las preliminares iniciales (16:00 CET) en» sale cortada`).toEqual({
+    expect(m.long, `${width} px: «Empiezan las preliminares tempranas (16:00 CET) en» sale cortada`).toEqual({
       wide: false,
       tall: false,
     });

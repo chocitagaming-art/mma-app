@@ -552,7 +552,7 @@ describe("LiveHead · the state line (.st), state by state", () => {
   });
 
   it("P0-4 on the phone, «entre»: with no rounds, ESPN's label takes their room, up to three lines, so it is never cut", () => {
-    // «Empiezan las preliminares iniciales (16:00 CET) en» is ~440 px: one line
+    // «Empiezan las preliminares tempranas (16:00 CET) en» is ~440 px: one line
     // with an ellipsis lost the time at 360-375. Without rounds (previa, entre)
     // the label spans both reserved rows beside the figure: the same height.
     const solo = rule(PHONE, ".dir .st__r--solo");
