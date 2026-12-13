@@ -94,6 +94,15 @@ describe("panelWhen", () => {
     ).toEqual({ day: "Sáb 12 dic", time: "23:00" });
   });
 
+  it("after midnight: the night names its two days, the month once unless it changes", () => {
+    const at = (startTime: string) =>
+      panelWhen({ eventDate: null, earlyPrelimsTime: null, prelimsTime: null, startTime });
+    expect(at("2027-01-17 01:00:00+00")).toEqual({ day: "Noche del sáb 16 al dom 17 ene", time: "02:00" });
+    expect(at("2026-10-31 23:30:00+00")).toEqual({ day: "Noche del sáb 31 oct al dom 1 nov", time: "00:30" });
+    expect(at("2027-01-16 22:00:00+00"), "before midnight, the day alone").toEqual({ day: "Sáb 16 ene", time: "23:00" });
+    expect(at("2027-01-16 05:00:00+00"), "from 06:00, already its own day").toEqual({ day: "Sáb 16 ene", time: "06:00" });
+  });
+
   it("no time: the day of event_date, no time; no date at all: null", () => {
     expect(panelWhen({ eventDate: "2026-12-05", earlyPrelimsTime: null, prelimsTime: null, startTime: null })).toEqual({
       day: "Sáb 5 dic",

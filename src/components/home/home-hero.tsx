@@ -109,9 +109,11 @@ function NextPanel({ event, fight }: { event: NextEventHero; fight: FightDetail 
                 its accessible name (WCAG 2.5.3: it contains the visible text). */}
             <Link className="hh__when" href="/ufc-hoy">
               <span className="sr">Horarios en España: </span>
-              <b>{when?.day ?? formatDate(event.eventDate)}</b>
-              {/*  : the link is a flex box and flex drops a leading ordinary space */}
-              {when?.time ? ` · ${when.time}` : null}
+              {/* One flex item, so a long date wraps as a sentence; «· 02:00» never parts. */}
+              <span>
+                <b>{when?.day ?? formatDate(event.eventDate)}</b>
+                {when?.time ? ` ·\u00a0${when.time}` : null}
+              </span>
             </Link>
             {series ? <span className="hide-s"> · {series}</span> : null}
             {/* 1.13: the venue, short («The Venue, Riad»). The broadcast channel left for good (i9, 29-nov). */}
