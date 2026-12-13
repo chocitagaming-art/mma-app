@@ -70,7 +70,7 @@ describe("/fighters/[id]: apellidos largos (opción 3, apretar la letra)", () =>
     expect(css).toMatch(/\.ficha \.fh__nmbox\s*\{[^}]*container-type:\s*inline-size/);
     const desk = css.slice(css.indexOf("@media (min-width: 901px)"));
     expect(desk).toMatch(
-      /\.ficha \.fh__name\[data-long\]\s*\{[^}]*font-stretch:\s*50%;[^}]*font-size:\s*min\(clamp\(3\.4rem, 5\.6vw, 5\.6rem\), calc\(100cqi \/ \(var\(--n\) \* 0\.355\)\)\)/,
+      /\.ficha \.fh__name\[data-long\]\s*\{[^}]*font-stretch:\s*50%;[^}]*font-size:\s*min\(clamp\(3\.4rem, 5\.6vw, 5\.6rem\), calc\(100cqi \/ \(var\(--n\) \* 0\.385\)\)\)/,
     );
   });
 
@@ -78,7 +78,7 @@ describe("/fighters/[id]: apellidos largos (opción 3, apretar la letra)", () =>
   it("y en el móvil también: la letra del móvil con la misma red", () => {
     const phone = css.slice(css.indexOf("@media (max-width: 900px)"));
     expect(phone).toMatch(
-      /\.ficha \.fh__name\[data-long\]\s*\{[^}]*font-stretch:\s*50%;[^}]*font-size:\s*min\(clamp\(3rem, 15vw, 4\.6rem\), calc\(100cqi \/ \(var\(--n\) \* 0\.355\)\)\)/,
+      /\.ficha \.fh__name\[data-long\]\s*\{[^}]*font-stretch:\s*50%;[^}]*font-size:\s*min\(clamp\(3rem, 15vw, 4\.6rem\), calc\(100cqi \/ \(var\(--n\) \* 0\.385\)\)\)/,
     );
   });
 });

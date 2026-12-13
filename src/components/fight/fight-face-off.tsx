@@ -496,7 +496,7 @@ export function FightPageFaceOff({
       ) : (
         <>
           <p>
-            ¿Quién se lleva la victoria? El modelo lo estima con <b>sus historiales en la UFC</b>: es una estimación,
+            ¿Quién se lleva la victoria? El modelo lo estima con <b>los datos de los dos</b>: es una estimación,
             no una certeza.
           </p>
           <div>
@@ -670,7 +670,7 @@ export function NextBoutFaceOff({
           <p>
             {canPredict ? (
               <>
-                El modelo lo estima con <b>sus historiales en la UFC</b>: es una estimación, no una certeza.
+                El modelo lo estima con <b>los datos de los dos</b>: es una estimación, no una certeza.
               </>
             ) : (
               <>

@@ -110,6 +110,25 @@
     color: var(--air-ink-2);
   }
 
+  /* phones under 350 px: one size down, or «47 %» and the surname step on the plate's rule */
+  @container (max-width: 240px) {
+    .ficha .cfoco .num-foco {
+      font-size: 46px;
+    }
+    .ficha .cfoco .foco-cifra,
+    .ficha .cfoco .foco-cifra__aside {
+      gap: 5px;
+    }
+    .ficha .cfoco__vs {
+      width: 34px;
+      height: 34px;
+      font-size: 12px;
+    }
+    .ficha .cfoco__n {
+      font-size: 28px;
+    }
+  }
+
   /* D3 · his page in the blue corner: red stays on the left, so his figure goes right */
   .ficha .cfoco[data-own="blue"] .foco-cifra,
   .ficha .cfoco[data-own="blue"] .foco-cifra__aside {

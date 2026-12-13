@@ -246,6 +246,36 @@ for (const url of LAST_FIGHTS) {
   });
 }
 
+// Revisión del 13-dic: «MURZAKANO» + «V» en «Última pelea» y «NURMAGOMEDO» + «V»
+// en el titular. Cada palabra del nombre ocupa una sola línea, en todos los anchos.
+for (const [url, selector] of [
+  ["/fighters/6658", ".lastf__who b"], // Reyes: su último rival es Murzakanov
+  ["/fighters/7582", ".fh__name"], // Nurmagomedov
+]) {
+  test(`${url}: ningún apellido se parte en dos líneas (${selector})`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "escritorio-dark", "recorre los anchos él mismo");
+    await open(page, url);
+    for (const width of [320, 360, 390, 768, 901, 960, 1024, 1100, 1200, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const broken = await page.locator(selector).first().evaluate((el) => {
+        const out: string[] = [];
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          for (const match of (node.textContent ?? "").matchAll(/\S+/g)) {
+            const range = document.createRange();
+            range.setStart(node, match.index);
+            range.setEnd(node, match.index + match[0].length);
+            const tops = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+            if (tops.size > 1) out.push(match[0]);
+          }
+        }
+        return out;
+      });
+      expect(broken, `a ${width} px`).toEqual([]);
+    }
+  });
+}
+
 test("«Última pelea»: V roja llena, D azul hueca, empate y sin resultado neutras", async ({ page }) => {
   // 1256 (retired): a win · 260: a loss · 9128: a draw · 6335: a no contest
   const styles: Record<string, { background: string; color: string }> = {};
@@ -260,6 +290,16 @@ test("«Última pelea»: V roja llena, D azul hueca, empate y sin resultado neut
   expect(styles.V).toEqual({ background: "rgb(210, 10, 10)", color: "rgb(255, 255, 255)" });
   expect(styles.D).toEqual({ background: "rgb(8, 8, 10)", color: "rgb(90, 166, 245)" });
   for (const neutral of [styles.E, styles.NC]) expect(neutral).toEqual({ background: "rgb(8, 8, 10)", color: INK_2 });
+});
+
+// Más de la mitad de las fichas tienen un último rival sin foto: su silueta, casi
+// negra, tiene que caer ENTERA sobre la placa de color, no sobre el negro.
+test("«Última pelea» sin foto del rival: la placa cubre toda la altura de la silueta", async ({ page }) => {
+  await open(page, "/fighters/9160"); // Sundell: Aline Pereira, sin foto
+  const face = page.locator(".lastf__pf");
+  await expect(face.locator('img[src*="silhouette"]'), "el rival ya tiene foto: cambiar de ficha").toHaveCount(1);
+  const top = await face.evaluate((el) => getComputedStyle(el, "::before").top);
+  expect(top).toBe("0px");
 });
 
 test("de 901 a 1100 px la racha y «Próximo combate» no se salen de su columna", async ({ page }, testInfo) => {

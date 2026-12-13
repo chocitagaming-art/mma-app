@@ -158,7 +158,7 @@
   /* apellidos largos (the owner, 6-dic: option 3 of banderas.html §4). At 1440 the name column is
      337 px and «DANIYALBEKOV» (359 px) was split «DANIYALBEKO» + «V» by overflow-wrap; at 1024 too.
      From 11 letters in one word (data-long, --n: page.tsx, lib/long-name.ts) the Saira goes to 50 %
-     width, and as a net shrinks to what the box allows: 100cqi / (--n × .355). The phone has its own
+     width, and as a net shrinks to what the box allows: 100cqi / (--n × .385). The phone has its own
      rule (≤ 900, below: «Magomedsharipov» split from 320 to 375). overflow-wrap stays as the last resort. */
   .ficha .fh__nmbox {
     container-type: inline-size;
@@ -166,7 +166,7 @@
   @media (min-width: 901px) {
     .ficha .fh__name[data-long] {
       font-stretch: 50%;
-      font-size: min(clamp(3.4rem, 5.6vw, 5.6rem), calc(100cqi / (var(--n) * 0.355)));
+      font-size: min(clamp(3.4rem, 5.6vw, 5.6rem), calc(100cqi / (var(--n) * 0.385)));
     }
   }
   /* u-i6e: «· Peso Medio» after a real homonym's name. Inside the h1 (its
@@ -359,18 +359,20 @@
     padding-bottom: 2px;
     container-type: inline-size;
   }
-  /* --n: letters of the rival's longest word (cabecera.tsx); the same net as the h1 */
+  /* --n: letters of the rival's longest word (cabecera.tsx); the same net as the h1.
+     The factors are the widest real surnames, measured per letter (13-dic, WOODWARD
+     .557 / .401, NURMAGOMEDOV .362 with the h1's tracking): with .51 «MURZAKANO» + «V» */
   .ficha .lastf__who b {
     display: block;
     font: 800 1.75rem / 1 var(--f-display);
-    font-size: min(1.75rem, calc(100cqi / (var(--n) * 0.51)));
+    font-size: min(1.75rem, calc(100cqi / (var(--n) * 0.56)));
     font-stretch: 74%;
     text-transform: uppercase;
     overflow-wrap: anywhere;
   }
   .ficha .lastf__who b[data-long] {
     font-stretch: 50%;
-    font-size: min(1.75rem, calc(100cqi / (var(--n) * 0.355)));
+    font-size: min(1.75rem, calc(100cqi / (var(--n) * 0.4)));
   }
   .ficha .lastf__who a,
   .ficha .lastf__ev a {
@@ -492,14 +494,14 @@
   .ficha .nx b {
     margin-top: 8px;
     font: 800 1.95rem / 0.95 var(--f-display);
-    font-size: min(1.95rem, calc(100cqi / (var(--n) * 0.51)));
+    font-size: min(1.95rem, calc(100cqi / (var(--n) * 0.56)));
     font-stretch: 74%;
     text-transform: uppercase;
     overflow-wrap: anywhere;
   }
   .ficha .nx b[data-long] {
     font-stretch: 50%;
-    font-size: min(1.95rem, calc(100cqi / (var(--n) * 0.355)));
+    font-size: min(1.95rem, calc(100cqi / (var(--n) * 0.4)));
   }
   .ficha .nx__d {
     margin-top: 10px;
@@ -767,6 +769,10 @@
   }
   .ficha .wbar {
     margin-bottom: var(--s5);
+  }
+  /* «Solo UFC» sat 0 px under the box of «Sin desglose fiable» */
+  .ficha .empty + .wbar {
+    margin-top: var(--s5);
   }
   .ficha .wbar .sub {
     margin-bottom: 10px;
@@ -1371,7 +1377,7 @@
        901 px, over the phone's size. */
     .ficha .fh__name[data-long] {
       font-stretch: 50%;
-      font-size: min(clamp(3rem, 15vw, 4.6rem), calc(100cqi / (var(--n) * 0.355)));
+      font-size: min(clamp(3rem, 15vw, 4.6rem), calc(100cqi / (var(--n) * 0.385)));
     }
     .ficha .fh__nick {
       font-size: 1rem;

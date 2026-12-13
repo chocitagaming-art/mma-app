@@ -2164,6 +2164,11 @@ textarea.inp{min-height:216px;resize:vertical}
 .pf__cut img{filter:drop-shadow(0 0 calc(var(--h)*.05) rgba(0,0,0,.65))}
 .pf--full::before{inset:0}
 .pf--full .pf__cut{clip-path:polygon(var(--d) 0,100% 0,calc(100% - var(--d)) 100%,0 100%)}
+/* without a photo, ufc.com's silhouette is nearly black: its head over the plate
+   was lost on the dark page. The plate takes the whole height behind it. :has()
+   and not a class: the silhouette also comes in when a photo fails to load. */
+.pf:has(img[src*="silhouette"])::before{inset:0;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 88%,#fff),var(--c) 45%,var(--c2))}
+.pf:has(img[src*="silhouette"]) .pf__cut{clip-path:polygon(var(--d) 0,100% 0,calc(100% - var(--d)) 100%,0 100%)}
 /* the loser, or the one not picked: grey, the plate muted but still its corner's colour */
 .pf--dim{opacity:.75}
 .pf--dim::before{filter:saturate(.6) brightness(.72)}
