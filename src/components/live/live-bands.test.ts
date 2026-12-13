@@ -400,7 +400,7 @@ describe("LiveStatsBand: «Combate a combate»", () => {
     expect(text(block(last, "last__m"))).toBe("KO/TKO · R2 · 4:58 Favorito Stirling 60 %");
     expect(text(html)).toContain("Después de la velada");
     expect(text(html)).toContain(
-      "Mañana UFCStats confirma si las decisiones fueron unánimes o divididas y la película de cada combate queda en su ficha.",
+      "Mañana UFCStats confirma los resultados y la película de cada combate queda en su ficha.",
     );
     expect(html).not.toContain('class="picks');
   });

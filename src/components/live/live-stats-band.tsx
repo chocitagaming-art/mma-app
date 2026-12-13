@@ -410,7 +410,7 @@ export function LiveStatsBand({
       <>
         <BlockHead title="Después de la velada" />
         <p className="datos__nota">
-          Mañana UFCStats confirma si las decisiones fueron unánimes o divididas y la película de cada combate queda
+          Mañana UFCStats confirma los resultados y la película de cada combate queda
           en su ficha.
         </p>
       </>

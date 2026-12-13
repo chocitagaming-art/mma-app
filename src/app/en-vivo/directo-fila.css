@@ -221,6 +221,162 @@
     }
   }
 
+  /* ---------- [n-20] a finished fight in one line, while the night is on (live-line-row.tsx) ---------- */
+  .dir .board--dir .frl {
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    grid-template-areas: none;
+    gap: 8px;
+    min-height: 44px;
+    padding: 4px 6px 4px 2px;
+    font: 400 0.9rem/1.25 var(--f-text);
+    color: var(--ink-2);
+  }
+  .dir .frl__n {
+    font: 700 0.86rem/1 var(--f-display);
+    text-align: center;
+    color: var(--ink-3);
+  }
+  .dir .frl__w {
+    min-width: 0;
+  }
+  .dir .frl__w b {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .dir .frl__m {
+    font-size: 0.8rem;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .dir .frl__m small {
+    display: block;
+    font-size: 0.76rem;
+    color: var(--ink-3);
+  }
+  /* no room for it on the phone: there only a screen reader gets «Favorito» / «Sorpresa» */
+  @media (max-width: 1100px) {
+    .dir .frl__p {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+  }
+  @media (min-width: 1101px) {
+    .dir .board--dir .frl {
+      grid-template-columns: 36px minmax(0, 1fr) 190px 190px 170px;
+      gap: var(--s4);
+      padding-inline: var(--s3);
+      font-size: 1rem;
+    }
+    .dir .frl__m {
+      display: contents;
+      font-size: 0.95rem;
+      text-align: left;
+    }
+    .dir .frl__m small {
+      font-size: 0.95rem;
+      color: var(--ink-2);
+    }
+    .dir .frl__p {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4em;
+      font-size: 0.95rem;
+    }
+    .dir .frl__p .ico {
+      width: 1em;
+      height: 1em;
+      stroke-width: 3;
+    }
+  }
+
+  /* ---------- [n-20] the judges' scoreboard (judges-board.tsx): the row's, and the state line's
+     in directo-cabecera.css ---------- */
+  .dir .jb {
+    border-collapse: collapse;
+    font-family: var(--f-display);
+    font-stretch: 100%;
+  }
+  .dir .jb th {
+    padding: 0 10px 0 0;
+    text-align: left;
+    font-weight: 700;
+    font-stretch: 84%;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .dir .jb .mk {
+    display: inline-block;
+    width: 0.55em;
+    height: 0.55em;
+    margin-right: 0.5em;
+  }
+  .dir .jb .mk--r {
+    border-radius: 50%;
+    background: var(--acc);
+  }
+  .dir .jb .mk--b {
+    transform: rotate(45deg) scale(0.86);
+    background: var(--blue);
+  }
+  .dir .jb td {
+    min-width: 2.1em;
+    padding: 0 0.35em;
+    text-align: center;
+    font-weight: 600;
+    color: var(--ink-3);
+    border-left: 1px solid var(--rule);
+  }
+  .dir .jb td.on {
+    font-weight: 800;
+    color: var(--ink);
+  }
+  .dir .jb--row {
+    margin-top: 6px;
+    font-size: 0.92rem;
+    line-height: 1.35;
+  }
+  .dir .fr__m--jb {
+    min-width: 0;
+  }
+  .dir .fr__m--jb .jb__t {
+    margin-left: 0.35em;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  @media (min-width: 1101px) {
+    .dir .fr__m--jb {
+      grid-column: span 2;
+    }
+  }
+  @media (max-width: 1100px) {
+    .dir .fr__m--jb {
+      flex-basis: 100%;
+    }
+  }
+
+  /* [n-20] the pause's two bars («Parado», the band in the duel's slot): they breathe slowly */
+  .dir .pz {
+    display: inline-flex;
+    flex: none;
+    gap: 0.22em;
+    animation: dir-pz 2s ease-in-out infinite;
+  }
+  .dir .pz::before,
+  .dir .pz::after {
+    content: "";
+    width: 0.26em;
+    height: 0.86em;
+    background: currentColor;
+  }
+  @keyframes dir-pz {
+    50% {
+      opacity: 0.35;
+    }
+  }
+
   /* ---------- the skeleton (loading.tsx, final/v2/carga.html «EN DIRECTO») ----------
      The block AHORA is the page's own (.ahora > .ahora__g with .ev, .st, .tvw), so directo-pagina.css
      and directo-cabecera.css lay it out as the page at every width; here only the ticker's band, the
@@ -460,7 +616,8 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .dir .fr--live .fr__st .dot {
+    .dir .fr--live .fr__st .dot,
+    .dir .pz {
       animation: none;
     }
   }

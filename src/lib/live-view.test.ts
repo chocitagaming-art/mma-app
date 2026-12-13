@@ -829,77 +829,124 @@ describe("buildLiveView · priorities (amendment 2, D8, D9)", () => {
   });
 });
 
-describe("buildLiveView · rows, counts and the 50 %", () => {
-  it("prelims first while they are on the air; the official order afterwards", () => {
-    const bouts = afterOpener();
-    const live = buildLiveView(
+// [n-20] The two things the live loop adds to the row: the judges' cards and the pause.
+describe("buildLiveView · the judges' cards", () => {
+  const judges = { "3": [29, 28, 28], "4": [28, 29, 29] } as LiveFightStats["judges"];
+  const decided = (winnerId: number, j: LiveFightStats["judges"]) => {
+    const bouts = withResult(afterOpener(), 102, { winnerId, method: "Decision", endRound: 3, endTime: "5:00" });
+    return buildLiveView(
       snap({
-        now: PRELIMS + 40 * MIN,
+        now: PRELIMS + 41 * MIN,
         bouts,
-        live: [liveRow(byId(bouts, 102), "in", { period: 1 })],
+        live: [{ ...liveRow(byId(bouts, 102), "post"), ...(j ? { judges: j } : {}) }],
+        samples: [postSample(102, PRELIMS + 40 * MIN)],
       }),
     );
-    expect(live.rows.map((r) => r.bout.fightId)).toEqual([102, 101, 104, 103]);
-    expect(live.rows.map((r) => r.position)).toEqual([2, 1, 4, 3]);
+  };
+
+  it("the kind of decision is said the same night, in the headline and to the screen reader", () => {
+    const view = decided(4, judges);
+    expect(view.state).toBe("resultado");
+    expect(view.focus?.judges).toEqual({ method: "S-DEC", cards: [[29, 28], [28, 29], [28, 29]], votes: 2 });
+    expect(view.headline.small).toContain("Decisión dividida tras 3 asaltos.");
+    expect(view.srMessage).toBe(
+      "Resultado provisional: Santiago Luna gana a Aleksandre Topuria por decisión dividida, asalto 3, 5:00. Perdió el favorito de las casas.",
+    );
+  });
+
+  it("no cards, or cards that contradict the winner → «Decisión», as before", () => {
+    for (const view of [decided(4, undefined), decided(3, judges)]) {
+      expect(view.focus?.judges ?? null).toBeNull();
+      expect(view.srMessage).toContain("por decisión, asalto 3");
+    }
+  });
+});
+
+describe("buildLiveView · a fight stopped by a foul", () => {
+  // 401937587, 13-dic, 01:27:21Z: «End R2 · 3:31» held for five minutes.
+  const stopped = (pause: LiveFightStats["pause"], rounds = 3) => {
+    const bouts = afterOpener().map((b) => (b.fightId === 102 ? { ...b, scheduledRounds: rounds } : b));
+    const at = PRELIMS + 40 * MIN;
+    return buildLiveView(
+      snap({
+        now: at + 5 * MIN,
+        bouts,
+        live: [{
+          ...liveRow(byId(bouts, 102), "in", { period: 2, clock: "3:31", statusName: "STATUS_END_OF_ROUND" }),
+          ...(pause ? { pause } : {}),
+        }],
+        samples: [[102, [{ state: "in", statusName: "STATUS_END_OF_ROUND", period: 2, displayClock: "3:31", byFighter: {}, sampledAt: pg(at) }]]],
+      }),
+    );
+  };
+  const PAUSE = { reason: "low_blow", round: 2, clock: "3:31" };
+
+  it("stays «combate», with ESPN's clock and no «Fin del R2» nor break", () => {
+    const view = stopped(PAUSE);
+    expect(view.state).toBe("combate");
+    expect(view.focus?.pause).toEqual(PAUSE);
+    expect(view.focus).toMatchObject({ clock: "3:31", status: null });
+    expect(view.focus?.stopped).toBeUndefined();
+    expect(view.srMessage).toBe(
+      "Combate parado por golpe bajo: Aleksandre Topuria contra Santiago Luna. No ha terminado.",
+    );
+    // the control: with no pause, ESPN's «End R2» with time left, held
+    expect(stopped(undefined).focus?.stopped).toBe(true);
+  });
+
+  it("nor «Esperando al ganador» when it is the last round", () => {
+    expect(stopped(PAUSE, 2).state).toBe("combate");
+    expect(stopped(undefined, 2).state).toBe("sellando");
+  });
+
+  it("with no reason, or one we do not know: «Combate parado», nothing made up", () => {
+    for (const reason of [null, "glove"]) {
+      expect(stopped({ ...PAUSE, reason }).srMessage).toBe(
+        "Combate parado: Aleksandre Topuria contra Santiago Luna. No ha terminado.",
+      );
+    }
+  });
+});
+
+describe("buildLiveView · rows, counts and the 50 %", () => {
+  // [n-20] (the owner, 13-dic, option 1A): the order of the night, 1 → N, from
+  // before it starts until it ends; only then the official order.
+  const order = (view: ReturnType<typeof buildLiveView>) => view.rows.map((r) => r.position);
+
+  it("n-20: 1 → N in the order of the night, whatever is on, next or finished", () => {
+    expect(order(buildLiveView(snap({ now: PRELIMS - 60 * MIN })))).toEqual([1, 2, 3, 4]);
+
+    const bouts = afterOpener();
+    const live = buildLiveView(
+      snap({ now: PRELIMS + 40 * MIN, bouts, live: [liveRow(byId(bouts, 102), "in", { period: 1 })] }),
+    );
+    expect(live.state).toBe("combate");
+    expect(live.rows.map((r) => r.bout.fightId)).toEqual([101, 102, 103, 104]);
+    expect(order(live)).toEqual([1, 2, 3, 4]);
 
     const done = withResult(bouts, 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
     const after = buildLiveView(snap({ now: MAIN - 10 * MIN, bouts: done }));
-    // The main card first now; inside it, 103 (up next: its slot has not
-    // started) goes first (s22, the fight that is due on top).
     expect(after.rows.find((r) => r.bout.fightId === 103)?.state).toBe("next");
-    expect(after.rows.map((r) => r.bout.fightId)).toEqual([103, 104, 102, 101]);
+    expect(order(after)).toEqual([1, 2, 3, 4]);
   });
 
-  it("s22: inside its block, the fight on goes first; the rest keep their order", () => {
-    // The opener (101, the LAST prelim in the list) is on: it tops the prelims.
-    const bouts = card();
-    const view = buildLiveView(
-      snap({ now: PRELIMS + 10 * MIN, bouts, live: [liveRow(byId(bouts, 101), "in", { period: 1 })] }),
-    );
-    expect(view.state).toBe("combate");
-    expect(view.rows.map((r) => r.bout.fightId)).toEqual([101, 102, 104, 103]);
-  });
-
-  it("s22: the fight up next (a deduced «live») goes first in its block too, never out of it", () => {
-    // Between the two prelims: 101 done, 102 deduced from the order (not
-    // confirmed by ESPN) → «next». It is already the first prelim; the main
-    // card stays in its own block, in its own order.
-    const view = buildLiveView(snap({ now: PRELIMS + 30 * MIN, bouts: afterOpener() }));
-    expect(view.rows.find((r) => r.bout.fightId === 102)?.state).toBe("next");
-    expect(view.rows.map((r) => r.bout.fightId)).toEqual([102, 101, 104, 103]);
-    // The main event (104, first in the main card's list) does not jump the
-    // block when it is on: it is already first, and 103 stays second.
-    let done = withResult(afterOpener(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
-    done = withResult(done, 103, { winnerId: 6, method: "Submission", endRound: 1, endTime: "3:30" });
-    const onMain = buildLiveView(
-      snap({ now: MAIN + 40 * MIN, bouts: done, live: [liveRow(byId(done, 104), "in", { period: 1 })] }),
-    );
-    expect(onMain.rows.map((r) => r.bout.fightId)).toEqual([104, 103, 102, 101]);
-  });
-
-  it("s22: with two slots of prelims the fight on is lifted inside ITS slot, so the page's blocks stay whole", () => {
-    // An early prelim on (105, early_prelims) under two prelims and two main
-    // card fights: it tops the early prelims, after the prelims block, and
-    // never cuts that block in two (the page draws one group per run of a slot).
+  it("n-20: with early prelims, each slot is one run, in the order of the night", () => {
     const early: EventBout = { ...bout(105, 6, "prelims", fighter(9, "Ana Uno"), fighter(10, "Eva Dos"), null), cardSegment: "early_prelims" };
     const early2: EventBout = { ...bout(106, 5, "prelims", fighter(11, "Ida Tres"), fighter(12, "Uma Cuatro"), null), cardSegment: "early_prelims" };
-    const bouts = [...card(), early2, early];
     const view = buildLiveView(
-      snap({ now: PRELIMS + 5 * MIN, bouts, live: [liveRow(early, "in", { period: 1 })] }),
+      snap({ now: PRELIMS + 5 * MIN, bouts: [...card(), early2, early], live: [liveRow(early, "in", { period: 1 })] }),
     );
-    expect(view.state).toBe("combate");
-    // Before: 102, 101, 106, 105 | 104, 103. Now 105 tops the early prelims only.
     expect(view.rows.map((r) => `${r.bout.cardSegment}:${r.bout.fightId}`)).toEqual([
-      "prelims:102",
-      "prelims:101",
       "early_prelims:105",
       "early_prelims:106",
-      "main:104",
+      "prelims:101",
+      "prelims:102",
       "main:103",
+      "main:104",
     ]);
   });
 
-  it("a withdrawn prelim left «pending» does not keep the prelims first once the main card is on", () => {
+  it("a withdrawn prelim left «pending» keeps its place; over, the official order", () => {
     // 101 was pulled mid-night and never marked cancelled (event 1062).
     let bouts = withResult(card(), 102, { winnerId: 4, method: "Decision", endRound: 3, endTime: "5:00" });
     const onMain = buildLiveView(
@@ -911,8 +958,7 @@ describe("buildLiveView · rows, counts and the 50 %", () => {
     );
     expect(onMain.state).toBe("combate");
     expect(onMain.rows.find((r) => r.bout.fightId === 101)?.state).toBe("pending");
-    // 103 is on: first in the main card (s22); the prelims, after it.
-    expect(onMain.rows.map((r) => r.bout.fightId)).toEqual([103, 104, 102, 101]);
+    expect(order(onMain)).toEqual([1, 2, 3, 4]);
 
     bouts = withResult(bouts, 103, { winnerId: 6, method: "Submission", endRound: 1, endTime: "3:30" });
     bouts = withResult(bouts, 104, { winnerId: 8, method: "KO/TKO", endRound: 2, endTime: "4:58" });
