@@ -4,12 +4,14 @@ import type { ReactNode } from "react";
 import { ResultMark } from "@/components/broadcast/result-mark";
 import { Pais } from "@/components/country-flag";
 import { FighterHeadshot } from "@/components/fighter-headshot";
+import { JudgesBoard } from "@/components/live/judges-board";
 import { LIVE_ROW_LAYOUT } from "@/components/live/live-row-layout";
 import type { CardPick } from "@/lib/event-card";
 import { displayLastName } from "@/lib/fight-headline";
 import { countryNameEs } from "@/lib/flags";
 import { formatMethod, formatRecord, formatWeightClass } from "@/lib/format";
-import { liveClock, liveClockLine } from "@/lib/live-clock";
+import { liveClock, liveClockLine, pauseLine } from "@/lib/live-clock";
+import { methodOf } from "@/lib/live-judges";
 import { rowModelMark, type RowModelMark } from "@/lib/live-model";
 import type { LiveRow } from "@/lib/live-view-types";
 import { PRO_GATE_ENABLED } from "@/lib/pro";
@@ -81,6 +83,15 @@ function StateColumn({ row, kind, round }: { row: LiveRow; kind: RowKind; round:
       plate = <span className="plate">Finalizada</span>;
       line = "Provisional";
     }
+  } else if (kind === "live" && row.pause) {
+    // [n-20] stopped by a foul: on, and not fighting.
+    plate = (
+      <span className="plate plate--tally">
+        <i className="pz" aria-hidden="true" />
+        Parado
+      </span>
+    );
+    line = pauseLine(row.pause) ?? place;
   } else if (kind === "live") {
     plate = (
       <span className="plate plate--tally">
@@ -245,9 +256,23 @@ function Info({ row, kind, model }: { row: LiveRow; kind: RowKind; model: ReactN
   const { bout, outcome } = row;
   const weight = division(bout.weightClass);
   if (kind === "fin" && outcome != null) {
-    const verdict =
-      outcome === "draw" ? "EMPATE" : outcome === "nc" ? "SIN RESULTADO" : bout.method ? formatMethod(bout.method) : "—";
+    const method = methodOf(row);
+    const verdict = outcome === "draw" ? "EMPATE" : outcome === "nc" ? "SIN RESULTADO" : method ? formatMethod(method) : "—";
     const time = [bout.endRound ? `R${bout.endRound}` : null, bout.endTime].filter(Boolean).join(" · ");
+    if (row.judges) {
+      return (
+        <span className={LIVE_ROW_LAYOUT.info}>
+          <span className={`${LIVE_ROW_LAYOUT.method} fr__m--jb`}>
+            <span>
+              {verdict}{"\u00a0"} <b className="jb__t">{time}</b>
+            </span>
+            <JudgesBoard bout={bout} judges={row.judges} at="row" />
+            <small>{weight}</small>
+          </span>
+          <Pick pick={row.pick} model={model} />
+        </span>
+      );
+    }
     return (
       <span className={LIVE_ROW_LAYOUT.info}>
         <span className={LIVE_ROW_LAYOUT.method}>

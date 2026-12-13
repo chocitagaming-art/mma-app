@@ -1344,39 +1344,49 @@ test("teclado: el foco se ve en las filas de la cartelera", async ({ page, conte
 // dot and the «Finalizada» ones the wider V/D box, so the red corner's face and name slid ~15 px right
 // and the blue's ~15 px left. The mark now sits in one fixed slot (.fr__mk). Measured on the TEXT of
 // each name (a Range over its first text node), not on its box: the text is what the eye lines up.
+// [n-20] With the night on the finished fights are one line (.frl: no faces, no corners), so the full
+// finished rows are measured in «terminado» and the ones to come in «entre»: both in the same place.
 test("«Resultados»: los nombres y las caras de las filas terminadas y por empezar van alineados, en cada ancho", async ({
   page,
   context,
   baseURL,
 }) => {
+  test.setTimeout(120_000);
   await fakeYouTubeEmbeds(page);
-  await openState(page, context, baseURL, "entre");
-  for (const width of [...WIDTHS, 1475]) {
-    await page.setViewportSize({ width, height: 900 });
-    const m = await settled(() =>
-      page.evaluate(() => {
-        const textOf = (el: Element) => {
-          const node = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim());
-          if (!node) throw new Error("un nombre sin texto");
-          const range = document.createRange();
-          range.selectNodeContents(node);
-          return range.getBoundingClientRect();
+  const read = () =>
+    page.evaluate(() => {
+      const textOf = (el: Element) => {
+        const node = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim());
+        if (!node) throw new Error("un nombre sin texto");
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getBoundingClientRect();
+      };
+      return [...document.querySelectorAll('.dir a[data-testid="bout-row"]:not(.frl)')].map((row) => {
+        const red = row.querySelector(".fr__f--r") as HTMLElement;
+        const blue = row.querySelector(".fr__f--b") as HTMLElement;
+        return {
+          fin: row.classList.contains("fr--fin"),
+          redText: Math.round(textOf(red.querySelector(".fr__n")!).left * 10) / 10,
+          blueText: Math.round(textOf(blue.querySelector(".fr__n")!).right * 10) / 10,
+          redFace: Math.round((red.querySelector(".fr__av") as HTMLElement).getBoundingClientRect().left * 10) / 10,
+          blueFace: Math.round((blue.querySelector(".fr__av") as HTMLElement).getBoundingClientRect().right * 10) / 10,
         };
-        return [...document.querySelectorAll('.dir a[data-testid="bout-row"]')].map((row) => {
-          const red = row.querySelector(".fr__f--r") as HTMLElement;
-          const blue = row.querySelector(".fr__f--b") as HTMLElement;
-          return {
-            fin: row.classList.contains("fr--fin"),
-            redText: Math.round(textOf(red.querySelector(".fr__n")!).left * 10) / 10,
-            blueText: Math.round(textOf(blue.querySelector(".fr__n")!).right * 10) / 10,
-            redFace: Math.round((red.querySelector(".fr__av") as HTMLElement).getBoundingClientRect().left * 10) / 10,
-            blueFace: Math.round((blue.querySelector(".fr__av") as HTMLElement).getBoundingClientRect().right * 10) / 10,
-          };
-        });
-      }),
-    );
-    expect(m.some((r) => r.fin), `${width} px: «entre» sin filas terminadas`).toBe(true);
-    expect(m.some((r) => !r.fin), `${width} px: «entre» sin filas por empezar`).toBe(true);
+      });
+    });
+  const rows: Record<number, Awaited<ReturnType<typeof read>>> = {};
+  for (const state of ["entre", "terminado"] as const) {
+    await openState(page, context, baseURL, state);
+    for (const width of [...WIDTHS, 1475]) {
+      await page.setViewportSize({ width, height: 900 });
+      const m = await settled(read);
+      expect(m.length, `${width} px: «${state}» sin filas enteras`).toBeGreaterThan(0);
+      expect(m.every((r) => r.fin === (state === "terminado")), `${width} px: «${state}» con filas de otro estado`).toBe(true);
+      rows[width] = [...(rows[width] ?? []), ...m];
+    }
+  }
+  for (const width of [...WIDTHS, 1475]) {
+    const m = rows[width];
     for (const key of ["redText", "blueText", "redFace", "blueFace"] as const) {
       const values = m.map((r) => r[key]);
       const spread = Math.max(...values) - Math.min(...values);

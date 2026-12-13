@@ -45,6 +45,7 @@ export function fightLivePhase(
   if (!signals.inProgressIds.has(stats.fightId)) return null;
   if (BEFORE_THE_BELL.has(stats.statusName ?? "")) return null;
   if (
+    !stats.pause &&
     stats.statusName === "STATUS_END_OF_ROUND" &&
     scheduledRounds != null &&
     scheduledRounds > 0 &&

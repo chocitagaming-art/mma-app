@@ -7,6 +7,7 @@ import { mapFightTimelineSample, type FightTimelineSample } from "@/lib/fight-ti
 import { filmRoundStrikes, filmRoundTakedowns } from "@/lib/film-marks";
 import type { EventForecasts, FrozenForecast } from "@/lib/forecasts";
 import { PRE_WINDOW_MS, firstSegmentStart } from "@/lib/live-event";
+import type { JudgeCards } from "@/lib/live-stats";
 import type { LiveExtras, SalaExtras } from "@/lib/live-view-types";
 import type { ModelForecastWhy } from "@/lib/queries/model-forecasts";
 import { marketFavorite } from "@/lib/odds";
@@ -74,6 +75,12 @@ const INSTANTS: Record<EnVivoFixtureState, number> = {
   // Luna's win, 2.5 min after the end. D9b (6-dic): its «End R3» is 18:00:00Z, so
   // the result lasts until max(18:05:00, post + 3 min = 18:05:11.8): +3 min was the edge.
   resultado: ms(POST_18724) + 2 * MINUTE + 30 * SECOND,
+  // [n-20] 13-dic: the same instants, with what the live loop adds (withCards, withPause).
+  tarjetas: ms(POST_18724) + 2 * MINUTE + 30 * SECOND,
+  "tarjetas-final": ms(POST_18718) + 5 * MINUTE,
+  parado: ms(SAMPLE_18724_R2_159) + 10 * SECOND,
+  "parado-sin-motivo": ms(SAMPLE_18724_R2_159) + 10 * SECOND,
+  "reloj-quieto": ms(SAMPLE_18724_R2_159) + 10 * SECOND,
   // 15.5 min after the end (> RESULT_MAX_MS) and ~1 min before 18721's first `in`.
   entre: ms(POST_18724) + 15 * MINUTE + 30 * SECOND,
   // The main event decided 5 min ago (reveal at +90 s).
@@ -168,6 +175,56 @@ function withOnlyFocusOdds(v: VeladaGuardada): VeladaGuardada {
   };
 }
 
+// [n-20] The judges' cards of the 1100's decisions [red, blue], made up to say
+// its real results. 18725 (Horiguchi) has none: a decision ESPN gave no cards for.
+const CARDS: Record<number, [JudgeCards, JudgeCards]> = {
+  21482: [[28, 28, 27], [29, 29, 30]],
+  18723: [[28, 28, 28], [29, 29, 29]],
+  18722: [[28, 27, 28], [29, 30, 29]],
+  18724: [[29, 28, 28], [28, 29, 29]],
+  18721: [[28, 28, 28], [29, 29, 29]],
+  18720: [[30, 29, 28], [27, 28, 28]],
+  18719: [[27, 28, 28], [30, 29, 29]],
+};
+
+/** The night as the live loop leaves it: every decision the bare «Decision», and the cards in the live rows. */
+function withCards(s: LiveSnapshot): LiveSnapshot {
+  if (!s.event) return s;
+  const corners = new Map(s.event.bouts.map((b) => [b.fightId, [String(b.red.id), String(b.blue.id)]]));
+  return {
+    ...s,
+    event: {
+      ...s.event,
+      bouts: s.event.bouts.map((b) => (b.fightId in CARDS && b.method ? { ...b, method: "Decision" } : b)),
+    },
+    liveStats: new Map(
+      [...s.liveStats].map(([id, row]) => {
+        const cards = row.state === "post" ? CARDS[id] : undefined;
+        const [red, blue] = corners.get(id) ?? [];
+        return [id, cards && red && blue ? { ...row, judges: { [red]: cards[0], [blue]: cards[1] } } : row];
+      }),
+    ),
+  };
+}
+
+/** The focus stopped by a foul, as 401937587 was (UFC 335): ESPN says «End R2» with the clock standing still. */
+function withPause(s: LiveSnapshot, reason: string | null): LiveSnapshot {
+  const row = s.liveStats.get(EN_VIVO_FIXTURE_FOCUS);
+  if (!row) return s;
+  const pause = { reason, round: row.period, clock: row.displayClock };
+  return {
+    ...s,
+    liveStats: new Map(s.liveStats).set(EN_VIVO_FIXTURE_FOCUS, { ...row, statusName: "STATUS_END_OF_ROUND", pause }),
+  };
+}
+
+/** The focus with ESPN's clock still: its samples 100 s earlier, its live row as fresh as ever. */
+function withStillClock(s: LiveSnapshot): LiveSnapshot {
+  const series = s.sampleSeries.get(EN_VIVO_FIXTURE_FOCUS) ?? [];
+  const earlier = series.map((x) => ({ ...x, sampledAt: shiftText(x.sampledAt, -100 * SECOND) ?? x.sampledAt }));
+  return { ...s, sampleSeries: new Map(s.sampleSeries).set(EN_VIVO_FIXTURE_FOCUS, earlier) };
+}
+
 export function enVivoFixtureSnapshot(
   state: EnVivoFixtureState,
   now: Date,
@@ -176,7 +233,12 @@ export function enVivoFixtureSnapshot(
   const shifted = shiftVelada(V, now.getTime() - INSTANTS[state]);
   const rounded = focusRounds != null ? withFocusRounds(shifted, focusRounds) : shifted;
   const velada = onlyFocusOdds ? withOnlyFocusOdds(rounded) : rounded;
-  return { ...replayVelada(velada, now), fixture: state };
+  const snapshot = { ...replayVelada(velada, now), fixture: state };
+  if (state === "tarjetas" || state === "tarjetas-final") return withCards(snapshot);
+  if (state === "parado") return withPause(snapshot, "low_blow");
+  if (state === "parado-sin-motivo") return withPause(snapshot, null);
+  if (state === "reloj-quieto") return withStillClock(snapshot);
+  return snapshot;
 }
 
 // ── Canned extras (loadLiveExtras in canned mode) ───────────────────────────

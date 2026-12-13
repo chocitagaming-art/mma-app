@@ -40,6 +40,14 @@ export const EN_VIVO_FIXTURE_STATES = [
   // states are still seven: «jueces» is a «sellando», «descanso» a «combate»).
   "jueces",
   "descanso",
+  // [n-20] 13-dic: the judges' cards on the night («resultado» and «terminado»
+  // with them) and the fight stopped by a foul, with its reason and without.
+  "tarjetas",
+  "tarjetas-final",
+  "parado",
+  "parado-sin-motivo",
+  // [n-20] ESPN's clock still for over 90 s and no pause marked (22271).
+  "reloj-quieto",
   // [d-20] «La sala» on its Thursday: no event, the next one two days ahead
   // («semana»: the week, the schedule, the preview). «sin» is its Tuesday («revive»).
   "sin-semana",

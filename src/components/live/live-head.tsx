@@ -3,11 +3,14 @@ import { CalendarDays, Check, Clock, MapPin } from "lucide-react";
 
 import { ResultsTicker } from "@/components/broadcast/results-ticker";
 import { AutoRefresh } from "@/components/live/auto-refresh";
+import { JudgesBoard } from "@/components/live/judges-board";
 import { mainBoutOf } from "@/lib/event-card";
 import { EARLY_PRELIMS_NAME } from "@/lib/event-sections";
 import { parseEventTimestamp } from "@/lib/event-time";
+import { displayLastName } from "@/lib/fight-headline";
 import { formatMethodCategory, formatWeightClass, isDecisionMethod } from "@/lib/format";
 import { endedWords, liveClock, REST_WORD, WAIT_TITLE } from "@/lib/live-clock";
+import type { JudgesDecision } from "@/lib/live-judges";
 import { JUDGES_WARNING, roundCallTitle, roundsLegend, type RoundCall } from "@/lib/live-round-winner";
 import {
   eventDay,
@@ -69,8 +72,9 @@ function slotStart(cardSegment: string | null, event: LiveHeadEvent): Date | nul
  * results' rows below still carry it. With no detail the label stays one
  * text node.
  */
-function methodLabel(before: string, method: string | null, after: string): ReactNode {
-  const text = liveMethod(method);
+function methodLabel(before: string, row: LiveRow, after: string): ReactNode {
+  const { method } = row.bout;
+  const text = liveMethod(row);
   if (!method || !text) return `${before}${after}`;
   const family = isDecisionMethod(method) ? text : formatMethodCategory(method);
   if (!text.startsWith(`${family} (`)) return `${before}${text}${after}`;
@@ -146,7 +150,8 @@ function fightLine(row: LiveRow, rows: LiveRow[], lead: string): ReactNode {
   );
 }
 
-type Espn = { label: ReactNode; value: ReactNode; small?: string };
+/** `board`: what takes the figure's place, as tall as it (the judges' scoreboard). */
+type Espn = { label: ReactNode; value?: ReactNode; board?: ReactNode; small?: string };
 
 const word = (text: string) => <span className="cond">{text}</span>;
 
@@ -158,6 +163,24 @@ const ON_AIR_DOT = <span className="dot is-live" aria-hidden="true"></span>;
 
 /** One line's height and no text: what a reserved, hidden line holds. */
 const HOLD = "\u00a0";
+
+/** [n-20] A decision with its cards (option 8B): «R3 · 5:00 Decisión dividida» over the judges' scoreboard. */
+function judgesEspn(row: LiveRow, judges: JudgesDecision, main: boolean): Espn {
+  const { bout, outcome } = row;
+  const when = [bout.endRound != null ? `R${bout.endRound}` : null, bout.endTime].filter(Boolean).join(" · ");
+  const winner = outcome === "red" ? bout.red.name : outcome === "blue" ? bout.blue.name : null;
+  const who = judges.votes === 3 ? "los 3 jueces" : `${judges.votes} de 3 jueces`;
+  return {
+    label: (
+      <>
+        <b className="jb__t">{when}</b> {main ? <span className="lbl__d">Estelar · </span> : null}
+        {winner ? liveMethod(row) : noWinnerWords(row)}
+      </>
+    ),
+    board: <JudgesBoard bout={bout} judges={judges} at="head" />,
+    small: winner ? `${who}, con ${displayLastName(winner) || winner} · oficial, mañana` : "UFCStats lo confirma mañana",
+  };
+}
 
 /** Plates, line and ESPN block of each state. */
 function stateParts(
@@ -247,7 +270,7 @@ function stateParts(
     case "resultado": {
       if (!focus) return null;
       const { bout } = focus;
-      const method = liveMethod(bout.method);
+      const method = liveMethod(focus);
       const won = focus.outcome === "red" || focus.outcome === "blue";
       return {
         plates: (
@@ -257,11 +280,11 @@ function stateParts(
           </>
         ),
         line: fightLine(focus, rows, `Combate ${focus.position} de ${focus.total}`),
-        espn: {
+        espn: focus.judges ? judgesEspn(focus, focus.judges, false) : {
           label: !won
             ? `${noWinnerWords(focus)} · en directo`
             : method
-              ? methodLabel("Por ", bout.method, " · en directo")
+              ? methodLabel("Por ", focus, " · en directo")
               : "Resultado · en directo",
           value: bout.endRound != null ? `R${bout.endRound}${bout.endTime ? ` · ${bout.endTime}` : ""}` : word("Final"),
           small: "UFCStats lo confirma mañana",
@@ -308,7 +331,7 @@ function stateParts(
     }
     case "terminado": {
       const main = focus;
-      const method = main ? liveMethod(main.bout.method) : null;
+      const method = main ? liveMethod(main) : null;
       const end = main?.bout.endRound ?? null;
       const decided = main?.outcome === "red" || main?.outcome === "blue";
       const how = !main || !decided
@@ -333,12 +356,14 @@ function stateParts(
             {how ? <span className="opt">{how}</span> : null}
           </>
         ),
-        espn: main
-          ? {
-              label: method ? methodLabel("Estelar · ", main.bout.method, "") : "Estelar",
-              value: end != null ? `R${end}${main.bout.endTime ? ` · ${main.bout.endTime}` : ""}` : word("Final"),
-            }
-          : null,
+        espn: main?.judges
+          ? judgesEspn(main, main.judges, true)
+          : main
+            ? {
+                label: method ? methodLabel("Estelar · ", main, "") : "Estelar",
+                value: end != null ? `R${end}${main.bout.endTime ? ` · ${main.bout.endTime}` : ""}` : word("Final"),
+              }
+            : null,
       };
     }
     default:
@@ -561,7 +586,7 @@ export function LiveHead({
           {parts?.espn ? (
             <div className="espn">
               <p className="lbl">{parts.espn.label}</p>
-              <span className="num num-l">{parts.espn.value}</span>
+              {parts.espn.board ?? <span className="num num-l">{parts.espn.value}</span>}
               {parts.espn.small ? <small>{parts.espn.small}</small> : <small aria-hidden="true">{HOLD}</small>}
             </div>
           ) : (

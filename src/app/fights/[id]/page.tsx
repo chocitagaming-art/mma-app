@@ -444,6 +444,7 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
                 // without the live row (dropped after 30 min), no later than the last sample.
                 // Only where the row was asked for (isUpcoming); a fight with a result keeps «now».
                 lastPass={isUpcoming ? lastKnownPass(live?.updatedAt ?? null, filmSamples) : null}
+                pause={live?.pause}
                 // [pc-pelicula] the official grip per round, as bands inside the film
                 grip={filmGrip}
               />

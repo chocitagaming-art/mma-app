@@ -26,6 +26,7 @@ import {
 } from "@/lib/fight-timeline";
 import { endedWords, liveClock, REST_WORD } from "@/lib/live-clock";
 import { roundBell } from "@/lib/live-event";
+import type { LivePause } from "@/lib/live-stats";
 
 export type FilmCorner = "red" | "blue";
 export type FilmMarkKind = "kd" | "td" | "sub";
@@ -124,6 +125,16 @@ export function filmClockOn(
     return { round: last.period, clock: endedWords(last.period), label: `R${last.period}, fin del asalto`, left: false, ended: true };
   }
   return { round: last.period, clock: FILM_NO_CLOCK, label: `R${last.period}`, left: false };
+}
+
+/** [n-20] The last sample of a fight stopped by a foul: ESPN's «End R2» says nothing then, only its clock. */
+export function pausedSample<T extends { period: number; displayClock: string | null; statusName?: string | null }>(
+  last: T,
+  pause: LivePause | null | undefined,
+): T {
+  return pause
+    ? { ...last, period: pause.round ?? last.period, displayClock: pause.clock ?? last.displayClock, statusName: null }
+    : last;
 }
 
 /** The top of the Y axis: the next multiple of 20 (the mock-up's 0 · half · max), at least 20. */

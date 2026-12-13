@@ -5,7 +5,9 @@ import { boutOutcome } from "@/lib/fight-result";
 import type { FightTimelineSample } from "@/lib/fight-timeline";
 import { formatMethod } from "@/lib/format";
 import {
+  clockHeld,
   computeBoutStates,
+  heldUntil,
   isMainEventFinished,
   liveSignals,
   stoppageHeld,
@@ -21,7 +23,8 @@ import {
   type LiveRow,
   type LiveView,
 } from "@/lib/live-view-types";
-import { sealingTitle } from "@/lib/live-clock";
+import { pauseReason, sealingTitle } from "@/lib/live-clock";
+import { judgesOf, methodOf } from "@/lib/live-judges";
 import { closedRoundCalls, resultStory } from "@/lib/live-round-winner";
 import type { EventBout } from "@/lib/types";
 import type { EventVideo } from "@/lib/ufc-tv";
@@ -138,55 +141,15 @@ function positions(bouts: EventBout[]): Map<number, number> {
 }
 
 /**
- * The card as the page lists it: the official order (main card first, then
- * the prelims; bout_order ascending in each), except that the prelims go
- * first while they are on the air: some prelim not finished yet (a sealing
- * one still counts) AND no main card fight confirmed on or ended. Never once
- * the event is over. So a prelim withdrawn mid-night and left «pending» (event
- * 1062) does not keep the prelims on top for the whole main card. Then, in
- * each block, the fight on or up next goes first (liftOnNow).
+ * The card as the page lists it. [n-20] (the owner, 13-dic, option 1A): the
+ * order of the night, 1 → N, until it is over; then the official order (main
+ * card first, then the prelims; bout_order ascending in each).
  */
 function cardOrder(rows: LiveRow[], over: boolean): LiveRow[] {
-  const isMain = (r: LiveRow) => r.bout.cardSegment === "main";
-  const mainStarted = rows.some((r) => isMain(r) && (r.confirmed || ended(r)));
-  const prelimsOnAir =
-    !over && !mainStarted && rows.some((r) => !isMain(r) && r.state !== "finished");
-  const group = (r: LiveRow) => (isMain(r) === prelimsOnAir ? 1 : 0);
-  const sorted = [...rows].sort((a, b) => {
-    const g = group(a) - group(b);
-    if (g !== 0) return g;
-    // Same group: bout_order ascending is the running order backwards.
-    return b.position - a.position;
-  });
-  return liftOnNow(sorted);
-}
-
-/** The block a row is listed in: the page's cardGroups key (an unknown segment goes with the main card). */
-function blockOf(row: LiveRow): string {
-  const segment = row.bout.cardSegment;
-  return segment === "prelims" || segment === "early_prelims" ? segment : "main";
-}
-
-const ON_NOW = (row: LiveRow) => row.state === "live" || row.state === "next";
-
-/**
- * s22 (the owner, 3-dic, «en móvil tiene que quedar muy bien estructurado»):
- * inside its block (each run of the same slot, as the page cuts them), the
- * fight on or up next (state live/next) goes FIRST, so on the phone it is not
- * found under the pending ones; the rest of the block keeps its order. Only
- * within its run: the blocks themselves never move.
- */
-function liftOnNow(rows: LiveRow[]): LiveRow[] {
-  const out: LiveRow[] = [];
-  let start = 0;
-  while (start < rows.length) {
-    let end = start + 1;
-    while (end < rows.length && blockOf(rows[end]) === blockOf(rows[start])) end++;
-    const run = rows.slice(start, end);
-    out.push(...run.filter(ON_NOW), ...run.filter((r) => !ON_NOW(r)));
-    start = end;
-  }
-  return out;
+  if (!over) return [...rows].sort((a, b) => a.position - b.position);
+  const group = (r: LiveRow) => (r.bout.cardSegment === "main" ? 0 : 1);
+  // Same group: bout_order ascending is the running order backwards.
+  return [...rows].sort((a, b) => group(a) - group(b) || b.position - a.position);
 }
 
 // ── Texts ───────────────────────────────────────────────────────────────────
@@ -241,6 +204,9 @@ function resultHeadline(b: EventBout, samples: readonly FightTimelineSample[] = 
   return { lead: h.pre.trim(), strong: strong || null, small: h.lede || null };
 }
 
+/** The bout with the kind of decision its cards say, for the sentences written from the bout. */
+const told = (row: LiveRow): EventBout => (row.judges ? { ...row.bout, method: methodOf(row) } : row.bout);
+
 function storyOf(b: EventBout, samples: readonly FightTimelineSample[]) {
   const winner = b.winnerId == null ? null : b.winnerId === b.red.id ? "red" : b.winnerId === b.blue.id ? "blue" : null;
   if (!winner || b.endRound == null) return null;
@@ -269,7 +235,7 @@ function lastResultHeadline(row: LiveRow): LiveHeadline {
           small: null,
         };
   }
-  return resultHeadline(bout);
+  return resultHeadline(told(row));
 }
 
 function previaHeadline(rows: LiveRow[]): LiveHeadline {
@@ -303,7 +269,7 @@ function previaMessage(times: LiveEventTimes, now: Date): string {
 
 function resultMessage(row: LiveRow): string {
   const { bout, outcome, pick } = row;
-  const how = methodWords(bout.method);
+  const how = methodWords(methodOf(row));
   const tail = [
     how ? ` por ${how}` : "",
     bout.endRound != null ? `, asalto ${bout.endRound}` : "",
@@ -324,6 +290,20 @@ function resultMessage(row: LiveRow): string {
     return `Resultado provisional: el combate entre ${bout.red.name} y ${bout.blue.name} queda sin resultado.`;
   }
   return `Resultado provisional: ${bout.red.name} y ${bout.blue.name} empatan${tail}.`;
+}
+
+/**
+ * [n-20] With the writer quiet this long (it passes every 20-35 s; live_watch.py's
+ * STALE_SNAPSHOT_SECONDS), a stopped fight may have resumed or ended: no notice.
+ */
+const WRITER_QUIET_MS = 2 * 60_000;
+
+function onMessage({ bout, pause, clockHeld }: LiveRow): string {
+  const who = `${bout.red.name} contra ${bout.blue.name}`;
+  if (clockHeld) return `En curso: ${who}. El reloj está parado y ESPN aún no dice por qué.`;
+  if (!pause) return `En curso: ${who}.`;
+  const reason = pauseReason(pause.reason);
+  return `Combate parado${reason ? ` por ${reason}` : ""}: ${who}. No ha terminado.`;
 }
 
 function entreMessage(next: LiveRow | null, times: LiveEventTimes, now: Date): string {
@@ -431,27 +411,36 @@ export function buildLiveView(s: LiveSnapshot, now: Date = s.now): LiveView {
     const wait = computed === "sealing" ? signals.lastRoundWait.get(bout.fightId) : undefined;
     // Amendment 2: a deduced «live» is the next fight, not «En curso».
     const state = computed === "live" && !confirmed ? "next" : computed;
+    const live = s.liveStats.get(bout.fightId);
+    // [n-20] ESPN may say «End R2» of a fight stopped by a foul: neither its
+    // status nor how long it has held the clock says anything then.
+    const pause = confirmed ? live?.pause : undefined;
+    const series = s.sampleSeries.get(bout.fightId) ?? [];
+    const known = now.getTime() - heldUntil(now, live?.updatedAt).getTime() <= WRITER_QUIET_MS;
+    const still = confirmed && known && !pause && live?.displayClock && clockHeld(live, series, now);
+    const outcome = boutOutcome({
+      winnerId: bout.winnerId,
+      method: bout.method,
+      redId: bout.red.id,
+      blueId: bout.blue.id,
+    });
+    const judges = state === "finished" ? judgesOf(bout, outcome, live?.judges) : null;
     return {
       bout,
       state,
       confirmed,
-      outcome: boutOutcome({
-        winnerId: bout.winnerId,
-        method: bout.method,
-        redId: bout.red.id,
-        blueId: bout.blue.id,
-      }),
+      outcome,
       pick: cardPick(bout),
       position: place.get(bout.fightId) ?? total,
       total,
-      clock: confirmed ? (s.liveStats.get(bout.fightId)?.displayClock ?? null) : null,
+      clock: confirmed ? (pause?.clock ?? live?.displayClock ?? null) : null,
       endedAt: signals.endedAt.get(bout.fightId) ?? null,
-      status: confirmed ? (s.liveStats.get(bout.fightId)?.statusName ?? null) : null,
+      status: confirmed && !pause ? (live?.statusName ?? null) : null,
       lastRound: wait ? { round: wait.round, judges: wait.judges } : null,
-      ...(confirmed &&
-      stoppageHeld(s.sampleSeries.get(bout.fightId) ?? [], now, s.liveStats.get(bout.fightId)?.updatedAt)
-        ? { stopped: true as const }
-        : {}),
+      ...(confirmed && !pause && stoppageHeld(series, now, live?.updatedAt) ? { stopped: true as const } : {}),
+      ...(pause && known ? { pause } : {}),
+      ...(still ? { clockHeld: { round: live.period, clock: live.displayClock!.trim() } } : {}),
+      ...(judges ? { judges } : {}),
     };
   });
 
@@ -477,7 +466,7 @@ export function buildLiveView(s: LiveSnapshot, now: Date = s.now): LiveView {
       "terminado",
       focus,
       focus
-        ? resultHeadline(focus.bout, s.sampleSeries.get(focus.bout.fightId))
+        ? resultHeadline(told(focus), s.sampleSeries.get(focus.bout.fightId))
         : { lead: "Velada terminada", strong: null, small: null },
       `Velada terminada: ${resolved} de ${total} combates resueltos.`,
       null,
@@ -502,7 +491,7 @@ export function buildLiveView(s: LiveSnapshot, now: Date = s.now): LiveView {
         strong: vs(focus.bout),
         small: null,
       },
-      `En curso: ${focus.bout.red.name} contra ${focus.bout.blue.name}.`,
+      onMessage(focus),
       20,
     );
   }
@@ -552,7 +541,7 @@ export function buildLiveView(s: LiveSnapshot, now: Date = s.now): LiveView {
       ...view(
         "resultado",
         lastEnded,
-        resultHeadline(lastEnded.bout, s.sampleSeries.get(id)),
+        resultHeadline(told(lastEnded), s.sampleSeries.get(id)),
         resultMessage(lastEnded),
         20,
       ),

@@ -1,5 +1,6 @@
 import { runningClockSeconds } from "@/lib/fight-timeline";
 import { roundBell } from "@/lib/live-event";
+import type { LivePause } from "@/lib/live-stats";
 import type { LiveRow } from "@/lib/live-view-types";
 
 // ESPN's clock of a fight ON, in words: ONE function for the scoreboard
@@ -65,6 +66,26 @@ export function liveClockLine(clock: LiveClock): string | null {
   const what = clock.rest ? REST_WORD : clock.left ? `quedan ${clock.left}` : null;
   if (clock.round == null) return what ? what.charAt(0).toUpperCase() + what.slice(1) : null;
   return what ? `Asalto ${clock.round} · ${what}` : `Asalto ${clock.round}`;
+}
+
+// ── The fight stopped (a foul) [n-20] ───────────────────────────────────────
+
+const PAUSE_REASONS = new Map([
+  ["low_blow", "golpe bajo"],
+  ["eye_poke", "piquete de ojos"],
+]);
+
+/** «golpe bajo», «piquete de ojos»; null with any other reason: it is not said, never made up. */
+export function pauseReason(slug: string | null): string | null {
+  return (slug && PAUSE_REASONS.get(slug)) || null;
+}
+
+/** The row of the card: «Golpe bajo · quedan 3:31»; without a reason, «Asalto 2 · quedan 3:31». */
+export function pauseLine(pause: LivePause): string | null {
+  const reason = pauseReason(pause.reason);
+  if (!reason) return liveClockLine({ round: pause.round, left: pause.clock, rest: false });
+  const why = reason.charAt(0).toUpperCase() + reason.slice(1);
+  return pause.clock ? `${why} · quedan ${pause.clock}` : why;
 }
 
 // ── The wait for the winner («sellando») ────────────────────────────────────

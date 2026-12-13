@@ -161,6 +161,10 @@
   .dir .espn .lbl { margin: 0 0 4px; }
   .dir .espn .num { display: block; }
   .dir .espn small { display: block; margin-top: 4px; font-size: .75rem; color: var(--ink-3); }
+  /* [n-20] the judges' scoreboard (judges-board.tsx, its look in directo-fila.css): two lines as tall
+     as the figure they replace, so nothing under the state line moves */
+  .dir .espn .jb__t { margin-right: .45em; font-weight: 800; color: var(--ink); }
+  .dir .espn .jb--head { margin-left: auto; font-size: 1.02rem; line-height: calc(var(--n-l) / 2); }
   /* a state with no ESPN block (entre with no next fight, terminado with no main event) keeps the
      three lines' box, empty, so .st is as tall as in combate (P0-4) */
   .dir .espn--hold { visibility: hidden; }
@@ -300,8 +304,33 @@
       font-size: clamp(.8rem, calc((100cqi - 204px) / 5), 2.1rem);
     }
     .dir .st__r--solo .espn .num { align-self: center; }
+    /* [n-20] the scoreboard beside the rounds: the surnames take what the rounds (--rds) and the three
+       cards (80 px) leave, sized from the longest one (--jb-n, ≈ .53 em a letter), and the ellipsis as
+       a net. Five rounds (a title fight) are narrower under 430 px: the five of 34 px left 84 px at 320. */
+    .dir .espn .jb--head {
+      --rds: 114px;
+      --row: calc(100vw - 32px);
+      grid-area: n; justify-self: end; font-size: .92rem; line-height: 1.02rem;
+    }
+    .dir .st__r:has(.rd:nth-child(4)) .espn .jb--head { --rds: 194px; }
+    @supports (width: 1cqi) {
+      .dir .espn .jb--head { --row: 100cqi; }
+    }
+    .dir .espn .jb--head th {
+      max-width: calc(var(--row) - var(--rds) - 90px);
+      padding-right: 6px;
+      overflow: hidden; text-overflow: ellipsis;
+      font-size: max(10px, min(.92rem, calc((var(--row) - var(--rds) - 110px) / (var(--jb-n, 10) * .53))));
+    }
+    .dir .espn .jb--head .mk { width: 8px; height: 8px; margin-right: 5px; }
+    .dir .espn .jb--head td { min-width: 26px; padding: 0 3px; }
     .dir .fr-l { display: none; }
     .dir .fr-s { display: inline; }
+  }
+  @media (max-width: 429.98px) {
+    .dir .st__r:has(.rd:nth-child(4)):has(.jb--head) .rounds { gap: 4px; }
+    .dir .st__r:has(.rd:nth-child(4)):has(.jb--head) .rd { min-width: 24px; padding: 0 3px; font-size: .7rem; }
+    .dir .st__r:has(.rd:nth-child(4)) .espn .jb--head { --rds: 136px; }
   }
   /* sellando (review of 6-dic): «Esperando al ganador» (the owner's text) is 223 px at .82rem and
      the second plate has 218 at 320 px. A tighter tracking on the narrowest phones only: the

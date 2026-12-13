@@ -20,12 +20,13 @@ import {
   type FichaActaRound,
 } from "@/lib/film-ficha";
 import type { ActaGripRound } from "@/lib/acta-film";
-import { filmClockLeft, filmMarks } from "@/lib/film-marks";
+import { filmClockLeft, filmMarks, pausedSample } from "@/lib/film-marks";
 import { filmHeadline } from "@/lib/fight-film-headline";
 import { displayLastName } from "@/lib/fight-headline";
 import { buildFightTimeline, type FightTimelineSample } from "@/lib/fight-timeline";
 import { ENDED_WAIT, REST_WORD } from "@/lib/live-clock";
 import { stoppageHeld } from "@/lib/live-event";
+import type { LivePause } from "@/lib/live-stats";
 import type { FightCompetitor } from "@/lib/types";
 
 // d-14 (d14-5) · «La película» of /fights/[id], the server piece (mock-up
@@ -76,6 +77,8 @@ export type FightFilmProps = {
   now?: Date;
   /** [e-ko-mitad] The writer's last pass (live_fight_stats.updated_at): «held» is measured no later (heldUntil). */
   lastPass?: string | null;
+  /** [n-20] The fight is stopped by a foul (live_fight_stats' pause): its clock waits, nothing ended. */
+  pause?: LivePause | null;
   /**
    * [pc-pelicula] 8-dic-2026 · the official grip per round as bands under the
    * strike bars (lib/acta-film.ts actaGripRounds), in place of FightGrip's flat
@@ -142,6 +145,7 @@ export function FightFilm({
   acta = [],
   now,
   lastPass,
+  pause,
   grip = [],
 }: FightFilmProps) {
   // Same condition as the page's hasFilm (fights/[id]/page.tsx): no timeline,
@@ -160,14 +164,14 @@ export function FightFilm({
   // [reloj] 6-dic: still on (no record, ESPN's last sample 'in') → the time left, «quedan», as /en-vivo
   // (in the break, ESPN's «-»: «R2 —», as /en-vivo's scoreboard)
   const last = samples[samples.length - 1];
-  const ongoing = last?.state === "in" ? last : false;
+  const ongoing = last?.state === "in" ? pausedSample(last, pause) : false;
   const clock = fichaFilmClock(
     timeline.totalSeconds,
     endRound,
     endTime,
     ongoing,
     scheduledRounds,
-    ongoing ? stoppageHeld(samples, now, lastPass) : false,
+    ongoing && !pause ? stoppageHeld(samples, now, lastPass) : false,
   );
   // [pelicula] 6-dic: the bars per round under the chart (film-rounds.tsx, shared with /en-vivo).
   // [b-acta] 7-dic: from the official record when the page has it whole; ESPN's live count otherwise.

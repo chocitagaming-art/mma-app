@@ -8,10 +8,12 @@ import { VsGlove } from "@/components/vs-glove";
 import { favoriteWord } from "@/lib/event-card";
 import { displayLastName } from "@/lib/fight-headline";
 import { countryNameEs } from "@/lib/flags";
-import { formatMethod, formatRecord, isDecisionMethod } from "@/lib/format";
-import { sealingClosed, sealingTitle } from "@/lib/live-clock";
+import { formatRecord } from "@/lib/format";
+import { pauseReason, sealingClosed, sealingTitle } from "@/lib/live-clock";
 import { needleX } from "@/lib/forecast-board";
 import { modelVsCasas, type ModelVsCasas } from "@/lib/live-model";
+import type { LivePause } from "@/lib/live-stats";
+import { liveMethod } from "@/lib/live-ticker";
 import type { LivePageState, LiveRow } from "@/lib/live-view-types";
 import { marketFavorite } from "@/lib/odds";
 import { PRO_GATE_ENABLED } from "@/lib/pro";
@@ -44,12 +46,6 @@ type Corner = "red" | "blue";
 
 const NBSP = " ";
 
-/** The live method is generic: unanimous/split arrives the next day with UFCStats. */
-function liveMethod(method: string | null): string | null {
-  if (!method) return null;
-  return isDecisionMethod(method) ? "Decisión" : formatMethod(method);
-}
-
 /** «Decisión» → «decisión» inside a sentence; «KO/TKO» stays. */
 function inSentence(method: string): string {
   return /^[A-ZÁÉÍÓÚ][a-záéíóúñ]/.test(method) ? method[0].toLowerCase() + method.slice(1) : method;
@@ -63,11 +59,14 @@ function ordinal(n: number): string {
 /**
  * «Decisión · R3 · 5:00», whatever of it is known. A no-break space before each
  * «·»: when the line wraps (the desktop's 11 px floor, directo-duelo.css) it
- * breaks after a dot, never before one.
+ * breaks after a dot, never before one. [n-20] With the judges' cards, just
+ * «Decisión dividida»: the round and the time are over their scoreboard.
  */
 function resultLine(row: LiveRow): string {
-  const { method, endRound, endTime } = row.bout;
-  return [liveMethod(method), endRound != null ? `R${endRound}` : null, endTime]
+  const { endRound, endTime } = row.bout;
+  const method = liveMethod(row);
+  if (row.judges && method) return method;
+  return [method, endRound != null ? `R${endRound}` : null, endTime]
     .filter(Boolean)
     .join(`${NBSP}· `);
 }
@@ -331,6 +330,54 @@ function Sealing({ row, now }: { row: LiveRow; now: Date }) {
 }
 
 /**
+ * [n-20] The fight stopped by a foul (option 11B): in the bar's place and no
+ * taller, until it resumes. ESPN's clock as it is, never one of ours counting.
+ * No role=status either: the page's p.sr says it, once.
+ */
+function Stopped({ pause }: { pause: LivePause }) {
+  const reason = pauseReason(pause.reason);
+  const at = pause.clock ? `El reloj espera en ${pause.clock}${inRound(pause.round)}` : null;
+  return (
+    <StillNotice
+      title={`Combate parado${reason ? ` · ${reason}` : ""}`}
+      long={`El combate no ha terminado. ${at ? `${at} y los` : "Los"} golpes vuelven aquí cuando se reanude.`}
+      short={`No ha terminado${pause.clock ? `: el reloj espera en ${pause.clock}` : ""}`}
+    />
+  );
+}
+
+/**
+ * [n-20] ESPN's clock still and no pause marked (LiveRow.clockHeld): it may be
+ * a foul, the end or a delay of ESPN's, so it only says what ESPN shows.
+ */
+function ClockHeld({ held }: { held: NonNullable<LiveRow["clockHeld"]> }) {
+  return (
+    <StillNotice
+      title="El reloj está parado"
+      long={`ESPN lo tiene en ${held.clock}${inRound(held.round)} desde hace más de un minuto y aún no dice por qué.`}
+      short={`En ${held.clock} desde hace más de un minuto`}
+    />
+  );
+}
+
+const inRound = (round: number | null) => (round != null ? ` del asalto ${round}` : "");
+
+function StillNotice({ title, long, short }: { title: string; long: string; short: string }) {
+  return (
+    <div className="sealing paused">
+      <span className="paused__i" aria-hidden="true">
+        <i className="pz" />
+      </span>
+      <p>
+        <b>{title}</b>
+        <span className="sealing__l">{long}</span>
+        <span className="sealing__s">{short}</span>
+      </p>
+    </div>
+  );
+}
+
+/**
  * D9b (the owner, 6-dic, option 1 of directo-4-resultado): «A continuación»
  * from second 0 of «resultado», with the next fight and its favourite. Not
  * red (it is neither action nor live nor a result). On the desktop it sits on
@@ -488,6 +535,8 @@ export function LiveDuel({
 
   let foot: ReactNode = null;
   if (fase === "sellando") foot = <Sealing row={row} now={now} />;
+  else if (fase === "combate" && row.pause) foot = <Stopped pause={row.pause} />;
+  else if (fase === "combate" && row.clockHeld) foot = <ClockHeld held={row.clockHeld} />;
   else if (fase === "combate" || fase === "resultado") foot = <LeadBar row={row} sig={strikes} total={fase === "resultado"} />;
   else if (fase === "entre")
     foot = <p className="lb__note">Empieza cuando ESPN lo dé en curso: entonces aquí saldrán los golpes en directo.</p>;
@@ -579,7 +628,7 @@ function verdictOf(fase: DuelPhase, row: LiveRow): Verdict | null {
   const winner = displayLastName(fighterOf(row, row.outcome).name);
   const pct = `${pick.pct}${NBSP}%`;
   if (fase === "terminado") {
-    const method = liveMethod(row.bout.method);
+    const method = liveMethod(row);
     const how = [method ? `por ${inSentence(method)}` : null, row.bout.endRound != null ? `en el ${ordinal(row.bout.endRound)} asalto` : null]
       .filter(Boolean)
       .join(" ");

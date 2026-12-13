@@ -16,6 +16,7 @@ import {
 import { favoriteTally, favoriteWord, type FavoriteTally } from "@/lib/event-card";
 import { EARLY_PRELIMS_LABEL } from "@/lib/event-sections";
 import { bucketWinMethod } from "@/lib/fighter-highlights";
+import { methodOf } from "@/lib/live-judges";
 import type { LiveRow, LiveView } from "@/lib/live-view-types";
 import { modelTally, type ModelForecast, type ModelTally } from "@/lib/model-tally";
 
@@ -111,7 +112,7 @@ function nodeLabel(row: LiveRow, kind: NodeKind, modelHit: boolean | null | unde
       return `${head}por empezar`;
   }
   const w = winnerOf(row);
-  const how = methodWords(row.bout.method);
+  const how = methodWords(methodOf(row));
   let tail: string;
   if (w) tail = `gana ${w.name}${how ? ` por ${how}` : ""}`;
   else if (row.outcome === "draw") tail = "empate";

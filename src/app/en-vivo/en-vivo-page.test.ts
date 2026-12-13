@@ -454,11 +454,12 @@ describe("/en-vivo · the page around the states", () => {
     }
   });
 
-  it("the card is LiveBoutRow: 12 rows with their state column, in two groups", async () => {
-    for (const state of ["combate", "terminado"] as const) {
+  it("the card is LiveBoutRow (finished ones, a line while the night is on): 12 rows, in two groups", async () => {
+    for (const [state, lines] of [["combate", 6], ["terminado", 0]] as const) {
       const html = await render(state);
       expect(count(html, /data-testid="bout-row"/), state).toBe(12);
-      expect(count(html, /class="fr__div fr__st"/), state).toBe(12);
+      expect(count(html, /class="fr fr--fin frl"/), state).toBe(lines);
+      expect(count(html, /class="fr__div fr__st"/), state).toBe(12 - lines);
       expect(count(html, /<ul class="board board--dir"|<ol class="board board--dir"/), state).toBe(2);
       expect(texto(html), state).toMatch(/Cartelera estelar/);
       expect(texto(html), state).toMatch(/Preliminares/);
@@ -569,63 +570,75 @@ describe("/en-vivo · the page around the states", () => {
     expect(previa).not.toContain("1 combates");
   });
 
-  it("ONE subtitle: «el combate que toca, arriba» while one is on or up next, nothing else", async () => {
-    const combate = cardRotulo(await render("combate"));
-    expect(combate).toContain("el combate que toca, arriba");
-    expect(combate).not.toMatch(/las preliminares van primero|orden del cartel oficial/);
-    const terminado = cardRotulo(await render("terminado"));
-    expect(terminado).not.toMatch(/el combate que toca|las preliminares van primero|orden del cartel oficial/);
+  it("n-20: ONE subtitle, «en el orden de la noche», until the night is over", async () => {
+    for (const state of ["previa", "combate", "resultado", "entre"] as const) {
+      expect(cardRotulo(await render(state)), state).toContain("· en el orden de la noche");
+    }
+    expect(cardRotulo(await render("terminado"))).not.toMatch(/orden de la noche|el combate que toca/);
   });
 
-  it("the fight on is the first row of its block on the page (combate: Topuria vs. Luna)", async () => {
-    const html = await render("combate");
-    const firstRow = html.slice(html.indexOf('data-testid="bout-row"'), html.indexOf("</li>", html.indexOf('data-testid="bout-row"')));
-    expect(texto(firstRow)).toMatch(/Topuria/);
-    expect(texto(firstRow)).toMatch(/Luna/);
+  it("n-20: the card goes 1 → 12 while the night is on, its finished fights in one line; over, the full rows", async () => {
+    /** [line or full row, the place it says] per row, down the page. */
+    const rows = (html: string) =>
+      [...html.matchAll(/<li data-fight="\d+">([\s\S]*?)<\/li>/g)].map(([, li]) => ({
+        line: /class="fr fr--fin frl"/.test(li),
+        place: Number(/Combate (\d+)/.exec(texto(li))?.[1] ?? 0),
+      }));
+    const combate = rows(await render("combate"));
+    expect(combate.map((r) => r.line)).toEqual([...Array(6).fill(true), ...Array(6).fill(false)]);
+    expect(combate.slice(0, 6).map((r) => r.place)).toEqual([1, 2, 3, 4, 5, 6]);
+    // the 7th is on (it says its clock), then the ones to come
+    expect(combate.slice(7).map((r) => r.place)).toEqual([8, 9, 10, 11, 12]);
+    const terminado = rows(await render("terminado"));
+    expect(terminado).toHaveLength(12);
+    expect(terminado.some((r) => r.line)).toBe(false);
   });
 
-  // The fight on or up next leads its block (liftOnNow), so the block's first
-  // row changes with every fight: the block's React key must not follow it, or
-  // the 20 s router.refresh remounts the whole block once per fight.
+  it("n-20: stopped and the writer down → the last clock, in the scoreboard AND in the film: no end made up", async () => {
+    const ago = (ms: number) => new Date(Date.parse(NOW) - ms).toISOString().replace("T", " ").replace("Z", "+00");
+    fixture.tweak = (s) => {
+      const row = s.liveStats.get(18724)!;
+      const series = s.sampleSeries.get(18724)!;
+      const end = { ...series.at(-1)!, statusName: "STATUS_END_OF_ROUND", sampledAt: ago(6 * 60_000) };
+      return {
+        ...s,
+        liveStats: new Map(s.liveStats).set(18724, { ...row, updatedAt: ago(3 * 60_000) }),
+        sampleSeries: new Map(s.sampleSeries).set(18724, [...series.slice(0, -1), end]),
+      };
+    };
+    const page = texto(await render("parado"));
+    expect(page).not.toMatch(/Combate parado|no ha terminado|esperando a ESPN|Fin del R2|Descanso/i);
+    expect(page).toMatch(/1:59 quedan/);
+  });
+
+  // The block's React key must not follow its rows, or the 20 s router.refresh
+  // remounts the whole block once per fight.
   it("each block keeps its React key while the night moves on (combate → sellando → resultado → entre)", async () => {
     const keysOf = async (state: EnVivoFixtureState) => {
       fixture.cookie = state;
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date(NOW));
       const keys: string[] = [];
-      const firsts: string[] = [];
       const walk = (node: unknown): void => {
         if (Array.isArray(node)) return node.forEach(walk);
         if (!node || typeof node !== "object" || !("props" in node)) return;
         const el = node as { key: string | null; props: { className?: unknown; children?: unknown } };
         if (el.props.className === "cl") {
           keys.push(String(el.key));
-          // The block's first row: the first keyed child of its <ol>.
-          const ol = (el.props.children as { props: { children: { key: string | null }[] } }[])[1];
-          firsts.push(String(ol.props.children[0].key));
           return;
         }
         walk(el.props.children);
       };
       walk(await LivePage());
       vi.useRealTimers();
-      return { keys, firsts };
+      return keys;
     };
     const combate = await keysOf("combate");
-    expect(combate.keys.length).toBeGreaterThan(0);
-    expect(new Set(combate.keys).size).toBe(combate.keys.length);
-    const byKey = (r: { keys: string[]; firsts: string[] }) => new Map(r.keys.map((k, i) => [k, r.firsts[i]]));
-    const before = byKey(combate);
-    let moved = false;
+    expect(combate.length).toBeGreaterThan(0);
+    expect(new Set(combate).size).toBe(combate.length);
     for (const state of ["sellando", "resultado", "entre"] as const) {
-      const other = await keysOf(state);
-      // The blocks may swap places (the prelims go first while on the air):
-      // React moves keyed siblings, it remounts only a key it has not seen.
-      expect([...other.keys].sort(), state).toEqual([...combate.keys].sort());
-      for (const [key, html] of byKey(other)) if (html !== before.get(key)) moved = true;
+      expect(await keysOf(state), state).toEqual(combate);
     }
-    // The fixture does move the lifted fight (a block's first row) across these states.
-    expect(moved).toBe(true);
   });
 
   it("vocabulary: «En directo», never «En vivo», and nothing of the model's picks", async () => {
