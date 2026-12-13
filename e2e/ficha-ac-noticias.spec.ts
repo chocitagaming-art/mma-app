@@ -27,7 +27,7 @@ test.beforeEach(({}, testInfo) => {
 async function open(page: Page, url: string): Promise<void> {
   const response = await page.goto(url);
   expect(response?.status(), `${url} responde`).toBe(200);
-  await expect(page.locator('section[aria-labelledby="nw-t"]')).toBeAttached();
+  await expect(page.locator('section[aria-labelledby="nw-t"]')).toBeVisible();
 }
 
 test("Oliveira: una noticia grande y cuatro tarjetas, cada una con su marco 16:9, en un solo fighter-news", async ({

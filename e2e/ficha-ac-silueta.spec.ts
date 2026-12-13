@@ -35,7 +35,9 @@ test.beforeEach(({}, testInfo) => {
 async function open(page: Page, url: string): Promise<void> {
   const response = await page.goto(url);
   expect(response?.status(), `${url} responde`).toBe(200);
-  await expect(page.locator(BAND)).toBeAttached();
+  // visible, not just attached: the section streams in inside a hidden box (~0.2 s)
+  // and has no size until React puts it in its place
+  await expect(page.locator(BAND)).toBeVisible();
 }
 
 const style = (loc: Locator) =>
