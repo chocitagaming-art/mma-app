@@ -554,7 +554,9 @@ describe("LiveHead · the state line (.st), state by state", () => {
     expect(r).toMatch(/container: st-r \/ inline-size/);
     const figure = rule(PHONE, ".dir .espn .num");
     expect(figure).toMatch(/font-size: clamp\([^;]*100cqi - 204px\) \/ 5[^;]*\)/);
-    expect(figure).not.toMatch(/100vw/);
+    // 100vw only as the fallback for Safari 15 (no cqi): written BEFORE, so cqi wins wherever it exists.
+    expect(figure.match(/font-size:/g)).toHaveLength(2);
+    expect(figure).toMatch(/100vw - 236px\) \/ 5[^;]*;\s*font-size:[^;]*100cqi - 204px/);
   });
 
   it("P0-4 on the phone, «entre»: with no rounds, ESPN's label takes their room, up to three lines, so it is never cut", () => {
