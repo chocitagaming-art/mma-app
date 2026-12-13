@@ -437,8 +437,8 @@ export function LiveStatsBand({
         <BlockHead title="Cómo se sigue esta noche" />
         <p className="datos__nota">
           Los datos llegan de ESPN en pasadas cada 20 segundos y no van a la par de la emisión: la tele puede ir
-          varios minutos por detrás. Cada resultado es <b>provisional</b> hasta que UFCStats lo confirma al día
-          siguiente.
+          varios minutos por delante o por detrás. Cada resultado es <b>provisional</b> hasta que UFCStats lo
+          confirma al día siguiente.
         </p>
       </>
     );

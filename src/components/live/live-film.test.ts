@@ -284,10 +284,10 @@ describe("LiveFilm · la tira del móvil (opción D)", () => {
     for (const r of refs) expect(ids(strip())).toContain(r);
   });
 
-  it("[t6-4] tira: lleva la línea de las pastillas («Más golpes: …») entre la gráfica y el enlace; la película entera, no", () => {
-    const line = createElement("p", { className: "rd-l" }, "Más golpes: Topuria 0 · Luna 2");
+  it("[t6-4] tira: lleva la línea de las pastillas («Asaltos con más golpes: …») entre la gráfica y el enlace; la película entera, no", () => {
+    const line = createElement("p", { className: "rd-l" }, "Asaltos con más golpes: Topuria 0 · Luna 2");
     const html = strip({ roundsLegend: line });
-    expect(html).toMatch(/<\/figure><p class="rd-l">Más golpes: Topuria 0 · Luna 2<\/p><a class="fstrip__more"/);
+    expect(html).toMatch(/<\/figure><p class="rd-l">Asaltos con más golpes: Topuria 0 · Luna 2<\/p><a class="fstrip__more"/);
     expect(render({ roundsLegend: line })).not.toContain("rd-l");
     // without it, the strip of always
     expect(strip({ roundsLegend: null })).toBe(strip());
@@ -308,6 +308,14 @@ describe("LiveFilm · la tira del móvil (opción D)", () => {
     // the same two rows everywhere: never a third one
     for (const w of [900, 768, 600, 390]) expect(cssDecl(css, ".dir .st__r", "grid-template-rows", w), `a ${w}`).toBe(".9rem 2.125rem");
     for (const w of [1440, 901]) expect(cssDecl(css, ".dir .st .rd-l", "display", w), `a ${w}`).toBeNull();
+  });
+
+  // [n-18] «Asaltos con más golpes: Prochazka 2 · Stirling 1» takes 314 px and the strip has 288
+  // at 320. The strip is UNDER the player, so there the line may take a second row, never an ellipsis.
+  it("[n-18] CSS: en la tira del móvil la línea salta de renglón en vez de cortarse", () => {
+    const css = readFileSync(join(process.cwd(), "src/app/en-vivo/directo-cabecera.css"), "utf8");
+    for (const w of [600, 390, 320]) expect(cssDecl(css, ".dir .fstrip .rd-l > span", "white-space", w), `a ${w}`).toBe("normal");
+    for (const w of [768, 1440]) expect(cssDecl(css, ".dir .fstrip .rd-l > span", "white-space", w), `a ${w}`).toBeNull();
   });
 
   it("tira sin muestras → null (no deja un título «La película» vacío bajo el vídeo)", () => {

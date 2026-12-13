@@ -544,11 +544,16 @@ describe("LiveHead · the state line (.st), state by state", () => {
     expect(rows).not.toMatch(/auto|fr|min-content|max-content/);
     // The label's row: one line, cut with an ellipsis (nothing essential is that long with rounds beside it).
     expect(rule(PHONE, ".dir .espn .lbl")).toMatch(/white-space: nowrap; overflow: hidden; text-overflow: ellipsis/);
-    // Five narrower rounds (5 × 34 + 4 × 6 = 194 px) and a figure that scales with the
-    // viewport: «R3 · 5:00» is ~4.9 em, and 328 - 194 - 10 px at 360 is 124 px.
+    // Five narrower rounds (5 × 34 + 4 × 6 = 194 px) and a figure that scales with the row:
+    // «R3 · 5:00» is ~4.9 em, and 328 - 194 - 10 px at 360 is 124 px.
     expect(rule(PHONE, ".dir .rd")).toMatch(/min-width: 34px/);
     expect(rule(PHONE, ".dir .rounds")).toMatch(/gap: 6px/);
-    expect(rule(PHONE, ".dir .espn .num")).toMatch(/font-size: clamp\([^;]*100vw - 236px\) \/ 5[^;]*\)/);
+    // [n-18] Measured on the ROW itself (cqi), not on 100vw: 100vw counts a scrollbar that takes
+    // room (15 px), so the figure was too big for its row and ran over the R5.
+    expect(r).toMatch(/container: st-r \/ inline-size/);
+    const figure = rule(PHONE, ".dir .espn .num");
+    expect(figure).toMatch(/font-size: clamp\([^;]*100cqi - 204px\) \/ 5[^;]*\)/);
+    expect(figure).not.toMatch(/100vw/);
   });
 
   it("P0-4 on the phone, «entre»: with no rounds, ESPN's label takes their room, up to three lines, so it is never cut", () => {
@@ -708,7 +713,7 @@ describe("LiveHead · freshness (AutoRefresh inside the state line)", () => {
     expect(fresh).toMatch(/--per:20s/);
     expect(fresh).toContain('class="fresh__bar"');
     expect(text(fresh)).toContain("Próxima pasada en menos de 20 s");
-    expect(text(fresh)).toContain("la tele puede ir por detrás");
+    expect(text(fresh)).toContain("la tele puede no ir a la par");
     expect(fresh).not.toMatch(/Actualizado hace/);
   });
 
@@ -892,7 +897,7 @@ describe("ESPN's label: the method's detail never cuts «en directo» on a phone
 // [t6-4] Mejora 3, option 3 + 3b-2: the pills R1-R5 that are already there take
 // the colour of whoever landed more significant strikes in each CLOSED round
 // (lib/live-round-winner.ts); a corner marks a tie-break, the line under says
-// «Más golpes: X n · Y m» and the warning. Without `rounds`, today's markup.
+// «Asaltos con más golpes: X n · Y m» and the warning. Without `rounds`, today's markup.
 describe("[t6-4] las pastillas de los asaltos, pintadas de quien hizo más golpes", () => {
   const onAir = () => {
     const rows = nightRows();
@@ -920,7 +925,7 @@ describe("[t6-4] las pastillas de los asaltos, pintadas de quien hizo más golpe
     expect(out).toMatch(/<li class="rd rd--live" aria-label="Asalto 3: en curso">R3<\/li>/);
     const legend = block(out, "rd-l");
     // Review 8-dic (Codex, finding 6): the R2 was not «más golpes» (7 a 7): apart, and whose in the note
-    expect(text(legend)).toMatch(/^Más golpes: \S+ 1 · \S+ 0 · 1 desempatado R2: 7 a 7, desempata 1 derribo de \S+ · no es la tarjeta de los jueces$/);
+    expect(text(legend)).toMatch(/^Asaltos con más golpes: \S+ 1 · \S+ 0 · 1 desempatado R2: 7 a 7, desempata 1 derribo de \S+ · no es la tarjeta de los jueces$/);
     expect(legend).toContain('<b class="rd-l__r">');
     expect(legend).toContain('<b class="rd-l__b">');
   });

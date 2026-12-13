@@ -157,8 +157,8 @@ export type RoundsLegend = {
 };
 
 /**
- * The line under the pills: «Más golpes: Adesanya 3 · Kopylov 0 · 1
- * desempatado» and its note. Review 8-dic (Codex, finding 6): «Más golpes»
+ * The line under the pills: «Asaltos con más golpes: Adesanya 3 · Kopylov 0 · 1
+ * desempatado» and its note. Review 8-dic (Codex, finding 6): it
  * counts only the rounds won in strikes; a tie-broken round was NOT «más
  * golpes», so it is counted apart and the note says whose it was. null with
  * no closed round.

@@ -10,7 +10,7 @@ import { expectNoHorizontalOverflow, fakeYouTubeEmbeds } from "./helpers";
 //   1 · «Por qué el modelo va con X», three lines (also «entre», on the next fight).
 //   2 · «Casas y modelo»: two needles, «≠ No coinciden», «✓ Acertó / ✗ Falló».
 //   3 · the pills R1-R3 painted by who landed more in each CLOSED round, and the line
-//       «Más golpes: …» (on phones, in the film's strip under the player).
+//       «Asaltos con más golpes: …» (on phones, in the film's strip under the player).
 //   4 · the result's headline with «tras dominar los tres asaltos: X a Y en golpes».
 // Every test FAILS, it does not skip, when the page is not canned.
 
@@ -65,7 +65,7 @@ async function open(page: Page, context: BrowserContext, baseURL: string | undef
 
 const phone = (page: Page) => (page.viewportSize()?.width ?? 1280) <= 600;
 
-test("mejora 3 · combate: el R1 (cerrado) va de azul, el R2 en curso sin color, y la línea «Más golpes»", async ({
+test("mejora 3 · combate: el R1 (cerrado) va de azul, el R2 en curso sin color, y la línea «Asaltos con más golpes»", async ({
   page,
   context,
   baseURL,
@@ -78,7 +78,12 @@ test("mejora 3 · combate: el R1 (cerrado) va de azul, el R2 en curso sin color,
   await expect(pills.nth(1)).not.toHaveClass(/\brd--[rb]\b/);
   const line = phone(page) ? page.locator(".dir .fstrip .rd-l") : page.locator(".dir .st .rd-l");
   await expect(line).toBeVisible();
-  await expect(line).toContainText(/Más golpes: Topuria 0 · Luna 1/i);
+  await expect(line).toContainText(/Asaltos con más golpes: Topuria 0 · Luna 1/i);
+  // [n-18] The whole line is read, never an ellipsis (the strip's on the phone may take two rows).
+  expect(
+    await line.locator(".rd-l__m").evaluate((el) => el.scrollWidth - el.clientWidth),
+    "la línea de los asaltos sale cortada",
+  ).toBeLessThanOrEqual(0);
   await expect(line).toContainText("No es la tarjeta de los jueces");
   if (phone(page)) await expect(page.locator(".dir .st .rd-l")).toBeHidden();
   await expect(page.locator(".dir")).not.toContainText(/ganó el asalto|asalto para/i);

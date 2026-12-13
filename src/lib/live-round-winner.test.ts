@@ -65,7 +65,7 @@ describe("closedThrough: solo asaltos CERRADOS, nunca a mitad", () => {
 // Review 8-dic (Codex, finding 6): «Más golpes» counts only the rounds won in
 // strikes; the maqueta's «Kopylov 1» was his R4, 26 a 26 broken by a takedown,
 // which was not «más golpes»: now apart («1 desempatado»), whose in the note.
-describe("roundsLegend: «Más golpes: Adesanya 3 · Kopylov 0», el desempatado aparte, y el aviso", () => {
+describe("roundsLegend: «Asaltos con más golpes: Adesanya 3 · Kopylov 0», el desempatado aparte, y el aviso", () => {
   it("descanso tras el R4 del estelar (la maqueta)", () => {
     expect(roundsLegend(calls(4), "Israel Adesanya", "Roman Kopylov")).toEqual({
       red: { name: "Adesanya", n: 3 },
@@ -155,7 +155,7 @@ describe("closedRoundCalls: de las muestras de ESPN a los asaltos cerrados", () 
   });
 
   // Review 8-dic: the ingestion keeps only the corners ESPN served; a corner with
-  // no sample would read 0 in every round («Más golpes: Topuria 3 · Luna 0»).
+  // no sample would read 0 in every round («Asaltos con más golpes: Topuria 3 · Luna 0»).
   const oneSide = (period: number, clock: string, ssl: number): FightTimelineSample => {
     const s = mapFightTimelineSample({
       state: "in",

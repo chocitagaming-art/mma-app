@@ -417,9 +417,9 @@ describe("LiveStatsBand: «Combate a combate»", () => {
     expect(text(picks)).toMatch(/^Jared Cannonier vs\. Ikram Aliskerov Combate 8 de 12 · Peso Ligero Aliskerov 83 % Omar Rey vs\. Pau Rius Combate 11 de 12 · Peso Ligero Rey 76 %/);
     expect(text(html)).toContain("Cómo se sigue esta noche");
     expect(text(html)).toContain("Cada resultado es provisional hasta que UFCStats lo confirma al día siguiente.");
-    // 5-dic: the TV (Fight Pass) went 5-6 min BEHIND ESPN, not «uno o dos minutos» ahead of us.
+    // [n-18] Either side: the TV went 5-6 min BEHIND ESPN on 5-dic, and AHEAD of it on 12-dic.
     expect(text(html)).not.toMatch(/uno o dos minutos|1-2 min/);
-    expect(text(html)).toContain("la tele puede ir varios minutos por detrás");
+    expect(text(html)).toContain("la tele puede ir varios minutos por delante o por detrás");
   });
 
   it("an even line names nobody and never prints 50/50 (the picks)", () => {

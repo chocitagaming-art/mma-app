@@ -223,7 +223,7 @@
       overflow: hidden; white-space: nowrap; clip-path: inset(50%);
     }
   }
-  /* a narrow freshness line takes the short form, as the phone: «la tele puede ir por detrás»
+  /* a narrow freshness line takes the short form, as the phone: «la tele puede no ir a la par»
      (the warning against spoilers) is never what the ellipsis cuts */
   @container st-f (max-width: 31rem) {
     .dir .fr-l { display: none; }
@@ -239,9 +239,10 @@
   /* ---------- the phone and the tablet (≤ 900): h1 alone, then three rows l / r / f ----------
      P0-4 on the phone: .st__r is a grid of two rows with a SET height (ESPN's label; the rounds
      and the figure), so no text can make it taller. Five rounds are narrower here (5 × 34 + 4 × 6
-     = 194 px) and the figure scales with the viewport: «R3 · 5:00» is ~4.9 em and at 360 px
-     328 - 194 - 10 = 124 px are left for it, so (100vw - 236px) / 5 always fits, on one line, and
-     never runs into the rounds. With no rounds (previa, entre: .st__r--solo) the label takes their
+     = 194 px) and the figure scales with the ROW: «R3 · 5:00» is ~4.9 em and at 360 px
+     328 - 194 - 10 = 124 px are left for it, so (100cqi - 204px) / 5 always fits, on one line, and
+     never runs into the rounds. [n-18] The row is a container because 100vw counts a scrollbar that
+     takes room: in a 390 px window with the bar, «R1 · 0:56» ran over the R5. With no rounds (previa, entre: .st__r--solo) the label takes their
      room, up to three lines beside the figure: «Empiezan las preliminares tempranas (16:00 CET) en»
      (~440 px) is never cut, and the block is just as tall. */
   @media (max-width: 900px) {
@@ -258,6 +259,7 @@
     }
     .dir .st__r {
       width: 100%;
+      container: st-r / inline-size;
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);
       grid-template-areas: "lb lb" "rd n";
@@ -293,7 +295,7 @@
     .dir .espn .num {
       grid-area: n;
       justify-self: end;
-      font-size: clamp(1rem, calc((100vw - 236px) / 5), 2.1rem);
+      font-size: clamp(.8rem, calc((100cqi - 204px) / 5), 2.1rem);
     }
     .dir .st__r--solo .espn .num { align-self: center; }
     .dir .fr-l { display: none; }
@@ -374,5 +376,15 @@
     }
     .dir .st .rd-l { display: none; }
     .dir .fstrip .rd-l { max-width: none; text-align: left; margin-top: var(--s2); }
+    /* [n-18] the strip is under the player: here the line may take a second row, never an ellipsis
+       («Asaltos con más golpes: Prochazka 2 · Stirling 1» is 314 px and at 320 there are 288) */
+    .dir .fstrip .rd-l > span { white-space: normal; }
+  }
+  /* [n-18] 901-1099 px: the longer legend («Asaltos con más golpes: …») may not widen .st__r, or the
+     freshness line beside it loses «la tele puede no ir a la par» (with a tie-broken round, 416 px of
+     legend left it 134 of its 153 at 1024, five rounds and «Sellando») */
+  @media (min-width: 900.02px) and (max-width: 1099.98px) {
+    .dir .st .rd-l { max-width: 18.4rem; font-size: .7rem; }
+    .dir .st .rd-l b { font-size: .72rem; }
   }
 }

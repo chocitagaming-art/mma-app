@@ -426,7 +426,8 @@ function sidePlate(view: LiveView, event: LiveHeadEvent, now: Date): ReactNode {
 }
 
 /**
- * [t6-4] The line under the pills: «Más golpes: X n · Y m» and the note. In
+ * [t6-4] The line under the pills: «Asaltos con más golpes: X n · Y m» and the
+ * note ([n-18] the figures are ROUNDS: «Más golpes: X 0 · Y 1» read as strikes). In
  * the state line it is `hold` (there, hidden, before the first round closes:
  * P0-4); on phones (≤ 600 px) the state line has no room for it without
  * pushing the player, so the page puts a second one in the film's strip,
@@ -455,7 +456,7 @@ export function RoundsLegendLine({
   return (
     <p className="rd-l">
       <span className="rd-l__m">
-        Más golpes: <b className="rd-l__r">{`${legend.red.name} ${legend.red.n}`}</b> ·{" "}
+        Asaltos con más golpes: <b className="rd-l__r">{`${legend.red.name} ${legend.red.n}`}</b> ·{" "}
         <b className="rd-l__b">{`${legend.blue.name} ${legend.blue.n}`}</b>
         {/* Review 8-dic (Codex, finding 6): a tie-broken round was not «más golpes»: counted apart */}
         {legend.tieBroken > 0 ? ` · ${legend.tieBroken} ${legend.tieBroken === 1 ? "desempatado" : "desempatados"}` : null}
@@ -471,7 +472,7 @@ export function RoundsLegendLine({
  * [t6-4] Mejora 3: the pills and the line under them. Each CLOSED round in
  * `calls` takes the colour of whoever landed more significant strikes (rd--r /
  * rd--b; rd--tb marks a tie-break, rd--even «igualado», a pending tie-break no
- * class), and the line says «Más golpes: X n · Y m» (only rounds won in
+ * class), and the line says «Asaltos con más golpes: X n · Y m» (only rounds won in
  * strikes), the tie-broken apart, and «no es la tarjeta de los jueces». With no closed round yet the line is there, hidden, so the state
  * line keeps its height when the first round closes (P0-4).
  */
