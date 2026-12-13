@@ -125,8 +125,9 @@ describe("/ufc-hoy", () => {
     const horas = /<dl class="horas"[^>]*>([\s\S]*?)<\/dl>/.exec(html)?.[1] ?? "";
     expect(texto(horas)).toBe("Preliminares tempranas 15:00 Preliminares 16:00 Cartelera estelar 19:00");
     // The main event: both faces, a photo for Adesanya and a silhouette for Magomedov.
-    const faces = html.match(/<span class="vel__face vel__face--[rb]"[\s\S]*?<\/span>/g) ?? [];
-    expect(faces).toHaveLength(2);
+    // Each on its corner's plate (13-dic), red first.
+    const faces = html.match(/<span class="pf pf--(?:red|blue) vel__face"[\s\S]*?<\/span>/g) ?? [];
+    expect(faces.map((face) => /pf--(red|blue)/.exec(face)![1])).toEqual(["red", "blue"]);
     expect(html).toContain("Israel Adesanya en la esquina roja, Shara Magomedov en la azul");
     for (const face of faces) expect(face).toMatch(/<img /);
     // One red action: the card; «Dónde verlo» jumps to its band.

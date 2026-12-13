@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { CalendarDays } from "lucide-react";
 
-import { FighterHeadshot } from "@/components/fighter-headshot";
 import { PREMIUM_TILE } from "@/components/fighter/premium-tile";
+import { PlateFace } from "@/components/plate-face";
 import { formatDate, formatRecord } from "@/lib/format";
 import type { FighterUpcomingBout } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,9 @@ function BoutCard({
   // género de división), así que sirve para su silueta de fallback.
   division?: string | null;
 }) {
-  const isRed = bout.corner === "red";
+  // `bout.corner` is the corner of the page's fighter; the card is about his
+  // rival, so the label and the plate say the rival's: the other one.
+  const rivalIsRed = bout.corner === "blue";
   const opponentName = bout.opponentName ?? "Oponente por confirmar";
   const record =
     bout.opponentWins != null &&
@@ -26,12 +28,12 @@ function BoutCard({
       : null;
 
   const headshot = (
-    <FighterHeadshot
+    <PlateFace
       name={opponentName}
       headshotUrl={bout.opponentHeadshotUrl}
       division={division}
-      size="sm"
-      className={cn("border-2", isRed ? "border-corner-red" : "border-corner-blue")}
+      corner={rivalIsRed ? "red" : "blue"}
+      className="[--h:64px]"
     />
   );
 
@@ -40,13 +42,20 @@ function BoutCard({
       <div className="flex flex-wrap items-center gap-4">
         {/* s22: the system's corner plate (white on the corner's fill,
             5.5:1 and 6.1:1); the red tint on a gradient was 3.8-4.2:1. */}
-        <span className={isRed ? "plate plate--tally shrink-0" : "plate plate--blue shrink-0"}>
-          Esquina {isRed ? "roja" : "azul"}
+        {/* on a phone, on its own line: beside the face the name had 80 px */}
+        <span className="flex w-full shrink-0 sm:w-auto">
+          <span className={rivalIsRed ? "plate plate--tally" : "plate plate--blue"}>
+            Esquina {rivalIsRed ? "roja" : "azul"}
+          </span>
         </span>
 
         {bout.opponentId ? (
+          // The same link as his name, which is the one with words: this one is
+          // for the mouse and the finger only (the face is decorative).
           <Link
             href={`/fighters/${bout.opponentId}`}
+            aria-hidden="true"
+            tabIndex={-1}
             className="shrink-0 transition-opacity hover:opacity-80"
           >
             {headshot}
@@ -82,7 +91,7 @@ function BoutCard({
           {bout.eventId ? (
             <Link
               href={`/eventos/${bout.eventId}`}
-              className="font-display text-sm font-bold uppercase tracking-tight text-foreground transition-colors hover:text-primary"
+              className="inline-flex min-h-8 items-center font-display text-sm font-bold uppercase tracking-tight text-foreground transition-colors hover:text-primary"
             >
               {bout.eventName ?? "Evento por confirmar"}
             </Link>

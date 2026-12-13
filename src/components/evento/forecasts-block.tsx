@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Plate } from "@/components/broadcast/plate";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { Titular } from "@/components/broadcast/titular";
-import { FighterHeadshot } from "@/components/fighter-headshot";
+import { PlateFace } from "@/components/plate-face";
 import { ProOnly } from "@/components/pro-only";
 import { TIER_PLATE } from "@/components/forecast/tier-plate";
 import { featureLabel } from "@/components/matchup/helpers";
@@ -46,16 +46,14 @@ function pickText(bout: EventBout, line: ForecastLine): string {
 
 function Face({ fighter, bout, side, fav }: { fighter: EventBoutFighter; bout: EventBout; side: "r" | "b"; fav: boolean }) {
   return (
-    <span className={`pvf pvf--${side}${fav ? " pvf--fav" : ""}`} aria-hidden="true">
-      <FighterHeadshot
-        name={fighter.name}
-        headshotUrl={fighter.headshotUrl}
-        division={bout.weightClass}
-        size="sm"
-        sizes="64px"
-        quality="base"
-      />
-    </span>
+    <PlateFace
+      name={fighter.name}
+      headshotUrl={fighter.headshotUrl}
+      division={bout.weightClass}
+      corner={side === "r" ? "red" : "blue"}
+      dim={!fav}
+      className="pvf"
+    />
   );
 }
 

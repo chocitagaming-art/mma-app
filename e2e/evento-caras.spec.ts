@@ -786,7 +786,7 @@ test("/ufc-hoy: la cartelera con la cara de cada luchador y el estelar con sus d
       expect.soft(caras, `${donde}: el estelar sin sus dos caras`).toHaveLength(2);
       for (const c of caras) {
         expect.soft(c.img, `${donde}: una cara del estelar sin <img>`).toBe(true);
-        expect.soft(c.ancho, `${donde}: cara del estelar`).toBeCloseTo(width <= 640 ? 80 : 96, 0);
+        expect.soft(c.ancho, `${donde}: cara del estelar`).toBeCloseTo((width <= 640 ? 80 : 104) * 1.02, 0);
       }
     }
     await expectNoHorizontalOverflow(page, donde);

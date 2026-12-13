@@ -224,9 +224,12 @@ describe("LiveBoutRow: finished, the winner and the loser", () => {
     expect(m).not.toContain("mk mk--");
   });
 
-  it("the loser's corner is .lose (the grey face, static) and the winner's .win (the ink rule)", () => {
+  it("the loser's corner is .lose (the grey face, static) and the winner's .win", () => {
     expect(corner(m, "r")).toMatch(/^<span class="fr__f fr__f--r lose"/);
     expect(corner(m, "b")).toMatch(/^<span class="fr__f fr__f--b win"/);
+    // the face itself greys, plate included; the winner's does not
+    expect(corner(m, "r")).toContain('class="pf pf--red pf--dim fr__av"');
+    expect(corner(m, "b")).toContain('class="pf pf--blue fr__av"');
   });
 
   it("the info: method, division, «R3 · 5:00»", () => {
@@ -327,7 +330,7 @@ describe("LiveBoutRow: faces, the link and the hook for the e2e", () => {
   it("a face in every state, also a pending row: the photo, or the silhouette with no photo", () => {
     for (const state of ["finished", "live", "sealing", "next", "pending"] as const) {
       const m = html(row(state === "finished" ? decided : bout(), { state, confirmed: true }));
-      expect(m.match(/<span class="fr__av"/g), state).toHaveLength(2);
+      expect(m.match(/<span class="pf pf--(?:red|blue)(?: pf--dim)? fr__av"/g), state).toHaveLength(2);
       expect(corner(m, "r"), state).toMatch(/<img\b/);
     }
     const noPhoto = bout({ red: fighter(1, "Aleksandre Topuria", { headshotUrl: null }) });
@@ -342,29 +345,25 @@ describe("LiveBoutRow: faces, the link and the hook for the e2e", () => {
     expect(m).toMatch(/^<li data-fight="7101">/);
   });
 
-  it("the face fills its 40/36 px box: none of FighterHeadshot's framed-thumbnail utilities survive", () => {
-    // 🪤 directo-fila.css lives in @layer components and Tailwind's utilities
-    // (size-12, rounded-md, border, bg-muted, object-top) win over it whatever
-    // the specificity, so the row must override them through className (twMerge).
+  it("the face stands on its corner's plate: none of FighterHeadshot's framed-thumbnail utilities survive", () => {
     for (const r of [row(decided, { state: "finished" }), row(bout({ red: fighter(1, "Aleksandre Topuria", { headshotUrl: null }) }))]) {
       const m = html(r);
-      const faces = [...m.matchAll(/<span class="fr__av"[^>]*><div class="([^"]*)"[^>]*><img\b[^>]*class="([^"]*)"/g)];
-      expect(faces, "no .fr__av > div > img").toHaveLength(2);
+      const faces = [...m.matchAll(/<span class="pf [^"]*fr__av"[^>]*><span class="pf__cut"><div class="([^"]*)"[^>]*><img\b[^>]*class="([^"]*)"/g)];
+      expect(faces, "no .fr__av > .pf__cut > div > img").toHaveLength(2);
       for (const [, box, img] of faces) {
         const cls = box.split(/\s+/);
-        expect(cls).toEqual(expect.arrayContaining(["size-full", "rounded-none", "border-0", "bg-transparent"]));
         for (const bad of ["size-12", "rounded-md", "border", "border-border", "bg-muted"]) expect(cls, bad).not.toContain(bad);
-        expect(img.split(/\s+/)).toContain("object-[50%_12%]");
-        expect(img.split(/\s+/)).not.toContain("object-top");
+        expect(img.split(/\s+/)).toEqual(expect.arrayContaining(["object-contain", "object-bottom"]));
       }
     }
   });
 
   it("the face is decoration (aria-hidden, as the mock-up's face()): the link reads each name once", () => {
     const m = html(row(decided, { state: "finished" }));
-    expect(m.match(/<span class="fr__av" aria-hidden="true">/g)).toHaveLength(2);
+    const face = /<span class="pf [^"]*fr__av" aria-hidden="true"><span class="pf__cut">[\s\S]*?<\/span><\/span>/g;
+    expect(m.match(face)).toHaveLength(2);
     // What a screen reader gets from the link: no «Foto de …» / «Silueta de …».
-    const visible = m.replace(/<span class="fr__av" aria-hidden="true">[\s\S]*?<\/span>/g, "");
+    const visible = m.replace(face, "");
     expect(visible).not.toMatch(/Foto de|Silueta de/);
   });
 
@@ -396,7 +395,6 @@ describe("LiveBoutRow: faces, the link and the hook for the e2e", () => {
       LIVE_ROW_LAYOUT.state,
       LIVE_ROW_LAYOUT.corner.r,
       LIVE_ROW_LAYOUT.corner.b,
-      LIVE_ROW_LAYOUT.face,
       LIVE_ROW_LAYOUT.name,
       LIVE_ROW_LAYOUT.vs,
       LIVE_ROW_LAYOUT.info,
@@ -406,6 +404,7 @@ describe("LiveBoutRow: faces, the link and the hook for the e2e", () => {
     ]) {
       expect(m, cls).toContain(`class="${cls}`);
     }
+    expect(m).toContain(` ${LIVE_ROW_LAYOUT.face}" aria-hidden="true"`);
   });
 });
 
@@ -420,19 +419,23 @@ describe("directo-fila.css: the geometry of the row (D6, final/v2)", () => {
   });
 
   it("faces of 40 px, 36 px at ≤ 480 px", () => {
-    expect(css).toMatch(/\.dir \.fr__av\s*\{[^}]*width:\s*40px;[^}]*height:\s*40px/);
-    expect(css).toMatch(/@media \(max-width:\s*480px\)\s*\{[\s\S]*?\.dir \.fr__av\s*\{[^}]*width:\s*36px;[^}]*height:\s*36px/);
+    // A square box (the plate alone is 1.02 wide): the names did not move with the plate.
+    expect(css).toMatch(/\.dir \.fr__av\s*\{[^}]*--h:\s*40px;[^}]*width:\s*var\(--h\);[^}]*height:\s*var\(--h\)/);
+    expect(css).toMatch(/@media \(max-width:\s*480px\)\s*\{[\s\S]*?\.dir \.fr__av\s*\{\s*--h:\s*36px;/);
   });
 
   it("c4: faces of 56 px from 1240 px (as /eventos), in their own block", () => {
     const block = css.match(/@media \(min-width:\s*1240px\)\s*\{\s*\.dir \.fr__av\s*\{([^}]*)\}\s*\}/);
     expect(block, "the 1240 px block with only the face rule").not.toBeNull();
-    expect(block![1]).toMatch(/width:\s*56px;[^}]*height:\s*56px/);
+    expect(block![1].trim()).toBe("--h: 56px;");
   });
 
-  it("the loser's face in grey is static: no transition or animation in the sheet touches it", () => {
-    expect(css).toMatch(/\.dir \.fr--fin \.fr__f\.lose \.fr__av img\s*\{[^}]*filter:\s*grayscale/);
+  it("the loser's face in grey is static (.pf--dim): no transition in the sheet touches it, and no rule frames a face", () => {
+    const system = readFileSync(fileURLToPath(new URL("../../app/retransmision.css", import.meta.url)), "utf8");
+    expect(system).toMatch(/\.pf--dim \.pf__cut\{filter:grayscale/);
+    expect(system).not.toMatch(/\.pf(?![a-z])[^{}]*\{[^}]*(?:transition|animation)/);
     expect(css).not.toMatch(/transition[^;]*filter/);
+    for (const [, body] of css.matchAll(/\.fr__av[^{}]*\{([^}]*)\}/g)) expect(body).not.toMatch(/box-shadow|background|border/);
   });
 });
 

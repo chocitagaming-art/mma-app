@@ -1619,10 +1619,7 @@ textarea.inp{min-height:216px;resize:vertical}
 .hres .fr__n{display:block}
 .hres .fr__n small i{font-style:normal}
 @media (hover:hover){.hres .board .fr:hover .fr__f.win .fr__nm{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.14em}}
-.hres .fr__av{position:relative;flex:none;width:56px;height:56px;overflow:hidden;background:var(--plate-2);box-shadow:inset 0 0 0 1px var(--rule)}
-.hres .fr__av>div{width:100%;height:100%;border:0;border-radius:0;background:transparent}
-.hres .fr__f.lose .fr__av img{filter:grayscale(.85) brightness(.82);opacity:.75}
-.hres .fr__f.win .fr__av{box-shadow:inset 0 -3px 0 var(--ink),inset 0 0 0 1px var(--rule)}
+.hres .fr__av{--h:60px}
 .hres .fr__div .plate{margin-top:7px}
 .hres .fr__bono{display:block;margin-top:7px}
 .hres .fr .hit svg{width:1.05em;height:1.05em;fill:none;stroke:currentColor;stroke-width:3}
@@ -1644,7 +1641,7 @@ textarea.inp{min-height:216px;resize:vertical}
 @media (max-width:700px){
   .hres .fr__f{flex-wrap:wrap;gap:6px 8px}
   .hres .fr__f .fr__n{flex-basis:100%}
-  .hres .fr__av{width:52px;height:52px}
+  .hres .fr__av{--h:56px}
   .hres .res-foot .btn{width:100%}
 }
 }
@@ -2158,6 +2155,10 @@ textarea.inp{min-height:216px;resize:vertical}
 .pf__cut img{filter:drop-shadow(0 0 calc(var(--h)*.05) rgba(0,0,0,.65))}
 .pf--full::before{inset:0}
 .pf--full .pf__cut{clip-path:polygon(var(--d) 0,100% 0,calc(100% - var(--d)) 100%,0 100%)}
+/* the loser, or the one not picked: grey, the plate muted but still its corner's colour */
+.pf--dim{opacity:.75}
+.pf--dim::before{filter:saturate(.6) brightness(.72)}
+.pf--dim .pf__cut{filter:grayscale(.85) brightness(.82)}
 }
 /* «Agarrados o de pie», the table of slot 8 (grip-table.tsx; mock-up .mir--s) */
 @layer components {

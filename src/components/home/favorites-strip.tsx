@@ -5,8 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
 import { Pais } from "@/components/country-flag";
-import { FighterHeadshot } from "@/components/fighter-headshot";
 import { PREMIUM_TILE } from "@/components/fighter/premium-tile";
+import { PlateFace } from "@/components/plate-face";
 import { SectionHeading } from "@/components/section-heading";
 import { useFavorites } from "@/components/favorites/use-favorites";
 import { formatDate } from "@/lib/format";
@@ -104,11 +104,11 @@ export function FavoritesStrip() {
                     href={`/fighters/${favorite.id}`}
                     className="flex min-w-0 items-center gap-3"
                   >
-                    <FighterHeadshot
+                    <PlateFace
                       name={favorite.name}
                       headshotUrl={favorite.headshotUrl}
-                      size="sm"
-                      className="size-12 shrink-0"
+                      corner="none"
+                      className="[--h:56px]"
                     />
                     <span className="min-w-0">
                       <span className="block font-display text-lg font-bold uppercase leading-tight tracking-tight text-foreground transition-colors hover:text-primary">
@@ -123,7 +123,7 @@ export function FavoritesStrip() {
                     onClick={() => toggle(favorite)}
                     aria-label={`Quitar a ${favorite.name} de favoritos`}
                     title="Quitar de favoritos"
-                    className="shrink-0 rounded-md p-1.5 text-amber-600 transition-colors hover:bg-muted dark:text-amber-400"
+                    className="-m-2 grid size-11 shrink-0 place-items-center text-amber-600 transition-colors hover:bg-muted dark:text-amber-400"
                   >
                     <Star className="size-4 fill-current" aria-hidden />
                   </button>

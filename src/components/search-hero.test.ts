@@ -50,6 +50,12 @@ describe("SearchHero", () => {
     expect(cls).not.toContain("placeholder:text-muted-foreground");
   });
 
+  it("the field has square corners, like the rest of the site (13-dic)", () => {
+    const cls = inputClass().split(/\s+/);
+    expect(cls).toContain("rounded-none");
+    expect(cls.filter((c) => /^rounded(?!-none)/.test(c))).toEqual([]);
+  });
+
   it("r-4: the iPhone keyboard shows «Buscar», now that there is no button", () => {
     expect(html()).toMatch(/<input[^>]*enterKeyHint="search"/i);
   });

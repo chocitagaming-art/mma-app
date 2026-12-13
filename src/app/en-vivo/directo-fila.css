@@ -129,25 +129,13 @@
     animation: tally 1.8s var(--ease-out) infinite;
   }
 
-  /* faces: in every row (D6), the same treatment as evento-pasado */
+  /* faces: in every row (D6), on the corner's plate (.pf). A square box, not .pf's 1.02: the names
+     stay where they were. The skeleton's empty box is this same one. */
   .dir .fr__av {
-    position: relative;
+    --h: 40px;
     flex: none;
-    width: 40px;
-    height: 40px;
-    overflow: hidden;
-    background: var(--plate-2);
-    box-shadow: inset 0 0 0 1px var(--rule);
-  }
-  /* 🪤 These two lose to Tailwind's utilities (@layer utilities beats components): the real undo of
-     FighterHeadshot's frame (size-12, rounded-md, border, bg-muted, object-top) is the className and
-     imageClassName LiveBoutRow passes it (twMerge). They stay for a face drawn without them. */
-  .dir .fr__av > div {
-    width: 100%;
-    height: 100%;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    width: var(--h);
+    height: var(--h);
   }
   /* banderas (6-dic, banderas.html §3.2): flag · country · record under the name; the small line may
      wrap (a long country drops to its own line, never cut) */
@@ -163,30 +151,6 @@
   }
   .dir .fr__n small > span:last-child {
     white-space: nowrap;
-  }
-  .dir .fr__av img {
-    object-position: 50% 12%;
-  }
-  .dir .fr--fin .fr__f.lose .fr__av img {
-    filter: grayscale(0.85) brightness(0.82);
-    opacity: 0.75;
-  }
-  .dir .fr--fin .fr__f.win .fr__av {
-    box-shadow:
-      inset 0 -3px 0 var(--ink),
-      inset 0 0 0 1px var(--rule);
-  }
-  .dir .fr:not(.fr--fin) .fr__f--r .fr__av,
-  .dir .fr--fin:not(:has(.win)) .fr__f--r .fr__av {
-    box-shadow:
-      inset 0 -3px 0 var(--acc),
-      inset 0 0 0 1px var(--rule);
-  }
-  .dir .fr:not(.fr--fin) .fr__f--b .fr__av,
-  .dir .fr--fin:not(:has(.win)) .fr__f--b .fr__av {
-    box-shadow:
-      inset 0 -3px 0 var(--blue),
-      inset 0 0 0 1px var(--rule);
   }
 
   @media (max-width: 1100px) {
@@ -216,8 +180,7 @@
       display: none;
     }
     .dir .fr__av {
-      width: 36px;
-      height: 36px;
+      --h: 36px;
     }
   }
 
@@ -609,8 +572,7 @@
      Phones and tablets keep the mockup's 40/36 px. */
   @media (min-width: 1240px) {
     .dir .fr__av {
-      width: 56px;
-      height: 56px;
+      --h: 56px;
     }
   }
 

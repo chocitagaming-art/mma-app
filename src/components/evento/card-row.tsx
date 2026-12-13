@@ -5,6 +5,7 @@ import { MirrorTable } from "@/components/broadcast/mirror-table";
 import { Pais } from "@/components/country-flag";
 import { CardRowShell } from "@/components/evento/card-row-shell";
 import { FighterHeadshot } from "@/components/fighter-headshot";
+import { PlateFace } from "@/components/plate-face";
 import {
   cardPick,
   formSquares,
@@ -76,7 +77,7 @@ function boutResult(bout: EventBout, fighter: EventBoutFighter): FightResult | n
   return isNoContestMethod(bout.method) ? "nc" : "draw";
 }
 
-export type CardFace = "box" | "bust";
+export type CardFace = "plate" | "bust";
 
 /**
  * The bust's own box: the ESPN 600×436 head-and-shoulders photo at 88 px high
@@ -142,18 +143,15 @@ function Corner({
           />
         </span>
       ) : (
-        <span className="fr__av">
-          <FighterHeadshot
-            name={fighter.name}
-            headshotUrl={fighter.headshotUrl}
-            division={bout.weightClass}
-            size="sm"
-            sizes="56px"
-            // r-9: the box is 56/52 px now; the 256×160 base copy still covers
-            // it at 3x (no "hd": fotos-hd.spec.ts wants no srcset here).
-            quality="base"
-          />
-        </span>
+        // The winner has no rule at the foot: the V and the bold name say it.
+        <PlateFace
+          name={fighter.name}
+          headshotUrl={fighter.headshotUrl}
+          division={bout.weightClass}
+          corner={side === "r" ? "red" : "blue"}
+          dim={result === "loss"}
+          className="fr__av"
+        />
       )}
       <span className="fr__n">
         <span className="fr__nm">{fighter.name}</span>
@@ -334,9 +332,9 @@ export function EventCardRow({
   form,
   formCutoff,
   fold = true,
-  face = "box",
+  face = "plate",
 }: {
-  /** "bust" on /eventos/[id] and /ufc-hoy (.evd, caras-busto); "box" keeps the 56 px frame (the home's «Resultados»). */
+  /** "bust" on /eventos/[id] and /ufc-hoy (.evd, caras-busto); "plate" is the small face on its corner's plate (the home's «Resultados»). */
   face?: CardFace;
   bout: EventBout;
   past: boolean;

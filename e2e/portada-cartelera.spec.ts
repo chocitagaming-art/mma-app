@@ -10,7 +10,8 @@ import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } fro
 // Cambiado el 1-dic-2026 (d-2). ANTES (desde el 29-oct) la portada pintaba la
 // fila del directo (EventBoutRow) con caras grandes de 72/96 px y aquí se medía
 // esa fila. AHORA «Resultados» pinta la fila de la ficha del evento pasado
-// (EventCardRow, sin plegable), con caras de 56 px (52 hasta 700), y el
+// (EventCardRow, sin plegable), con caras de 60 px sobre la placa de su esquina
+// (56 hasta 700; desde el 13-dic, plate-face.tsx), y el
 // recuadro «Favorito de las casas X/N». Lo que se vigila, con la página servida:
 //   · Una sección «Resultados» (rótulo mayor), con su recuadro y una fila por
 //     combate de la cartelera estelar, cada una con su enlace a /fights/{id}.
@@ -105,7 +106,8 @@ async function comprobar(page: Page, width: number): Promise<void> {
     }
     return { filas: filas.length, caras, fallos };
   }, TOLERANCIA_PX);
-  const lado = width <= 700 ? 52 : 56;
+  // 13-dic: the face on its plate, 60 px high (56 up to 700) and 1.02 wide.
+  const lado = (width <= 700 ? 56 : 60) * 1.02;
   expect(m.filas, `a ${width}: sin filas`).toBeGreaterThan(0);
   expect(m.caras, `a ${width}: no hay dos caras por fila`).toHaveLength(m.filas * 2);
   for (const ancho of m.caras) expect.soft(ancho, `a ${width}: una cara`).toBeCloseTo(lado, 0);
