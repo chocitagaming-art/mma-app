@@ -14,6 +14,7 @@ import {
 import {
   IDLE_VIEW,
   createTurnController,
+  type BlockerOptions,
   type PlayerView,
   type StartResult,
   type TurnController,
@@ -55,7 +56,8 @@ import { cn } from "@/lib/utils";
 // event page's «Vídeos de la velada» too ([d-6], 8-dic-2026: the face-off,
 // press conference and weigh-in player, under the live broadcast). Left
 // outside the turn: the face-off and weigh-in facades of /en-vivo and the
-// fight pages' player (BACKLOG, task 8).
+// fight pages' player (BACKLOG, task 8). They only share the shorts monitor's
+// rule (useOutsidePlayer): it stops them, and their ▶ closes it.
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
@@ -212,15 +214,42 @@ export function usePlaybackTurn(id: string) {
 /**
  * While `active` (the mobile menu is open, the videos modal is up) the
  * automatic player goes and nothing starts, not even from a poster; the
- * visitor's player stays.
+ * visitor's player stays. With `parksVisitor` (/en-vivo's shorts monitor,
+ * which hangs over the broadcast) the visitor's player goes too, parked: it
+ * does not come back on its own (turn-controller.ts addBlocker). With
+ * `giveWay` the visitor's start of another player is not refused: it starts,
+ * and giveWay must close what blocks (make `active` false).
  */
-export function useTurnBlocker(name: string, active: boolean) {
+export function useTurnBlocker(name: string, active: boolean, options: BlockerOptions = {}) {
   const controller = useTurnController();
+  const parksVisitor = options.parksVisitor ?? false;
+  const canGiveWay = options.giveWay != null;
+  // The latest callback, without putting the blocker up again on every render.
+  const latest = useRef(options.giveWay);
+  useEffect(() => {
+    latest.current = options.giveWay;
+  }, [options.giveWay]);
   useEffect(() => {
     if (!active) return;
-    controller.addBlocker(name);
+    controller.addBlocker(name, { parksVisitor, giveWay: canGiveWay ? () => latest.current?.() : undefined });
     return () => controller.removeBlocker(name);
-  }, [controller, name, active]);
+  }, [controller, name, active, parksVisitor, canGiveWay]);
+}
+
+/**
+ * For a player that plays in place outside the turn (youtube-facade.tsx).
+ * While it is `playing`, /en-vivo's shorts monitor stops it when it opens;
+ * the function returned, called in the tap that starts it, closes that
+ * monitor. Never one of them and a short at once. Without a provider above
+ * (a server render in a test) it does nothing. `stop` must be stable.
+ */
+export function useOutsidePlayer(playing: boolean, stop: () => void): () => void {
+  const controller = useContext(TurnContext);
+  useEffect(() => {
+    if (!playing) return;
+    return controller?.addOutsider(stop);
+  }, [controller, playing, stop]);
+  return useCallback(() => controller?.outsiderStarts(), [controller]);
 }
 
 /**

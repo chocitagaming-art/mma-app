@@ -26,7 +26,8 @@ import type { RoundCall } from "@/lib/live-round-winner";
 // `.st`): the event (h1, date, slots, venue; never a pay platform: D4), its side
 // («N de M resueltos», «Favorito X de N», the plate), and the state line (plates,
 // «Combate N de M», the REAL rounds R1-R3/R5, ESPN's clock or state, and the
-// freshness line of AutoRefresh). Plus the live ticker, with no Shorts (D7).
+// freshness line of AutoRefresh). Plus the live ticker, with the Shorts the
+// page passes in its slot ([c-t6]: D7 is over).
 
 function fighter(id: number, name: string): EventBoutFighter {
   return {
@@ -815,7 +816,38 @@ describe("LiveHead · freshness (AutoRefresh inside the state line)", () => {
   });
 });
 
-describe("LiveTicker: the ticker, live and without Shorts (D7)", () => {
+// [c-t6] D7 is over: the page passes the ticker its «▶ Shorts» in `slot`
+// (en-vivo/page.tsx, the shared ShortsSlot), as the mock-up's ticker
+// (v2/directo.html:1341) and the home's and the fighter page's. LiveTicker
+// alone draws none: without a slot there is nothing at the end.
+describe("LiveTicker: the ticker, live, with the Shorts the page passes in `slot`", () => {
+  const SHORTS = createElement("button", { className: "ticker__sh", type: "button" }, "Shorts");
+
+  it("LiveTicker con slot → el HTML lleva ticker__sh, between the run and the pause, as the mock-up", () => {
+    const rows = nightRows();
+    const pre = Array.from({ length: 12 }, (_, i) => row(bout(12 - i)));
+    for (const v of [
+      view("previa", pre[0], pre),
+      view("combate", rows[6], rows),
+      view("terminado", rows[11], rows),
+    ]) {
+      const m = renderToStaticMarkup(createElement(LiveTicker, { view: v, event: EVENT, now: NOW, slot: SHORTS }));
+      expect(m, v.state).toContain('class="ticker__sh"');
+      expect(m.indexOf("ticker__run"), v.state).toBeLessThan(m.indexOf("ticker__sh"));
+      expect(m.indexOf("ticker__sh"), v.state).toBeLessThan(m.indexOf("ticker__pause"));
+    }
+  });
+
+  it("sin slot o en el estado sin → nada", () => {
+    const rows = nightRows();
+    expect(renderToStaticMarkup(createElement(LiveTicker, { view: view("combate", rows[6], rows), event: EVENT, now: NOW }))).not.toMatch(
+      /ticker__sh|Shorts/,
+    );
+    expect(
+      renderToStaticMarkup(createElement(LiveTicker, { view: view("sin", null, []), event: EVENT, now: NOW, slot: SHORTS })),
+    ).toBe("");
+  });
+
   it("on the night: «En directo · UFC Doha», live, one line per decided fight, latest first", () => {
     const rows = nightRows();
     const data = liveTickerData(view("combate", rows[6], rows), EVENT, NOW);

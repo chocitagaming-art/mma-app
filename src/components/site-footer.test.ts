@@ -18,6 +18,12 @@ describe("SiteFooter", () => {
     expect(html).toContain("p3__show");
   });
 
+  it("links «Cómo predecimos» in the index, once [p-5]", () => {
+    const html = renderToStaticMarkup(createElement(SiteFooter, {}));
+    expect(html.match(/href="\/como-predecimos"/g)).toHaveLength(1);
+    expect(html).toContain(">Cómo predecimos</a>");
+  });
+
   it("with no network drops the «Volvemos…» band but keeps the index and the legal links", () => {
     const html = renderToStaticMarkup(createElement(SiteFooter, { sinRed: true }));
     expect(html).not.toContain("p3__show");

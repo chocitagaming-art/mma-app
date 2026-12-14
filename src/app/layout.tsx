@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 
 import { AnalyticsLazy } from "@/components/analytics-lazy";
 import { BrandLogo } from "@/components/broadcast/brand-logo";
+import { HashHistory } from "@/components/hash-history";
 import { headerIcons } from "@/components/header-icons";
 import { PlaybackTurnProvider } from "@/components/playback/playback-turn-provider";
 import { ServiceWorkerRegistrar } from "@/components/pwa/service-worker-registrar";
@@ -90,6 +91,8 @@ export default async function RootLayout({
       <body className="min-h-full bg-background text-foreground" data-marca-inicial={marcaInicial}>
         {/* No renderiza nada: registra el service worker de /offline. */}
         <ServiceWorkerRegistrar />
+        {/* Tampoco: «Atrás» después de un enlace a un punto de la página (#…). */}
+        <HashHistory />
         {/*
           Analítica sin cookies. No lleva nonce a propósito y NO le hace falta: el
           componente no emite ningún <script> en el HTML, sino que lo inserta con

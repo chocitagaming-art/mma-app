@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
 
 import { esperarHidratacion, fakeYouTubeEmbeds } from "./helpers";
+import { esperarPie } from "./pie-asentado";
 
 // s3 · «Que un refresco fallido no recargue la página ni corte el vídeo».
 //
@@ -223,4 +224,87 @@ test("una pestaña de un despliegue anterior vuelve una vez al refresco del rout
   await nextPost;
   await page.waitForTimeout(1_500);
   expect(moreGets, "volvió a pedir el refresco del router más de una vez").toBe(0);
+});
+
+// Review of 14-dic [p-5]: a tap on «Volver arriba» (or any plain #… link)
+// while a refresh was on its way. HashHistory gave the new history entry to the
+// router with the address in it, which dispatches a router action: Next threw
+// away the refresh in course and, because it had revalidated, asked for the
+// page again with a GET rsc. That GET is router.refresh()'s: when it fails,
+// the full page load of above. Here it always fails, as in a network hiccup.
+test("«Volver arriba» con un refresco en camino: los datos llegan, sin GET rsc ni recarga, y los refrescos siguen", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  test.setTimeout(150_000);
+  const host = new URL(baseURL ?? "http://localhost:3217").hostname;
+  const shorts = async (mode: "vacia" | null) => {
+    await context.clearCookies({ name: "en_vivo_fixture_shorts" });
+    if (mode) await context.addCookies([{ name: "en_vivo_fixture_shorts", value: mode, domain: host, path: "/" }]);
+  };
+  await context.addCookies([{ name: "en_vivo_fixture", value: "combate", domain: host, path: "/" }]);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await fakeYouTubeEmbeds(page);
+  await page.clock.install();
+  await page.goto("/en-vivo");
+  await expect(
+    page.locator('[data-en-vivo-fixture="combate"]'),
+    "el servidor no está en modo de datos fijos (EN_VIVO_FIXTURE=1): esta prueba no mediría nada",
+  ).toHaveCount(1, { timeout: 90_000 });
+  await esperarHidratacion(page);
+  await expect(page.locator('[data-fresh="run"]')).toHaveCount(1);
+  // What a refresh changes on screen: the ticker's «▶ Shorts», there or not.
+  const shortsButton = page.locator(".dir .ticker .ticker__sh");
+  await expect(shortsButton).toHaveCount(1);
+
+  let documentLoads = 0;
+  page.on("domcontentloaded", () => {
+    documentLoads += 1;
+  });
+  const gets: string[] = [];
+  let release = () => {};
+  let held: Promise<void> | null = null;
+  await page.route("**/en-vivo*", async (route) => {
+    const request = route.request();
+    if (!isRefreshRequest(request)) return route.continue();
+    if (request.method() === "GET") {
+      gets.push(request.url());
+      return route.abort("failed");
+    }
+    const answer = await route.fetch();
+    await held;
+    return route.fulfill({ response: answer });
+  });
+  const cycle = async () => {
+    const asked = page.waitForRequest(isRefreshRequest, { timeout: 15_000 });
+    await page.clock.fastForward(21_000);
+    return asked;
+  };
+
+  const up = page.locator("footer .p3__up");
+  await esperarPie(page);
+  await shorts("vacia");
+  held = new Promise((resolve) => (release = resolve));
+  const request = await cycle();
+  await up.click();
+  await expect(page).toHaveURL(/\/en-vivo#main-content$/);
+  await expect(page.locator("main h1").first()).toBeInViewport();
+  release();
+  expect((await request.response())?.status()).toBe(200);
+  await expect(shortsButton, "los datos del refresco no llegaron a la página").toHaveCount(0);
+  await page.waitForTimeout(1_500);
+  expect(gets, "el enlace tiró el refresco en camino: Next volvió a pedir la página con un GET rsc").toEqual([]);
+  expect(documentLoads, "la página se volvió a cargar entera").toBe(0);
+
+  // The next refresh comes as always, and leaves the reader where he is now.
+  held = null;
+  await shorts(null);
+  await page.evaluate(() => window.scrollTo({ top: 700, behavior: "instant" }));
+  await cycle();
+  await expect(shortsButton, "después del enlace ya no llegan los refrescos").toHaveCount(1);
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.scrollY), "el refresco movió la página").toBe(700);
+  expect(gets).toEqual([]);
+  expect(documentLoads).toBe(0);
 });

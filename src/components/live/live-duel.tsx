@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 
 import { SplitBar } from "@/components/broadcast/split-bar";
+import { ComoCalculamos } from "@/components/como-calculamos";
 import { Pais } from "@/components/country-flag";
 import { FighterFullBody } from "@/components/fighter/fighter-full-body";
 import { ProOnly } from "@/components/pro-only";
@@ -760,6 +761,7 @@ function ModelBar({
       </ul>
       {why}
       {noteLine}
+      <ComoCalculamos />
     </div>
   );
 }

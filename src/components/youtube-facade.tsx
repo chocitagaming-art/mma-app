@@ -1,9 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { POSTER_FOCUS_CLASS } from "@/components/playback/playback-turn-provider";
+import { POSTER_FOCUS_CLASS, useOutsidePlayer } from "@/components/playback/playback-turn-provider";
 import { PosterArt } from "@/components/playback/poster-art";
 import { VideoModal } from "@/components/video-modal";
 import { stopOnFold } from "@/lib/stop-on-fold";
@@ -16,7 +16,9 @@ import { isYouTubePlaceholder } from "@/lib/youtube-thumbnail";
 //
 // Two play modes:
 //  - in-place (default): the youtube-nocookie iframe replaces the thumbnail in
-//    the same slot. Used by the hero reel and the fight-page player.
+//    the same slot. Used by the fight pages and by /en-vivo's face-off and
+//    weigh-in. Outside the turn manager, except for /en-vivo's «▶ Shorts»
+//    monitor: it stops this player, and this ▶ closes it (useOutsidePlayer).
 //  - lightbox: clicking opens a large centered <VideoModal> overlay; the
 //    thumbnail stays in place. Used by /videos, /tendencias and the home's
 //    «Noticias y vídeos». The modal's player is in the turn manager.
@@ -115,6 +117,9 @@ export function YouTubeFacade({
     }
   }, [look, fallbackThumbnail, thumbnail]);
 
+  const stop = useCallback(() => setPlaying(false), []);
+  const closeShortsMonitor = useOutsidePlayer(playing && !lightbox, stop);
+
   useEffect(() => {
     if (!playing && returnFocus.current) {
       returnFocus.current = false;
@@ -140,7 +145,10 @@ export function YouTubeFacade({
     <>
       <button
         ref={buttonRef}
-        onClick={() => setPlaying(true)}
+        onClick={() => {
+          setPlaying(true);
+          if (!lightbox) closeShortsMonitor();
+        }}
         aria-label={facadePlayName(monitor ? "Ver" : label, title)}
         // The tests' handle (the e2e used to find the ▶ by «Reproducir: …»).
         data-facade-play=""

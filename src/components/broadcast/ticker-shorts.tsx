@@ -4,7 +4,8 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import dynamic from "next/dynamic";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
-import { monitorAfterRefresh, nextShortId, pickShort, pinnedShortId } from "@/lib/pick-short";
+import { useTurnBlocker } from "@/components/playback/playback-turn-provider";
+import { monitorAfterRefresh, monitorShown, nextShortId, pickShort, pinnedShortId } from "@/lib/pick-short";
 import { isYouTubeVideoId } from "@/lib/playback-turn";
 
 // «▶ Shorts» at the end of the results ticker (retransmision.css §8; owner
@@ -70,7 +71,45 @@ function MonitorFace({ short }: { short: TickerShort }) {
 
 const emptySubscribe = () => () => {};
 
-export function TickerShorts({ shorts }: { shorts: TickerShort[] }) {
+// Review of c-t6 (YouTube's rules: nothing in front of the player; e2e/
+// lo-que-tapa.spec.ts). On /en-vivo the open monitor hangs over the
+// broadcast's column (at 1440 px it covered ~208x188 px of the playing
+// iframe), so there it is a blocker of the turn manager, as the mobile menu
+// and the videos modal: while it is open the AUTOMATIC broadcast goes to its
+// poster, and it comes back on its own, muted, when the monitor closes (one
+// the visitor put on is parked: below). The monitor's own player is exempt
+// (ownBlocker), or its ▶ would be refused. Only where the page says so
+// (`coversPlayers`): on the home and the fighter page no automatic player
+// sits under the ticker, and UFC TV keeps playing with the monitor open
+// (e2e/hero-shorts.spec.ts).
+//
+// Review of c-t6 (Codex, 9-dic), two holes closed:
+//   · the blocker and the open state hang on a monitor ON SCREEN
+//     (monitorShown): a refresh that brings an empty list closes it, and its
+//     blocker goes with it (before, `open` stayed true and the broadcast
+//     waited on its poster with no monitor to close);
+//   · a broadcast the VISITOR put on (unmuted it: a tap inside makes it
+//     theirs) used to go on playing under the open monitor at 1440 px. The
+//     blocker parks it (`parksVisitor`), as the videos modal does: back to its
+//     poster, and it does not come back on its own; its ▶ starts it again.
+//
+// Review of c-t6 (14-dic-2026): that ▶ was dead while the monitor was open,
+// even scrolled out of view. The visitor's tap on another player wins: the
+// monitor closes (`giveWay`) in that same tap, and the short goes with it. No
+// focus back to «▶ Shorts» here, as the ✕ and Escape give it: the visitor is
+// on the player they started, and the focus would scroll the page up to the
+// ticker. The face-off and the weigh-in, outside the turn, follow the same
+// rule both ways (useOutsidePlayer).
+const SHORTS_BLOCKER = "ticker-shorts";
+
+export function TickerShorts({
+  shorts,
+  coversPlayers = false,
+}: {
+  shorts: TickerShort[];
+  // The open monitor falls over a player of the page (/en-vivo).
+  coversPlayers?: boolean;
+}) {
   // Hydrated? Until React runs the button would be dead (no bundles, a slow
   // network): it keeps its room but is not shown (retransmision.css §8,
   // `.ticker__sh:not([data-ready])`), as «Siguiente ›» did in the old hero.
@@ -84,9 +123,11 @@ export function TickerShorts({ shorts }: { shorts: TickerShort[] }) {
   const [currentId, setCurrentId] = useState<string | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const popId = useId();
+  const shown = monitorShown(shorts, open);
+  useTurnBlocker(SHORTS_BLOCKER, coversPlayers && shown, { parksVisitor: true, giveWay: () => setOpen(false) });
 
   useEffect(() => {
-    if (!open) return;
+    if (!shown) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setOpen(false);
@@ -95,11 +136,12 @@ export function TickerShorts({ shorts }: { shorts: TickerShort[] }) {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [shown]);
 
   if (shorts.length === 0) {
     // An empty refresh closes and unpins the monitor (lib/pick-short.ts,
-    // monitorAfterRefresh), so it never comes back open by itself.
+    // monitorAfterRefresh), so it never comes back open by itself, nor its
+    // blocker with it (`shown` is already false on this very render).
     const after = monitorAfterRefresh(shorts.length, open, currentId);
     if (after.open !== open) setOpen(after.open);
     if (after.currentId !== currentId) setCurrentId(after.currentId);
@@ -144,6 +186,7 @@ export function TickerShorts({ shorts }: { shorts: TickerShort[] }) {
             linkLabel={`Ver: ${short.title}`}
             poster={<MonitorFace short={short} />}
             className="mon shpop__mon aspect-[9/13]"
+            ownBlocker={coversPlayers ? SHORTS_BLOCKER : undefined}
           />
         ) : (
           // Closed (or an id the player cannot take): the same face, no player.

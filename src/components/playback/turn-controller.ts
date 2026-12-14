@@ -135,6 +135,15 @@ export type PlayerView = {
 // instead. Nothing is mounted unless "started".
 export type StartResult = "started" | "too-small" | "blocked" | "unknown";
 
+export type BlockerOptions = {
+  // The visitor's player goes too, parked (addBlocker).
+  parksVisitor?: boolean;
+  // It can give way to the visitor's start of another player: called in that
+  // same tap, it closes what blocks (/en-vivo's shorts monitor). Without it
+  // (the mobile menu, the videos modal) that start is "blocked".
+  giveWay?: () => void;
+};
+
 export const IDLE_VIEW: PlayerView = Object.freeze({
   mounted: false,
   owner: null,
@@ -180,7 +189,10 @@ export type TurnController = ReturnType<typeof createTurnController>;
 export function createTurnController(env: TurnEnvironment) {
   const players = new Map<string, Entry>();
   const byElement = new Map<Element, Entry>();
-  const blockers = new Set<string>();
+  // Each blocker's name and how it gives way, if it can.
+  const blockers = new Map<string, (() => void) | undefined>();
+  // How to stop each player that is playing OUTSIDE the turn (addOutsider).
+  const outsiders = new Set<() => void>();
   const listeners = new Set<() => void>();
   const timers = new Set<unknown>();
   let current: Turn | null = null;
@@ -395,10 +407,17 @@ export function createTurnController(env: TurnEnvironment) {
   // puts up its own (ownBlocker: the videos modal). That one is above every
   // blocker, its own and the menu's: under the open menu its start used to be
   // refused, and the modal's «Ver en YouTube» did nothing (QA of R10).
+  //
+  // Nor one that can give way (giveWay: /en-vivo's shorts monitor). The
+  // visitor's explicit tap wins: the player mounts in that same tap (its
+  // gesture is what lets it start), and the monitor closes with the short it
+  // had. It used to be "blocked", and the broadcast's ▶ did nothing, with the
+  // monitor maybe scrolled out of view (review of c-t6, 14-dic-2026).
   function userStart(id: string): StartResult {
     const p = players.get(id);
     if (!p) return "unknown";
-    if (p.ownBlocker == null && blockers.size > 0) return "blocked";
+    const inFront = p.ownBlocker == null ? [...blockers.values()] : [];
+    if (inFront.some((giveWay) => !giveWay)) return "blocked";
     if (!fitsMinimum(p.element.getBoundingClientRect())) return "too-small";
     // A tap inside the holder's iframe just before this start made it theirs.
     noticeTouch();
@@ -413,6 +432,7 @@ export function createTurnController(env: TurnEnvironment) {
     mount(p, "user");
     current = { id: p.id, owner: "user" };
     commit();
+    for (const giveWay of inFront) giveWay?.();
     return "started";
   }
 
@@ -515,14 +535,49 @@ export function createTurnController(env: TurnEnvironment) {
       return action;
     },
 
-    addBlocker(name: string) {
-      blockers.add(name);
+    // `parksVisitor` (review of c-t6, Codex 9-dic: /en-vivo's shorts monitor
+    // hangs over the broadcast): the visitor's player goes too, parked as
+    // the videos modal parks it (no automatic start until the visitor starts
+    // it again). Never the blocker's own player (ownBlocker === name). A tap
+    // inside the holder's iframe just before (WebKit: no blur) counts first.
+    // And what plays outside the turn (addOutsider) stops.
+    addBlocker(name: string, options: BlockerOptions = {}) {
+      blockers.set(name, options.giveWay);
+      if (options.parksVisitor) {
+        for (const stop of [...outsiders]) stop();
+        noticeTouch();
+        const holder = current ? players.get(current.id) : undefined;
+        if (holder && current?.owner === "user" && holder.ownBlocker !== name) {
+          holder.parked = true;
+          unmount(holder);
+          current = null;
+        }
+      }
       evaluate();
+      // evaluate() commits only once started; the unmount above must show anyway.
+      commit();
     },
 
     removeBlocker(name: string) {
       blockers.delete(name);
       evaluate();
+    },
+
+    // A player that plays in place OUTSIDE the turn (/en-vivo's face-off and
+    // weigh-in: youtube-facade.tsx), for as long as it plays: a blocker that
+    // parks the visitor's player stops it. The turn's players and it do not
+    // see each other (BACKLOG, task 8).
+    addOutsider(stop: () => void): () => void {
+      outsiders.add(stop);
+      return () => {
+        outsiders.delete(stop);
+      };
+    },
+
+    // The visitor started one of those: what can give way does (the shorts
+    // monitor closes, with its short), as in userStart.
+    outsiderStarts() {
+      for (const giveWay of [...blockers.values()]) giveWay?.();
     },
 
     // Hidden: the automatic player goes (decideTurn), the visitor's stays.

@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { esperarPie, fijarPie } from "./pie-asentado";
+
 // Remodelación s22: text over the cage PHOTOS (the «jaula» bands: today the
 // footer's «Volvemos…»). axe and our gradient resolver (contraste-degradado.ts)
 // can only compose colours and gradients, not a photograph, so this measures
@@ -112,6 +114,46 @@ for (const width of [390, 1280]) {
   });
 }
 
+// [n-26] The footer's poster (.p3e, 13-dic-2026), in the same band: the caption
+// of each corner is what axe cannot decide, and accesibilidad.spec.ts lists
+// those eight nodes by name because they are measured HERE. The rest of its
+// words are measured too, with a card ahead and on air.
+const PIE_CARTEL = [
+  ...["r", "b"].flatMap((c) => [
+    `.p3e__row--${c} > .p3e__cap > .p3e__n`,
+    `.p3e__row--${c} > .p3e__cap > small`,
+    `.p3e__row--${c} > .p3e__cap > .p3e__rec`,
+    `.p3e__row--${c} > .p3e__cap > .p3e__rec > i`,
+  ]),
+  ".p3e__top .plate",
+  ".p3e__top .lbl",
+  ".p3e__vs",
+  ".p3e__odds-top > .lbl",
+  ".p3e__pct b",
+  ".p3e__foot .go",
+];
+for (const modo of ["semana", "directo"] as const) {
+  for (const width of [320, 390, 768, 1280]) {
+    test(`a ${width} px, los textos del cartel del pie (${modo}) llegan a 4,5:1 medido en píxeles`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await fijarPie(page, modo);
+      await page.goto("/contacto");
+      await esperarPie(page);
+      await expect(page.locator("footer .p3e__duo"), "el cartel no ha llegado").toBeVisible();
+      for (const selector of PIE_CARTEL) {
+        let ratio = 0;
+        await expect(async () => {
+          ratio = await worstContrast(page, selector);
+        }).toPass({ intervals: [500, 1_000, 2_000], timeout: 45_000 });
+        console.log(`[jaula] pie ${modo} ${width} px ${selector}: ${ratio.toFixed(2)}:1`);
+        expect.soft(ratio, `${selector} a ${width} px: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(MIN);
+      }
+    });
+  }
+}
+
 // The 404 (s22, final/errores.html): its headline and lead sit straight on the
 // cage photo too (the error page is the same screen, but it cannot be forced
 // from a test; /offline has no photo at all).
@@ -170,10 +212,14 @@ const MORE_CAGE_FIGURES: Array<[string, string, string, string?]> = [
   ["/fighters", ".lh .lh__t > b", ".lh"],
   ["/tendencias", ".lh .lh__t > b", ".lh"],
   ["/fighters/6493", ".fh .racha-t > b", ".fh"],
+  // [p-5] The head of «Cómo predecimos» and its drawings' key.
+  ["/como-predecimos", ".cp .ph__h", ".cp .ph"],
+  ["/como-predecimos", ".cp .ph__p", ".cp .ph"],
+  ["/como-predecimos", ".cp .cp-ley", ".cp .ph"],
 ];
 for (const [path, selector, band, ready] of MORE_CAGE_FIGURES) {
   for (const width of [390, 768, 1024, 1280, 1440]) {
-    test(`a ${width} px, las cifras de la cabecera de ${path} sobre la foto de la jaula llegan a 4,5:1 medido en píxeles`, async ({
+    test(`a ${width} px, ${selector} de la cabecera de ${path} sobre la foto de la jaula llegan a 4,5:1 medido en píxeles`, async ({
       page,
     }) => {
       test.setTimeout(90_000);

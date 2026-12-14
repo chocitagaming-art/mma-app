@@ -1552,6 +1552,13 @@
     justify-content: space-between;
     gap: var(--s3) var(--s5);
   }
+  .evd .pv2__links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2) var(--s4);
+    margin: 0;
+  }
   .evd .pv2__chip {
     display: inline-flex;
     align-items: center;
@@ -1820,8 +1827,8 @@
       }
     }
     /* [d-12] Under the headline on a phone: air before «Cartelera estelar». */
-    .evd .pv2__chip {
-      margin-bottom: var(--s5);
+    .evd .pv2__links {
+      margin-bottom: var(--s4);
     }
     .evd .pv__who {
       font-size: 1.12rem;

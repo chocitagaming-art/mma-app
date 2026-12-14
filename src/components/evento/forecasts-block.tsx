@@ -1,8 +1,7 @@
-import Link from "next/link";
-
 import { Plate } from "@/components/broadcast/plate";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { Titular } from "@/components/broadcast/titular";
+import { ComoCalculamos } from "@/components/como-calculamos";
 import { PlateFace } from "@/components/plate-face";
 import { ProOnly } from "@/components/pro-only";
 import { TIER_PLATE } from "@/components/forecast/tier-plate";
@@ -220,11 +219,14 @@ export function ForecastsBlock({
             <b>{h.figure}</b>
             {h.post}
           </Titular>
-          {historyHref ? (
-            <a className="pv2__chip" href={historyHref}>
-              Predicciones pasadas
-            </a>
-          ) : null}
+          <p className="pv2__links">
+            {historyHref ? (
+              <a className="pv2__chip" href={historyHref}>
+                Predicciones pasadas
+              </a>
+            ) : null}
+            <ComoCalculamos nuestro={block.source === "ours"} />
+          </p>
         </div>
         {block.sections.map((s) => (
           <div key={s.key} className="pv2__g" role="group" aria-label={s.label}>
@@ -271,9 +273,7 @@ export function ForecastsBlock({
               pocos datos de uno de los dos luchadores (menos de 3 peleas en la UFC), la cifra es solo una referencia y
               nunca pasa de confianza media.
             </>
-          )}{" "}
-          {/* [p-5] The draft page (noindex, not in the menu yet): only this links it. */}
-          Qué datos usa el modelo, qué no sabe y cómo se mide: <Link href="/como-predecimos">Cómo predecimos</Link>.
+          )}
         </p>
       </div>
     </section>

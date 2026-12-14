@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 import { collectHeadshots, expectNoHorizontalOverflow, fakeYouTubeEmbeds, openFoldsOnPhone } from "./helpers";
 
-// Las 18 rutas de página (16 + las dos legales y /contacto del 2-ago + /creditos
+// Las 19 rutas de página (/como-predecimos desde el 14-dic-2026 + 16 + las dos legales y /contacto del 2-ago + /creditos
 // de la fase 13, menos /gimnasios y /maestro, que se quitaron el 11-oct-2026 y
 // son un 308 a la portada: tienen su propio test más abajo y aquí solo
 // probarían la portada otra vez). Las dinámicas usan IDs ESTABLES que existen en prod:
@@ -19,6 +19,7 @@ const ROUTES = [
   "/",
   "/aviso-legal",
   "/clasificacion",
+  "/como-predecimos",
   "/contacto",
   "/creditos",
   "/en-vivo",
@@ -339,6 +340,7 @@ test("el pie enlaza las rutas que antes no tenían ni un enlace interno", async 
     "/aviso-legal",
     "/privacidad",
     "/creditos",
+    "/como-predecimos",
   ]) {
     await expect(
       footer.locator(`a[href="${href}"]`),
@@ -397,6 +399,7 @@ test("el sitemap lista las rutas nuevas y sigue callando las que debe", async ({
     "/creditos",
     "/aviso-legal",
     "/privacidad",
+    "/como-predecimos",
   ]) {
     expect(rutas, `falta ${ruta} en el sitemap`).toContain(ruta);
   }

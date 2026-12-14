@@ -8,8 +8,8 @@ import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
 // aprobada el 28-nov-2026). Lo congelado en fight_forecasts antes de la
 // velada, combate a combate, con su tramo de confianza y, en una velada ya
 // celebrada, acierto o fallo; debajo, el historial de las veladas medidas; el
-// chip «Predicciones pasadas» lleva a él; y el enlace a /como-predecimos, que
-// es un BORRADOR (noindex, fuera del menú).
+// chip «Predicciones pasadas» lleva a él; y, al lado, «¿Cómo lo calculamos?» a
+// /como-predecimos (publicada el 14-dic-2026: como-predecimos.spec.ts).
 // /eventos/1105 (Adesanya vs. Kopylov, 5-dic-2026) es la única velada con
 // pronósticos a 7-dic (14 del modelo y 14 de las casas, todos con resultado).
 // Si en la base que haya delante no los tiene, el test SE SALTA (un cambio de
@@ -146,8 +146,8 @@ for (const { width, height } of ANCHOS) {
     await chip.click();
     await expect(historial.getByRole("heading", { level: 2, name: "Historial de aciertos" })).toBeInViewport();
 
-    // [p-5] El borrador se enlaza desde aquí.
-    await expect(bloque.getByRole("link", { name: "Cómo predecimos" })).toHaveAttribute("href", "/como-predecimos");
+    // [p-5] Cómo se calcula, a un toque.
+    await expect(bloque.getByRole("link", { name: "¿Cómo lo calculamos?" })).toHaveAttribute("href", "/como-predecimos");
   });
 
   test(`un evento sin pronósticos a ${width}: la página sale entera, sin el bloque`, async ({ page }) => {
@@ -158,13 +158,3 @@ for (const { width, height } of ANCHOS) {
     await expectNoHorizontalOverflow(page, `${SIN_PRONOSTICOS} a ${width}`);
   });
 }
-
-test("/como-predecimos: borrador con noindex y fuera del menú", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const res = await page.goto("/como-predecimos");
-  expect(res?.status()).toBe(200);
-  await expect(page.getByRole("heading", { level: 1, name: "Cómo predecimos" })).toBeVisible();
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
-  await expect(page.locator('header a[href="/como-predecimos"], footer a[href="/como-predecimos"]')).toHaveCount(0);
-  await expectNoHorizontalOverflow(page, "/como-predecimos a 390");
-});
