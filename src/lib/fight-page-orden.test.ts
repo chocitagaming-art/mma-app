@@ -175,13 +175,13 @@ describe("hueco 10 · el cierre no desborda en el móvil", () => {
 });
 
 // Review of 8-dic-2026 (/fights/4573): «TOCA PARA VER» came out in IBM Plex
-// Mono inside slot 4. On the fight page only (the /en-vivo poster is not
-// touched), the hint takes the template's label letter.
+// Mono inside slot 4, and it was fixed on the fight page only; the home and the
+// event page kept it until n-28 (14-dic). Now the poster itself carries the
+// template's label letter, on every page.
 describe("hueco 4 · el rótulo del reproductor con la letra de la plantilla", () => {
-  const css = leer("../app/combate-marco.css");
   const poster = leer("../components/playback/poster-art.tsx");
-  it("el aviso del póster lleva su asa y, en #video, la letra de rótulo (no monoespaciada)", () => {
-    expect(poster).toMatch(/data-poster-hint=""/);
-    expect(css).toMatch(/#video \[data-poster-hint\]\{[^}]*font-family:var\(--f-display\)/);
+  it("el aviso del póster lleva su asa y la letra de rótulo (no monoespaciada)", () => {
+    expect(poster).toMatch(/data-poster-hint=""\s+className="lbl /);
+    expect(poster).not.toMatch(/font-mono/);
   });
 });

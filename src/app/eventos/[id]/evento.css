@@ -721,13 +721,10 @@
     text-transform: uppercase;
     color: var(--ink-3);
   }
-  /* The section's local time (EventSectionTime with its own class): ink-2,
-     4.5:1 or more on the light band (the old text-muted-foreground/80 was 4.1:1). */
+  /* The section's local time (EventSectionTime with its own class): the line's
+     own letter, a step lighter (`.grp p b` of final/v2/evento-pasado.html). */
   .evd .grp__time {
-    font: 500 0.75rem/1 var(--font-plex-mono), ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
-    letter-spacing: normal;
-    text-transform: none;
     color: var(--ink-2);
   }
   .evd .board > li {

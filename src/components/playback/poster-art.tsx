@@ -123,16 +123,16 @@ export function PosterArt({
       </span>
       <span
         className={cn(
-          "relative text-center font-display font-bold uppercase [text-shadow:0_1px_8px_rgb(0_0_0/0.8)]",
+          "relative text-center font-display font-bold uppercase text-[var(--air-ink)] [text-shadow:0_1px_8px_rgb(0_0_0/0.8)]",
           size === "sm" ? "px-3 text-sm tracking-[0.14em]" : "px-4 text-base tracking-[0.12em]",
         )}
       >
         {label}
       </span>
-      {/* data-poster-hint: the fight page restyles it in its template's letter (combate-marco.css) */}
+      {/* The template's label letter (.lbl), never the old mono [n-28]. data-poster-hint: the tests' handle. */}
       <span
         data-poster-hint=""
-        className="relative font-mono text-[0.625rem] uppercase tracking-[0.14em] text-brand-ink-foreground/80"
+        className="lbl relative px-3 text-center text-[var(--air-ink-2)]"
       >
         {hint}
       </span>
