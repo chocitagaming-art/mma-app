@@ -1,0 +1,178 @@
+/* «Tus favoritos» of the home (portada-4, 14-dic-2026; final/v2/portada.html §5 draws its empty state).
+
+   One black band: the star and the title, and at their side (under them on a phone) either the line
+   that explains the star or the saved fighters, flat plates in ONE row that scrolls sideways.
+
+   🪤 The favourites live in the browser, so the server always sends the empty line and the fighters come
+   in after hydration. Both states therefore measure the SAME: --fav-h is the height of the row and the
+   least height of the line. Nothing below may move (e2e/favoritos.spec.ts measures it). */
+
+@layer components {
+  .hfav {
+    --fav-h: 88px;
+    padding: var(--s4) 0;
+  }
+  .hfav__in {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--s6);
+  }
+  .hfav__t {
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+    margin: 0;
+    font: 800 1.6rem/1 var(--f-display);
+    font-stretch: 72%;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .hfav__t svg {
+    width: 1em;
+    height: 1em;
+    color: var(--gold-ink);
+  }
+  .hfav__empty {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    align-content: center;
+    column-gap: 0.4em;
+    min-height: var(--fav-h);
+    margin: 0;
+    font-size: 0.95rem;
+    line-height: 1.4;
+    color: var(--ink-2);
+  }
+  .hfav__empty a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 0.22em;
+  }
+
+  /* ---------- the saved fighters ---------- */
+  .hfav__l {
+    display: flex;
+    gap: var(--s3);
+    height: var(--fav-h);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--rule) transparent;
+  }
+  .hfav__c {
+    position: relative;
+    flex: none;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 44px;
+    align-items: center;
+    column-gap: 10px;
+    width: min(322px, 84vw);
+    padding-left: 10px;
+    background: var(--plate);
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  .hfav__c .pf {
+    --h: 52px;
+    align-self: end;
+    margin-bottom: 8px;
+  }
+  .hfav__who {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+    font: 400 0.8rem/1.25 var(--f-text);
+    color: var(--ink-2);
+  }
+  .hfav__who > * {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hfav__n {
+    font: 800 1.1rem/1.1 var(--f-display);
+    font-stretch: 78%;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: var(--ink);
+  }
+  /* the whole plate opens the fighter's page; the bout and the star sit above */
+  .hfav__n::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .hfav__n:focus-visible {
+    outline: none;
+  }
+  .hfav__c:has(.hfav__n:focus-visible) {
+    outline: 2px solid var(--ink);
+    outline-offset: -2px;
+  }
+  .hfav__b {
+    position: relative;
+    z-index: 1;
+    margin: -5px 0;
+    padding: 5px 0;
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--ink-3);
+    text-underline-offset: 0.2em;
+  }
+  .hfav__x {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    color: var(--gold-ink);
+  }
+  .hfav__x svg {
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
+  }
+  .hfav :is(.hfav__empty a, .hfav__b, .hfav__x):focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: -2px;
+  }
+  .hfav__more {
+    flex: none;
+    align-self: center;
+    padding: 0 var(--s3);
+    font-size: 0.82rem;
+    color: var(--ink-2);
+  }
+  @media (hover: hover) {
+    .hfav__c:hover {
+      box-shadow: inset 0 0 0 2px var(--ink);
+    }
+    .hfav__x:hover svg {
+      fill: none;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .hfav {
+      padding: var(--s5) 0;
+    }
+    .hfav__in {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: var(--s2);
+    }
+  }
+}

@@ -30,6 +30,7 @@ test.beforeEach(async ({ page }) => {
 
 const OLIVEIRA = { id: 6493, nombre: "Charles Oliveira" };
 const CLAVE = "mma:favorites";
+const AYUDA = "Marca a tus luchadores con la estrella de su ficha y aparecerán aquí.";
 
 // 🪤 La entrada tiene que ser EXACTAMENTE así o `parseFavorites` la descarta EN
 // SILENCIO (lib/favorites.ts:34-49): `id` entero positivo, `name` no vacío,
@@ -37,6 +38,14 @@ const CLAVE = "mma:favorites";
 // Con `http://` (sin la ese) la entrada desaparece y el test saldría rojo por el
 // sembrado, no por el producto. `null` es lo más seguro.
 const SEMILLA = [{ id: OLIVEIRA.id, name: OLIVEIRA.nombre, headshotUrl: null, addedAt: 1 }];
+// Más de los 12 que se pintan, con un nombre largo de verdad.
+const MUCHOS = Array.from({ length: 15 }, (_, i) => ({
+  id: OLIVEIRA.id + i,
+  name: "Muhammadjon Naimov de la Cruz",
+  headshotUrl: null,
+  nationality: "United Arab Emirates",
+  addedAt: i + 1,
+}));
 
 test("la estrella de la ficha guarda el favorito y sobrevive a recargar", async ({ page }) => {
   await page.goto(`/fighters/${OLIVEIRA.id}`);
@@ -94,10 +103,9 @@ test("con un favorito guardado, la portada pinta la franja", async ({ page }) =>
 
   await page.goto("/");
 
-  // La <section> no expone `role="region"` (no tiene nombre accesible), así que
-  // el ancla buena es su encabezado, que es único en toda la portada.
-  await expect(page.getByRole("heading", { name: "Luchadores guardados", level: 2 })).toBeVisible();
-  await expect(page.getByText("Tus favoritos")).toBeVisible();
+  // portada-4 (14-dic-2026): la sección lleva el nombre de su encabezado.
+  const franja = page.getByRole("region", { name: "Tus favoritos" });
+  await expect(franja.getByRole("heading", { name: "Tus favoritos", level: 2 })).toBeVisible();
   await expect(
     page.getByRole("button", { name: `Quitar a ${OLIVEIRA.nombre} de favoritos` }),
   ).toBeVisible();
@@ -105,12 +113,11 @@ test("con un favorito guardado, la portada pinta la franja", async ({ page }) =>
   // 🪤 NO usar `expect(page.locator('body')).toContainText(...)`: el 2-ago eso
   // dio por rota esta misma franja estando perfectamente pintada. Los locators
   // con rol reintentan; una lectura de innerText, no.
-  await expect(page.locator("section").filter({ hasText: "Luchadores guardados" }).getByRole("link", { name: new RegExp(OLIVEIRA.nombre, "i") }).first()).toBeVisible();
+  await expect(franja.getByRole("link", { name: new RegExp(OLIVEIRA.nombre, "i") }).first()).toBeVisible();
 
   // [b-favoritos] (7-dic): la SEMILLA es un favorito de antes del 6-dic, SIN
   // nacionalidad. La misma petición del próximo combate trae su país: sale la
   // bandera y se rellena en localStorage para la próxima visita.
-  const franja = page.locator("section").filter({ hasText: "Luchadores guardados" });
   await expect(franja.locator(".pais__n").first()).toHaveText("Brasil");
   await expect(franja.locator("img.pais__b").first()).toHaveAttribute("src", /flagcdn\.com\/br\.svg$/);
   await expect
@@ -120,7 +127,7 @@ test("con un favorito guardado, la portada pinta la franja", async ({ page }) =>
     .toBe("Brazil");
 });
 
-test("quitar el último favorito hace desaparecer la franja entera", async ({ page }) => {
+test("quitar el último favorito deja la línea que explica la estrella", async ({ page }) => {
   // Aquí se prueba el borrado, no el endpoint: se sirve con page.route para no
   // gastar una segunda petición del bucket `upcoming`.
   await page.route("**/api/fighters/upcoming*", (route) => route.fulfill({ json: { bouts: [] } }));
@@ -132,17 +139,48 @@ test("quitar el último favorito hace desaparecer la franja entera", async ({ pa
   );
 
   await page.goto("/");
-  const encabezado = page.getByRole("heading", { name: "Luchadores guardados", level: 2 });
-  await expect(encabezado).toBeVisible();
+  const franja = page.getByRole("region", { name: "Tus favoritos" });
+  await expect(franja.getByRole("listitem")).toHaveCount(1);
+  await expect(franja.getByText(AYUDA)).toHaveCount(0);
 
   await page.getByRole("button", { name: `Quitar a ${OLIVEIRA.nombre} de favoritos` }).click();
 
-  // Con la lista vacía el componente devuelve null: la sección no se oculta, se
-  // DESMONTA (favorites-strip.tsx:77-79).
-  await expect(encabezado).toHaveCount(0);
+  await expect(franja.getByRole("listitem")).toHaveCount(0);
+  await expect(franja.getByText(AYUDA)).toBeVisible();
   await expect
     .poll(async () => JSON.parse((await page.evaluate((c) => localStorage.getItem(c), CLAVE)) ?? "[]"))
     .toEqual([]);
+});
+
+// portada-4: el servidor no conoce los favoritos, así que manda la línea de
+// ayuda y el navegador la cambia por las fichas. Si las dos no miden lo mismo,
+// Noticias y todo lo de abajo saltan al cargar.
+test("con y sin favoritos la franja mide lo mismo: lo de abajo no se mueve", async ({ browser, baseURL }) => {
+  for (const ancho of [320, 390, 820, 1440]) {
+    const altos: number[] = [];
+    for (const lista of [[], SEMILLA, MUCHOS]) {
+      const contexto = await browser.newContext({
+        viewport: { width: ancho, height: 900 },
+        colorScheme: "dark",
+        serviceWorkers: "block",
+        baseURL,
+      });
+      const p = await contexto.newPage();
+      await fakeYouTubeEmbeds(p);
+      await p.route("**/api/fighters/upcoming*", (route) => route.fulfill({ json: { bouts: [] } }));
+      await p.addInitScript(
+        ([clave, v]) => localStorage.setItem(clave as string, JSON.stringify(v)),
+        [CLAVE, lista] as const,
+      );
+      await p.goto("/");
+      const franja = p.getByRole("region", { name: "Tus favoritos" });
+      await expect(franja.getByRole("listitem")).toHaveCount(Math.min(lista.length, 13));
+      await p.evaluate(() => document.fonts.ready);
+      altos.push((await franja.boundingBox())!.height);
+      await contexto.close();
+    }
+    expect(Math.max(...altos) - Math.min(...altos), `a ${ancho} px: ${altos.join(" / ")}`).toBeLessThanOrEqual(1);
+  }
 });
 
 test("basura en localStorage no rompe la portada", async ({ page }) => {
@@ -156,9 +194,10 @@ test("basura en localStorage no rompe la portada", async ({ page }) => {
   const respuesta = await page.goto("/");
   expect(respuesta?.status()).toBeLessThan(400);
 
-  // Sin favoritos válidos no hay franja, y por tanto tampoco petición al
-  // endpoint (favorites-strip.tsx:43-45 corta antes del fetch).
-  await expect(page.getByRole("heading", { name: "Luchadores guardados", level: 2 })).toHaveCount(0);
+  // Sin favoritos válidos, la línea que explica la estrella y ninguna ficha.
+  const franja = page.getByRole("region", { name: "Tus favoritos" });
+  await expect(franja.getByText(AYUDA)).toBeVisible();
+  await expect(franja.getByRole("listitem")).toHaveCount(0);
 
   // Y la página sigue viva: su encabezado principal se pinta.
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
