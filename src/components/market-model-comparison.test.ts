@@ -184,6 +184,17 @@ describe("with the forecast frozen before the night", () => {
 // Review of 7-dic (1): with a frozen forecast the answer is there on the first
 // render; moving the focus to it then scrolled the page by itself on load (and a
 // screen reader read it unasked). The focus moves only when /api/predict answers.
+describe("«¿Cómo lo calculamos?» next to the model's figure [p-5]", () => {
+  const LINK = /<a class="como" href="\/como-predecimos"/g;
+  const links = (html: string) => (html.match(LINK) ?? []).length;
+  it("once in the face-off's panel and once in the band, frozen or with the morning preview", () => {
+    for (const wrap of [conCongelada, conPrevia]) {
+      expect(links(wrap(createElement(ModelPanel, { ...names, market })))).toBe(1);
+      expect(links(wrap(createElement(MarketModelComparison, { ...names, market })))).toBe(1);
+    }
+  });
+});
+
 describe("shouldFocusAnswer (the focus after «Predecir con el modelo»)", () => {
   const live = prediction();
   it("a frozen forecast on the first render does not move the focus", () => {

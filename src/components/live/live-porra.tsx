@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { JaulaBand } from "@/components/broadcast/jaula-band";
+import { ComoCalculamos } from "@/components/como-calculamos";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import {
   PORRA_PREFIX,
@@ -256,6 +257,8 @@ export function PorraBoard({
           );
         })}
       </div>
+      {/* [p-5] Every pair says whom the model backs («Modelo: X»). */}
+      <ComoCalculamos />
     </JaulaBand>
   );
 }

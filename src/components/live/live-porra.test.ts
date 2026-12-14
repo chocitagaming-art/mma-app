@@ -87,6 +87,10 @@ describe("LivePorra · the server render (= the first client render)", () => {
     expect(out).toContain('<p class="sr-only" aria-live="polite"></p>');
   });
 
+  it("says how the model's pick is worked out, once [p-5]", () => {
+    expect(out.match(/href="\/como-predecimos"/g)).toHaveLength(1);
+  });
+
   it("no fights: nothing", () => {
     expect(renderToStaticMarkup(createElement(LivePorra, { eventId: 1097, bouts: [], deadline: DEADLINE, closedAtRender: false }))).toBe("");
   });

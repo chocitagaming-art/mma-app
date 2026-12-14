@@ -7,6 +7,7 @@ import { Rotulo } from "@/components/broadcast/rotulo";
 import { CasasPred, SplitBar } from "@/components/broadcast/split-bar";
 import { JaulaBand } from "@/components/broadcast/jaula-band";
 import { BoardLede, BoardTitular, BoardWhy, ForecastBoard, HowItEnds, WhatWeighed } from "@/components/forecast/forecast-board";
+import { ComoCalculamos } from "@/components/como-calculamos";
 import { MODEL_ACCURACY_LABEL } from "@/components/matchup/helpers";
 import { ProOnly } from "@/components/pro-only";
 import { forecastHit, formatFrozenAt, type FrozenCasas, type FrozenModel } from "@/lib/frozen-forecast";
@@ -452,6 +453,7 @@ export function ModelPanel({ redName, blueName, market }: { redName: string; blu
               redName={redName}
               blueName={blueName}
             />
+            <ComoCalculamos />
           </div>
         ) : (
           <div className="mm__go">
@@ -489,7 +491,7 @@ function BoardFoot({ children }: { children?: ReactNode }) {
   return (
     <p className="fb-foot">
       El modelo acierta en torno al {MODEL_ACCURACY_LABEL.replace("~", "").replace("%", " %")} de las peleas en sus pruebas: es una
-      estimación, no una certeza.{children ? <> {children}</> : null}
+      estimación, no una certeza.{children ? <> {children}</> : null} <ComoCalculamos />
     </p>
   );
 }
