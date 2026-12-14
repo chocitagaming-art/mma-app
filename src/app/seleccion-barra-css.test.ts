@@ -33,5 +33,7 @@ describe("the browser's own surfaces", () => {
     const [, thumb, track] = /scrollbar-color:\s*var\((--[\w-]+)\)\s+var\((--[\w-]+)\);/.exec(GLOBALS)!;
     expect(contrastRatio(token(thumb), token(track))).toBeGreaterThanOrEqual(3);
     expect(GLOBALS).not.toMatch(/html\s*{[^}]*scrollbar-(width|gutter)/);
+    // It inherits: without this, every element of the page would carry it.
+    expect(GLOBALS).toMatch(/body\s*{\s*scrollbar-color:\s*auto;/);
   });
 });

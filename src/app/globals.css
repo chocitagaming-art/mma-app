@@ -274,9 +274,14 @@
      mock-up's red wash (--sel), but each text keeps its own colour: the mock-up's
      --ink read 1.5:1 on the light plates (the winner's name). The bar: the mock-up's
      dark track, with a thumb that can be seen (its --air-rule was 1.5:1; --air-ink-3
-     is 6.5:1). Only its colours: the width stays, so nothing on the page moves. */
+     is 6.5:1). Only its colours: the width stays, so nothing on the page moves; and
+     only the page's own bar: inherited by every element, it ran as a transition on all
+     of them when the system asks for less motion (e2e/directo-tarjetas 11B). */
   html {
     scrollbar-color: var(--air-ink-3) var(--air-bg-2);
+  }
+  body {
+    scrollbar-color: auto;
   }
   ::selection {
     background: var(--sel);
