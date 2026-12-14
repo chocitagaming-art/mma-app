@@ -115,7 +115,7 @@ export function VideoModal({
     >
       {/* The player. Width is capped so the 16:9 box always fits the viewport
           (never taller than 82vh) AND leaves room above it for the ✕ (44 px
-          over the box, centred: 6rem off the height). With the 82vh cap only,
+          and a 4 px gap over the box, centred: 6rem off the height). With the 82vh cap only,
           a landscape phone cut the ✕ off the top (844x390: y=-9..27).
           Clicks inside don't bubble to the backdrop. */}
       <div
@@ -128,13 +128,12 @@ export function VideoModal({
           ref={closeRef}
           onClick={onClose}
           aria-label="Cerrar vídeo"
-          className="absolute -top-11 right-0 grid size-9 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className="absolute -top-12 right-0 grid size-11 place-items-center bg-white/10 text-white transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
         >
           <X className="size-5" />
         </button>
         {/* The turn's box is the player's box: ClickToPlay gives it 16:9,
-            full width and min-h-[202px], i.e. at least 200px tall INSIDE the
-            1px border (YouTube's minimum is 200x200; on a 360px phone the
+            full width and min-h-[202px] (YouTube's minimum is 200x200; on a 360px phone the
             16:9 box alone was 183px). The width is explicit (w-full, in a
             minmax(0,1fr) column), so the minimum height cannot widen it past
             its slot; the wrapper just grows taller with it.
@@ -148,7 +147,6 @@ export function VideoModal({
             linkLabel="Ver en YouTube (se abre en otra pestaña)"
             startOnMount
             ownBlocker={blocker}
-            className="rounded-lg border border-border shadow-2xl"
           />
         ) : null}
         <span tabIndex={0} data-focus-sentinel onFocus={wrapToStart} className="sr-only" />
