@@ -1511,6 +1511,21 @@ textarea.inp{min-height:216px;resize:vertical}
   .cara--portada .cara__c{grid-row:1/3;z-index:1}
   .cara--portada .cara__c--r{grid-column:1}
   .cara--portada .cara__c--b{grid-column:3}
+  /* [n-30] the name plates on the page's gutter, as in the mock-up (its stage is 1640 px wide and
+     centred: past that they come in with it), not stuck to the screen's edge: here the corner's
+     column is as wide as the window. 514 = 820 (half that stage) - 250 (half the middle column)
+     - 56 (the gutter). They never reach the centre panel */
+  .cara--portada .cara__c .l3{--in:max(var(--gut),calc(100% - 514px));max-width:calc(100% - var(--in) - var(--s2))}
+  .cara--portada .cara__c--r .l3{left:var(--in)}
+  .cara--portada .cara__c--b .l3{right:var(--in)}
+}
+/* [n-30] a narrow corner: the country and the record on their own lines, as on the phone. On one
+   line «Estados Unidos ·» broke before its dot and the plate grew wider than its words */
+@media (min-width:901px) and (max-width:1100px){
+  :is(.cara--portada,.cara--evento) .cara__c .l3__sub{grid-template-columns:auto}
+  :is(.cara--portada,.cara--evento) .cara__c .l3__dot{display:none}
+}
+@media (min-width:901px){
   .cara--portada .cara__mid{grid-column:2;grid-row:2;align-self:end;padding:var(--s5) 0 var(--s6)}
   .cara--portada>.cara__base{grid-column:1/-1;grid-row:3}
   /* the stage's height, never above the bio cut's own 700 px (no blow-up) */
