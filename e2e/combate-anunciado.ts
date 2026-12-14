@@ -11,6 +11,7 @@ import { Pool } from "pg";
 // Being the earliest, it IS the red corner's next bout: the one his fighter page
 // draws in its face-off (and its «Predecir esta pelea»).
 export type CombateAnunciado = {
+  eventId: number;
   fightId: number;
   redId: number;
   blueId: number;
@@ -29,8 +30,8 @@ async function leer(): Promise<CombateAnunciado> {
   if (!url) throw new Error("Falta DATABASE_URL: el combate anunciado se lee de la base real.");
   const pool = new Pool({ connectionString: url, ssl: { rejectUnauthorized: true }, max: 1 });
   try {
-    const { rows } = await pool.query<{ id: number; red: number; blue: number; name: string }>(
-      `SELECT fi.id, fi.fighter_red_id AS red, fi.fighter_blue_id AS blue, fr.name
+    const { rows } = await pool.query<{ event: number; id: number; red: number; blue: number; name: string }>(
+      `SELECT fi.event_id AS event, fi.id, fi.fighter_red_id AS red, fi.fighter_blue_id AS blue, fr.name
          FROM fights fi
          JOIN events e ON e.id = fi.event_id
          JOIN fighters fr ON fr.id = fi.fighter_red_id
@@ -45,7 +46,7 @@ async function leer(): Promise<CombateAnunciado> {
     // A failure, not a skip: a page that has no announced bout to show is
     // exactly what these specs must not take for green.
     if (!row) throw new Error("No hay ningún combate anunciado en la base: no se puede medir la previa.");
-    return { fightId: row.id, redId: row.red, blueId: row.blue, redName: row.name };
+    return { eventId: row.event, fightId: row.id, redId: row.red, blueId: row.blue, redName: row.name };
   } finally {
     await pool.end();
   }

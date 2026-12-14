@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { combateAnunciado } from "./combate-anunciado";
 import { esperarHidratacion, fakeYouTubeEmbeds } from "./helpers";
 
 // [n-28] «¿QUEDA ALGO DEL DISEÑO VIEJO?» — the judge that needs no mock-up.
@@ -12,11 +13,9 @@ import { esperarHidratacion, fakeYouTubeEmbeds } from "./helpers";
 // reads well. These are the three marks the old template leaves on ANY page:
 //   · letra: the old monospace (IBM Plex Mono) or any family out of the three of
 //     the design (Saira, Saira Condensed, Archivo).
-//   · color: the old template's ink (#fafafa), or any of its inks with Tailwind's
-//     opacity modifier (text-foreground/80), which computes to «oklab(… / 0.8)».
-//     🪤 NOT every lab(): an opaque one is Tailwind's palette, and the promotion
-//     chips of a fighter's history (promotion-badge.ts: Bellator, Contender
-//     Series) use it today. Nor the old grey #a1a1aa, opaque: the other chips.
+//   · color: the old template's ink (#fafafa) or its grey (#a1a1aa), with any
+//     opacity. 🪤 Compared as a COLOUR, never by how the browser writes it: an
+//     oklab(… / 0.8) can be today's ink, and an rgba(…) the old grey.
 //   · cara: a fighter's face in a small square with a frame: border, round
 //     corners, ring or outline, on the photo itself or up to 3 boxes around it.
 // 🪤 Budget of false alarms: ZERO. A rule that fails twice without a reason gets
@@ -34,7 +33,7 @@ import { esperarHidratacion, fakeYouTubeEmbeds } from "./helpers";
 //   · a face whose photo has neither «Foto de…» nor a headshot's address, one
 //     drawn as a background, and an old frame on a face of more than 130 px;
 //   · an old colour on a background, a border or an SVG: only the text's;
-//   · the old grey (#a1a1aa) and the old gold, opaque (see «color»);
+//   · the old reds and the old gold: today's red is the same one (#ff4f56);
 //   · what only exists after a click: menus, dialogs, search results;
 //   · the widths between 390 and 1440, and the routes out of the list.
 //
@@ -44,7 +43,7 @@ const WIDTHS = [390, 1440];
 const FOTO = readFileSync(path.join(__dirname, "fixtures", "luchadores-headshot-256x160.png"));
 
 // The route list of e2e/routes.spec.ts without its two redirects' targets, plus
-// a past card (1100), the next event (the home's link), the cookies' page and a
+// a past card (1100), the next event (read from the base), the cookies' page and a
 // fighter with fights in Bellator and the Contender Series (6310: their chips
 // were this judge's false alarm).
 const PROXIMO = "el próximo evento";
@@ -52,6 +51,7 @@ const ROUTES = [
   "/",
   "/aviso-legal",
   "/clasificacion",
+  "/como-predecimos",
   "/contacto",
   "/creditos",
   "/en-vivo",
@@ -107,6 +107,14 @@ const EXCEPCIONES: { ruta: RegExp; regla: Regla; donde: RegExp; motivo: string; 
       "la cara de reserva del cara a cara (112 px en el móvil): solo sale si la foto de cuerpo no existe o no carga, y los datos fijos del directo no llevan fotos de cuerpo",
     fecha: "2026-12-14",
   },
+  {
+    ruta: /^\/fighters\/\d+$/,
+    regla: "color",
+    donde: /> span\.org > span$/,
+    motivo:
+      "el nombre de la promoción regional en el historial de la ficha: su chip gris (promotion-badge.ts) es el vigente, con el contraste medido en contrast.test.ts",
+    fecha: "2026-12-14",
+  },
 ];
 
 /** Everything the old template painted in `selector`; `textos`, how many texts are on show. */
@@ -137,15 +145,27 @@ async function restos(page: Page, selector = "body"): Promise<{ textos: number; 
       if (el.closest("[data-photo-kind=headshot]")) parts.unshift("[data-photo-kind=headshot]");
       return parts.join(" > ");
     };
+    // Any CSS colour, without its opacity, as the browser would paint it.
+    const lienzo = Object.assign(document.createElement("canvas"), { width: 1, height: 1 });
+    const pincel = lienzo.getContext("2d", { willReadFrequently: true })!;
+    const rgb = (color: string) => {
+      pincel.fillStyle = color.replace(/ \/ [^)]+\)$/, ")").replace(/^rgba\((.+), [^,]+\)$/, "rgb($1)");
+      pincel.fillRect(0, 0, 1, 1);
+      return [...pincel.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+    };
+    // The old template's --foreground and --muted-foreground.
+    const VIEJOS = [[250, 250, 250], [161, 161, 170]];
+    const esViejo = (color: string) => {
+      const c = rgb(color);
+      // 2 of slack: the round trip through oklab
+      return VIEJOS.some((viejo) => viejo.every((v, i) => Math.abs(v - c[i]) <= 2));
+    };
     const mirarTexto = (el: Element, texto: string, pseudo = "") => {
       const cs = getComputedStyle(el, pseudo);
       const familia = cs.fontFamily.split(",")[0].replace(/["']/g, "").trim();
       const resto = { donde: donde(el) + pseudo, texto: texto.slice(0, 40) };
       if (!/^(Saira|Saira Condensed|Archivo)$/.test(familia)) out.push({ regla: "letra", que: familia, ...resto });
-      // Tailwind's reset gives every placeholder half its field's ink: not a leftover.
-      const opaca = pseudo === "::placeholder" || !/^oklab\(.* \/ /.test(cs.color);
-      if (!opaca || /^rgba?\(250, 250, 250\b/.test(cs.color))
-        out.push({ regla: "color", que: cs.color, ...resto });
+      if (esViejo(cs.color)) out.push({ regla: "color", que: cs.color, ...resto });
     };
     const conMarco = (cs: CSSStyleDeclaration) =>
       parseFloat(cs.borderTopWidth) > 0 ||
@@ -209,13 +229,9 @@ async function abrir(page: Page, ruta: string, baseURL?: string): Promise<string
     await page.context().addCookies([{ name: "en_vivo_fixture", value: estado, url: baseURL }]);
   }
   if (ruta === PROXIMO) {
-    await page.goto("/");
-    const enlace = page.getByRole("link", { name: /^Ver la cartelera del / }).first();
-    // 🪤 Counted right after goto(), the streamed home had not shown it yet and
-    // 1 run in 3 skipped this route in silence.
-    const anunciado = await enlace.waitFor({ timeout: 10_000 }).then(() => true, () => false);
-    test.skip(!anunciado, "la portada no anuncia próximo evento");
-    url = (await enlace.getAttribute("href"))!;
+    // From the base, not from the home's link: without the link this route was
+    // skipped, and nobody saw that it was not being measured. With none, it throws.
+    url = `/eventos/${(await combateAnunciado()).eventId}`;
   }
   const res = await page.goto(url, { waitUntil: "load" });
   expect(res?.status(), `HTTP en ${url}`).toBeLessThan(400);
@@ -310,7 +326,19 @@ const ESCONDITES: { que: string; regla: Regla; html: string }[] = [
   { que: "el marco en la propia foto", regla: "cara", html: `<img alt="Foto de X" style="width:48px;height:48px;border-radius:6px">` },
   { que: "un ring en vez de borde", regla: "cara", html: `<span style="display:block;width:48px;height:48px;box-shadow:0 0 0 2px #444"><img alt="Foto de X" style="width:48px;height:48px"></span>` },
   { que: "una foto con el alt vacío", regla: "cara", html: `<span style="display:block;width:50px;height:50px;border:1px solid"><img alt="" src="/fighters/silhouette-headshot-male.webp" style="width:48px;height:48px"></span>` },
-  { que: "la tinta vieja con opacidad", regla: "color", html: `<p style="color:oklab(0.98 0 0 / 0.8)">Vieja</p>` },
+  { que: "la tinta vieja con opacidad, como la escribe Tailwind", regla: "color", html: `<p style="color:color-mix(in oklab, #fafafa 80%, transparent)">Vieja</p>` },
+  { que: "el gris viejo con opacidad, en oklab", regla: "color", html: `<p style="color:color-mix(in oklab, #a1a1aa 70%, transparent)">Vieja</p>` },
+  { que: "el gris viejo con opacidad, en rgba", regla: "color", html: `<p style="color:rgba(161,161,170,.8)">Vieja</p>` },
+  { que: "el gris viejo sin opacidad", regla: "color", html: `<p style="color:#a1a1aa">Vieja</p>` },
+];
+
+// The other way round: what a page may wear today and must leave no mark.
+const VIGENTES: { que: string; html: string }[] = [
+  { que: "la tinta de ahora con opacidad, en oklab", html: `<p style="color:color-mix(in oklab, var(--ink) 80%, transparent)">Nueva</p>` },
+  { que: "el gris de ahora con opacidad, en rgba", html: `<p style="color:rgba(154,150,160,.5)">Nueva</p>` },
+  { que: "el violeta de un chip, en lab y opaco", html: `<p class="dark:text-violet-300">Nueva</p>` },
+  // And the face that is right, on its slanted plate.
+  { que: "la cara en su placa", html: `<span class="pf pf--red" style="--h:48px"><span class="pf__cut"><img alt="Foto de X" src="/fighters/silhouette-headshot-male.webp" style="width:77px;height:48px"></span></span>` },
 ];
 
 test("diseño viejo: el juez VE lo viejo aunque esté escondido", async ({ page }) => {
@@ -321,9 +349,15 @@ test("diseño viejo: el juez VE lo viejo aunque esté escondido", async ({ page 
     const m = await restos(page, "#fila-inyectada");
     expect.soft(m.restos.map((r) => r.regla), que).toEqual([regla]);
   }
-  // And the face that is right, on its slanted plate, leaves none.
-  await inyectar(page, `<span class="pf pf--red" style="--h:48px"><span class="pf__cut"><img alt="Foto de X" src="/fighters/silhouette-headshot-male.webp" style="width:77px;height:48px"></span></span>`);
-  expect((await restos(page, "#fila-inyectada")).restos.map(linea)).toEqual([]);
+});
+
+test("diseño viejo: el juez no acusa a lo vigente, ni con opacidad", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await abrir(page, "/eventos/1100");
+  for (const { que, html } of VIGENTES) {
+    await inyectar(page, html);
+    expect.soft((await restos(page, "#fila-inyectada")).restos.map(linea), que).toEqual([]);
+  }
 });
 
 // What browsing does not reach today: no upcoming event has cancelled fights,
