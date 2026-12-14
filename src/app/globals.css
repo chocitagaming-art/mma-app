@@ -276,7 +276,7 @@
      dark track, with a thumb that can be seen (its --air-rule was 1.5:1; --air-ink-3
      is 6.5:1). Only its colours: the width stays, so nothing on the page moves; and
      only the page's own bar: inherited by every element, it ran as a transition on all
-     of them when the system asks for less motion (e2e/directo-tarjetas 11B). */
+     of them when the system asks for less motion (the e2e test «11B» of the live page). */
   html {
     scrollbar-color: var(--air-ink-3) var(--air-bg-2);
   }
