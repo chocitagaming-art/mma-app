@@ -66,9 +66,19 @@ describe("UfcTv inside its frame", () => {
     expect(b.source).toBe("UFC TV · Peleas completas del canal oficial de la UFC, en bucle (fuente YouTube)");
   });
 
-  it("no strip above the player: no plate, no title line, no pulsing chip", () => {
+  // portada-14 (14-dic-2026): the mock-up's corner plate, like the channel card's, and no «Toca para ver».
+  it("the still video carries its label on a plate, like the channel's card, and no visible hint", () => {
     const html = bucle();
-    for (const old of ["tv__head", "tv__bug", "tv__title", "tv__src", "live-dot"]) {
+    const visible = html.replace(/<[^>]+>/g, "|");
+    expect(html).toMatch(/<span class="plate plate--dim tv__bug">(<svg[\s\S]*?<\/svg>)?UFC TV · Peleas completas<\/span>/);
+    expect(visible).not.toContain("Toca para");
+    // the button still says what it does to a screen reader
+    expect(html).toContain('aria-label="Toca para ver. UFC TV · Peleas completas"');
+  });
+
+  it("no strip above the player: no title line, no pulsing chip", () => {
+    const html = bucle();
+    for (const old of ["tv__head", "tv__title", "tv__src", "live-dot"]) {
       expect(html, old).not.toContain(old);
     }
     expect(pintar(UfcTv({ mode: "live", video: DIRECTO }))).not.toContain("live-dot");
