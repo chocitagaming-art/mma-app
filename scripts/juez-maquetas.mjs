@@ -13,11 +13,13 @@
 //   --web       default https://mmastatus.app; a path in it replaces the example page
 //   --registro  default $JUEZ_REGISTRO, or docs/experiments/registro-maquetas.json
 //               in a folder above this one
-//   --salida    default <tmp>/juez-maquetas/<screen>
+//   --salida    default <tmp>/juez-maquetas/<screen>; each run writes in a new folder
+//               inside it and deletes nothing
 // Without a screen it lists the ones in the registry. Exits 0 when it could
 // compare, whatever it found: it is not a gate. Exits 1 when it could not: a page
-// that does not exist or is broken, or not one section paired.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// that does not exist, is broken or is not the screen asked for, or not one section
+// paired by its heading.
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -41,7 +43,11 @@ export const norm = (text) =>
 const title = (section) => section.heads[0]?.text || section.label || "";
 const contains = (a, b) => ` ${a} `.includes(` ${b} `);
 
-/** Pairs section indexes: registry > same heading > one contains the other > page header. */
+/**
+ * Pairs section indexes: registry > same heading > one contains the other.
+ * `porPosicion`: the two page headers when their headings say different things.
+ * 🪤 Any two pages have a first section: those are crops to look at, not sections compared.
+ */
 export function pairSections(mockup, web, byHand = []) {
   const pairs = new Map();
   const taken = new Set();
@@ -57,9 +63,11 @@ export function pairSections(mockup, web, byHand = []) {
   pass((a, b) => byHand.some(([x, y]) => norm(x) === a && norm(y) === b));
   pass((a, b) => a !== "" && a === b);
   pass((a, b) => a !== "" && b !== "" && (contains(a, b) || contains(b, a)));
+  const byHeading = [...pairs].sort((x, y) => x[0] - y[0]);
   pass((a, b, i, k) => i === 0 && k === 0 && a !== "" && b !== "");
   return {
-    pairs: [...pairs].sort((x, y) => x[0] - y[0]),
+    pairs: byHeading,
+    porPosicion: pairs.size > byHeading.length ? [[0, 0]] : [],
     soloMaqueta: mockup.map((_, i) => i).filter((i) => !pairs.has(i)),
     soloWeb: web.map((_, k) => k).filter((k) => !taken.has(k)),
   };
@@ -150,15 +158,24 @@ export function resolveScreen(registry, name) {
   return entry;
 }
 
+/** Whether `pathname` is one of the addresses in a registry's `ruta`; with none in it, any is. */
+function onRoute(ruta, pathname) {
+  const routes = ruta.split(/[\s,]+/).filter((t) => t.startsWith("/"));
+  const fits = (route) => new RegExp(`^${route.replace(/\[[^\]]+\]/g, "[^/]+")}$`).test(pathname);
+  return routes.length === 0 || routes.some(fits);
+}
+
 /**
  * Why a page is not the screen asked for, or null. `screen`: the site's own status
- * screen (StatusScreen, data-st). 🪤 The status code is not enough: an unknown
- * /eventos/999999 is streamed, and answers 200 with the 404 inside.
+ * screen (StatusScreen, data-st); `url`, where the browser ended. 🪤 The status code
+ * is not enough: an unknown /eventos/999999 is streamed, and answers 200 with the
+ * 404 inside; and a redirect ends in another page with a 200.
  */
-export function pageProblem(name, { status, screen }) {
-  if (status === 404 || screen === "404") return name === "errores" ? null : "es la página de error 404: no existe";
+export function pageProblem({ pantalla, ruta }, { status, screen, url }) {
+  if (status === 404 || screen === "404") return pantalla === "errores" ? null : "es la página de error 404: no existe";
   if (status >= 400) return `responde ${status}`;
-  return screen === "error" ? "es la pantalla de error de la web" : null;
+  if (screen === "error") return "es la pantalla de error de la web";
+  return onRoute(ruta, new URL(url).pathname) ? null : `acaba en ${url}: no es la pantalla pedida (${ruta})`;
 }
 
 /** The report's first line. Nothing paired is nothing compared: never «0 avisos». */
@@ -221,22 +238,36 @@ function readSections() {
     });
 }
 
+/** It only looks: nothing leaves the page that is not a read. To call before any goto(). */
+const onlyReads = (page) =>
+  page.route("**/*", (r) => (["GET", "HEAD"].includes(r.request().method()) ? r.continue() : r.abort()));
+
+/** A new folder inside `parent`, so that a run never touches what was there. */
+export function freshDir(parent) {
+  mkdirSync(parent, { recursive: true });
+  return mkdtempSync(path.join(parent, `${new Date().toISOString().slice(0, 19).replace(/:/g, "-")}-`));
+}
+
 /** The next event's page, from the site's own home: a number in the registry expires. */
-async function nextEvent(browser, base) {
+export async function nextEvent(browser, base) {
   const page = await browser.newPage({ serviceWorkers: "block" });
   try {
+    await onlyReads(page);
     await page.goto(new URL("/", base).href, { waitUntil: "load", timeout: 60_000 });
     const link = page.getByRole("link", { name: /^Ver la cartelera del / }).first();
     const href = await link.getAttribute("href", { timeout: 10_000 }).catch(() => null);
     if (!href) throw new Error(`La portada de ${base.origin} no anuncia próximo evento: da su dirección con --web`);
-    return new URL(href, base).href;
+    const url = new URL(href, base);
+    if (url.origin !== base.origin || !/^\/eventos\/\d+$/.test(url.pathname))
+      throw new Error(`El próximo evento de la portada lleva a «${href}», que no es un evento de ${base.origin}: da su dirección con --web`);
+    return url.href;
   } finally {
     await page.close();
   }
 }
 
-/** `name`: the screen, for the web's side; null for the mockup's file. */
-async function open(browser, url, width, name = null) {
+/** `entry`: the registry's, for the web's side; null for the mockup's file. */
+async function open(browser, url, width, entry = null) {
   const context = await browser.newContext({
     viewport: { width, height: 900 },
     colorScheme: "dark",
@@ -244,8 +275,7 @@ async function open(browser, url, width, name = null) {
     serviceWorkers: "block",
   });
   const page = await context.newPage();
-  // it only looks: nothing leaves this browser that is not a read
-  await page.route("**/*", (r) => (["GET", "HEAD"].includes(r.request().method()) ? r.continue() : r.abort()));
+  await onlyReads(page);
   const response = await page.goto(url, { waitUntil: "load", timeout: 60_000 });
   // lazy photos and the bands that wait to be seen
   for (let y = 0; y < (await page.evaluate(() => document.documentElement.scrollHeight)); y += 800) {
@@ -256,7 +286,7 @@ async function open(browser, url, width, name = null) {
   await page.waitForTimeout(800);
   // after the wait: a streamed 404 is painted once the page hydrates
   const screen = await page.evaluate(() => document.querySelector(".est[data-st]")?.getAttribute("data-st") ?? null);
-  const problem = name && pageProblem(name, { status: response?.status() ?? 0, screen });
+  const problem = entry && pageProblem(entry, { status: response?.status() ?? 0, screen, url: page.url() });
   if (problem) throw new Error(`No se ha comparado nada: ${url} ${problem}`);
   const sections = await page.evaluate(readSections);
   const broken = await page.evaluate(
@@ -334,9 +364,7 @@ async function main(argv) {
   const mockupFile = path.resolve(path.dirname(registryFile), registry.base ?? ".", entry.maqueta);
   if (!existsSync(mockupFile)) throw new Error(`No existe la maqueta ${mockupFile}`);
   const base = new URL(webBase);
-  const dir = output ?? path.join(tmpdir(), "juez-maquetas", name);
-  // only its own crops: --salida can be any folder
-  for (const w of WIDTHS) rmSync(path.join(dir, String(w)), { recursive: true, force: true });
+  const dir = freshDir(output ?? path.join(tmpdir(), "juez-maquetas", name));
 
   const { chromium } = await import("playwright");
   const { default: sharp } = await import("sharp");
@@ -355,18 +383,23 @@ async function main(argv) {
       WIDTHS.map(async (width) => {
         const [m, w] = await Promise.all([
           open(browser, pathToFileURL(mockupFile).href, width),
-          open(browser, url, width, name),
+          open(browser, url, width, entry),
         ]);
         if (entry.necesita === "velada" && !w.live) noLive = true;
         if (m.broken) notes.add(`la maqueta tiene ${m.broken} fotos rotas: esas no se pueden juzgar`);
         if (w.broken) notes.add(`la web tiene ${w.broken} fotos rotas`);
-        const { pairs, soloMaqueta, soloWeb } = pairSections(m.sections, w.sections, entry.pares);
+        const { pairs, porPosicion, soloMaqueta, soloWeb } = pairSections(m.sections, w.sections, entry.pares);
         paired[width] = pairs.length;
         diffs[width] = compareSections(m.sections, w.sections, pairs);
         const of = (page, i) => ({ shot: page.shot, section: page.sections[i] });
         const into = path.join(dir, String(width));
         mkdirSync(into, { recursive: true });
         for (const [i, k] of pairs) files.push(...(await saveCrops(sharp, into, `${two(i)}-${slug(title(m.sections[i]))}`, width, [of(m, i), of(w, k)])));
+        for (const [i, k] of porPosicion) {
+          const [a, b] = [title(m.sections[i]), title(w.sections[k])];
+          notes.add(`juntas solo por ir las primeras, SIN COMPARAR (mirar el recorte): «${a}» | «${b}»`);
+          files.push(...(await saveCrops(sharp, into, `${two(i)}-SIN-COMPARAR-${slug(a)}`, width, [of(m, i), of(w, k)])));
+        }
         for (const i of soloMaqueta) {
           if (width === 1440) notes.add(`solo en la maqueta: «${title(m.sections[i]) || "(sin titular)"}»`);
           files.push(...(await saveCrops(sharp, into, `${two(i)}-SOLO-MAQUETA-${slug(title(m.sections[i]))}`, width, [of(m, i), null])));

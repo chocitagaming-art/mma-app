@@ -1,10 +1,15 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
   compareSections,
+  freshDir,
   headline,
   markAccepted,
   mergeWidths,
+  nextEvent,
   norm,
   pageProblem,
   pairSections,
@@ -28,10 +33,10 @@ describe("juez-maquetas · pairing sections", () => {
     expect(norm("17.914 registros de Estadísticas")).toBe("registros de estadisticas");
   });
 
-  it("same heading, heading that contains the other, and the page header by position", () => {
+  it("same heading, heading that contains the other; the page header by position goes apart", () => {
     const maqueta = [section("Charles Oliveira"), section("Prochazka vs. Stirling"), section("HISTORIAL"), section("Próximos combates")];
     const web = [section("Islam Makhachev"), section("UFC Fight Night: Prochazka vs. Stirling"), section("Noticias"), section("Historial")];
-    expect(pairSections(maqueta, web)).toEqual({ pairs: [[0, 0], [1, 1], [2, 3]], soloMaqueta: [3], soloWeb: [2] });
+    expect(pairSections(maqueta, web)).toEqual({ pairs: [[1, 1], [2, 3]], porPosicion: [[0, 0]], soloMaqueta: [3], soloWeb: [2] });
   });
 
   it("a pair written in the registry wins over the text", () => {
@@ -42,7 +47,7 @@ describe("juez-maquetas · pairing sections", () => {
 
   it("a section without a heading is never paired by its empty text", () => {
     const vacia = section("");
-    expect(pairSections([section("A"), vacia], [section("A"), vacia])).toEqual({ pairs: [[0, 0]], soloMaqueta: [1], soloWeb: [1] });
+    expect(pairSections([section("A"), vacia], [section("A"), vacia])).toEqual({ pairs: [[0, 0]], porPosicion: [], soloMaqueta: [1], soloWeb: [1] });
   });
 });
 
@@ -138,16 +143,47 @@ describe("juez-maquetas · registry and crops", () => {
 // The review of 14-dic: pointed at a page that does not exist, it printed
 // «Avisos: 0 sitios» and exited 0.
 describe("juez-maquetas · never green without having compared", () => {
+  const at = (ruta) => `https://mmastatus.app${ruta}`;
+  const ficha = { pantalla: "ficha", ruta: "/fighters/[id]" };
+  const errores = { pantalla: "errores", ruta: "404, error y /offline" };
+
   it("a 404 is only the page of «errores»; the streamed one says 200 and counts too", () => {
-    expect(pageProblem("ficha", { status: 404, screen: "404" })).toMatch(/404/);
-    expect(pageProblem("ficha", { status: 200, screen: "404" })).toMatch(/404/);
-    expect(pageProblem("errores", { status: 404, screen: "404" })).toBeNull();
-    expect(pageProblem("ficha", { status: 200, screen: null })).toBeNull();
+    expect(pageProblem(ficha, { status: 404, screen: "404", url: at("/fighters/1") })).toMatch(/404/);
+    expect(pageProblem(ficha, { status: 200, screen: "404", url: at("/fighters/1") })).toMatch(/404/);
+    expect(pageProblem(errores, { status: 404, screen: "404", url: at("/una-ruta") })).toBeNull();
+    expect(pageProblem(ficha, { status: 200, screen: null, url: at("/fighters/1") })).toBeNull();
   });
 
   it("an error page is nobody's, not even of «errores»", () => {
-    expect(pageProblem("errores", { status: 500, screen: null })).toMatch(/500/);
-    expect(pageProblem("ficha", { status: 200, screen: "error" })).toMatch(/error/);
+    expect(pageProblem(errores, { status: 500, screen: null, url: at("/una-ruta") })).toMatch(/500/);
+    expect(pageProblem(ficha, { status: 200, screen: "error", url: at("/fighters/1") })).toMatch(/error/);
+  });
+
+  // Codex, 14-dic: asked for a fighter and sent to the home, it compared the home.
+  it.each([
+    ["/fighters/[id]", "/fighters/6493?tab=x#historial", true],
+    ["/fighters/[id]", "/", false],
+    ["/fighters/[id]", "/fighters", false],
+    ["/fighters", "/fighters/6493", false],
+    ["/", "/", true],
+    ["/", "/ufc-hoy", false],
+    ["/en-vivo (con velada)", "/en-vivo", true],
+    ["/en-vivo (con velada)", "/directo", false],
+    ["/privacidad, /aviso-legal, /creditos", "/creditos", true],
+    ["/privacidad, /aviso-legal, /creditos", "/contacto", false],
+    ["404, error y /offline", "/offline", true],
+    ["404, error y /offline", "/fighters", false],
+    ["cabecera y pie (todas)", "/ufc-hoy", true],
+  ])("the route «%s» and a page that ends in %s: %s", (ruta, end, ok) => {
+    const problem = pageProblem({ pantalla: "x", ruta }, { status: 200, screen: null, url: at(end) });
+    if (ok) expect(problem).toBeNull();
+    else expect(problem).toMatch(/no es la pantalla pedida/);
+  });
+
+  it("two different pages with the same font are nothing compared, not «0 diferencias»", () => {
+    const { pairs, porPosicion } = pairSections([section("Charles Oliveira")], [section("Próxima velada")]);
+    expect(porPosicion).toEqual([[0, 0]]);
+    expect(headline([], { 390: pairs.length, 1440: pairs.length })).toMatch(/SIN COMPARAR/);
   });
 
   it("with no paired section it says so, and never «0 avisos»", () => {
@@ -162,4 +198,56 @@ describe("juez-maquetas · never green without having compared", () => {
       "Avisos: 1 sitios, 2 diferencias",
     );
   });
+});
+
+describe("juez-maquetas · it only looks", () => {
+  it("each run writes in a folder of its own, and what was there stays", () => {
+    const out = mkdtempSync(path.join(tmpdir(), "juez-test-"));
+    try {
+      mkdirSync(path.join(out, "390"));
+      writeFileSync(path.join(out, "390", "ajeno.txt"), "de otro trabajo");
+      const [a, b] = [freshDir(out), freshDir(out)];
+      expect(a).not.toBe(b);
+      expect([a, b].map((d) => path.dirname(d))).toEqual([out, out]);
+      expect(existsSync(a) && existsSync(b)).toBe(true);
+      expect(readFileSync(path.join(out, "390", "ajeno.txt"), "utf8")).toBe("de otro trabajo");
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+    // and the script itself deletes nothing, whatever the folder
+    expect(readFileSync(new URL("./juez-maquetas.mjs", import.meta.url), "utf8")).not.toMatch(/\brm(Sync|dir)?\b|unlink/);
+  });
+
+  /** A browser whose home announces `href`; `calls`, what was asked of its page, in order. */
+  const fakeBrowser = (href) => {
+    const calls = [];
+    let filter;
+    const page = {
+      route: async (_, handler) => void (calls.push("route"), (filter = handler)),
+      goto: async () => void calls.push("goto"),
+      getByRole: () => ({ first: () => ({ getAttribute: async () => href }) }),
+      close: async () => {},
+    };
+    const verdict = (method) => {
+      let out;
+      filter({ request: () => ({ method: () => method }), continue: () => (out = "pasa"), abort: () => (out = "cortada") });
+      return out;
+    };
+    return { calls, verdict, newPage: async () => page };
+  };
+  const base = new URL("https://mmastatus.app");
+
+  it("the home where the next event is looked up: writes are cut BEFORE it opens", async () => {
+    const browser = fakeBrowser("/eventos/1104");
+    expect(await nextEvent(browser, base)).toBe("https://mmastatus.app/eventos/1104");
+    expect(browser.calls).toEqual(["route", "goto"]);
+    expect(["GET", "HEAD", "POST", "DELETE"].map(browser.verdict)).toEqual(["pasa", "pasa", "cortada", "cortada"]);
+  });
+
+  it.each(["https://otra.web/eventos/1104", "//otra.web/eventos/1104", "javascript:alert(1)", "/fighters/1104", "/eventos", "/eventos/1104/x", null])(
+    "a link that is not one of this site's events is not followed: %s",
+    async (href) => {
+      await expect(nextEvent(fakeBrowser(href), base)).rejects.toThrow(/--web/);
+    },
+  );
 });
