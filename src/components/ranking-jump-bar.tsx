@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 import {
+  GROUP_LABEL,
   divisionRow,
   pickActiveDivision,
   READING_BAND_PX,
@@ -66,6 +67,9 @@ const LINE_SLACK_PX = 8;
 // put (measured 21-oct). A visitor's own move is far longer: one wheel notch
 // is 100 px.
 const LANDING_DRIFT_PX = 48;
+
+// How long a swipe of the row may go on gliding after the finger leaves it.
+const SWIPE_GLIDE_MS = 1000;
 
 // Once per document. The first mount is the page's arrival, the only one that
 // may fix a shared link's landing; a later one is a client navigation back to
@@ -313,10 +317,23 @@ export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
   // callback after hydration lit «P4P» and pulled the row back to the start
   // from under a visitor already tabbing through it (measured 21-oct: focus
   // on «Medio», row at 0, the link 100 px out of sight).
+  // Back at the top of the page (clas-4) nothing is being read, and the row goes
+  // back to its start; before, it stayed on «Pesado». Only on the way back, never
+  // on the first null (hydration), and never against a hand on the row: a finger
+  // down, or the glide of the swipe it has just made.
   const { active } = view;
+  const wasActive = useRef<string | null>(null);
+  const hand = useRef({ down: false, until: 0 });
   useEffect(() => {
     const list = listRef.current;
-    if (!active || !list || list.contains(document.activeElement)) return;
+    const before = wasActive.current;
+    wasActive.current = active;
+    if (!list || list.contains(document.activeElement)) return;
+    if (!active) {
+      const handOnRow = hand.current.down || performance.now() < hand.current.until;
+      if (before && !handOnRow) list.scrollTo({ left: 0, behavior: reducedMotion() ? "auto" : "smooth" });
+      return;
+    }
     const link = list.querySelector<HTMLElement>(`a[href="#${CSS.escape(active)}"]`);
     if (link) revealInRow(list, link, reducedMotion() ? "auto" : "smooth");
   }, [active]);
@@ -408,6 +425,18 @@ export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
         <ul
           ref={listRef}
           className="ranking-jumpbar-list"
+          onTouchStart={() => {
+            hand.current.down = true;
+          }}
+          onTouchEnd={() => {
+            hand.current = { down: false, until: performance.now() + SWIPE_GLIDE_MS };
+          }}
+          onTouchCancel={() => {
+            hand.current = { down: false, until: performance.now() + SWIPE_GLIDE_MS };
+          }}
+          onWheel={(event) => {
+            if (event.deltaX !== 0) hand.current.until = performance.now() + SWIPE_GLIDE_MS;
+          }}
           // A focused link is never left under a fade: browsers only scroll
           // a focused element that is out of sight, and «Ligero» at 390 is in
           // sight but faded. Instant, like the browser's own focus scroll.
@@ -423,11 +452,18 @@ export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
             // rest of it lights too, in the foreground colour; the red line
             // (and aria-current, one link only) marks the one being read.
             const inView = !current && row.includes(jump.anchor);
+            const opensGroup = i === 0 || jumps[i - 1].group !== jump.group;
             return (
-              <li
-                key={jump.anchor}
-                data-group-start={i > 0 && jumps[i - 1].group !== jump.group ? "" : undefined}
-              >
+              <li key={jump.anchor} data-group-start={i > 0 && opensGroup ? "" : undefined}>
+                {/* Inside the group's first item, not one of its own as in the
+                    maquette: the list still counts its divisions, and the
+                    observer above sees the caption go with its link. Hidden
+                    from screen readers: the links' names say it. */}
+                {opensGroup ? (
+                  <span className="jump__g" aria-hidden="true">
+                    {GROUP_LABEL[jump.group]}
+                  </span>
+                ) : null}
                 <a
                   href={`#${jump.anchor}`}
                   aria-label={jump.name}

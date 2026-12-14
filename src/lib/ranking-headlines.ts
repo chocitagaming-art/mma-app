@@ -28,6 +28,14 @@ export function recordOf(entry: RankingEntry): string | null {
   return entry.wins != null ? formatRecord(entry.wins, entry.losses ?? 0, entry.draws ?? 0) : null;
 }
 
+// clas-2: the record inside a sentence, in one piece. Chromium breaks a line
+// after a hyphen, and the lede said «(12-» at the end of one and «0-0)» on the
+// next. Word joiners (U+2060) draw nothing and keep the hyphen the cards have
+// (a U+2011 would come from another font).
+function recordInSentence(entry: RankingEntry): string | null {
+  return recordOf(entry)?.replaceAll("-", "\u2060-\u2060") ?? null;
+}
+
 // «A», «A y B», «A, B y C».
 export function joinNames(names: string[]): string {
   if (names.length <= 1) return names.join("");
@@ -162,12 +170,12 @@ export function poundForPoundHeadline(
     sentences.push(`La excepción: ${lastName(run.exception.fighterName)}.`);
   } else {
     const first = lead.ranked[0];
-    const firstRecord = recordOf(first);
+    const firstRecord = recordInSentence(first);
     sentences.push(`El número 1 es ${first.fighterName}${firstRecord ? `, con ${firstRecord}` : ""}.`);
   }
   const queen = men && women ? women.ranked[0] : undefined;
   if (queen) {
-    const r = recordOf(queen);
+    const r = recordInSentence(queen);
     sentences.push(`En el femenino manda ${queen.fighterName}${r ? `, con ${r}` : ""}.`);
   }
   const lede = [sentences.join(" ")];
@@ -199,7 +207,7 @@ export function unbeatenHeadline(divisions: DivisionRanking[], female: boolean):
   for (const division of divisions) {
     division.ranked.forEach((entry, index) => {
       if (entry.losses === 0 && (entry.wins ?? 0) > 0) {
-        unbeaten.push(`${entry.fighterName} (${recordOf(entry)}, #${index + 1} del ${divisionInSentence(division)})`);
+        unbeaten.push(`${entry.fighterName} (${recordInSentence(entry)}, #${index + 1} del ${divisionInSentence(division)})`);
       }
     });
   }

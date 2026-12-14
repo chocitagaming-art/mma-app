@@ -491,9 +491,8 @@
     height: 1.25rem;
     stroke-width: 2.5;
   }
-  /* One row. On a phone it scrolls sideways within itself (14 links are some
-     950 px of text and padding: they fit from 1024, not at 390) and never
-     widens the page. Its padding is the page gutter (px-4, sm:px-6, lg:px-8)
+  /* One row. Where it does not fit (a phone, a tablet) it scrolls sideways
+     within itself and never widens the page. Its padding is the page gutter (px-4, sm:px-6, lg:px-8)
      minus the links' own, so the first label lines up with the heading above;
      scroll-padding keeps a link focused by Tab or followed by the row clear
      of the fades. */
@@ -513,6 +512,13 @@
        up with the heading above. */
     padding-inline: max(0px, calc(var(--gut) - var(--jumpbar-link-x)));
     scroll-padding-inline: var(--jumpbar-fade);
+  }
+  /* Tighter on a desktop: with the three captions the row is 1,271 px and fits
+     from 1280 (1,352 with the phone's padding; measured 14-dic, Chromium). */
+  @media (width >= 901px) {
+    .ranking-jumpbar-list {
+      --jumpbar-link-x: 0.45rem;
+    }
   }
   .ranking-jumpbar-list::-webkit-scrollbar {
     display: none;
@@ -540,14 +546,28 @@
     display: flex;
     flex-shrink: 0;
   }
-  /* The three groups (pound for pound, men, women), told apart by a short
-     rule and not by captions. final/clasificacion.html adds the captions
-     «LIBRA POR LIBRA», «MASCULINO», «FEMENINO» from 901 px (on a phone it
-     hides them too); left out on purpose. Measured on 28-nov (Chromium): the
-     14 links fit in one row from 1024 px (1024 of 1024, 1320 of the 1320 px
-     maximum); with the three captions the row is 1349-1379 px, so it would
-     scroll and fade at EVERY width, even 1920. The rule and the women's «(F)»
-     already say where each group starts. */
+  /* The three groups (pound for pound, men, women), told apart by a short rule
+     and, from 701 px, by their captions (clas-3, final/v2/
+     clasificacion-medio-cuerpo.html, .jump__g; the phone hides them there too). */
+  .ranking-jumpbar .jump__g {
+    display: none;
+  }
+  @media (width > 700px) {
+    .ranking-jumpbar .jump__g {
+      display: flex;
+      align-items: center;
+      padding-inline: 0.5em 0.3em;
+      font: 600 var(--t-xs)/1 var(--f-display);
+      font-stretch: 118%;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      color: var(--air-ink-3);
+    }
+    .ranking-jumpbar-list > li:first-child > .jump__g {
+      padding-left: var(--jumpbar-link-x);
+    }
+  }
   .ranking-jumpbar-list > li[data-group-start]::before {
     content: "";
     align-self: center;
