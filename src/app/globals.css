@@ -270,6 +270,17 @@
     border-radius: var(--radius-sm);
   }
   /* Condensed display face + tabular figures for stats */
+  /* glob-8: the browser's own surfaces in the site's colours. The selection is the
+     mock-up's red wash (--sel), but each text keeps its own colour: the mock-up's
+     --ink read 1.5:1 on the light plates (the winner's name). The bar: the mock-up's
+     dark track, with a thumb that can be seen (its --air-rule was 1.5:1; --air-ink-3
+     is 6.5:1). Only its colours: the width stays, so nothing on the page moves. */
+  html {
+    scrollbar-color: var(--air-ink-3) var(--air-bg-2);
+  }
+  ::selection {
+    background: var(--sel);
+  }
   .font-display {
     font-family: var(--font-saira), sans-serif;
   }
