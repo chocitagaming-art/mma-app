@@ -1208,6 +1208,7 @@ describe("LivePrediction con el modelo congelado: «Casas y modelo», dos agujas
     expect(html).toMatch(/class="ndl ndl--m" style="left:57%"/);
     expect(text(html)).toContain("Las casas: Rojas 71 %");
     expect(text(html)).toContain("El modelo: Azcona 57 %");
+    expect(html.match(/href="\/como-predecimos"/g)).toHaveLength(1); // [p-5]
     expect(html).toContain('role="img" aria-label="Las casas dan a Aitor Rojas un 71 %; el modelo, a Bruno Azcona un 57 %"');
     expect(html).not.toContain("verdict");
     expect(html).not.toContain("pr__wait");

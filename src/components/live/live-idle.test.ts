@@ -349,6 +349,9 @@ describe("LiveIdle · «semana»: the week, the schedule, where to watch it and 
     expect(out.match(/class="sala__pv[ "]/g)).toHaveLength(1);
     expect(text(out)).toContain("Pareja");
     expect(text(out)).toContain("Casas: Adesanya 53 %");
+    // [p-5] one link under the preview, another under the porra
+    const previa = out.slice(out.indexOf('aria-labelledby="previa-t"'), out.indexOf('aria-labelledby="porra-t"'));
+    expect(previa.match(/href="\/como-predecimos"/g)).toHaveLength(1);
   });
 
   it("[pro] with the switch on, the preview never sets the model against the bookmakers (no «las casas», no «coinciden», no %)", () => {

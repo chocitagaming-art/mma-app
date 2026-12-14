@@ -1,6 +1,7 @@
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { SplitBar } from "@/components/broadcast/split-bar";
+import { ComoCalculamos } from "@/components/como-calculamos";
 import { HowItEnds, WhatWeighed } from "@/components/forecast/forecast-board";
 import { ProOnly } from "@/components/pro-only";
 import { formatModelDate, formatWeightClass } from "@/lib/format";
@@ -98,6 +99,7 @@ export function PredictionSection({
             {loading ? "Prediciendo…" : unavailable ? "Reintentar" : "Predecir resultado"}
             <ArrowIcon />
           </button>
+          <ComoCalculamos />
         </div>
         {loading ? (
           <p className="pr__wait" role="status">

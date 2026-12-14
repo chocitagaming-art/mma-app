@@ -25,6 +25,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE}/clasificacion`, changeFrequency: "weekly", priority: 0.7 },
     { url: `${SITE}/tendencias`, changeFrequency: "daily", priority: 0.7 },
     { url: `${SITE}/enfrentamiento`, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${SITE}/como-predecimos`, changeFrequency: "monthly", priority: 0.5 },
     // Estaban construidas y sin una sola entrada de sitemap: Google no tenía
     // por dónde llegar. Son las MISMAS que le faltaban al pie de página, por
     // eso las dos cosas se arreglaron a la vez (ver `site-footer.tsx`).

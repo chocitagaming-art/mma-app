@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CalendarPlus, ExternalLink, Lock } from "lucide-react";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
+import { ComoCalculamos } from "@/components/como-calculamos";
 import { Plate } from "@/components/broadcast/plate";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { Titular } from "@/components/broadcast/titular";
@@ -549,6 +550,7 @@ function Revive({ event, fights }: { event: LastEventResults; fights: ReviveFigh
           antes de la velada. La película se dibuja por asalto: el acta no dice en qué segundo entró cada golpe, así que
           la barra del asalto en curso crece a ritmo constante hasta su total.
         </p>
+        {fights.some((f) => f.model) ? <ComoCalculamos /> : null}
       </div>
     </section>
   );
@@ -939,6 +941,7 @@ function Previa({
           <b>Pareja</b>: {TIER_MEDIA_MIN - 1} % o menos. «Congelado» es la cifra guardada antes de la velada, que ya no
           cambia; «Previa», la que el modelo recalcula cada mañana.{pro ? null : " Las casas, sin su margen."}
         </p>
+        <ComoCalculamos />
       </div>
     </section>
   );

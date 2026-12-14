@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { medirContrasteEnDegradados } from "./contraste-degradado";
 import { expectNoHorizontalOverflow, fakeYouTubeEmbeds } from "./helpers";
+import { esperarPie, fijarPie } from "./pie-asentado";
 
 // T8 de la película — la primera auditoría de accesibilidad automática del repo.
 //
@@ -64,6 +65,7 @@ const FICHAS = [
   { url: "/tendencias", que: "tendencias" },
   { url: "/tendencias?tipo=canales", que: "tendencias, canales" },
   { url: "/ufc-hoy", que: "hay UFC hoy" },
+  { url: "/como-predecimos", que: "cómo predecimos" },
 ] as const;
 
 // Las reglas se declaran por etiqueta y no por nombre: así, cuando axe añada
@@ -111,6 +113,11 @@ async function asentar(page: Page) {
       window.scrollTo(0, y);
       await new Promise((r) => requestAnimationFrame(() => r(null)));
     }
+  });
+  // [n-26] The footer's band brings its words by fetch once it is near: without
+  // waiting for them, the audit measured the poster (.p3e) only some times.
+  await esperarPie(page);
+  await page.evaluate(async () => {
     window.scrollTo(0, 0);
     await new Promise((r) => requestAnimationFrame(() => r(null)));
   });
@@ -325,6 +332,9 @@ test("los nodos que el resolvedor de degradados NO sabe medir siguen siendo los 
   // Two pages, two axe runs (h-8): give it the room of two tests.
   test.slow();
 
+  // [n-26] The footer's poster with the same words every day: with or without
+  // odds, on air or not, its nodes change with the card of the week.
+  await fijarPie(page);
   await page.goto("/fights/14232");
   await expect(page.locator("#main-content")).toBeVisible();
   await esperarTema(page);
@@ -374,6 +384,19 @@ test("los nodos que el resolvedor de degradados NO sabe medir siguen siendo los 
     "no hay ancestro con degradado · .pcsil__fig--r > .pcsil__cap", // silhouette caption: 10.81:1
     "no hay ancestro con degradado · .pcsil__fig--b > .pcsil__cap", // silhouette caption: 10.75:1
     // A blue corner's key figure (not on 14232) would be «.kf.kf--b…»: not listed until measured.
+    // [n-26] (14-dic-2026): the captions of the footer's poster (.p3e, 13-dic; «pNe»: the digit
+    // is replaced below too). Its box is solid --air-bg over the cage photo, but axe gives up on
+    // these eight («background gradient»), and it only met them when the poster's fetch won the
+    // race: hence the flake. Measured on the real pixels in e2e/jaula-contraste.spec.ts («los textos
+    // del cartel del pie», 320/390/768/1280 px, with a card ahead and on air), same at every width:
+    "no hay ancestro con degradado · .pNe__row--r > .pNe__cap > .pNe__n", // red's name: 18.06:1
+    "no hay ancestro con degradado · .pNe__row--r > .pNe__cap > small", // country and place: 10.81:1
+    "no hay ancestro con degradado · .pNe__row--r > .pNe__cap > .pNe__rec", // record: 18.06:1
+    "no hay ancestro con degradado · .pNe__row--r > .pNe__cap > .pNe__rec > i", // its label: 6.90:1
+    "no hay ancestro con degradado · .pNe__row--b > .pNe__cap > .pNe__n", // blue's name: 18.06:1
+    "no hay ancestro con degradado · .pNe__row--b > .pNe__cap > small", // country and place: 10.81:1
+    "no hay ancestro con degradado · .pNe__row--b > .pNe__cap > .pNe__rec", // record: 18.06:1
+    "no hay ancestro con degradado · .pNe__row--b > .pNe__cap > .pNe__rec > i", // its label: 6.90:1
   ];
   expect(
     degradados.sinResolver

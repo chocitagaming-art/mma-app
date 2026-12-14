@@ -13,7 +13,7 @@
 //
 // Subir SW_VERSION invalida todas las caches anteriores.
 
-const SW_VERSION = "v6"; // v6 (13-dic): n-23, the fonts come from the repo (new file names). v5 (8-dic): d-9, /offline always dark (no next-themes, html.dark). Pinned by src/app/sw-version.test.ts. v4 (1-dic): u-c7, /offline with the new footer logo and no stale card (v3, 28-nov: s22 new logo in the header)
+const SW_VERSION = "v7"; // v7 (14-dic): p-5, the root layout mounts HashHistory. v6 (13-dic): n-23, the fonts come from the repo (new file names). v5 (8-dic): d-9, /offline always dark (no next-themes, html.dark). Pinned by src/app/sw-version.test.ts. v4 (1-dic): u-c7, /offline with the new footer logo and no stale card (v3, 28-nov: s22 new logo in the header)
 const STATIC_CACHE = `mma-static-${SW_VERSION}`;
 const OFFLINE_CACHE = `mma-offline-${SW_VERSION}`;
 const OFFLINE_URL = "/offline";

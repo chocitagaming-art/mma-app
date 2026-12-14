@@ -62,6 +62,12 @@ describe("PredictionSection (/enfrentamiento)", () => {
 // [d-19] Inventory of 8-dic-2026, finding 1: the waiting note promised «hasta
 // un minuto» while the client gave up at 15 s. Now it retries once by itself
 // after a timeout (two tries of PREDICT_TIMEOUT_MS), and the note says so.
+describe("PredictionSection: «¿Cómo lo calculamos?» [p-5]", () => {
+  it("one link to the page, beside the button", () => {
+    expect(render().match(/href="\/como-predecimos"/g)).toHaveLength(1);
+  });
+});
+
 describe("PredictionSection: the wait says what the client really waits", () => {
   it("«hasta medio minuto», never «un minuto»", async () => {
     const { PREDICT_TIMEOUT_MS } = await import("@/components/market-model-comparison");
