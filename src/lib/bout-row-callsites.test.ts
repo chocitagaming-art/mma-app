@@ -2,11 +2,14 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { ROW_LAYOUTS } from "@/components/event-bout-row-layout";
+
 // QUIÉN PINTA LA FILA DE CARTELERA, Y CON QUÉ CARAS.
 //
 // <EventBoutRow> tiene dos tamaños de cara (headshotSize, ver ROW_LAYOUTS en
 // components/event-bout-row-layout.ts): la fila grande (72/96 px, con el
-// original de ufc.com) y la de siempre (36/48). Qué sitio pide cuál lo decidió
+// original de ufc.com, en la placa del color de su esquina) y la pequeña (36/48,
+// en placa gris: el dueño, 14-dic, n-27). Qué sitio pide cuál lo decidió
 // el dueño, y no se deduce de nada: el 29-oct-2026 la portada («ponemos las
 // fotos de las cabezas más grandes y nítidas») y el 30-oct la cartelera de
 // /eventos/[id] y /ufc-hoy, y esa misma noche /en-vivo (el «Ver en directo» de
@@ -74,7 +77,7 @@ const MAPA: Record<string, "large" | "default"> = {
   // en directo (s22, tanda 4, «evento-en-directo-intacto»): fuera del directo
   // la ficha pinta su variante propia, EventCardRow (components/evento/).
   "app/eventos/[id]/page.tsx · section.bouts": "large",
-  // Las canceladas de la ficha: plegadas, al 70 % y PEQUEÑAS a propósito.
+  // Las canceladas de la ficha: plegadas, PEQUEÑAS y en gris a propósito.
   "app/eventos/[id]/page.tsx · event.cancelledBouts": "default",
   // /ufc-hoy, la cartelera de la velada (30-oct), SOLO mientras la velada está
   // en directo (s22, tanda 4): fuera del directo pinta EventCardRow, como la ficha.
@@ -92,7 +95,7 @@ describe("sitios que pintan EventBoutRow", () => {
   });
 
   for (const [clave, tamano] of Object.entries(MAPA)) {
-    it(`🔴 ${clave} → ${tamano === "large" ? "la fila grande" : "la de siempre"}`, () => {
+    it(`🔴 ${clave} → ${tamano === "large" ? "la fila grande" : "la pequeña"}`, () => {
       const sitio = sitios.find((s) => s.clave === clave);
       expect(sitio, `${clave} ya no pinta <EventBoutRow>`).toBeDefined();
       expect(sitio?.tamano, `${clave}: headshotSize`).toBe(tamano);
@@ -103,6 +106,16 @@ describe("sitios que pintan EventBoutRow", () => {
 // /en-vivo pinta su cartelera con <LiveBoutRow> (tanda 6b, B12), la fila del
 // directo de final/v2/directo.html: si vuelve la de siempre, ROJO aquí y no un
 // sitio nuevo en el mapa de arriba que pase desapercibido.
+// n-27: el rojo y el azul son la esquina; en una pelea que no se celebra no hay
+// esquinas, y el gris lo dice (el dueño, 14-dic: «placa inclinada pequeña y en
+// gris»).
+describe("la placa de cada fila", () => {
+  it("🔴 la grande, del color de su esquina; la pequeña, gris", () => {
+    expect(ROW_LAYOUTS.large.cornerColour).toBe(true);
+    expect(ROW_LAYOUTS.default.cornerColour).toBe(false);
+  });
+});
+
 describe("/en-vivo pinta LiveBoutRow", () => {
   it("🔴 app/en-vivo pinta <LiveBoutRow y ningún <EventBoutRow", () => {
     const rutas = recorrerTsx("app/en-vivo/");

@@ -20,7 +20,10 @@ import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } fro
 //   · /eventos/1100 (Doha, fija): la racha al desplegar, la más reciente a la
 //     izquierda, antes de la velada y sin la pelea cancelada.
 //   · El próximo evento: caras a color, «Favorito de las casas», el póster.
-//   · Las canceladas, plegadas, siguen a 36/48 px con la fila de siempre.
+//   · Las canceladas, plegadas, siguen a 36/48 px; desde n-27 (14-dic) en placa
+//     gris. Ellas y la fila del directo no se alcanzan navegando (hace falta un
+//     evento con canceladas o una velada en marcha): se miden SIEMPRE metiendo
+//     en la página su HTML guardado (src/components/__snapshots__/).
 //   · /ufc-hoy con la fila propia (la del directo solo en directo) y /en-vivo,
 //     con la fila del directo de la tanda 6b (LiveBoutRow, caras de 40/36 px).
 //   · El esqueleto de carga de la ficha cae donde cae la página.
@@ -47,8 +50,10 @@ const SM = 640;
 const LADO = (ancho: number) => (ancho >= SM ? 96 : 72);
 const LADO_PEQUENO = (ancho: number) => (ancho >= SM ? 48 : 36);
 const CHEVRON = (ancho: number) => (ancho >= SM ? 40 : 36);
-// (72 − 2) × 1,6 y (96 − 2) × 1,6: el ancho al que se pinta la cara de ufc.com.
-const SIZES = "(min-width: 640px) 150px, 112px";
+// La placa (PlateFace, n-27) es 1,02 veces más ancha que alta.
+const PLACA = 1.02;
+// 72 × 1,6 y 96 × 1,6: el ancho al que se pinta la cara de ufc.com.
+const SIZES = "(min-width: 640px) 154px, 116px";
 // gap-1.5 entre el nombre y su ranking: 6 px. Con flex-1 eran 27-135.
 const RANGO_MAX_PX = 8;
 const TOLERANCIA_PX = 1;
@@ -313,7 +318,7 @@ async function comprobarFilasGrandes(page: Page, donde: string, width: number): 
   expect(m.caras, `${donde} a ${width}: no se midieron las dos caras de cada fila`).toHaveLength(m.filas * 2);
   expect.soft(m.fallos, `${donde} a ${width}: piezas fuera de su sitio`).toEqual([]);
   for (const cara of m.caras) {
-    expect.soft(cara.ancho, `${donde} a ${width}: ${cara.donde} mide ${cara.ancho} px de ancho`).toBeCloseTo(lado, 0);
+    expect.soft(cara.ancho, `${donde} a ${width}: ${cara.donde} mide ${cara.ancho} px de ancho`).toBeCloseTo(lado * PLACA, 0);
     expect.soft(cara.alto, `${donde} a ${width}: ${cara.donde} mide ${cara.alto} px de alto`).toBeCloseTo(lado, 0);
   }
   for (const cara of m.caras.filter((c) => GUARDADA.test(c.src))) {
@@ -707,6 +712,72 @@ test("el próximo evento: el estelar en cara a cara, con «Próxima velada» y �
   }
 });
 
+// n-27 (14-dic): neither row can be reached on a normal weekday, so nothing
+// measured them between nights. Their saved HTML (pinned to the component by
+// event-bout-row.test.ts), in the real page with its real CSS, every day.
+const COPIAS = path.join(__dirname, "..", "src", "components", "__snapshots__");
+
+async function meterFila(page: Page, copia: string, cancelada: boolean): Promise<void> {
+  const html = readFileSync(path.join(COPIAS, `event-bout-row.${copia}.html`), "utf8");
+  await page.evaluate(
+    ({ html, cancelada }) => {
+      document.querySelector("#fila-guardada")?.remove();
+      const caja = document.createElement("div");
+      caja.id = "fila-guardada";
+      caja.className = "evd";
+      caja.innerHTML = cancelada
+        ? `<section class="band"><div class="wrap"><details open class="ev-cancel"><summary>Peleas canceladas (1)</summary><div class="ev-cancel__rows">${html}</div></details></div></section>`
+        : `<section class="band"><div class="wrap"><div class="board">${html}</div></div></section>`;
+      document.querySelector("main")!.prepend(caja);
+    },
+    { html, cancelada },
+  );
+}
+
+test("la fila del directo, de su copia guardada: cada pieza en su sitio de 320 a 1440, en la placa de su esquina", async ({
+  page,
+}) => {
+  await abrirTarjeta(page, DOHA);
+  for (const copia of ["fila-grande.terminada", "fila-grande.por-empezar"]) {
+    await meterFila(page, copia, false);
+    for (const width of [320, ...ANCHOS_CORTOS, 1440]) {
+      const m = await comprobarFilasGrandes(page, copia, width);
+      expect(m.filas, `${copia} a ${width}`).toBe(1);
+      expect(m.chevrons, `${copia} a ${width}: sin el botón de la comparativa`).toBe(1);
+      // El ganador dice GANA; el perdedor, en gris. Sin resultado, ni lo uno ni lo otro.
+      const terminada = copia.endsWith("terminada");
+      expect.soft(m.insignias.GANA, `${copia} a ${width}: GANA`).toBe(terminada ? 1 : 0);
+      expect.soft(m.insignias["TÍTULO"], `${copia} a ${width}: Título`).toBe(1);
+      const placas = await page.locator("#fila-guardada .pf").evaluateAll((els) => els.map((el) => [...el.classList]));
+      expect.soft(placas[0], `${copia}: la roja`).toContain("pf--red");
+      expect.soft(placas[1], `${copia}: la azul`).toContain("pf--blue");
+      expect.soft(placas.map((c) => c.includes("pf--dim")), `${copia}: en gris, solo quien pierde`).toEqual([false, terminada]);
+    }
+  }
+});
+
+test("la fila de «Peleas canceladas», de su copia guardada: pequeña, en placa gris y cada pieza en su sitio", async ({
+  page,
+}) => {
+  await abrirTarjeta(page, DOHA);
+  await meterFila(page, "fila-de-siempre.sin-comparativa", true);
+  for (const width of [320, ...ANCHOS_CORTOS, 1440]) {
+    await asentar(page, width);
+    const m = await medir(page, "canceladas");
+    expect(m.filas, `a ${width}`).toBe(1);
+    expect.soft(m.fallos, `a ${width}: piezas fuera de su sitio`).toEqual([]);
+    for (const cara of m.caras) {
+      expect.soft(cara.alto, `a ${width}: ${cara.donde}`).toBeCloseTo(LADO_PEQUENO(width), 0);
+      expect.soft(cara.ancho, `a ${width}: ${cara.donde}`).toBeCloseTo(LADO_PEQUENO(width) * PLACA, 0);
+      // The copy is rendered outside Next, with next/image's own srcset: what must
+      // not be there is ufc.com's original.
+      expect.soft(cara.srcset ?? "", `${cara.donde} sin original`).not.toContain("500w");
+    }
+    await expect(page.locator("#fila-guardada .pf--none")).toHaveCount(2);
+    await expectNoHorizontalOverflow(page, `canceladas a ${width}`);
+  }
+});
+
 test("las «Peleas canceladas» de un evento futuro siguen pequeñas (36/48 px)", async ({ page }) => {
   // La de la semana, si tiene; si no, la primera de «Próximos» que tenga.
   await page.goto("/eventos");
@@ -730,7 +801,7 @@ test("las «Peleas canceladas» de un evento futuro siguen pequeñas (36/48 px)"
     expect(m.filas, `${conCanceladas} a ${width}: no se ven las canceladas al abrirlas`).toBeGreaterThan(0);
     expect.soft(m.fallos, `${conCanceladas} a ${width}: canceladas fuera de su sitio`).toEqual([]);
     for (const cara of m.caras) {
-      expect.soft(cara.ancho, `${conCanceladas} a ${width}: cancelada ${cara.donde}`).toBeCloseTo(LADO_PEQUENO(width), 0);
+      expect.soft(cara.alto, `${conCanceladas} a ${width}: cancelada ${cara.donde}`).toBeCloseTo(LADO_PEQUENO(width), 0);
       expect.soft(cara.srcset, `${conCanceladas}: cancelada ${cara.donde} sin original`).toBeNull();
     }
     // Y la cartelera de al lado, con su fila propia (s22, tanda 4: antes la

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { EventBoutRow } from "@/components/event-bout-row";
-import { FighterHeadshot } from "@/components/fighter-headshot";
+import { PlateFace } from "@/components/plate-face";
 import type { EventBout, EventBoutFighter } from "@/lib/types";
 
 // LAS CARAS DE LA FILA DE CARTELERA, pintadas en servidor (sin DOM: la
@@ -12,20 +12,25 @@ import type { EventBout, EventBoutFighter } from "@/lib/types";
 //
 // El dueño, el 29-oct-2026, sobre el «Último evento» de la portada: «ponemos
 // las fotos de las cabezas más grandes y nítidas»; y el 30-oct, la misma fila
-// grande en la cartelera de /eventos/[id], en /ufc-hoy y en /en-vivo. Las
-// «Peleas canceladas» de la ficha se quedan con la de siempre (quién pide qué
-// lo fija src/lib/bout-row-callsites.test.ts). Lo que se juzga aquí:
+// grande en la cartelera de /eventos/[id] y en /ufc-hoy. Las «Peleas
+// canceladas» de la ficha se quedan con la pequeña (quién pide qué lo fija
+// src/lib/bout-row-callsites.test.ts). n-27 (el dueño, 14-dic): las caras
+// dejan el cuadradito y van en la placa inclinada, del color de su esquina en
+// la grande y GRIS en las canceladas. Lo que se juzga aquí:
 //   · La fila grande: 72 px en el móvil y 96 desde sm, con el original de
 //     ufc.com en el srcset y un `sizes` EXACTO (el ancho al que se pinta la
-//     foto, no el de la caja).
-//   · El ganador conserva su anillo verde.
+//     foto, no el de la placa).
+//   · El perdedor, en gris, y solo él; el ganador dice GANA. Hasta el 14-dic,
+//     un anillo verde.
 //   · Con rankings (eventos futuros), el #12 va pegado al nombre: el nombre de
 //     la fila grande no lleva flex-1.
 //   · La fila grande con lo que añade el marcador del directo de /en-vivo: el
 //     panel de estadísticas abierto (el combate en curso), con resultado
 //     (terminado) y con rankings (por empezar).
-//   · Sin pedirlo, la fila es la de siempre, byte a byte: el HTML de a5d3ad2
-//     (__snapshots__/) y las mismas props de la cara (el payload RSC no crece).
+//   · El HTML de las dos filas, guardado en __snapshots__/: e2e/
+//     diseno-viejo.spec.ts y e2e/evento-caras.spec.ts lo meten en la página de
+//     verdad, porque navegando no se llega (hace falta una velada en marcha, o
+//     un evento con canceladas).
 
 // El estelar del UFC 333 (consulta de solo lectura del 29-oct-2026): cara de
 // ufc.com del estilo event_results en la roja, de ESPN en la azul.
@@ -79,16 +84,15 @@ const ESTELAR: EventBout = {
   }),
 };
 
-// Lo que la portada pide: el ancho al que se PINTA la cara de ufc.com (1,6:1
-// cubriendo una caja cuadrada con 1 px de borde): (72 − 2) × 1,6 = 112 y
-// (96 − 2) × 1,6 = 150,4.
-const SIZES_PORTADA = "(min-width: 640px) 150px, 112px";
+// El ancho al que se PINTA la cara de ufc.com (1,6:1, del alto de la placa):
+// 72 × 1,6 = 115,2 y 96 × 1,6 = 153,6.
+const SIZES_GRANDE = "(min-width: 640px) 154px, 116px";
 
 type Cara = { caja: string; img: string };
 
-/** La caja (el <div> de FighterHeadshot) y el <img> de la cara de `nombre`. */
+/** La placa (el <span class="pf …"> de PlateFace) y el <img> de la cara de `nombre`. */
 function cara(html: string, nombre: string): Cara {
-  for (const [, caja, img] of html.matchAll(/<div class="([^"]*)"><img ([^>]*)>/g)) {
+  for (const [, caja, img] of html.matchAll(/<span class="(pf [^"]*)"[^>]*><span class="pf__cut"><div class="[^"]*"><img ([^>]*)>/g)) {
     if (img.includes(`alt="Foto de ${nombre}"`)) return { caja, img };
   }
   throw new Error(`no encuentro la cara de ${nombre}`);
@@ -124,33 +128,34 @@ const SIN_PELEAR: EventBout = {
 describe("la fila de cartelera grande (headshotSize «large»)", () => {
   it("🔴 la cara de ufc.com: 72 px en el móvil y 96 desde sm, con el original y su sizes exacto", () => {
     const { caja, img } = cara(fila({ headshotSize: "large" }), "Alexander Volkanovski");
-    expect(caja).toMatch(/(^| )size-18( |$)/);
-    expect(caja).toMatch(/(^| )sm:size-24( |$)/);
-    expect(caja).not.toMatch(/size-9|size-12/);
+    expect(caja.split(" ")).toEqual(expect.arrayContaining(["pf--red", "[--h:72px]", "sm:[--h:96px]"]));
+    expect(caja).not.toMatch(/36px|48px|rounded|border/);
     expect(img).toContain('data-headshot-quality="hd"');
     expect(atributo(img, "srcset")).toBe(
       `${VOLKANOVSKI} 256w, https://www.ufc.com/images/2026-01/VOLKANOVSKI_ALEXANDER_BELT_01-31.png 500w`,
     );
-    expect(atributo(img, "sizes")).toBe(SIZES_PORTADA);
+    expect(atributo(img, "sizes")).toBe(SIZES_GRANDE);
   });
 
   it("🔴 la cara de ESPN (sin original que ofrecer): la misma caja grande", () => {
     const { caja, img } = cara(fila({ headshotSize: "large" }), "Movsar Evloev");
-    expect(caja).toMatch(/(^| )size-18( |$)/);
-    expect(caja).toMatch(/(^| )sm:size-24( |$)/);
+    expect(caja.split(" ")).toEqual(expect.arrayContaining(["pf--blue", "[--h:72px]", "sm:[--h:96px]"]));
     // Un PNG de 600×436: ya es nítido a 3x en una caja de 96. No hay srcset HD.
     expect(img).not.toContain('data-headshot-quality="hd"');
     expect(img).not.toContain("500w");
   });
 
-  it("el ganador conserva su anillo verde, y solo él", () => {
+  it("el perdedor en gris (placa y nombre), y solo él", () => {
     const html = fila({ headshotSize: "large" });
-    expect(cara(html, "Alexander Volkanovski").caja).toMatch(/(^| )ring-win( |$)/);
-    expect(cara(html, "Movsar Evloev").caja).not.toContain("ring-");
-    // Con la azul ganadora, el anillo cambia de esquina.
+    expect(cara(html, "Alexander Volkanovski").caja).not.toContain("pf--dim");
+    expect(cara(html, "Movsar Evloev").caja).toMatch(/(^| )pf--dim( |$)/);
+    expect(html.match(/bout__n--lose/g)).toHaveLength(1);
+    expect(html.indexOf("bout__n--lose")).toBeGreaterThan(html.indexOf(">Alexander Volkanovski<"));
+    // Con la azul ganadora, el gris cambia de esquina.
     const azul = fila({ headshotSize: "large", bout: { ...ESTELAR, winnerId: 2 } });
-    expect(cara(azul, "Movsar Evloev").caja).toMatch(/(^| )ring-win( |$)/);
-    expect(cara(azul, "Alexander Volkanovski").caja).not.toContain("ring-");
+    expect(cara(azul, "Movsar Evloev").caja).not.toContain("pf--dim");
+    expect(cara(azul, "Alexander Volkanovski").caja).toMatch(/(^| )pf--dim( |$)/);
+    expect(azul.indexOf("bout__n--lose")).toBeLessThan(azul.indexOf(">Alexander Volkanovski<"));
   });
 
   // d-2 (1-dic-2026): la portada ya no pinta esta fila («Resultados» usa
@@ -185,8 +190,7 @@ describe("la fila grande con lo del marcador del directo: en curso, terminado y 
   function cajasGrandes(html: string): void {
     for (const nombre of ["Alexander Volkanovski", "Movsar Evloev"]) {
       const { caja } = cara(html, nombre);
-      expect(caja, nombre).toMatch(/(^| )size-18( |$)/);
-      expect(caja, nombre).toMatch(/(^| )sm:size-24( |$)/);
+      expect(caja.split(" "), nombre).toEqual(expect.arrayContaining(["[--h:72px]", "sm:[--h:96px]"]));
     }
   }
 
@@ -210,7 +214,7 @@ describe("la fila grande con lo del marcador del directo: en curso, terminado y 
     expect(lineaDelNombre(html, "Alexander Volkanovski").rango).toBe("C");
   });
 
-  it("terminado: GANA, el anillo y el resultado en el centro; el panel, cerrado", () => {
+  it("terminado: GANA, el perdedor en gris y el resultado en el centro; el panel, cerrado", () => {
     const html = fila({
       headshotSize: "large",
       showRanks: true,
@@ -220,7 +224,7 @@ describe("la fila grande con lo del marcador del directo: en curso, terminado y 
     cajasGrandes(html);
     expect(html).toContain('aria-expanded="false"');
     expect(html).toContain("grid-rows-[0fr]");
-    expect(cara(html, "Alexander Volkanovski").caja).toMatch(/(^| )ring-win( |$)/);
+    expect(cara(html, "Movsar Evloev").caja).toMatch(/(^| )pf--dim( |$)/);
     expect(html).toMatch(/text-win">GANA</);
     expect(html).toContain("R2 · 4:54");
   });
@@ -230,22 +234,20 @@ describe("la fila grande con lo del marcador del directo: en curso, terminado y 
     cajasGrandes(html);
     expect(html).toContain('aria-label="Ver comparativa física"');
     expect(html).toContain('aria-expanded="false"');
-    expect(html).not.toContain("ring-win");
+    expect(html).not.toContain("pf--dim");
     expect(lineaDelNombre(html, "Movsar Evloev").rango).toBe("#1");
   });
 });
 
 describe("la fila de cartelera sin pedir nada (las «Peleas canceladas» de /eventos/[id])", () => {
-  // Guarda, no rojo: esto ya era así antes del cambio y tiene que seguir
-  // siéndolo.
-  const DEFAULT_CAJA =
-    "relative overflow-hidden rounded-md border border-border bg-muted size-9 shrink-0 sm:size-12";
+  // n-27 (el dueño, 14-dic): la placa inclinada PEQUEÑA y en GRIS, discreta.
+  const DEFAULT_CAJA = "pf pf--none [--h:36px] opacity-75 sm:[--h:48px]";
 
-  // 🪤 BYTE A BYTE: el HTML de la fila de siempre, congelado en a5d3ad2 (el
-  // commit de producción del 30-oct) en __snapshots__/. Cualquier clase de
-  // más, de menos o en otro orden lo pone en rojo. Se escribió corriendo este
-  // mismo test contra a5d3ad2; no se regenera (`vitest -u`) para «arreglar» un
-  // rojo: un rojo aquí es la fila de siempre cambiando.
+  // 🪤 BYTE A BYTE: el HTML de la fila, guardado en __snapshots__/. Cualquier
+  // clase de más, de menos o en otro orden lo pone en rojo. Se regeneró el
+  // 14-dic con n-27 (la de antes sigue en e2e/fixtures/fila-vieja.html, como
+  // control del juez); no se regenera (`vitest -u`) para «arreglar» un rojo:
+  // un rojo aquí es la fila cambiando, y hay que mirarla en el navegador.
   const SIN_FICHA = (f: EventBoutFighter): EventBoutFighter => ({
     ...f,
     heightCm: null,
@@ -272,6 +274,17 @@ describe("la fila de cartelera sin pedir nada (las «Peleas canceladas» de /eve
       );
     });
   }
+  const GRANDES: Record<string, Partial<Parameters<typeof EventBoutRow>[0]>> = {
+    terminada: {},
+    "por-empezar": { showRanks: true, bout: SIN_PELEAR },
+  };
+  for (const [caso, props] of Object.entries(GRANDES)) {
+    it(`la fila grande, guardada para las pruebas de navegador: ${caso}`, async () => {
+      await expect(fila({ headshotSize: "large", ...props })).toMatchFileSnapshot(
+        `./__snapshots__/event-bout-row.fila-grande.${caso}.html`,
+      );
+    });
+  }
 
   it("el nombre sigue con flex-1", () => {
     const html = fila({ showRanks: true });
@@ -279,10 +292,11 @@ describe("la fila de cartelera sin pedir nada (las «Peleas canceladas» de /eve
     expect(lineaDelNombre(html, "Movsar Evloev").clase).toBe("min-w-0 flex-1 truncate");
   });
 
-  it("las caras siguen a 36/48 px y sin el original de ufc.com", () => {
-    const html = fila();
-    expect(cara(html, "Alexander Volkanovski").caja).toBe(`${DEFAULT_CAJA} ring-2 ring-win`);
+  it("las caras siguen a 36/48 px, en placa gris y sin el original de ufc.com", () => {
+    const html = fila({ bout: SIN_PELEAR });
+    expect(cara(html, "Alexander Volkanovski").caja).toBe(DEFAULT_CAJA);
     expect(cara(html, "Movsar Evloev").caja).toBe(DEFAULT_CAJA);
+    expect(html).not.toMatch(/pf--(red|blue)/);
     expect(html).not.toContain('data-headshot-quality="hd"');
     expect(html).not.toContain("500w");
   });
@@ -293,33 +307,30 @@ describe("la fila de cartelera sin pedir nada (las «Peleas canceladas» de /eve
       panelDefaultOpen: true,
       showRanks: true,
     });
-    expect(cara(html, "Alexander Volkanovski").caja).toBe(`${DEFAULT_CAJA} ring-2 ring-win`);
+    expect(cara(html, "Alexander Volkanovski").caja).toBe(DEFAULT_CAJA);
     expect(html).not.toContain('data-headshot-quality="hd"');
   });
 
-  // 🪤 El HTML igual no basta: FighterHeadshot es de cliente, así que sus props
-  // viajan en el payload RSC, y React Flight escribe una prop PRESENTE con valor
-  // undefined como «"quality":"$undefined"» (unos 44 bytes por cara, en cada
-  // router.refresh de /en-vivo). La fila de siempre le pasa las mismas props
-  // que antes, en el mismo orden (Flight las escribe en ese orden).
-  it("🔴 el payload RSC tampoco cambia: la cara recibe las props de antes, ni quality ni sizes", () => {
+  // El HTML igual no basta: lo que la fila NO pide (el original de ufc.com y su
+  // ancho) tampoco debe llegar a la cara, ni como undefined.
+  it("🔴 la cara pequeña no pide ni quality ni sizes", () => {
     for (const props of [{}, { statsPanel: createElement("div", null, "stats"), panelDefaultOpen: true }]) {
       const caras = propsDeLasCaras(EventBoutRow({ bout: ESTELAR, ...props }));
       expect(caras).toHaveLength(2);
       for (const cara of caras) {
-        expect(Object.keys(cara)).toEqual(["name", "headshotUrl", "division", "size", "className"]);
+        expect(Object.keys(cara)).toEqual(["name", "headshotUrl", "division", "corner", "dim", "className"]);
       }
     }
   });
 });
 
-/** Las props con que la fila llama a FighterHeadshot, buscadas en el árbol de
+/** Las props con que la fila llama a PlateFace, buscadas en el árbol de
  *  elementos SIN pintarlo (en cualquier prop: la fila va en `row` del acordeón). */
 function propsDeLasCaras(nodo: unknown): Record<string, unknown>[] {
   if (Array.isArray(nodo)) return nodo.flatMap(propsDeLasCaras);
   if (!isValidElement(nodo)) return [];
   const props = nodo.props as Record<string, unknown>;
-  const propias = nodo.type === FighterHeadshot ? [props] : [];
+  const propias = nodo.type === PlateFace ? [props] : [];
   return [...propias, ...Object.values(props).flatMap(propsDeLasCaras)];
 }
 
@@ -333,13 +344,13 @@ describe("i8: empate y sin resultado en la fila", () => {
     method,
   });
 
-  it.each(["S-DEC", "M-DEC", "Other"])("%s sin ganador → EMPATE, sin GANA ni anillo", (method) => {
+  it.each(["S-DEC", "M-DEC", "Other"])("%s sin ganador → EMPATE, sin GANA ni caras en gris", (method) => {
     for (const headshotSize of ["default", "large"] as const) {
       const html = fila({ headshotSize, bout: SIN_GANADOR(method) });
       expect(html).toContain("EMPATE");
       expect(html).not.toContain("SIN RESULTADO");
       expect(html).not.toContain("GANA");
-      expect(html).not.toContain("ring-win");
+      expect(html).not.toMatch(/pf--dim|bout__n--lose/);
     }
   });
 
@@ -350,7 +361,7 @@ describe("i8: empate y sin resultado en la fila", () => {
       expect(html).toContain("SIN RESULTADO");
       expect(html).not.toContain("EMPATE");
       expect(html).not.toContain("GANA");
-      expect(html).not.toContain("ring-win");
+      expect(html).not.toMatch(/pf--dim|bout__n--lose/);
     },
   );
 
@@ -367,10 +378,10 @@ describe("i8: empate y sin resultado en la fila", () => {
     expect(html).not.toContain("SIN RESULTADO");
   });
 
-  it("ganador con method null: GANA y anillo en su esquina, sin rótulo", () => {
+  it("ganador con method null: GANA y el otro en gris, sin rótulo", () => {
     const html = fila({ bout: { ...ESTELAR, method: null, endRound: null, endTime: null } });
     expect(html).toMatch(/text-win">GANA</);
-    expect(cara(html, "Alexander Volkanovski").caja).toMatch(/(^| )ring-win( |$)/);
+    expect(cara(html, "Movsar Evloev").caja).toMatch(/(^| )pf--dim( |$)/);
     expect(html).not.toContain("EMPATE");
     expect(html).not.toContain("SIN RESULTADO");
   });
@@ -425,7 +436,7 @@ describe("EventBoutRow: bandera + país en cada esquina", () => {
   it("Australia → «Australia», Russia → «Rusia», visible on the phone too", () => {
     const html = fila();
     expect(html).not.toContain("hidden sm:inline-block");
-    expect(html).toMatch(/<span class="pais pais--s font-sans"><img class="pais__b" src="https:\/\/flagcdn\.com\/au\.svg"[^>]*\/><span class="pais__n">Australia<\/span><\/span>/);
-    expect(html).toMatch(/<span class="pais pais--s font-sans"><img class="pais__b" src="https:\/\/flagcdn\.com\/ru\.svg"[^>]*\/><span class="pais__n">Rusia<\/span><\/span>/);
+    expect(html).toMatch(/<span class="pais pais--s"><img class="pais__b" src="https:\/\/flagcdn\.com\/au\.svg"[^>]*\/><span class="pais__n">Australia<\/span><\/span>/);
+    expect(html).toMatch(/<span class="pais pais--s"><img class="pais__b" src="https:\/\/flagcdn\.com\/ru\.svg"[^>]*\/><span class="pais__n">Rusia<\/span><\/span>/);
   });
 });

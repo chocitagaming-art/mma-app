@@ -551,8 +551,8 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
                   </p>
                 </div>
                 {liveCard ? (
-                  // Live: the scoreboard's row, exactly as before (tanda 6).
-                  <div className="overflow-hidden rounded-lg border border-border bg-card">
+                  // Live: the scoreboard's row (tanda 6).
+                  <div className="board">
                     {section.bouts.map((bout) => (
                       <EventBoutRow
                         key={bout.fightId}
@@ -596,8 +596,8 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           ) : null}
 
           {/* BE7 (5.21): cancelled bouts of an UPCOMING event, folded at the
-              end. Small faces on purpose (the owner, 30-oct): these fights
-              will not happen, and the small row says so without words. */}
+              end. Small faces on purpose (the owner, 30-oct) and on a grey plate
+              (14-dic): these fights will not happen. */}
           {isUpcoming && event.cancelledBouts.length > 0 ? (
             <details className="ev-cancel">
               <summary>
@@ -606,7 +606,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
                 </span>
                 Peleas canceladas ({event.cancelledBouts.length})
               </summary>
-              <div className="mt-3 overflow-hidden rounded-lg border border-border bg-card opacity-70">
+              <div className="ev-cancel__rows">
                 {event.cancelledBouts.map((bout) => (
                   <EventBoutRow key={bout.fightId} bout={bout} eventDate={event.eventDate} />
                 ))}

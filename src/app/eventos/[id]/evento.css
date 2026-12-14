@@ -962,6 +962,9 @@
   .evd .frx .mir {
     margin-top: var(--s5);
   }
+  .evd .frx > .mir:first-child {
+    margin-top: 0;
+  }
   /* «Cambiante» does not fit the system's 5.6rem value column */
   .evd .frx .mir__r {
     grid-template-columns: minmax(0, 1fr) minmax(5.6rem, auto) 7rem minmax(5.6rem, auto) minmax(0, 1fr);
@@ -986,7 +989,84 @@
     color: var(--ink-2);
   }
 
-  /* cancelled bouts (5.21): folded, the old small row inside */
+  /* ---------- [n-27] the live scoreboard's row (event-bout-row.tsx) ----------
+     Its boxes are Tailwind's (event-bout-row-layout.ts); here, its letters: the
+     ones of .fr, one size down, because a corner of the phone is ~115 px. */
+  .evd .bout__n {
+    margin: 0;
+    font: 800 1rem/1.25 var(--f-display);
+    font-stretch: 62%;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .evd .bout__n--lose {
+    font-weight: 600;
+    color: var(--ink-3);
+  }
+  .evd .bout__r {
+    font: 600 0.8rem/1 var(--f-display);
+    font-stretch: 100%;
+    color: var(--ink-3);
+  }
+  .evd .bout__s {
+    margin: 0;
+    font: 500 0.78rem/1.28 var(--f-text);
+    font-variant-numeric: tabular-nums;
+    word-spacing: 0.3em;
+    color: var(--ink-3);
+  }
+  .evd .bout__s .pais {
+    word-spacing: normal;
+  }
+  .evd .bout__s .text-win {
+    font-weight: 700;
+  }
+  .evd .bout__m {
+    font: 700 0.82rem/1.15 var(--f-display);
+    font-stretch: 88%;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .evd .bout__fav {
+    font: 700 0.82rem/1.15 var(--f-display);
+    font-stretch: 88%;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .evd [data-testid="bout-row"] .plate {
+    margin-top: 4px;
+    padding: 0.36em 0.7em 0.32em 0.5em;
+    font-stretch: 92%;
+    letter-spacing: 0.04em;
+  }
+  .evd .bout__s .plate {
+    margin-top: 0;
+    padding-block: 0.12em;
+  }
+  @media (min-width: 1024px) {
+    .evd .bout__n {
+      font-size: 1.28rem;
+      font-stretch: 68%;
+    }
+  }
+  @media (hover: hover) {
+    .evd [data-testid="bout-row"]:hover .bout__n:not(.bout__n--lose) {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 0.14em;
+    }
+  }
+
+  /* cancelled bouts (5.21): folded, the small row inside, in grey on purpose */
+  .evd .ev-cancel__rows {
+    margin-top: var(--s3);
+    border-top: 1px solid var(--rule);
+  }
+  .evd .ev-cancel .bout__n {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--ink-3);
+  }
   .evd .ev-cancel {
     margin-top: var(--s6);
   }

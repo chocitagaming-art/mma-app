@@ -394,8 +394,8 @@ export default async function UfcHoyPage() {
                   </p>
                 </div>
                 {liveCard ? (
-                  // Live: the scoreboard's row, exactly as before (tanda 6).
-                  <div className="overflow-hidden rounded-lg border border-border bg-card">
+                  // Live: the scoreboard's row (tanda 6).
+                  <div className="board">
                     {seccion.bouts.map((bout) => (
                       <EventBoutRow
                         key={bout.fightId}

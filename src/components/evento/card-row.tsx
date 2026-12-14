@@ -32,8 +32,8 @@ import type { EventBout, EventBoutFighter } from "@/lib/types";
 // ONE ROW of the event card in the Retransmisión design (s22, tanda 4, part
 // «evento», final/v2/evento-pasado.html and evento-proximo.html): a variant of
 // its own. 🪤 It is NOT EventBoutRow: that one is the live scoreboard's row
-// (/en-vivo, the home page, /ufc-hoy and this page while the event is live),
-// which waits for the tanda 6. Here: the division (with «Título» and the fight
+// (/ufc-hoy and this page while the event is live) and the cancelled fights'.
+// Here: the division (with «Título» and the fight
 // bonus), each corner's face (the winner in colour, the loser in grey; no
 // photo → silhouette), name, record and odds, the result and the bookmakers'
 // favourite, and the fold with each one's last five UFC fights (newest on the
@@ -307,7 +307,8 @@ function parseEventDate(eventDate?: string | null): Date | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
-function tapeRows(bout: EventBout, eventDate: string | null): MirrorRow[] {
+/** The physical comparison of a bout, age AT THE EVENT; empty with nothing to compare. */
+export function tapeRows(bout: EventBout, eventDate: string | null): MirrorRow[] {
   const { red, blue } = bout;
   const has = (f: EventBoutFighter) =>
     f.heightCm != null || f.reachCm != null || f.stance != null || f.birthDate != null;

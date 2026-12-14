@@ -1,24 +1,21 @@
 // The two ways of drawing a bout row (EventBoutRow's headshotSize), in a file
-// of their own so the loading skeletons draw the SAME boxes as the real row
+// of their own so a loading skeleton can draw the SAME boxes as the real row
 // without importing the component.
 
 export type RowLayout = {
   // The real row's class. Its geometry (grid, gaps, padding, alignment) is
   // what the skeletons share (rowGeometry); ROW_INTERACTION is what makes it a
   // link (group, hover, transition), and only the real row carries it: a
-  // skeleton row that lit up on hover would look clickable. 🪤 Kept as ONE
-  // string, in the order it always had: the "default" row's HTML stays the
-  // same byte for byte (src/components/__snapshots__/).
+  // skeleton row that lit up on hover would look clickable.
   row: string;
   redCorner: string;
   blueCorner: string;
-  // The box of each face (twMerge overrides the size-* of FighterHeadshot's
-  // `size`, which then only picks the initials' text size).
+  // The face's height (`--h` of PlateFace, whose plate is 1.02 × as wide).
   headshot: string;
-  // Spread onto FighterHeadshot. 🪤 Leave a prop OUT rather than undefined: it
-  // is a client component, and React Flight writes a present undefined prop
-  // into the RSC payload as "$undefined" (on every /en-vivo refresh).
-  photo: { size: "sm" | "lg"; quality?: "hd"; sizes?: string };
+  // The plate in its corner's colour, or grey.
+  cornerColour: boolean;
+  // Spread onto PlateFace.
+  photo: { quality?: "hd"; sizes?: string };
   text: string;
   // The name inside its line, next to the flag and the rank badge (#12).
   name: string;
@@ -37,42 +34,35 @@ export function rowGeometry(layout: RowLayout): string {
     .join(" ");
 }
 
-// "default" is the row as it always was, class for class and prop for prop.
-// Since 30-oct-2026 only the «Peleas canceladas» of /eventos/[id] draw it:
-// folded, at 70 % and small on purpose (src/lib/bout-row-callsites.test.ts).
+// "default": only the «Peleas canceladas» of /eventos/[id] draw it since
+// 30-oct-2026: folded and small on purpose (src/lib/bout-row-callsites.test.ts).
+// [n-27] The owner, 14-dic: the small slanted plate in GREY, discreet.
 //
-// "large" is the home's «Último evento» (owner, 29-oct-2026: «ponemos las
-// fotos de las cabezas más grandes y nítidas») and, since 30-oct, the card of
-// /eventos/[id], /ufc-hoy and /en-vivo (whose live player sits BELOW the card,
-// so on phones it moves down with it): a 72 px face on phones and 96 from sm,
-// where it used to be 36/48. Measured on 29-oct (UFC 333 on the home,
-// 360 to 1920): side by side, a bigger face eats the NAME's width — at 768 the
-// red corner of the main event is 231 px and «Alexander Volkanovski» with his
-// flag needs 151, so any face over 68 px beside it truncates it (and at 640
-// the corners are 151-167 px). So below lg each corner STACKS
-// (face on top, name and record under it, full corner width: 98 px at 360
-// where the name had 52), and only from lg (corners of 335+ px) does the face
-// go back beside the text, which still keeps 223+ px. The centre column stays
-// as tall as the faces, so «VS» sits on their midline.
+// "large": the live card of /eventos/[id] and /ufc-hoy (owner, 30-oct), on the
+// plate of its corner's colour (n-27): a 72 px face on phones and 96 from sm.
+// Side by side, a bigger face eats the NAME's width — at 768 the red corner of
+// the main event is 231 px and «Alexander Volkanovski» with his flag needs 151.
+// So below lg each corner STACKS (face on top, name and record under it, full
+// corner width), and only from lg (corners of 335+ px) does the face go back
+// beside the text. The centre column stays as tall as the faces, so «VS» sits
+// on their midline.
 //
-// Sharpness = file px / painted px × DPR. The 1.6:1 ufc.com face covers the
-// square box minus its 1 px border: painted 112 px wide in the 72 box and 150
-// in the 96 one, which is the exact `sizes`. The 256 copy is kept up to DPR
-// 2.29 on phones (1x 2.29 · 2x 1.14) and 1.70 from sm (1x 1.70); above that
-// the browser takes the ufc.com original (500-520 px): phone 3x 1.5, tablet
-// and desktop 2x 1.7, 3x 1.1. Checked in Chromium and WebKit at 2x: phones
-// keep the 256 copy, 768 and up take the original. ESPN faces (600×436, no
-// srcset) are 4.6 at 1x and 1.5 at 3x in the 96 box.
+// `sizes` is the width the PICTURE is painted at: 1.6 × the height, 115 px in
+// the 72 px plate and 154 in the 96 one. A 1x screen keeps the 256 copy; a
+// retina one takes the ufc.com original where the copy falls short.
 export const ROW_LAYOUTS: Record<"default" | "large", RowLayout> = {
   default: {
-    row: "group grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-3 transition-colors hover:bg-muted/50 sm:gap-4 sm:px-5",
-    redCorner: "flex min-w-0 items-center gap-2.5 sm:gap-3",
-    blueCorner: "flex min-w-0 flex-row-reverse items-center gap-2.5 text-right sm:gap-3",
-    // F4: headshot más pequeño en móvil (36px) para dar aire al nombre; en sm+
-    // vuelve a 48px (twMerge sobreescribe el size-12 de sizeClasses).
-    headshot: "size-9 shrink-0 sm:size-12",
-    photo: { size: "sm" },
-    text: "min-w-0",
+    // Up to 380 px a corner leaves 50-70 px beside the face and «Australia» with
+    // its flag needs 71: there it stacks, like the large one.
+    row: "group grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-3 transition-colors hover:bg-muted/50 max-[381px]:items-start sm:gap-4 sm:px-5",
+    redCorner: "flex min-w-0 items-center gap-2.5 max-[381px]:flex-col max-[381px]:items-start sm:gap-3",
+    blueCorner:
+      "flex min-w-0 flex-row-reverse items-center gap-2.5 text-right max-[381px]:flex-col max-[381px]:items-end sm:gap-3",
+    // F4: a smaller face on the phone, to leave the name its room.
+    headshot: "[--h:36px] opacity-75 sm:[--h:48px]",
+    cornerColour: false,
+    photo: {},
+    text: "min-w-0 max-[381px]:w-full",
     name: "min-w-0 flex-1 truncate",
     centre: "flex shrink-0 flex-col items-center text-center",
   },
@@ -83,9 +73,9 @@ export const ROW_LAYOUTS: Record<"default" | "large", RowLayout> = {
     redCorner: "flex min-w-0 flex-col items-start gap-2 lg:flex-row lg:items-center lg:gap-4",
     blueCorner:
       "flex min-w-0 flex-col items-end gap-2 text-right lg:flex-row-reverse lg:items-center lg:gap-4",
-    headshot: "size-18 shrink-0 sm:size-24",
-    // "lg" only for the initials (text-2xl in a 72-96 px box).
-    photo: { size: "lg", quality: "hd", sizes: "(min-width: 640px) 150px, 112px" },
+    headshot: "[--h:72px] sm:[--h:96px]",
+    cornerColour: true,
+    photo: { quality: "hd", sizes: "(min-width: 640px) 154px, 116px" },
     // w-full while stacked: the name truncates against the corner, not
     // against its own width.
     text: "w-full min-w-0 lg:w-auto",

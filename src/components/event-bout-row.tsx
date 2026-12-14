@@ -1,161 +1,34 @@
 import Link from "next/link";
 
+import { MirrorTable } from "@/components/broadcast/mirror-table";
 import { Pais } from "@/components/country-flag";
 import { EventBoutDisclosure } from "@/components/event-bout-disclosure";
 import { ROW_LAYOUTS } from "@/components/event-bout-row-layout";
-import { FighterHeadshot } from "@/components/fighter-headshot";
+import { tapeRows } from "@/components/evento/card-row";
+import { PlateFace } from "@/components/plate-face";
 import { cardPick } from "@/lib/event-card";
+import { displayLastName } from "@/lib/fight-headline";
 import { boutOutcome } from "@/lib/fight-result";
-import { computeAge } from "@/lib/fighter-highlights";
-import {
-  formatHeight,
-  formatMethod,
-  formatPercentage,
-  formatReach,
-  formatRecord,
-  formatStance,
-  formatWeightClass,
-} from "@/lib/format";
+import { formatMethod, formatPercentage, formatRecord, formatWeightClass } from "@/lib/format";
 import { toAmericanOdds } from "@/lib/odds";
 import { cn } from "@/lib/utils";
-import type { EventBout, EventBoutFighter } from "@/lib/types";
+import type { EventBout } from "@/lib/types";
 
-// Fila del mini tale-of-the-tape (FE6): valor rojo | ETIQUETA | valor azul,
-// versión compacta del TaleRow del bout view. Igual que allí, la ventaja se
-// colorea solo cuando "más" es objetivamente mejor (altura/alcance).
-function MiniTapeRow({
-  label,
-  red,
-  blue,
-  redNum,
-  blueNum,
-}: {
-  label: string;
-  red: string;
-  blue: string;
-  redNum?: number | null;
-  blueNum?: number | null;
-}) {
-  const both = redNum != null && blueNum != null;
-  const redBetter = both && (redNum as number) > (blueNum as number);
-  const blueBetter = both && (blueNum as number) > (redNum as number);
-
-  return (
-    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-border/60 py-2 last:border-b-0 sm:gap-4">
-      <p
-        className={cn(
-          "tabular min-w-0 break-words text-right text-sm font-semibold leading-tight",
-          redBetter ? "text-corner-red" : "text-foreground",
-        )}
-      >
-        {red}
-      </p>
-      <p className="w-20 text-center font-mono text-[0.6rem] uppercase leading-tight tracking-[0.12em] text-muted-foreground sm:w-24">
-        {label}
-      </p>
-      <p
-        className={cn(
-          "tabular min-w-0 break-words text-left text-sm font-semibold leading-tight",
-          blueBetter ? "text-corner-blue" : "text-foreground",
-        )}
-      >
-        {blue}
-      </p>
-    </div>
-  );
-}
-
-// Badge dorado compartido por TÍTULO (BE9b) y los bonos FOTN/POTN (BE3):
-// mono pequeño, discreto, con tooltip nativo. El mismo estilo ámbar que ya
-// usan prediction-section y market-model-comparison.
-function GoldBadge({
+// [n-27] «Título» and the two bonuses, in the plates of every other row of the
+// card (.plate--gold, .plate--bono; evento.css makes them smaller in here).
+function GoldPlate({
+  kind,
   title,
-  className,
   children,
 }: {
+  kind: "gold" | "bono";
   title: string;
-  className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <span
-      title={title}
-      className={cn(
-        "inline-flex shrink-0 items-center rounded-sm border border-amber-500/40 bg-amber-500/10 px-1.5 py-px font-mono text-[0.6rem] font-bold uppercase tracking-[0.1em] text-amber-700 dark:text-amber-400",
-        className,
-      )}
-    >
+    <span title={title} className={`plate plate--${kind}`}>
       {children}
     </span>
-  );
-}
-
-// Normaliza la fecha del evento a Date UTC: node-postgres entrega las columnas
-// DATE como objeto Date en runtime aunque el tipo declare string (mismo gotcha
-// que division-history.ts). undefined => computeAge usa "hoy".
-function parseEventDate(eventDate?: string | Date | null): Date | undefined {
-  if (!eventDate) {
-    return undefined;
-  }
-  if (eventDate instanceof Date) {
-    return Number.isNaN(eventDate.getTime()) ? undefined : eventDate;
-  }
-  const date = new Date(`${eventDate.slice(0, 10)}T00:00:00Z`);
-  return Number.isNaN(date.getTime()) ? undefined : date;
-}
-
-// Panel desplegable con la comparativa física de ambas esquinas (FE6).
-// Server-rendered: EventBoutDisclosure solo lo muestra/oculta.
-function BoutTapePanel({
-  bout,
-  eventDate,
-}: {
-  bout: EventBout;
-  eventDate?: string | Date | null;
-}) {
-  // Edad A FECHA DEL EVENTO: en carteleras pasadas la edad actual mentiría.
-  const ageAt = parseEventDate(eventDate);
-  const redAge = computeAge(bout.red.birthDate, ageAt);
-  const blueAge = computeAge(bout.blue.birthDate, ageAt);
-
-  return (
-    <div className="border-t border-border/60 bg-muted/30 px-4 py-2.5 sm:px-5">
-      <MiniTapeRow
-        label="Altura"
-        red={formatHeight(bout.red.heightCm)}
-        blue={formatHeight(bout.blue.heightCm)}
-        redNum={bout.red.heightCm}
-        blueNum={bout.blue.heightCm}
-      />
-      <MiniTapeRow
-        label="Alcance"
-        red={formatReach(bout.red.reachCm)}
-        blue={formatReach(bout.blue.reachCm)}
-        redNum={bout.red.reachCm}
-        blueNum={bout.blue.reachCm}
-      />
-      <MiniTapeRow
-        label="Edad"
-        red={redAge != null ? String(redAge) : "—"}
-        blue={blueAge != null ? String(blueAge) : "—"}
-      />
-      <MiniTapeRow
-        label="Guardia"
-        red={formatStance(bout.red.stance)}
-        blue={formatStance(bout.blue.stance)}
-      />
-    </div>
-  );
-}
-
-// ¿Hay algo que comparar? Con dos esquinas sin ficha física (p.ej. TBD en
-// eventos lejanos) el panel serían cuatro filas de "—": mejor sin chevron.
-function hasTapeData(fighter: EventBoutFighter): boolean {
-  return (
-    fighter.heightCm != null ||
-    fighter.reachCm != null ||
-    fighter.stance != null ||
-    fighter.birthDate != null
   );
 }
 
@@ -164,11 +37,15 @@ function hasTapeData(fighter: EventBoutFighter): boolean {
 // leería como el ranking que tenía el luchador al pelear, y sería falso.
 // statsPanel (T3-A fase B): panel extra server-rendered (stats en vivo de
 // /en-vivo) que se apila ENCIMA de la comparativa física dentro del mismo
-// acordeón. Opcional y default off: /eventos/[id] y la home no cambian.
-// headshotSize: "large" en el «Último evento» de la portada y en la cartelera
-// de /eventos/[id], /ufc-hoy y /en-vivo; por defecto, la fila de siempre, que
-// pintan solo las «Peleas canceladas» de la ficha (ver ROW_LAYOUTS en
-// event-bout-row-layout.ts y el mapa de src/lib/bout-row-callsites.test.ts).
+// acordeón. Opcional y default off.
+// headshotSize: "large" en la cartelera de /eventos/[id] y /ufc-hoy con la
+// velada en directo; por defecto, la fila pequeña de las «Peleas canceladas»
+// (ver ROW_LAYOUTS en event-bout-row-layout.ts y el mapa de
+// src/lib/bout-row-callsites.test.ts).
+// [n-27] Faces on the slanted plate (PlateFace) and the design's letters, like
+// the rest of the card: the corner's colour in the live card, grey in the
+// cancelled ones (the owner, 14-dic). The winner says GANA, the loser greys.
+// The letters are .evd .bout__* in app/eventos/[id]/evento.css.
 export function EventBoutRow({
   bout,
   showRanks = false,
@@ -179,7 +56,7 @@ export function EventBoutRow({
 }: {
   bout: EventBout;
   showRanks?: boolean;
-  eventDate?: string | Date | null;
+  eventDate?: string | null;
   statsPanel?: React.ReactNode;
   panelDefaultOpen?: boolean;
   headshotSize?: "default" | "large";
@@ -229,24 +106,21 @@ export function EventBoutRow({
         data-bout-corner="red"
         className={layout.redCorner}
       >
-        <FighterHeadshot
+        <PlateFace
           name={bout.red.name}
           headshotUrl={bout.red.headshotUrl}
           division={bout.weightClass}
+          corner={layout.cornerColour ? "red" : "none"}
+          dim={blueWon}
           {...layout.photo}
-          className={cn(layout.headshot, redWon && "ring-2 ring-win")}
+          className={layout.headshot}
         />
         <div className={layout.text}>
-          <p
-            className={cn(
-              "flex items-center gap-1.5 truncate font-display text-sm font-bold uppercase tracking-tight transition-colors group-hover:text-primary",
-              redWon ? "text-foreground" : "text-muted-foreground",
-            )}
-          >
+          <p className={cn("bout__n flex items-center gap-1.5 truncate", blueWon && "bout__n--lose")}>
             <span className={layout.name}>{bout.red.name}</span>
             {showRanks && bout.red.rank != null ? (
               // Ranking actual de su división (FE2); 0 = campeón, estilo ufc.com.
-              <span className="shrink-0 font-mono text-xs font-medium tracking-normal text-muted-foreground">
+              <span className="bout__r shrink-0">
                 {bout.red.rank === 0 ? "C" : `#${bout.red.rank}`}
               </span>
             ) : null}
@@ -257,23 +131,23 @@ export function EventBoutRow({
               🪤 Entre pieza y pieza va un ESPACIO de verdad, no un margen: con
               nowrap y sin espacio la línea entera no salta nunca y pisa el «VS»
               o la foto azul (lo cazó la revisión del 15-oct). */}
-          <p className="font-mono text-xs tabular text-muted-foreground">
+          <p className="bout__s">
             {/* banderas (the owner, 6-dic, lifts F4): flag + country in Spanish, also
                 on the phone, in the record's line (it does not take the name's width) */}
-            <Pais nationality={bout.red.nationality} size="s" className="font-sans" />{" "}
+            <Pais nationality={bout.red.nationality} size="s" />{" "}
             <span className="whitespace-nowrap">
               {formatRecord(bout.red.wins, bout.red.losses, bout.red.draws)}
             </span>
             {redAmerican ? (
               <>
                 {" "}
-                <span className="whitespace-nowrap text-muted-foreground/70">{redAmerican}</span>
+                <span className="whitespace-nowrap">{redAmerican}</span>
               </>
             ) : null}
             {redWon ? (
               <>
                 {" "}
-                <span className="whitespace-nowrap font-semibold text-win">GANA</span>
+                <span className="whitespace-nowrap text-win">GANA</span>
               </>
             ) : null}
             {/* BE3: bono "Actuación de la Noche". Vive en la línea del récord:
@@ -282,9 +156,9 @@ export function EventBoutRow({
             {bout.red.isPotn ? (
               <>
                 {" "}
-                <GoldBadge title="Actuación de la Noche" className="tracking-normal">
+                <GoldPlate kind="bono" title="Actuación de la Noche">
                   POTN
-                </GoldBadge>
+                </GoldPlate>
               </>
             ) : null}
           </p>
@@ -293,25 +167,23 @@ export function EventBoutRow({
 
       {/* Centro */}
       <div className={layout.centre}>
-        <span className="font-mono text-[0.6rem] font-bold uppercase tracking-[0.15em] text-muted-foreground">
-          VS
-        </span>
+        <span className="lbl">VS</span>
         {bout.weightClass ? (
-          <span className="mt-0.5 hidden max-w-[8rem] truncate font-mono text-[0.6rem] uppercase tracking-[0.12em] text-muted-foreground sm:block">
-            {formatWeightClass(bout.weightClass)}
+          <span className="lbl mt-1 hidden max-w-[9rem] truncate sm:block">
+            {formatWeightClass(bout.weightClass).replace(/^Peso /, "")}
           </span>
         ) : null}
         {/* BE9b: pelea por el título, junto a la categoría (visible también en móvil). */}
         {bout.isTitleFight ? (
-          <GoldBadge title="Pelea por el título" className="mt-1">
+          <GoldPlate kind="gold" title="Pelea por el título">
             Título
-          </GoldBadge>
+          </GoldPlate>
         ) : null}
         {/* BE3: bono "Pelea de la Noche" (solo llega relleno en eventos pasados). */}
         {bout.isFotn ? (
-          <GoldBadge title="Pelea de la Noche" className="mt-1">
+          <GoldPlate kind="bono" title="Pelea de la Noche">
             FOTN
-          </GoldBadge>
+          </GoldPlate>
         ) : null}
         {/* Resultado (método · round · tiempo): lo más destacado de la fila en
             una cartelera pasada. Negrita + color de primer plano y en UNA sola
@@ -319,14 +191,14 @@ export function EventBoutRow({
             Sigue oculto en móvil (hidden sm:block) para no comerle el ancho a
             los nombres — decisión responsive de F4. */}
         {resultLine ? (
-          <span className="mt-1 hidden whitespace-nowrap font-mono text-[0.65rem] font-bold text-foreground sm:block">
+          <span className="bout__m mt-1 hidden whitespace-nowrap sm:block">
             {resultLine}
           </span>
         ) : null}
         {/* i8: visible on phones too (it is the result, not decoration). It may
             break into two lines there so it never squeezes the names. */}
         {verdictLabel ? (
-          <span className="mt-1 max-w-[4.5rem] font-mono text-[0.6rem] font-bold uppercase leading-tight tracking-[0.1em] text-foreground sm:max-w-none sm:whitespace-nowrap">
+          <span className="bout__m mt-1 max-w-[4.5rem] sm:max-w-none sm:whitespace-nowrap">
             {verdictLabel}
           </span>
         ) : null}
@@ -335,15 +207,17 @@ export function EventBoutRow({
           // comprimía las esquinas hasta dejar los NOMBRES a 0px de ancho —
           // en móvil ganan los nombres, como ya hacen categoría y resultado.
           <span
-            className="mt-1 hidden max-w-[7rem] items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-[0.6rem] font-semibold uppercase tracking-[0.1em] text-primary sm:inline-flex sm:max-w-[9rem]"
+            className="bout__fav mt-1 hidden max-w-[9rem] items-center gap-1.5 sm:inline-flex"
             title={
               pick.kind === "fav"
                 ? `Favorito de las casas: ${pick.name} · cuota ${pick.odds.toFixed(2)}`
                 : "Favorito de las casas: ninguno, cuotas igualadas"
             }
           >
-            <span className="truncate">{pick.kind === "fav" ? pick.name : "Igualada"}</span>
-            <span className="tabular text-primary/80">
+            <span className="truncate">
+              {pick.kind === "fav" ? displayLastName(pick.name) || pick.name : "Igualada"}
+            </span>
+            <span className="shrink-0">
               {formatPercentage((pick.kind === "fav" ? pick.pct : 50) / 100)}
             </span>
           </span>
@@ -355,52 +229,49 @@ export function EventBoutRow({
         data-bout-corner="blue"
         className={layout.blueCorner}
       >
-        <FighterHeadshot
+        <PlateFace
           name={bout.blue.name}
           headshotUrl={bout.blue.headshotUrl}
           division={bout.weightClass}
+          corner={layout.cornerColour ? "blue" : "none"}
+          dim={redWon}
           {...layout.photo}
-          className={cn(layout.headshot, blueWon && "ring-2 ring-win")}
+          className={layout.headshot}
         />
         <div className={layout.text}>
-          <p
-            className={cn(
-              "flex flex-row-reverse items-center gap-1.5 truncate font-display text-sm font-bold uppercase tracking-tight transition-colors group-hover:text-primary",
-              blueWon ? "text-foreground" : "text-muted-foreground",
-            )}
-          >
+          <p className={cn("bout__n flex flex-row-reverse items-center gap-1.5 truncate", redWon && "bout__n--lose")}>
             <span className={layout.name}>{bout.blue.name}</span>
             {showRanks && bout.blue.rank != null ? (
               // flex-row-reverse: el badge queda a la IZQUIERDA del nombre (espejo de la roja).
-              <span className="shrink-0 font-mono text-xs font-medium tracking-normal text-muted-foreground">
+              <span className="bout__r shrink-0">
                 {bout.blue.rank === 0 ? "C" : `#${bout.blue.rank}`}
               </span>
             ) : null}
           </p>
-          <p className="font-mono text-xs tabular text-muted-foreground">
+          <p className="bout__s">
             {/* BE3: bono "Actuación de la Noche" en la línea del récord
                 (espejo de la roja: el badge queda hacia el centro). */}
             {bout.blue.isPotn ? (
               <>
-                <GoldBadge title="Actuación de la Noche" className="tracking-normal">
+                <GoldPlate kind="bono" title="Actuación de la Noche">
                   POTN
-                </GoldBadge>{" "}
+                </GoldPlate>{" "}
               </>
             ) : null}
             {blueWon ? (
               <>
-                <span className="whitespace-nowrap font-semibold text-win">GANA</span>{" "}
+                <span className="whitespace-nowrap text-win">GANA</span>{" "}
               </>
             ) : null}
             {blueAmerican ? (
               <>
-                <span className="whitespace-nowrap text-muted-foreground/70">{blueAmerican}</span>{" "}
+                <span className="whitespace-nowrap">{blueAmerican}</span>{" "}
               </>
             ) : null}
             <span className="whitespace-nowrap">
               {formatRecord(bout.blue.wins, bout.blue.losses, bout.blue.draws)}
             </span>{" "}
-            <Pais nationality={bout.blue.nationality} size="s" className="font-sans" />
+            <Pais nationality={bout.blue.nationality} size="s" />
           </p>
         </div>
       </div>
@@ -409,9 +280,19 @@ export function EventBoutRow({
 
   // Sin datos físicos en ninguna esquina no hay comparativa que desplegar
   // (salvo que /en-vivo aporte un panel de stats: entonces sí hay acordeón).
+  const tape = tapeRows(bout, eventDate ?? null);
   const tapePanel =
-    hasTapeData(bout.red) || hasTapeData(bout.blue) ? (
-      <BoutTapePanel bout={bout} eventDate={eventDate} />
+    tape.length > 0 ? (
+      // The wrapper below already draws the line at the foot.
+      <div className="frx border-b-0">
+        <MirrorTable
+          rows={tape}
+          redName={displayLastName(bout.red.name) || bout.red.name}
+          blueName={displayLastName(bout.blue.name) || bout.blue.name}
+          column="Dato"
+          label={`Comparativa física: ${bout.red.name} contra ${bout.blue.name}`}
+        />
+      </div>
     ) : null;
 
   if (!tapePanel && !statsPanel) {
