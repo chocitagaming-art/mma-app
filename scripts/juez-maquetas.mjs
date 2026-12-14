@@ -14,8 +14,9 @@
 //   --registro  default $JUEZ_REGISTRO, or docs/experiments/registro-maquetas.json
 //               in a folder above this one
 //   --salida    default <tmp>/juez-maquetas/<screen>
-// Without a screen it lists the ones in the registry. Always exits 0 when it
-// could compare: it is not a gate.
+// Without a screen it lists the ones in the registry. Exits 0 when it could
+// compare, whatever it found: it is not a gate. Exits 1 when it could not: a page
+// that does not exist or is broken, or not one section paired.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -149,6 +150,26 @@ export function resolveScreen(registry, name) {
   return entry;
 }
 
+/**
+ * Why a page is not the screen asked for, or null. `screen`: the site's own status
+ * screen (StatusScreen, data-st). 🪤 The status code is not enough: an unknown
+ * /eventos/999999 is streamed, and answers 200 with the 404 inside.
+ */
+export function pageProblem(name, { status, screen }) {
+  if (status === 404 || screen === "404") return name === "errores" ? null : "es la página de error 404: no existe";
+  if (status >= 400) return `responde ${status}`;
+  return screen === "error" ? "es la pantalla de error de la web" : null;
+}
+
+/** The report's first line. Nothing paired is nothing compared: never «0 avisos». */
+export function headline(open, pairsByWidth) {
+  const empty = Object.keys(pairsByWidth).filter((w) => pairsByWidth[w] === 0);
+  if (empty.length === Object.keys(pairsByWidth).length)
+    return "SIN COMPARAR: ningún titular de la web casa con la maqueta, no hay lista de avisos. Mirar los recortes, o apuntar los «pares» en el registro";
+  const sites = new Set(open.map((d) => `${d.seccion}|${d.donde}`)).size;
+  return `Avisos: ${sites} sitios, ${open.length} diferencias${empty.length ? ` (nada emparejado a ${empty.join(" y ")}: ese ancho, sin comparar)` : ""}`;
+}
+
 /** [top, height] pieces of a crop, each one readable. */
 export function slices(height, max) {
   const out = [];
@@ -200,7 +221,22 @@ function readSections() {
     });
 }
 
-async function open(browser, url, width) {
+/** The next event's page, from the site's own home: a number in the registry expires. */
+async function nextEvent(browser, base) {
+  const page = await browser.newPage({ serviceWorkers: "block" });
+  try {
+    await page.goto(new URL("/", base).href, { waitUntil: "load", timeout: 60_000 });
+    const link = page.getByRole("link", { name: /^Ver la cartelera del / }).first();
+    const href = await link.getAttribute("href", { timeout: 10_000 }).catch(() => null);
+    if (!href) throw new Error(`La portada de ${base.origin} no anuncia próximo evento: da su dirección con --web`);
+    return new URL(href, base).href;
+  } finally {
+    await page.close();
+  }
+}
+
+/** `name`: the screen, for the web's side; null for the mockup's file. */
+async function open(browser, url, width, name = null) {
   const context = await browser.newContext({
     viewport: { width, height: 900 },
     colorScheme: "dark",
@@ -211,7 +247,6 @@ async function open(browser, url, width) {
   // it only looks: nothing leaves this browser that is not a read
   await page.route("**/*", (r) => (["GET", "HEAD"].includes(r.request().method()) ? r.continue() : r.abort()));
   const response = await page.goto(url, { waitUntil: "load", timeout: 60_000 });
-  if (response && response.status() >= 400 && response.status() !== 404) throw new Error(`${url} responde ${response.status()}`);
   // lazy photos and the bands that wait to be seen
   for (let y = 0; y < (await page.evaluate(() => document.documentElement.scrollHeight)); y += 800) {
     await page.evaluate((to) => window.scrollTo(0, to), y);
@@ -219,13 +254,19 @@ async function open(browser, url, width) {
   }
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(800);
+  // after the wait: a streamed 404 is painted once the page hydrates
+  const screen = await page.evaluate(() => document.querySelector(".est[data-st]")?.getAttribute("data-st") ?? null);
+  const problem = name && pageProblem(name, { status: response?.status() ?? 0, screen });
+  if (problem) throw new Error(`No se ha comparado nada: ${url} ${problem}`);
   const sections = await page.evaluate(readSections);
   const broken = await page.evaluate(
     () => [...document.images].filter((i) => i.checkVisibility() && i.complete && i.naturalWidth === 0).length,
   );
+  // the broadcast screen of /en-vivo: in every state with an event, in none without
+  const live = await page.evaluate(() => document.querySelector(".dir .tvw") !== null);
   const shot = await page.screenshot({ fullPage: true });
   await context.close();
-  return { sections, broken, shot };
+  return { sections, broken, live, shot };
 }
 
 /** Saves mockup | web (or the only side there is) in readable pieces. */
@@ -293,7 +334,6 @@ async function main(argv) {
   const mockupFile = path.resolve(path.dirname(registryFile), registry.base ?? ".", entry.maqueta);
   if (!existsSync(mockupFile)) throw new Error(`No existe la maqueta ${mockupFile}`);
   const base = new URL(webBase);
-  const url = base.pathname === "/" ? new URL(entry.ejemplo, base).href : base.href;
   const dir = output ?? path.join(tmpdir(), "juez-maquetas", name);
   // only its own crops: --salida can be any folder
   for (const w of WIDTHS) rmSync(path.join(dir, String(w)), { recursive: true, force: true });
@@ -302,18 +342,26 @@ async function main(argv) {
   const { default: sharp } = await import("sharp");
   const browser = await chromium.launch();
   const diffs = {};
+  const paired = {};
+  let url = base.href;
+  let noLive = false;
   const files = [];
   const notes = new Set();
   try {
+    if (base.pathname === "/") {
+      url = entry.ejemplo === "proximo-evento" ? await nextEvent(browser, base) : new URL(entry.ejemplo, base).href;
+    }
     await Promise.all(
       WIDTHS.map(async (width) => {
         const [m, w] = await Promise.all([
           open(browser, pathToFileURL(mockupFile).href, width),
-          open(browser, url, width),
+          open(browser, url, width, name),
         ]);
+        if (entry.necesita === "velada" && !w.live) noLive = true;
         if (m.broken) notes.add(`la maqueta tiene ${m.broken} fotos rotas: esas no se pueden juzgar`);
         if (w.broken) notes.add(`la web tiene ${w.broken} fotos rotas`);
         const { pairs, soloMaqueta, soloWeb } = pairSections(m.sections, w.sections, entry.pares);
+        paired[width] = pairs.length;
         diffs[width] = compareSections(m.sections, w.sections, pairs);
         const of = (page, i) => ({ shot: page.shot, section: page.sections[i] });
         const into = path.join(dir, String(width));
@@ -337,7 +385,12 @@ async function main(argv) {
   const open_ = result.filter((d) => !d.aceptada);
   const line = (d) => `  ${d.campo.padEnd(7)} ${d.seccion === "*" ? "" : `[${d.seccion}] `}«${d.donde}» ${d.maqueta} → ${d.web} (${d.anchos.join(" y ")})`;
   console.log(`${name} · ${url}\nmaqueta ${mockupFile}${entry.parcial ? `\n⚠️ maqueta parcial: ${entry.parcial}` : ""}`);
-  console.log(`\nAvisos: ${new Set(open_.map((d) => `${d.seccion}|${d.donde}`)).size} sitios, ${open_.length} diferencias`);
+  if (noLive) {
+    const warning = `⚠️ NO HAY VELADA EN DIRECTO: ${url} enseña ahora «La sala», y la maqueta es de una noche de velada. Lo de abajo NO vale para juzgar «${name}»`;
+    notes.add(warning);
+    console.log(`\n${warning}`);
+  } else console.log(`\n${headline(open_, paired)}`);
+  if (Object.values(paired).every((n) => n === 0)) process.exitCode = 1;
   open_.forEach((d) => console.log(line(d)));
   console.log(`\nAceptadas: ${result.length - open_.length}`);
   result.filter((d) => d.aceptada).forEach((d) => console.log(`${line(d)} · ${d.aceptada.motivo} (${d.aceptada.decidido_por}, ${d.aceptada.fecha})`));

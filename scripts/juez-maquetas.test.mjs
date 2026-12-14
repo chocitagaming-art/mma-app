@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   compareSections,
+  headline,
   markAccepted,
   mergeWidths,
   norm,
+  pageProblem,
   pairSections,
   resolveScreen,
   slices,
@@ -130,5 +132,34 @@ describe("juez-maquetas · registry and crops", () => {
   it("tall crops are cut so they can be read, and nothing is left out", () => {
     expect(slices(900, 2000)).toEqual([[0, 900]]);
     expect(slices(4500, 2000)).toEqual([[0, 2000], [2000, 2000], [4000, 500]]);
+  });
+});
+
+// The review of 14-dic: pointed at a page that does not exist, it printed
+// «Avisos: 0 sitios» and exited 0.
+describe("juez-maquetas · never green without having compared", () => {
+  it("a 404 is only the page of «errores»; the streamed one says 200 and counts too", () => {
+    expect(pageProblem("ficha", { status: 404, screen: "404" })).toMatch(/404/);
+    expect(pageProblem("ficha", { status: 200, screen: "404" })).toMatch(/404/);
+    expect(pageProblem("errores", { status: 404, screen: "404" })).toBeNull();
+    expect(pageProblem("ficha", { status: 200, screen: null })).toBeNull();
+  });
+
+  it("an error page is nobody's, not even of «errores»", () => {
+    expect(pageProblem("errores", { status: 500, screen: null })).toMatch(/500/);
+    expect(pageProblem("ficha", { status: 200, screen: "error" })).toMatch(/error/);
+  });
+
+  it("with no paired section it says so, and never «0 avisos»", () => {
+    const nada = headline([], { 390: 0, 1440: 0 });
+    expect(nada).toMatch(/SIN COMPARAR/);
+    expect(nada).not.toMatch(/Avisos/);
+  });
+
+  it("with one width unpaired, the count says which", () => {
+    expect(headline([], { 390: 0, 1440: 3 })).toMatch(/^Avisos: 0 sitios.*nada emparejado a 390/);
+    expect(headline([{ seccion: "A", donde: "A" }, { seccion: "A", donde: "A" }], { 390: 2, 1440: 3 })).toBe(
+      "Avisos: 1 sitios, 2 diferencias",
+    );
   });
 });
