@@ -32,6 +32,20 @@ describe("EventCountdown · the zone of its hours", () => {
     expect(html).toContain("Cuenta atrás hasta el estelar del sábado 12 de diciembre a las 23:00");
   });
 
+  // [ev-13] /ufc-hoy's clock; everyone else keeps the seconds and the segments
+  it("seconds and segments can go, one by one", () => {
+    expect(clockUnits(90_061).map((u) => u.label)).toEqual(["días", "horas", "min", "seg"]);
+    expect(clockUnits(90_061, { seconds: false })).toEqual([
+      { label: "días", value: 1 },
+      { label: "horas", value: 1 },
+      { label: "min", value: 1 },
+    ]);
+    expect(render({})).toContain("<small>seg</small>");
+    const html = render({ seconds: false, segments: false });
+    expect(html).not.toContain("<small>seg</small>");
+    expect(html).not.toContain("clock__sub");
+  });
+
   it("without it, everything as before: UTC on the server (the visitor's zone once mounted)", () => {
     const html = render({});
     expect(html).toContain("Estelar <b>22:00</b>");

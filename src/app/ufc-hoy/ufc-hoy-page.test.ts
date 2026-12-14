@@ -170,6 +170,19 @@ describe("/ufc-hoy", () => {
     expect(t).not.toMatch(/16 de enero|17 de enero/);
   });
 
+  // [ev-13] The box writes each segment's hour; the clock under it repeated them, and ran in seconds.
+  it("ev-13: the clock has days, hours and minutes, and the hours are written once", async () => {
+    setEvent(false);
+    const html = await renderAt("2026-11-29T12:00:00+01:00");
+    const clock = /<div class="clock">([\s\S]*?)<\/div>/.exec(html)![1];
+    expect([...clock.matchAll(/<small>([^<]+)<\/small>/g)].map((m) => m[1])).toEqual(["días", "horas", "min"]);
+    expect(html).not.toContain("clock__sub");
+    const panel = texto(html.slice(html.indexOf('class="panel vel"'), html.indexOf("</aside>")));
+    expect(panel.match(/19:00/g), "the main card's hour, once in the box").toHaveLength(1);
+    // its name says Spain's hour, whatever the server's zone
+    expect(html).toContain('aria-label="Cuenta atrás hasta las preliminares del sábado 5 de diciembre a las 16:00"');
+  });
+
   it("e-titular: live, no headline over the card (the scoreboard's rows), odds or not", async () => {
     setEvent(false, BOUTS.map((b) => ({ ...b, oddsRed: null, oddsBlue: null })));
     const html = await renderAt("2026-12-05T20:10:00+01:00");

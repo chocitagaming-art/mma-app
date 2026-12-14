@@ -12,6 +12,7 @@ import { EventCountdown } from "@/components/home/event-countdown";
 import { PlateFace } from "@/components/plate-face";
 import { cardHeadline, cardHeadlineNoOdds, mainBoutOf } from "@/lib/event-card";
 import { EARLY_PRELIMS_LABEL, groupBoutsBySegment } from "@/lib/event-sections";
+import { eventDisplayName } from "@/lib/eventos-lista";
 import { displayLastName } from "@/lib/fight-headline";
 import { formatDate, formatWeightClass } from "@/lib/format";
 import { resolveLivePhase } from "@/lib/live-event";
@@ -222,12 +223,12 @@ export default async function UfcHoyPage() {
               <p className="ver__s">
                 {hayUfc ? (
                   <>
-                    <b>{candidato.name}</b>
+                    <b>{eventDisplayName(candidato.name)}</b>
                     {candidato.location ? ` · ${sedeEs(candidato.location)}` : null}
                   </>
                 ) : (
                   <>
-                    La próxima velada es <b>{candidato.name}</b>
+                    La próxima velada es <b>{eventDisplayName(candidato.name)}</b>
                     {fechaVelada ? `, ${veladaWhenSentence(candidato)}` : null}
                     {resultado.daysUntil != null && resultado.daysUntil > 0
                       ? ` — dentro de ${resultado.daysUntil} ${resultado.daysUntil === 1 ? "día" : "días"}`
@@ -276,7 +277,7 @@ export default async function UfcHoyPage() {
             ) : (
               <>
                 <Rotulo title={panelTitle} id="vel-t" major={!hayUfc} />
-                <p className="vel__n">{candidato.name}</p>
+                <p className="vel__n">{eventDisplayName(candidato.name)}</p>
                 <p className="vel__m">
                   {fechaVelada ? <b>{fechaVelada}</b> : null}
                   {fechaVelada && candidato.location ? " · " : null}
@@ -303,6 +304,10 @@ export default async function UfcHoyPage() {
                 ) : hasTime ? (
                   <EventCountdown
                     look="clock"
+                    // [ev-13] the hours are right above, in Spain's time
+                    seconds={false}
+                    segments={false}
+                    timeZone="Europe/Madrid"
                     eventDate={null}
                     startTime={candidato.startTime}
                     prelimsTime={candidato.prelimsTime}
