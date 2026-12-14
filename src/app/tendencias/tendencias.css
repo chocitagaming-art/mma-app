@@ -355,7 +355,7 @@
   .tnd .story__img .vm .vm__play {
     height: 24px;
     padding: 0 16px 0 8px;
-    font-size: 0.7rem;
+    font-size: 0.75rem;
   }
 
   /* ---------- 3. Canales: the index and the shelf ---------- */
@@ -480,6 +480,9 @@
     color: var(--ink-2);
     overflow-wrap: anywhere;
   }
+  .tnd .shelf__h p .plate {
+    vertical-align: 1px;
+  }
   .tnd .shelf__grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -568,8 +571,18 @@
       margin-bottom: var(--s5);
     }
     .tnd .chip {
+      position: relative;
       padding: 0 0.8em;
       font-size: 0.75rem;
+    }
+    /* «Historias de luchadores» → «Historias»: hidden to the eye only */
+    .tnd .chip__rest {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
     /* rows on the phone: thumbnail + headline */
     .tnd .river {

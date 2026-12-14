@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -67,6 +69,7 @@ function channel(id: string, title: string, videos: number, avatar: string | nul
     avatar,
     subscriberCount: 399000,
     channelUrl: `https://www.youtube.com/@${id}`,
+    englishTitles: false,
     videos: Array.from({ length: videos }, (_, i) => ({
       videoId: `${id}-v${i}`,
       title: `Vídeo ${i} de ${title}`,
@@ -160,6 +163,21 @@ describe("/tendencias · Todo y Noticias", () => {
     expect(texto(html)).not.toContain("Noticia 1");
   });
 
+  it("🔴 Vídeos: the chips show one word on a phone and say the whole name (tend-1)", async () => {
+    data.videos = [clip(0)];
+    const html = await render({ tipo: "videos" });
+    const chips = /<nav[^>]*aria-label="Categoría"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
+    expect(chips).toContain('<span>Historias<span class="chip__rest"> de luchadores</span></span>');
+    expect(chips.replace(/<\/a>/g, "|").replace(/<[^>]+>/g, "")).toBe(
+      "Todas|Historias de luchadores|Resúmenes de eventos|Análisis y predicciones|Entrevistas y previas|",
+    );
+    // Out of sight, never display:none: the screen reader would lose it.
+    const css = readFileSync("src/app/tendencias/tendencias.css", "utf8");
+    const rule = css.match(/\.tnd \.chip__rest \{([^}]*)\}/)?.[1] ?? "";
+    expect(rule).toContain("clip-path");
+    expect(rule).not.toContain("display");
+  });
+
   it("nothing at all: «No hay contenido disponible ahora mismo»", async () => {
     const t = texto(await render({}));
     expect(t).toContain("No hay contenido disponible ahora mismo. Vuelve en un rato.");
@@ -210,6 +228,15 @@ describe("/tendencias · pestaña Canales (la antigua /videos)", () => {
     expect(texto(shelf)).toContain("NextMMA");
     expect(texto(shelf)).toContain("No hay vídeos disponibles ahora mismo.");
     expect(html.match(/<a [^>]*data-channel="nextmma"[^>]*aria-current="true"/g)).toHaveLength(1);
+  });
+
+  it("🔴 «Títulos en inglés» beside the subscribers, in the index and the shelf, only where it is true", async () => {
+    data.channels = [channel("iqfight", "IQFight", 1), { ...channel("octagondoctor", "Octagon Doctor", 1), englishTitles: true }];
+    const html = await render({ tipo: "canales", canal: "octagondoctor" });
+    const lines = [...html.matchAll(/<span class="chan__s">([^<]*)<\/span>/g)].map((m) => texto(m[1]));
+    expect(lines).toEqual(["399 mil suscriptores", "399 mil suscriptores · Títulos en inglés"]);
+    const shelf = /<section[^>]*data-channel-shelf[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
+    expect(texto(shelf)).toContain("399 mil suscriptores · @octagondoctor Títulos en inglés");
   });
 
   it("sin canales: «No hay canales disponibles ahora mismo»", async () => {

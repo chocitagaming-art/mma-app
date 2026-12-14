@@ -77,11 +77,12 @@ const CHANNELS: ChannelDef[] = [
 ];
 
 // Solo las 4 secciones VISIBLES (orden = orden de render). "busqueda" es interno.
-export const YOUTUBE_CATEGORIES: { key: YouTubeCategory; label: string }[] = [
-  { key: "historias", label: "Historias de luchadores" },
-  { key: "resumenes", label: "Resúmenes de eventos" },
-  { key: "analisis", label: "Análisis y predicciones" },
-  { key: "entrevistas", label: "Entrevistas y previas" },
+// `short` is how `label` starts: the part the phone shows (tend-1).
+export const YOUTUBE_CATEGORIES: { key: YouTubeCategory; label: string; short: string }[] = [
+  { key: "historias", label: "Historias de luchadores", short: "Historias" },
+  { key: "resumenes", label: "Resúmenes de eventos", short: "Resúmenes" },
+  { key: "analisis", label: "Análisis y predicciones", short: "Análisis" },
+  { key: "entrevistas", label: "Entrevistas y previas", short: "Entrevistas" },
 ];
 
 // ── Directorio de CANALES (página /videos) ───────────────────────────────────
@@ -94,6 +95,9 @@ export type DirectoryChannel = {
   channelId: string; // UC…
   uploads: string; // UU… (playlist de subidas)
   query?: string; // filtra por título (Eurosport multideporte → solo "UFC")
+  // tend-3: a channel in Spanish whose video titles are in English. By hand:
+  // YouTube does not say it (the 12 read one by one on 14-dic-2026).
+  englishTitles?: boolean;
 };
 
 // 12 canales verificados contra channels.list (channelId → uploads confirmados).
@@ -105,7 +109,7 @@ export const CHANNEL_DIRECTORY: DirectoryChannel[] = [
   { handle: "@ImpactoMMA", channelId: "UCsOqRu-Y0vUS5tt8jJhud4A", uploads: "UUsOqRu-Y0vUS5tt8jJhud4A" },
   { handle: "@ufc_latino", channelId: "UC9d4-iitZZ-PPud1B7JqJRg", uploads: "UU9d4-iitZZ-PPud1B7JqJRg" },
   { handle: "@MMAconCarlosSantacruz", channelId: "UC9J4wJP73kIu00qvnhNSdFQ", uploads: "UU9J4wJP73kIu00qvnhNSdFQ" },
-  { handle: "@octagondoctor", channelId: "UCaLU-asYQlqBm9Ntv9eRXKw", uploads: "UUaLU-asYQlqBm9Ntv9eRXKw" },
+  { handle: "@octagondoctor", channelId: "UCaLU-asYQlqBm9Ntv9eRXKw", uploads: "UUaLU-asYQlqBm9Ntv9eRXKw", englishTitles: true },
   { handle: "@NoticiasdeMMA", channelId: "UCnwLCAqDt7bpsvlknmq_Ksw", uploads: "UUnwLCAqDt7bpsvlknmq_Ksw" },
   { handle: "@EurosportEspana", channelId: "UCcDVs7ZH1I3Z1vKqjQuSBBg", uploads: "UUcDVs7ZH1I3Z1vKqjQuSBBg", query: "UFC" },
   { handle: "@Las8esquinas", channelId: "UCgh6J7Mh7doIP4eSGmAyW7w", uploads: "UUgh6J7Mh7doIP4eSGmAyW7w" },
@@ -119,6 +123,7 @@ export type ChannelWithVideos = {
   avatar: string | null;
   subscriberCount: number | null;
   channelUrl: string;
+  englishTitles: boolean;
   videos: YouTubeVideo[];
 };
 
@@ -277,23 +282,25 @@ export async function getChannelDirectory(
   }
   return Promise.all(
     CHANNEL_DIRECTORY.map(async (c) => {
+      const m = meta.get(c.channelId);
+      const title = m?.title || c.handle.replace(/^@/, "");
       const def: ChannelDef = {
         id: c.channelId,
         uploads: c.uploads,
-        label: c.handle.replace(/^@/, ""),
+        label: title,
         category: "resumenes", // etiqueta interna; el directorio no usa category
         query: c.query,
         candidates: c.query ? 50 : undefined,
       };
       const videos = await fetchChannelVideos(def, perChannel);
-      const m = meta.get(c.channelId);
       return {
         handle: c.handle,
         channelId: c.channelId,
-        title: m?.title ?? c.handle.replace(/^@/, ""),
+        title,
         avatar: m?.avatar ?? null,
         subscriberCount: m?.subscriberCount ?? null,
         channelUrl: `https://www.youtube.com/${c.handle}`,
+        englishTitles: c.englishTitles ?? false,
         videos,
       };
     }),
@@ -366,7 +373,9 @@ async function fetchCandidatesFromApi(
       thumbnail: pickThumb(s.thumbnails, videoId),
       publishedAt: s.publishedAt ?? null,
       url: `https://www.youtube.com/watch?v=${videoId}`,
-      channelTitle: s.videoOwnerChannelTitle ?? c.label,
+      // tend-2: OUR name of the channel, as the RSS branch. YouTube's own is
+      // «ufcespanol» for UFC Español.
+      channelTitle: c.label,
       category: c.category,
     });
   }
@@ -441,7 +450,6 @@ type PlaylistSnippet = {
   title?: string;
   publishedAt?: string;
   resourceId?: { videoId?: string };
-  videoOwnerChannelTitle?: string;
   thumbnails?: Thumbnails;
 };
 
