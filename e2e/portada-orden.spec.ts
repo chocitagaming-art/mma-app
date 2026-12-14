@@ -75,8 +75,7 @@ for (const { nombre, width, height } of VIEWPORTS) {
 
     const bloques = await leerBloques(page);
     expect(bloques.map((b) => b.nombre), "el orden de las secciones en el HTML").toEqual(ORDEN);
-    // On screen too: every block with a box starts below the one before it
-    // (an empty «favoritos», with no stars saved, has no box and is skipped).
+    // On screen too: every block with a box starts below the one before it.
     const conCaja = bloques.filter((b) => b.height > 0);
     for (let i = 1; i < conCaja.length; i += 1) {
       expect(

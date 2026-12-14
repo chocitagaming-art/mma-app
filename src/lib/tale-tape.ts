@@ -45,10 +45,10 @@ export type TapeRow = {
   blue: string;
   /** Who leads, only where «more» is objectively better (record, height, reach). */
   adv: Corner | null;
-  /** «Última pelea»: the colour of each side's result. */
+  /** «Última pelea»: each side's result (a win is white, the rest grey: no green or red). */
   redTone?: ResultTone | null;
   blueTone?: ResultTone | null;
-  /** Words, not figures: drawn a size smaller so they fit their cell. */
+  /** Words, not figures: they may wrap inside their cell. */
   text?: boolean;
   /** d-7 (T2): the numbers behind a measured row (altura, peso, alcance,
    *  pierna, edad), for the fighter page's small bars. null = that side has no
@@ -66,7 +66,7 @@ const LAST_RESULT_LABEL: Record<ResultTone, string> = {
   nc: "Sin resultado",
 };
 
-/** Value + tone of the «Última pelea» row (green win / red loss / ochre no contest). */
+/** Value + result of the «Última pelea» row. */
 export function lastFightValue(last: FightLastResult | null | undefined): {
   text: string;
   tone: ResultTone | null;

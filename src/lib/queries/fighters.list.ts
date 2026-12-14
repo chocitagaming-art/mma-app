@@ -55,6 +55,8 @@ export type PoundForPoundDivision = "mens_pound_for_pound" | "womens_pound_for_p
 export type FeaturedFighters = {
   fighters: FighterCardData[];
   source: P4PSource;
+  /** The ranking's own date («YYYY-MM-DD»), for «actualizada el…»; null with the «most fights» fallback. */
+  snapshotDate: string | null;
 };
 
 async function getFeaturedFightersUncached(
@@ -76,10 +78,11 @@ async function getFeaturedFightersUncached(
   // escrita a mano ('mens_pound_for_pound') y la portada no tenía mujeres.
   // 🪤 El oro (is_champion) NO sale de `r`: las filas del libra por libra nunca
   // llevan is_champion; el cinturón está en la fila de su división de peso.
-  const rows = await sql<FighterRow>(
+  const rows = await sql<FighterRow & { ranking_date: string | null }>(
     `with latest as (select max(snapshot_date) as d from rankings)
     select
       f.*,
+      (select d from latest)::text as ranking_date,
       count(fi.id)::text as ufc_fight_count,
       ${currentWeightClassSql("f")} as latest_weight_class,
       ${currentChampionSql("f")} as is_champion
@@ -95,7 +98,7 @@ async function getFeaturedFightersUncached(
   );
 
   if (rows.length > 0) {
-    return { fighters: rows.map(mapFighter), source: "ranking" };
+    return { fighters: rows.map(mapFighter), source: "ranking", snapshotDate: rows[0].ranking_date };
   }
 
   // Fallback si la última foto de rankings no trae este libra por libra: por nº
@@ -103,7 +106,7 @@ async function getFeaturedFightersUncached(
   // tabla fighters no lo guarda): para el femenino devolvería hombres. Sin
   // ranking femenino, la portada pinta el masculino sin pestañas.
   if (division !== "mens_pound_for_pound") {
-    return { fighters: [], source: "ranking" };
+    return { fighters: [], source: "ranking", snapshotDate: null };
   }
   const mostFights = await sql<FighterRow>(
     `select
@@ -119,7 +122,7 @@ async function getFeaturedFightersUncached(
     [limit],
   );
   // Y lo dice: estos NO son un ranking, y la portada no puede llamarlos así.
-  return { fighters: mostFights.map(mapFighter), source: "most-fights" };
+  return { fighters: mostFights.map(mapFighter), source: "most-fights", snapshotDate: null };
 }
 
 // Cacheadas con unstable_cache para no pegar a Neon en cada visita a la home: la

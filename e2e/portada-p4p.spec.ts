@@ -231,12 +231,10 @@ async function comprobarPanel(panel: Locator, nombre: "masculino" | "femenino", 
     if (campeones.has(f.href)) {
       deOro += 1;
       expect(f.campeon, `${donde}: campeón sin marcador`).toBe("true");
-      // ≤ 700 px la placa dice solo «Campeón» / «Campeona» (la división se esconde).
+      // portada-11 (14-dic): la división también en el móvil, «Campeón · Wélter».
       const esperada = nombre === "femenino" ? "Campeona" : "Campeón";
       // innerText (only what shows) comes upper-cased by the plate's CSS: compare without case.
-      expect(f.placa, `${donde}: placa`).toMatch(
-        ancho <= 700 ? new RegExp(`^${esperada}$`, "i") : new RegExp(`^${esperada}( · .+)?$`, "i"),
-      );
+      expect(f.placa, `${donde}: placa`).toMatch(new RegExp(`^${esperada} · .+$`, "i"));
     } else {
       expect(f.campeon, `${donde}: no es campeón y lleva marcador`).toBeNull();
       expect(f.placa, `${donde}: no es campeón y lleva la placa`).toBeNull();

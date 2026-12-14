@@ -1,29 +1,39 @@
 "use client";
 
-import { CalendarDays, Star } from "lucide-react";
+import { Star } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
 import { Pais } from "@/components/country-flag";
-import { PREMIUM_TILE } from "@/components/fighter/premium-tile";
 import { PlateFace } from "@/components/plate-face";
-import { SectionHeading } from "@/components/section-heading";
 import { useFavorites } from "@/components/favorites/use-favorites";
 import { formatDate } from "@/lib/format";
 import type { FighterNationality } from "@/lib/favorites";
 import type { FavoriteUpcomingBout } from "@/lib/types";
 
-// Franja "Tus favoritos" de la home (isla client): sin
-// favoritos guardados devuelve null y la home queda exactamente igual. Con
-// favoritos pinta al instante desde localStorage (nombre + foto guardados) y
-// enriquece con el próximo combate de cada uno vía /api/fighters/upcoming. Esa
-// misma respuesta trae el país [b-favoritos]: los guardados antes del 6-dic no
-// lo tenían, y se rellena en localStorage para la próxima visita.
-// Tope de tarjetas pintadas: con el máximo de 50 favoritos la sección
-// enterraría el resto de la home (en móvil serían ~50 tarjetas a 1 columna).
+import "@/app/portada-favoritos.css";
+
+// Franja "Tus favoritos" de la home (isla client). Con favoritos pinta al
+// instante desde localStorage (nombre + foto guardados) y enriquece con el
+// próximo combate de cada uno vía /api/fighters/upcoming. Esa misma respuesta
+// trae el país [b-favoritos]: los guardados antes del 6-dic no lo tenían, y se
+// rellena en localStorage para la próxima visita.
+//
+// portada-4 (14-dic-2026, final/v2/portada.html §5): rebuilt with the new
+// site's pieces. With nothing saved it no longer vanishes: one line explains
+// the star and offers a fighter to try it with. That line is also what the
+// server sends, and it is as tall as the row of fighters, so nothing below
+// moves when the browser's list comes in (portada-favoritos.css).
+//
+// Tope de fichas pintadas: con el máximo de 50 favoritos la fila no acabaría.
 const MAX_VISIBLE = 12;
 
-export function FavoritesStrip() {
+export function FavoritesStrip({
+  suggestion = null,
+}: {
+  /** Someone to try the star with: the red corner of the next main event. */
+  suggestion?: { id: number; name: string } | null;
+}) {
   const { favorites, toggle, fillNationalities } = useFavorites();
   const [bouts, setBouts] = useState<Map<number, FavoriteUpcomingBout> | null>(
     null,
@@ -82,109 +92,68 @@ export function FavoritesStrip() {
     return () => controller.abort();
   }, [idsCsv, fillNationalities]);
 
-  if (favorites.length === 0) {
-    return null;
-  }
-
   return (
-    <section className="border-b border-border">
-      <div className="mx-auto max-w-7xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
-        <SectionHeading
-          eyebrow="Tus favoritos"
-          title="Luchadores guardados"
-          description="Se guardan en este navegador. Marca la estrella en la ficha de cualquier luchador."
-        />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {visible.map((favorite) => {
-            const bout = bouts?.get(favorite.id);
-            return (
-              <div key={favorite.id} className={`${PREMIUM_TILE} p-4`}>
-                <div className="flex items-start justify-between gap-2">
-                  <Link
-                    href={`/fighters/${favorite.id}`}
-                    className="flex min-w-0 items-center gap-3"
-                  >
-                    <PlateFace
-                      name={favorite.name}
-                      headshotUrl={favorite.headshotUrl}
-                      corner="none"
-                      className="[--h:56px]"
-                    />
-                    <span className="min-w-0">
-                      <span className="block font-display text-lg font-bold uppercase leading-tight tracking-tight text-foreground transition-colors hover:text-primary">
-                        {favorite.name}
-                      </span>
-                      {/* banderas (6-dic): flag + country, when the favourite was saved with it */}
-                      <Pais nationality={favorite.nationality} size="s" className="mt-1 flex text-xs text-muted-foreground" />
-                    </span>
-                  </Link>
+    <section className="band hfav" aria-labelledby="fav-t">
+      <div className="wrap hfav__in">
+        <h2 className="hfav__t" id="fav-t">
+          <Star aria-hidden />
+          Tus favoritos
+        </h2>
+        {favorites.length === 0 ? (
+          <p className="hfav__empty">
+            <span>Marca a tus luchadores con la estrella de su ficha y aparecerán aquí.</span>
+            {suggestion ? <Link href={`/fighters/${suggestion.id}`}>Prueba con {suggestion.name}</Link> : null}
+          </p>
+        ) : (
+          <ul className="hfav__l">
+            {visible.map((favorite) => {
+              const bout = bouts?.get(favorite.id);
+              return (
+                <li key={favorite.id} className="hfav__c">
+                  <PlateFace name={favorite.name} headshotUrl={favorite.headshotUrl} corner="none" className="" />
+                  <div className="hfav__who">
+                    <Link className="hfav__n" href={`/fighters/${favorite.id}`}>
+                      {favorite.name}
+                    </Link>
+                    {/* banderas (6-dic): flag + country, when the favourite was saved with it */}
+                    <Pais nationality={favorite.nationality} size="s" />
+                    {bouts === null ? (
+                      <span>{failed ? "No se pudo cargar el próximo combate." : "Cargando próximo combate…"}</span>
+                    ) : bout ? (
+                      <>
+                        <Link
+                          className="hfav__b"
+                          href={`/fights/${bout.fightId}`}
+                          title={[bout.eventName, bout.when].filter(Boolean).join(" · ") || undefined}
+                        >
+                          vs {bout.opponentName ?? "rival por confirmar"}
+                        </Link>
+                        {/* the night without its hour («Noche del sáb 6 al dom 7 feb»): with it, the line is cut */}
+                        {bout.eventDate ? <span>{bout.when?.split(" ·")[0] ?? formatDate(bout.eventDate)}</span> : null}
+                      </>
+                    ) : (
+                      <span>Sin combate programado</span>
+                    )}
+                  </div>
                   <button
                     type="button"
+                    className="hfav__x"
                     onClick={() => toggle(favorite)}
                     aria-label={`Quitar a ${favorite.name} de favoritos`}
                     title="Quitar de favoritos"
-                    className="-m-2 grid size-11 shrink-0 place-items-center text-amber-600 transition-colors hover:bg-muted dark:text-amber-400"
                   >
-                    <Star className="size-4 fill-current" aria-hidden />
+                    <Star aria-hidden />
                   </button>
-                </div>
-                <div className="mt-3 min-h-10 border-t border-border pt-3 text-sm text-muted-foreground">
-                  {bouts === null ? (
-                    <p className="text-muted-foreground/70">
-                      {failed
-                        ? "No se pudo cargar el próximo combate."
-                        : "Cargando próximo combate…"}
-                    </p>
-                  ) : bout ? (
-                    <>
-                      <p className="min-w-0">
-                        vs{" "}
-                        {bout.opponentId ? (
-                          <Link
-                            href={`/fighters/${bout.opponentId}`}
-                            className="font-semibold text-foreground transition-colors hover:text-primary"
-                          >
-                            {bout.opponentName ?? "Rival por confirmar"}
-                          </Link>
-                        ) : (
-                          <span className="font-semibold text-foreground">
-                            {bout.opponentName ?? "Rival por confirmar"}
-                          </span>
-                        )}
-                      </p>
-                      <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                        <CalendarDays className="size-3.5 shrink-0" aria-hidden />
-                        {bout.eventId ? (
-                          <Link
-                            href={`/eventos/${bout.eventId}`}
-                            className="font-display font-bold uppercase tracking-tight text-foreground transition-colors hover:text-primary"
-                          >
-                            {bout.eventName ?? "Evento por confirmar"}
-                          </Link>
-                        ) : (
-                          (bout.eventName ?? "Evento por confirmar")
-                        )}
-                        {bout.eventDate ? (
-                          <>
-                            <span aria-hidden>·</span>
-                            {bout.when ?? formatDate(bout.eventDate)}
-                          </>
-                        ) : null}
-                      </p>
-                    </>
-                  ) : (
-                    <p>Sin combate programado</p>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        {favorites.length > MAX_VISIBLE ? (
-          <p className="text-sm text-muted-foreground">
-            Mostrando {MAX_VISIBLE} de {favorites.length} favoritos.
-          </p>
-        ) : null}
+                </li>
+              );
+            })}
+            {favorites.length > MAX_VISIBLE ? (
+              <li className="hfav__more">
+                {MAX_VISIBLE} de tus {favorites.length} favoritos
+              </li>
+            ) : null}
+          </ul>
+        )}
       </div>
     </section>
   );

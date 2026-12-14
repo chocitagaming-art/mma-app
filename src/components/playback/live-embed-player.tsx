@@ -72,6 +72,7 @@ export function LiveEmbedPlayer({
   src,
   title,
   label,
+  plate = false,
   watchUrl,
 }: {
   // The turn manager's id: it also sets the tie-break (PRIORITY in
@@ -83,6 +84,8 @@ export function LiveEmbedPlayer({
   title: string;
   // What the poster says the player is («UFC TV · Peleas completas»…).
   label: string;
+  // UFC TV: that label on a plate in the corner, with no «Toca para ver» under it (poster-art.tsx).
+  plate?: boolean;
   // youtube.com (youtubeWatchUrl): the poster's link. It is what a visitor
   // without the page's JavaScript gets, and what a tap opens when the box is
   // under 200x200 (no legal inline player there; with the 202 px minimum
@@ -112,7 +115,7 @@ export function LiveEmbedPlayer({
     >
       {/* The video's thumbnail (its id is in the embed URL) with the
           label over it: poster-art.tsx, shared with ClickToPlay. */}
-      <PosterArt videoId={embedVideoId(src)} label={label} hint={hint} size="sm" />
+      <PosterArt videoId={embedVideoId(src)} label={label} hint={hint} size="sm" plate={plate} />
     </PosterLink>
   );
 

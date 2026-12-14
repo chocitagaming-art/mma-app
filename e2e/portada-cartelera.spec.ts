@@ -58,6 +58,8 @@ async function abrirPortada(page: Page): Promise<Locator> {
   await expect(seccion.locator('[data-testid="card-row"]').first()).toBeVisible();
   await esperarHidratacion(page);
   await page.evaluate(() => document.fonts.ready);
+  // portada-8: the rest of the card is folded; open it, so every row of it is measured too.
+  await seccion.locator("details.prel").evaluateAll((l) => l.forEach((d) => ((d as HTMLDetailsElement).open = true)));
   return seccion;
 }
 

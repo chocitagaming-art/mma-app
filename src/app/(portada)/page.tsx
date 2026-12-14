@@ -34,9 +34,9 @@ import "../portada-resultados.css";
 export const revalidate = 1800;
 
 export const metadata: Metadata = {
-  title: { absolute: "MMA STATUS · Perfiles de peleadores UFC y análisis de peleas" },
+  title: { absolute: "MMA STATUS · UFC: resultados en directo y predicciones" },
   description:
-    "Explora perfiles reales de peleadores, historial de peleas y estadísticas de rendimiento desde una base de datos de MMA en vivo.",
+    "Sigue la UFC en español: resultados en directo, predicciones de cada combate, carteleras con hora de España y la ficha de cada luchador con sus estadísticas.",
   alternates: { canonical: "/" },
 };
 
@@ -77,6 +77,10 @@ export default async function HomePage() {
     nextEvent && mainFightId != null ? getEventDetail(nextEvent.id) : Promise.resolve(null),
     lastWinner?.id != null ? getFighterBody(lastWinner.id) : Promise.resolve(null),
   ]);
+  // «Prueba con Israel Adesanya» (the mock-up's, that week's red corner): the
+  // next main event's, or the first of the pound for pound without one.
+  const star = nextEvent?.mainEvent?.red.id != null ? nextEvent.mainEvent.red : featuredMen.fighters[0];
+  const suggestion = star?.id != null ? { id: star.id, name: star.name } : null;
   const coMain = nextCard && mainFightId != null ? coMainOf(nextCard.bouts, mainFightId) : null;
   // The night's card while it is on, else the last event's results. Without a recent event with
   // results the ticker still carries «▶ Shorts» (1.9: the home always had its shorts), under its
@@ -170,10 +174,11 @@ export default async function HomePage() {
         </JaulaBand>
       </div>
 
-      {/* Tus favoritos (isla client): solo se pinta si el navegador tiene
-          favoritos guardados; no toca el ISR/caché de datos de la home. */}
+      {/* Tus favoritos (isla client): los del navegador o, sin ninguno, la
+          línea que explica la estrella (portada-4); no toca el ISR/caché de
+          datos de la home. */}
       <div data-home-section="favoritos">
-        <FavoritesStrip />
+        <FavoritesStrip suggestion={suggestion} />
       </div>
 
       {/* Noticias y vídeos (R10, v2 §6): 6 noticias + 3 vídeos mezclados y, al

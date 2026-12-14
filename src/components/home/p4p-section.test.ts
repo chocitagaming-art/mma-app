@@ -38,6 +38,7 @@ const fighter = (over: Partial<FighterCardData> & { name: string }): FighterCard
 
 const men: FeaturedFighters = {
   source: "ranking",
+  snapshotDate: "2026-12-10",
   fighters: [
     fighter({
       id: 1,
@@ -59,6 +60,7 @@ const men: FeaturedFighters = {
 };
 const women: FeaturedFighters = {
   source: "ranking",
+  snapshotDate: "2026-12-10",
   fighters: [
     fighter({
       id: 11,
@@ -76,6 +78,8 @@ const women: FeaturedFighters = {
     fighter({ id: 16, name: "Alexa Grasso", latestWeightClass: "Women's Flyweight" }),
   ],
 };
+
+const EMPTY: FeaturedFighters = { source: "ranking", fighters: [], snapshotDate: null };
 
 const render = (m: FeaturedFighters, w: FeaturedFighters) =>
   renderToStaticMarkup(createElement(P4PSection, { men: m, women: w }));
@@ -145,10 +149,10 @@ describe("P4PSection", () => {
     const m = panel(html, "masculino");
     expect(count(m, /class="p4r p4r--champ"/g)).toBe(5);
     expect(count(m, /data-champion="true"/g)).toBe(5);
-    expect(m).toMatch(/class="plate plate--gold"[^>]*>.*?Campeón<span class="p4r__div"> · Wélter<\/span><\/span>/);
+    expect(m).toMatch(/class="plate plate--gold"[^>]*>.*?Campeón · Wélter<\/span>/);
     expect(m).toMatch(/class="plate plate--dim">Peso Ligero<\/span>/);
     const w = panel(html, "femenino");
-    expect(w).toMatch(/Campeona<span class="p4r__div"> · Gallo<\/span>/);
+    expect(w).toMatch(/Campeona · Gallo<\/span>/);
     expect(w).not.toContain("(F)");
     expect(w).not.toMatch(/>Campeón</);
   });
@@ -170,14 +174,26 @@ describe("P4PSection", () => {
   });
 
   it("un-panel: with only the men's list, no orphan tab: the headline and the rows alone", () => {
-    const html = render(men, { source: "ranking", fighters: [] });
+    const html = render(men, EMPTY);
     expect(html).not.toContain('role="tab');
     expect(count(html, /<li class="p4r/g)).toBe(6);
     expect(html).toContain("data-titular-p4p");
   });
 
   it("vacio: no list at all, no section", () => {
-    expect(render({ source: "ranking", fighters: [] }, { source: "ranking", fighters: [] })).toBe("");
+    expect(render(EMPTY, EMPTY)).toBe("");
+  });
+
+  // juez-14 (14-dic): the mock-up dates the list; the date is the snapshot's own.
+  it("fecha: «Clasificación oficial · actualizada el 10 dic 2026», from the snapshot", () => {
+    const html = render(men, women);
+    expect(html).toMatch(/<p class="rotulo__m">Clasificación oficial · actualizada el 10 dic 2026<\/p>/);
+  });
+
+  it("fecha: none when the list is not the ranking, nor when the snapshot has no date", () => {
+    const planB: FeaturedFighters = { source: "most-fights", fighters: men.fighters, snapshotDate: null };
+    expect(render(planB, EMPTY)).not.toMatch(/actualizada|Clasificación oficial/);
+    expect(render({ ...men, snapshotDate: null }, { ...women, snapshotDate: null })).not.toContain("actualizada");
   });
 });
 
