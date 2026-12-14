@@ -34,9 +34,12 @@ import { FaceOff, type FaceOffFighter } from "@/components/broadcast/face-off";
 import { MirrorTable } from "@/components/broadcast/mirror-table";
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { requestPredictionPatient } from "@/components/market-model-comparison";
+import { EmptyMatchup } from "@/components/matchup/empty-matchup";
+import { PickHead } from "@/components/matchup/empty-matchup-head";
 import { PredictionSection } from "@/components/matchup/prediction-section";
 import { buildCareerFightKey, careerInputOf } from "@/lib/fight-key";
 import { buildFightSilhouette } from "@/lib/fight-silhouette-view";
+import type { MatchupStarters } from "@/lib/matchup-starters";
 import { buildPredictRequestBody } from "@/lib/predict-request";
 import type { FightSkillRadar } from "@/lib/skill-radar";
 import { buildAverageRows, buildTapeRows, skillRadarNotice } from "@/lib/tale-tape";
@@ -67,6 +70,9 @@ type MatchupClientProps = {
   radar?: FightSkillRadar | null;
   /** [d-19] Slot 1, the tape's «Últimas 5» for the server's pair (getLastFive); null = no row. */
   lastFive?: LastFive | null;
+  /** enf-3, only for the empty state: how many fighters there are, and three real bouts; null = not drawn. */
+  fighterCount?: number | null;
+  starters?: MatchupStarters | null;
 };
 
 export function MatchupClient({
@@ -75,6 +81,8 @@ export function MatchupClient({
   comparison,
   radar = null,
   lastFive = null,
+  fighterCount = null,
+  starters = null,
 }: MatchupClientProps) {
   const router = useRouter();
   const [redFighter, setRedFighter] = useState<FighterSearchResult | null>(
@@ -278,7 +286,6 @@ export function MatchupClient({
     prediction.fighters.blue.id === blueFighter.id,
   );
 
-  const cornerName = { red: redFighter?.name, blue: blueFighter?.name };
 
   return (
     <div className="enf">
@@ -286,18 +293,25 @@ export function MatchupClient({
           holds the page's one h1 (7.1); the two corners (7.2-7.4) under it. */}
       {/* ─── HUECO 0 · Buscador ─── pc-orden (owner, option A, 8-dic-2026):
           compact once the pair is set (.pick--compact: no lede, less air). */}
-      <section className={canMatchup && detail ? "pick pick--compact air" : "pick air"} aria-labelledby="h1">
-        <DetailHeader
-          kicker="Enfrentamiento"
-          meta={
-            <>
-              <b>Cualquier pareja</b> · el cara a cara sale al instante
-            </>
-          }
-          title="Arma tu enfrentamiento UFC"
-          sub="Fija las esquinas roja y azul: récords, físico, golpeo y grappling lado a lado. Después, la predicción del modelo con su porqué."
-        />
+      <section
+        className={canMatchup && detail ? "pick pick--compact air" : "pick air"}
+        aria-labelledby={canMatchup && detail ? "h1" : "pick-t"}
+      >
+        {canMatchup && detail ? (
+          <DetailHeader
+            kicker="Enfrentamiento"
+            meta={
+              <>
+                <b>Cualquier pareja</b> · el cara a cara sale al instante
+              </>
+            }
+            title="Arma tu enfrentamiento UFC"
+            sub="Fija las esquinas roja y azul: récords, físico, golpeo y grappling lado a lado. Después, la predicción del modelo con su porqué."
+          />
+        ) : null}
         <div className="wrap">
+          {/* enf-3: without a pair the page's one h1 is the empty state's. */}
+          {canMatchup && detail ? null : <PickHead />}
           <div className="pick__in">
             <FighterSearchCombobox
               label="Esquina roja"
@@ -569,72 +583,15 @@ export function MatchupClient({
         </>
       ) : (
         // 7.19: the empty state. Each empty corner focuses its search box.
-        <section className="band air enf-void" aria-labelledby="vd-t">
-          <div className="wrap">
-            <Rotulo
-              id="vd-t"
-              title="Construye tu enfrentamiento"
-              meta={
-                <>
-                  <b>Dos esquinas</b> · cualquier pareja, de cualquier época
-                </>
-              }
-            />
-            <div className="void__grid">
-              {(["red", "blue"] as const).map((corner) => {
-                const plate = (
-                  <span
-                    className={
-                      corner === "red" ? "plate plate--tally" : "plate plate--blue"
-                    }
-                  >
-                    {corner === "red" ? "Esquina roja" : "Esquina azul"}
-                  </span>
-                );
-                const cls = `slot${corner === "blue" ? " slot--b" : ""}`;
-                const name = cornerName[corner];
-                return name ? (
-                  <div key={corner} className={`${cls} slot--on`}>
-                    {plate}
-                    <b>{name}</b>
-                    <span>En su esquina</span>
-                  </div>
-                ) : (
-                  <button
-                    key={corner}
-                    type="button"
-                    className={cls}
-                    onClick={() =>
-                      document
-                        .querySelector<HTMLInputElement>(
-                          `.pick__c[data-corner="${corner}"] input`,
-                        )
-                        ?.focus()
-                    }
-                  >
-                    <span className="slot__q" aria-hidden="true">
-                      ?
-                    </span>
-                    {plate}
-                    <b>Elige luchador</b>
-                    <span>Escribe un nombre arriba o toca aquí</span>
-                  </button>
-                );
-              })}
-            </div>
-            <p className="void__p">
-              Elige dos luchadores para ver el cara a cara con récords, físico,
-              golpeo y grappling, además del historial directo y la predicción
-              del modelo.
-            </p>
-            <div className="void__acts">
-              <Link className="btn btn--line" href="/fighters">
-                Ver la plantilla
-                <ArrowIcon />
-              </Link>
-            </div>
-          </div>
-        </section>
+        <EmptyMatchup
+          names={{ red: redFighter?.name, blue: blueFighter?.name }}
+          fighterCount={fighterCount}
+          starters={starters}
+          onStart={(starter) => {
+            handleSelectRed(starter.red);
+            handleSelectBlue(starter.blue);
+          }}
+        />
       )}
     </div>
   );

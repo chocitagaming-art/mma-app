@@ -251,7 +251,7 @@ test("/enfrentamiento cargada directa no genera ni una violación de CSP", async
   await aislarDeTerceros(page, baseURL);
   await page.goto("/enfrentamiento", { waitUntil: "load" });
   await page.waitForLoadState("networkidle");
-  await expect(page.locator("h1")).toHaveText("Arma tu enfrentamiento UFC");
+  await expect(page.locator("h1")).toHaveText("Pon a dos luchadores frente a frente");
   csp.expectCero("/enfrentamiento cargada directa");
 });
 
