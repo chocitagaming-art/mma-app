@@ -11,7 +11,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "MMA STATUS",
     short_name: "MMA STATUS",
     description:
-      "Perfiles de peleadores de MMA, carteleras, resultados en directo y predicciones con IA.",
+      "La UFC en español: carteleras, resultados en directo, predicciones de cada combate y fichas de luchadores.",
     start_url: "/",
     display: "standalone",
     lang: "es",

@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     template: "%s | MMA STATUS",
   },
   description:
-    "Perfiles profesionales de peleadores de MMA, historial de peleas y comparaciones de estadísticas impulsadas por una base de datos Neon PostgreSQL en vivo.",
+    "La UFC en español: carteleras, resultados en directo, predicciones de cada combate y la ficha de cada luchador con su récord, su historial y sus estadísticas.",
   // PWA: nombre de la app instalada y modo standalone en iOS (Android/desktop
   // leen el manifest; iOS ignora sus iconos y usa apple-icon.png).
   applicationName: "MMA STATUS",

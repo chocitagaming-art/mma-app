@@ -42,9 +42,9 @@ import "./tendencias.css";
 // after a client navigation.
 
 export const metadata: Metadata = {
-  title: "Tendencias",
+  title: "Noticias y vídeos de la UFC en español",
   description:
-    "Lo último de UFC/MMA en un solo sitio: noticias y vídeos en español ordenados por fecha, estilo tarjetas.",
+    "Lo último de la UFC en un solo sitio: noticias en español y vídeos de los canales de MMA, del más nuevo al más antiguo. Entrevistas, anuncios y resúmenes.",
   alternates: { canonical: "/tendencias" },
 };
 
