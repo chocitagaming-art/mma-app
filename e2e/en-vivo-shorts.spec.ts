@@ -134,13 +134,34 @@ async function setShortsList(contexto: BrowserContext, baseURL: string | undefin
 const isRefreshAction = (request: { method(): string; url(): string; headers(): Record<string, string> }) =>
   request.method() === "POST" && new URL(request.url()).pathname === "/en-vivo" && Boolean(request.headers()["next-action"]);
 
+// The bodies of the page's Server Actions, kept by the page itself: Next reads
+// them as a stream and Chromium throws a streamed body away, so Playwright's
+// response.text() failed 11 times out of 12 («No data found for resource»,
+// 14-dic, the first time this file ran).
+async function keepActionBodies(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __actionBodies: string[] };
+    w.__actionBodies = [];
+    const original = window.fetch;
+    window.fetch = async (input, init) => {
+      const isAction = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined)).has("next-action");
+      const response = await original(input, init);
+      if (isAction) void response.clone().text().then((body) => w.__actionBodies.push(body));
+      return response;
+    };
+  });
+}
+
 /** One refresh cycle of the page (AutoRefresh's Server Action), with the clock installed; its answer's body. */
 async function refreshCycle(page: Page): Promise<string> {
+  const bodies = () => page.evaluate(() => (window as unknown as { __actionBodies: string[] }).__actionBodies);
+  const before = (await bodies()).length;
   const action = page.waitForResponse((response) => isRefreshAction(response.request()), { timeout: 20_000 });
   await page.clock.fastForward(21_000);
   const response = await action;
   expect(response.status()).toBe(200);
-  const body = await response.text();
+  await expect.poll(async () => (await bodies()).length, "el refresco no terminó de llegar").toBe(before + 1);
+  const body = (await bodies())[before];
   await page.waitForTimeout(1_500);
   return body;
 }
@@ -410,6 +431,7 @@ test("con el monitor abierto, un refresco con la lista VACÍA lo cierra y libera
 }) => {
   test.setTimeout(150_000);
   await page.clock.install();
+  await keepActionBodies(page);
   await openState(page, contexto, baseURL, "combate", 1440);
   await expect(page.locator('[data-fresh="run"]')).toHaveCount(1);
   await broadcastPlaying(page);
@@ -450,6 +472,7 @@ test("un ciclo de refrescarDirecto que trae [nuevo, anterior, …] con «anterio
 }) => {
   test.setTimeout(150_000);
   await page.clock.install();
+  await keepActionBodies(page);
   await openState(page, contexto, baseURL, "combate", 1440);
   // AutoRefresh is mounted (amendment 11): before that, jumping the clock jumps nothing.
   await expect(page.locator('[data-fresh="run"]')).toHaveCount(1);
