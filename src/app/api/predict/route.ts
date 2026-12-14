@@ -109,7 +109,7 @@ async function fetchPrediction(
         await response.body?.cancel().catch(() => {});
         if (response.status === 400) {
           throw new InvalidPredictionRequestError(
-            "Identificadores de peleador no válidos.",
+            "Identificadores de luchador no válidos.",
           );
         }
         throw new PredictionUnavailableError(
@@ -144,7 +144,7 @@ async function fetchPrediction(
 }
 
 // Caché en memoria de predicciones por par (red, blue). Una predicción es
-// determinista para los mismos dos peleadores, así que repetir la MISMA pareja
+// determinista para los mismos dos luchadores, así que repetir la MISMA pareja
 // no debe re-llamar a Render ni a Anthropic (denial-of-wallet). Best-effort (por
 // instancia en serverless) y con TTL corto para no servir datos rancios.
 type PredictionCacheEntry = { value: PredictionResponse; expires: number };
@@ -212,14 +212,14 @@ export async function POST(request: Request) {
 
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Identificadores de peleador no válidos." },
+        { error: "Identificadores de luchador no válidos." },
         { status: 400 },
       );
     }
 
     if (parsed.data.redFighterId === parsed.data.blueFighterId) {
       return NextResponse.json(
-        { error: "Elige dos peleadores diferentes." },
+        { error: "Elige dos luchadores diferentes." },
         { status: 400 },
       );
     }

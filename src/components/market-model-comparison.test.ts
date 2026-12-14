@@ -409,7 +409,7 @@ describe("PredictionBreakdown (in the band, after /api/predict)", () => {
 
   it("low confidence: the debutant notice (6.6), no verdict against the odds and no second «Baja confianza»", () => {
     const t = texto(breakdown(prediction({ lowConfidence: true })));
-    expect(t).toContain("Uno de los peleadores tiene poco historial en la UFC");
+    expect(t).toContain("Uno de los luchadores tiene poco historial en la UFC");
     expect(t).not.toMatch(/coinciden|discrepa/);
     expect(t).not.toContain("Baja confianza");
   });

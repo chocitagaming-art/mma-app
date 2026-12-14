@@ -5,4 +5,4 @@
 // promising what the bar does not do. One source for both cards
 // (market-model-comparison.tsx and matchup/prediction-section.tsx).
 export const LOW_CONFIDENCE_NOTE =
-  "Uno de los peleadores tiene poco historial en la UFC y al modelo le faltan datos para fiarse de su cifra. La barra enseña la probabilidad tal como sale: tómala como una referencia, no como un favorito real.";
+  "Uno de los luchadores tiene poco historial en la UFC y al modelo le faltan datos para fiarse de su cifra. La barra enseña la probabilidad tal como sale: tómala como una referencia, no como un favorito real.";
