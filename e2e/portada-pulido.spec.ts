@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } from "./helpers";
+import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds, needsUfcTvLoop } from "./helpers";
 
 // The home's polish of 14-dic-2026 against final/v2/portada.html, measured in
 // the browser: portada-5, portada-8, portada-11, portada-14 and juez-14. One
@@ -112,7 +112,12 @@ test("portada-8: «Preliminares» opens without moving what is above, and its fa
   for (const width of [390, 1440]) {
     await open(page, width);
     const fold = page.locator(".hres details.prel");
-    test.skip((await fold.count()) === 0, "the last card has nothing under the board");
+    // Skips only when the whole card fits on the board: the section's line says how many fights it had.
+    const meta = (await page.locator(".hres .rotulo__m").textContent()) ?? "";
+    const fights = Number(/(\d+) peleas?$/.exec(meta.trim())?.[1]);
+    expect(fights, meta).toBeGreaterThan(0);
+    test.skip(fights <= (await page.locator(".hres .wrap > ol.board > li").count()), "the whole card is on the board");
+    await expect(fold).toHaveCount(1);
     const summary = fold.locator("summary");
     await expect(summary).toHaveText(/^(Preliminares|Resto de la cartelera) \(\d+ combates?\)$/);
     expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -134,8 +139,9 @@ test("portada-8: «Preliminares» opens without moving what is above, and its fa
 test("portada-14: UFC TV's label sits in the corner, like the channel's, with no «Toca para ver»", async ({ page }) => {
   for (const width of [320, 390, 1440]) {
     await open(page, width);
+    await needsUfcTvLoop(page);
     const plate = page.locator(".hvids .tv--live .tv__bug");
-    test.skip((await plate.count()) === 0, "UFC TV is not on its still frame");
+    await expect(plate).toBeVisible();
     const [p, screen] = [(await plate.boundingBox())!, (await page.locator(".hvids .tv--live .tv__screen").boundingBox())!];
     expect(p.x - screen.x).toBeLessThanOrEqual(12);
     expect(p.y - screen.y).toBeLessThanOrEqual(12);
