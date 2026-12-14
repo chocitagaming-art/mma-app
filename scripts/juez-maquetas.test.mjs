@@ -143,20 +143,21 @@ describe("juez-maquetas · registry and crops", () => {
 // The review of 14-dic: pointed at a page that does not exist, it printed
 // «Avisos: 0 sitios» and exited 0.
 describe("juez-maquetas · never green without having compared", () => {
+  const web = "https://mmastatus.app/";
   const at = (ruta) => `https://mmastatus.app${ruta}`;
   const ficha = { pantalla: "ficha", ruta: "/fighters/[id]" };
   const errores = { pantalla: "errores", ruta: "404, error y /offline" };
 
   it("a 404 is only the page of «errores»; the streamed one says 200 and counts too", () => {
-    expect(pageProblem(ficha, { status: 404, screen: "404", url: at("/fighters/1") })).toMatch(/404/);
-    expect(pageProblem(ficha, { status: 200, screen: "404", url: at("/fighters/1") })).toMatch(/404/);
-    expect(pageProblem(errores, { status: 404, screen: "404", url: at("/una-ruta") })).toBeNull();
-    expect(pageProblem(ficha, { status: 200, screen: null, url: at("/fighters/1") })).toBeNull();
+    expect(pageProblem(ficha, { asked: web, status: 404, screen: "404", url: at("/fighters/1") })).toMatch(/404/);
+    expect(pageProblem(ficha, { asked: web, status: 200, screen: "404", url: at("/fighters/1") })).toMatch(/404/);
+    expect(pageProblem(errores, { asked: web, status: 404, screen: "404", url: at("/una-ruta") })).toBeNull();
+    expect(pageProblem(ficha, { asked: web, status: 200, screen: null, url: at("/fighters/1") })).toBeNull();
   });
 
   it("an error page is nobody's, not even of «errores»", () => {
-    expect(pageProblem(errores, { status: 500, screen: null, url: at("/una-ruta") })).toMatch(/500/);
-    expect(pageProblem(ficha, { status: 200, screen: "error", url: at("/fighters/1") })).toMatch(/error/);
+    expect(pageProblem(errores, { asked: web, status: 500, screen: null, url: at("/una-ruta") })).toMatch(/500/);
+    expect(pageProblem(ficha, { asked: web, status: 200, screen: "error", url: at("/fighters/1") })).toMatch(/error/);
   });
 
   // Codex, 14-dic: asked for a fighter and sent to the home, it compared the home.
@@ -175,9 +176,14 @@ describe("juez-maquetas · never green without having compared", () => {
     ["404, error y /offline", "/fighters", false],
     ["cabecera y pie (todas)", "/ufc-hoy", true],
   ])("the route «%s» and a page that ends in %s: %s", (ruta, end, ok) => {
-    const problem = pageProblem({ pantalla: "x", ruta }, { status: 200, screen: null, url: at(end) });
+    const problem = pageProblem({ pantalla: "x", ruta }, { asked: web, status: 200, screen: null, url: at(end) });
     if (ok) expect(problem).toBeNull();
     else expect(problem).toMatch(/no es la pantalla pedida/);
+  });
+
+  it("the same route on another site is not the screen asked for", () => {
+    const ended = { status: 200, screen: null, url: "https://otra.web/fighters/6493" };
+    expect(pageProblem(ficha, { ...ended, asked: at("/fighters/6493") })).toMatch(/otra web/);
   });
 
   it("two different pages with the same font are nothing compared, not «0 diferencias»", () => {
@@ -223,9 +229,13 @@ describe("juez-maquetas · it only looks", () => {
     const calls = [];
     let filter;
     const page = {
-      route: async (_, handler) => void (calls.push("route"), (filter = handler)),
       goto: async () => void calls.push("goto"),
       getByRole: () => ({ first: () => ({ getAttribute: async () => href }) }),
+    };
+    // the filter on the context: a tab that the page opens has it too
+    const context = {
+      route: async (_, handler) => void (calls.push("route"), (filter = handler)),
+      newPage: async () => (calls.push("newPage"), page),
       close: async () => {},
     };
     const verdict = (method) => {
@@ -233,14 +243,14 @@ describe("juez-maquetas · it only looks", () => {
       filter({ request: () => ({ method: () => method }), continue: () => (out = "pasa"), abort: () => (out = "cortada") });
       return out;
     };
-    return { calls, verdict, newPage: async () => page };
+    return { calls, verdict, newContext: async () => context };
   };
   const base = new URL("https://mmastatus.app");
 
   it("the home where the next event is looked up: writes are cut BEFORE it opens", async () => {
     const browser = fakeBrowser("/eventos/1104");
     expect(await nextEvent(browser, base)).toBe("https://mmastatus.app/eventos/1104");
-    expect(browser.calls).toEqual(["route", "goto"]);
+    expect(browser.calls).toEqual(["route", "newPage", "goto"]);
     expect(["GET", "HEAD", "POST", "DELETE"].map(browser.verdict)).toEqual(["pasa", "pasa", "cortada", "cortada"]);
   });
 

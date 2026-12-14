@@ -167,11 +167,12 @@ function onRoute(ruta, pathname) {
 
 /**
  * Why a page is not the screen asked for, or null. `screen`: the site's own status
- * screen (StatusScreen, data-st); `url`, where the browser ended. 🪤 The status code
+ * screen (StatusScreen, data-st); `asked`, the address opened; `url`, where the browser ended. 🪤 The status code
  * is not enough: an unknown /eventos/999999 is streamed, and answers 200 with the
  * 404 inside; and a redirect ends in another page with a 200.
  */
-export function pageProblem({ pantalla, ruta }, { status, screen, url }) {
+export function pageProblem({ pantalla, ruta }, { status, screen, url, asked }) {
+  if (new URL(url).origin !== new URL(asked).origin) return `acaba en ${url}: es otra web`;
   if (status === 404 || screen === "404") return pantalla === "errores" ? null : "es la página de error 404: no existe";
   if (status >= 400) return `responde ${status}`;
   if (screen === "error") return "es la pantalla de error de la web";
@@ -238,9 +239,12 @@ function readSections() {
     });
 }
 
-/** It only looks: nothing leaves the page that is not a read. To call before any goto(). */
-const onlyReads = (page) =>
-  page.route("**/*", (r) => (["GET", "HEAD"].includes(r.request().method()) ? r.continue() : r.abort()));
+/**
+ * It only looks: nothing that is not a read leaves the browser. On the context and
+ * before its first page: on the page, a tab it opened would send its first request.
+ */
+const onlyReads = (context) =>
+  context.route("**/*", (r) => (["GET", "HEAD"].includes(r.request().method()) ? r.continue() : r.abort()));
 
 /** A new folder inside `parent`, so that a run never touches what was there. */
 export function freshDir(parent) {
@@ -250,9 +254,10 @@ export function freshDir(parent) {
 
 /** The next event's page, from the site's own home: a number in the registry expires. */
 export async function nextEvent(browser, base) {
-  const page = await browser.newPage({ serviceWorkers: "block" });
+  const context = await browser.newContext({ serviceWorkers: "block" });
   try {
-    await onlyReads(page);
+    await onlyReads(context);
+    const page = await context.newPage();
     await page.goto(new URL("/", base).href, { waitUntil: "load", timeout: 60_000 });
     const link = page.getByRole("link", { name: /^Ver la cartelera del / }).first();
     const href = await link.getAttribute("href", { timeout: 10_000 }).catch(() => null);
@@ -262,7 +267,7 @@ export async function nextEvent(browser, base) {
       throw new Error(`El próximo evento de la portada lleva a «${href}», que no es un evento de ${base.origin}: da su dirección con --web`);
     return url.href;
   } finally {
-    await page.close();
+    await context.close();
   }
 }
 
@@ -274,8 +279,8 @@ async function open(browser, url, width, entry = null) {
     reducedMotion: "reduce",
     serviceWorkers: "block",
   });
+  await onlyReads(context);
   const page = await context.newPage();
-  await onlyReads(page);
   const response = await page.goto(url, { waitUntil: "load", timeout: 60_000 });
   // lazy photos and the bands that wait to be seen
   for (let y = 0; y < (await page.evaluate(() => document.documentElement.scrollHeight)); y += 800) {
@@ -286,7 +291,7 @@ async function open(browser, url, width, entry = null) {
   await page.waitForTimeout(800);
   // after the wait: a streamed 404 is painted once the page hydrates
   const screen = await page.evaluate(() => document.querySelector(".est[data-st]")?.getAttribute("data-st") ?? null);
-  const problem = entry && pageProblem(entry, { status: response?.status() ?? 0, screen, url: page.url() });
+  const problem = entry && pageProblem(entry, { status: response?.status() ?? 0, screen, url: page.url(), asked: url });
   if (problem) throw new Error(`No se ha comparado nada: ${url} ${problem}`);
   const sections = await page.evaluate(readSections);
   const broken = await page.evaluate(
@@ -423,7 +428,7 @@ async function main(argv) {
     notes.add(warning);
     console.log(`\n${warning}`);
   } else console.log(`\n${headline(open_, paired)}`);
-  if (Object.values(paired).every((n) => n === 0)) process.exitCode = 1;
+  if (noLive || Object.values(paired).every((n) => n === 0)) process.exitCode = 1;
   open_.forEach((d) => console.log(line(d)));
   console.log(`\nAceptadas: ${result.length - open_.length}`);
   result.filter((d) => d.aceptada).forEach((d) => console.log(`${line(d)} · ${d.aceptada.motivo} (${d.aceptada.decidido_por}, ${d.aceptada.fecha})`));

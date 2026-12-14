@@ -235,6 +235,9 @@ async function abrir(page: Page, ruta: string, baseURL?: string): Promise<string
   }
   const res = await page.goto(url, { waitUntil: "load" });
   expect(res?.status(), `HTTP en ${url}`).toBeLessThan(400);
+  // A redirect answers 200 too, and this would measure another page under this name.
+  const final = new URL(page.url());
+  expect(final.pathname, `${url} lleva a otra página`).toBe(new URL(url, final).pathname);
   if (estado) {
     // Red, not skipped: without the canned data this would measure the /en-vivo of any Tuesday.
     await expect(
