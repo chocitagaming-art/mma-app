@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { WATCH_OPTIONS_NOTE, buildWatchOptions } from "@/lib/watch-options";
 
 // «Dónde verlo en España» (S2-F, revisado con i9 el 29-nov-2026). La lista se
-// investigó el 11-jul-2026 y nadie la ha vuelto a comprobar: no se sabe qué
-// canal emite CADA velada. Hasta el 29-nov prometía «Todas las veladas de UFC
+// comprobó en las webs oficiales el 14-dic-2026 (ev-14): no se sabe qué canal
+// emite CADA velada. Hasta el 29-nov prometía «Todas las veladas de UFC
 // en directo» en HBO Max y los «Early prelims en directo» en Fight Pass; ahora
 // dice lo que cada plataforma ha ofrecido, en español, y la nota lo avisa.
 
@@ -21,11 +21,13 @@ describe("buildWatchOptions", () => {
     }
   });
 
-  it("la opción gratis nombra las preliminares tempranas solo cuando el evento las tiene, y en español", () => {
+  // [ev-14] ufc.com puts them on UFC Fight Pass for Spain; nobody official says
+  // they are free on YouTube here, which is what this said until 14-dic-2026.
+  it("las preliminares tempranas, en Fight Pass, solo cuando el evento las tiene, y en español; en abierto, nunca", () => {
     const withEarly = buildWatchOptions({ hasEarlyPrelims: true });
     const withoutEarly = buildWatchOptions({ hasEarlyPrelims: false });
-    expect(withEarly.find((o) => o.kind === "free")?.detail).toMatch(/preliminares tempranas/i);
-    expect(withoutEarly.find((o) => o.kind === "free")?.detail).not.toMatch(/preliminares tempranas/i);
+    expect(withEarly.filter((o) => /preliminares tempranas/i.test(o.detail)).map((o) => o.label)).toEqual(["UFC Fight Pass"]);
+    expect(withoutEarly.filter((o) => /preliminares tempranas/i.test(o.detail))).toEqual([]);
     for (const option of [...withEarly, ...withoutEarly]) {
       expect(option.detail).not.toMatch(/prelims/i);
     }
@@ -36,7 +38,7 @@ describe("buildWatchOptions", () => {
       expect(option.detail).not.toMatch(/todas las veladas/i);
       expect(option.detail).not.toMatch(/\ben directo\b/i);
     }
-    expect(WATCH_OPTIONS_NOTE).toMatch(/julio de 2026/);
+    expect(WATCH_OPTIONS_NOTE).toMatch(/diciembre de 2026/);
     expect(WATCH_OPTIONS_NOTE).toMatch(/compru[eé]ba/i);
     expect(WATCH_OPTIONS_NOTE).not.toMatch(/oficial/i);
   });
@@ -47,5 +49,9 @@ describe("buildWatchOptions", () => {
     expect(labels).toContain("Eurosport 2");
     expect(labels).toContain("UFC Fight Pass");
     expect(labels).toContain("YouTube de UFC");
+  });
+
+  it("[ev-14] no nombra operadores que no se han podido confirmar (Orange)", () => {
+    expect(buildWatchOptions({ hasEarlyPrelims: true }).map((o) => o.detail).join(" ")).not.toMatch(/Orange|otros operadores/);
   });
 });
