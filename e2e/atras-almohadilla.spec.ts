@@ -1,6 +1,7 @@
 import { expect, test as base, type Browser, type Locator, type Page } from "@playwright/test";
 
 import { aislarDeTerceros, esperarHidratacion, fakeYouTubeEmbeds } from "./helpers";
+import { esperarPie } from "./pie-asentado";
 
 // ── «Atrás» after a link to a spot of the page (#…) [p-5] ──
 //
@@ -94,6 +95,9 @@ for (const motor of ["chromium", "webkit"] as const) {
         await esperarHidratacion(page);
         // The folded footer band only leaves «unknown» once React has hydrated.
         await page.waitForFunction(() => Object.keys(document.querySelector("footer") ?? {}).some((k) => k.startsWith("__react")));
+        // And its words push «Volver arriba» down: a click that began on it ended
+        // on the headline (WebKit, 3 of 8, 14-dic).
+        await esperarPie(page);
         const h1 = ((await page.locator("main h1").first().textContent()) ?? "").replace(/\s+/g, " ").trim();
         expect(h1).not.toBe("");
 
@@ -126,7 +130,44 @@ for (const motor of ["chromium", "webkit"] as const) {
   }
 }
 
-test("el mismo enlace del índice dos veces: vuelve a bajar", async ({ page }) => {
+// The entry of the jump carries a copy of the state of the one before it (hash-history.tsx):
+// each must still keep its own place.
+for (const motor of ["chromium", "webkit"] as const) {
+  test(`${motor} 390: Atrás y Adelante entre el índice y su punto: cada uno, donde estaba`, async ({ browser, abrirWebkit, baseURL }) => {
+    const navegador = motor === "webkit" ? await abrirWebkit() : browser;
+    const contexto = await navegador.newContext({
+      baseURL,
+      viewport: { width: 390, height: 844 },
+      reducedMotion: "reduce",
+      serviceWorkers: "block",
+    });
+    try {
+      const page = await contexto.newPage();
+      await aislarDeTerceros(page, baseURL);
+      await page.goto("/como-predecimos");
+      await esperarHidratacion(page);
+      const enlace = page.getByRole("navigation", { name: "Contenido" }).getByRole("link", { name: "Lo que sabemos de su nivel" });
+      const y = () => page.evaluate(() => Math.round(window.scrollY));
+      await enlace.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      const indice = await y();
+      await enlace.click();
+      await expect(page.locator("#punto-8-h")).toBeInViewport();
+      const punto = await y();
+      expect(punto, "el salto no movió la página").toBeGreaterThan(indice + 844);
+
+      await page.goBack();
+      await expect(page).toHaveURL(/\/como-predecimos$/);
+      await expect.poll(y, "Atrás no volvió al índice").toBe(indice);
+      await page.goForward();
+      await expect(page).toHaveURL(/#punto-8$/);
+      await expect.poll(y, "Adelante no volvió al punto").toBe(punto);
+    } finally {
+      await contexto.close();
+    }
+  });
+}
+
+test("el mismo enlace del índice dos veces: vuelve a bajar",async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/como-predecimos");
   await esperarHidratacion(page);
@@ -138,3 +179,88 @@ test("el mismo enlace del índice dos veces: vuelve a bajar", async ({ page }) =
     await expect(page.locator("#punto-8-h")).not.toBeInViewport();
   }
 });
+
+// Review of 14-dic [p-5]: /eventos/N#historial goes down to the history by
+// itself when the page arrives (arrive-at-hash.tsx). It did so after Back and
+// after a reload too: a reader who had gone up to the first screen was dragged
+// down again, although the browser had just given him his place back.
+// In Chromium, Back went down too with no code of ours: for it the hash of the
+// address weighs more than the place. Hence the two ways of going up: by hand
+// (the hash goes, arrive-at-hash.tsx) and with no gesture the page can see
+// (find in page), where the hash stays and only the reload is ours to get right.
+// And that one in Chromium alone: WebKit, reloading with a hash, goes to it by
+// itself when the page is whole before «load» (9 of 18, none of them ours).
+const ARRIBA = 300;
+const ALTO = 844;
+
+for (const motor of ["chromium", "webkit"] as const) {
+  for (const entrada of ["la dirección con #historial", "el chip «Predicciones pasadas»"] as const) {
+    test(`${motor} 390: entrar por ${entrada}, subir, otra página y Atrás: donde se dejó; y al recargar, también`, async ({
+      browser,
+      abrirWebkit,
+      baseURL,
+    }) => {
+      const navegador = motor === "webkit" ? await abrirWebkit() : browser;
+      const contexto = await navegador.newContext({
+        baseURL,
+        viewport: { width: 390, height: ALTO },
+        reducedMotion: "reduce",
+        serviceWorkers: "block",
+      });
+      try {
+        const page = await contexto.newPage();
+        await aislarDeTerceros(page, baseURL);
+        await fakeYouTubeEmbeds(page);
+        const directa = entrada.startsWith("la dirección");
+        await page.goto(directa ? "/eventos/1105#historial" : "/eventos/1105");
+        await esperarHidratacion(page);
+        const titulo = page.locator("#historial").getByRole("heading", { level: 2, name: "Historial de aciertos" });
+        const chip = page.getByRole("link", { name: "Predicciones pasadas" });
+        if (!directa) await chip.click();
+        await expect(titulo).toBeInViewport();
+
+        const y = () => page.evaluate(() => Math.round(window.scrollY));
+        /** Where he left it, and it stays: the jump came a moment after the page. */
+        const enSuSitio = async (cuando: string, sitio: number) => {
+          await page.waitForURL((url) => url.pathname === "/eventos/1105");
+          await expect(titulo).toBeAttached();
+          await expect.poll(y, cuando).toBe(sitio);
+          await page.waitForTimeout(1_500);
+          expect(await y(), cuando).toBe(sitio);
+        };
+        await page.mouse.move(195, 500);
+        await page.mouse.wheel(0, ARRIBA - (await y()));
+        await expect.poll(y, "la rueda no lo subió a la primera pantalla").toBeLessThan(ALTO);
+        await page.waitForTimeout(300);
+        const dejado = await y();
+        expect(dejado).toBeGreaterThan(0);
+
+        // The header is sticky: its logo is at hand without moving the page.
+        await page.locator("header a.logo[href='/']").first().click();
+        await page.waitForURL((url) => url.pathname === "/");
+        await expect(page.locator("main h1").first()).not.toContainText("UFC Fight Night");
+        await page.goBack();
+        await enSuSitio("Atrás lo volvió a bajar al historial", dejado);
+        await page.reload();
+        await esperarHidratacion(page);
+        await enSuSitio("recargar lo volvió a bajar al historial", dejado);
+
+        // The link takes him down again whenever he asks.
+        await chip.click();
+        await expect(titulo).toBeInViewport();
+        await expect(page).toHaveURL(/\/eventos\/1105#historial$/);
+        if (motor === "webkit") return;
+        await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), ARRIBA);
+        await expect.poll(y).toBe(ARRIBA);
+        // The browser writes down the place a moment later.
+        await page.waitForTimeout(600);
+        await page.reload();
+        await esperarHidratacion(page);
+        await expect(page).toHaveURL(/\/eventos\/1105#historial$/);
+        await enSuSitio("recargar con #historial en la dirección lo volvió a bajar", ARRIBA);
+      } finally {
+        await contexto.close();
+      }
+    });
+  }
+}
