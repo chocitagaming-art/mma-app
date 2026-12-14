@@ -159,6 +159,17 @@ describe("/ufc-hoy", () => {
     expect(html.match(/class="card-top"/g)).toHaveLength(1);
   });
 
+  // [fecha-velada] The page said «domingo, 17 de enero» and, lower down, «Sábado 16 de enero».
+  it("fecha-velada: a night after midnight in Spain, the same two days in every place", async () => {
+    setEvent(false, BOUTS.map((b) => ({ ...b, oddsRed: null, oddsBlue: null })));
+    Object.assign(data.candidate!, { eventDate: "2027-01-16", prelimsTime: null, startTime: "2027-01-17 01:00:00+00" });
+    Object.assign(data.detail!, { eventDate: "2027-01-16", startTime: "2027-01-17 01:00:00+00" });
+    const t = texto(await renderAt("2026-12-14T12:00:00+01:00"));
+    expect(t).toContain("la noche del sáb 16 al dom 17 ene, a las 02:00");
+    expect(t.match(/noche del sáb 16 al dom 17 ene/gi)?.length).toBeGreaterThanOrEqual(4);
+    expect(t).not.toMatch(/16 de enero|17 de enero/);
+  });
+
   it("e-titular: live, no headline over the card (the scoreboard's rows), odds or not", async () => {
     setEvent(false, BOUTS.map((b) => ({ ...b, oddsRed: null, oddsBlue: null })));
     const html = await renderAt("2026-12-05T20:10:00+01:00");

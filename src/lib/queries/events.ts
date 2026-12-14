@@ -26,6 +26,7 @@ import type {
   NextEventHeroFighter,
   UpcomingEventItem,
 } from "@/lib/types";
+import { veladaWhenText } from "@/lib/velada-when";
 
 const PAGE_SIZE = 24;
 
@@ -186,6 +187,10 @@ type EventSearchRow = {
   event_date: string | null;
   location: string | null;
   image_url: string | null;
+  start_time?: string | null;
+  prelims_time?: string | null;
+  early_prelims_time?: string | null;
+  to_come?: boolean;
 };
 
 // Búsqueda de eventos por nombre/ubicación para el buscador global.
@@ -201,7 +206,10 @@ export async function searchEvents(
   }
 
   const rows = await sql<EventSearchRow>(
-    `SELECT e.id, e.name, e.event_date::text AS event_date, e.location, e.image_url
+    `SELECT e.id, e.name, e.event_date::text AS event_date, e.location, e.image_url,
+            e.start_time::text AS start_time, e.prelims_time::text AS prelims_time,
+            e.early_prelims_time::text AS early_prelims_time,
+            (e.status = 'upcoming' AND e.event_date >= CURRENT_DATE) AS to_come
      FROM events e
      -- [d-relleno] Paréntesis obligatorios: el filtro del relleno abarca las
      -- dos ramas del OR. Un futuro sin combates sí sale (está anunciado).
@@ -222,6 +230,15 @@ export async function searchEvents(
     id: row.id,
     name: row.name,
     eventDate: row.event_date,
+    // [fecha-velada] A past event keeps its plain date.
+    when: row.to_come
+      ? veladaWhenText({
+          eventDate: row.event_date,
+          startTime: row.start_time,
+          prelimsTime: row.prelims_time,
+          earlyPrelimsTime: row.early_prelims_time,
+        })
+      : null,
     location: row.location,
     imageUrl: absolutePoster(row.image_url),
   }));

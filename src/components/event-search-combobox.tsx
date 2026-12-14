@@ -250,7 +250,7 @@ export function EventSearchCombobox() {
             >
               <b>{event.name}</b>
               <span>
-                {formatDate(event.eventDate)}
+                {event.when ?? formatDate(event.eventDate)}
                 {event.location ? ` · ${sedeEs(event.location)}` : ""}
               </span>
             </a>

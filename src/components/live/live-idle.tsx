@@ -52,6 +52,7 @@ import type { SalaExtras } from "@/lib/live-view-types";
 import { PRO_GATE_ENABLED } from "@/lib/pro";
 import { salaReady, type SalaReadyItem } from "@/lib/sala-listo";
 import { ciudadDeLaSede, sedeEs } from "@/lib/sede";
+import { veladaWhenText } from "@/lib/velada-when";
 import { WATCH_OPTIONS_NOTE, buildWatchOptions } from "@/lib/watch-options";
 import type { EventBout, EventBoutFighter, EventDetail, LastEventResults, NextEventHero, NextEventHeroFighter } from "@/lib/types";
 
@@ -87,15 +88,6 @@ import type { EventBout, EventBoutFighter, EventDetail, LastEventResults, NextEv
 
 const MADRID = "Europe/Madrid";
 const TODAY = new Intl.DateTimeFormat("es-ES", { timeZone: MADRID, weekday: "long", day: "numeric", month: "short" });
-const WHEN = new Intl.DateTimeFormat("es-ES", {
-  timeZone: MADRID,
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
 const HOUR = new Intl.DateTimeFormat("es-ES", { timeZone: MADRID, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -140,7 +132,8 @@ function Lights({ hero, now, ready }: { hero: NextEventHero; now: Date; ready: S
   const lights = salaLights(hero, now);
   const main = hero.mainEvent;
   const both = main != null && known(main.red) && known(main.blue);
-  const mainAt = parseEventTimestamp(hero.startTime);
+  // [fecha-velada] The main card's own hour, with the two days of its night.
+  const mainAt = hero.startTime ? veladaWhenText({ eventDate: null, startTime: hero.startTime }) : null;
   return (
     <div className="sala__on">
       <div className="sala__ontop">
@@ -193,7 +186,7 @@ function Lights({ hero, now, ready }: { hero: NextEventHero; now: Date; ready: S
             {both
               ? `Estelar${ciudadDeLaSede(hero.location) ? ` · ${ciudadDeLaSede(hero.location)}` : ""}`
               : (ciudadDeLaSede(hero.location) ?? "Próxima velada")}
-            {mainAt ? ` · ${WHEN.format(mainAt).replace(/\./g, "").replace(",", "")}` : null}
+            {mainAt ? ` · ${mainAt}` : null}
           </small>
         </span>
         <Link className="sala__card" href={`/eventos/${hero.id}`}>

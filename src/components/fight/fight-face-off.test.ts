@@ -66,6 +66,16 @@ function fight(extra: Partial<FightDetail> = {}): FightDetail {
 const texto = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
 describe("NextBoutFaceOff (ficha)", () => {
+  it("[fecha-velada] a card after midnight in Spain names its two days, here and on /fights/[id]; a fought one keeps its date", () => {
+    const vegas = { eventDate: "2027-01-16", startTime: "2027-01-17 01:00:00+00", prelimsTime: null, earlyPrelimsTime: null };
+    const night = "Noche del sáb 16 al dom 17 ene";
+    expect(texto(renderToStaticMarkup(createElement(NextBoutFaceOff, { fight: fight(vegas), count: 1, fighterId: 1 })))).toContain(night);
+    expect(texto(renderToStaticMarkup(createElement(FightPageFaceOff, { fight: fight(vegas) })))).toContain(`${night} · 02:00`);
+    const fought = texto(renderToStaticMarkup(createElement(FightPageFaceOff, { fight: fight({ ...vegas, winnerId: 1, method: "KO/TKO" }) })));
+    expect(fought).toContain("16 ene 2027");
+    expect(fought).not.toContain("Noche del");
+  });
+
   // d-7 «A + C» (T2): «Favorito de las casas» is the section's banda foco
   // (CasasFoco): HIS percentage is the protagonist figure, in his corner's
   // colour, and the bar is red filled against blue hatched. Until d-7 it was

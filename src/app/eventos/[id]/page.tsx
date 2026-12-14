@@ -39,7 +39,6 @@ import { groupBoutsBySegment } from "@/lib/event-sections";
 import { listEs } from "@/lib/ficha-view";
 import { formatDate, formatMethod } from "@/lib/format";
 import { rankPlate } from "@/lib/fighter-rank";
-import { formatFechaVeladaCorta } from "@/lib/ufc-today";
 import { isMainEventFinished, resolveLivePhase } from "@/lib/live-event";
 import { isCancelledLiveStatus, type LiveFightStats } from "@/lib/live-stats";
 import { getEventForm, getFighterBody } from "@/lib/queries/event-form";
@@ -53,6 +52,7 @@ import { buildEventJsonLd, serializeJsonLd } from "@/lib/structured-data";
 import { getLivePick, needsLiveDetection, resolveEventVideo } from "@/lib/ufc-tv";
 import { fightsLabel } from "@/lib/eventos-lista";
 import { sedeEs } from "@/lib/sede";
+import { veladaWhen, veladaWhenText } from "@/lib/velada-when";
 
 import "./evento.css";
 
@@ -222,7 +222,12 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
   // reader read it. The English tagline from ufc.com («Don't Miss A Moment
   // Of…») is no longer drawn (ajustes.md §5, DESIGN.md): it stays in the JSON-LD.
   const { series, title } = splitEventName(event.name);
-  const dateLabel = (isUpcoming ? formatFechaVeladaCorta(event) : null) ?? formatDate(event.eventDate);
+  // [fecha-velada] Still to come, or on now: the two days of its night in Spain
+  // and its hour, as the home writes them. 🪤 After 00:00 UTC an American card is
+  // no longer isUpcoming with its fights still to be fought: it keeps its date.
+  const toCome = isUpcoming || (livePhase !== "none" && !eventOver);
+  const when = toCome ? veladaWhen(event) : null;
+  const dateLabel = (toCome ? veladaWhenText(event) : null) ?? formatDate(event.eventDate);
   // Only a KNOWN main event writes a headline or gets the face-off: with every
   // bout_order NULL the first bout by id is not the main event in 42 of 331
   // past cards with a title fight (UFC 48 titled «Shamrock tumba a Leopoldo»).
@@ -292,7 +297,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
   // card rose ~160 px when the page replaced the skeleton.
   const cardTitular =
     isUpcoming && !liveCard
-      ? (cardHeadline(event.bouts) ?? cardHeadlineNoOdds(event.bouts, event.eventDate))
+      ? (cardHeadline(event.bouts) ?? cardHeadlineNoOdds(event.bouts, event))
       : null;
   const formCutoff = !isUpcoming && event.eventDate ? formatDate(event.eventDate) : null;
   const showActions = isUpcoming || (livePhase !== "none" && !eventOver);
@@ -438,7 +443,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           fight={mainFight}
           head={header}
           after={actions}
-          dateLabel={dateLabel ?? ""}
+          dateLabel={when?.day ?? dateLabel}
           ranks={{ red: rankPlate(faceOffBout.red.rank), blue: rankPlate(faceOffBout.blue.rank) }}
         />
       ) : (
@@ -701,7 +706,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
       />
 
       {/* 4 · [n-30] The previous and the next event. Never on the air. */}
-      {neighbours ? <EventNav {...neighbours} eventDate={event.eventDate} /> : null}
+      {neighbours ? <EventNav {...neighbours} eventDate={event.eventDate} now={new Date()} /> : null}
     </div>
   );
 }

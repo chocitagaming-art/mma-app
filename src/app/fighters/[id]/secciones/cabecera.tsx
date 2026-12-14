@@ -393,7 +393,7 @@ export function CabeceraSection({
                 >
                   vs. {nextBout.opponentName ?? "oponente por confirmar"}
                 </b>
-                <span className="nx__d">{formatDate(nextBout.eventDate)}</span>
+                <span className="nx__d">{nextBout.when ?? formatDate(nextBout.eventDate)}</span>
                 <small>{nextBout.eventName ?? "Evento por confirmar"}</small>
                 <span className="nx__go">
                   {/* without a rival there is no face-off below, only the date */}

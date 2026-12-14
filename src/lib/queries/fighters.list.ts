@@ -14,6 +14,7 @@ import type {
   FighterUpcomingBout,
   HomeStats,
 } from "@/lib/types";
+import { veladaWhenText } from "@/lib/velada-when";
 import type {
   CountRow,
   FavoriteUpcomingRow,
@@ -382,6 +383,16 @@ export async function getFighterSearchResultById(
   };
 }
 
+/** [fecha-velada] The night in Spain of a booked bout, written on the server (two of its readers are client pieces). */
+function rowWhen(row: UpcomingBoutRow | FavoriteUpcomingRow): string | null {
+  return veladaWhenText({
+    eventDate: row.event_date,
+    startTime: row.start_time,
+    prelimsTime: row.prelims_time,
+    earlyPrelimsTime: row.early_prelims_time,
+  });
+}
+
 // #48 — Próximos combates del luchador (eventos 'upcoming' aún no celebrados).
 export async function getFighterUpcomingBouts(
   id: number,
@@ -392,6 +403,9 @@ export async function getFighterUpcomingBouts(
       fi.event_id,
       e.name as event_name,
       e.event_date::text as event_date,
+      e.start_time::text as start_time,
+      e.prelims_time::text as prelims_time,
+      e.early_prelims_time::text as early_prelims_time,
       case
         when fi.fighter_red_id = $1 then fi.fighter_blue_id
         else fi.fighter_red_id
@@ -427,6 +441,7 @@ export async function getFighterUpcomingBouts(
     eventId: row.event_id,
     eventName: row.event_name,
     eventDate: row.event_date,
+    when: rowWhen(row),
     opponentId: row.opponent_id,
     opponentName: row.opponent_name,
     opponentHeadshotUrl: row.opponent_headshot,
@@ -475,6 +490,9 @@ export async function getUpcomingBoutsForFighters(
       fi.event_id,
       e.name as event_name,
       e.event_date::text as event_date,
+      e.start_time::text as start_time,
+      e.prelims_time::text as prelims_time,
+      e.early_prelims_time::text as early_prelims_time,
       case
         when fi.fighter_red_id = f.id then fi.fighter_blue_id
         else fi.fighter_red_id
@@ -501,6 +519,7 @@ export async function getUpcomingBoutsForFighters(
     eventId: row.event_id,
     eventName: row.event_name,
     eventDate: row.event_date,
+    when: rowWhen(row),
     opponentId: row.opponent_id,
     opponentName: row.opponent_name,
   }));

@@ -386,7 +386,7 @@ export function SearchHero() {
                           {event.name}
                         </p>
                         <p className="truncate text-sm text-muted-foreground">
-                          {[formatDate(event.eventDate), sedeEs(event.location)]
+                          {[event.when ?? formatDate(event.eventDate), sedeEs(event.location)]
                             .filter(Boolean)
                             .join(" · ") || "Fecha por confirmar"}
                         </p>

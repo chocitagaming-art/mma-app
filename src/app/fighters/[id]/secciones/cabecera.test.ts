@@ -223,6 +223,10 @@ describe("cabecera: «Próximo combate» en cartel", () => {
     expect(words).toBe("Próximo combate vs. Yair Rodriguez 16 ene 2027 UFC Fight Night: Rodriguez vs. Garcia Cara a cara");
   });
 
+  it("[fecha-velada] la fecha, la noche en España que trae la consulta", () => {
+    expect(next({ when: "Noche del sáb 16 al dom 17 ene · 02:00" })).toContain('<span class="nx__d">Noche del sáb 16 al dom 17 ene · 02:00</span>');
+  });
+
   it("sin rival conocido no hay cartel (ni silueta de nadie)", () => {
     const html = next({ opponentId: null, opponentName: null });
     expect(html).toContain("vs. oponente por confirmar");

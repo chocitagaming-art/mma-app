@@ -237,6 +237,8 @@ export type EventSearchResult = {
   id: number;
   name: string;
   eventDate: string | null;
+  /** Only an event still to come: its night in Spain (lib/velada-when.ts). */
+  when?: string | null;
   location: string | null;
   imageUrl: string | null;
 };
@@ -293,6 +295,8 @@ export type DirectMatchupFight = {
   endRound: number | null;
   endTime: string | null;
   weightClass: string | null;
+  /** Only a bout still to be fought: its night in Spain (lib/velada-when.ts). */
+  when?: string | null;
 };
 
 export type FighterComparisonDetail = {
@@ -811,6 +815,8 @@ export type FavoriteUpcomingBout = {
   eventId: number | null;
   eventName: string | null;
   eventDate: string | null;
+  /** «Noche del sáb 16 al dom 17 ene · 02:00» (lib/velada-when.ts); null without a date. */
+  when?: string | null;
   opponentId: number | null;
   opponentName: string | null;
 };
@@ -821,6 +827,8 @@ export type FighterUpcomingBout = {
   eventId: number | null;
   eventName: string | null;
   eventDate: string | null;
+  /** «Noche del sáb 16 al dom 17 ene · 02:00» (lib/velada-when.ts); null without a date. */
+  when?: string | null;
   opponentId: number | null;
   opponentName: string | null;
   opponentHeadshotUrl: string | null;

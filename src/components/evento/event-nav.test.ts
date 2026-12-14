@@ -28,8 +28,8 @@ const next = event({
   location: "T-Mobile Arena, Las Vegas, NV, United States",
 });
 
-const render = (prev: EventNeighbour | null, nxt: EventNeighbour | null, eventDate: string | null = "2026-12-05") =>
-  renderToStaticMarkup(createElement(EventNav, { prev, next: nxt, eventDate }));
+const render = (prev: EventNeighbour | null, nxt: EventNeighbour | null, eventDate: string | null = "2026-12-05", now = new Date("2027-03-01T12:00:00Z")) =>
+  renderToStaticMarkup(createElement(EventNav, { prev, next: nxt, eventDate, now }));
 const links = (html: string) =>
   [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => [
     m[1],
@@ -50,6 +50,13 @@ describe("EventNav", () => {
   it("another year says its year", () => {
     const html = render(event(), event({ id: 1104, eventDate: "2027-01-16", startTime: "2027-01-17 01:00:00+00" }), "2026-12-12");
     expect(links(html).map((l) => l[1].split("|")[0])).toEqual(["Anterior · 21 nov", "Siguiente · 16 ene 2027"]);
+  });
+
+  it("[fecha-velada] still to come: its night in Spain; once started, the plain day", () => {
+    const rodriguez = event({ id: 1104, eventDate: "2027-01-16", startTime: "2027-01-17 01:00:00+00" });
+    const label = (iso: string) => links(render(null, rodriguez, "2026-12-12", new Date(iso)))[0][1].split("|")[0];
+    expect(label("2026-12-14T12:00:00Z")).toBe("Siguiente · Noche del sáb 16 al dom 17 ene");
+    expect(label("2027-01-17T12:00:00Z")).toBe("Siguiente · 16 ene 2027");
   });
 
   it("no rivals yet: «Rivales por anunciar», as on /eventos", () => {

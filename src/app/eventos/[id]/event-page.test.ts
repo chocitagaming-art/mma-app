@@ -280,6 +280,38 @@ describe("/eventos/[id] on the night of the event", () => {
   });
 });
 
+// [fecha-velada] The owner, 14-dic-2026: the page said «16 ene 2027» over
+// «Estelar 02:00», and at 02:00 Spain is already on the 17th.
+describe("/eventos/[id]: the date of an upcoming event", () => {
+  const VEGAS = { eventDate: "2027-01-16", prelims: null as unknown as string, main: "2027-01-17 01:00:00+00" };
+  const header = (html: string) => texto(/<p class="rotulo__m"[^>]*>([\s\S]*?)<\/p>/.exec(html)?.[1] ?? "");
+
+  it("after midnight in Spain: the two days of the night, in the header and in the panel", async () => {
+    setEvent(VEGAS);
+    const t = texto(await renderAt("2026-12-14T12:00:00Z"));
+    expect(t.match(/Noche del sáb 16 al dom 17 ene/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(t).toContain("Noche del sáb 16 al dom 17 ene ·\u00a002:00".replace(/\s+/g, " "));
+    expect(t).not.toContain("16 ene 2027");
+  });
+
+  it("the same day in Spain: that day and its first bout's hour", async () => {
+    setEvent(EUROPE);
+    expect(header(await renderAt("2026-12-01T12:00:00Z"))).toContain("Sáb 5 dic · 16:00");
+  });
+
+  it("on the air past midnight it is still that night", async () => {
+    setEvent(VEGAS);
+    expect(texto(await renderAt("2027-01-17T01:30:00Z"))).toContain("Noche del sáb 16 al dom 17 ene");
+  });
+
+  it("a past event has no night and no hour", async () => {
+    setEvent(VEGAS, true);
+    const meta = header(await renderAt("2027-01-25T12:00:00Z"));
+    expect(meta).toContain("16 ene 2027");
+    expect(meta).not.toMatch(/Noche|\d\d:\d\d/);
+  });
+});
+
 describe("/eventos/[id] before the event: the header's buttons", () => {
   // r-7 (30-nov-2026): the owner removed «Entradas» from the event header
   // (Adesanya vs. Magomedov had a ticket_url and showed it). Only the header:
@@ -356,13 +388,13 @@ describe("/eventos/[id]: the previous and the next event", () => {
   };
 
   it("upcoming and past: both links, after everything else", async () => {
-    for (const now of ["2026-12-01T12:00:00Z", "2026-12-09T12:00:00Z"]) {
+    for (const now of ["2026-12-01T12:00:00Z", "2026-12-09T12:00:00Z"]) { // the 12th is still to come in both
       setEvent(EUROPE, true);
       setNeighbours();
       const html = await renderAt(now);
       const nav = html.indexOf('aria-label="Otras veladas"');
       expect(nav, now).toBeGreaterThan(html.indexOf('id="card-t"'));
-      expect(html.slice(nav)).toMatch(/href="\/eventos\/1100"[\s\S]*Anterior · 21 nov[\s\S]*href="\/eventos\/1097"[\s\S]*Siguiente · 12 dic/);
+      expect(html.slice(nav)).toMatch(/href="\/eventos\/1100"[\s\S]*Anterior · 21 nov[\s\S]*href="\/eventos\/1097"[\s\S]*Siguiente · Sáb 12 dic/);
       expect(html.slice(nav)).not.toContain("<h2");
     }
   });

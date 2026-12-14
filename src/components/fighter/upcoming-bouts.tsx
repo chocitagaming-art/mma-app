@@ -102,7 +102,7 @@ function BoutCard({
           )}
           <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
             <CalendarDays className="size-3.5" />
-            {formatDate(bout.eventDate)}
+            {bout.when ?? formatDate(bout.eventDate)}
           </p>
         </div>
       </div>

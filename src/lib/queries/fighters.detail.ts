@@ -20,6 +20,7 @@ import type {
   FighterStrikeProfile,
   FighterUfcRecord,
 } from "@/lib/types";
+import { veladaWhenText } from "@/lib/velada-when";
 import type {
   AggregateRow,
   DefenseRow,
@@ -580,6 +581,9 @@ export async function getFighterComparisonDetail(
           -- ::text: pg makes a DATE a JS Date at LOCAL midnight («5 dic» -> «4 dic»
           -- outside UTC). Same cast as getFightDetail.
           e.event_date::text as event_date,
+          e.start_time::text as start_time,
+          e.prelims_time::text as prelims_time,
+          e.early_prelims_time::text as early_prelims_time,
           fi.winner_id,
           fi.method,
           fi.end_round,
@@ -658,6 +662,16 @@ export async function getFighterComparisonDetail(
     endRound: row.end_round,
     endTime: row.end_time,
     weightClass: row.weight_class,
+    // [fecha-velada] Only «Combate programado» says it (no winner and no method yet).
+    when:
+      row.winner_id == null && row.method == null
+        ? veladaWhenText({
+            eventDate: row.event_date,
+            startTime: row.start_time,
+            prelimsTime: row.prelims_time,
+            earlyPrelimsTime: row.early_prelims_time,
+          })
+        : null,
   }));
 
   return {

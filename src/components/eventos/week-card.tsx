@@ -5,12 +5,13 @@ import { Rotulo } from "@/components/broadcast/rotulo";
 import { CasasPred } from "@/components/broadcast/split-bar";
 import { EARLY_PRELIMS_NAME } from "@/lib/event-sections";
 import { parseEventTimestamp } from "@/lib/event-time";
-import { civilDay, fightsLabel, splitEventName } from "@/lib/eventos-lista";
+import { fightsLabel, splitEventName } from "@/lib/eventos-lista";
 import { formatWeightClass } from "@/lib/format";
 import { marketFavorite } from "@/lib/odds";
 import { sedeEs } from "@/lib/sede";
 import type { EventBout, EventBoutFighter, EventDetail, UpcomingEventItem } from "@/lib/types";
-import { diaLogicoDeVelada, diasHastaLaVelada } from "@/lib/ufc-today";
+import { diasHastaLaVelada } from "@/lib/ufc-today";
+import { veladaWhen } from "@/lib/velada-when";
 
 // «La velada de la semana» (final/eventos.html, .wk), INSIDE the cage band of
 // the list header (DESIGN.md, «Cabecera de listado»: one cage band at the top).
@@ -98,8 +99,9 @@ export function WeekCard({
     prelimsTime: detail?.prelimsTime ?? null,
     earlyPrelimsTime: detail?.earlyPrelimsTime ?? null,
   };
-  // The day a Spanish viewer sees it (a Las Vegas card falls on Sunday here).
-  const day = civilDay(diaLogicoDeVelada(times));
+  // The day a Spanish viewer sees it (a Las Vegas card falls on Sunday here:
+  // «Noche del sáb 16 al dom 17 ene»); its hours are in the schedule line below.
+  const day = veladaWhen(times)?.day ?? null;
   const days = diasHastaLaVelada(times, now);
   const { headline, brand, tbd } = splitEventName(event.name);
   const fights = event.fightCount;
@@ -124,7 +126,7 @@ export function WeekCard({
           title="Próxima velada"
           meta={
             <>
-              {day ? <b>{`${day.weekday} ${day.day} ${day.month}`}</b> : null}
+              {day ? <b>{day}</b> : null}
               {day && event.location ? " · " : null}
               {sedeEs(event.location)}
             </>

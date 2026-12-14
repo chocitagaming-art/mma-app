@@ -167,7 +167,7 @@ export function FavoritesStrip() {
                         {bout.eventDate ? (
                           <>
                             <span aria-hidden>·</span>
-                            {formatDate(bout.eventDate)}
+                            {bout.when ?? formatDate(bout.eventDate)}
                           </>
                         ) : null}
                       </p>
