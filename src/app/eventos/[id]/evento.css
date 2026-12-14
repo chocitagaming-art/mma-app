@@ -2070,7 +2070,74 @@
     }
   }
 
+  /* ---------- 4 · [n-30] the previous and the next event (final/v2, both) ---------- */
+  .evd .evnav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s4);
+  }
+  .evd .evnav a {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--s4);
+    align-items: center;
+    min-height: 96px;
+    padding: var(--s4) var(--s5);
+    text-decoration: none;
+    color: var(--ink);
+    background: var(--plate);
+    box-shadow: inset 0 0 0 1px var(--rule);
+    transition: box-shadow var(--d-fast);
+  }
+  .evd .evnav a:hover {
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+  .evd .evnav .nx-r {
+    grid-template-columns: minmax(0, 1fr) auto;
+    text-align: right;
+  }
+  /* the first or the last event: its only box takes the row */
+  .evd .evnav a:only-child {
+    grid-column: 1 / -1;
+  }
+  .evd .evnav .ico {
+    width: 22px;
+    height: 22px;
+    transition: transform 0.22s var(--ease-out);
+  }
+  .evd .evnav .nx-l .ico {
+    transform: scaleX(-1);
+  }
+  .evd .evnav .nx-l:hover .ico {
+    transform: scaleX(-1) translateX(3px);
+  }
+  .evd .evnav .nx-r:hover .ico {
+    transform: translateX(3px);
+  }
+  .evd .evnav b {
+    display: block;
+    margin-top: 6px;
+    font: 800 1.45rem/1 var(--f-display);
+    font-stretch: 72%;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+  .evd .evnav small {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.84rem;
+    color: var(--ink-3);
+  }
+  @media (max-width: 900px) {
+    .evd .evnav {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
+    .evd .evnav .ico {
+      transition: none;
+    }
     .evd .rh__win .rh__ph {
       animation: none;
     }

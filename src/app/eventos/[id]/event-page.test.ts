@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { LiveFightStats } from "@/lib/live-stats";
-import type { EventBout, EventBoutFighter, EventDetail, FightCompetitor, FightDetail } from "@/lib/types";
+import type { EventBout, EventBoutFighter, EventDetail, EventNeighbours, FightCompetitor, FightDetail } from "@/lib/types";
 
 // /eventos/[id] on the night of the event (s22, tanda 4, plan
 // «evento-en-directo-intacto»). While the event is LIVE the card is still the
@@ -33,11 +33,13 @@ const data: {
   detail: EventDetail | null;
   fight: FightDetail | null;
   live: Map<number, LiveFightStats>;
-} = { detail: null, fight: null, live: new Map() };
+  neighbours: EventNeighbours;
+} = { detail: null, fight: null, live: new Map(), neighbours: { prev: null, next: null } };
 
 vi.mock("@/lib/queries/events", () => ({
   getEventDetail: async () => data.detail,
   getEventWeighIns: async () => [],
+  getEventNeighbours: async () => data.neighbours,
 }));
 vi.mock("@/lib/queries/event-form", () => ({
   getEventForm: async () => ({}),
@@ -209,6 +211,7 @@ afterEach(() => {
   data.detail = null;
   data.fight = null;
   data.live = new Map();
+  data.neighbours = { prev: null, next: null };
 });
 
 describe("/eventos/[id] on the night of the event", () => {
@@ -331,5 +334,49 @@ describe("/eventos/[id] before the event: the headline over the card (b-esquelet
     expect(top, "no card-top over the card").not.toBeNull();
     expect(texto(top!)).not.toContain("Las casas aún no tienen cuota");
     expect(texto(top!)).not.toMatch(/combates, con/);
+  });
+});
+
+// [n-30] «Otras veladas», at the end of the page (final/v2, both mockups).
+describe("/eventos/[id]: the previous and the next event", () => {
+  const neighbour = (id: number, name: string, eventDate: string) => ({
+    id,
+    name,
+    eventDate,
+    startTime: null,
+    prelimsTime: null,
+    earlyPrelimsTime: null,
+    location: null,
+  });
+  const setNeighbours = () => {
+    data.neighbours = {
+      prev: neighbour(1100, "UFC Fight Night: Prochazka vs. Stirling", "2026-11-21"),
+      next: neighbour(1097, "UFC 335: Oliveira vs. Lopes", "2026-12-12"),
+    };
+  };
+
+  it("upcoming and past: both links, after everything else", async () => {
+    for (const now of ["2026-12-01T12:00:00Z", "2026-12-09T12:00:00Z"]) {
+      setEvent(EUROPE, true);
+      setNeighbours();
+      const html = await renderAt(now);
+      const nav = html.indexOf('aria-label="Otras veladas"');
+      expect(nav, now).toBeGreaterThan(html.indexOf('id="card-t"'));
+      expect(html.slice(nav)).toMatch(/href="\/eventos\/1100"[\s\S]*Anterior · 21 nov[\s\S]*href="\/eventos\/1097"[\s\S]*Siguiente · 12 dic/);
+      expect(html.slice(nav)).not.toContain("<h2");
+    }
+  });
+
+  it("never on the air", async () => {
+    setEvent(EUROPE);
+    setNeighbours();
+    expect(await renderAt("2026-12-05T19:10:00Z")).not.toContain("Otras veladas");
+  });
+
+  it("no neighbours (or the read failed): the page as before, no band", async () => {
+    setEvent(EUROPE);
+    const html = await renderAt("2026-12-01T12:00:00Z");
+    expect(html).not.toContain("Otras veladas");
+    expect(html).toContain('id="card-t"');
   });
 });

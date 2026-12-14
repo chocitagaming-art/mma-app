@@ -425,6 +425,19 @@ export type EventListItem = {
   fightCount: number;
 };
 
+/** [n-30] One of the events beside the one on screen («Otras veladas»). */
+export type EventNeighbour = {
+  id: number;
+  name: string;
+  eventDate: string | null;
+  startTime: string | null;
+  prelimsTime: string | null;
+  earlyPrelimsTime: string | null;
+  location: string | null;
+};
+
+export type EventNeighbours = { prev: EventNeighbour | null; next: EventNeighbour | null };
+
 export type EventListResult = {
   events: EventListItem[];
   total: number;

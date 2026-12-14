@@ -14,6 +14,7 @@ import { EventStartTime } from "@/components/event-start-time";
 import { EventWatchOptions } from "@/components/event-watch-options";
 import { BonusPlate, EventCardRow } from "@/components/evento/card-row";
 import { MainFightFiguresPanel, NightFiguresPanel } from "@/components/evento/event-figures";
+import { EventNav } from "@/components/evento/event-nav";
 import { FavoriteTallyBox } from "@/components/evento/favorite-tally";
 import { ForecastHistoryBand } from "@/components/evento/forecast-history";
 import { ForecastsBlock } from "@/components/evento/forecasts-block";
@@ -42,7 +43,7 @@ import { formatFechaVeladaCorta } from "@/lib/ufc-today";
 import { isMainEventFinished, resolveLivePhase } from "@/lib/live-event";
 import { isCancelledLiveStatus, type LiveFightStats } from "@/lib/live-stats";
 import { getEventForm, getFighterBody } from "@/lib/queries/event-form";
-import { getEventDetail, getEventWeighIns } from "@/lib/queries/events";
+import { getEventDetail, getEventNeighbours, getEventWeighIns } from "@/lib/queries/events";
 import { getFightDetail } from "@/lib/queries/fights";
 import { getLiveFightStats } from "@/lib/queries/live";
 import { getMainFightFigures } from "@/lib/queries/main-fight-figures";
@@ -253,7 +254,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
   // t1/estelar-cifras (mock-up A, 6-dic): a past event's figures under the
   // headline. Not on the air: the live sample is not the final word yet.
   const withFigures = !isUpcoming && !liveCard;
-  const [form, winnerBody, mainFight, mainRaw, frozen, forecastHistory] = await Promise.all([
+  const [form, winnerBody, mainFight, mainRaw, frozen, forecastHistory, neighbours] = await Promise.all([
     liveCard && !faceOffBout ? Promise.resolve(null) : getEventForm(event.id, fighterIds),
     winner?.id != null ? getFighterBody(winner.id) : Promise.resolve(null),
     faceOffBout ? getFightDetail(faceOffBout.fightId) : Promise.resolve(null),
@@ -265,6 +266,9 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
     liveCard ? Promise.resolve(null) : getEventForecasts(event.id).catch(() => null),
     // [p-5] The history band under it (cached 5 min, one read for every event).
     liveCard ? Promise.resolve(null) : getForecastHistory().catch(() => null),
+    // [n-30] «Otras veladas». It never throws, and it goes here and not in its
+    // own <Suspense>: arriving later it would push the footer down.
+    liveCard ? Promise.resolve(null) : getEventNeighbours(event.id),
   ]);
   let forecastBlock: ForecastBlock | null = null;
   if (frozen) {
@@ -695,6 +699,9 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
         eventDate={event.eventDate}
         sede={sedeEs(event.location)}
       />
+
+      {/* 4 · [n-30] The previous and the next event. Never on the air. */}
+      {neighbours ? <EventNav {...neighbours} eventDate={event.eventDate} /> : null}
     </div>
   );
 }

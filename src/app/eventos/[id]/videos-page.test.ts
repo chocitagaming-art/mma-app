@@ -26,6 +26,7 @@ const data: { detail: EventDetail | null; weighIns: EventWeighIn[] } = { detail:
 vi.mock("@/lib/queries/events", () => ({
   getEventDetail: async () => data.detail,
   getEventWeighIns: async () => data.weighIns,
+  getEventNeighbours: async () => ({ prev: null, next: null }),
 }));
 vi.mock("@/lib/queries/event-form", () => ({
   getEventForm: async () => ({}),

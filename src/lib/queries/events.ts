@@ -17,6 +17,8 @@ import type {
   EventDetail,
   EventListItem,
   EventListResult,
+  EventNeighbour,
+  EventNeighbours,
   EventSearchResult,
   EventWeighIn,
   LastEventResults,
@@ -309,6 +311,77 @@ export async function getUpcomingEvents(): Promise<UpcomingEventItem[]> {
   } catch (error) {
     console.error("getUpcomingEvents: no se pudo leer la cartelera:", error);
     return [];
+  }
+}
+
+type EventNeighbourRow = {
+  side: "prev" | "next";
+  id: number;
+  name: string;
+  event_date: string | null;
+  start_time: string | null;
+  prelims_time: string | null;
+  early_prelims_time: string | null;
+  location: string | null;
+};
+
+// [n-30] «Otras veladas»: the event before and the event after this one, among
+// the ones in either tab of /eventos: the same filters as getPastEvents and
+// getUpcomingEvents, and their same order (date, then id: five dates have two
+// cards). Walking «Siguiente» goes through the whole list, skipping none.
+async function getEventNeighboursUncached(eventId: number): Promise<EventNeighbours> {
+  const listed = `${enListaDeEventosSql("e")}
+        AND ${sinRellenoRetiradoSql("e")}
+        AND (e.event_date < CURRENT_DATE OR e.status = 'upcoming' OR ${MAIN_EVENT_FINISHED_SQL})`;
+  const columns = `e.id, e.name, e.event_date::text AS event_date, e.start_time::text AS start_time,
+             e.prelims_time::text AS prelims_time, e.early_prelims_time::text AS early_prelims_time, e.location`;
+  const rows = await sql<EventNeighbourRow>(
+    `WITH cur AS (SELECT id, event_date FROM events WHERE id = $1)
+     (SELECT 'prev' AS side, ${columns}
+      FROM events e CROSS JOIN cur
+      WHERE (e.event_date, e.id) < (cur.event_date, cur.id)
+        AND ${listed}
+      ORDER BY e.event_date DESC, e.id DESC
+      LIMIT 1)
+     UNION ALL
+     (SELECT 'next' AS side, ${columns}
+      FROM events e CROSS JOIN cur
+      WHERE (e.event_date, e.id) > (cur.event_date, cur.id)
+        AND ${listed}
+      ORDER BY e.event_date ASC, e.id ASC
+      LIMIT 1)`,
+    [eventId],
+  );
+  const pick = (side: EventNeighbourRow["side"]): EventNeighbour | null => {
+    const row = rows.find((r) => r.side === side);
+    return row
+      ? {
+          id: row.id,
+          name: row.name,
+          eventDate: row.event_date,
+          startTime: row.start_time,
+          prelimsTime: row.prelims_time,
+          earlyPrelimsTime: row.early_prelims_time,
+          location: row.location,
+        }
+      : null;
+  };
+  return { prev: pick("prev"), next: pick("next") };
+}
+
+// 10 min, like «Próximos»: a card is announced, renamed or withdrawn there.
+const getEventNeighboursCached = unstable_cache(getEventNeighboursUncached, ["event-neighbours"], {
+  revalidate: 600,
+  tags: ["events"],
+});
+
+/** Never throws: a secondary read cannot take the event page down. */
+export async function getEventNeighbours(eventId: number): Promise<EventNeighbours> {
+  try {
+    return await getEventNeighboursCached(eventId);
+  } catch (error) {
+    console.error("getEventNeighbours: no se pudieron leer las veladas de al lado:", error);
+    return { prev: null, next: null };
   }
 }
 

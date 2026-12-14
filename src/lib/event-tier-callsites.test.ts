@@ -235,7 +235,8 @@ function llamadasLista(fuente: string): number {
 }
 
 describe("la lista de /eventos sin Road To UFC · dónde se usa", () => {
-  it("🔴 lo llevan las dos listas de events.ts, y ningún otro sitio de src/", () => {
+  // [n-30] Y «Otras veladas» (la anterior y la siguiente), que recorre esas listas.
+  it("🔴 lo llevan las dos listas de events.ts y sus vecinas, y ningún otro sitio de src/", () => {
     const reparto: Record<string, number> = {};
     for (const ruta of FUENTES) {
       if (ruta === DEFINICION) continue;
@@ -244,12 +245,12 @@ describe("la lista de /eventos sin Road To UFC · dónde se usa", () => {
     }
     // getPastEventsUncached lo usa una vez, en el WHERE que comparten el conteo
     // (la paginación) y las filas.
-    expect(reparto).toEqual({ "lib/queries/events.ts": 2 });
+    expect(reparto).toEqual({ "lib/queries/events.ts": 3 });
     const conFiltro = [...FUNCIONES]
       .filter(([, cuerpo]) => llamadasLista(cuerpo) > 0)
       .map(([nombre]) => nombre)
       .sort();
-    expect(conFiltro).toEqual(["getPastEventsUncached", "getUpcomingEventsUncached"]);
+    expect(conFiltro).toEqual(["getEventNeighboursUncached", "getPastEventsUncached", "getUpcomingEventsUncached"]);
   });
 
   it.each([
@@ -272,19 +273,20 @@ function llamadasRelleno(fuente: string): number {
 }
 
 describe("[d-relleno] el filtro de la velada de relleno · dónde se usa", () => {
-  it("🔴 en events.ts (cuatro funciones) y en el sitemap, y en ningún otro sitio de src/", () => {
+  it("🔴 en events.ts (cinco funciones) y en el sitemap, y en ningún otro sitio de src/", () => {
     const reparto: Record<string, number> = {};
     for (const ruta of FUENTES) {
       if (ruta === DEFINICION) continue;
       const cuantas = llamadasRelleno(leerFuente(ruta));
       if (cuantas > 0) reparto[ruta] = cuantas;
     }
-    expect(reparto).toEqual({ "lib/queries/events.ts": 4, "app/sitemap.ts": 1 });
+    expect(reparto).toEqual({ "lib/queries/events.ts": 5, "app/sitemap.ts": 1 });
     const conFiltro = [...FUNCIONES]
       .filter(([, cuerpo]) => llamadasRelleno(cuerpo) > 0)
       .map(([nombre]) => nombre)
       .sort();
     expect(conFiltro).toEqual([
+      "getEventNeighboursUncached",
       "getEventYears",
       "getLastEventResultsUncached",
       "getPastEventsUncached",
