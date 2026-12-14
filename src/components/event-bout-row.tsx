@@ -6,7 +6,7 @@ import { EventBoutDisclosure } from "@/components/event-bout-disclosure";
 import { ROW_LAYOUTS } from "@/components/event-bout-row-layout";
 import { tapeRows } from "@/components/evento/card-row";
 import { PlateFace } from "@/components/plate-face";
-import { cardPick } from "@/lib/event-card";
+import { cardPick, favoriteWord } from "@/lib/event-card";
 import { displayLastName } from "@/lib/fight-headline";
 import { boutOutcome } from "@/lib/fight-result";
 import { formatMethod, formatPercentage, formatRecord, formatWeightClass } from "@/lib/format";
@@ -206,14 +206,22 @@ export function EventBoutRow({
           // hidden sm:inline-flex (revisión adversarial): a 390px este chip
           // comprimía las esquinas hasta dejar los NOMBRES a 0px de ancho —
           // en móvil ganan los nombres, como ya hacen categoría y resultado.
+          // It says «Favorito», like the other rows of the card: a bare «EVLOEV
+          // 71%» right under the result read as the winner. One line, so the
+          // row keeps its height.
           <span
-            className="bout__fav mt-1 hidden max-w-[9rem] items-center gap-1.5 sm:inline-flex"
+            className="bout__fav mt-1 hidden max-w-[11.5rem] items-center gap-1 sm:inline-flex"
             title={
               pick.kind === "fav"
                 ? `Favorito de las casas: ${pick.name} · cuota ${pick.odds.toFixed(2)}`
                 : "Favorito de las casas: ninguno, cuotas igualadas"
             }
           >
+            {pick.kind === "fav" ? (
+              <span className="shrink-0">
+                {favoriteWord(bout) === "favorita" ? "Favorita" : "Favorito"}
+              </span>
+            ) : null}
             <span className="truncate">
               {pick.kind === "fav" ? displayLastName(pick.name) || pick.name : "Igualada"}
             </span>

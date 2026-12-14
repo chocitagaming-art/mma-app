@@ -53,16 +53,20 @@ export function rowGeometry(layout: RowLayout): string {
 export const ROW_LAYOUTS: Record<"default" | "large", RowLayout> = {
   default: {
     // Up to 380 px a corner leaves 50-70 px beside the face and «Australia» with
-    // its flag needs 71: there it stacks, like the large one.
-    row: "group grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-3 transition-colors hover:bg-muted/50 max-[381px]:items-start sm:gap-4 sm:px-5",
-    redCorner: "flex min-w-0 items-center gap-2.5 max-[381px]:flex-col max-[381px]:items-start sm:gap-3",
+    // its flag needs 71: there it stacks, like the large one. With the «Título»
+    // plate (50 px more of centre) and the comparison's button (36), up to 403.
+    // In between, a country whose longest word does not fit drops its flag to a
+    // line of its own (evento.css, .bout__s .pais).
+    row: "group grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-3 transition-colors hover:bg-muted/50 max-[381px]:items-start has-[.plate--gold]:max-[404px]:items-start sm:gap-4 sm:px-5",
+    redCorner:
+      "flex min-w-0 items-center gap-2.5 max-[381px]:flex-col max-[381px]:items-start group-has-[.plate--gold]:max-[404px]:flex-col group-has-[.plate--gold]:max-[404px]:items-start sm:gap-3",
     blueCorner:
-      "flex min-w-0 flex-row-reverse items-center gap-2.5 text-right max-[381px]:flex-col max-[381px]:items-end sm:gap-3",
+      "flex min-w-0 flex-row-reverse items-center gap-2.5 text-right max-[381px]:flex-col max-[381px]:items-end group-has-[.plate--gold]:max-[404px]:flex-col group-has-[.plate--gold]:max-[404px]:items-end sm:gap-3",
     // F4: a smaller face on the phone, to leave the name its room.
     headshot: "[--h:36px] opacity-75 sm:[--h:48px]",
     cornerColour: false,
     photo: {},
-    text: "min-w-0 max-[381px]:w-full",
+    text: "min-w-0 max-[381px]:w-full group-has-[.plate--gold]:max-[404px]:w-full",
     name: "min-w-0 flex-1 truncate",
     centre: "flex shrink-0 flex-col items-center text-center",
   },

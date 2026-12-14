@@ -778,6 +778,43 @@ test("la fila de «Peleas canceladas», de su copia guardada: pequeña, en placa
   }
 });
 
+// The review of 14-dic: the comparison's button takes 36 px from the row and the
+// «Título» plate 50 more, and a long country ended under the plate (at 390, «Kazajistán»,
+// «Azerbaiyán», «República Dominicana»). The widest word of each corner, with and
+// without the button and the plate, around every width where the row changes.
+test("ningún país se sale de su esquina, con y sin botón, con y sin «Título», de 320 a 1440", async ({ page }) => {
+  await abrirTarjeta(page, DOHA);
+  const parejas = [
+    ["Kazajistán", "República Democrática del Congo"],
+    ["Bosnia y Herzegovina", "Azerbaiyán"],
+    ["República Dominicana", "Luxemburgo"],
+  ];
+  for (const copia of [
+    "fila-de-siempre.con-comparativa",
+    "fila-de-siempre.sin-comparativa",
+    "fila-grande.terminada",
+    "fila-grande.por-empezar",
+  ]) {
+    const cancelada = copia.startsWith("fila-de-siempre");
+    for (const titulo of [true, false]) {
+      await meterFila(page, copia, cancelada);
+      if (!titulo) await page.locator("#fila-guardada .plate--gold").evaluate((el) => el.remove());
+      for (const width of [320, 346, 360, 380, 381, 390, 400, 403, 404, 412, 430, 639, 640, 768, 1024, 1440]) {
+        await asentar(page, width);
+        for (const pareja of parejas) {
+          await page.locator("#fila-guardada .pais__n").evaluateAll(
+            (els, pareja) => els.forEach((el, i) => (el.textContent = pareja[i])),
+            pareja,
+          );
+          const m = await medir(page, cancelada ? "canceladas" : "cartelera");
+          expect(m.filas, `${copia} a ${width}`).toBeGreaterThan(0);
+          expect.soft(m.fallos, `${copia} a ${width}, ${titulo ? "con" : "sin"} «Título»: ${pareja.join(" / ")}`).toEqual([]);
+        }
+      }
+    }
+  }
+});
+
 test("las «Peleas canceladas» de un evento futuro siguen pequeñas (36/48 px)", async ({ page }) => {
   // La de la semana, si tiene; si no, la primera de «Próximos» que tenga.
   await page.goto("/eventos");

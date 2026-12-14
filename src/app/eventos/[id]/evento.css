@@ -1012,8 +1012,15 @@
     word-spacing: 0.3em;
     color: var(--ink-3);
   }
+  /* The flag goes up to a line of its own only when the longest word of its
+     country does not fit beside it (that is what the min-content basis asks). */
   .evd .bout__s .pais {
+    flex-wrap: wrap;
+    gap: 1px 0.42em;
     word-spacing: normal;
+  }
+  .evd .bout__s .pais__n {
+    flex: 1 1 min-content;
   }
   .evd .bout__s .text-win {
     font-weight: 700;

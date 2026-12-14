@@ -275,7 +275,8 @@ describe("la fila de cartelera sin pedir nada (las «Peleas canceladas» de /eve
     });
   }
   const GRANDES: Record<string, Partial<Parameters<typeof EventBoutRow>[0]>> = {
-    terminada: {},
+    // With a favourite who lost: its line is the widest of the centre.
+    terminada: { bout: { ...ESTELAR, oddsRed: 3.4, oddsBlue: 1.38 } },
     "por-empezar": { showRanks: true, bout: SIN_PELEAR },
   };
   for (const [caso, props] of Object.entries(GRANDES)) {
@@ -398,6 +399,19 @@ describe("rotulo-casas: el chip de favorito de la fila", () => {
     const html = conCuotas(1.6, 2.4);
     expect(html).toContain('title="Favorito de las casas: Alexander Volkanovski · cuota 1.60"');
     expect(html).toContain("60%");
+  });
+
+  // The review of 14-dic: without its old pill, «EVLOEV 71%» right under the
+  // result read as the winner. The word goes with the name, won or lost.
+  it.each([
+    [{ ...ESTELAR, oddsRed: 3.4, oddsBlue: 1.38 }, "Favorito", "Evloev"],
+    [{ ...SIN_PELEAR, oddsRed: 1.6, oddsBlue: 2.4 }, "Favorito", "Volkanovski"],
+    [{ ...SIN_PELEAR, weightClass: "Women's Flyweight", oddsRed: 1.6, oddsBlue: 2.4 }, "Favorita", "Volkanovski"],
+  ])("🔴 el chip DICE que es el favorito: nunca un nombre a secas", (bout, palabra, apellido) => {
+    for (const headshotSize of ["default", "large"] as const) {
+      const chip = /<span class="bout__fav[^>]*>(.*?)<\/span><\/span>/.exec(fila({ headshotSize, bout }))?.[1] ?? "";
+      expect(chip.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).toMatch(new RegExp(`^${palabra} ${apellido} \\d+%$`));
+    }
   });
 
   it.each([
