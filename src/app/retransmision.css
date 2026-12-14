@@ -1331,7 +1331,7 @@ textarea.inp{min-height:216px;resize:vertical}
   .cara__c .l3{position:static;margin-top:-44px;max-width:100%}
   .cara__c--b .l3{align-items:flex-end}
   .cara__c .l3__name{font-size:1.25rem}
-  .cara__c .l3 .plate{font-size:.7rem}
+  .cara__c .l3 .plate{font-size:.75rem}
   /* r-6 (30-nov-2026): on phones the data plate carries ONLY the record, as in
      final/v2/portada.html (≤ 900: .l3__nk hidden). An unscoped
      `.cara__c .l3__nk{display:inline}` (tanda 4) showed nickname and country:
