@@ -163,7 +163,7 @@ describe("ticker-shorts.tsx keeps the id, not a position", () => {
 
   it("the blocker hangs on a monitor ON SCREEN (monitorShown), not on `open` alone", () => {
     expect(source).toMatch(/const shown = monitorShown\(shorts, open\);/);
-    expect(source).toMatch(/useTurnBlocker\(SHORTS_BLOCKER, coversPlayers && shown, \{ parksVisitor: true \}\);/);
+    expect(source).toMatch(/useTurnBlocker\(SHORTS_BLOCKER, coversPlayers && shown, \{ parksVisitor: true, giveWay: /);
     expect(source).not.toMatch(/coversPlayers && open\b/);
   });
 

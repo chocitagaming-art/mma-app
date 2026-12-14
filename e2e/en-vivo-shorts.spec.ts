@@ -30,7 +30,13 @@ import { esperarHidratacion, fakeYouTubeEmbeds } from "./helpers";
 //     the monitor open closes it and frees the broadcast (before, its blocker
 //     stayed up and the broadcast waited on its poster with nothing to close);
 //     and a broadcast the VISITOR put on (touched inside) never plays under
-//     the open monitor: it is parked, as the videos modal parks it.
+//     the open monitor: it is parked, as the videos modal parks it;
+//   · review of 14-dic: with the monitor open (scrolled away or not, a short
+//     playing) the visitor's tap on the broadcast's ▶ did NOTHING. It wins:
+//     that one tap closes the monitor, stops the short and starts the
+//     broadcast, and the page does not move. Opening the monitor also stops
+//     the weigh-in and the face-off, which play outside the turn, and their
+//     ▶ closes it.
 //
 // Needs the server started with EN_VIVO_FIXTURE=1 and UFC_SHORTS_FIXTURE=list
 // (how playwright.config.ts starts its own). Every test FAILS, it does not
@@ -47,10 +53,12 @@ type Motor = "chromium" | "webkit";
 type State = "previa" | "combate" | "terminado";
 
 const test = base.extend<
-  { motor: Motor; contexto: BrowserContext; pagina: Page },
+  { motor: Motor; tactil: boolean; contexto: BrowserContext; pagina: Page },
   { abrirWebkit: () => Promise<Browser> }
 >({
   motor: ["chromium", { option: true }],
+  // A finger (locator.tap) instead of a mouse.
+  tactil: [false, { option: true }],
   abrirWebkit: [
     async ({ playwright }, ofrecer) => {
       const lanzado: { webkit: Browser | null } = { webkit: null };
@@ -64,10 +72,15 @@ const test = base.extend<
     },
     { scope: "worker" },
   ],
-  contexto: async ({ motor, browser, abrirWebkit, baseURL }, ofrecer) => {
+  contexto: async ({ motor, tactil, browser, abrirWebkit, baseURL }, ofrecer) => {
     const navegador = motor === "webkit" ? await abrirWebkit() : browser;
     // Sin service worker: el de la PWA sirve el CSS viejo (CLAUDE.md, trampas).
-    const contexto = await navegador.newContext({ baseURL, viewport: { width: 1440, height: 1600 }, serviceWorkers: "block" });
+    const contexto = await navegador.newContext({
+      baseURL,
+      viewport: { width: 1440, height: 1600 },
+      serviceWorkers: "block",
+      hasTouch: tactil,
+    });
     await ofrecer(contexto);
     await contexto.close();
   },
@@ -268,6 +281,35 @@ async function covered(page: Page) {
   });
 }
 
+/**
+ * The gesture behind the broadcast's next <iframe>: how many clicks the page
+ * got, and whether the browser still held the visitor's activation when the
+ * iframe went in (userActivation, Chromium and WebKit). Without it YouTube's
+ * autoplay needs a second tap.
+ */
+async function watchGesture(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __clicks: number; __active: (boolean | null)[] };
+    w.__clicks = 0;
+    w.__active = [];
+    window.addEventListener("click", () => (w.__clicks += 1), true);
+    new MutationObserver((changes) => {
+      for (const change of changes) {
+        for (const node of change.addedNodes) {
+          if (node instanceof HTMLIFrameElement) w.__active.push(navigator.userActivation?.isActive ?? null);
+        }
+      }
+    }).observe(document.querySelector('[data-turn="evento"]')!, { childList: true, subtree: true });
+  });
+}
+
+async function gesture(page: Page) {
+  return page.evaluate(() => {
+    const w = window as unknown as { __clicks: number; __active: (boolean | null)[] };
+    return { clicks: w.__clicks, active: w.__active };
+  });
+}
+
 // ── The ticker carries «▶ Shorts» in every state with a ticker ──────────────
 
 for (const state of ["previa", "combate", "terminado"] as const) {
@@ -416,6 +458,114 @@ for (const motor of ["chromium", "webkit"] as const) {
       expect(cover.area, `el monitor abierto tapó la retransmisión sonando (${Math.round(cover.area)} px²)`).toBe(0);
       expect((await watched(page)).max, "dos iframes de YouTube a la vez en algún momento").toBe(1);
       expect(page.context().pages(), "se abrió otra pestaña").toHaveLength(1);
+    });
+
+    // Review of 14-dic-2026: the ▶ of the broadcast was dead with the monitor
+    // open, a short playing in it, even scrolled out of view (on a phone the
+    // visitor sees only «Toca para ver» and nothing to close).
+    for (const [name, width, height] of [
+      ["móvil", 390, 844],
+      ["escritorio", 1440, 900],
+    ] as const) {
+      test.describe(`el toque en el ▶ de la retransmisión · ${name}`, () => {
+        test.use({ tactil: width === 390 });
+
+        test(`${name} ${width}: con un short sonando en el monitor, UN toque lo cierra y pone la retransmisión, sin mover la página`, async ({
+          pagina: page,
+          contexto,
+          baseURL,
+        }) => {
+          test.setTimeout(120_000);
+          await openState(page, contexto, baseURL, "combate", width);
+          await broadcastPlaying(page);
+          await watchIframes(page);
+          await watchCover(page);
+          await shortsButton(page).click();
+          await playHere(page).click();
+          await expect(monitorPlayer(page)).toHaveCount(1);
+          await expect(broadcast(page)).toHaveAttribute("data-turn-state", "poster");
+
+          // A real screen. On the phone, scrolled to the broadcast (under the
+          // sticky header), the monitor is out of view; at 1440 px it hangs
+          // over the right half of the broadcast's poster.
+          await page.setViewportSize({ width, height });
+          if (width === 390) {
+            await broadcast(page).evaluate((el) =>
+              window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 80, behavior: "instant" }),
+            );
+          }
+          if (width === 390) await expect(monitor(page), "el monitor sigue a la vista").not.toBeInViewport();
+          // On its own it stays on its poster: in view, well past the 0.4 s.
+          await page.waitForTimeout(1_500);
+          await expect(broadcast(page), "la retransmisión arrancó sola con el monitor abierto").toHaveAttribute(
+            "data-turn-state",
+            "poster",
+          );
+          await expect(monitorPlayer(page)).toHaveCount(1);
+          await watchGesture(page);
+          const before = await page.evaluate(() => window.scrollY);
+
+          const poster = broadcast(page).getByRole("button", { name: /Toca para ver/ });
+          if (width === 390) await poster.tap();
+          else await poster.click({ position: { x: 60, y: 100 } });
+
+          await expect(broadcast(page), "el toque en el ▶ de la retransmisión no hizo nada").toHaveAttribute(
+            "data-turn-state",
+            "playing-user",
+          );
+          await expect(monitor(page), "el monitor sigue abierto").toBeHidden();
+          await expect(shortsButton(page)).toHaveAttribute("aria-expanded", "false");
+          await expect(monitorPlayer(page), "el short sigue sonando").toHaveCount(0);
+          // It starts with what every browser lets start: muted, autoplay, in the gesture.
+          const iframe = broadcast(page).locator("iframe");
+          await expect(iframe).toHaveAttribute("src", /[?&]autoplay=1&mute=1&playsinline=1/);
+          await expect(iframe).toHaveAttribute("allow", /autoplay/);
+          expect(await gesture(page)).toEqual({ clicks: 1, active: [true] });
+
+          // Theirs, and where they were: the page does not go up to the closed monitor.
+          await page.waitForTimeout(1_500);
+          await expect(broadcast(page)).toHaveAttribute("data-turn-state", "playing-user");
+          await expect(youtubeIframes(page)).toHaveCount(1);
+          expect(Math.abs((await page.evaluate(() => window.scrollY)) - before), "la página se movió").toBeLessThanOrEqual(1);
+          await expect(broadcast(page)).toBeInViewport({ ratio: 0.9 });
+          await expect(shortsButton(page), "el foco saltó a «▶ Shorts»").not.toBeFocused();
+
+          const watch = await watched(page);
+          expect(watch.samples).toBeGreaterThan(0);
+          expect(watch.max, "dos iframes de YouTube a la vez en algún momento").toBe(1);
+          expect((await covered(page)).area, "el monitor abierto tapó la retransmisión sonando").toBe(0);
+          expect(page.context().pages(), "se abrió otra pestaña").toHaveLength(1);
+        });
+      });
+    }
+
+    // The weigh-in (and the face-off: the same player, youtube-facade.tsx)
+    // plays in place, outside the turn manager: the monitor did not stop it,
+    // and it went on sounding under a short.
+    test("escritorio 1440: abrir el monitor para el vídeo del pesaje, y el ▶ del pesaje cierra el monitor: nunca un short y él", async ({
+      pagina: page,
+      contexto,
+      baseURL,
+    }) => {
+      test.setTimeout(120_000);
+      await openState(page, contexto, baseURL, "combate", 1440);
+      const weighIn = page.locator("#pesaje iframe");
+      const playWeighIn = page.locator("#pesaje [data-facade-play]");
+      await page.locator("#pesaje summary").click(); // folded during the fights
+      await playWeighIn.click();
+      await expect(weighIn).toHaveCount(1);
+
+      await shortsButton(page).click();
+      await expect(monitor(page)).toBeVisible();
+      await expect(weighIn, "el pesaje sigue sonando con el monitor abierto").toHaveCount(0);
+      await playHere(page).click();
+      await expect(monitorPlayer(page)).toHaveCount(1);
+      await expect(youtubeIframes(page)).toHaveCount(1);
+
+      await playWeighIn.click();
+      await expect(weighIn).toHaveCount(1);
+      await expect(monitorPlayer(page), "el short sigue sonando con el pesaje").toHaveCount(0);
+      await expect(monitor(page)).toBeHidden();
     });
   });
 }

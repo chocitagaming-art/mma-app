@@ -388,8 +388,11 @@ export default async function LivePage() {
           hangs over the broadcast's column (coversPlayers): while it is open
           the broadcast waits on its poster, nothing plays behind it, and it
           comes back, muted, when the monitor closes. A short played in it is
-          the visitor's player (the turn manager: never two iframes;
-          e2e/en-vivo-shorts.spec.ts). */}
+          the visitor's player: the turn manager never has it and the broadcast
+          on at once. The face-off and the weigh-in below are outside the turn;
+          the monitor stops them when it opens, and their ▶ or the
+          broadcast's closes it (e2e/en-vivo-shorts.spec.ts). Between THEM and
+          the broadcast nothing is settled yet: they can play at once. */}
       <LiveTicker
         view={view}
         event={headEvent}
@@ -543,8 +546,8 @@ export default async function LivePage() {
           are on the night). It hides itself with no rows and no video. s22: in
           a <details>, open in the previa only (WEIGH_IN_OPEN). Its player is a
           facade (YouTubeFacade, in-place): no iframe until it is played, and it
-          is not in the playback turn, so the fold never competes with the
-          broadcast. */}
+          is not in the playback turn: played, it sounds along with the
+          broadcast (only the «▶ Shorts» monitor stops it). */}
       {hasWeighIns ? (
         <div className="band dir-wi" id="pesaje">
           <div className="wrap">

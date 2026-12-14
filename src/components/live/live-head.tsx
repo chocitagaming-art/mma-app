@@ -620,7 +620,8 @@ export function LiveHead({
  * same the home's ticker runs on the night ([n-18]). [c-t6] D7 is over: the page passes its
  * «▶ Shorts» in `slot` (the shared ShortsSlot), as the mock-up's ticker (v2/directo.html) and the
  * home's. A short the visitor plays is the turn manager's visitor player: the broadcast waits on
- * its poster while the monitor is open and comes back, muted, when it closes (never two iframes,
+ * its poster while the monitor is open and comes back, muted, when it closes, or starts at once
+ * with the visitor's tap on its ▶, which closes the monitor (never a short and another player,
  * e2e/en-vivo-shorts.spec.ts). No ticker («sin», or nothing to say): no Shorts either.
  */
 export function LiveTicker({

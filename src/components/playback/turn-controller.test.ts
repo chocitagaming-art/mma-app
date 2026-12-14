@@ -1340,6 +1340,117 @@ describe("turn controller · a blocker that parks the visitor's player (the shor
   });
 });
 
+// Review of c-t6 (14-dic-2026): with the monitor open, the visitor's tap on
+// the broadcast's ▶ was "blocked" and did nothing, even with the monitor
+// scrolled out of view. The visitor's tap wins: a blocker that can give way
+// (`giveWay`) does, and that same tap starts the player. What starts on its
+// own still waits, and a blocker that cannot (the mobile menu) still refuses.
+describe("turn controller · the visitor's start over a blocker that gives way (the shorts monitor)", () => {
+  const SHORTS = "ticker-shorts";
+
+  // As TickerShorts: giving way closes the monitor, and closing it takes the
+  // blocker down and the short's player out of the page.
+  function withOpenMonitor() {
+    const t = setup();
+    const ids = watchSinglePlayer(t.controller, ["hero", "tv-bucle", "short"]);
+    let closed = 0;
+    const unregister = t.controller.register({ id: "short", element: box(240, 346), ownBlocker: SHORTS });
+    t.controller.addBlocker(SHORTS, {
+      parksVisitor: true,
+      giveWay: () => {
+        closed += 1;
+        t.controller.removeBlocker(SHORTS);
+        unregister();
+      },
+    });
+    return { ...t, ids, closed: () => closed };
+  }
+
+  it("the live player's ▶ with a short playing: starts in that tap, the monitor closes, never two players", () => {
+    const { controller, see, advance, tv, ids, closed } = withOpenMonitor();
+    expect(controller.userStart("short")).toBe("started");
+    see(tv, 1);
+    advance(5_000);
+    // On its own it waits for as long as the monitor is open.
+    expect(controller.getView("tv-bucle").mounted).toBe(false);
+    expect(controller.getView("short").mounted).toBe(true);
+
+    expect(controller.userStart("tv-bucle")).toBe("started");
+    // Synchronously: the player is mounted inside the visitor's gesture.
+    expect(controller.getView("tv-bucle")).toMatchObject({ mounted: true, owner: "user" });
+    expect(controller.getView("short").mounted).toBe(false);
+    expect(closed()).toBe(1);
+    advance(5_000);
+    expect(controller.getView("tv-bucle")).toMatchObject({ mounted: true, owner: "user", mountCount: 1 });
+    expect(ids.mounted).toBe(1);
+  });
+
+  it("and a broadcast that the monitor had parked: the same, one tap", () => {
+    const { controller, see, tv, closed } = withOpenMonitor();
+    see(tv, 1);
+    expect(controller.userStart("tv-bucle")).toBe("started");
+    expect(controller.getView("tv-bucle")).toMatchObject({ mounted: true, owner: "user" });
+    expect(closed()).toBe(1);
+  });
+
+  it("the monitor's own ▶ closes nothing", () => {
+    const { controller, closed } = withOpenMonitor();
+    expect(controller.userStart("short")).toBe("started");
+    expect(closed()).toBe(0);
+  });
+
+  it("with the mobile menu open too, it is still refused, and the monitor stays as it was", () => {
+    const { controller, see, tv, closed } = withOpenMonitor();
+    see(tv, 1);
+    controller.userStart("short");
+    controller.addBlocker("menu");
+    expect(controller.userStart("tv-bucle")).toBe("blocked");
+    expect(controller.getView("short").mounted).toBe(true);
+    expect(closed()).toBe(0);
+  });
+
+  it("under 200x200 the tap opens YouTube: nothing starts here and the monitor stays", () => {
+    const { controller, closed } = withOpenMonitor();
+    controller.register({ id: "small", element: box(150, 84) });
+    expect(controller.userStart("small")).toBe("too-small");
+    expect(closed()).toBe(0);
+  });
+});
+
+// /en-vivo's face-off and weigh-in play in place, OUTSIDE the turn
+// (youtube-facade.tsx). The least they owe the monitor, both ways: it stops
+// them when it opens, and their ▶ closes it. Never a short and one of them.
+describe("turn controller · a player outside the turn and the shorts monitor", () => {
+  it("a blocker that parks the visitor's player stops it; the mobile menu does not", () => {
+    const { controller } = setup();
+    let stopped = 0;
+    const leave = controller.addOutsider(() => {
+      stopped += 1;
+    });
+    controller.addBlocker("menu");
+    expect(stopped).toBe(0);
+    controller.addBlocker("ticker-shorts", { parksVisitor: true });
+    expect(stopped).toBe(1);
+    controller.removeBlocker("ticker-shorts");
+    leave();
+    controller.addBlocker("ticker-shorts", { parksVisitor: true });
+    expect(stopped).toBe(1);
+  });
+
+  it("its start makes the blockers that can give way, and only those; the players of the turn stay as they were", () => {
+    const { controller, see, advance, tv } = setup();
+    see(tv, 1);
+    advance(500);
+    let closed = 0;
+    controller.outsiderStarts();
+    expect(controller.getView("tv-bucle")).toMatchObject({ mounted: true, owner: "auto" });
+    controller.addBlocker("menu");
+    controller.addBlocker("ticker-shorts", { parksVisitor: true, giveWay: () => (closed += 1) });
+    controller.outsiderStarts();
+    expect(closed).toBe(1);
+  });
+});
+
 describe("turn controller · the end of the hero short (its timer)", () => {
   it("untouched and fully in view: back to its poster, and no short starts on its own after it", () => {
     const { controller, see, advance, hero, mounts } = setup();
@@ -1559,7 +1670,8 @@ describe("source guards of the turn manager", () => {
     const provider = files[1][1];
     expect(provider).toMatch(/ownBlocker\?: string;/);
     expect(provider).toMatch(/controller\.register\(\{[\s\S]*?\bownBlocker,[\s\S]*?\}\)/);
-    expect(files[0][1]).toMatch(/if \(p\.ownBlocker == null && blockers\.size > 0\) return "blocked";/);
+    expect(files[0][1]).toMatch(/const inFront = p\.ownBlocker == null \? \[\.\.\.blockers\.values\(\)\] : \[\];/);
+    expect(files[0][1]).toMatch(/if \(inFront\.some\(\(giveWay\) => !giveWay\)\) return "blocked";/);
   });
 
   it("TurnSlot registers autoStart, and it is false unless the player asks for it", () => {

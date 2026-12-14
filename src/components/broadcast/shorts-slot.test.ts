@@ -100,14 +100,20 @@ describe("ticker-shorts.tsx: the open monitor over a player is a blocker of the 
   const source = read("./ticker-shorts.tsx");
 
   it("puts up its blocker only while the monitor is ON SCREEN (open with a short) AND coversPlayers", () => {
-    expect(source).toMatch(/useTurnBlocker\(SHORTS_BLOCKER, coversPlayers && shown, \{ parksVisitor: true \}\)/);
+    expect(source).toMatch(/useTurnBlocker\(SHORTS_BLOCKER, coversPlayers && shown, \{ parksVisitor: true, giveWay: /);
   });
 
   // Review of c-t6 (Codex, 9-dic): the visitor's own broadcast (they unmuted
   // it: touched, so theirs) went on playing UNDER the open monitor at 1440 px.
   // As the videos modal: the visitor's player is taken away and parked.
   it("and it parks the visitor's player under it, as the videos modal does", () => {
-    expect(source).toMatch(/\{ parksVisitor: true \}/);
+    expect(source).toMatch(/\{ parksVisitor: true, /);
+  });
+
+  // Review of c-t6 (14-dic): the visitor's tap on another player closes it,
+  // with no focus back to «▶ Shorts» (ticker-shorts-live.dom.test.tsx).
+  it("and it gives way to the visitor's tap on another player: it closes, and moves no focus", () => {
+    expect(source).toMatch(/giveWay: \(\) => setOpen\(false\) \}\);/);
   });
 
   it("its own player is exempt from it (ownBlocker), or the short's ▶ would do nothing", () => {

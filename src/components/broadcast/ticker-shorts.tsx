@@ -92,6 +92,14 @@ const emptySubscribe = () => () => {};
 //     theirs) used to go on playing under the open monitor at 1440 px. The
 //     blocker parks it (`parksVisitor`), as the videos modal does: back to its
 //     poster, and it does not come back on its own; its ▶ starts it again.
+//
+// Review of c-t6 (14-dic-2026): that ▶ was dead while the monitor was open,
+// even scrolled out of view. The visitor's tap on another player wins: the
+// monitor closes (`giveWay`) in that same tap, and the short goes with it. No
+// focus back to «▶ Shorts» here, as the ✕ and Escape give it: the visitor is
+// on the player they started, and the focus would scroll the page up to the
+// ticker. The face-off and the weigh-in, outside the turn, follow the same
+// rule both ways (useOutsidePlayer).
 const SHORTS_BLOCKER = "ticker-shorts";
 
 export function TickerShorts({
@@ -116,7 +124,7 @@ export function TickerShorts({
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const popId = useId();
   const shown = monitorShown(shorts, open);
-  useTurnBlocker(SHORTS_BLOCKER, coversPlayers && shown, { parksVisitor: true });
+  useTurnBlocker(SHORTS_BLOCKER, coversPlayers && shown, { parksVisitor: true, giveWay: () => setOpen(false) });
 
   useEffect(() => {
     if (!shown) return;
