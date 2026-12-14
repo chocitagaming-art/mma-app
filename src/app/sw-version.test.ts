@@ -14,8 +14,8 @@ import { describe, expect, it } from "vitest";
 // If it fails: bump SW_VERSION in public/sw.js (with its comment) and then
 // update PIN below with the new version and the hash the failure prints.
 const PIN = {
-  version: "v6",
-  hash: "92d5d7334ec7a6b8",
+  version: "v7",
+  hash: "bef89ee03cecaecc",
 };
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
