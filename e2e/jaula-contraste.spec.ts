@@ -170,10 +170,14 @@ const MORE_CAGE_FIGURES: Array<[string, string, string, string?]> = [
   ["/fighters", ".lh .lh__t > b", ".lh"],
   ["/tendencias", ".lh .lh__t > b", ".lh"],
   ["/fighters/6493", ".fh .racha-t > b", ".fh"],
+  // [p-5] The head of «Cómo predecimos» and its drawings' key.
+  ["/como-predecimos", ".cp .ph__h", ".cp .ph"],
+  ["/como-predecimos", ".cp .ph__p", ".cp .ph"],
+  ["/como-predecimos", ".cp .cp-ley", ".cp .ph"],
 ];
 for (const [path, selector, band, ready] of MORE_CAGE_FIGURES) {
   for (const width of [390, 768, 1024, 1280, 1440]) {
-    test(`a ${width} px, las cifras de la cabecera de ${path} sobre la foto de la jaula llegan a 4,5:1 medido en píxeles`, async ({
+    test(`a ${width} px, ${selector} de la cabecera de ${path} sobre la foto de la jaula llegan a 4,5:1 medido en píxeles`, async ({
       page,
     }) => {
       test.setTimeout(90_000);

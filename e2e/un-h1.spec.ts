@@ -15,6 +15,7 @@ const PAGINAS = [
   { ruta: "/aviso-legal", nombre: "aviso legal" },
   { ruta: "/creditos", nombre: "créditos" },
   { ruta: "/contacto", nombre: "contacto" },
+  { ruta: "/como-predecimos", nombre: "cómo predecimos" },
   { ruta: "/esta-ruta-no-existe-un-h1", nombre: "404", status: 404 },
   { ruta: "/offline", nombre: "sin conexión" },
   { ruta: "/salon-de-la-fama", nombre: "Salón de la Fama" },

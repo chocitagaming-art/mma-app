@@ -64,6 +64,7 @@ const FICHAS = [
   { url: "/tendencias", que: "tendencias" },
   { url: "/tendencias?tipo=canales", que: "tendencias, canales" },
   { url: "/ufc-hoy", que: "hay UFC hoy" },
+  { url: "/como-predecimos", que: "cómo predecimos" },
 ] as const;
 
 // Las reglas se declaran por etiqueta y no por nombre: así, cuando axe añada
