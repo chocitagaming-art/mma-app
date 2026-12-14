@@ -115,7 +115,7 @@ export function VideoModal({
     >
       {/* The player. Width is capped so the 16:9 box always fits the viewport
           (never taller than 82vh) AND leaves room above it for the ✕ (44 px
-          and a 4 px gap over the box, centred: 6rem off the height). With the 82vh cap only,
+          and a 2 px gap over the box, centred: 6rem off the height). With the 82vh cap only,
           a landscape phone cut the ✕ off the top (844x390: y=-9..27).
           Clicks inside don't bubble to the backdrop. */}
       <div
@@ -128,7 +128,7 @@ export function VideoModal({
           ref={closeRef}
           onClick={onClose}
           aria-label="Cerrar vídeo"
-          className="absolute -top-12 right-0 grid size-11 place-items-center bg-white/10 text-white transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
+          className="absolute -top-[46px] right-0 grid size-11 place-items-center bg-white/10 text-white transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
         >
           <X className="size-5" />
         </button>

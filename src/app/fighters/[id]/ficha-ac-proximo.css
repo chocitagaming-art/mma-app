@@ -308,6 +308,14 @@
       letter-spacing: 0.03em;
     }
   }
+  /* luch-13: at 12 px, «Esquina azul · #15» filled its half of a 320 px phone
+     and the two plates touched; narrower letters, not smaller ones */
+  @media (max-width: 350px) {
+    .ficha [data-face-off="ficha"] .l3 .plate {
+      font-stretch: 90%;
+      letter-spacing: 0;
+    }
+  }
 
   /* the model's note and the buttons, centred under the tape */
   .ficha [data-face-off="ficha"] .cara__acts {
