@@ -115,6 +115,8 @@ export default function EventDetailLoading() {
             <div className="panel">
               {/* «Próxima velada», the countdown (taller on a phone) and the bar. */}
               <span className="sk h-10 w-48 max-w-full" />
+              {/* its date and, under it, «hora de España» (juez-6) */}
+              <span className="sk mt-1 h-8 w-56 max-w-full" />
               <span className="sk mt-3 h-36 w-full md:h-24" />
               {/* the odds bar («Favorito de las casas», 75 px): 56 was the card with no odds yet */}
               <span className="sk mt-3 h-20 w-full" />
@@ -160,14 +162,15 @@ export default function EventDetailLoading() {
             <span className="sk h-8 w-32" />
             <span className="sk h-3 w-64 max-w-full" />
           </div>
-          {/* The headline over the card: three lines on a phone, two from 1024. */}
+          {/* The headline over the card: three lines on a phone; from 1024, two with
+              odds and three without (the night with its two days): halfway. */}
           <div className="card-top">
             <div className="titular titular--b">
               <span className="sk h-[0.95em] w-[28ch] max-w-full" />
               <span className="sk h-[0.95em] w-[22ch] max-w-full" />
               <span className="sk h-[0.95em] w-[12ch] max-w-full lg:hidden" />
               <small>
-                <span className="sk h-12 w-[44ch] max-w-full" />
+                <span className="sk h-16 w-[44ch] max-w-full" />
               </small>
             </div>
           </div>
