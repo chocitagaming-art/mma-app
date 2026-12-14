@@ -128,7 +128,10 @@ async function abrir(page: Page, ruta: string): Promise<string> {
   if (ruta === PROXIMO) {
     await page.goto("/");
     const enlace = page.getByRole("link", { name: /^Ver la cartelera del / }).first();
-    if ((await enlace.count()) === 0) test.skip(true, "la portada no anuncia próximo evento");
+    // 🪤 Counted right after goto(), the streamed home had not shown it yet and
+    // 1 run in 3 skipped this route in silence.
+    const anunciado = await enlace.waitFor({ timeout: 10_000 }).then(() => true, () => false);
+    test.skip(!anunciado, "la portada no anuncia próximo evento");
     url = (await enlace.getAttribute("href"))!;
   }
   const res = await page.goto(url, { waitUntil: "load" });
