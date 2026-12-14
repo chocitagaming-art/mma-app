@@ -32,7 +32,10 @@ export function HashHistory() {
 
     const remember = (event: MouseEvent) => {
       const link = event.target instanceof Element ? event.target.closest("a") : null;
-      clicked = link?.hash ? { href: link.href, state: window.history.state } : null;
+      // Only a jump inside this page: the state of another one would put back
+      // the wrong tree.
+      const inside = link?.hash && link.href.split("#")[0] === window.location.href.split("#")[0];
+      clicked = inside ? { href: link.href, state: window.history.state } : null;
     };
     const adopt = () => {
       const from = clicked;
