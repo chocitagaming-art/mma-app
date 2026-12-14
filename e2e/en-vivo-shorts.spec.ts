@@ -659,4 +659,24 @@ test("un ciclo de refrescarDirecto que trae [nuevo, anterior, …] con «anterio
   );
   const watch = await watched(page);
   expect(watch.max, "dos iframes de YouTube a la vez en algún momento").toBe(1);
+
+  // And the new list is on SCREEN, not only in the answer (review of 14-dic: the
+  // same <iframe> also stays when the refresh is thrown away). Closed and opened
+  // again the monitor keeps its short (pick-short.ts, pinnedShortId), so the
+  // new one shows at the end of a full turn of «Siguiente», right before the
+  // first one; with the old list that turn goes back to fixShort-01 without it.
+  await monitor(page).getByRole("button", { name: "Cerrar los shorts" }).click();
+  await expect(monitor(page)).toBeHidden();
+  await shortsButton(page).click();
+  const shown = () => page.locator(".shpop .short__yt").getAttribute("href");
+  const idOf = (href: string | null) => href?.split("/").at(-1) ?? "";
+  expect(idOf(await shown()), "cerrar y abrir el monitor lo cambió de short").toBe("fixShort-01");
+  const turn: string[] = [];
+  do {
+    const last = await shown();
+    await monitor(page).getByRole("button", { name: "Siguiente" }).click();
+    await expect.poll(shown).not.toBe(last);
+    turn.push(idOf(await shown()));
+  } while (turn.at(-1) !== "fixShort-01" && turn.length < 20);
+  expect(turn.slice(-2), "el short nuevo del refresco no llegó al monitor").toEqual(["fixShort-00", "fixShort-01"]);
 });
