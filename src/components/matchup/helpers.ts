@@ -2,12 +2,12 @@ import { formatPercentage } from "@/lib/format";
 
 // Production-equivalent accuracy of the retrained model (0.629). Single source
 // of truth so the pre/post-prediction copy never drifts.
-export const MODEL_ACCURACY_LABEL = "~63%";
+export const MODEL_ACCURACY_LABEL = "~63\u00a0%";
 
 // Production-equivalent accuracy of the method model (0.540 en test,
 // simetrizado + calibrado; el baseline "siempre decisión" da 0.533). El valor
 // del modelo está en las probabilidades por método, no en la etiqueta.
-export const METHOD_ACCURACY_LABEL = "~54%";
+export const METHOD_ACCURACY_LABEL = "~54\u00a0%";
 
 export function humanizeFeatureName(name: string) {
   return name

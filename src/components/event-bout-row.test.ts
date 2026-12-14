@@ -398,7 +398,7 @@ describe("rotulo-casas: el chip de favorito de la fila", () => {
   it("1,60 / 2,40 → «Favorito de las casas: X · cuota 1.60»", () => {
     const html = conCuotas(1.6, 2.4);
     expect(html).toContain('title="Favorito de las casas: Alexander Volkanovski · cuota 1.60"');
-    expect(html).toContain("60%");
+    expect(html).toContain("60\u00a0%");
   });
 
   // The review of 14-dic: without its old pill, «EVLOEV 71%» right under the
@@ -410,7 +410,7 @@ describe("rotulo-casas: el chip de favorito de la fila", () => {
   ])("🔴 el chip DICE que es el favorito: nunca un nombre a secas", (bout, palabra, apellido) => {
     for (const headshotSize of ["default", "large"] as const) {
       const chip = /<span class="bout__fav[^>]*>(.*?)<\/span><\/span>/.exec(fila({ headshotSize, bout }))?.[1] ?? "";
-      expect(chip.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).toMatch(new RegExp(`^${palabra} ${apellido} \\d+%$`));
+      expect(chip.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).toMatch(new RegExp(`^${palabra} ${apellido} \\d+ %$`));
     }
   });
 

@@ -1,5 +1,6 @@
 import { Anthropic } from "@anthropic-ai/sdk";
 
+import { formatPercentage } from "@/lib/format";
 import type { PredictionAnchor } from "@/lib/prediction-schema";
 
 export type PredictionFeature = {
@@ -140,9 +141,8 @@ function getAnthropicClient(timeoutMs: number) {
   return new Anthropic({ apiKey, timeout: timeoutMs, maxRetries: 0 });
 }
 
-function formatPercent(value: number) {
-  return `${Math.round(value * 100)}%`;
-}
+// «65 %», as the rest of the page (com-3).
+const formatPercent = formatPercentage;
 
 function humanizeFeatureName(name: string) {
   return name
