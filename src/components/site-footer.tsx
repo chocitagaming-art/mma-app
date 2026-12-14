@@ -41,6 +41,8 @@ const INDEX: { title: string; links: { href: string; label: string }[] }[] = [
   {
     title: "La web",
     links: [
+      // [p-5] Here and next to every forecast of the model; never in the top menu (owner, 9-dic).
+      { href: "/como-predecimos", label: "Cómo predecimos" },
       { href: "/contacto", label: "Contacto" },
       { href: "/creditos", label: "Créditos" },
       { href: "/aviso-legal", label: "Aviso legal" },
