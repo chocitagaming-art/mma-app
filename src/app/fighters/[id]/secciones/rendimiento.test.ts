@@ -2,6 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { formatCount } from "@/lib/format";
+
 import type { FichaDetail, FichaFighter } from "./comun";
 import { RendimientoSection } from "./rendimiento";
 
@@ -11,7 +13,7 @@ import { RendimientoSection } from "./rendimiento";
 
 const FIGHTER = { id: 1, name: "Ana Prueba" } as unknown as FichaFighter;
 
-function render({ sheets = 5, landed = 25, absorbed = 24 } = {}): string {
+function render({ sheets = 5, landed = 25, absorbed = 24, agg = {}, def = {} } = {}): string {
   const aggregateStats = {
     totalFightStats: sheets,
     sigStrikesLanded: 100,
@@ -24,6 +26,7 @@ function render({ sheets = 5, landed = 25, absorbed = 24 } = {}): string {
     controlTimeSeconds: 60,
     fightsWithControl: sheets,
     knockdowns: 0,
+    ...agg,
   } as unknown as FichaDetail["aggregateStats"];
   const rateStats = {
     sigStrikesLandedPerFight: landed,
@@ -37,6 +40,7 @@ function render({ sheets = 5, landed = 25, absorbed = 24 } = {}): string {
     oppSigStrikesAttempted: 100,
     takedownDefense: null,
     submissionDefense: null,
+    ...def,
   } as unknown as FichaDetail["defenseStats"];
   return renderToStaticMarkup(
     createElement(RendimientoSection, { fighter: FIGHTER, aggregateStats, rateStats, defenseStats, radarEntries: [] }),
@@ -63,6 +67,42 @@ describe("RendimientoSection (T3)", () => {
     expect(html).not.toContain('role="img"');
     expect(html.match(/<div class="meter__track" aria-hidden="true">/g)).toHaveLength(2);
     expect(html).toContain('<div aria-hidden="true"><div class="dbar">');
+  });
+
+  // luch-12: «1027 conectados de 2105» beside «1.027 golpes» in the silhouette, and «1 derribos».
+  it("🔴 every count carries its thousands point, as in the silhouette", () => {
+    const html = render({
+      agg: { sigStrikesLanded: 1027, sigStrikesAttempted: 2105 },
+      def: { oppSigStrikesLanded: 1312, oppSigStrikesAttempted: 3040 },
+    });
+    expect(formatCount(1027)).toBe("1.027");
+    expect(html).toContain("1.027 conectados de 2.105 intentados");
+    expect(html).toContain("le conectaron 1.312 de 3.040");
+    expect(html).not.toMatch(/>[^<]*\b\d{4}\b/);
+  });
+
+  it("🔴 one is singular, in the figures and under the bars", () => {
+    const html = render({
+      agg: { knockdowns: 1, submissionAttempts: 1, takedownsLanded: 1, takedownsAttempted: 11, takedownAccuracy: 1 / 11 },
+      def: {
+        takedownDefense: 1,
+        oppTakedownsLanded: 0,
+        oppTakedownsAttempted: 1,
+        submissionDefense: 1,
+        oppSubmissionAttempts: 1,
+        submissionsLost: 0,
+      },
+    });
+    expect(html).toContain("<dt>knockdown</dt>");
+    expect(html).toContain("<dt>intento de sumisión</dt>");
+    expect(html).toContain("<dt>derribo conseguido</dt>");
+    expect(html).toContain("1 conseguido de 11 intentos");
+    expect(html).toContain("le derribaron 0 de 1 intento<");
+    expect(html).toContain("1 de 1 superado en UFC");
+    const many = render({ agg: { knockdowns: 2, takedownsLanded: 3, takedownsAttempted: 4 } });
+    expect(many).toContain("<dt>knockdowns</dt>");
+    expect(many).toContain("<dt>derribos conseguidos</dt>");
+    expect(many).toContain("3 conseguidos de 4 intentos");
   });
 
   it("no sheet: nothing is promised, it may be a retired fighter from before the stats", () => {
