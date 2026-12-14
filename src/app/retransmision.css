@@ -970,7 +970,7 @@ button.nav-a{border:0;background:none;cursor:pointer}
 .prose em{font-style:italic}
 .prose a,.ph__p a{padding-block:8px;color:var(--ink);text-decoration:underline;text-decoration-color:var(--ink-3);text-underline-offset:.2em}
 .prose a:hover,.ph__p a:hover{text-decoration-color:var(--acc)}
-.prose code{font:500 .86em/1 ui-monospace,"Cascadia Mono",Consolas,monospace;padding:.15em .4em;background:var(--plate-2);color:var(--ink);overflow-wrap:anywhere}
+.prose code{font:500 .92em/1 var(--f-text);padding:.15em .4em;background:var(--plate-2);color:var(--ink);overflow-wrap:anywhere}
 .prose ul{list-style:none;margin:0 0 1.1em;padding:0}
 .prose li{position:relative;margin:0 0 .6em;padding-left:1.3em}
 .prose li::before{content:"";position:absolute;left:.15em;top:.62em;width:6px;height:6px;background:var(--ink-3);transform:rotate(45deg)}
