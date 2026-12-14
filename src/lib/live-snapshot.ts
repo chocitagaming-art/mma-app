@@ -12,6 +12,7 @@ import {
   type LiveEventCandidate,
 } from "@/lib/queries/live";
 import type { EventDetail, EventWeighIn } from "@/lib/types";
+import type { UfcShortsList } from "@/lib/ufc-shorts";
 import type { EventVideo } from "@/lib/ufc-tv";
 
 // Everything /en-vivo reads, in one place (tanda 6, F1). page.tsx paints it;
@@ -120,6 +121,50 @@ export function withFixtureSignal(
 ): EventVideo | null | "off" {
   if (signal !== "directo" || video == null || video === "off") return video;
   return { ...video, state: "live" };
+}
+
+// The fifth canned cookie, review of c-t6 (Codex, 9-dic):
+// `en_vivo_fixture_shorts` changes the ticker's «▶ Shorts» list between two
+// refreshes of the page, so an e2e can measure what the monitor does when it
+// comes again: «vacia» (empty: the open monitor closes and frees the
+// broadcast) and «nuevo» (a new short, fixShort-00, in FRONT of the list: the
+// monitor keeps the one playing by its id). Same guard as the others.
+export const EN_VIVO_FIXTURE_SHORTS_COOKIE = "en_vivo_fixture_shorts";
+export type EnVivoFixtureShorts = "vacia" | "nuevo";
+
+export function readEnVivoFixtureShorts(
+  env: Record<string, string | undefined>,
+  cookieValue: string | undefined,
+): EnVivoFixtureShorts | null {
+  if (!fixtureModeOn(env)) return null;
+  return cookieValue === "vacia" || cookieValue === "nuevo" ? cookieValue : null;
+}
+
+export function withFixtureShorts(list: UfcShortsList, mode: EnVivoFixtureShorts | null): UfcShortsList {
+  if (mode === "vacia") return { ...list, shorts: [] };
+  if (mode === "nuevo") {
+    const fresh = {
+      id: "fixShort-00",
+      title: "Fixture short zero: the new upload #ufc",
+      seconds: 21,
+      format: "9:16" as const,
+      thumbnail: list.shorts[0]?.thumbnail ?? "",
+    };
+    return { ...list, shorts: [fresh, ...list.shorts] };
+  }
+  return list;
+}
+
+/**
+ * /en-vivo's shorts: the list as it is, except in the canned mode, where the
+ * cookie above may change it. The cookie is only read with the mode on: on
+ * the real path (production included) the same list comes back, untouched.
+ */
+export async function enVivoShorts(list: Promise<UfcShortsList>): Promise<UfcShortsList> {
+  if (!fixtureModeOn(process.env)) return list;
+  const jar = await cookies();
+  const mode = readEnVivoFixtureShorts(process.env, jar.get(EN_VIVO_FIXTURE_SHORTS_COOKIE)?.value);
+  return withFixtureShorts(await list, mode);
 }
 
 export type LiveSnapshot = {

@@ -10,6 +10,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TickerShorts, type TickerShort } from "@/components/broadcast/ticker-shorts";
+import { PlaybackTurnProvider } from "@/components/playback/playback-turn-provider";
 
 // The real ClickToPlay needs the turn manager and, on a tap, YouTube's iframe.
 // This stand-in draws the poster and records each MOUNT (not each id change):
@@ -40,6 +41,10 @@ const A: TickerShort = { id: "shortA_0001", title: "Short A", thumbnail: "/a.jpg
 const B: TickerShort = { id: "shortB_0002", title: "Short B", thumbnail: "/b.jpg" };
 const N: TickerShort = { id: "shortN_0003", title: "Short N", thumbnail: "/n.jpg" };
 
+// [c-t6] The real turn manager above it, as app/layout.tsx has on every page:
+// the monitor may be one of its blockers (/en-vivo).
+const mount = (shorts: TickerShort[]) => render(<TickerShorts shorts={shorts} />, { wrapper: PlaybackTurnProvider });
+
 const shortsButton = () => screen.getByRole("button", { name: "Shorts" });
 const monitor = () => screen.getByRole("dialog", { name: "Shorts del canal oficial de la UFC" });
 
@@ -55,7 +60,7 @@ afterEach(() => {
 
 describe("TickerShorts mounted (happy-dom)", () => {
   it("keeps the open short by its id across refreshes, and an empty refresh closes and unpins it", async () => {
-    const { container, rerender } = render(<TickerShorts shorts={[A, B]} />);
+    const { container, rerender } = mount([A, B]);
 
     // Closed: nothing from the player until the monitor opens.
     expect(shortsButton().getAttribute("aria-expanded")).toBe("false");
@@ -96,7 +101,7 @@ describe("TickerShorts mounted (happy-dom)", () => {
   });
 
   it("opening pins the short on show: a refresh with a new one in front keeps the same player on it", async () => {
-    const { rerender } = render(<TickerShorts shorts={[A, B]} />);
+    const { rerender } = mount([A, B]);
 
     fireEvent.click(shortsButton());
     const playerA = await screen.findByTestId("player");
@@ -113,7 +118,7 @@ describe("TickerShorts mounted (happy-dom)", () => {
   });
 
   it("the ✕ closes the monitor, takes the player away and gives the focus back to «▶ Shorts»", async () => {
-    render(<TickerShorts shorts={[A, B]} />);
+    mount([A, B]);
     fireEvent.click(shortsButton());
     await screen.findByTestId("player");
 
@@ -127,7 +132,7 @@ describe("TickerShorts mounted (happy-dom)", () => {
   });
 
   it("Escape closes the monitor, takes the player away and gives the focus back to «▶ Shorts»", async () => {
-    render(<TickerShorts shorts={[A, B]} />);
+    mount([A, B]);
     fireEvent.click(shortsButton());
     await screen.findByTestId("player");
 

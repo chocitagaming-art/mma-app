@@ -10,7 +10,7 @@ import { JaulaBand } from "@/components/broadcast/jaula-band";
 import { markKeyword } from "@/components/broadcast/titular";
 import { HomeHero } from "@/components/home/home-hero";
 import { ResultsTicker } from "@/components/broadcast/results-ticker";
-import { TickerShorts } from "@/components/broadcast/ticker-shorts";
+import { ShortsSlot } from "@/components/broadcast/shorts-slot";
 import { coMainOf } from "@/lib/home-hero";
 import { homeNightTicker } from "@/lib/home-night-ticker";
 import { getFighterBody } from "@/lib/queries/event-form";
@@ -20,7 +20,7 @@ import { buildResultsTicker } from "@/lib/results-ticker";
 import { getFeaturedFighters, getHomeStats } from "@/lib/queries/fighters";
 import { formatCount } from "@/lib/format";
 import { getRecentNews } from "@/lib/queries/news";
-import { getUfcShorts, type UfcShortsList } from "@/lib/ufc-shorts";
+import { getUfcShorts } from "@/lib/ufc-shorts";
 
 // «Resultados»: the main event winner's full-body photo between the headline
 // and the box (portada-res). Its own file, not retransmision.css (the T6b's).
@@ -39,16 +39,6 @@ export const metadata: Metadata = {
     "Explora perfiles reales de peleadores, historial de peleas y estadísticas de rendimiento desde una base de datos de MMA en vivo.",
   alternates: { canonical: "/" },
 };
-
-/** The ticker's «▶ Shorts»: it waits for YouTube on its own, inside a Suspense. */
-async function ShortsSlot({ shorts }: { shorts: Promise<UfcShortsList> }) {
-  const list = await shorts;
-  return (
-    <TickerShorts
-      shorts={list.shorts.slice(0, 8).map(({ id, title, thumbnail }) => ({ id, title, thumbnail }))}
-    />
-  );
-}
 
 export default async function HomePage() {
   // The ticker's shorts, started BEFORE the queries and not awaited here: the
