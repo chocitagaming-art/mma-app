@@ -422,8 +422,10 @@ for (const motor of ["chromium", "webkit"] as const) {
       [844, 390],
       [740, 360],
       [667, 375],
+      [390, 844],
+      [1440, 900],
     ] as const) {
-      test(`móvil en horizontal (${w}×${h}): el ✕ del modal se ve entero`, async ({ pagina }) => {
+      test(`a ${w}×${h}: el ✕ del modal se ve entero, recto y de 44 px, y la ventana, recta y sin sombra`, async ({ pagina }) => {
         await abrirVideos(pagina, w, h);
         await necesitaVideos(pagina);
         await abrirVideo(pagina, videos(pagina).first());
@@ -435,6 +437,15 @@ for (const motor of ["chromium", "webkit"] as const) {
           });
         expect(caja.arriba, "el ✕ se sale por arriba").toBeGreaterThanOrEqual(0);
         expect(caja.abajo).toBeLessThanOrEqual(h);
+        expect(caja.abajo - caja.arriba, "el ✕ mide 44 px").toBeGreaterThanOrEqual(44);
+        // glob-10 (14-dic): ni esquinas redondeadas ni sombra en nada de la ventana.
+        const blandas = await dialogo(pagina).evaluate((d) => {
+          const ventana = d.querySelector(".aspect-video")!;
+          return [ventana, ...ventana.querySelectorAll("button, .aspect-video")]
+            .map((el) => getComputedStyle(el))
+            .filter((s) => s.borderTopLeftRadius !== "0px" || s.boxShadow !== "none").length;
+        });
+        expect(blandas, "piezas redondeadas o con sombra").toBe(0);
       });
     }
   });

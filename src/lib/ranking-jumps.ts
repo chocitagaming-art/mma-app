@@ -45,6 +45,14 @@ const JUMPS: Record<string, Omit<DivisionJump, "group">> = {
   womens_bantamweight: { anchor: "peso-gallo-femenino", short: "Gallo (F)", name: "Peso Gallo (F), femenino" },
   womens_featherweight: { anchor: "peso-pluma-femenino", short: "Pluma (F)", name: "Peso Pluma (F), femenino" },
 };
+// clas-3: the caption at the head of each group in the bar (hidden on a phone,
+// where a short rule tells them apart).
+export const GROUP_LABEL: Record<DivisionGroup, string> = {
+  p4p: "Libra por libra",
+  men: "Masculino",
+  women: "Femenino",
+};
+
 // The page's three groups, by slug: the same split the page renders.
 export function divisionGroup(slug: string): DivisionGroup {
   if (slug.endsWith("pound_for_pound")) return "p4p";

@@ -54,6 +54,11 @@ export type HofInductee = {
   fightId: number | null;
   fightEventName: string | null;
   fightEventImage: string | null;
+  /** luch-8: that same fight's year and how it ended, as the base has it. */
+  fightYear: number | null;
+  fightMethod: string | null;
+  fightRound: number | null;
+  fightWinnerId: number | null;
 };
 
 export type HallOfFameData = Record<HofWing, HofInductee[]>;
@@ -88,6 +93,10 @@ type Row = {
   fight_id: number | null;
   fight_event_name: string | null;
   fight_event_image: string | null;
+  fight_year: number | null;
+  fight_method: string | null;
+  fight_round: number | null;
+  fight_winner_id: number | null;
 };
 
 function emptyData(): HallOfFameData {
@@ -139,8 +148,12 @@ export function hallOfFameQuery({ bio, salon, cutout, fight }: HallOfFameSchema)
   // The fight by its id, and its event (name and poster). Never by the pair of
   // fighters: 7 of the 11 have a rematch.
   const fightCols = fight
-    ? "h.fight_id, he.name AS fight_event_name, he.image_url AS fight_event_image"
-    : "NULL::int AS fight_id, NULL::text AS fight_event_name, NULL::text AS fight_event_image";
+    ? `h.fight_id, he.name AS fight_event_name, he.image_url AS fight_event_image,
+              extract(year from he.event_date)::int AS fight_year, hf.method AS fight_method,
+              hf.end_round AS fight_round, hf.winner_id AS fight_winner_id`
+    : `NULL::int AS fight_id, NULL::text AS fight_event_name, NULL::text AS fight_event_image,
+              NULL::int AS fight_year, NULL::text AS fight_method,
+              NULL::int AS fight_round, NULL::int AS fight_winner_id`;
   const fightJoins = fight
     ? `
        LEFT JOIN fights hf ON hf.id = h.fight_id
@@ -203,6 +216,10 @@ function toInductee(row: Row, wing: HofWing): HofInductee {
     fightId: row.fight_id,
     fightEventName: row.fight_event_name,
     fightEventImage: absolutePoster(row.fight_event_image),
+    fightYear: row.fight_year,
+    fightMethod: row.fight_method,
+    fightRound: row.fight_round,
+    fightWinnerId: row.fight_winner_id,
   };
 }
 
@@ -237,14 +254,14 @@ async function getHallOfFameUncached(): Promise<HallOfFameData> {
   return data;
 }
 
-// v3 (28-nov-2026): the inductee carries fightId and its event; a v2 entry
-// would lack them for up to a day.
+// v4 (14-dic-2026): the inductee carries its fight's year and result; a v3
+// entry would lack them for up to a day.
 // Cacheada 1 día (la ventana del ISR anterior de /salon-de-la-fama), con la
 // etiqueta 'hall-of-fame', que /api/revalidate también invalida. El try/catch de
 // "tabla no migrada" va FUERA de unstable_cache: un fallo de Neon se degrada a
 // vacío SIN cachear el fallo (no queremos el Salón vacío un día entero por un
 // error transitorio).
-const getHallOfFameCached = unstable_cache(getHallOfFameUncached, ["hall-of-fame-v3"], {
+const getHallOfFameCached = unstable_cache(getHallOfFameUncached, ["hall-of-fame-v4"], {
   revalidate: 86400,
   tags: ["hall-of-fame"],
 });

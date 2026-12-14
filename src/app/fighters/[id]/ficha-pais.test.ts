@@ -22,10 +22,9 @@ const page = [
 describe("/fighters/[id]: el país en español", () => {
   // banderas (6-dic): the plate is THE piece (<Pais>, flag 16×11 + countryNameEs), as banderas.html §3.4.
   it("la placa de nacionalidad es la pieza Pais (bandera + país en español)", () => {
-    expect(page).toMatch(
-      /<span className="plate plate--dim">\s*<Pais nationality=\{fighter\.nationality\} size="s" fallback="Nacionalidad no disponible" \/>\s*<\/span>/,
-    );
-    expect(page).not.toMatch(/cleanNationality\(fighter\.nationality\)\s*\?\?\s*"Nacionalidad no disponible"/);
+    expect(page).toMatch(/<span className="plate plate--dim">\s*<Pais nationality=\{fighter\.nationality\} size="s" \/>\s*<\/span>/);
+    // luch-10: with no nationality there is no plate (cabecera.test.ts renders it)
+    expect(page).not.toContain("Nacionalidad no disponible");
   });
 
   it("lo que lee Google (JSON-LD) lleva el país en español", () => {

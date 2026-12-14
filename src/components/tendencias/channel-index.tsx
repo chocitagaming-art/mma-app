@@ -49,6 +49,9 @@ function subs(channel: ChannelWithVideos): string {
   return channel.subscriberCount != null ? `${formatSubscribers(channel.subscriberCount)} suscriptores` : channel.handle;
 }
 
+// tend-3: said in both places before anyone opens a video expecting Spanish.
+const ENGLISH_TITLES = "Títulos en inglés";
+
 function Entry({ channel, open, index }: { channel: ChannelWithVideos; open: boolean; index: number }) {
   const slug = channelSlug(channel.handle);
   return (
@@ -64,7 +67,10 @@ function Entry({ channel, open, index }: { channel: ChannelWithVideos; open: boo
         <Avatar channel={channel} eager={index < 6} />
         <span>
           <span className="chan__n">{channel.title}</span>
-          <span className="chan__s">{subs(channel)}</span>
+          <span className="chan__s">
+            {subs(channel)}
+            {channel.englishTitles ? ` · ${ENGLISH_TITLES}` : null}
+          </span>
         </span>
         <ArrowIcon />
       </Link>
@@ -81,7 +87,8 @@ function Shelf({ channel, now }: { channel: ChannelWithVideos; now: Date }) {
           <h2 id="shelf-t">{channel.title}</h2>
           <p>
             {subs(channel)}
-            {channel.subscriberCount != null ? ` · ${channel.handle}` : null}
+            {channel.subscriberCount != null ? ` · ${channel.handle}` : null}{" "}
+            {channel.englishTitles ? <span className="plate plate--line">{ENGLISH_TITLES}</span> : null}
           </p>
         </div>
         <a className="btn btn--line" href={channel.channelUrl} target="_blank" rel="noopener noreferrer">

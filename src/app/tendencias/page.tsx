@@ -170,14 +170,14 @@ export default async function TendenciasPage({ searchParams }: TendenciasPagePro
   // directory's count otherwise (the other tabs never ask YouTube for them).
   const channelCount = kind === "canales" ? visibleChannels.length : CHANNEL_DIRECTORY.length;
 
-  const secondaryChips: { key: string; label: string }[] =
+  const secondaryChips: { key: string; label: string; short?: string }[] =
     kind === "noticias"
       ? newsCategories.map((category) => ({
           key: category,
           label: formatNewsCategory(category),
         }))
       : kind === "videos"
-        ? YOUTUBE_CATEGORIES.map((cat) => ({ key: cat.key, label: cat.label }))
+        ? YOUTUBE_CATEGORIES
         : [];
 
   const activeCategory = kind === "noticias" ? newsCategory : (videoCategory ?? "");
@@ -332,7 +332,15 @@ export default async function TendenciasPage({ searchParams }: TendenciasPagePro
                     href={createHref({ categoria: isActive ? "" : chip.key, mostrar: 0 })}
                     aria-current={isActive ? "true" : undefined}
                   >
-                    {chip.label}
+                    {chip.short ? (
+                      // tend-1: one word on a phone; the rest stays for screen readers.
+                      <span>
+                        {chip.short}
+                        <span className="chip__rest">{chip.label.slice(chip.short.length)}</span>
+                      </span>
+                    ) : (
+                      chip.label
+                    )}
                   </Link>
                 );
               })}

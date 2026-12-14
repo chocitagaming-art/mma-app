@@ -653,7 +653,8 @@ for (const motor of ["chromium", "webkit"] as const) {
         // Sin desbordar: ni la página ni la barra pasan del ancho de la pantalla.
         await expectNoHorizontalOverflow(pagina, `/clasificacion ${donde}`);
         expect(datos.nav.right, `${donde} borde derecho de la barra`).toBeLessThanOrEqual(ancho + 0.5);
-        if (ancho >= 1024) {
+        // Desde 1280, con los rótulos de grupo (clas-3; sin ellos cabía desde 1024).
+        if (ancho >= 1280) {
           expect(datos.fila.scroll, `${donde} la fila cabe entera (${datos.fila.scroll} de ${datos.fila.visible} px)`).toBeLessThanOrEqual(datos.fila.visible + 1);
         }
         if (ancho <= 600) {
@@ -876,13 +877,35 @@ for (const motor of ["chromium", "webkit"] as const) {
       await pagina.context().close();
     });
 
-    test("de 1024 en adelante la fila cabe entera: sin flechas", async ({ abrir }) => {
+    // clas-3 (14-dic): los rótulos de grupo de la maqueta, de 701 px en adelante.
+    // En el móvil, solo la raya. Donde la fila no cabe, la flecha y el fundido.
+    test("rótulos de grupo: en el móvil no, en la tableta sí y se nota que hay más", async ({ abrir }) => {
+      for (const [ancho, vistos] of [
+        [390, []],
+        [820, ["Libra por libra", "Masculino", "Femenino"]],
+      ] as const) {
+        const { pagina } = await abrir({ width: ancho, height: 844, dpr: 1 });
+        const donde = `[${motor} ${ancho} rótulos]`;
+        await pagina.goto("/clasificacion");
+        await esperarListas(pagina, donde);
+        await esperarBarraHidratada(pagina, donde);
+        expect(await pagina.locator(`${BARRA} .jump__g:visible`).allTextContents(), donde).toEqual(vistos);
+        await expect(pagina.getByRole("button", { name: "Ver más divisiones" }), `${donde} la flecha`).toBeVisible();
+        await expect(pagina.getByRole("button", { name: "Ver las divisiones anteriores" }), `${donde} al principio`).toBeHidden();
+        await expect(pagina.locator(`${BARRA} ul[data-more-after]`), `${donde} el fundido`).toHaveCount(1);
+        expect(await pagina.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${donde} desborde`).toBe(0);
+        await pagina.context().close();
+      }
+    });
+
+    test("de 1280 en adelante la fila cabe entera, con sus rótulos: sin flechas", async ({ abrir }) => {
       const { pagina } = await abrir({ width: 1280, height: 844, dpr: 1 });
       const donde = `[${motor} 1280 flechas]`;
       await pagina.goto("/clasificacion");
       await esperarListas(pagina, donde);
       await esperarBarraHidratada(pagina, donde);
       await expect(pagina.locator(`${BARRA} button:visible`), `${donde} flechas a la vista`).toHaveCount(0);
+      await expect(pagina.locator(`${BARRA} .jump__g:visible`), `${donde} los rótulos`).toHaveCount(3);
       await pagina.context().close();
     });
 
@@ -1172,6 +1195,35 @@ for (const motor of ["chromium", "webkit"] as const) {
       await expect.poll(activos, { message: `${donde} al final` }).toEqual([ultima]);
       await pagina.evaluate(() => window.scrollTo(0, 0));
       await expect.poll(activos, { message: `${donde} arriba` }).toEqual([]);
+      await pagina.context().close();
+    });
+
+    // clas-4 (14-dic): al volver arriba, la fila se quedaba en «Pesado». Con el
+    // dedo puesto en ella no se mueve: manda el dedo.
+    test("de vuelta arriba, la fila de divisiones vuelve a su principio, salvo con el dedo en ella", async ({ abrir }) => {
+      const { pagina } = await abrir({ width: 390, height: 844, dpr: 1 });
+      const donde = `[${motor} 390 volver arriba]`;
+      await pagina.goto("/clasificacion");
+      await esperarListas(pagina, donde);
+      await esperarBarraHidratada(pagina, donde);
+      const fila = pagina.locator(`${BARRA} ul`);
+      const corrida = () => fila.evaluate((ul) => Math.round(ul.scrollLeft));
+      const activos = async () => (await situacion(pagina, null)).activos;
+      const alFinal = async () => {
+        await pagina.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await expect.poll(corrida, { message: `${donde} al final, la fila sigue a la división` }).toBeGreaterThan(300);
+      };
+      await alFinal();
+      await pagina.evaluate(() => window.scrollTo(0, 0));
+      await expect.poll(corrida, { message: `${donde} arriba, la fila al principio` }).toBe(0);
+
+      await alFinal();
+      await fila.evaluate((ul) => ul.dispatchEvent(new Event("touchstart", { bubbles: true })));
+      const puesta = await corrida();
+      await pagina.evaluate(() => window.scrollTo(0, 0));
+      await expect.poll(activos, { message: `${donde} arriba, ninguna activa` }).toEqual([]);
+      await pagina.waitForTimeout(600);
+      expect(await corrida(), `${donde} con el dedo en la fila, no se mueve`).toBeGreaterThanOrEqual(puesta);
       await pagina.context().close();
     });
 

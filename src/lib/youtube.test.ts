@@ -119,6 +119,11 @@ describe("YOUTUBE_CATEGORIES", () => {
       "Historias de luchadores",
     );
   });
+
+  it("🔴 the short name is how the whole one starts: the phone shows one and reads the other", () => {
+    expect(YOUTUBE_CATEGORIES.map((c) => c.short)).toEqual(["Historias", "Resúmenes", "Análisis", "Entrevistas"]);
+    for (const c of YOUTUBE_CATEGORIES) expect(c.label.startsWith(`${c.short} `)).toBe(true);
+  });
 });
 
 // ── Integración: getUfcVideos con fetch mockeado ─────────────────────────────
@@ -201,6 +206,20 @@ describe("getUfcVideos (con API key)", () => {
 
     const videos = await getUfcVideos({ category: "historias", limit: 6 });
     expect(videos.map((v) => v.videoId)).toEqual(["ok1"]);
+  });
+
+  // tend-2: YouTube calls UFC Español «ufcespanol», and that is what the cards said.
+  it("🔴 the channel's name is ours, whatever YouTube calls it", async () => {
+    const item = snippet("u1", "Careo", "2026-12-12T00:00:00Z");
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ items: [{ snippet: { ...item.snippet, videoOwnerChannelTitle: "ufcespanol" } }] }))
+      .mockImplementationOnce(
+        videosList([{ id: "u1", contentDetails: { duration: "PT10M" }, status: { embeddable: true } }]),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    const videos = await getUfcVideos({ category: "entrevistas", limit: 6 });
+    expect(videos.map((v) => v.channelTitle)).toEqual(["UFC Español"]);
   });
 
   it("con key, si el filtrado deja 0, NO cae a RSS", async () => {
@@ -421,7 +440,10 @@ describe("getChannelDirectory (con API key)", () => {
       expect(ch.subscriberCount).toBe(1234);
       expect(ch.channelUrl).toBe(`https://www.youtube.com/${ch.handle}`);
       expect(ch.videos.map((v) => v.videoId)).toEqual(["vid1"]);
+      expect(ch.videos[0].channelTitle).toBe(ch.title);
     }
+    // tend-3: the one that titles in English, read by hand
+    expect(dir.filter((ch) => ch.englishTitles).map((ch) => ch.handle)).toEqual(["@octagondoctor"]);
   });
 
   it("sin key ni red, degrada a canales sin avatar (no lanza)", async () => {

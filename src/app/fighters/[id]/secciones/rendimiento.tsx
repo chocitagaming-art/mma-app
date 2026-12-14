@@ -5,7 +5,7 @@ import { FocoCifra } from "@/components/fighter/foco-cifra";
 import { PercentileRadar } from "@/components/fighter/percentile-radar";
 import { displayLastName } from "@/lib/fight-headline";
 import { fighterPercentiles, percentileTone, performanceHeadline } from "@/lib/ficha-view";
-import { formatControlTime } from "@/lib/format";
+import { formatControlTime, formatCount } from "@/lib/format";
 import { controlTileNote } from "@/lib/queries/fighters";
 import type { getSkillRadarEntries } from "@/lib/queries/skill-radar";
 
@@ -42,6 +42,11 @@ function Meter({ label, value, helper }: { label: string; value: number; helper:
 
 /** The radar only measures fighters with this many UFC sheets (queries/skill-radar.ts). */
 const MIN_RADAR_FIGHTS = 3;
+
+// luch-12: a count reads the same everywhere on the page («1.427», formatCount)
+// and its words agree with it («1 derribo conseguido»).
+const agree = (n: number, one: string, many: string) => (n === 1 ? one : many);
+const counted = (n: number, one: string, many: string) => `${formatCount(n)} ${agree(n, one, many)}`;
 
 const es1 = (value: number) => value.toFixed(1).replace(".", ",");
 const es2 = (value: number) => value.toFixed(2).replace(".", ",");
@@ -169,16 +174,16 @@ export function RendimientoSection({
                 ) : null}
                 <dl className="minis">
                   <div>
-                    <dt>knockdowns</dt>
-                    <dd className="num num-m">{aggregateStats.knockdowns}</dd>
+                    <dt>{agree(aggregateStats.knockdowns, "knockdown", "knockdowns")}</dt>
+                    <dd className="num num-m">{formatCount(aggregateStats.knockdowns)}</dd>
                   </div>
                   <div>
-                    <dt>intentos de sumisión</dt>
-                    <dd className="num num-m">{aggregateStats.submissionAttempts}</dd>
+                    <dt>{agree(aggregateStats.submissionAttempts, "intento", "intentos")} de sumisión</dt>
+                    <dd className="num num-m">{formatCount(aggregateStats.submissionAttempts)}</dd>
                   </div>
                   <div>
-                    <dt>derribos conseguidos</dt>
-                    <dd className="num num-m">{aggregateStats.takedownsLanded}</dd>
+                    <dt>{agree(aggregateStats.takedownsLanded, "derribo conseguido", "derribos conseguidos")}</dt>
+                    <dd className="num num-m">{formatCount(aggregateStats.takedownsLanded)}</dd>
                   </div>
                   <div>
                     <dt>
@@ -225,7 +230,7 @@ export function RendimientoSection({
                   <Meter
                     label="Precisión de golpeo"
                     value={aggregateStats.sigStrikeAccuracy}
-                    helper={`${aggregateStats.sigStrikesLanded} conectados de ${aggregateStats.sigStrikesAttempted} intentados`}
+                    helper={`${counted(aggregateStats.sigStrikesLanded, "conectado", "conectados")} de ${counted(aggregateStats.sigStrikesAttempted, "intentado", "intentados")}`}
                   />
                 ) : null}
                 {/* A meter with no denominator is not drawn: «0 %» when
@@ -234,21 +239,21 @@ export function RendimientoSection({
                   <Meter
                     label="Defensa de golpeo"
                     value={defenseStats.strikingDefense}
-                    helper={`le conectaron ${defenseStats.oppSigStrikesLanded} de ${defenseStats.oppSigStrikesAttempted}`}
+                    helper={`le conectaron ${formatCount(defenseStats.oppSigStrikesLanded)} de ${formatCount(defenseStats.oppSigStrikesAttempted)}`}
                   />
                 ) : null}
                 {defenseStats.takedownDefense !== null ? (
                   <Meter
                     label="Defensa de derribo"
                     value={defenseStats.takedownDefense}
-                    helper={`le derribaron ${defenseStats.oppTakedownsLanded} de ${defenseStats.oppTakedownsAttempted} intentos`}
+                    helper={`le derribaron ${formatCount(defenseStats.oppTakedownsLanded)} de ${counted(defenseStats.oppTakedownsAttempted, "intento", "intentos")}`}
                   />
                 ) : null}
                 {aggregateStats.takedownsAttempted > 0 ? (
                   <Meter
                     label="Precisión de derribo"
                     value={aggregateStats.takedownAccuracy}
-                    helper={`${aggregateStats.takedownsLanded} conseguidos de ${aggregateStats.takedownsAttempted} intentos`}
+                    helper={`${counted(aggregateStats.takedownsLanded, "conseguido", "conseguidos")} de ${counted(aggregateStats.takedownsAttempted, "intento", "intentos")}`}
                   />
                 ) : null}
                 {/* 🪤 «en UFC» is not decoration: submission attempts only
@@ -258,7 +263,7 @@ export function RendimientoSection({
                   <Meter
                     label="Defensa de sumisión"
                     value={defenseStats.submissionDefense}
-                    helper={`${defenseStats.oppSubmissionAttempts - defenseStats.submissionsLost} de ${defenseStats.oppSubmissionAttempts} superados en UFC`}
+                    helper={`${formatCount(defenseStats.oppSubmissionAttempts - defenseStats.submissionsLost)} de ${counted(defenseStats.oppSubmissionAttempts, "superado", "superados")} en UFC`}
                   />
                 ) : null}
                 <p className="note">La marca del centro de cada barra es el 50 %.</p>

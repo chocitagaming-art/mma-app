@@ -81,6 +81,16 @@ describe("/clasificacion", () => {
     expect(html.match(/<h1\b/g)).toHaveLength(1);
     expect(t).toContain("actualizados el");
     expect(html).toContain('aria-label="Divisiones"');
+    // clas-3: a caption at the head of each group, for the eye only, and the
+    // list still has one item per division.
+    const bar = /<nav aria-label="Divisiones"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? "";
+    expect([...bar.matchAll(/<span class="jump__g" aria-hidden="true">([^<]+)<\/span><a href="#([^"]+)"/g)].map((m) => [m[1], m[2]])).toEqual([
+      ["Libra por libra", "libra-por-libra"],
+      ["Masculino", "peso-mosca"],
+      ["Femenino", "peso-mosca-femenino"],
+    ]);
+    expect(bar.match(/<li/g)).toHaveLength(3);
+    expect(bar.match(/data-group-start/g)).toHaveLength(2);
     // The headline from the data: the biggest climb.
     expect(t).toContain("Nombre3 sube 3 puestos, hasta el #3 del mosca");
     // Pound for pound: the champion's row says «Campeón · Mosca».

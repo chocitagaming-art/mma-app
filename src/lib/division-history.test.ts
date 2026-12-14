@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   computeDivisionHistory,
   formatDivisionStint,
+  isRetired,
   type DivisionHistoryInput,
 } from "@/lib/division-history";
 
@@ -148,5 +149,33 @@ describe("formatDivisionStint", () => {
         fights: 5,
       }),
     ).toBe("Sin límite 1997-2003");
+  });
+});
+
+// luch-10: the year is closed only for who is surely retired.
+describe("isRetired", () => {
+  const now = new Date("2026-12-14T12:00:00Z");
+  const base = { inHallOfFame: true, hasUpcomingBout: false, now };
+
+  it("🔴 a Hall of Famer with his last fight over two years old (Liddell)", () => {
+    expect(isRetired({ ...base, fights: [fight("2010-06-12", null), fight("2018-11-24", null)] })).toBe(true);
+  });
+
+  it("not one who came back, in the UFC or out of it (Nunes, Rousey, Aldo)", () => {
+    expect(isRetired({ ...base, fights: [fight("2023-06-10", null), fight("2026-11-14", null)] })).toBe(false);
+    expect(isRetired({ ...base, fights: [fight("2025-05-10", null)] })).toBe(false);
+  });
+
+  it("not with a fight booked, nor out of the Hall, nor without a dated fight", () => {
+    const old = [fight("2010-06-12", null)];
+    expect(isRetired({ ...base, hasUpcomingBout: true, fights: old })).toBe(false);
+    expect(isRetired({ ...base, inHallOfFame: false, fights: old })).toBe(false);
+    expect(isRetired({ ...base, fights: [fight(null, null)] })).toBe(false);
+  });
+
+  it("🔴 and then the last division says its last year too", () => {
+    const history = [fight("2010-06-12", "Light Heavyweight Bout"), fight("2001-05-04", "Light Heavyweight Bout")];
+    expect(computeDivisionHistory(history, { retired: true }).map(formatDivisionStint)).toEqual(["Semipesado 2001-10"]);
+    expect(computeDivisionHistory(history).map(formatDivisionStint)).toEqual(["Semipesado 2001-"]);
   });
 });

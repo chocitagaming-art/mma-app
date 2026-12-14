@@ -17,6 +17,16 @@ describe("/clasificacion: el esqueleto de carga", () => {
     expect(html).toContain('class="rks rks--p4p"');
   });
 
+  it("🔴 la tira lleva los mismos rótulos de grupo que la barra (clas-3)", () => {
+    const html = renderToStaticMarkup(createElement(ClasificacionLoading));
+    expect([...html.matchAll(/<span class="jump__g">([^<]+)<\/span>/g)].map((m) => m[1])).toEqual([
+      "Libra por libra",
+      "Masculino",
+      "Femenino",
+    ]);
+    expect(html.match(/data-group-start/g)).toHaveLength(2);
+  });
+
   it("lleva el único h1 de la página y la línea de estado", () => {
     const html = renderToStaticMarkup(createElement(ClasificacionLoading));
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);

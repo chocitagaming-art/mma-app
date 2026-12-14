@@ -16,7 +16,7 @@ export type DivisionHistoryInput = Pick<
 export type DivisionStint = {
   division: string; // etiqueta en español (formatWeightClass)
   from: number; // año de la primera pelea en la división
-  to: number | null; // año de la última; null = división actual
+  to: number | null; // año de la última; null = división actual (nunca en un retirado)
   fights: number;
 };
 
@@ -34,11 +34,47 @@ function parseEventDate(eventDate: string | Date | null): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+// How long without a fight, anywhere, before a Hall of Famer counts as retired.
+// The Hall alone does not say it: Jose Aldo came back after entering it, and
+// Ronda Rousey and Amanda Nunes fought again in 2026.
+const RETIRED_AFTER_YEARS = 2;
+
+/**
+ * luch-10: whether the last division may be closed («Semipesado 2001-10»).
+ * There is no «retired» field in the database, so it takes three facts: he is
+ * in the Hall of Fame for his career (modern or pioneer wing), his last fight,
+ * in the UFC or out of it, is over two years old, and he has none booked.
+ * Anyone else keeps the year open: better that than retiring an active fighter.
+ */
+export function isRetired({
+  inHallOfFame,
+  fights,
+  hasUpcomingBout,
+  now = new Date(),
+}: {
+  inHallOfFame: boolean;
+  /** The whole career, UFC and ESPN. */
+  fights: readonly Pick<FighterHistoryItem, "eventDate">[];
+  hasUpcomingBout: boolean;
+  now?: Date;
+}): boolean {
+  if (!inHallOfFame || hasUpcomingBout) return false;
+  const times = fights
+    .map((fight) => parseEventDate(fight.eventDate)?.getTime())
+    .filter((time): time is number => time != null);
+  if (times.length === 0) return false;
+  const limit = new Date(now);
+  limit.setUTCFullYear(limit.getUTCFullYear() - RETIRED_AFTER_YEARS);
+  return Math.max(...times) < limit.getTime();
+}
+
 // Divisiones en las que ha peleado el luchador, ordenadas por primera
 // aparición cronológica. Se ignoran las peleas sin weightClass, con categoría
 // desconocida (formatWeightClass no la traduce) o sin fecha parseable.
+// `retired` (isRetired) closes the last one too: no division is current.
 export function computeDivisionHistory(
   history: DivisionHistoryInput[],
+  { retired = false }: { retired?: boolean } = {},
 ): DivisionStint[] {
   const normalized: { time: number; year: number; division: string }[] = [];
 
@@ -93,6 +129,9 @@ export function computeDivisionHistory(
   }
 
   const stints = [...byDivision.values()];
+  if (retired) {
+    return stints;
+  }
   // La división de la pelea MÁS RECIENTE queda "abierta" (to: null).
   const currentDivision = normalized[normalized.length - 1].division;
   for (const stint of stints) {
