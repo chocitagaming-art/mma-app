@@ -84,6 +84,8 @@ export type LiveRow = {
 export type LiveHeadline = {
   lead: string;
   strong: string | null;
+  /** The corner `strong` speaks of, when it is one fighter's surname or figure: it takes that colour (pel-3). */
+  strongCorner?: "red" | "blue";
   /** [t6-4] After the strong part («en golpes»); absent in every headline but the result's story. */
   tail?: string;
   small: string | null;

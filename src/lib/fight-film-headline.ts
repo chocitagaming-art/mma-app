@@ -9,6 +9,8 @@ export type FilmHeadline = {
   /** The bigger total, then the smaller one (equal when level). */
   hi: number;
   lo: number;
+  /** Whose total `hi` is (red when level): each figure goes in its corner's colour (pel-3). */
+  hiCorner: "red" | "blue";
 };
 
 export function filmHeadline(
@@ -21,7 +23,7 @@ export function filmHeadline(
     return null;
   }
   if (red === blue) {
-    return { lead: "Igualados en golpes:", hi: red, lo: blue };
+    return { lead: "Igualados en golpes:", hi: red, lo: blue, hiCorner: "red" };
   }
   const [who, hi, lo] = red > blue ? [redLast, red, blue] : [blueLast, blue, red];
   // «El doble» of zero says nothing: against 0 it is just «más golpes».
@@ -31,5 +33,5 @@ export function filmHeadline(
       : lo > 0 && hi > 2 * lo
         ? `${who} conectó más del doble:`
         : `${who} conectó más golpes:`;
-  return { lead, hi, lo };
+  return { lead, hi, lo, hiCorner: red > blue ? "red" : "blue" };
 }

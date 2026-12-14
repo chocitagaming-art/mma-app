@@ -148,6 +148,8 @@
 .titular b{color:var(--acc)}
 .titular b.t-belt{color:var(--gold-ink)}
 .titular b.t-plain{color:var(--ink)}
+/* pel-3: the blue corner's figure or surname, in its colour (the red corner's keeps the red above) */
+.titular b.t-blue{color:var(--blue)}
 /* slot 7 (option A): a blue leader of the radar headline in the blue as text */
 .rdr-titular b.t-blue{color:var(--blue-hot)}
 .titular small b{color:var(--ink);font-weight:700}
@@ -755,7 +757,10 @@ button.nav-a{border:0;background:none;cursor:pointer}
 .c1__si{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);height:44px}
 .c1__nx{display:flex;align-items:center;gap:12px;min-width:0;min-height:44px;white-space:nowrap;text-decoration:none;
   font:600 .8rem/1 var(--f-display);font-stretch:112%;letter-spacing:.05em;text-transform:uppercase;color:var(--air-ink-2)}
-.c1__nx .plate{flex:none}
+.c1__nx .plate,.c1__strip .c1__go{flex:none}
+/* glob-1: on a phone the card's name gives way with «…», and the arrow always stays in sight. The taller
+   line leaves room for the accents inside the clipped box. */
+.c1__strip .c1__name{min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
 .c1__go{display:inline-flex;align-items:center;gap:.4em;padding:0 4px;color:var(--air-ink);font:700 .88rem/1 var(--f-cond);letter-spacing:.07em;text-transform:uppercase}
 .c1__go .ico{width:16px;height:16px;transition:transform .2s var(--ease-out)}
 .c1__nx:hover .c1__go .ico{transform:translateX(3px)}
@@ -1251,6 +1256,9 @@ textarea.inp{min-height:216px;resize:vertical}
 /* the winner's seal: ink, never red (under the blue corner a red «Gana» read as the red corner winning) */
 .plate--win{background:var(--air-ink);color:var(--air-bg)}
 .l3--lose .l3__name{background:var(--air-plate-2);color:var(--air-ink-2)}
+/* pel-6: on a phone the two plates start level, so the loser's corner keeps the room of the winner's
+   «Gana …» (.plate at .7rem: the icon's 1.1em plus .72em of padding) and the two names end level. */
+@media (max-width:900px){.cara--res .l3--lose::before{content:"";height:1.82em;font-size:.7rem}}
 .cara__ph--lose>img,.cara__ph--lose [data-testid="face-off-photo"]{opacity:.5;filter:saturate(.25)}
 /* Solid surfaces under the text that sits over the cage photo: the panel and the foot (the velo
    already darkens the foot to 92 %, so the seam does not show). A contrast checker cannot compose

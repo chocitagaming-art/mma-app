@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import { cuentaCorta } from "@/lib/cuenta-atras";
 import { cuentaAtras, faltan, horasDeLaVelada, volvemos } from "@/lib/volvemos";
 
 // Footer 3 «Volvemos el sábado» (remodelación s22) and the header countdown.
@@ -71,6 +72,25 @@ describe("cuentaAtras", () => {
 
   it("never goes negative once the time has passed", () => {
     expect(cuentaAtras(VELADA, at("2026-12-05T16:00:00Z"))).toEqual({ days: 0, hours: 0, minutes: 0 });
+  });
+});
+
+// glob-11: the menu's badge said «0d 21h» on the eve.
+describe("cuentaCorta (the menu's badge)", () => {
+  const said = (from: string) => cuentaCorta(VELADA, at(from)).flat().join("");
+
+  it("with days left: days and hours, the hours with two digits", () => {
+    expect(said("2026-11-27T11:00:00Z")).toBe("8d04h");
+    expect(said("2026-12-04T15:00:00Z")).toBe("1d00h");
+  });
+
+  it("the last day: only the hours, never «0d» nor «05h»", () => {
+    expect(said("2026-12-04T18:00:00Z")).toBe("21h");
+    expect(said("2026-12-05T10:00:00Z")).toBe("5h");
+  });
+
+  it("the last hour: the minutes", () => {
+    expect(said("2026-12-05T14:15:00Z")).toBe("45m");
   });
 });
 

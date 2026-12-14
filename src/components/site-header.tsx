@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -12,7 +12,7 @@ import { useNow } from "@/components/use-now";
 import { cabeceraFundida } from "@/lib/cabecera-fundida";
 import { etiquetaFranja } from "@/lib/franja-velada";
 import { trackVisit } from "@/lib/nav-history";
-import { cuentaAtras } from "@/lib/cuenta-atras";
+import { cuentaAtras, cuentaCorta } from "@/lib/cuenta-atras";
 import { pilotOnAir } from "@/lib/pilot-on-air";
 
 // Header 1 «Señal en directo» (remodelación s22, chosen by the owner 27-nov;
@@ -384,7 +384,7 @@ export function SiteHeader({
             <span className="dot is-live" aria-hidden="true" />
             {etiquetaFranja(live, payload?.daysUntil ?? null)}
           </span>
-          <span>{payload?.eventName}</span>
+          <span className="c1__name">{payload?.eventName}</span>
         </>
       ) : hasCard ? (
         <>
@@ -421,10 +421,12 @@ export function SiteHeader({
         {isLiveLink && live ? <span className="sr">, ahora hay velada</span> : null}
         {isLiveLink && !live && hasCard && now !== null ? (
           <span className="c1__badge" aria-hidden="true">
-            {cuentaAtras(prelims, now).days}
-            <small>d</small>
-            {String(cuentaAtras(prelims, now).hours).padStart(2, "0")}
-            <small>h</small>
+            {cuentaCorta(prelims, now).map(([figure, unit]) => (
+              <Fragment key={unit}>
+                {figure}
+                <small>{unit}</small>
+              </Fragment>
+            ))}
           </span>
         ) : null}
       </Link>
