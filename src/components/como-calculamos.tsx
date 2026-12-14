@@ -6,10 +6,14 @@ import Link from "next/link";
 // /como-predecimos. Never next to the bookmakers' figures alone: those are not
 // ours. One per block, not one per row. Style: `.como`, retransmision.css
 // (44 px tall). No prefetch: it sits on pages that refresh themselves.
-export function ComoCalculamos() {
+//
+// `nuestro`: under OUR forecast (model, odds and analysis) it says «Cómo
+// funciona el modelo», because the page explains the model only, and says the
+// odds never enter it.
+export function ComoCalculamos({ nuestro = false }: { nuestro?: boolean }) {
   return (
     <Link className="como" href="/como-predecimos" prefetch={false}>
-      ¿Cómo lo calculamos?
+      {nuestro ? "Cómo funciona el modelo" : "¿Cómo lo calculamos?"}
     </Link>
   );
 }

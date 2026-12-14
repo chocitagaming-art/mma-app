@@ -257,8 +257,8 @@ export function PorraBoard({
           );
         })}
       </div>
-      {/* [p-5] Every pair says whom the model backs («Modelo: X»). */}
-      <ComoCalculamos />
+      {/* [p-5] Only when some pair says whom the model backs («Modelo: X» or «a la par»). */}
+      {bouts.some((b) => b.model) ? <ComoCalculamos /> : null}
     </JaulaBand>
   );
 }

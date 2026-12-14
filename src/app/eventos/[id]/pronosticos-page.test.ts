@@ -364,4 +364,15 @@ describe("/eventos/[id] · enlace a «Cómo predecimos» [p-5]", () => {
     const html = await renderAt("2026-12-07T10:00:00Z");
     expect(block(html)).toMatch(/<a[^>]*href="\/como-predecimos"[^>]*>¿Cómo lo calculamos\?<\/a>/);
   });
+
+  // Our own forecast (model, odds and analysis) is not what that page explains:
+  // it is about the model only, and says the odds never enter it.
+  it("with OUR forecast as the headline, the link names what the page explains: the model", async () => {
+    setEvent();
+    data.forecasts = async () => ({ ...FROZEN_1105, ours: FROZEN_1105.model.map((f) => ({ ...f, source: "ours" as const })) });
+    const b = block(await renderAt("2026-12-07T10:00:00Z"))!;
+    expect(texto(b)).toContain("con el modelo y las casas para comparar");
+    expect(b).toMatch(/<a[^>]*href="\/como-predecimos"[^>]*>Cómo funciona el modelo<\/a>/);
+    expect(b).not.toContain("¿Cómo lo calculamos?");
+  });
 });

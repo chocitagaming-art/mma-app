@@ -1,10 +1,9 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
 
-import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { TIER_ALTA_MIN, TIER_MEDIA_MIN } from "@/lib/forecasts";
 
 import { rico } from "./rico";
+import { VerVeladas } from "./ver-veladas";
 
 // [p-5] The drawings of /como-predecimos (option B of
 // docs/ARCHIVO/planes/como-predecimos-2026-12-14/maqueta-cp-b.html). One code
@@ -324,16 +323,7 @@ export function DosOpiniones() {
           <p>Lo que se suele citar para sus favoritos en la UFC: una cifra general</p>
         </div>
       </div>
-      <Link className="cp-ver" href="/eventos" prefetch={false}>
-        <span>
-          <span className="cp-k">Los dos, sobre los mismos combates</span>
-          <span className="cp-ver__t">Debajo de los pronósticos de cada velada guardada</span>
-        </span>
-        <span className="cp-ver__a">
-          Ver eventos
-          <ArrowIcon />
-        </span>
-      </Link>
+      <VerVeladas />
     </Lamina>
   );
 }

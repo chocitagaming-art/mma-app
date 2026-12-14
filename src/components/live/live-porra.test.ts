@@ -91,6 +91,20 @@ describe("LivePorra · the server render (= the first client render)", () => {
     expect(out.match(/href="\/como-predecimos"/g)).toHaveLength(1);
   });
 
+  it("no link when no fight has the model's figure; «a la par» is one [p-5]", () => {
+    const board = (models: PorraBout["model"][]) =>
+      renderToStaticMarkup(
+        createElement(LivePorra, {
+          eventId: 1097,
+          bouts: BOUTS.map((b, i) => ({ ...b, model: models[i] })),
+          deadline: DEADLINE,
+          closedAtRender: false,
+        }),
+      );
+    expect(board([null, null, null])).not.toContain('href="/como-predecimos"');
+    expect(board([null, "even", null])).toContain('href="/como-predecimos"');
+  });
+
   it("no fights: nothing", () => {
     expect(renderToStaticMarkup(createElement(LivePorra, { eventId: 1097, bouts: [], deadline: DEADLINE, closedAtRender: false }))).toBe("");
   });

@@ -1,5 +1,6 @@
 import { Rotulo } from "@/components/broadcast/rotulo";
 import { Titular } from "@/components/broadcast/titular";
+import { ArriveAtHash } from "@/components/evento/arrive-at-hash";
 import { splitEventName } from "@/lib/event-card";
 import { FORECAST_LABEL, type ForecastHistory, type ForecastSource, type SourceScore } from "@/lib/forecasts";
 
@@ -77,6 +78,7 @@ export function ForecastHistoryBand({ history }: { history: ForecastHistory }) {
     .join(" ");
   return (
     <section className="band hs" id="historial" aria-labelledby="hs-t">
+      <ArriveAtHash id="historial" />
       <div className="wrap">
         <Rotulo
           id="hs-t"

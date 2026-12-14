@@ -225,7 +225,7 @@ export function ForecastsBlock({
                 Predicciones pasadas
               </a>
             ) : null}
-            <ComoCalculamos />
+            <ComoCalculamos nuestro={block.source === "ours"} />
           </p>
         </div>
         {block.sections.map((s) => (

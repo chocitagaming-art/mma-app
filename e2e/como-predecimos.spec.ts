@@ -195,7 +195,27 @@ for (const width of [320, 390, 1440]) {
   });
 }
 
-test("el enlace lleva a la página, navegando dentro de la web", async ({ page }) => {
+test("«Los dos, sobre los mismos combates» lleva al historial de la última velada medida", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await quieta(page);
+  await page.goto(RUTA);
+  const enlace = page.locator("main a.cp-ver");
+  await expect(enlace).toHaveAttribute("href", /^\/eventos\/\d+#historial$/);
+  await expect(enlace).toContainText("Ver los de la última velada");
+  await enlace.click();
+  await expect(page).toHaveURL(/\/eventos\/\d+#historial$/);
+  const titulo = page.locator("#historial").getByRole("heading", { level: 2, name: "Historial de aciertos" });
+  // The event streams in: it is there once the page has arrived, and it stays.
+  await expect(titulo).toBeInViewport();
+  const barra = await page.locator("[data-site-header]").first().evaluate((el) => el.getBoundingClientRect().bottom);
+  expect(await titulo.evaluate((el) => el.getBoundingClientRect().top), "debajo de la cabecera").toBeGreaterThanOrEqual(barra);
+  // Straight by its address too (about:blank: else it would be a jump inside the same page).
+  await page.goto("about:blank");
+  await page.goto("/eventos/1105#historial");
+  await expect(titulo).toBeInViewport();
+});
+
+test("el enlace lleva a la página, navegando dentro de la web",async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await quieta(page);
   await page.goto("/eventos/1105");
