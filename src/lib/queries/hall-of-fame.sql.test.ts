@@ -63,6 +63,20 @@ const HUGHES_TRIGG = {
   fight_id: 11181,
   fight_event_name: "UFC 52: Couture vs Liddell 2",
   fight_event_image: "https://upload.wikimedia.org/wikipedia/en/f/fd/UFC52.jpg",
+  fight_year: 2005,
+  fight_method: "SUB - Rear Naked Choke",
+  fight_round: 1,
+  fight_winner_id: 1,
+};
+
+const NO_FIGHT = {
+  fight_id: null,
+  fight_event_name: null,
+  fight_event_image: null,
+  fight_year: null,
+  fight_method: null,
+  fight_round: null,
+  fight_winner_id: null,
 };
 
 const FRYE = {
@@ -86,9 +100,7 @@ const FRYE = {
   corner_a_cutout: null,
   corner_b_id: null,
   corner_b_name: null,
-  fight_id: null,
-  fight_event_name: null,
-  fight_event_image: null,
+  ...NO_FIGHT,
 };
 
 type Knows = { bio: boolean; salon: boolean; cutout: boolean; fight: boolean };
@@ -121,7 +133,7 @@ function database({ bio, salon, cutout, fight }: Knows) {
       ...row,
       bio: asked.bio ? row.bio : null,
       ...(asked.salon ? {} : { photo_focus: null, video_id: null, video_start: null, video_end: null }),
-      ...(asked.fight ? {} : { fight_id: null, fight_event_name: null, fight_event_image: null }),
+      ...(asked.fight ? {} : NO_FIGHT),
       ...(asked.cutout
         ? {}
         : {
@@ -187,6 +199,8 @@ describe("getHallOfFame y la migración 034 (fight_id)", () => {
     expect(fight.fightEventName).toBe("UFC 52: Couture vs Liddell 2");
     expect(fight.fightEventImage).toBe("https://upload.wikimedia.org/wikipedia/en/f/fd/UFC52.jpg");
     expect(data.pioneer[0].fightId).toBeNull();
+    // luch-8: and its year and result
+    expect(fight).toMatchObject({ fightYear: 2005, fightMethod: "SUB - Rear Naked Choke", fightRound: 1, fightWinnerId: 1 });
   });
 
   it("la consulta cruza por h.fight_id (nunca por el par de luchadores)", () => {
@@ -196,6 +210,7 @@ describe("getHallOfFame y la migración 034 (fight_id)", () => {
     expect(query).not.toMatch(/fighter_red_id|fighter_blue_id/);
     // The step without 034 asks for nothing of it.
     expect(hallOfFameQuery(SCHEMA_LADDER[1])).not.toContain("h.fight_id");
+    expect(hallOfFameQuery(SCHEMA_LADDER[1])).not.toMatch(/\bh[ef]\./);
   });
 
   it("un póster relativo de ufc.com sale absoluto", async () => {

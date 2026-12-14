@@ -1,3 +1,4 @@
+import { formatMethod } from "@/lib/format";
 import {
   PORTRAIT_ASPECT,
   hdHeadshotUrl,
@@ -368,6 +369,28 @@ export function splitName(name: string): [string, string] {
   if (cut > 1 && SUFFIX.test(parts[cut])) cut -= 1;
   if (cut <= 0) return ["", clean];
   return [parts.slice(0, cut).join(" "), parts.slice(cut).join(" ")];
+}
+
+/**
+ * luch-8: how the poster's fight ended, «Gana Hughes · mataleón, 1.er asalto»,
+ * «Gana Griffin · decisión unánime» (a decision says no round: they all were
+ * fought). null without a winner who is one of the two corners or a method:
+ * then the poster says nothing.
+ */
+export function fightResultLine(inductee: HofInductee): string | null {
+  const { fightWinnerId: winner, fightMethod, fightRound } = inductee;
+  if (winner == null || !fightMethod?.trim()) return null;
+  const labels = cornerLabels(inductee);
+  const name = winner === inductee.cornerAId ? labels.a : winner === inductee.cornerBId ? labels.b : null;
+  if (!name) return null;
+  const method = formatMethod(fightMethod);
+  // A submission is told by its hold alone: «mataleón», not «sumisión (mataleón)».
+  const how = /^Sumisión \((.+)\)$/u.exec(method)?.[1] ?? (method.startsWith("KO") ? method : method.charAt(0).toLowerCase() + method.slice(1));
+  const round =
+    fightRound != null && fightRound > 0 && !method.startsWith("Decisión")
+      ? `, ${fightRound}.${fightRound === 1 || fightRound === 3 ? "er" : "º"}\u00a0asalto`
+      : "";
+  return `Gana ${splitName(name)[1]} · ${how}${round}`;
 }
 
 /** «A», «A y B», «A, B y C». */

@@ -7,6 +7,7 @@ import {
   cornerLabels,
   fightClip,
   fightPicture,
+  fightResultLine,
   hofPhotoHd,
   latestClass,
   orderByClass,
@@ -67,9 +68,51 @@ function inductee(over: Partial<HofInductee>): HofInductee {
     fightId: null,
     fightEventName: null,
     fightEventImage: null,
+    fightYear: null,
+    fightMethod: null,
+    fightRound: null,
+    fightWinnerId: null,
     ...over,
   };
 }
+
+// luch-8: the poster's result, with the methods as the 11 fights have them in the base.
+describe("fightResultLine", () => {
+  const line = (method: string | null, round: number | null, winner: number | null) =>
+    fightResultLine(
+      inductee({
+        wing: "fight",
+        displayName: "Matt Hughes vs. Frank Trigg II",
+        cornerAId: 1,
+        cornerAName: "Matt Hughes",
+        cornerBId: 2,
+        cornerBName: "Frank Trigg",
+        fightMethod: method,
+        fightRound: round,
+        fightWinnerId: winner,
+      }),
+    );
+
+  it("🔴 the winner by surname, how, and the round it ended in", () => {
+    expect(line("SUB - Rear Naked Choke", 1, 1)).toBe("Gana Hughes · mataleón, 1.er\u00a0asalto");
+    expect(line("KO/TKO - Kick", 2, 2)).toBe("Gana Trigg · KO/TKO (patada), 2.º\u00a0asalto");
+    expect(line("KO/TKO", 3, 2)).toBe("Gana Trigg · KO/TKO, 3.er\u00a0asalto");
+    expect(line("SUB", 5, 1)).toBe("Gana Hughes · sumisión, 5.º\u00a0asalto");
+  });
+
+  it("🔴 a decision says no round", () => {
+    expect(line("U-DEC", 3, 1)).toBe("Gana Hughes · decisión unánime");
+    expect(line("S-DEC", 5, 2)).toBe("Gana Trigg · decisión dividida");
+  });
+
+  it("without a method, a winner or a winner of the two: nothing", () => {
+    expect(line(null, 1, 1)).toBeNull();
+    expect(line(" ", 1, 1)).toBeNull();
+    expect(line("U-DEC", 3, null)).toBeNull();
+    expect(line("U-DEC", 3, 99)).toBeNull();
+    expect(line("KO/TKO", null, 1)).toBe("Gana Hughes · KO/TKO");
+  });
+});
 
 function hall(rows: HofInductee[]): HallOfFameData {
   const data: HallOfFameData = { modern: [], pioneer: [], contributor: [], fight: [] };

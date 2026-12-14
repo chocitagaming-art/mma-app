@@ -76,6 +76,10 @@ function fight(over: Partial<HofInductee>): HofInductee {
     fightId: null,
     fightEventName: null,
     fightEventImage: null,
+    fightYear: null,
+    fightMethod: null,
+    fightRound: null,
+    fightWinnerId: null,
     ...over,
   };
 }
@@ -262,6 +266,29 @@ describe("the Fight Wing posters (salon-peleas)", () => {
     // Still says its class and both corners.
     expect(texto(poster.html)).toMatch(/Clase de 2010/);
     expect(poster.html.match(/data-corner="/g) ?? []).toHaveLength(2);
+  });
+
+  // luch-8: the mock-up's year on the right and the line of the result.
+  it("🔴 with the fight's data: its year and how it ended; without it, neither", async () => {
+    const before = posterOf(band(renderToStaticMarkup(await page())), "Eva Tres vs. Fe Cuatro I").html;
+    expect(before).not.toContain("cartel__yr");
+    expect(texto(before)).not.toContain("Gana");
+    data.current.fight[1] = {
+      ...data.current.fight[1],
+      fightYear: 2008,
+      fightMethod: "KO/TKO - Punch",
+      fightRound: 5,
+      fightWinnerId: 2,
+    };
+    const html = posterOf(band(renderToStaticMarkup(await page())), "Eva Tres vs. Fe Cuatro I").html;
+    expect(html).toMatch(/Clase de 2010<\/span><span class="cartel__yr">2008<\/span><\/span>/);
+    expect(texto(html)).toMatch(/UFC 400 Gana Cuatro · KO\/TKO \([^)]+\), 5\.º asalto Ir a la pelea/);
+  });
+
+  it("🔴 the letters of «Ver el vídeo» are 12 px at least", () => {
+    const css = readFileSync(join(process.cwd(), "src/app/salon-de-la-fama/salon.css"), "utf8");
+    const size = css.match(/\.cartel__vid \{[^}]*font: 600 ([\d.]+)rem/)?.[1];
+    expect(Number(size) * 16).toBeGreaterThanOrEqual(12);
   });
 
   it("without a fight_id the poster links to no fight and opens the sheet, as before; with the two faces", async () => {
