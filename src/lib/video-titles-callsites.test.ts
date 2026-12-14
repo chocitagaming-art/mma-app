@@ -13,8 +13,11 @@ import { buildEventVideos } from "@/lib/event-videos";
 // dándole al play. Con el título real a la vista, un vídeo equivocado se delata
 // solo. Es la misma lección que ya dejó escrita `event-live-embed.tsx`.
 //
-// Aquí no hay arnés de componentes React (vitest va en environment "node" a
-// propósito, ver vitest.config.ts), así que el guard va sobre el CÓDIGO FUENTE,
+// Este fichero corre en environment "node", sin DOM (vitest.config.ts: el DOM
+// existe desde el 11-dic, pero solo en los *.dom.test.tsx que lo piden con su
+// comentario de entorno —no se copia aquí: vitest lo lee en cualquier comentario
+// y cambiaría el entorno de este fichero—; este guard no monta nada), así que va
+// sobre el CÓDIGO FUENTE,
 // igual que hacen `live-embed-callsites.test.ts` y `contrast.test.ts`.
 //
 // Honestidad sobre lo que esto vale: comprueba que el título REAL está cableado
