@@ -50,6 +50,14 @@ describe("turn blockers", () => {
     expect(modal.match(/data-focus-sentinel onFocus=/g)).toHaveLength(2);
   });
 
+  // glob-10: the window was rounded with a shadow and its ✕ a 36 px circle.
+  // Measured in the browser in e2e/portada-noticias.spec.ts.
+  it("🔴 the videos lightbox is square, with no shadow, and its ✕ is 44 px", () => {
+    const classes = [...source("../video-modal.tsx").matchAll(/className="([^"]+)"/g)].map((m) => m[1]).join(" ");
+    expect(classes).not.toMatch(/\brounded|\bshadow/);
+    expect(classes).toMatch(/\bsize-11\b/);
+  });
+
   it("the mobile menu blocks the turn while it is open", () => {
     expect(source("../site-header.tsx")).toMatch(/useTurnBlocker\("menu", open\);/);
   });

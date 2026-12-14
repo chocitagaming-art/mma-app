@@ -15,8 +15,9 @@ import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
 //   · a 390: estelar bajo la foto del ganador y antes de «Favorito de las
 //     casas»; la noche, la última, después del póster, en 2 columnas.
 // Y en todos los anchos: las columnas acaban más o menos igual y nada se sale
-// de la pantalla ni de su panel. Desde 1248 la caja de las casas se alarga y
-// el póster acaba con el estelar (≤ 8 px de diferencia); de 901 a 1247 el
+// de la pantalla ni de su panel. Desde 1248 la caja de las casas mide lo que su
+// contenido (juez-11, 14-dic-2026; antes se alargaba con ~175 px vacíos) y el
+// póster acaba con el estelar (≤ 8 px de diferencia); de 901 a 1247 el
 // salto de anchos deja hasta ~180 px bajo el estelar (< 200).
 // Sin cifras del estelar (1042, 1043, 1094 a 6-dic) la cabecera lleva
 // `res-top--sin-estelar` y la noche vuelve bajo el titular, 2 × 2: con la
@@ -30,7 +31,7 @@ import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
 const EVENTO = "/eventos/1105";
 /** Mayor diferencia admitida entre el final de las columnas (A3: «que no queden huecos»), de 901 a 1247. */
 const HUECO_MAX = 200;
-/** Desde 1248, con la caja de las casas estirada: las tres columnas acaban igual. */
+/** Desde 1248, con la caja de las casas y el póster al pie: las tres columnas acaban igual. */
 const HUECO_FILA_ANCHA = 8;
 /** Un evento pasado sin cifras del estelar (sin fight_stats ni muestra del directo; base, 6-dic). */
 const SIN_ESTELAR = "/eventos/1094";
@@ -129,12 +130,13 @@ async function cajas(page: Page) {
       estelar: caja(".ecf"),
       noche: caja(".ncf"),
       casas: caja(".acierto"),
+      finCasas: caja(".acierto > :last-child"),
       lado: caja(".res-side"),
       poster: caja(".ev-poster"),
       fuera,
     };
   }) as Promise<
-    Record<"titular" | "ganador" | "pie" | "estelar" | "noche" | "casas" | "lado" | "poster", Caja> & {
+    Record<"titular" | "ganador" | "pie" | "estelar" | "noche" | "casas" | "finCasas" | "lado" | "poster", Caja> & {
       fuera: string[];
       barraMax: number;
       carril: string;
@@ -171,8 +173,8 @@ test(`${EVENTO} a 1440: el estelar bajo el titular y la noche, una fila a todo l
   expect(Math.abs(c.noche.left - c.titular.left), "desde el borde izquierdo").toBeLessThanOrEqual(1);
   expect(Math.abs(c.noche.right - c.lado.right), "hasta el borde derecho").toBeLessThanOrEqual(1);
   expect(c.cajasPorFila, "las cajas de la noche, en una fila").toEqual([4]);
-  // La caja de las casas se alarga (como la de la maqueta) y el póster acaba con el estelar.
-  expect(c.casas.bottom - c.casas.top, "la caja de las casas, alargada").toBeGreaterThan(400);
+  // [juez-11] La caja de las casas acaba con su última línea, sin hueco dentro, y el póster acaba con el estelar.
+  expect(c.casas.bottom - c.finCasas.bottom, "la caja de las casas, sin hueco al pie").toBeLessThanOrEqual(32);
   expect(hueco(c, true), "las tres columnas acaban igual").toBeLessThanOrEqual(HUECO_FILA_ANCHA);
   expect(c.fuera).toEqual([]);
   expect(c.barraMax, "las barras, como la maqueta (110 px), no recortadas").toBeGreaterThanOrEqual(100);

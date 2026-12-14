@@ -223,6 +223,10 @@ describe("cabecera: «Próximo combate» en cartel", () => {
     expect(words).toBe("Próximo combate vs. Yair Rodriguez 16 ene 2027 UFC Fight Night: Rodriguez vs. Garcia Cara a cara");
   });
 
+  it("[fecha-velada] la fecha, la noche en España que trae la consulta", () => {
+    expect(next({ when: "Noche del sáb 16 al dom 17 ene · 02:00" })).toContain('<span class="nx__d">Noche del sáb 16 al dom 17 ene · 02:00</span>');
+  });
+
   it("sin rival conocido no hay cartel (ni silueta de nadie)", () => {
     const html = next({ opponentId: null, opponentName: null });
     expect(html).toContain("vs. oponente por confirmar");
@@ -235,5 +239,49 @@ describe("cabecera: «Próximo combate» en cartel", () => {
   it("un apellido largo estrecha su letra", () => {
     expect(next({ opponentName: "Zabit Magomedsharipov" })).toContain('data-long="" style="--n:15"');
     expect(next()).not.toContain("data-long");
+  });
+});
+
+// luch-10: what the base does not know is not announced («Nacionalidad no
+// disponible», «Altura —»): the plate or the row is simply not there.
+describe("cabecera: the missing data is left out", () => {
+  const page = (over: Record<string, unknown>, extra: { history?: FighterHistoryItem[]; inHallOfFame?: boolean } = {}) => {
+    const base = detail(extra.history ?? []);
+    return renderToStaticMarkup(
+      createElement(CabeceraSection, {
+        detail: { ...base, ...(over.latestWeightClass === null ? { latestWeightClass: null } : {}), fighter: { ...base.fighter, ...over } },
+        fullHistory: extra.history ?? [],
+        upcomingBouts: [],
+        inHallOfFame: extra.inHallOfFame,
+      }),
+    );
+  };
+  const rows = (html: string) => [...html.matchAll(/<dt class="lbl">([^<]+)<\/dt>/g)].map((m) => m[1]);
+
+  it("with the data: the three plates and the rows", () => {
+    const html = page({});
+    expect(html).toContain("Brasil");
+    expect(html).toMatch(/Guardia ortodoxa/);
+    expect(rows(html)).toEqual(["Altura", "Alcance", "Peso"]);
+  });
+
+  it("🔴 without it: no plate, no row, no dash", () => {
+    const html = page({ nationality: null, stance: null, heightCm: null, reachCm: null, birthPlace: null });
+    expect(html).not.toMatch(/no disponible|desconocida|—/);
+    expect(html).not.toContain('class="pais');
+    expect(rows(html)).toEqual(["Peso"]);
+  });
+
+  it("🔴 with no row at all there is no empty strip", () => {
+    expect(page({ heightCm: null, reachCm: null, weightGrams: null })).not.toContain("ttape");
+  });
+
+  it("🔴 a retired Hall of Famer's last division is closed; anyone else's stays open", () => {
+    const history = [fight("loss", "Rich Franklin", "2010-06-12"), fight("win", "Kevin Randleman", "2001-05-04")].map((f, i) => ({
+      ...f,
+      weightClass: i === 0 ? "Light Heavyweight Bout" : "Middleweight Bout",
+    }));
+    expect(page({}, { history, inHallOfFame: true })).toContain("Semipesado 2010<");
+    expect(page({}, { history })).toContain("Semipesado 2010-<");
   });
 });

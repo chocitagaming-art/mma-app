@@ -23,8 +23,16 @@ export function splitEventName(name: string): { headline: string; brand: string 
   const i = name.indexOf(": ");
   const head = i < 0 ? name : name.slice(i + 2);
   const brand = i < 0 ? null : name.slice(0, i);
-  const tbd = /\bTBD vs\.? TBD\b/i.test(head);
-  return { headline: tbd ? "Rivales por anunciar" : head, brand, tbd };
+  const tbd = TBD_PAIR.test(head);
+  return { headline: tbd ? NO_RIVALS : head, brand, tbd };
+}
+
+const TBD_PAIR = /\bTBD vs\.? TBD\b/i;
+const NO_RIVALS = "Rivales por anunciar";
+
+/** [ev-10] The event's whole name, for a title or a sentence: «UFC Fight Night: Rivales por anunciar». */
+export function eventDisplayName(name: string): string {
+  return name.replace(TBD_PAIR, NO_RIVALS);
 }
 
 /**

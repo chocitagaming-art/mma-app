@@ -25,6 +25,7 @@ import { marketFavorite } from "@/lib/odds";
 import { ciudadDeLaSede, sedeEs } from "@/lib/sede";
 import { buildTapeRows } from "@/lib/tale-tape";
 import type { FightCompetitor, FightDetail } from "@/lib/types";
+import { veladaWhenText } from "@/lib/velada-when";
 import { parseYouTubeId, resolveFightVideoUrl } from "@/lib/video";
 
 // A FightDetail in the one face-off. Used by /fights/[id] (variant «pelea":
@@ -368,7 +369,8 @@ export function FightPageFaceOff({
         }
         meta={
           <>
-            <b>{fight.eventName ?? "Evento desconocido"}</b> · {formatDate(fight.eventDate)}
+            <b>{fight.eventName ?? "Evento desconocido"}</b> ·{" "}
+            {(state === "upcoming" ? veladaWhenText(fight) : null) ?? formatDate(fight.eventDate)}
             {fight.location ? ` · ${sedeEs(fight.location)}` : ""}
           </>
         }
@@ -630,7 +632,7 @@ export function NextBoutFaceOff({
             title="Próxima velada"
             meta={
               <>
-                <b>{formatDate(fight.eventDate)}</b>
+                <b>{veladaWhenText(fight) ?? formatDate(fight.eventDate)}</b>
                 {fight.location ? ` · ${sedeEs(fight.location)}` : ""}
               </>
             }
@@ -723,7 +725,7 @@ export function EventMainFaceOff({
   head: ReactNode;
   after?: ReactNode;
   ranks?: { red: string | null; blue: string | null };
-  /** «Sáb 5 dic 2026», the rótulo's date in Spain's time. */
+  /** «Noche del sáb 16 al dom 17 ene» (veladaWhen): the hour is in the clock's line, right under it. */
   dateLabel: string;
 }) {
   // [n-30] From the waist up, as in the mock-up, and both with the same kind of photo.
@@ -756,7 +758,11 @@ export function EventMainFaceOff({
             title="Próxima velada"
             meta={
               <>
-                <b>{dateLabel}</b> · hora de España
+                <b>{dateLabel}</b>
+                {/* A night with its two days fills the line: «hora de España» goes
+                    under it, with no «·» left hanging. */}
+                {dateLabel.startsWith("Noche ") ? <br /> : " · "}
+                hora de España
               </>
             }
           />

@@ -75,8 +75,8 @@ export function P4PList({ fighters, female }: { fighters: FighterCardData[]; fem
                   <span className="plate plate--gold" data-champion-badge="">
                     <BeltIcon />
                     {female ? "Campeona" : "Campeón"}
-                    {/* ≤ 700 px the plate says only «Campeón» (DESIGN, clasificación) */}
-                    {division ? <span className="p4r__div"> · {division.replace(/^Peso /, "")}</span> : null}
+                    {/* portada-11 (owner, 14-dic): the division on the phone too */}
+                    {division ? ` · ${division.replace(/^Peso /, "")}` : null}
                   </span>
                 ) : division ? (
                   <span className="plate plate--dim">{division}</span>
@@ -87,7 +87,8 @@ export function P4PList({ fighters, female }: { fighters: FighterCardData[]; fem
                     <Pais nationality={fighter.nationality} />
                   </span>
                 ) : null}
-                {stance ? <span className="p4r__meta">{stance}</span> : null}
+                {/* hidden ≤ 600 px: it fell alone on a line of its own */}
+                {stance ? <span className="p4r__meta p4r__meta--stance">{stance}</span> : null}
               </p>
             </div>
             <div className="p4r__rec">

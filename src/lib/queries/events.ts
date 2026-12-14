@@ -11,6 +11,7 @@ import {
   sinRellenoRetiradoSql,
   type EventTier,
 } from "@/lib/event-tier";
+import { eventDisplayName } from "@/lib/eventos-lista";
 import { containsPattern, startsWithPattern } from "@/lib/sql-like";
 import type {
   EventBout,
@@ -26,6 +27,7 @@ import type {
   NextEventHeroFighter,
   UpcomingEventItem,
 } from "@/lib/types";
+import { veladaWhenText } from "@/lib/velada-when";
 
 const PAGE_SIZE = 24;
 
@@ -54,9 +56,20 @@ export const MAIN_EVENT_FINISHED_SQL = `COALESCE((
   LIMIT 1
 ), false)`;
 
+/**
+ * ufc.com's grey hexagons, what it serves for a card with no poster yet
+ * («…/2023-11/BACKGROUND%204.jpg»: the 1108, 1109 and 1110 on 14-dic-2026). The
+ * FILE is called BACKGROUND: every real poster goes through a folder called
+ * background_image_sm, so the folder says nothing.
+ */
+const GENERIC_POSTER = /\/BACKGROUND[^/?]*\.(?:jpe?g|png|webp)(?:[?#]|$)/i;
+
 // Algunos pósters de ufc.com vienen como ruta relativa (/s3/files/...). Los absolutizamos
 // para que el <img> no los busque en localhost y den 404.
+// [ev-10] Every event image of the web comes through here: the generic one is
+// «no poster» (null), and each page draws what it draws without one.
 export function absolutePoster(url: string | null): string | null {
+  if (url && GENERIC_POSTER.test(url)) return null;
   return url && url.startsWith("/") ? `https://www.ufc.com${url}` : url;
 }
 
@@ -186,6 +199,10 @@ type EventSearchRow = {
   event_date: string | null;
   location: string | null;
   image_url: string | null;
+  start_time?: string | null;
+  prelims_time?: string | null;
+  early_prelims_time?: string | null;
+  to_come?: boolean;
 };
 
 // Búsqueda de eventos por nombre/ubicación para el buscador global.
@@ -201,7 +218,11 @@ export async function searchEvents(
   }
 
   const rows = await sql<EventSearchRow>(
-    `SELECT e.id, e.name, e.event_date::text AS event_date, e.location, e.image_url
+    `SELECT e.id, e.name, e.event_date::text AS event_date, e.location, e.image_url,
+            e.start_time::text AS start_time, e.prelims_time::text AS prelims_time,
+            e.early_prelims_time::text AS early_prelims_time,
+            -- the base counts in UTC: a night that starts at 02:00 in Spain is already «yesterday» at 01:00
+            (e.status = 'upcoming' AND (e.event_date >= CURRENT_DATE OR e.start_time > now())) AS to_come
      FROM events e
      -- [d-relleno] Paréntesis obligatorios: el filtro del relleno abarca las
      -- dos ramas del OR. Un futuro sin combates sí sale (está anunciado).
@@ -220,8 +241,17 @@ export async function searchEvents(
 
   return rows.map((row) => ({
     id: row.id,
-    name: row.name,
+    name: eventDisplayName(row.name),
     eventDate: row.event_date,
+    // [fecha-velada] A past event keeps its plain date.
+    when: row.to_come
+      ? veladaWhenText({
+          eventDate: row.event_date,
+          startTime: row.start_time,
+          prelimsTime: row.prelims_time,
+          earlyPrelimsTime: row.early_prelims_time,
+        })
+      : null,
     location: row.location,
     imageUrl: absolutePoster(row.image_url),
   }));

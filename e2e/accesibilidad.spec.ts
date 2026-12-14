@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { PREMIUM_TILE } from "../src/components/fighter/premium-tile";
 import { medirContrasteEnDegradados } from "./contraste-degradado";
 import { expectNoHorizontalOverflow, fakeYouTubeEmbeds } from "./helpers";
 import { esperarPie, fijarPie } from "./pie-asentado";
@@ -189,7 +190,7 @@ async function auditar(page: Page) {
   // abstiene: 29 nodos del bloque de agarre caían ahí en silencio mientras la
   // cabecera de este fichero afirmaba cubrir el contraste de texto.
   // (h-8, 3-dic-2026: la ficha de combate ya no usa tiles; d-13: la ficha de
-  // luchador casi tampoco. Los que quedan: la portada, con favoritos.)
+  // luchador casi tampoco; portada-4, 14-dic: la portada ninguno.)
   const candidatos = incomplete
     .filter((v) => v.id === "color-contrast")
     .flatMap((v) =>
@@ -409,46 +410,26 @@ test("los nodos que el resolvedor de degradados NO sabe medir siguen siendo los 
   // Y que efectivamente esté midiendo: un resolvedor que no resuelve nada
   // también devolvería cero fallos.
   //
-  // h-8 (3-dec-2026): the fight page no longer has a single PREMIUM_TILE, so on
-  // /fights/14232 only the `sinResolver` list above still means something.
-  // d-13 (3-dec-2026): the fighter page lost its tiles too. The strike
-  // silhouette now sits on the flat cage band (its text is on the PHOTO, which
-  // no colour resolver can compose), and the ranking trajectory is being moved
-  // off the tile in parallel (t1/ficha-ranking); UpcomingBouts is still a tile,
-  // but it is empty for a fighter with no bout booked. So the «it is really
-  // measuring» check goes where PREMIUM_TILE still lives and does not depend on
-  // the week's data: the home's «Tus favoritos» strip, seeded with five real
-  // fighters. Each card puts at least two texts on the tile's gradient (the
-  // name and the next-bout line, whatever it says), so ten or more nodes.
-  // Only that strip is audited (include + color-contrast), like the champion
-  // test above: the rest of the home is audited elsewhere.
-  const semilla = [
-    { id: 6493, name: "Charles Oliveira" },
-    { id: 6495, name: "Mateusz Gamrot" },
-    { id: 6344, name: "Quillan Salkilld" },
-    { id: 4361, name: "Cristian Perez" },
-    { id: 263, name: "Lucas Camacho" },
-  ].map((f, i) => ({ ...f, headshotUrl: null, addedAt: i + 1 }));
-  // Seeded before the page runs: the favourites store only hears `storage` and
-  // its own CustomEvent, never a write made afterwards (favoritos.spec.ts).
-  await page.addInitScript((valor) => localStorage.setItem("mma:favorites", valor), JSON.stringify(semilla));
-  // The home mounts YouTube players on its own: the fake one, no real network.
-  await fakeYouTubeEmbeds(page);
-  await page.goto("/");
-  await expect(page.locator("#main-content")).toBeVisible();
-  await esperarTema(page);
-  const franja = page.locator('[data-home-section="favoritos"]');
-  await expect(franja.getByRole("heading", { name: "Luchadores guardados", level: 2 })).toBeVisible();
-  // Measured once the next-bout line has settled: a node re-rendered between
-  // axe and the resolver would land in `sinResolver` («el selector ya no
-  // encuentra el nodo») instead of being measured.
-  await expect(franja.getByText("Cargando próximo combate…")).toHaveCount(0);
-  await franja.scrollIntoViewIfNeeded();
+  // h-8 and d-13 (3-dec) took the gradient tiles (PREMIUM_TILE) off the fight
+  // and fighter pages, and portada-4 (14-dec) off the home's «Tus favoritos»,
+  // where this check lived. What is left of them depends on the week's data
+  // (UpcomingBouts, only with a bout booked). So the resolver is given its own
+  // tile, with the real classes and the page's real colours: one text that
+  // reads well and one that does not. It must measure both and catch the second.
+  await page.evaluate((tile) => {
+    const box = document.createElement("div");
+    box.id = "tile-probe";
+    box.className = `${tile} p-5`;
+    box.innerHTML =
+      '<p id="tile-good" class="text-foreground">Texto que se lee</p>' +
+      '<p id="tile-bad" style="color:#55555c">Texto que no se lee</p>';
+    document.querySelector("#main-content")!.prepend(box);
+  }, PREMIUM_TILE);
   const { incomplete } = await new AxeBuilder({ page })
-    .include('[data-home-section="favoritos"]')
+    .include("#tile-probe")
     .withRules(["color-contrast"])
     .analyze();
-  const portada = await medirContrasteEnDegradados(
+  const sonda = await medirContrasteEnDegradados(
     page,
     incomplete.flatMap((v) =>
       v.nodes.map((n) => ({
@@ -458,10 +439,36 @@ test("los nodos que el resolvedor de degradados NO sabe medir siguen siendo los 
       })),
     ),
   );
-  expect(
-    portada.resueltos,
-    `el resolvedor no midió ni un nodo en la franja de favoritos de la portada: o axe dejó de devolver incomplete, o el filtro los descarta todos, o la franja ya no usa PREMIUM_TILE (entonces busca otra página que lo use). Sin resolver: ${JSON.stringify(portada.sinResolver)}`,
-  ).toBeGreaterThanOrEqual(10);
+  expect(sonda.sinResolver, "el resolvedor no supo medir la sonda").toEqual([]);
+  expect(sonda.resueltos, "el resolvedor no midió los dos textos de la sonda").toBe(2);
+  expect(sonda.fallos.map((f) => f.target), "solo el texto malo").toEqual(["#tile-bad"]);
+});
+
+// portada-4 (14-dic-2026): the general audit sees the home with nothing saved.
+// With fighters in it, «Tus favoritos» is flat colour and axe decides it alone.
+test("«Tus favoritos» con luchadores guardados no tiene fallos de accesibilidad", async ({ page }) => {
+  const semilla = [
+    { id: 6493, name: "Charles Oliveira" },
+    { id: 6495, name: "Mateusz Gamrot" },
+    { id: 6344, name: "Quillan Salkilld" },
+  ].map((f, i) => ({ ...f, headshotUrl: null, addedAt: i + 1 }));
+  // Seeded before the page runs: the favourites store only hears `storage` and
+  // its own CustomEvent, never a write made afterwards (favoritos.spec.ts).
+  await page.addInitScript((valor) => localStorage.setItem("mma:favorites", valor), JSON.stringify(semilla));
+  await page.route("**/api/fighters/upcoming*", (route) => route.fulfill({ json: { bouts: [] } }));
+  await fakeYouTubeEmbeds(page);
+  await page.goto("/");
+  await esperarTema(page);
+  const franja = page.locator('[data-home-section="favoritos"]');
+  await expect(franja.getByRole("listitem")).toHaveCount(3);
+  await expect(franja.getByText("Sin combate programado")).toHaveCount(3);
+  await franja.scrollIntoViewIfNeeded();
+  const { violations, passes } = await new AxeBuilder({ page })
+    .include('[data-home-section="favoritos"]')
+    .withTags(ETIQUETAS)
+    .analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+  expect(passes.filter((r) => r.id === "color-contrast").flatMap((r) => r.nodes).length).toBeGreaterThanOrEqual(4);
 });
 
 test("la lista de deuda de accesibilidad sigue vacía", async ({ page }) => {

@@ -37,8 +37,9 @@ type FightersPageProps = {
 };
 
 export const metadata: Metadata = {
-  title: "Luchadores",
-  description: "Busca, filtra y ordena perfiles de peleadores desde la base de datos de MMA en vivo.",
+  title: "Luchadores de la UFC: récord y estadísticas",
+  description:
+    "Busca a cualquier luchador de la UFC por nombre, peso, guardia o país, con los campeones arriba, y entra en su ficha: récord, historial y estadísticas.",
   // Canónica sin parámetros a propósito: esta ruta acepta búsqueda, filtros y
   // orden, y cada combinación es la MISMA página. Sin esto, Google indexaría
   // decenas de variantes compitiendo entre sí.

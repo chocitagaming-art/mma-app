@@ -160,6 +160,9 @@ export type DirectMatchupRow = {
   fight_id: number;
   event_name: string | null;
   event_date: string | null;
+  start_time?: string | null;
+  prelims_time?: string | null;
+  early_prelims_time?: string | null;
   winner_id: number | null;
   method: string | null;
   end_round: number | null;
@@ -201,6 +204,9 @@ export type UpcomingBoutRow = {
   event_id: number | null;
   event_name: string | null;
   event_date: string | null;
+  start_time?: string | null;
+  prelims_time?: string | null;
+  early_prelims_time?: string | null;
   opponent_id: number | null;
   opponent_name: string | null;
   opponent_headshot: string | null;
@@ -217,6 +223,9 @@ export type FavoriteUpcomingRow = {
   event_id: number | null;
   event_name: string | null;
   event_date: string | null;
+  start_time?: string | null;
+  prelims_time?: string | null;
+  early_prelims_time?: string | null;
   opponent_id: number | null;
   opponent_name: string | null;
 };

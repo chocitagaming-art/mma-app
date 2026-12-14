@@ -149,8 +149,8 @@ export function buildFighterJsonLd(fighter: FighterJsonLdInput): Record<string, 
     // y sin esto Google vería dos páginas idénticas compitiendo entre sí.
     url: absoluteUrl(`/fighters/${fighter.id}`),
     image: fighter.headshotUrl,
-    jobTitle: "Peleador de artes marciales mixtas",
-    description: `${nombre}${nickname ? ` «${nickname}»` : ""}, peleador de MMA. Récord ${fighter.wins}-${fighter.losses}-${fighter.draws}.`,
+    jobTitle: "Luchador de artes marciales mixtas",
+    description: `${nombre}${nickname ? ` «${nickname}»` : ""}, luchador de MMA. Récord ${fighter.wins}-${fighter.losses}-${fighter.draws}.`,
     // Día natural, nunca el instante: publicar `1989-10-16T23:00:00.000Z` sería
     // decirle a Google que Oliveira nació el 16 de octubre. Ver toIsoDateOnly.
     birthDate: toIsoDateOnly(fighter.birthDate),

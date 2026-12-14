@@ -4,6 +4,7 @@ import { Rotulo } from "@/components/broadcast/rotulo";
 import { HeadlineSegs } from "@/components/broadcast/titular";
 import { P4PList } from "@/components/home/p4p-list";
 import { P4PHeadline, P4PTabs } from "@/components/home/p4p-tabs";
+import { formatDate } from "@/lib/format";
 import { p4pDescription } from "@/lib/p4p-description";
 import { p4pHeadline } from "@/lib/p4p-headline";
 import type { FeaturedFighters } from "@/lib/queries/fighters.list";
@@ -37,10 +38,17 @@ export function P4PSection({ men, women }: { men: FeaturedFighters; women: Featu
   // Which lists there are and where they come from (ranking or the «most
   // fights» fallback); it does not change with the tab.
   const lede = p4pDescription(panels) ?? undefined;
+  // juez-14: the date of the ranking itself, as /clasificacion says it. Only when every list on screen
+  // IS the ranking: the «most fights» fallback has no date and is no ranking.
+  const date = panels.every((panel) => panel.source === "ranking") ? panels[0].snapshotDate : null;
 
   return (
     <JaulaBand className="p4p" labelledBy="p4p-t">
-      <Rotulo title="Libra por libra" id="p4p-t" />
+      <Rotulo
+        title="Libra por libra"
+        id="p4p-t"
+        meta={date ? `Clasificación oficial · actualizada el ${formatDate(date)}` : undefined}
+      />
       {panels.length > 1 ? (
         <P4PTabs
           label="Libra por libra"

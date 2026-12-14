@@ -28,6 +28,7 @@ import {
   buildCutoutIndex,
   cornerLabels,
   fightClip,
+  fightResultLine,
   joinNames,
   latestClass,
   parseWing,
@@ -282,6 +283,8 @@ function Poster({ inductee, onSelect }: { inductee: HofInductee; onSelect: () =>
       <span className="cartel__fr" aria-hidden="true" />
       <span className="cartel__top">
         <Plate variant="gold">{year ? `Clase de ${year}` : "Salón de la Fama"}</Plate>
+        {/* luch-8: the year of the fight, beside the year it entered the Hall */}
+        {inductee.fightYear ? <span className="cartel__yr">{inductee.fightYear}</span> : null}
       </span>
       <HofFightPicture inductee={inductee} />
       <span className="cartel__ns">
@@ -314,12 +317,14 @@ function Poster({ inductee, onSelect }: { inductee: HofInductee; onSelect: () =>
     );
   }
 
+  const result = fightResultLine(inductee);
   const video = fightClip(inductee) ? "Ver el vídeo" : "Buscar el vídeo";
   return (
     <div className="cartel cartel--link air" data-hof-fight={inductee.displayName} {...cardData(inductee)}>
       {body}
       <span className="cartel__ev">
         {inductee.subtitle ? <b>{inductee.subtitle}</b> : null}
+        {result}
         <Link
           href={`/fights/${inductee.fightId}`}
           className="cartel__go"

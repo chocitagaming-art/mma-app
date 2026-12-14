@@ -48,6 +48,8 @@ const segText = (segs: HeadSeg[] | null) =>
         .join("")
     : null;
 const text = (h: RankingHeadline) => segText(h.segs);
+// clas-2: a record inside a sentence never breaks at its hyphens (word joiners).
+const rec = (record: string) => record.replaceAll("-", "\u2060-\u2060");
 
 describe("divisionInSentence y joinNames", () => {
   it("lee la división dentro de una frase", () => {
@@ -114,7 +116,7 @@ describe("poundForPoundHeadline", () => {
     const h = poundForPoundHeadline(men, reina(), championsById(divisiones));
     // Belts: the figure in gold, and the 6 that frames it in bold plain ink (the mock-up's «neutro»).
     expect(h && text(h)).toBe("[oro:5] de los [=6] primeros llevan cinturón");
-    expect(segText(h?.lede ?? null)).toBe("La excepción: Topuria. En el femenino manda Kayla Harrison, con 19-1-0.");
+    expect(segText(h?.lede ?? null)).toBe(`La excepción: Topuria. En el femenino manda Kayla Harrison, con ${rec("19-1-0")}.`);
   });
   it("si los primeros son todos campeones, la racha entera, sin excepción", () => {
     const { list: [c1, c2, c3], divisiones } = campeones(3);
@@ -127,7 +129,7 @@ describe("poundForPoundHeadline", () => {
     ]);
     const h = poundForPoundHeadline(men, undefined, championsById(divisiones));
     expect(h && text(h)).toBe("Los [oro:3] primeros llevan cinturón");
-    expect(segText(h?.lede ?? null)).toBe("El número 1 es Campeon Numero1, con 17-0-0.");
+    expect(segText(h?.lede ?? null)).toBe(`El número 1 es Campeon Numero1, con ${rec("17-0-0")}.`);
   });
   it("sin racha (menos de 2 cinturones arriba), cuenta los cinturones de toda la lista", () => {
     const { list: [c1], divisiones } = campeones(1);
@@ -138,7 +140,9 @@ describe("poundForPoundHeadline", () => {
     ]);
     const h = poundForPoundHeadline(men, reina(), championsById(divisiones));
     expect(h && text(h)).toBe("[oro:1] de los [=3] lleva cinturón");
-    expect(segText(h?.lede ?? null)).toBe("El número 1 es Ilia Topuria, con 17-0-0. En el femenino manda Kayla Harrison, con 19-1-0.");
+    expect(segText(h?.lede ?? null)).toBe(
+      `El número 1 es Ilia Topuria, con ${rec("17-0-0")}. En el femenino manda Kayla Harrison, con ${rec("19-1-0")}.`,
+    );
   });
   it("sin lista, nada", () => {
     expect(poundForPoundHeadline(undefined, undefined, new Map())).toBeNull();
@@ -155,7 +159,7 @@ describe("unbeatenHeadline", () => {
       false,
     );
     expect(h && text(h)).toBe("[1] aspirante sigue invicto");
-    expect(segText(h?.lede ?? null)).toBe("Michael Morales (19-0-0, #3 del wélter).");
+    expect(segText(h?.lede ?? null)).toBe(`Michael Morales (${rec("19-0-0")}, #3 del wélter).`);
   });
   it("en femenino, «invictas»", () => {
     const h = unbeatenHeadline(

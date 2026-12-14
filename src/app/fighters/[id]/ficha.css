@@ -119,12 +119,30 @@
       margin-top: auto;
     }
   }
+  /* luch-1: no body photo (the legends). The bust, as big as its 500 px original bears,
+     with no frame: the shoulders the photo cuts fade at the sides and at the floor. */
   .ficha .fh__frame--face {
-    display: flex;
-    align-items: center;
-    justify-content: center;
     -webkit-mask-image: none;
     mask-image: none;
+  }
+  .ficha .fh__face {
+    --down: linear-gradient(180deg, #000 66%, transparent 98%);
+    --across: linear-gradient(90deg, transparent, #000 16% 84%, transparent);
+    position: absolute;
+    inset: auto 0 0;
+    height: 430px;
+    -webkit-mask-image: var(--down), var(--across);
+    -webkit-mask-composite: source-in;
+    mask-image: var(--down), var(--across);
+    mask-composite: intersect;
+  }
+  /* a photo with its own background (a rectangle) fades on its four sides, in an
+     eased ramp: a straight one still drew the edge of a light background */
+  .ficha .fh__face--full {
+    --down: linear-gradient(180deg, transparent, rgb(0 0 0 / 0.35) 5%, #000 14% 55%, rgb(0 0 0 / 0.45) 76%, rgb(0 0 0 / 0.1) 90%, transparent);
+    --across: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.06) 5%, rgb(0 0 0 / 0.4) 17%, #000 34% 66%, rgb(0 0 0 / 0.4) 83%, rgb(0 0 0 / 0.06) 95%, transparent);
+    bottom: 12%;
+    height: 470px;
   }
   .ficha .fh__side {
     grid-column: 3;
@@ -140,6 +158,9 @@
     flex-wrap: wrap;
     gap: 6px;
     margin: var(--s2) 0 var(--s4);
+  }
+  .ficha .tags:empty {
+    display: none;
   }
   .ficha .tags .plate img {
     display: inline-block;
@@ -1397,6 +1418,15 @@
       margin: 0 auto;
       min-height: 0;
       height: min(118vw, 500px);
+    }
+    /* standing on the record's plate, which covers the frame's last quarter */
+    .ficha .fh__face {
+      bottom: 21%;
+      height: 70%;
+    }
+    .ficha .fh__face--full {
+      bottom: 16%;
+      height: 80%;
     }
     .ficha .rec {
       grid-column: 1;

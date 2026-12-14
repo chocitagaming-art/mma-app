@@ -109,6 +109,7 @@ export function UfcTv(props: UfcTvProps) {
               props.mode === "live" ? `${props.video.title} · UFC TV` : "UFC TV · Peleas completas en bucle"
             }
             label={label}
+            plate
           />
         </BroadcastBand>
       </div>

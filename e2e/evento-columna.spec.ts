@@ -310,10 +310,18 @@ async function medirLineas(page: Page, width: number): Promise<Lineas> {
     // revisión del 15-oct: con nowrap en todas las piezas y sin espacio entre
     // ellas, la línea entera no saltaba nunca y pisaba el «VS» o la foto
     // azul, sin desbordar el documento (la tarjeta lleva overflow-hidden).
+    // [juez-10] The «·» before the odds (.fr__dot) is apart: it hangs from its
+    // piece and is cut out when the piece opens a line (e2e/evento-pulido.spec.ts).
     const fragmentos = (nodo: Node) => {
-      const rango = document.createRange();
-      rango.selectNodeContents(nodo);
-      return [...rango.getClientRects()].filter((r) => r.width > 0);
+      const textos = document.createTreeWalker(nodo, NodeFilter.SHOW_TEXT);
+      const rects: DOMRect[] = [];
+      for (let t: Node | null = nodo.nodeType === Node.TEXT_NODE ? nodo : textos.nextNode(); t; t = textos.nextNode()) {
+        if (t.parentElement?.closest(".fr__dot")) continue;
+        const rango = document.createRange();
+        rango.selectNodeContents(t);
+        rects.push(...rango.getClientRects());
+      }
+      return rects.filter((r) => r.width > 0);
     };
     const partidas: string[] = [];
     const fuera: string[] = [];

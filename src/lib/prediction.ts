@@ -1,5 +1,6 @@
 import { Anthropic } from "@anthropic-ai/sdk";
 
+import { formatPercentage } from "@/lib/format";
 import type { PredictionAnchor } from "@/lib/prediction-schema";
 
 export type PredictionFeature = {
@@ -140,9 +141,8 @@ function getAnthropicClient(timeoutMs: number) {
   return new Anthropic({ apiKey, timeout: timeoutMs, maxRetries: 0 });
 }
 
-function formatPercent(value: number) {
-  return `${Math.round(value * 100)}%`;
-}
+// «65 %», as the rest of the page (com-3).
+const formatPercent = formatPercentage;
 
 function humanizeFeatureName(name: string) {
   return name
@@ -176,7 +176,7 @@ function buildFallbackExplanation(data: Omit<PredictionResponse, "explanation" |
   if (data.lowConfidence) {
     // No confident favorite: one fighter lacks enough history, so the model falls
     // back to a ~50/50 baseline. Do NOT frame either corner as a real favorite.
-    return `Enfrentamiento de baja confianza: uno de los peleadores no tiene suficiente historial registrado, así que el modelo no puede fijar un favorito claro y la probabilidad se queda cerca del 50/50. Tómalo como una referencia, no como una predicción fiable de ${data.fighters.red.name} contra ${data.fighters.blue.name}.`;
+    return `Enfrentamiento de baja confianza: uno de los luchadores no tiene suficiente historial registrado, así que el modelo no puede fijar un favorito claro y la probabilidad se queda cerca del 50/50. Tómalo como una referencia, no como una predicción fiable de ${data.fighters.red.name} contra ${data.fighters.blue.name}.`;
   }
 
   const favorite =
@@ -232,10 +232,10 @@ export async function generatePredictionExplanation(
     "Evita certezas absolutas y jerga estadística.",
     "Responde directamente con el párrafo, sin preámbulo ni meta-comentarios.",
     data.lowConfidence
-      ? "IMPORTANTE: este enfrentamiento es de BAJA CONFIANZA porque uno de los peleadores no tiene suficiente historial. NO declares un favorito claro; explica que la probabilidad es una base cercana al 50/50 por datos insuficientes y debe tomarse como referencia, no como predicción fiable."
+      ? "IMPORTANTE: este enfrentamiento es de BAJA CONFIANZA porque uno de los luchadores no tiene suficiente historial. NO declares un favorito claro; explica que la probabilidad es una base cercana al 50/50 por datos insuficientes y debe tomarse como referencia, no como predicción fiable."
       : "",
-    `Peleador esquina roja: ${data.fighters.red.name}`,
-    `Peleador esquina azul: ${data.fighters.blue.name}`,
+    `Luchador esquina roja: ${data.fighters.red.name}`,
+    `Luchador esquina azul: ${data.fighters.blue.name}`,
     `Probabilidad roja: ${formatPercent(data.redProbability)}`,
     `Probabilidad azul: ${formatPercent(data.blueProbability)}`,
     `Categoría: ${data.context.weightClass ?? "No disponible"}`,

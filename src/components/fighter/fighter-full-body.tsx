@@ -13,7 +13,7 @@ import {
 } from "@/lib/fighter-photo";
 import { inferFighterGender, silhouetteBody } from "@/lib/fighter-silhouette";
 import { localBody } from "@/lib/local-bodies";
-import { localHeadshot, localHeadshotOverride } from "@/lib/local-headshots";
+import { hasBackdrop, localHeadshot, localHeadshotOverride } from "@/lib/local-headshots";
 import { cn } from "@/lib/utils";
 
 type FighterFullBodyProps = {
@@ -135,17 +135,26 @@ export function FighterFullBody({
   // loads. The photo fills it the same way as in the hero.
   if (variant === "stage") {
     if (!showPhoto) {
+      // luch-1: no body photo (the legends). The bust goes big and melts into
+      // the cage (ficha.css, .fh__face): no frame, no corners. A photo with its
+      // own background fades on its four sides instead.
+      const backdrop = hasBackdrop(name, headshotUrl);
       return (
         <div className="fh__frame fh__frame--face">
-          <FighterHeadshot
-            name={name}
-            headshotUrl={headshotUrl}
-            division={division}
-            size="xl"
-            priority
-            className="border-0 bg-transparent shadow-md ring-1 ring-border"
-            imageClassName="object-cover object-top"
-          />
+          <div className={backdrop ? "fh__face fh__face--full" : "fh__face"}>
+            <FighterHeadshot
+              name={name}
+              headshotUrl={headshotUrl}
+              division={division}
+              variant="relief"
+              quality="hd"
+              // The width the bust is painted at, not the box's: it picks the original.
+              sizes="(min-width: 901px) 660px, 500px"
+              priority
+              className="h-full w-full"
+              imageClassName={backdrop ? "object-top" : undefined}
+            />
+          </div>
         </div>
       );
     }

@@ -1,10 +1,13 @@
 import type { FightResult } from "@/components/broadcast/result-mark";
+import { eventDisplayName } from "@/lib/eventos-lista";
 import { displayLastName } from "@/lib/fight-headline";
 import { isNoContestMethod } from "@/lib/fight-result";
 import { isWomensDivision } from "@/lib/fighter-silhouette";
 import { formatMethod, formatMethodCategory } from "@/lib/format";
 import { marketFavorite } from "@/lib/odds";
 import type { EventBout, EventBoutFighter, LastEventResults } from "@/lib/types";
+import { diaLogicoDeVelada } from "@/lib/ufc-today";
+import { veladaWhen, type VeladaTimes } from "@/lib/velada-when";
 
 // The event page in the Retransmisión design (s22, tanda 4, part «evento»,
 // final/v2/evento-pasado.html and evento-proximo.html): what it WRITES from the
@@ -12,7 +15,8 @@ import type { EventBout, EventBoutFighter, LastEventResults } from "@/lib/types"
 // invented: no result → no headline, no fight_bonuses rows → no bonus line.
 
 /** «UFC Fight Night: Prochazka vs. Stirling» → the series (rótulo) and the fight (h1). */
-export function splitEventName(name: string): { series: string | null; title: string } {
+export function splitEventName(rawName: string): { series: string | null; title: string } {
+  const name = eventDisplayName(rawName);
   const at = name.indexOf(":");
   if (at <= 0) return { series: null, title: name.trim() };
   const series = name.slice(0, at).trim();
@@ -463,12 +467,18 @@ const CARD_DAY = new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numer
  * Same shape and about the same length as the odds one, so the card lands where
  * the skeleton of eventos/[id]/loading.tsx put it. null with no bouts.
  */
-export function cardHeadlineNoOdds(bouts: EventBout[], eventDate: string | null): ResultHeadline | null {
+export function cardHeadlineNoOdds(bouts: EventBout[], event: VeladaTimes): ResultHeadline | null {
   const n = bouts.length;
   if (n === 0) return null;
-  const day = eventDate && /^\d{4}-\d{2}-\d{2}/.test(eventDate)
-    ? CARD_DAY.format(new Date(`${eventDate.slice(0, 10)}T00:00:00Z`)).replace(",", "")
-    : null;
+  // [fecha-velada] A card that starts after midnight in Spain names its two days
+  // («Noche del sáb 16 al dom 17 ene: 13 combates…»), as everywhere else.
+  const when = veladaWhen(event)?.day ?? null;
+  const civil = diaLogicoDeVelada({ startTime: null, prelimsTime: null, earlyPrelimsTime: null, ...event });
+  const day = when?.startsWith("Noche ")
+    ? when
+    : civil
+      ? CARD_DAY.format(new Date(`${civil}T00:00:00Z`)).replace(",", "")
+      : null;
   const main = mainBoutOf(bouts);
   const named = main && main.red.id != null && main.blue.id != null ? main : null;
   const noun = n === 1 ? "combate" : "combates";

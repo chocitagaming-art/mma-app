@@ -39,6 +39,15 @@ function PlayIcon({ className }: { className?: string }) {
   );
 }
 
+function TvIcon() {
+  return (
+    <svg className="ico" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3" y="6" width="18" height="12" rx="1" />
+      <path d="m9 3 3 3 3-3" />
+    </svg>
+  );
+}
+
 export type PosterArtTone = "brand" | "gold";
 
 export function PosterArt({
@@ -47,6 +56,7 @@ export function PosterArt({
   hint,
   tone = "brand",
   size = "md",
+  plate = false,
   src,
   onThumbError,
   onThumbLoad,
@@ -59,6 +69,9 @@ export function PosterArt({
   tone?: PosterArtTone;
   // md: the clips (text-base); sm: the live players (text-sm), as before.
   size?: "sm" | "md";
+  // portada-14 (UFC TV): the label on a plate in the top left corner, off the
+  // figures and letters the thumbnail already carries, and no hint: the ▶ says it.
+  plate?: boolean;
   // A thumbnail of the caller's (the facade's sddefault, with its hqdefault
   // fallback: lib/youtube-thumbnail.ts) instead of this video's hqdefault.
   src?: string;
@@ -121,21 +134,30 @@ export function PosterArt({
       >
         <PlayIcon className={gold ? "ml-1 size-6" : "ml-1 size-[26px]"} />
       </span>
-      <span
-        className={cn(
-          "relative text-center font-display font-bold uppercase text-[var(--air-ink)] [text-shadow:0_1px_8px_rgb(0_0_0/0.8)]",
-          size === "sm" ? "px-3 text-sm tracking-[0.14em]" : "px-4 text-base tracking-[0.12em]",
-        )}
-      >
-        {label}
-      </span>
-      {/* The template's label letter (.lbl), never the old mono [n-28]. data-poster-hint: the tests' handle. */}
-      <span
-        data-poster-hint=""
-        className="lbl relative px-3 text-center text-[var(--air-ink-2)]"
-      >
-        {hint}
-      </span>
+      {plate ? (
+        <span className="plate plate--dim tv__bug">
+          <TvIcon />
+          {label}
+        </span>
+      ) : (
+        <>
+          <span
+            className={cn(
+              "relative text-center font-display font-bold uppercase text-[var(--air-ink)] [text-shadow:0_1px_8px_rgb(0_0_0/0.8)]",
+              size === "sm" ? "px-3 text-sm tracking-[0.14em]" : "px-4 text-base tracking-[0.12em]",
+            )}
+          >
+            {label}
+          </span>
+          {/* The template's label letter (.lbl), never the old mono [n-28]. data-poster-hint: the tests' handle. */}
+          <span
+            data-poster-hint=""
+            className="lbl relative px-3 text-center text-[var(--air-ink-2)]"
+          >
+            {hint}
+          </span>
+        </>
+      )}
     </>
   );
 }

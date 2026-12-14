@@ -48,9 +48,9 @@ const DECIDED: Record<string, Uses & { why: string }> = {
   "components/ranking-body-photo.tsx": { cutout: 1, square: 0, why: "la clasificación, sin foto de cuerpo" },
   "components/ranking-division-card.tsx": { cutout: 2, square: 0, why: "la clasificación: campeón y filas" },
   "components/fighter/fighter-full-body.tsx": {
-    cutout: 0,
-    square: 3,
-    why: "caras de 112 px o más, solo si la foto de cuerpo entero no carga: no son la cara pequeña de una fila",
+    cutout: 1,
+    square: 2,
+    why: "caras de 112 px o más, solo sin foto de cuerpo entero (la de la ficha, sin marco: luch-1): no son la cara pequeña de una fila",
   },
 };
 

@@ -260,6 +260,20 @@ describe("LiveHead · the event (.ev)", () => {
     expect(meta).toContain("ABHA Arena, Doha");
   });
 
+  it("[fecha-velada] a card after midnight in Spain names its two days, before and during it; once over, its plain day", () => {
+    const rows = nightRows();
+    const vegas = { ...EVENT, eventDate: "2027-01-16", prelimsTime: null, startTime: "2027-01-17 01:00:00+00" };
+    const meta = (state: LivePageState) =>
+      text(block(
+        renderToStaticMarkup(createElement(LiveHead, { view: view(state, rows[6], rows), event: vegas, now: new Date("2027-01-17T00:30:00Z") })),
+        "ev__meta",
+      ));
+    expect(meta("previa")).toContain("Noche del sáb 16 al dom 17 ene");
+    expect(meta("combate")).toContain("Noche del sáb 16 al dom 17 ene");
+    expect(meta("terminado")).toContain("Sáb 16 ene");
+    expect(meta("terminado")).not.toContain("Noche");
+  });
+
   it("D4: no pay platform anywhere", () => {
     const rows = nightRows();
     for (const v of [view("combate", rows[6], rows), view("previa", rows[0], rows), view("terminado", rows[11], rows)]) {

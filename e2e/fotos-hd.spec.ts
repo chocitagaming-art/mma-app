@@ -460,6 +460,8 @@ for (const motor of ["chromium", "webkit"] as const) {
         const donde = `[${motor}] portada ${width}@${dpr}x`;
         const pagina = await abrir({ width, height, dpr });
         await pagina.goto("/");
+        // portada-8: the rest of the card is folded, and its faces wait until it opens.
+        await pagina.locator(".hres details.prel").evaluateAll((l) => l.forEach((d) => ((d as HTMLDetailsElement).open = true)));
         const todas = await caras(pagina, CARAS_PORTADA);
         expect(todas.length, `${donde}: «Resultados» tiene caras`).toBeGreaterThan(0);
         // 🪤 «Resultados» cambia cada semana: las caras de ESPN no son de ufc.com

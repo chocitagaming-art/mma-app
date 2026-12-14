@@ -15,7 +15,7 @@ export default function AvisoLegalPage() {
     <LegalPage
       doc="aviso"
       titulo="Aviso legal"
-      actualizado="10 de diciembre de 2026"
+      actualizado="15 de diciembre de 2026"
       entradilla={
         <>
           Condiciones de uso de <strong>mmastatus.app</strong>. Al navegar por esta
@@ -133,7 +133,7 @@ export default function AvisoLegalPage() {
         <p>
           Los vídeos de YouTube que se ven aquí (UFC TV, el directo de la velada, el careo
           oficial, la rueda de prensa y el vídeo del pesaje de /en-vivo y de cada evento,
-          /videos, /tendencias, las noticias y vídeos de la portada, los vídeos de
+          /tendencias, las noticias y vídeos de la portada, los vídeos de
           cada combate y las peleas del Ala de Combate del Salón de la Fama) se
           incrustan con el{" "}
           <strong>reproductor oficial de YouTube</strong>: los sirve YouTube desde
@@ -151,8 +151,8 @@ export default function AvisoLegalPage() {
           >
             política de privacidad
           </Link>{" "}
-          (punto 4). El «▶ Shorts» de la cinta de la portada abre cada short en YouTube,
-          en otra pestaña: aquí solo se ve su miniatura.
+          (punto 4). El «▶ Shorts» de la cinta de resultados usa ese mismo reproductor,
+          y solo cuando pulsas la miniatura del short.
         </p>
       </LegalSection>
 

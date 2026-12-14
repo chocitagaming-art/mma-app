@@ -25,6 +25,26 @@ export type BoutSection = {
   bouts: EventBout[];
 };
 
+/**
+ * [ev-8] The card's rótulo: «14 combates» and, with segments, «6 en la estelar y
+ * 8 preliminares» (final/v2/evento-proximo.html §2).
+ */
+export function cardCount(sections: BoutSection[]): { total: string; split: string | null } {
+  const bouts = sections.reduce((sum, section) => sum + section.bouts.length, 0);
+  const total = bouts === 1 ? "1 combate" : `${bouts} combates`;
+  if (sections.length < 2) return { total, split: null };
+  const parts = sections.map(({ key, label, bouts: { length: n } }) =>
+    key === "main"
+      ? `${n} en la estelar`
+      : key === "prelims"
+        ? `${n} ${n === 1 ? "preliminar" : "preliminares"}`
+        : key === "early_prelims"
+          ? `${n} ${n === 1 ? "preliminar temprana" : EARLY_PRELIMS_NAME}`
+          : `${n} en ${label.toLowerCase()}`,
+  );
+  return { total, split: `${parts.slice(0, -1).join(", ")} y ${parts[parts.length - 1]}` };
+}
+
 export function groupBoutsBySegment(bouts: EventBout[]): BoutSection[] {
   const hasSegments = bouts.some((bout) => bout.cardSegment != null);
 

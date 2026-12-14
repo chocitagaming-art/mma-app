@@ -33,6 +33,7 @@ describe("filmHeadline: el titular de la película", () => {
       lead: "Stirling conectó más del doble:",
       hi: 48,
       lo: 23,
+      hiCorner: "blue",
     });
   });
 
@@ -45,6 +46,7 @@ describe("filmHeadline: el titular de la película", () => {
       lead: "Sousa conectó más golpes:",
       hi: 64,
       lo: 57,
+      hiCorner: "red",
     });
   });
 

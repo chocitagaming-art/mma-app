@@ -143,6 +143,30 @@ describe("«Resultados» de la portada", () => {
     expect(textOf(una)).toMatch(/· 1 pelea$/);
   });
 
+  // portada-8 (14-dic-2026): the rest of the card, folded under the board.
+  it("«Preliminares (7 combates)»: un <details> cerrado con los que no están arriba, en su orden", () => {
+    const out = html(DOHA);
+    const fold = /<details class="prel">([\s\S]*?)<\/details>/.exec(out)?.[1] ?? "";
+    expect(textOf(/<summary>([\s\S]*?)<\/summary>/.exec(fold)?.[1] ?? "").trim()).toBe("Preliminares (7 combates)");
+    const ids = (s: string) => [...new Set([...s.matchAll(/href="\/fights\/(\d+)"/g)].map((m) => Number(m[1])))];
+    expect(ids(fold)).toEqual(DOHA_PRELIMS.map((b) => b.fightId));
+    // the board above keeps the five of the main card, none of them twice
+    expect(ids(out.replace(fold, ""))).toEqual(DOHA_ESTELAR.map((b) => b.fightId));  });
+
+  it("con preliminares y tempranas, cada grupo con su nombre; sin nada más que enseñar, no hay desplegable", () => {
+    const dos = html(evento(DOHA_ESTELAR, [...DOHA_ESTELAR, combate(106, { cardSegment: "prelims" }), combate(107, { cardSegment: "early_prelims" })]));
+    expect(textOf(dos)).toContain("Preliminares (2 combates)");
+    expect([...dos.matchAll(/<p class="lbl">([^<]*)<\/p><ol/g)].map((m) => m[1])).toEqual(["Preliminares", "Preliminares tempranas"]);
+    expect(textOf(html(evento(DOHA_ESTELAR, [...DOHA_ESTELAR, combate(106, { cardSegment: "prelims" })])))).toContain("Preliminares (1 combate)");
+    expect(html(evento(ESTELARES))).not.toContain("<details");
+  });
+
+  it("si lo que falta no son preliminares (una estelar de seis), no se llama así", () => {
+    const sexta = html(evento(DOHA_ESTELAR, [...DOHA_ESTELAR, combate(106, {})]));
+    expect(textOf(sexta)).toContain("Resto de la cartelera (1 combate)");
+    expect(textOf(sexta)).not.toContain("Preliminares (");
+  });
+
   it("un evento histórico sin segmentos no se llama «Cartelera estelar» en ningún sitio", () => {
     const out = html(evento(ESTELARES.map((b) => ({ ...b, cardSegment: null }))));
     expect(out).not.toContain("estelar");

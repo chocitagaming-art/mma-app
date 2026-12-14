@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 
 import { MatchupClient } from "@/components/matchup-client";
+import { matchupStarters } from "@/lib/matchup-starters";
 import {
   getFighterComparisonDetail,
   getFighterSearchResultById,
+  getHomeStats,
 } from "@/lib/queries/fighters";
 import { getLastFive } from "@/lib/queries/fight-last-five";
+import { getStarterCard } from "@/lib/queries/starter-bouts";
 import { getSkillRadarEntries } from "@/lib/queries/skill-radar";
 import { buildFightRadar } from "@/lib/skill-radar";
 import type { FighterSearchResult } from "@/lib/types";
@@ -55,11 +58,15 @@ export default async function EnfrentamientoPage({
 
   // If only one corner is present in the URL, preload just that fighter so the
   // combobox stays filled while the user picks the other corner.
-  const [soloRed, soloBlue] = comparison
-    ? [null, null]
+  // enf-3: the empty state's figure and its three real bouts, both cached. If
+  // either read fails, that piece is simply not drawn.
+  const [soloRed, soloBlue, stats, starterCard] = comparison
+    ? [null, null, null, null]
     : await Promise.all([
         redId > 0 ? getFighterSearchResultById(redId) : Promise.resolve(null),
         blueId > 0 ? getFighterSearchResultById(blueId) : Promise.resolve(null),
+        getHomeStats().catch(() => null),
+        getStarterCard().catch(() => null),
       ]);
 
   const initialRedFighter: FighterSearchResult | null = comparison
@@ -87,6 +94,8 @@ export default async function EnfrentamientoPage({
       comparison={comparison}
       radar={radar}
       lastFive={comparison ? lastFive : null}
+      fighterCount={stats?.fighters ?? null}
+      starters={matchupStarters(starterCard)}
     />
   );
 }

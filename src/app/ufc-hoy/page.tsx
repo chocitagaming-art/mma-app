@@ -12,6 +12,7 @@ import { EventCountdown } from "@/components/home/event-countdown";
 import { PlateFace } from "@/components/plate-face";
 import { cardHeadline, cardHeadlineNoOdds, mainBoutOf } from "@/lib/event-card";
 import { EARLY_PRELIMS_LABEL, groupBoutsBySegment } from "@/lib/event-sections";
+import { eventDisplayName } from "@/lib/eventos-lista";
 import { displayLastName } from "@/lib/fight-headline";
 import { formatDate, formatWeightClass } from "@/lib/format";
 import { resolveLivePhase } from "@/lib/live-event";
@@ -20,7 +21,6 @@ import { getEventDetail } from "@/lib/queries/events";
 import { getLiveEventCandidate } from "@/lib/queries/live";
 import {
   claveDiaLogico,
-  formatMadridDate,
   formatMadridDateFromDate,
   formatMadridTime,
   resolveUfcToday,
@@ -28,6 +28,7 @@ import {
 import { WATCH_OPTIONS_NOTE, buildWatchOptions } from "@/lib/watch-options";
 import { sedeEs } from "@/lib/sede";
 import type { EventBout } from "@/lib/types";
+import { veladaWhen, veladaWhenSentence } from "@/lib/velada-when";
 
 // The card reuses the event page's own row (EventCardRow) and its rules,
 // which hang from .evd (wrapped around the card below).
@@ -133,9 +134,9 @@ export default async function UfcHoyPage() {
     formatMadridTime(candidato?.earlyPrelimsTime ?? null) ??
     formatMadridTime(candidato?.prelimsTime ?? null) ??
     formatMadridTime(candidato?.startTime ?? null);
-  const fechaVelada = formatMadridDate(
-    candidato?.earlyPrelimsTime ?? candidato?.prelimsTime ?? candidato?.startTime ?? null,
-  );
+  // [fecha-velada] The home's words, in the three places of this page that say
+  // the day («domingo, 17 de enero» here and «Sábado 16 de enero» lower down).
+  const fechaVelada = candidato ? (veladaWhen(candidato)?.day ?? null) : null;
   const hoyEs = formatMadridDateFromDate(ahora);
 
   const veredicto =
@@ -192,7 +193,7 @@ export default async function UfcHoyPage() {
   // [e-titular] Ronda 3: with no odds yet, the event page's headline without odds (the day and the bouts)
   const titularCartelera =
     detalle && !liveCard && !past
-      ? (cardHeadline(detalle.bouts) ?? cardHeadlineNoOdds(detalle.bouts, detalle.eventDate))
+      ? (cardHeadline(detalle.bouts) ?? cardHeadlineNoOdds(detalle.bouts, detalle))
       : null;
   const combates = detalle?.bouts.length ?? 0;
 
@@ -222,13 +223,13 @@ export default async function UfcHoyPage() {
               <p className="ver__s">
                 {hayUfc ? (
                   <>
-                    <b>{candidato.name}</b>
+                    <b>{eventDisplayName(candidato.name)}</b>
                     {candidato.location ? ` · ${sedeEs(candidato.location)}` : null}
                   </>
                 ) : (
                   <>
-                    La próxima velada es <b>{candidato.name}</b>
-                    {fechaVelada ? `, el ${fechaVelada}` : null}
+                    La próxima velada es <b>{eventDisplayName(candidato.name)}</b>
+                    {fechaVelada ? `, ${veladaWhenSentence(candidato)}` : null}
                     {resultado.daysUntil != null && resultado.daysUntil > 0
                       ? ` — dentro de ${resultado.daysUntil} ${resultado.daysUntil === 1 ? "día" : "días"}`
                       : null}
@@ -276,9 +277,9 @@ export default async function UfcHoyPage() {
             ) : (
               <>
                 <Rotulo title={panelTitle} id="vel-t" major={!hayUfc} />
-                <p className="vel__n">{candidato.name}</p>
+                <p className="vel__n">{eventDisplayName(candidato.name)}</p>
                 <p className="vel__m">
-                  {fechaVelada ? <b className="first-letter:uppercase inline-block">{fechaVelada}</b> : null}
+                  {fechaVelada ? <b>{fechaVelada}</b> : null}
                   {fechaVelada && candidato.location ? " · " : null}
                   {sedeEs(candidato.location)}
                 </p>
@@ -303,6 +304,10 @@ export default async function UfcHoyPage() {
                 ) : hasTime ? (
                   <EventCountdown
                     look="clock"
+                    // [ev-13] the hours are right above, in Spain's time
+                    seconds={false}
+                    segments={false}
+                    timeZone="Europe/Madrid"
                     eventDate={null}
                     startTime={candidato.startTime}
                     prelimsTime={candidato.prelimsTime}

@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { ETIQUETA_TIER, type EventTier } from "@/lib/event-tier";
-import { civilDay, eventBadge, fightsLabel, splitEventName } from "@/lib/eventos-lista";
+import { civilDay, eventBadge, eventDisplayName, fightsLabel, splitEventName } from "@/lib/eventos-lista";
 import { sedeEs } from "@/lib/sede";
 
 // One row of /eventos (final/eventos.html, ol.evl > li.ev): the venue's date,
@@ -46,7 +46,7 @@ export function EventRow({ event, past = false }: { event: EventRowData; past?: 
 
   return (
     <li className="ev" data-event-row>
-      <Link className="ev__go" href={`/eventos/${event.id}`} aria-label={`${event.name}${when}`} />
+      <Link className="ev__go" href={`/eventos/${event.id}`} aria-label={`${eventDisplayName(event.name)}${when}`} />
       {day ? (
         <time className="ev__d" dateTime={event.eventDate!.slice(0, 10)}>
           <span>{day.weekday}</span>

@@ -164,7 +164,7 @@ test("pelea terminada: el resultado va en el panel, «Gana …» en tinta y el p
   await expect(page.locator("h1")).toHaveCount(1);
   await expect(cara.locator("h1")).toHaveCount(1);
 
-  // «Última pelea»: each side with a result tone (green, red, ochre) or «—».
+  // «Última pelea»: each side with its result (no colour since portada-5) or «—».
   const ultima = cara.locator(".ctape__c", { hasText: "Última pelea" }).locator(".v");
   await expect(ultima).toHaveCount(2);
   for (const v of await ultima.all()) {

@@ -578,6 +578,11 @@
     align-items: center;
     gap: var(--s2);
   }
+  .cartel__yr {
+    font: 700 0.9rem/1 var(--f-display);
+    font-stretch: 118%;
+    color: var(--air-ink-2);
+  }
   .cartel__ns {
     margin: auto 0 var(--s3);
   }
@@ -767,7 +772,7 @@
     padding: 0 var(--s3);
     border: 1px solid var(--hof-rule-2);
     background: var(--hof-scrim-2);
-    font: 600 0.74rem/1 var(--f-display);
+    font: 600 0.75rem/1 var(--f-display);
     font-stretch: 110%;
     letter-spacing: 0.08em;
     text-transform: uppercase;

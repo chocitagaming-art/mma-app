@@ -22,6 +22,7 @@ import {
   vs,
   type LiveHeadEvent,
 } from "@/lib/live-ticker";
+import { veladaWhen } from "@/lib/velada-when";
 import type { LiveRow, LiveView } from "@/lib/live-view-types";
 import { sedeCorta } from "@/lib/sede";
 import { diasHastaLaVelada } from "@/lib/ufc-today";
@@ -504,7 +505,8 @@ export function LiveHead({
 }) {
   if (view.state === "sin") return null;
   const parts = stateParts(view, event, now, period);
-  const day = eventDay(event);
+  // [fecha-velada] A card that starts after midnight in Spain names its two days; once over, its plain day.
+  const day = view.state === "terminado" ? eventDay(event)?.long : veladaWhen(event)?.day;
   const slots = eventSlots(event);
   const venue = sedeCorta(event.location);
   const marks = liveRounds(view, period);
@@ -521,7 +523,7 @@ export function LiveHead({
             {day ? (
               <li className="opt">
                 <CalendarDays className="ico" />
-                {day.long}
+                {day}
               </li>
             ) : null}
             {slots.length > 0 ? (

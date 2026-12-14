@@ -104,7 +104,7 @@ for (const url of PAGINAS) {
         const enDirecto = page.locator('header .hdr__nav a[href="/en-vivo"]');
         const aviso = enDirecto.locator(".c1__badge");
         await expect(aviso, `${donde}: no se ve el aviso`).toBeVisible();
-        await expect(aviso).toHaveText(fase === "víspera" ? /^0d0[45]h$/ : /^5d0[34]h$/);
+        await expect(aviso).toHaveText(fase === "víspera" ? /^[45]h$/ : /^5d0[34]h$/);
         const m = await page.evaluate(() => {
           const h = document.querySelector("header[data-site-header]")!;
           const box = (s: string) => h.querySelector(s)!.getBoundingClientRect();

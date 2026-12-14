@@ -6,14 +6,18 @@
    2. The face-off, the prediction, the comparison (system pieces).
    3. The direct history (.hd__*; the silhouette is pelea-silueta.css): the scheduled
       bout (.prog), the score and one row per shared fight.
-   4. The empty state (.enf-void): two empty corners (.slot) that focus their box.
+   4. The empty state (.enf-void, enf-3): the page's h1 over the cage, two empty
+      corners (.slot) that focus their box and three real bouts (.qp).
    Every rule hangs from .enf. */
 @layer components {
   /* 1 · picker */
   .enf .pick {
-    padding: var(--s6) 0 var(--s5);
+    padding: var(--s5) 0 var(--s4);
     background: var(--air-bg-2);
     border-bottom: 1px solid var(--air-rule);
+  }
+  .enf .pick:not(.pick--compact) .rotulo {
+    margin-bottom: var(--s4);
   }
   .enf .pick .dh {
     margin-bottom: var(--s5);
@@ -481,11 +485,24 @@
   }
 
   /* 4 · empty state */
+  .enf .enf-void .cara__head {
+    padding-top: var(--s7);
+  }
   .enf .enf-void .void__grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 120px minmax(0, 1fr);
     gap: var(--s5);
-    margin-top: var(--s4);
+    margin-top: var(--s6);
+    padding-bottom: var(--s5);
+  }
+  /* last in the markup (it says nothing), in the middle on the screen */
+  .enf .void__vs {
+    display: grid;
+    place-items: center;
+    grid-area: 1 / 2;
+  }
+  .enf .void__grid > .slot {
+    grid-row: 1;
   }
   .enf .slot {
     position: relative;
@@ -494,7 +511,7 @@
     justify-content: flex-end;
     align-items: flex-start;
     gap: var(--s2);
-    min-height: 240px;
+    min-height: 300px;
     padding: var(--s5);
     border: 0;
     /* the mockup's rgba(8,8,10,.62), from the token: the same --air-bg at 62% */
@@ -519,7 +536,7 @@
     inset: 0;
     display: grid;
     place-items: center;
-    font: 800 8rem/1 var(--f-display);
+    font: 800 9rem/1 var(--f-display);
     font-stretch: 60%;
     color: var(--air-ink);
     opacity: 0.1;
@@ -534,16 +551,48 @@
     font-size: 0.92rem;
     color: var(--air-ink-2);
   }
-  .enf .void__p {
-    margin: var(--s5) 0 0;
-    max-width: 62ch;
+  .enf .enf-void .lbl {
+    margin: 0;
+    color: var(--air-ink-3);
+  }
+  .enf .qp {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s3);
+    margin: var(--s3) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .enf .qp a {
+    display: grid;
+    gap: 6px;
+    height: 100%;
+    min-height: 72px;
+    padding: var(--s3) var(--s4);
+    background: color-mix(in srgb, var(--air-bg) 82%, transparent);
+    box-shadow: inset 0 0 0 1px var(--air-rule);
+    color: var(--air-ink);
+    text-decoration: none;
+    transition: box-shadow var(--d-fast);
+  }
+  .enf .qp a:hover {
+    box-shadow: inset 0 0 0 1px var(--air-ink-3);
+  }
+  .enf .qp b {
+    font: 800 1.2rem/1 var(--f-display);
+    font-stretch: 76%;
+    text-transform: uppercase;
+  }
+  .enf .qp small {
+    font-size: 0.84rem;
     color: var(--air-ink-2);
   }
   .enf .void__acts {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--s4);
+    gap: var(--s4) var(--s5);
     margin-top: var(--s5);
+    padding-bottom: var(--s8);
   }
 
   @media (max-width: 900px) {
@@ -551,8 +600,20 @@
       grid-template-columns: 1fr;
       gap: var(--s3);
     }
-    .enf .pick__vs {
+    .enf .pick__vs,
+    .enf .void__vs,
+    .enf .pick:not(.pick--compact) .rotulo__m {
       display: none;
+    }
+    .enf .enf-void .void__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--s3);
+    }
+    .enf .qp {
+      grid-template-columns: 1fr;
+    }
+    .enf .void__acts .btn {
+      flex: 1 1 240px;
     }
     .enf .pick__c > .plate {
       margin-bottom: 6px;
@@ -585,18 +646,15 @@
     }
   }
   @media (max-width: 640px) {
-    .enf .enf-void .void__grid {
-      gap: var(--s3);
-    }
+    /* the «?» stands over the words, never behind them */
     .enf .slot {
-      min-height: 170px;
+      min-height: 212px;
       padding: var(--s4);
     }
     .enf .slot__q {
-      font-size: 5.5rem;
-    }
-    .enf .void__acts .btn {
-      flex: 1 1 240px;
+      align-items: start;
+      padding-top: var(--s3);
+      font-size: 3.6rem;
     }
   }
 }

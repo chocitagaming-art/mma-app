@@ -14,6 +14,7 @@ import type {
   FighterUpcomingBout,
   HomeStats,
 } from "@/lib/types";
+import { veladaWhenText } from "@/lib/velada-when";
 import type {
   CountRow,
   FavoriteUpcomingRow,
@@ -54,6 +55,8 @@ export type PoundForPoundDivision = "mens_pound_for_pound" | "womens_pound_for_p
 export type FeaturedFighters = {
   fighters: FighterCardData[];
   source: P4PSource;
+  /** The ranking's own date («YYYY-MM-DD»), for «actualizada el…»; null with the «most fights» fallback. */
+  snapshotDate: string | null;
 };
 
 async function getFeaturedFightersUncached(
@@ -75,10 +78,11 @@ async function getFeaturedFightersUncached(
   // escrita a mano ('mens_pound_for_pound') y la portada no tenía mujeres.
   // 🪤 El oro (is_champion) NO sale de `r`: las filas del libra por libra nunca
   // llevan is_champion; el cinturón está en la fila de su división de peso.
-  const rows = await sql<FighterRow>(
+  const rows = await sql<FighterRow & { ranking_date: string | null }>(
     `with latest as (select max(snapshot_date) as d from rankings)
     select
       f.*,
+      (select d from latest)::text as ranking_date,
       count(fi.id)::text as ufc_fight_count,
       ${currentWeightClassSql("f")} as latest_weight_class,
       ${currentChampionSql("f")} as is_champion
@@ -94,7 +98,7 @@ async function getFeaturedFightersUncached(
   );
 
   if (rows.length > 0) {
-    return { fighters: rows.map(mapFighter), source: "ranking" };
+    return { fighters: rows.map(mapFighter), source: "ranking", snapshotDate: rows[0].ranking_date };
   }
 
   // Fallback si la última foto de rankings no trae este libra por libra: por nº
@@ -102,7 +106,7 @@ async function getFeaturedFightersUncached(
   // tabla fighters no lo guarda): para el femenino devolvería hombres. Sin
   // ranking femenino, la portada pinta el masculino sin pestañas.
   if (division !== "mens_pound_for_pound") {
-    return { fighters: [], source: "ranking" };
+    return { fighters: [], source: "ranking", snapshotDate: null };
   }
   const mostFights = await sql<FighterRow>(
     `select
@@ -118,7 +122,7 @@ async function getFeaturedFightersUncached(
     [limit],
   );
   // Y lo dice: estos NO son un ranking, y la portada no puede llamarlos así.
-  return { fighters: mostFights.map(mapFighter), source: "most-fights" };
+  return { fighters: mostFights.map(mapFighter), source: "most-fights", snapshotDate: null };
 }
 
 // Cacheadas con unstable_cache para no pegar a Neon en cada visita a la home: la
@@ -382,6 +386,16 @@ export async function getFighterSearchResultById(
   };
 }
 
+/** [fecha-velada] The night in Spain of a booked bout, written on the server (two of its readers are client pieces). */
+function rowWhen(row: UpcomingBoutRow | FavoriteUpcomingRow): string | null {
+  return veladaWhenText({
+    eventDate: row.event_date,
+    startTime: row.start_time,
+    prelimsTime: row.prelims_time,
+    earlyPrelimsTime: row.early_prelims_time,
+  });
+}
+
 // #48 — Próximos combates del luchador (eventos 'upcoming' aún no celebrados).
 export async function getFighterUpcomingBouts(
   id: number,
@@ -392,6 +406,9 @@ export async function getFighterUpcomingBouts(
       fi.event_id,
       e.name as event_name,
       e.event_date::text as event_date,
+      e.start_time::text as start_time,
+      e.prelims_time::text as prelims_time,
+      e.early_prelims_time::text as early_prelims_time,
       case
         when fi.fighter_red_id = $1 then fi.fighter_blue_id
         else fi.fighter_red_id
@@ -427,6 +444,7 @@ export async function getFighterUpcomingBouts(
     eventId: row.event_id,
     eventName: row.event_name,
     eventDate: row.event_date,
+    when: rowWhen(row),
     opponentId: row.opponent_id,
     opponentName: row.opponent_name,
     opponentHeadshotUrl: row.opponent_headshot,
@@ -475,6 +493,9 @@ export async function getUpcomingBoutsForFighters(
       fi.event_id,
       e.name as event_name,
       e.event_date::text as event_date,
+      e.start_time::text as start_time,
+      e.prelims_time::text as prelims_time,
+      e.early_prelims_time::text as early_prelims_time,
       case
         when fi.fighter_red_id = f.id then fi.fighter_blue_id
         else fi.fighter_red_id
@@ -501,6 +522,7 @@ export async function getUpcomingBoutsForFighters(
     eventId: row.event_id,
     eventName: row.event_name,
     eventDate: row.event_date,
+    when: rowWhen(row),
     opponentId: row.opponent_id,
     opponentName: row.opponent_name,
   }));

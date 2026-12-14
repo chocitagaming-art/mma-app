@@ -54,7 +54,17 @@ function Esquina({ f, esquina, silueta }: { f: EstelarEsquina; esquina: "r" | "b
   );
 }
 
-export function FooterEstelar({ estelar, modo }: { estelar: Estelar; modo: ModoPie }) {
+export function FooterEstelar({
+  estelar,
+  modo,
+  aqui = null,
+}: {
+  estelar: Estelar;
+  modo: ModoPie;
+  /** The page's path: on the fight's own page the poster does not link to it (com-2). */
+  aqui?: string | null;
+}) {
+  const fightHref = `/fights/${estelar.fightId}`;
   const meta = metaEstelar(estelar);
   const directo = modo === "directo";
   const silueta = siluetaDelPie(estelar.division);
@@ -100,12 +110,14 @@ export function FooterEstelar({ estelar, modo }: { estelar: Estelar; modo: ModoP
           </div>
         </div>
       ) : null}
-      <div className="p3e__foot">
-        <Link className="go" href={`/fights/${estelar.fightId}`}>
-          {directo ? "Ver el cara a cara" : "Analizar el cara a cara"}
-          <ArrowIcon />
-        </Link>
-      </div>
+      {aqui === fightHref ? null : (
+        <div className="p3e__foot">
+          <Link className="go" href={fightHref}>
+            {directo ? "Ver el cara a cara" : "Analizar el cara a cara"}
+            <ArrowIcon />
+          </Link>
+        </div>
+      )}
     </aside>
   );
 }

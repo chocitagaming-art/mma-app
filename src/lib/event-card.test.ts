@@ -408,7 +408,7 @@ describe("cardHeadlineNoOdds (the titular over an upcoming card while cardHeadli
       bout({ fightId: i + 1, boutOrder: i + 1, ...(i === 0 ? { red: fighter(1, "Yair Rodriguez"), blue: fighter(2, "Steve Garcia") } : {}), ...extra }),
     );
   it("no odds at all: the day, the bouts and the main event; the lede says what is missing", () => {
-    expect(cardHeadlineNoOdds(card(13), "2027-01-16")).toEqual({
+    expect(cardHeadlineNoOdds(card(13), { eventDate: "2027-01-16" })).toEqual({
       pre: "Sábado 16 de enero: ",
       figure: "13",
       post: " combates, con Rodriguez contra Garcia como estelar",
@@ -419,22 +419,34 @@ describe("cardHeadlineNoOdds (the titular over an upcoming card while cardHeadli
   it("one bout priced (no «más claro» yet): the lede counts them", () => {
     const bouts = card(11);
     bouts[3] = { ...bouts[3], oddsRed: 1.5, oddsBlue: 2.7 };
-    expect(cardHeadlineNoOdds(bouts, "2027-01-23")?.lede).toBe(
+    expect(cardHeadlineNoOdds(bouts, { eventDate: "2027-01-23" })?.lede).toBe(
       "Las casas solo tienen cuota en 1 de los 11 combates. Cuando haya más, aquí saldrá el favorito más claro de la noche.",
     );
   });
   it("every bout priced but fewer than two favourites: it does not say «sin cuota»", () => {
-    expect(cardHeadlineNoOdds([bout({ oddsRed: 1.5, oddsBlue: 2.7 })], "2027-01-16")?.lede).toBe(
+    expect(cardHeadlineNoOdds([bout({ oddsRed: 1.5, oddsBlue: 2.7 })], { eventDate: "2027-01-16" })?.lede).toBe(
       "Las casas ya tienen cuota, pero aún no hay dos favoritos para elegir el más claro de la noche.",
     );
   });
   it("a main event still to be named and a single bout: no clause, «1 combate»", () => {
-    const h = cardHeadlineNoOdds([bout({ blue: fighter(0, "TBD", { id: null }) })], "2027-02-20");
+    const h = cardHeadlineNoOdds([bout({ blue: fighter(0, "TBD", { id: null }) })], { eventDate: "2027-02-20" });
     expect(h).toMatchObject({ pre: "Sábado 20 de febrero: ", figure: "1", post: " combate en la cartelera" });
   });
   it("no date: it starts at the count; no bouts: null (the page says «Cartelera por confirmar»)", () => {
-    expect(cardHeadlineNoOdds(card(5), null)).toMatchObject({ pre: "", figure: "5" });
-    expect(cardHeadlineNoOdds([], "2027-01-16")).toBeNull();
+    expect(cardHeadlineNoOdds(card(5), { eventDate: null })).toMatchObject({ pre: "", figure: "5" });
+    expect(cardHeadlineNoOdds([], { eventDate: "2027-01-16" })).toBeNull();
+  });
+  it("[fecha-velada] after midnight in Spain, the two days of the night; the same day, the long one", () => {
+    const pre = (startTime: string) => cardHeadlineNoOdds(card(13), { eventDate: "2027-01-16", startTime })?.pre;
+    expect(pre("2027-01-17 01:00:00+00")).toBe("Noche del sáb 16 al dom 17 ene: ");
+    expect(pre("2027-01-16 20:00:00+00")).toBe("Sábado 16 de enero: ");
+  });
+});
+
+describe("splitEventName: a card with no rivals yet (ev-10)", () => {
+  it("«Rivales por anunciar», never «TBD vs. TBD»; a card with names, untouched", () => {
+    expect(splitEventName("UFC Fight Night: TBD vs. TBD")).toEqual({ series: "UFC Fight Night", title: "Rivales por anunciar" });
+    expect(splitEventName("UFC 337: Strickland vs. Imavov")).toEqual({ series: "UFC 337", title: "Strickland vs. Imavov" });
   });
 });
 

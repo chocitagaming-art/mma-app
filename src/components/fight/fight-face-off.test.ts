@@ -66,6 +66,16 @@ function fight(extra: Partial<FightDetail> = {}): FightDetail {
 const texto = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
 describe("NextBoutFaceOff (ficha)", () => {
+  it("[fecha-velada] a card after midnight in Spain names its two days, here and on /fights/[id]; a fought one keeps its date", () => {
+    const vegas = { eventDate: "2027-01-16", startTime: "2027-01-17 01:00:00+00", prelimsTime: null, earlyPrelimsTime: null };
+    const night = "Noche del sáb 16 al dom 17 ene";
+    expect(texto(renderToStaticMarkup(createElement(NextBoutFaceOff, { fight: fight(vegas), count: 1, fighterId: 1 })))).toContain(night);
+    expect(texto(renderToStaticMarkup(createElement(FightPageFaceOff, { fight: fight(vegas) })))).toContain(`${night} · 02:00`);
+    const fought = texto(renderToStaticMarkup(createElement(FightPageFaceOff, { fight: fight({ ...vegas, winnerId: 1, method: "KO/TKO" }) })));
+    expect(fought).toContain("16 ene 2027");
+    expect(fought).not.toContain("Noche del");
+  });
+
   // d-7 «A + C» (T2): «Favorito de las casas» is the section's banda foco
   // (CasasFoco): HIS percentage is the protagonist figure, in his corner's
   // colour, and the bar is red filled against blue hatched. Until d-7 it was
@@ -531,6 +541,14 @@ describe("FightPageFaceOff · hero as mock-up A", () => {
 
 // [n-30] final/v2/evento-proximo.html §1: the main event from the waist up, like the home's hero.
 describe("EventMainFaceOff (upcoming event)", () => {
+  // [juez-6] centred, a night with its two days fills the line and left a «·» hanging
+  it("«hora de España» under a night with two days, beside a plain date", () => {
+    const head = (dateLabel: string) =>
+      renderToStaticMarkup(createElement(EventMainFaceOff, { fight: fight({}), head: null, dateLabel }));
+    expect(head("Noche del sáb 16 al dom 17 ene")).toContain("<b>Noche del sáb 16 al dom 17 ene</b><br/>hora de España");
+    expect(head("Sáb 5 dic")).toContain("<b>Sáb 5 dic</b> · hora de España");
+  });
+
   const url = (kind: string, name: string, side: "L" | "R") =>
     `https://www.ufc.com/images/styles/${kind}/s3/2026-03/${name}_${side}_03-28.png`;
   const BIO = "athlete_bio_full_body";

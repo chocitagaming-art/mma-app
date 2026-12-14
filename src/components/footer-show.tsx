@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { FooterEstelar, FooterEstelarHueco } from "@/components/footer-estelar";
@@ -41,6 +42,8 @@ export function FooterShow() {
   // «Volvemos hoy a las 16:00» all night (adversarial review 28-nov).
   const payload = useLiveNow(2 * 60_000);
   const now = useNow(60_000);
+  // com-2: on the page a link of the band leads to, that link is not drawn.
+  const pathname = usePathname();
   const live = payload?.phase === "live";
   const prelims = payload?.prelimsAt ? Date.parse(payload.prelimsAt) : NaN;
   const main = payload?.mainAt ? Date.parse(payload.mainAt) : NaN;
@@ -92,10 +95,12 @@ export function FooterShow() {
     };
   }, [wantId]);
 
+  const cardHref = live ? "/en-vivo" : `/eventos/${payload?.eventId}`;
+
   let side = null;
   if (modo && wantId != null) {
     if (estelar?.id !== wantId) side = <FooterEstelarHueco />;
-    else if (estelar.data) side = <FooterEstelar estelar={estelar.data} modo={modo} />;
+    else if (estelar.data) side = <FooterEstelar estelar={estelar.data} modo={modo} aqui={pathname} />;
   }
 
   return (
@@ -140,14 +145,11 @@ export function FooterShow() {
             )}
           </p>
         ) : null}
-        {ready && (live || hasCard) ? (
+        {ready && (live || hasCard) && pathname !== cardHref ? (
           <div className="p3__acts">
             {/* Outline button: the header already carries the red way into the live
               page (one --go per screen, DESIGN rule 3). */}
-            <Link
-              className="btn btn--line"
-              href={live ? "/en-vivo" : `/eventos/${payload?.eventId}`}
-            >
+            <Link className="btn btn--line" href={cardHref}>
               {live ? "Ir al directo" : "Ver la cartelera"}
               <ArrowIcon />
             </Link>

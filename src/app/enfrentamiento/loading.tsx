@@ -1,14 +1,13 @@
-import { DetailHeaderBody } from "@/components/broadcast/detail-header-body";
-import { Rotulo } from "@/components/broadcast/rotulo";
+import { EmptyMatchupHead, PickHead } from "@/components/matchup/empty-matchup-head";
 import { VsGlove } from "@/components/vs-glove";
 
 import "./enfrentamiento.css";
 
 // Loading UI for /enfrentamiento (r-15, final/carga.html «enfrentamiento»): the
-// page's own picker (.pick: the detail header with the page's one h1, then the
-// two corners with their real labels and empty boxes around the glove) and the
-// empty state under it (.enf-void, two .slot), the way MatchupClient draws the
-// page before both corners are set. Same classes as the page, so nothing jumps
+// page's own picker (.pick: its small heading, then the two corners with their
+// real labels and empty boxes around the glove) and the empty state under it
+// (.enf-void: the page's one h1 over the cage, two .slot, three bouts), the way
+// MatchupClient draws the page before both corners are set (enf-3). Same classes as the page, so nothing jumps
 // when it swaps in. Nothing here can be pressed or typed into: the boxes are
 // grey blocks (.sk), the button is a block, the slots are <div>s.
 
@@ -46,22 +45,10 @@ export default function EnfrentamientoLoading() {
       <p className="sr" role="status">
         Cargando el enfrentamiento…
       </p>
-      <section className="pick air" aria-labelledby="h1">
-        {/* The same header MatchupClient draws: its h1 is already the page's.
-            DetailHeaderBody, not DetailHeader: no "use client" from a loading.tsx
-            (its chunk would go out without the CSP nonce). */}
-        <DetailHeaderBody
-          kicker="Enfrentamiento"
-          meta={
-            <>
-              <b>Cualquier pareja</b> · el cara a cara sale al instante
-            </>
-          }
-          title="Arma tu enfrentamiento UFC"
-          sub="Fija las esquinas roja y azul: récords, físico, golpeo y grappling lado a lado. Después, la predicción del modelo con su porqué."
-        />
-        <div className="wrap" aria-hidden="true">
-          <div className="pick__in">
+      <section className="pick air" aria-labelledby="pick-t">
+        <div className="wrap">
+          <PickHead />
+          <div className="pick__in" aria-hidden="true">
             <PickCorner corner={CORNERS[0]} />
             <div className="pick__vs">
               <VsGlove size={46} />
@@ -70,16 +57,11 @@ export default function EnfrentamientoLoading() {
           </div>
         </div>
       </section>
-      <section className="band air enf-void" aria-hidden="true">
-        <div className="wrap">
-          <Rotulo
-            title="Construye tu enfrentamiento"
-            meta={
-              <>
-                <b>Dos esquinas</b> · cualquier pareja, de cualquier época
-              </>
-            }
-          />
+      <section className="cara air enf-void" aria-labelledby="h1">
+        <div className="cara__fondo" aria-hidden="true" />
+        <div className="cara__velo" aria-hidden="true" />
+        <EmptyMatchupHead count={<span className="sk sk--l inline-block w-36 align-middle" aria-hidden="true" />} />
+        <div className="wrap" aria-hidden="true">
           <div className="void__grid">
             {CORNERS.map((corner) => (
               <div key={corner.side} className={corner.slot}>
@@ -89,13 +71,19 @@ export default function EnfrentamientoLoading() {
                 <span>Escribe un nombre arriba o toca aquí</span>
               </div>
             ))}
+            <div className="void__vs">
+              <VsGlove size={72} />
+            </div>
           </div>
-          <p className="void__p">
-            Elige dos luchadores para ver el cara a cara con récords, físico, golpeo y grappling, además del historial
-            directo y la predicción del modelo.
-          </p>
+          <p className="lbl">Combates de verdad para empezar</p>
+          <div className="qp">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="sk h-[72px]" />
+            ))}
+          </div>
           <div className="void__acts">
-            {/* «Ver la plantilla» (.btn, 48 px). */}
+            {/* «Probar con el estelar» and «Ver la plantilla» (.btn, 48 px). */}
+            <span className="sk h-12 w-64" />
             <span className="sk h-12 w-52" />
           </div>
         </div>

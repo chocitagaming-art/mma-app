@@ -1,6 +1,7 @@
 import { JaulaBand } from "@/components/broadcast/jaula-band";
 import { ListHeader } from "@/components/broadcast/list-header";
 import { Rotulo } from "@/components/broadcast/rotulo";
+import { GROUP_LABEL, type DivisionGroup } from "@/lib/ranking-jumps";
 
 import "./clasificacion.css";
 
@@ -11,20 +12,20 @@ import "./clasificacion.css";
 // own classes (globals.css, .ranking-jumpbar), so it is exactly as tall and
 // the cards below do not move when the page swaps in.
 
-const LABELS: [label: string, groupStart: boolean][] = [
-  ["P4P", false],
-  ["P4P (F)", false],
-  ["Mosca", true],
-  ["Gallo", false],
-  ["Pluma", false],
-  ["Ligero", false],
-  ["Wélter", false],
-  ["Medio", false],
-  ["Semipesado", false],
-  ["Pesado", false],
-  ["Paja (F)", true],
-  ["Mosca (F)", false],
-  ["Gallo (F)", false],
+const LABELS: [label: string, startOf?: DivisionGroup][] = [
+  ["P4P", "p4p"],
+  ["P4P (F)"],
+  ["Mosca", "men"],
+  ["Gallo"],
+  ["Pluma"],
+  ["Ligero"],
+  ["Wélter"],
+  ["Medio"],
+  ["Semipesado"],
+  ["Pesado"],
+  ["Paja (F)", "women"],
+  ["Mosca (F)"],
+  ["Gallo (F)"],
 ];
 
 // <div>s, not ol > li: the e2e specs wait for `main ol > li` to know the real
@@ -73,8 +74,9 @@ export default function ClasificacionLoading() {
       <div className="air ranking-jumpbar" aria-hidden="true">
         <div className="jump__in">
           <ul className="ranking-jumpbar-list">
-            {LABELS.map(([label, groupStart]) => (
-              <li key={label} data-group-start={groupStart ? "" : undefined}>
+            {LABELS.map(([label, startOf], i) => (
+              <li key={label} data-group-start={startOf && i > 0 ? "" : undefined}>
+                {startOf ? <span className="jump__g">{GROUP_LABEL[startOf]}</span> : null}
                 <span className="ranking-jumpbar-link">{label}</span>
               </li>
             ))}

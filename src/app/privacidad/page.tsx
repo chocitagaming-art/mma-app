@@ -88,13 +88,17 @@ export const metadata: Metadata = {
 // A message sent by e-mail is not stored by this web, but ImprovMX (forwarder)
 // and Google (Gmail inbox) handle it, so point 4 lists them; point 7 (minors)
 // covers both channels.
+// 14-dic-2026 (glob-12): /videos is a tab of /tendencias since 29-nov (a 308), so
+// the text names only /tendencias; and the «▶ Shorts» button is not only on the home.
+// 15-dic-2026 (Codex): since 1-dic the short plays IN the box (ticker-shorts.tsx,
+// ClickToPlay); the text still said that no player was loaded there.
 
 export default function PrivacidadPage() {
   return (
     <LegalPage
       doc="privacidad"
       titulo="Privacidad"
-      actualizado="10 de diciembre de 2026"
+      actualizado="15 de diciembre de 2026"
       entradilla={
         <>
           Resumen: <strong>no hay cuentas, esta web no usa cookies y no se vende
@@ -270,7 +274,7 @@ export default function PrivacidadPage() {
         <p>
           <strong>Los vídeos: YouTube.</strong> UFC TV, el directo de la velada, el careo
           oficial, la rueda de prensa y el vídeo del pesaje (en /en-vivo y en la página de
-          cada evento), /videos, /tendencias, las noticias y vídeos de la portada,
+          cada evento), /tendencias, las noticias y vídeos de la portada,
           los vídeos de cada combate y las peleas del Ala de Combate del Salón de
           la Fama se ven con el reproductor de{" "}
           <strong>YouTube</strong>, un servicio de <strong>Google</strong> (en la
@@ -307,26 +311,28 @@ export default function PrivacidadPage() {
           </li>
           <li>
             <strong>Lo que espera a que pulses.</strong> En el careo oficial, en la rueda de
-            prensa y en el vídeo del pesaje (en /en-vivo y en la página de cada evento), en /videos, en
+            prensa y en el vídeo del pesaje (en /en-vivo y en la página de cada evento), en
             /tendencias, en las noticias y vídeos de la portada, en los vídeos de
             cada combate y en las peleas del Ala de Combate del Salón de la Fama
             se ve primero una miniatura, y el reproductor solo se carga cuando
             pulsas «play». La miniatura sí se descarga de un servidor de YouTube
             (i.ytimg.com).
-            En /videos, en
-            /tendencias, en las noticias y vídeos de la portada y en el Salón de
+            En /tendencias, en las noticias y vídeos de la portada y en el Salón de
             la Fama, al abrir un vídeo se quita el reproductor que hubiera
             (UFC TV o el directo, aunque lo hubieras puesto tú): nunca
             suenan dos a la vez, y al cerrarlo lo que habías puesto no vuelve
             solo.
           </li>
           <li>
-            <strong>Los shorts de la portada.</strong> El botón «▶ Shorts» de
-            la cinta de resultados de arriba abre un recuadro con la miniatura
+            <strong>Los shorts de la UFC.</strong> El botón «▶ Shorts» de
+            la cinta de resultados de arriba (en la portada, en la ficha de cada
+            luchador y en /en-vivo) abre un recuadro con la miniatura
             del short más reciente de la UFC, que se descarga de un servidor de
-            YouTube (i.ytimg.com) al abrirlo. Aquí no se carga ningún reproductor:
-            al pulsar la miniatura, el short se abre en YouTube, en otra pestaña,
-            y desde ese momento se aplican sus condiciones.
+            YouTube (i.ytimg.com) al abrirlo. El reproductor solo se carga cuando
+            pulsas la miniatura, y el short se ve ahí mismo, quitando el que
+            hubiera en marcha; al cerrar el recuadro o pasar al siguiente, se
+            quita. El enlace «Ver en YouTube» lo abre en YouTube, en otra
+            pestaña, y desde ese momento se aplican sus condiciones.
           </li>
           <li>
             <strong>Lo que hace el reproductor al cargarse</strong> (medido el 29

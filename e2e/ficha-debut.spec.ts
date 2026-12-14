@@ -76,10 +76,10 @@ async function openFighter(page: Page, fighter: Case): Promise<void> {
   const heading = page.locator("h1").first();
   await expect(heading).toBeVisible();
   await expect(heading).toContainText(fighter.name);
-  // The data strip is out: «Altura» is always drawn, with or without a value.
+  // The data strip is out. Not through one row: what is missing is left out (luch-10).
   // s22 (tanda 4): the strip is a <dl> now (final/ficha.html .ttape), so the
   // label is a <dt> and its value the <dd> next to it; it was two <p>.
-  await expect(page.locator("dt").filter({ hasText: /^Altura$/ }).first()).toBeVisible();
+  await expect(page.locator(".ttape dt").first()).toBeVisible();
 }
 
 for (const fighter of CASES) {

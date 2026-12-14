@@ -192,6 +192,8 @@ describe("LiveIdle · the head of the room (every day)", () => {
     expect(text(html)).toContain("Se enciende sola en la madrugada del sábado 16 al domingo 17 de enero, a las 02:00");
     expect(html).not.toContain("sala__week");
     expect(html).not.toContain("sala__hoy");
+    // [fecha-velada] and the line under the names, the two days too (it said «dom 17 ene 02:00»)
+    expect(text(html)).toContain("Noche del sáb 16 al dom 17 ene · 02:00");
   });
 
   it("no next event: «Ver próximos eventos», no panel, no week", () => {
