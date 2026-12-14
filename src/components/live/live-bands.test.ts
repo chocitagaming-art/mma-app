@@ -799,4 +799,15 @@ describe("LiveStatsBand · [t6-4] el titular con cola tras la cifra", () => {
     const view = { ...base, headline: { lead: "Luna gana a Topuria", strong: "a los puntos", small: null } };
     expect(band(view, { stats: statsOf(view) })).toContain('<h3 class="titular">Luna gana a Topuria <b>a los puntos</b></h3>');
   });
+
+  // pel-3 (14-dic): the favourite of the previa in the colour of his corner.
+  it.each([
+    ["blue", '<b class="t-blue">Aliskerov</b>'],
+    ["red", "<b>Aliskerov</b>"],
+  ] as const)("el apellido del favorito, esquina %s: %s", (strongCorner, markup) => {
+    const base = viewOf("resultado", 6, "finished");
+    const headline = { lead: "Las casas ven más claro a", strong: "Aliskerov", strongCorner, small: null };
+    const view = { ...base, headline };
+    expect(band(view, { stats: statsOf(view) })).toContain(markup);
+  });
 });

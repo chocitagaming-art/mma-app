@@ -253,6 +253,7 @@ function previaHeadline(rows: LiveRow[]): LiveHeadline {
   return {
     lead: "Las casas ven más claro a",
     strong: last(top.name),
+    strongCorner: top.corner,
     small: `${top.pct} % ante ${last(under.name)}.`,
   };
 }

@@ -248,6 +248,8 @@ describe("buildLiveView · the seven states", () => {
     expect(view.headline).toEqual({
       lead: "Las casas ven más claro a",
       strong: "Aliskerov",
+      // pel-3: his name goes in his corner's colour, not always in red.
+      strongCorner: "blue",
       small: "84 % ante Cannonier.",
     });
   });

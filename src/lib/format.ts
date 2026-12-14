@@ -42,8 +42,9 @@ export function formatCount(value: number): string {
   return COUNT_FORMAT.format(value);
 }
 
+/** «51 %», with a no-break space (RAE): the figure and its sign never part (com-3). */
 export function formatPercentage(value: number) {
-  return `${Math.round(value * 100)}%`;
+  return `${Math.round(value * 100)}\u00a0%`;
 }
 
 /**

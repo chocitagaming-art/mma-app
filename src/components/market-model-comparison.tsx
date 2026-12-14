@@ -490,7 +490,7 @@ export function ModelPanel({ redName, blueName, market }: { redName: string; blu
 function BoardFoot({ children }: { children?: ReactNode }) {
   return (
     <p className="fb-foot">
-      El modelo acierta en torno al {MODEL_ACCURACY_LABEL.replace("~", "").replace("%", " %")} de las peleas en sus pruebas: es una
+      El modelo acierta en torno al {MODEL_ACCURACY_LABEL.replace("~", "")} de las peleas en sus pruebas: es una
       estimación, no una certeza.{children ? <> {children}</> : null} <ComoCalculamos />
     </p>
   );

@@ -1,6 +1,12 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// The 404's search box goes to what it finds (useRouter needs a mounted router).
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ push() {} }),
+}));
 
 import ErrorPage from "@/app/error";
 import GlobalError from "@/app/global-error";

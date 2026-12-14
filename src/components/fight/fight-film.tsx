@@ -186,7 +186,8 @@ export function FightFilm({
     <figure className={beside ? "pfilm pfilm--beside" : "pfilm"}>
       {titular ? (
         <Titular secondary className="pfilm__tit">
-          {titular.lead} <b>{titular.hi}</b> a <b>{titular.lo}</b>
+          {titular.lead} <b className={titular.hiCorner === "blue" ? "t-blue" : undefined}>{titular.hi}</b> a{" "}
+          <b className={titular.hiCorner === "blue" ? undefined : "t-blue"}>{titular.lo}</b>
         </Titular>
       ) : null}
 

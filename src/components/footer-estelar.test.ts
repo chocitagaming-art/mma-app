@@ -27,8 +27,16 @@ const estelar: Estelar = {
   casas: { roja: 59, azul: 41 },
 };
 
-const html = (e: Estelar, modo: "semana" | "directo") =>
-  renderToStaticMarkup(createElement(FooterEstelar, { estelar: e, modo }));
+const html = (e: Estelar, modo: "semana" | "directo", aqui?: string) =>
+  renderToStaticMarkup(createElement(FooterEstelar, { estelar: e, modo, aqui }));
+
+describe("FooterEstelar · com-2: never a link to the page it is on", () => {
+  it.each(["semana", "directo"] as const)("%s: «cara a cara» on every page but the fight's own", (modo) => {
+    expect(html(estelar, modo, "/eventos/1105")).toContain('href="/fights/21245"');
+    expect(html(estelar, modo, "/fights/2124")).toContain('href="/fights/21245"');
+    expect(html(estelar, modo, "/fights/21245")).not.toContain("/fights/21245");
+  });
+});
 
 describe("FooterEstelar · the week before", () => {
   const out = html(estelar, "semana");

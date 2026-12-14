@@ -334,7 +334,8 @@ describe("FightFilm · la película de la ficha", () => {
     const h = filmHeadline("Sousa", "Miranda", t.red.final, t.blue.final);
     expect(h).not.toBeNull();
     const out = html();
-    const tit = `<p class="titular titular--b pfilm__tit">${h!.lead} <b>${h!.hi}</b> a <b>${h!.lo}</b></p>`;
+    // pel-3: Sousa (red) is ahead, so the second figure is the blue corner's.
+    const tit = `<p class="titular titular--b pfilm__tit">${h!.lead} <b>${h!.hi}</b> a <b class="t-blue">${h!.lo}</b></p>`;
     expect(out).toContain(tit);
     expect(out.indexOf(tit)).toBeLessThan(out.indexOf('class="pfilm__now"'));
   });
