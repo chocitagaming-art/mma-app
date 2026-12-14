@@ -18,6 +18,7 @@ import {
   isDecisionMethod,
 } from "@/lib/format";
 import { fightLivePhase, type FightLivePhase } from "@/lib/fight-live";
+import { halfBodyPair } from "@/lib/fighter-photo";
 import { firstSegmentStart } from "@/lib/live-event";
 import { liveStatusLabel, type LiveFightStats } from "@/lib/live-stats";
 import { marketFavorite } from "@/lib/odds";
@@ -725,8 +726,11 @@ export function EventMainFaceOff({
   /** «Sáb 5 dic 2026», the rótulo's date in Spain's time. */
   dateLabel: string;
 }) {
-  const red = { ...fightCompetitorToFaceOff(fight.red, fight.weightClass), rank: ranks?.red ?? null };
-  const blue = { ...fightCompetitorToFaceOff(fight.blue, fight.weightClass), rank: ranks?.blue ?? null };
+  // [n-30] From the waist up, as in the mock-up, and both with the same kind of photo.
+  const [red, blue] = halfBodyPair<FaceOffFighter>(
+    { ...fightCompetitorToFaceOff(fight.red, fight.weightClass), rank: ranks?.red ?? null },
+    { ...fightCompetitorToFaceOff(fight.blue, fight.weightClass), rank: ranks?.blue ?? null },
+  );
   const times = {
     startTime: fight.startTime ?? null,
     prelimsTime: fight.prelimsTime ?? null,

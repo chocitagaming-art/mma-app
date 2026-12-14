@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pickBodyPhoto, pickBodyPhotoUrl, pickCornerBodyPhoto } from "@/lib/fighter-photo";
+import { halfBodyPair, pickBodyPhoto, pickBodyPhotoUrl, pickCornerBodyPhoto, toHalfBody } from "@/lib/fighter-photo";
 
 const STANDING = "https://cdn.example.com/standing.png";
 const FULL = "https://cdn.example.com/full-body.png";
@@ -141,5 +141,40 @@ describe("pickBodyPhoto", () => {
   it("sin foto, nada", () => {
     expect(pickBodyPhoto("Nadie Nadie", null)).toBeNull();
     expect(pickBodyPhoto("Nadie Nadie", undefined)).toBeNull();
+  });
+});
+
+// [n-30] The mockups of the home and of the upcoming event draw the two fighters from the waist
+// up: ufc.com's bio cut, not the standing figure the face-off picks first.
+describe("toHalfBody / halfBodyPair", () => {
+  type Urls = Parameters<typeof toHalfBody>[0];
+  const both: Urls = { fullBodyUrl: FULL_L, standingBodyUrl: STANDING, standingBodyUrlL: STANDING_L, standingBodyUrlR: STANDING_R };
+  const onlyBio: Urls = { fullBodyUrl: FULL_L, standingBodyUrl: null, standingBodyUrlL: null, standingBodyUrlR: null };
+  const onlyStanding: Urls = { ...both, fullBodyUrl: null };
+  const none: Urls = { ...onlyBio, fullBodyUrl: null };
+
+  it("with a bio cut the standing photos go, so the corner paints the bio", () => {
+    expect(toHalfBody(both)).toEqual(onlyBio);
+  });
+
+  it("without one (or with another kind of photo) nothing changes", () => {
+    expect(toHalfBody(onlyStanding)).toEqual(onlyStanding);
+    expect(toHalfBody({ ...both, fullBodyUrl: FULL })).toEqual({ ...both, fullBodyUrl: FULL });
+    expect(toHalfBody(none)).toEqual(none);
+  });
+
+  it("both have it: both from the waist up", () => {
+    expect(halfBodyPair(both, both)).toEqual([onlyBio, onlyBio]);
+  });
+
+  it("one lacks it and both have the standing one: both standing, in either corner", () => {
+    expect(halfBodyPair(both, onlyStanding)).toEqual([both, onlyStanding]);
+    expect(halfBodyPair(onlyStanding, both)).toEqual([onlyStanding, both]);
+  });
+
+  it("no photo in common: each keeps the best it has", () => {
+    expect(halfBodyPair(onlyBio, onlyStanding)).toEqual([onlyBio, onlyStanding]);
+    expect(halfBodyPair(both, none)).toEqual([onlyBio, none]);
+    expect(halfBodyPair(none, none)).toEqual([none, none]);
   });
 });

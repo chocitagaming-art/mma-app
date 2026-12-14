@@ -11,6 +11,7 @@ import { EventCountdown } from "@/components/home/event-countdown";
 import { LiveCtaButton } from "@/components/live/live-cta-button";
 import { SearchHero } from "@/components/search-hero";
 import { splitEventName } from "@/lib/event-card";
+import { toHalfBody } from "@/lib/fighter-photo";
 import { rankPlate } from "@/lib/fighter-rank";
 import { formatDate, formatRecord, formatWeightClass } from "@/lib/format";
 import { carteleraLabel, panelWhen, predictLink } from "@/lib/home-hero";
@@ -175,16 +176,9 @@ function cornerOf(c: FightCompetitor, division: string | null, rank: number | nu
   if (c.id == null) {
     return { id: null, name: "Por confirmar", record: "—", headshotUrl: null, division, rank: null };
   }
-  const fighter = { ...fightCompetitorToFaceOff(c, division), rank: rankPlate(rank) };
-  // The maquette's portrait (final/v2/portada.html §1): ufc.com's
-  // athlete_bio_full_body cut, head to waist at 460×700, over the standing
-  // figure (185×649: small on desktop, blurry cut at the waist). The face-off
-  // picks the standing photo first whenever there is one, so it is left out
-  // here; FighterFullBody still turns the bio to face the centre by its token.
-  if (fighter.fullBodyUrl?.includes("athlete_bio_full_body")) {
-    return { ...fighter, standingBodyUrl: null, standingBodyUrlL: null, standingBodyUrlR: null };
-  }
-  return fighter;
+  // The maquette's portrait (final/v2/portada.html §1), from the waist up;
+  // FighterFullBody still turns it to face the centre by its token.
+  return toHalfBody({ ...fightCompetitorToFaceOff(c, division), rank: rankPlate(rank) });
 }
 
 /**

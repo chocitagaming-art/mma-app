@@ -678,6 +678,26 @@
   .evd .cara__foot .ev-act {
     margin-top: var(--s5);
   }
+  /* [n-30] The cage's lit top rail (18-26 % of the photo) ran behind the heads,
+     at a height that changes with the headline's lines. The photo starts higher,
+     with the rail out of the band, so only the mesh is behind the two fighters
+     (the owner, 13-dic: no line across face, neck or chest, and no shadow). */
+  .evd .cara--evento .cara__fondo {
+    top: -38%;
+  }
+  /* the mesh dimmed behind the header's words only: gone before the heads */
+  .evd .cara--evento .cara__velo {
+    background:
+      linear-gradient(180deg, rgba(8, 8, 10, 0.62), rgba(8, 8, 10, 0.62) 200px, transparent 310px),
+      linear-gradient(180deg, rgba(8, 8, 10, 0.35), rgba(8, 8, 10, 0.2) 45%, rgba(8, 8, 10, 0.92));
+  }
+  /* the bio cut at its own proportion (460×700) against the centre panel; a
+     narrower column cuts both sides alike, so the head stays in */
+  @media (min-width: 901px) {
+    .evd .cara--evento .cara__ph[data-photo-kind="bio"] > img {
+      max-width: calc(540px * 460 / 700);
+    }
+  }
 
   /* ---------- 2 · the card ---------- */
   .evd .card-top {

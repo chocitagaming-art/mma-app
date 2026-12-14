@@ -1452,10 +1452,11 @@ textarea.inp{min-height:216px;resize:vertical}
    (185×649) is cut at the waist instead (165 %). The stage is the first screen under the real
    header (--cabecera-h): the names of the two corners and the countdown stay on it. */
 .cara--portada{--stage:clamp(600px,calc(100svh - var(--cabecera-h)),860px)}
-/* the standing figure, at any width: from the top, at 165 % of its box (= head to waist).
+/* the standing figure, at any width: from the top, at 165 % of its box (= head to waist); the
+   upcoming event's face-off (.cara--evento, n-30) cuts it the same way.
    !important: FighterFullBody sets `items-end` and `h-full` as Tailwind utilities, a later layer */
-.cara--portada .cara__ph[data-photo-kind="standing"]{align-items:flex-start!important}
-.cara--portada .cara__ph[data-photo-kind="standing"]>img{height:165%!important}
+:is(.cara--portada,.cara--evento) .cara__ph[data-photo-kind="standing"]{align-items:flex-start!important}
+:is(.cara--portada,.cara--evento) .cara__ph[data-photo-kind="standing"]>img{height:165%!important}
 .cara--portada .cara__fondo{background:var(--img-pabellon) center 36%/cover no-repeat}
 .cara--portada .cara__fondo::before{background:linear-gradient(100deg,rgba(210,10,10,.5),rgba(210,10,10,.1) 62%,transparent)}
 .cara--portada .cara__fondo::after{background:linear-gradient(260deg,rgba(10,95,194,.54),rgba(10,95,194,.1) 62%,transparent)}

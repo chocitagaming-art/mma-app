@@ -29,7 +29,42 @@ export function pickBodyPhoto(name: string, url: string | null | undefined): Bod
   const local = localBody(name);
   if (local) return { src: local.src, fit: local.fit };
   if (!url) return null;
-  return { src: url, fit: url.includes("athlete_bio_full_body") ? "cover-top" : "contain-bottom" };
+  return { src: url, fit: isBioCut(url) ? "cover-top" : "contain-bottom" };
+}
+
+/** ufc.com's bio cut: head to mid-thigh, 460×700 (`full_body_url`, despite the name). */
+function isBioCut(url: string | null | undefined): boolean {
+  return url?.includes("athlete_bio_full_body") ?? false;
+}
+
+type BodyUrls = {
+  fullBodyUrl?: string | null;
+  standingBodyUrl?: string | null;
+  standingBodyUrlL?: string | null;
+  standingBodyUrlR?: string | null;
+};
+
+/**
+ * The fighter from the waist up (final/v2, the home's hero and the upcoming
+ * event): the bio cut over the standing figure (185×649: small on desktop). A
+ * corner picks the standing photo first whenever there is one, so it is left
+ * out. Without a bio cut, unchanged.
+ */
+export function toHalfBody<T extends BodyUrls>(fighter: T): T {
+  if (!isBioCut(fighter.fullBodyUrl)) return fighter;
+  return { ...fighter, standingBodyUrl: null, standingBodyUrlL: null, standingBodyUrlR: null };
+}
+
+/**
+ * [n-30] Both corners from the waist up and with the SAME kind of photo: the
+ * bio cut when both have it; the standing one when only one does and both have
+ * that. With no kind in common, each keeps the best it has.
+ */
+export function halfBodyPair<T extends BodyUrls>(red: T, blue: T): [T, T] {
+  const standing = (f: T) => Boolean(f.standingBodyUrl ?? f.standingBodyUrlL ?? f.standingBodyUrlR);
+  const onlyOneBio = isBioCut(red.fullBodyUrl) !== isBioCut(blue.fullBodyUrl);
+  if (onlyOneBio && standing(red) && standing(blue)) return [red, blue];
+  return [toHalfBody(red), toHalfBody(blue)];
 }
 
 // --- F1 Tanda 4: espejo DEFINITIVO del cara a cara ---------------------------

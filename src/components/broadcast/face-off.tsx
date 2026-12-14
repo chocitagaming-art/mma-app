@@ -292,7 +292,9 @@ export function FaceOff({
           : variant === "portada"
             ? // `dark`: the shadcn tokens of the search box inside go dark too, also with the light theme.
               "cara cara--portada air dark"
-            : "cara air"
+            : variant === "evento"
+              ? "cara cara--evento air"
+              : "cara air"
       }
       data-face-off={DATA_FACE_OFF[variant]}
       id={id}

@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import { cardShortName, FightPageFaceOff, NextBoutFaceOff } from "@/components/fight/fight-face-off";
+import { cardShortName, EventMainFaceOff, FightPageFaceOff, NextBoutFaceOff } from "@/components/fight/fight-face-off";
 import { FightPredictionProvider } from "@/components/market-model-comparison";
 import type { LiveFightStats } from "@/lib/live-stats";
 import type { FightCompetitor, FightDetail } from "@/lib/types";
@@ -526,5 +526,46 @@ describe("FightPageFaceOff · hero as mock-up A", () => {
     );
     expect(html).toContain('role="timer"');
     expect(texto(html)).not.toContain("Aún no se ha disputado");
+  });
+});
+
+// [n-30] final/v2/evento-proximo.html §1: the main event from the waist up, like the home's hero.
+describe("EventMainFaceOff (upcoming event)", () => {
+  const url = (kind: string, name: string, side: "L" | "R") =>
+    `https://www.ufc.com/images/styles/${kind}/s3/2026-03/${name}_${side}_03-28.png`;
+  const BIO = "athlete_bio_full_body";
+  const STANDING = "event_fight_card_upper_body_of_standing_athlete";
+  const withPhotos = (c: FightCompetitor, name: string, side: "L" | "R", bio = true): FightCompetitor => ({
+    ...c,
+    fullBodyUrl: bio ? url(BIO, name, side) : null,
+    standingBodyUrl: url(STANDING, name, side),
+  });
+  const kinds = (html: string) => [...html.matchAll(/data-photo-kind="(\w+)"/g)].map((m) => m[1]);
+  const render = (extra: Partial<FightDetail>) =>
+    renderToStaticMarkup(createElement(EventMainFaceOff, { fight: fight(extra), head: null, dateLabel: "5 dic 2026" }));
+  const red = corner(1, "Israel Adesanya");
+  const blue = corner(2, "Shara Magomedov");
+
+  it("both corners take the bio cut, not the standing figure", () => {
+    const html = render({ red: withPhotos(red, "ADESANYA", "L"), blue: withPhotos(blue, "MAGOMEDOV", "R") });
+    expect(kinds(html)).toEqual(["bio", "bio"]);
+    expect(html).not.toContain(STANDING);
+    expect(html).toMatch(/<section class="cara cara--evento air" data-face-off="event"/);
+  });
+
+  it("one without it: both standing, never one of each", () => {
+    const html = render({ red: withPhotos(red, "ADESANYA", "L"), blue: withPhotos(blue, "MAGOMEDOV", "R", false) });
+    expect(kinds(html)).toEqual(["standing", "standing"]);
+  });
+
+  it("no photo at all: the silhouettes, as before", () => {
+    expect(kinds(render({}))).toEqual(["silhouette", "silhouette"]);
+  });
+
+  it("the fight page and the fighter page keep the standing photo", () => {
+    const photos = { red: withPhotos(red, "ADESANYA", "L"), blue: withPhotos(blue, "MAGOMEDOV", "R") };
+    const page = renderToStaticMarkup(createElement(FightPageFaceOff, { fight: fight({ ...photos, winnerId: 1, method: "KO/TKO" }) }));
+    expect(kinds(page)).toEqual(["standing", "standing"]);
+    expect(page).not.toContain("cara--evento");
   });
 });
