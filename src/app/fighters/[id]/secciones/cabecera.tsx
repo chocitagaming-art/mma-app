@@ -13,7 +13,7 @@ import { FocoCifra } from "@/components/fighter/foco-cifra";
 import { FighterSocialLinks } from "@/components/fighter/fighter-social-links";
 import { Cartel } from "@/components/cartel";
 import { PlateFace } from "@/components/plate-face";
-import { computeDivisionHistory, formatDivisionStint } from "@/lib/division-history";
+import { computeDivisionHistory, formatDivisionStint, isRetired } from "@/lib/division-history";
 import { fighterExternalLinks } from "@/lib/external-links";
 import { buildRacha } from "@/lib/ficha-view";
 import { HOMONYM_SEPARATOR, homonymSuffix } from "@/lib/fighter-display-name";
@@ -68,11 +68,14 @@ export function CabeceraSection({
   detail,
   fullHistory,
   upcomingBouts,
+  inHallOfFame = false,
 }: {
   detail: FichaDetail;
   /** The whole career, UFC and ESPN (mergeFightHistories). */
   fullHistory: FighterHistoryItem[];
   upcomingBouts: FichaUpcomingBout[];
+  /** In the Hall of Fame for the career (not for one fight): isRetired. */
+  inHallOfFame?: boolean;
 }) {
   const { fighter, history, ufcRecord } = detail;
 
@@ -99,7 +102,8 @@ export function CabeceraSection({
   const careerRecord = formatRecord(fighter.wins, fighter.losses, fighter.draws);
   const { ufcRecordLabel, ufcFights, fightsLabel } = recordLabels(ufcRecord, fullHistory);
 
-  const divisionStints = computeDivisionHistory(history);
+  const retired = isRetired({ inHallOfFame, fights: fullHistory, hasUpcomingBout: upcomingBouts.length > 0 });
+  const divisionStints = computeDivisionHistory(history, { retired });
   const externalLinks = fighterExternalLinks(fighter);
   const socialLinks = buildFighterSocialLinks(detail.socialProfiles, fighter.name);
 
@@ -109,14 +113,14 @@ export function CabeceraSection({
     octagonDebut: fighter.octagonDebut,
   });
 
-  // The data strip (.ttape): optional fields are left out when missing, no gaps.
+  // The data strip (.ttape): what is missing is left out, never a «—» (luch-10).
   const bioItems: { label: string; content: ReactNode }[] = [
-    { label: "Altura", content: formatHeight(fighter.heightCm) },
-    { label: "Alcance", content: formatReach(fighter.reachCm) },
-    ...(fighter.legReachCm != null
+    ...(fighter.heightCm ? [{ label: "Altura", content: formatHeight(fighter.heightCm) }] : []),
+    ...(fighter.reachCm ? [{ label: "Alcance", content: formatReach(fighter.reachCm) }] : []),
+    ...(fighter.legReachCm
       ? [{ label: "Alcance de pierna", content: formatReach(fighter.legReachCm) }]
       : []),
-    { label: "Peso", content: formatWeight(fighter.weightGrams) },
+    ...(fighter.weightGrams ? [{ label: "Peso", content: formatWeight(fighter.weightGrams) }] : []),
     ...(age != null ? [{ label: "Edad", content: `${age} años` }] : []),
     ...(fighter.birthPlace ? [{ label: "Lugar de nacimiento", content: birthPlaceEs(fighter.birthPlace) }] : []),
     ...(fighter.trainsAt ? [{ label: "Gimnasio", content: fighter.trainsAt }] : []),
@@ -175,13 +179,16 @@ export function CabeceraSection({
                 <span className="plate">{`#${detail.ranking.position} ${formatDivision(detail.ranking.division)}`}</span>
               )
             ) : null}
-            <span className="plate plate--dim">{division ?? "Categoría no disponible"}</span>
-            <span className="plate plate--dim">
-              <Pais nationality={fighter.nationality} size="s" fallback="Nacionalidad no disponible" />
-            </span>
-            <span className="plate plate--dim">
-              {fighter.stance && /[a-z]/i.test(fighter.stance) ? `Guardia ${formatStance(fighter.stance).toLowerCase()}` : "Guardia desconocida"}
-            </span>
+            {/* luch-10: a plate only for what is known, never one that announces a gap */}
+            {division ? <span className="plate plate--dim">{division}</span> : null}
+            {countryNameEs(fighter.nationality) ? (
+              <span className="plate plate--dim">
+                <Pais nationality={fighter.nationality} size="s" />
+              </span>
+            ) : null}
+            {fighter.stance && /[a-z]/i.test(fighter.stance) ? (
+              <span className="plate plate--dim">{`Guardia ${formatStance(fighter.stance).toLowerCase()}`}</span>
+            ) : null}
           </div>
           {/* apellidos largos (banderas.html §4, option 3): from 11 letters in one word the
               letters narrow (ficha.css [data-long]); the box is the container --n is measured on */}
@@ -414,14 +421,16 @@ export function CabeceraSection({
         </div>
       </div>
       <div className="wrap">
-        <dl className="ttape">
-          {bioItems.map((item) => (
-            <div key={item.label}>
-              <dt className="lbl">{item.label}</dt>
-              <dd className="num num-m">{item.content}</dd>
-            </div>
-          ))}
-        </dl>
+        {bioItems.length > 0 ? (
+          <dl className="ttape">
+            {bioItems.map((item) => (
+              <div key={item.label}>
+                <dt className="lbl">{item.label}</dt>
+                <dd className="num num-m">{item.content}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
       </div>
     </section>
   );

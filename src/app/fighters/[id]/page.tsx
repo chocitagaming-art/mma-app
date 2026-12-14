@@ -11,6 +11,7 @@ import { getLastEventResults } from "@/lib/queries/events";
 import { getFighterDetail, getFighterStrikeProfile, getFighterUpcomingBouts } from "@/lib/queries/fighters";
 import { nextBoutDetail } from "@/lib/next-bout-detail";
 import { getFightDetail } from "@/lib/queries/fights";
+import { getHallOfFame } from "@/lib/queries/hall-of-fame";
 import { getFighterRankingHistory, getRankings } from "@/lib/queries/rankings";
 import { getSkillRadarEntries } from "@/lib/queries/skill-radar";
 import { buildResultsTicker } from "@/lib/results-ticker";
@@ -111,7 +112,7 @@ export default async function FighterDetailPage({
   // and if it fails the page does not: the next bout goes back to the
   // UpcomingBouts list, as before the face-off.
   const nextFightPromise = nextBoutDetail(upcomingPromise, getFightDetail);
-  const [detail, strikeProfile, upcomingBouts, rankingHistory, lastEvent, radarEntries, nextFight, rankings] =
+  const [detail, strikeProfile, upcomingBouts, rankingHistory, lastEvent, radarEntries, nextFight, rankings, hallOfFame] =
     await Promise.all([
       getFighterDetail(fighterId),
       getFighterStrikeProfile(fighterId),
@@ -122,6 +123,8 @@ export default async function FighterDetailPage({
       nextFightPromise,
       // Cached 1 h and never throws (empty on failure): the «· #9» of the plates.
       getRankings(),
+      // Cached 1 day and never throws either (empty on failure: no one is retired).
+      getHallOfFame(),
     ]);
 
   if (!detail) {
@@ -134,6 +137,7 @@ export default async function FighterDetailPage({
   // history (`detail.history`): the ESPN rows have no stats and mix promotions.
   const fullHistory = mergeFightHistories(detail.history, detail.espnHistory);
   const ticker = buildResultsTicker(lastEvent);
+  const inHallOfFame = [...hallOfFame.modern, ...hallOfFame.pioneer].some((i) => i.fighterId === fighter.id);
 
   const jsonLd = serializeJsonLd(
     buildFighterJsonLd({
@@ -175,7 +179,12 @@ export default async function FighterDetailPage({
         />
       ) : null}
 
-      <CabeceraSection detail={detail} fullHistory={fullHistory} upcomingBouts={upcomingBouts} />
+      <CabeceraSection
+        detail={detail}
+        fullHistory={fullHistory}
+        upcomingBouts={upcomingBouts}
+        inHallOfFame={inHallOfFame}
+      />
       <ProximoSection
         fighterId={fighter.id}
         nextFight={nextFight}
