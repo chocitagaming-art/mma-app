@@ -183,7 +183,7 @@ describe("/privacidad cuenta lo que hace el reproductor de YouTube", () => {
   // thumbnail (from i.ytimg.com) that opens it on YouTube in another tab, no
   // player on the page. The text has to say that, and no longer the old one.
   it("los shorts de la cinta: solo la miniatura baja de YouTube y el short se abre en YouTube, sin reproductor aquí", () => {
-    const inicio = texto.indexOf("Los shorts de la portada.");
+    const inicio = texto.indexOf("Los shorts de la UFC.");
     const vineta = texto.slice(inicio, texto.indexOf("Lo que hace el reproductor", inicio));
     expect(inicio).toBeGreaterThan(-1);
     expect(vineta).toMatch(/«▶ Shorts»/);
@@ -191,6 +191,8 @@ describe("/privacidad cuenta lo que hace el reproductor de YouTube", () => {
     expect(vineta).toMatch(/i\.ytimg\.com/);
     expect(vineta).toMatch(/en YouTube, en otra pestaña/);
     expect(vineta).toMatch(/no se carga ningún reproductor/);
+    // glob-12: the button is not only on the home
+    expect(vineta).toMatch(/en la portada, en la ficha de cada luchador y en \/en-vivo/);
   });
 
   it("ya no habla de los shorts de la cabecera con «play» y «Siguiente» dentro de la página", () => {
@@ -198,7 +200,7 @@ describe("/privacidad cuenta lo que hace el reproductor de YouTube", () => {
     expect(texto).not.toMatch(/en los shorts, también «Siguiente»/);
     expect(texto).not.toMatch(/Cuando un short acaba/);
     const inicio = texto.indexOf("Lo que espera a que pulses.");
-    const vineta = texto.slice(inicio, texto.indexOf("Los shorts de la portada.", inicio));
+    const vineta = texto.slice(inicio, texto.indexOf("Los shorts de la UFC.", inicio));
     expect(vineta).toMatch(/cuando pulsas «play»/);
     expect(vineta).not.toMatch(/short/);
   });
@@ -315,8 +317,14 @@ describe("/privacidad cuenta lo que hace el reproductor de YouTube", () => {
     // 2-dic, los pósters de los reproductores pasan a ser la miniatura real.
     // El 8-dic [d-6], la rueda de prensa entra en la lista de vídeos. El
     // 10-dic [c3] vuelve el correo contacto@, que ya entrega (c8, ImprovMX),
-    // junto al formulario en los puntos 5 y 6.
-    expect(texto).toContain("Última actualización: 10 de diciembre de 2026");
+    // junto al formulario en los puntos 5 y 6. El 14-dic [glob-12], fuera
+    // /videos (es una pestaña de /tendencias desde el 29-nov).
+    expect(texto).toContain("Última actualización: 14 de diciembre de 2026");
+  });
+
+  it("no nombra /videos, que ya no es una página: sus vídeos están en /tendencias (glob-12)", () => {
+    expect(texto).not.toContain("/videos");
+    expect(texto.match(/\/tendencias/g)?.length).toBeGreaterThanOrEqual(3);
   });
 
   // 2-dic-2026 (el dueño): el póster de las peleas del Salón, de UFC TV y del
