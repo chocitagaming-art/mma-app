@@ -221,7 +221,8 @@ export async function searchEvents(
     `SELECT e.id, e.name, e.event_date::text AS event_date, e.location, e.image_url,
             e.start_time::text AS start_time, e.prelims_time::text AS prelims_time,
             e.early_prelims_time::text AS early_prelims_time,
-            (e.status = 'upcoming' AND e.event_date >= CURRENT_DATE) AS to_come
+            -- the base counts in UTC: a night that starts at 02:00 in Spain is already «yesterday» at 01:00
+            (e.status = 'upcoming' AND (e.event_date >= CURRENT_DATE OR e.start_time > now())) AS to_come
      FROM events e
      -- [d-relleno] Paréntesis obligatorios: el filtro del relleno abarca las
      -- dos ramas del OR. Un futuro sin combates sí sale (está anunciado).

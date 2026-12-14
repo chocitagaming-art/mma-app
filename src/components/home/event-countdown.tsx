@@ -240,6 +240,8 @@ export type ClockUnit = { label: "días" | "horas" | "min" | "seg"; value: numbe
  * mounting the four stay, as the server drew them (it cannot know).
  */
 export function clockUnits(total: number | null, { hideZeroDays = false, seconds = true }: { hideZeroDays?: boolean; seconds?: boolean } = {}): ClockUnit[] {
+  // without seconds, the last minute would read «00 · 00 · 00» with the card still to start
+  if (!seconds && total != null && total > 0 && total < 60) total = 60;
   const units: ClockUnit[] = [
     { label: "días", value: total != null ? Math.floor(total / 86_400) : null },
     { label: "horas", value: total != null ? Math.floor(total / 3_600) % 24 : null },

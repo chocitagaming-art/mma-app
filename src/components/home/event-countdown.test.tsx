@@ -40,6 +40,8 @@ describe("EventCountdown · the zone of its hours", () => {
       { label: "horas", value: 1 },
       { label: "min", value: 1 },
     ]);
+    expect(clockUnits(59, { seconds: false }).at(-1)).toEqual({ label: "min", value: 1 });
+    expect(clockUnits(0, { seconds: false }).at(-1)).toEqual({ label: "min", value: 0 });
     expect(render({})).toContain("<small>seg</small>");
     const html = render({ seconds: false, segments: false });
     expect(html).not.toContain("<small>seg</small>");

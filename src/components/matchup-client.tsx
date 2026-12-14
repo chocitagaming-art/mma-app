@@ -406,7 +406,8 @@ export function MatchupClient({
                 {directHistory.scheduled[0] ? (
                   <p className="fin__p">
                     <b>Combate programado</b> ·{" "}
-                    {directHistory.scheduled[0].when ?? formatDate(directHistory.scheduled[0].eventDate)} ·{" "}
+                    {/* the night alone: `when` brings the hour of the first fight of the card, not of this one */}
+                    {directHistory.scheduled[0].when?.split(" ·")[0] ?? formatDate(directHistory.scheduled[0].eventDate)} ·{" "}
                     <Link
                       href={`/fights/${directHistory.scheduled[0].fightId}`}
                     >

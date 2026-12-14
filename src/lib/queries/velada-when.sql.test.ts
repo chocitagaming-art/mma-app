@@ -41,6 +41,8 @@ describe("the upcoming date, written on the server", () => {
     expect((await searchEvents("rodriguez"))[0].when).toBe(NIGHT);
     vi.mocked(sql).mockImplementation(asked({ ...row, to_come: false }));
     expect((await searchEvents("rodriguez"))[0].when).toBeNull();
+    // Codex, 15-dic: CURRENT_DATE is UTC, so the date alone gave it up one hour before it started.
+    expect(vi.mocked(sql).mock.calls[0][0]).toMatch(/event_date >= CURRENT_DATE OR e\.start_time > now\(\)/);
   });
 
   it("/enfrentamiento: the booked bout, not the ones already fought", async () => {

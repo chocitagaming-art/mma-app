@@ -129,7 +129,7 @@ export function FavoritesStrip({
                           vs {bout.opponentName ?? "rival por confirmar"}
                         </Link>
                         {/* the night without its hour («Noche del sáb 6 al dom 7 feb»): with it, the line is cut */}
-                        {bout.eventDate ? <span>{bout.when?.split(" ·")[0] ?? formatDate(bout.eventDate)}</span> : null}
+                        {bout.when || bout.eventDate ? <span>{bout.when?.split(" ·")[0] ?? formatDate(bout.eventDate)}</span> : null}
                       </>
                     ) : (
                       <span>Sin combate programado</span>
