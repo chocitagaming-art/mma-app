@@ -1,4 +1,5 @@
 import type { FightResult } from "@/components/broadcast/result-mark";
+import { eventDisplayName } from "@/lib/eventos-lista";
 import { displayLastName } from "@/lib/fight-headline";
 import { isNoContestMethod } from "@/lib/fight-result";
 import { isWomensDivision } from "@/lib/fighter-silhouette";
@@ -14,7 +15,8 @@ import { veladaWhen, type VeladaTimes } from "@/lib/velada-when";
 // invented: no result → no headline, no fight_bonuses rows → no bonus line.
 
 /** «UFC Fight Night: Prochazka vs. Stirling» → the series (rótulo) and the fight (h1). */
-export function splitEventName(name: string): { series: string | null; title: string } {
+export function splitEventName(rawName: string): { series: string | null; title: string } {
+  const name = eventDisplayName(rawName);
   const at = name.indexOf(":");
   if (at <= 0) return { series: null, title: name.trim() };
   const series = name.slice(0, at).trim();

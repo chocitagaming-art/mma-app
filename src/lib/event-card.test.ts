@@ -443,6 +443,13 @@ describe("cardHeadlineNoOdds (the titular over an upcoming card while cardHeadli
   });
 });
 
+describe("splitEventName: a card with no rivals yet (ev-10)", () => {
+  it("«Rivales por anunciar», never «TBD vs. TBD»; a card with names, untouched", () => {
+    expect(splitEventName("UFC Fight Night: TBD vs. TBD")).toEqual({ series: "UFC Fight Night", title: "Rivales por anunciar" });
+    expect(splitEventName("UFC 337: Strickland vs. Imavov")).toEqual({ series: "UFC 337", title: "Strickland vs. Imavov" });
+  });
+});
+
 describe("bonusSummary (fight_bonuses: never invented)", () => {
   it("no flagged bout → null, the line is not drawn", () => {
     expect(bonusSummary([bout()])).toBeNull();

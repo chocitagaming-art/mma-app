@@ -123,6 +123,9 @@ function Corner({
     .filter(Boolean)
     .join(" ");
   const rank = showRank ? rankPlate(fighter.rank) : null;
+  // [juez-10] The «·» between the record and the odds, on the side the line
+  // starts from: when the odds drop to a second line, evento.css hides it.
+  const dot = <span className="fr__dot"> · </span>;
   return (
     <span className={cls} data-corner={side === "r" ? "red" : "blue"}>
       {result ? <ResultMark result={result} role="img" /> : null}
@@ -165,8 +168,14 @@ function Corner({
           <span className="whitespace-nowrap">
             {rank ? <i>{rank} · </i> : null}
             {formatRecord(fighter.wins, fighter.losses, fighter.draws)}
+            {american && side === "b" ? dot : null}
           </span>
-          {american ? <i className="whitespace-nowrap"> · {american.replace("-", "−")}</i> : null}
+          {american ? (
+            <i className="fr__od whitespace-nowrap">
+              {side === "r" ? dot : null}
+              {american.replace("-", "−")}
+            </i>
+          ) : null}
         </small>
         {fighter.isPotn ? (
           <span className="fr__bono">

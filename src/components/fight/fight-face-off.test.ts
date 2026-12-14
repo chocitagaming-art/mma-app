@@ -541,6 +541,14 @@ describe("FightPageFaceOff · hero as mock-up A", () => {
 
 // [n-30] final/v2/evento-proximo.html §1: the main event from the waist up, like the home's hero.
 describe("EventMainFaceOff (upcoming event)", () => {
+  // [juez-6] centred, a night with its two days fills the line and left a «·» hanging
+  it("«hora de España» under a night with two days, beside a plain date", () => {
+    const head = (dateLabel: string) =>
+      renderToStaticMarkup(createElement(EventMainFaceOff, { fight: fight({}), head: null, dateLabel }));
+    expect(head("Noche del sáb 16 al dom 17 ene")).toContain("<b>Noche del sáb 16 al dom 17 ene</b><br/>hora de España");
+    expect(head("Sáb 5 dic")).toContain("<b>Sáb 5 dic</b> · hora de España");
+  });
+
   const url = (kind: string, name: string, side: "L" | "R") =>
     `https://www.ufc.com/images/styles/${kind}/s3/2026-03/${name}_${side}_03-28.png`;
   const BIO = "athlete_bio_full_body";

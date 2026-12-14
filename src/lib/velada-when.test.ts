@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { veladaWhen, veladaWhenSentence, veladaWhenText } from "@/lib/velada-when";
+import { pastDayText, veladaWhen, veladaWhenSentence, veladaWhenText } from "@/lib/velada-when";
 
 // fecha-velada (the owner, 14-dic-2026): an upcoming event says its date with
 // the same words on every page. Two kinds of night: the ones that start after
@@ -42,6 +42,14 @@ describe("veladaWhenText", () => {
     expect(veladaWhenText(at(null, "2027-02-27"))).toBe("Sáb 27 feb");
     expect(veladaWhen(at(null, null))).toBeNull();
     expect(veladaWhenText(at(null, null))).toBeNull();
+  });
+});
+
+describe("pastDayText (juez-15)", () => {
+  it("the weekday and the year; no date, nothing", () => {
+    expect(pastDayText("2026-11-21")).toBe("Sáb 21 nov 2026");
+    expect(pastDayText("2027-01-03")).toBe("Dom 3 ene 2027");
+    expect(pastDayText(null)).toBeNull();
   });
 });
 

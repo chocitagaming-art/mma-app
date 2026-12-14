@@ -758,7 +758,11 @@ export function EventMainFaceOff({
             title="Próxima velada"
             meta={
               <>
-                <b>{dateLabel}</b> · hora de España
+                <b>{dateLabel}</b>
+                {/* A night with its two days fills the line: «hora de España» goes
+                    under it, with no «·» left hanging. */}
+                {dateLabel.startsWith("Noche ") ? <br /> : " · "}
+                hora de España
               </>
             }
           />

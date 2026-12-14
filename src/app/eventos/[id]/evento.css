@@ -558,6 +558,37 @@
     font-size: 0.78rem;
     color: var(--ink-3);
   }
+  /* [ev-10] a card with no poster yet: the list's badge (.evts .ev__k) in the poster's place */
+  .evd .ev-badge {
+    display: grid;
+    place-content: center;
+    aspect-ratio: 16 / 9;
+    background: var(--plate);
+    box-shadow: inset 0 0 0 1px var(--rule);
+    text-align: center;
+  }
+  .evd .ev-badge b {
+    font: 800 3.4rem/1 var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .evd .ev-badge small {
+    margin-top: 6px;
+    font: 700 0.82rem/1 var(--f-display);
+    font-stretch: 118%;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .evd .ev-badge--ppv {
+    background: var(--ink);
+    box-shadow: none;
+  }
+  .evd .ev-badge--ppv b,
+  .evd .ev-badge--ppv small {
+    color: var(--bg);
+  }
   .evd .ev-act__btns {
     display: flex;
     flex-wrap: wrap;
@@ -685,6 +716,32 @@
   .evd .cara--evento .cara__fondo {
     top: -38%;
   }
+  /* [juez-6] everything in the panel on its axis, as the mock-up and the home */
+  .evd .cara--evento .panel .rotulo {
+    justify-content: center;
+    align-items: center;
+    gap: 6px var(--s3);
+    margin: 0 0 var(--s3);
+  }
+  .evd .cara--evento .panel .rotulo--major .rotulo__t {
+    font-size: 1.65rem;
+  }
+  .evd .cara--evento .panel .rotulo__m {
+    margin: 0;
+    text-align: center;
+  }
+  /* [juez-7] The cage ended in a straight line over the tape: the foot's solid
+     ground (it stays under the text: a contrast checker cannot read a photo)
+     starts 160 px higher, fading in behind the fighters. */
+  .evd .cara--evento .cara__grid--io {
+    position: relative;
+    z-index: 1;
+  }
+  .evd .cara--evento .cara__base {
+    margin-top: -160px;
+    padding-top: 160px;
+    background: linear-gradient(180deg, transparent, var(--air-bg) 160px);
+  }
   /* the mesh dimmed behind the header's words only: gone before the heads */
   .evd .cara--evento .cara__velo {
     background:
@@ -766,6 +823,69 @@
   }
   .evd .fr__n small i {
     font-style: normal;
+  }
+  /* [juez-10] The odds dropped to a second line that began with a loose «·». Each
+     piece keeps the dot's width on the side its line starts from, the dot lives
+     in it, and that strip is cut out of the line: a piece that opens a line
+     opens it without its dot. */
+  .evd .fr__n small:has(> .fr__od) {
+    --dot: 0.85em;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0;
+  }
+  .evd .fr__n small:has(> .fr__od) > * {
+    position: relative;
+  }
+  .evd .fr__n .fr__od .fr__dot,
+  .evd .fr__n small:has(> .fr__od) .fr__dot {
+    position: absolute;
+    top: 0;
+    width: var(--dot);
+    text-align: center;
+  }
+  .evd .fr__f--r .fr__n small:has(> .fr__od) {
+    margin-left: calc(-1 * var(--dot));
+    clip-path: inset(-4px -4px -4px var(--dot));
+  }
+  .evd .fr__f--r .fr__n small:has(> .fr__od) > * {
+    padding-left: var(--dot);
+  }
+  .evd .fr__f--r .fr__dot {
+    left: 0;
+  }
+  .evd .fr__f--b .fr__n small:has(> .fr__od) {
+    justify-content: flex-end;
+    margin-right: calc(-1 * var(--dot));
+    clip-path: inset(-4px var(--dot) -4px -4px);
+  }
+  .evd .fr__f--b .fr__n small:has(> .fr__od) > * {
+    padding-right: var(--dot);
+  }
+  .evd .fr__f--b .fr__dot {
+    right: 0;
+  }
+  /* [ev-4] Before the event nothing said which corner each one has: the tape's
+     own little leaning square (.ctape__c .v.l::before), by the name, on the
+     outside of each corner. Afterwards the V / D plates go there. */
+  .evd .board--next .fr__nm {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .evd .board--next .fr__f--b .fr__nm {
+    flex-direction: row-reverse;
+  }
+  .evd .board--next .fr__nm::before {
+    content: "";
+    flex: none;
+    width: 8px;
+    height: 8px;
+    background: var(--tally-fill);
+    transform: translateY(-0.16em) skewX(-12deg);
+  }
+  .evd .board--next .fr__f--b .fr__nm::before {
+    background: var(--blue-fill);
   }
   /* hover only with a pointer that hovers: a tap on a phone left the winner underlined */
   @media (hover: hover) {
@@ -1336,6 +1456,21 @@
     .evd .fr__f .fr__n {
       flex-basis: 100%;
     }
+    /* [ev-4] the square hangs in the row's own padding: inside the line it
+       broke names that fitted («Daniel Rodriguez», «Louie Sutherland» at 390) */
+    .evd .board--next .fr__nm {
+      position: relative;
+    }
+    .evd .board--next .fr__nm::before {
+      position: absolute;
+      top: 0.42em;
+      left: -12px;
+      transform: skewX(-12deg);
+    }
+    .evd .board--next .fr__f--b .fr__nm::before {
+      right: -12px;
+      left: auto;
+    }
     .evd .fr__av--bust {
       width: 60px;
       height: 76px;
@@ -1357,6 +1492,9 @@
     }
     .evd .ev-act {
       grid-template-columns: 1fr;
+    }
+    .evd .ev-badge {
+      aspect-ratio: 16 / 5;
     }
     .evd .ev-poster {
       max-width: 360px;
@@ -1431,13 +1569,13 @@
     .evd .res-top--cifras > .ncf .ncf__grid {
       grid-template-columns: repeat(var(--ncf-n, 4), minmax(0, 1fr));
     }
-    /* The bookmakers' box grows down (as the mock-up's, which it fills) and
-       the poster ends where the main event ends: 165-174 px of nothing under
-       the poster otherwise (review of 6-dic, 1248-1440; the build's main
-       event is ~180 px taller than the mock-up's). */
+    /* [juez-11] The bookmakers' box as tall as its content (it grew ~175 px
+       of nothing until 14-dic), and the pair at the foot: the poster ends where
+       the main event ends and the air goes over them, beside the headline, as
+       over the winner's photo. */
     .evd .res-top--cifras > .res-side {
       align-self: stretch;
-      grid-template-rows: 1fr auto;
+      align-content: end;
     }
   }
   @media (min-width: 901px) and (max-width: 1247px) {
@@ -1460,7 +1598,7 @@
     }
     /* No winner (a draw, a no contest): no photo, and the night squeezed in
        the 300 px column left ~220 px under the main event (review of 6-dic,
-       1024). The A3 places instead: the night across, the box stretched. */
+       1024). The A3 places instead: the night across, the box and the poster at the foot. */
     .evd .res-top--cifras.res-top--nowin {
       grid-template-areas:
         "head side"
@@ -1470,7 +1608,7 @@
     }
     .evd .res-top--cifras.res-top--nowin > .res-side {
       align-self: stretch;
-      grid-template-rows: 1fr auto;
+      align-content: end;
     }
     .evd .res-top--cifras > .ncf {
       align-self: start;
@@ -1532,6 +1670,10 @@
   @media (max-width: 640px) {
     .evd .ecf {
       padding: 18px;
+    }
+    /* [juez-16] the buttons, the screen's width (as /ufc-hoy's) */
+    .evd .ev-act__btns .btn {
+      flex: 1 1 100%;
     }
     /* the phone's mock-up: the cards' line is the label and the note */
     .evd .ecf__cards .lbl {

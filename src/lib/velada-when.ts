@@ -68,6 +68,12 @@ export function veladaWhen(event: VeladaTimes): { day: string; time: string | nu
   return { day: raw.charAt(0).toUpperCase() + raw.slice(1), time };
 }
 
+/** [juez-15] A past event's own date with its weekday, «Sáb 21 nov 2026»: no night, no hour. */
+export function pastDayText(eventDate: string | null): string | null {
+  const when = veladaWhen({ eventDate });
+  return when ? `${when.day} ${eventDate!.slice(0, 4)}` : null;
+}
+
 /** «Noche del sáb 16 al dom 17 ene · 02:00» in one string; the hour never parts from its «·». */
 export function veladaWhenText(event: VeladaTimes): string | null {
   const when = veladaWhen(event);

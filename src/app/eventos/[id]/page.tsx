@@ -35,7 +35,7 @@ import {
 import { buildMainFigures, buildNightFigures } from "@/lib/event-figures";
 import { buildEventVideos, madridToday } from "@/lib/event-videos";
 import { buildForecastBlock, type ForecastBlock } from "@/lib/forecasts";
-import { groupBoutsBySegment } from "@/lib/event-sections";
+import { cardCount, groupBoutsBySegment } from "@/lib/event-sections";
 import { listEs } from "@/lib/ficha-view";
 import { formatDate, formatMethod } from "@/lib/format";
 import { rankPlate } from "@/lib/fighter-rank";
@@ -51,8 +51,9 @@ import { parseId } from "@/lib/route-params";
 import { buildEventJsonLd, serializeJsonLd } from "@/lib/structured-data";
 import { getLivePick, needsLiveDetection, resolveEventVideo } from "@/lib/ufc-tv";
 import { fightsLabel } from "@/lib/eventos-lista";
+import { eventBadge, eventDisplayName } from "@/lib/eventos-lista";
 import { sedeEs } from "@/lib/sede";
-import { veladaWhen, veladaWhenText } from "@/lib/velada-when";
+import { pastDayText, veladaWhen, veladaWhenText } from "@/lib/velada-when";
 
 import "./evento.css";
 
@@ -73,8 +74,8 @@ export async function generateMetadata({ params }: EventDetailPageProps): Promis
   }
 
   return {
-    title: `${event.name}`,
-    description: `Cartelera, resultados y horarios de ${event.name}.`,
+    title: eventDisplayName(event.name),
+    description: `Cartelera, resultados y horarios de ${eventDisplayName(event.name)}.`,
     // Canónica con el id NUMÉRICO ya parseado, no con el texto de la ruta:
     // /eventos/0357 sirve el mismo evento con un 200, y sin esto Google ve dos
     // páginas idénticas compitiendo. Relativa a propósito: el metadataBase del
@@ -227,7 +228,11 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
   // no longer isUpcoming with its fights still to be fought: it keeps its date.
   const toCome = isUpcoming || (livePhase !== "none" && !eventOver);
   const when = toCome ? veladaWhen(event) : null;
-  const dateLabel = (toCome ? veladaWhenText(event) : null) ?? formatDate(event.eventDate);
+  const dateLabel = (toCome
+    ? veladaWhenText(event)
+    : // [juez-15] «Sáb 21 nov 2026»: the venue's own date, with its weekday.
+      pastDayText(event.eventDate)) ??
+    formatDate(event.eventDate);
   // Only a KNOWN main event writes a headline or gets the face-off: with every
   // bout_order NULL the first bout by id is not the main event in 42 of 331
   // past cards with a title fight (UFC 48 titled «Shamrock tumba a Leopoldo»).
@@ -299,11 +304,15 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
     isUpcoming && !liveCard
       ? (cardHeadline(event.bouts) ?? cardHeadlineNoOdds(event.bouts, event))
       : null;
+  const count = cardCount(sections);
+  const oneGroup = !liveCard && sections.length === 1 && sections[0].key === "cartelera";
   const formCutoff = !isUpcoming && event.eventDate ? formatDate(event.eventDate) : null;
   const showActions = isUpcoming || (livePhase !== "none" && !eventOver);
 
+  // [ev-10] No poster yet: the list's lettered badge in its place.
+  const badge = isUpcoming && !event.imageUrl ? eventBadge(event.name) : null;
   const actions = showActions ? (
-    <div className={event.imageUrl && isUpcoming ? "ev-act" : "ev-act ev-act--noposter"}>
+    <div className={isUpcoming ? "ev-act" : "ev-act ev-act--noposter"}>
       {/* 5.2 (the owner, 28-nov): the official poster inside the event,
           beside the buttons (under the face-off's tape when there is one). */}
       {event.imageUrl && isUpcoming ? (
@@ -321,6 +330,12 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           />
           <figcaption>Póster oficial de la UFC para esta velada.</figcaption>
         </figure>
+      ) : null}
+      {badge ? (
+        <span className={badge.numbered ? "ev-badge ev-badge--ppv" : "ev-badge"} aria-hidden="true">
+          <b>{badge.code}</b>
+          <small>{badge.label}</small>
+        </span>
       ) : null}
       <div>
         <div className="ev-when">
@@ -533,9 +548,25 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
       {/* 2 · The card (5.10-5.21). */}
       <section className="band" aria-labelledby="card-t">
         <div className="wrap">
-          <h2 className="sr" id="card-t">
-            {isUpcoming ? "Cartelera" : "Cartelera con resultados"}
-          </h2>
+          {/* [ev-8] final/v2/evento-proximo.html §2: «Cartelera» and its bouts
+              over the headline. On the air the scoreboard's rows go as they were. */}
+          {liveCard || sections.length === 0 ? (
+            <h2 className="sr" id="card-t">
+              {isUpcoming ? "Cartelera" : "Cartelera con resultados"}
+            </h2>
+          ) : (
+            <Rotulo
+              id="card-t"
+              title={isUpcoming ? "Cartelera" : "Cartelera con resultados"}
+              meta={
+                <>
+                  <b>{count.total}</b>
+                  {count.split ? ` · ${count.split}` : null}
+                  {isUpcoming ? " · hora de España" : null}
+                </>
+              }
+            />
+          )}
           {/* final/v2/evento-proximo.html §2: the headline over the card,
               from the odds (the clearest favourite, the gaps, the closest);
               with no odds yet, the day and the bouts (b-esqueleto). */}
@@ -552,11 +583,13 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
             sections.map((section) => (
               <section key={section.key} aria-label={section.label}>
                 <div className="grp">
-                  <h3>{section.label}</h3>
+                  {/* One group for the whole card (no segments yet): the rótulo
+                      above already says «Cartelera» and the bouts. */}
+                  <h3>{oneGroup ? "Todos los combates" : section.label}</h3>
                   <p>
                     <EventSectionTime time={sectionTimes[section.key] ?? null} className="grp__time" />
-                    {sectionTimes[section.key] ? " · " : null}
-                    {section.bouts.length === 1 ? "1 combate" : `${section.bouts.length} combates`}
+                    {sectionTimes[section.key] && !oneGroup ? " · " : null}
+                    {oneGroup ? null : section.bouts.length === 1 ? "1 combate" : `${section.bouts.length} combates`}
                   </p>
                 </div>
                 {liveCard ? (

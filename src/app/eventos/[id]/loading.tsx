@@ -155,6 +155,11 @@ export default function EventDetailLoading() {
       </section>
       <section className="band">
         <div className="wrap">
+          {/* «Cartelera» and its bouts (ev-8). */}
+          <div className="rotulo">
+            <span className="sk h-8 w-32" />
+            <span className="sk h-3 w-64 max-w-full" />
+          </div>
           {/* The headline over the card: three lines on a phone, two from 1024. */}
           <div className="card-top">
             <div className="titular titular--b">

@@ -63,7 +63,7 @@ vi.mock("@/lib/queries/model-forecasts", () => ({
   getForecastHistory: async () => null,
 }));
 
-const { default: EventDetailPage } = await import("@/app/eventos/[id]/page");
+const { default: EventDetailPage, generateMetadata } = await import("@/app/eventos/[id]/page");
 
 function fighter(id: number, name: string): EventBoutFighter {
   return {
@@ -307,8 +307,71 @@ describe("/eventos/[id]: the date of an upcoming event", () => {
   it("a past event has no night and no hour", async () => {
     setEvent(VEGAS, true);
     const meta = header(await renderAt("2027-01-25T12:00:00Z"));
-    expect(meta).toContain("16 ene 2027");
+    // [juez-15] with its weekday
+    expect(meta).toContain("Sáb 16 ene 2027");
     expect(meta).not.toMatch(/Noche|\d\d:\d\d/);
+  });
+});
+
+// [ev-10] ufc.com's grey background is null already (absolutePoster, its own
+// test): the page draws the list's badge, with no caption, and no «TBD».
+describe("/eventos/[id]: a card with no poster and no rivals yet (ev-10)", () => {
+  const bare = (name: string) => {
+    setEvent(EUROPE);
+    Object.assign(data.detail!, { name, imageUrl: null, bouts: [] });
+  };
+
+  it("the badge in the poster's place, «Rivales por anunciar» and no caption", async () => {
+    bare("UFC Fight Night: TBD vs. TBD");
+    const html = await renderAt("2026-12-01T12:00:00Z");
+    expect(html).toMatch(/<span class="ev-badge" aria-hidden="true"><b>FN<\/b><small>Fight Night<\/small><\/span>/);
+    expect(texto(/<h1[\s\S]*?<\/h1>/.exec(html)![0])).toBe("UFC Fight Night: Rivales por anunciar");
+    expect(html).not.toContain("Póster oficial");
+    // what is read: the JSON-LD keeps the base's name
+    expect(texto(html.replace(/<script[\s\S]*?<\/script>/g, ""))).not.toContain("TBD");
+  });
+
+  it("a numbered card: its number, on the ink plate; with a poster, no badge", async () => {
+    bare("UFC 337: Strickland vs. Imavov");
+    expect(await renderAt("2026-12-01T12:00:00Z")).toMatch(/<span class="ev-badge ev-badge--ppv" aria-hidden="true"><b>337<\/b>/);
+    setEvent(EUROPE);
+    const html = await renderAt("2026-12-01T12:00:00Z");
+    expect(html).not.toContain("ev-badge");
+    expect(html).toContain("Póster oficial");
+  });
+
+  it("the tab says it too", async () => {
+    bare("UFC Fight Night: TBD vs. TBD");
+    const meta = await generateMetadata({ params: Promise.resolve({ id: "1105" }) });
+    expect(meta.title).toBe("UFC Fight Night: Rivales por anunciar");
+    expect(meta.description).not.toContain("TBD");
+  });
+});
+
+// [ev-8] final/v2/evento-proximo.html §2.
+describe("/eventos/[id]: the card's rótulo", () => {
+  const rotulo = (html: string) => texto(/<header class="rotulo"><span class="rotulo__w"><h2 class="rotulo__t" id="card-t">[\s\S]*?<\/header>/.exec(html)?.[0] ?? "");
+
+  it("upcoming: «Cartelera», the bouts and how they split, over the headline", async () => {
+    setEvent(EUROPE);
+    const html = await renderAt("2026-12-01T12:00:00Z");
+    expect(rotulo(html)).toBe("Cartelera 3 combates · 2 en la estelar y 1 preliminar · hora de España");
+    expect(html.indexOf('id="card-t"')).toBeLessThan(html.indexOf('class="card-top"'));
+  });
+
+  it("one group with no segments: «Cartelera» and the bouts are said once", async () => {
+    setEvent(EUROPE);
+    for (const b of data.detail!.bouts) b.cardSegment = null;
+    const html = await renderAt("2026-12-01T12:00:00Z");
+    expect(rotulo(html)).toBe("Cartelera 3 combates · hora de España");
+    expect(texto(/<div class="grp">[\s\S]*?<\/div>/.exec(html)![0])).toMatch(/^Todos los combates \d\d:\d\d$/);
+  });
+
+  it("past: with its results; on the air it stays out of sight", async () => {
+    setEvent(EUROPE, true);
+    expect(rotulo(await renderAt("2026-12-09T12:00:00Z"))).toBe("Cartelera con resultados 3 combates · 2 en la estelar y 1 preliminar");
+    setEvent(EUROPE);
+    expect(await renderAt("2026-12-05T19:10:00Z")).toContain('<h2 class="sr" id="card-t">');
   });
 });
 
