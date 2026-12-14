@@ -328,7 +328,7 @@ export function SearchHero() {
                         {/* La elipsis vive en un span interno: text-overflow no
                             aplica sobre un contenedor flex y la estrella debe
                             seguir visible con nombres largos. */}
-                        <p className="flex items-center gap-1.5 font-display text-sm font-bold uppercase tracking-tight text-foreground">
+                        <p className="flex items-center gap-1.5 font-display text-base font-bold uppercase leading-tight tracking-[0.01em] text-foreground">
                           <span className="min-w-0 truncate">
                             {fighterDisplayName(fighter.name, fighter.homonymWeightClass)}
                           </span>
@@ -382,7 +382,7 @@ export function SearchHero() {
                         <Calendar className="size-4" />
                       </span>
                       <div className="min-w-0">
-                        <p className="truncate font-display text-sm font-bold uppercase tracking-tight text-foreground">
+                        <p className="truncate font-display text-base font-bold uppercase leading-tight tracking-[0.01em] text-foreground">
                           {event.name}
                         </p>
                         <p className="truncate text-sm text-muted-foreground">

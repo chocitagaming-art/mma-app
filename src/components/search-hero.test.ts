@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -48,6 +50,15 @@ describe("SearchHero", () => {
     expect(cls).not.toContain("dark:bg-input/30");
     expect(cls).not.toContain("bg-card");
     expect(cls).not.toContain("placeholder:text-muted-foreground");
+  });
+
+  // glob-3 (14-dic-2026): the suggestions' names were 14 px with negative tracking, letters touching.
+  it("glob-3: no text of the search box is squeezed (tracking-tight)", () => {
+    const source = readFileSync(new URL("./search-hero.tsx", import.meta.url), "utf8");
+    expect(source).not.toMatch(/tracking-tight/);
+    const names = [...source.matchAll(/className="([^"]*font-cond[^"]*|[^"]*tracking-\[0\.01em\][^"]*)"/g)].map((m) => m[1]);
+    expect(names.length, "the fighter's and the event's name").toBeGreaterThanOrEqual(2);
+    for (const cls of names) expect(cls).toMatch(/\btext-base\b/);
   });
 
   it("the field has square corners, like the rest of the site (13-dic)", () => {
