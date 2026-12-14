@@ -20,7 +20,7 @@ async function search(q: string, signal?: AbortSignal): Promise<Found> {
     q,
     hits: [
       ...fighters.map((f) => ({ href: `/fighters/${f.id}`, name: f.name, kind: "Luchador" })),
-      ...events.map((e) => ({ href: `/eventos/${e.id}`, name: e.name, kind: e.eventDate ? formatDate(e.eventDate) : "Velada" })),
+      ...events.map((e) => ({ href: `/eventos/${e.id}`, name: e.name, kind: e.when?.split(" ·")[0] ?? (e.eventDate ? formatDate(e.eventDate) : "Velada") })),
     ],
   };
 }
@@ -37,7 +37,10 @@ export function NotFoundSearch() {
     if (q.length < 2) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      search(q, controller.signal).then(setFound, () => {});
+      // A failed search takes the previous list away: it answers another word.
+      search(q, controller.signal).then(setFound, () => {
+        if (!controller.signal.aborted) setFound(null);
+      });
     }, 300);
     return () => {
       window.clearTimeout(timer);

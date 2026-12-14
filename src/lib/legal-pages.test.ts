@@ -182,7 +182,7 @@ describe("/privacidad cuenta lo que hace el reproductor de YouTube", () => {
   // the shorts are the ticker's «▶ Shorts»: a monitor with the short's
   // thumbnail (from i.ytimg.com) that opens it on YouTube in another tab, no
   // player on the page. The text has to say that, and no longer the old one.
-  it("los shorts de la cinta: solo la miniatura baja de YouTube y el short se abre en YouTube, sin reproductor aquí", () => {
+  it("los shorts de la cinta: la miniatura baja de YouTube y el reproductor solo se carga al pulsarla", () => {
     const inicio = texto.indexOf("Los shorts de la UFC.");
     const vineta = texto.slice(inicio, texto.indexOf("Lo que hace el reproductor", inicio));
     expect(inicio).toBeGreaterThan(-1);
@@ -190,7 +190,10 @@ describe("/privacidad cuenta lo que hace el reproductor de YouTube", () => {
     expect(vineta).toMatch(/cinta/);
     expect(vineta).toMatch(/i\.ytimg\.com/);
     expect(vineta).toMatch(/en YouTube, en otra pestaña/);
-    expect(vineta).toMatch(/no se carga ningún reproductor/);
+    // Codex, 15-dic: since sh-1 (1-dic) the short plays IN the box, and the text still denied it.
+    expect(readFileSync("src/components/broadcast/ticker-shorts.tsx", "utf8")).toContain("<ClickToPlay");
+    expect(vineta).toMatch(/El reproductor solo se carga cuando pulsas la miniatura/);
+    expect(vineta).not.toMatch(/no se carga ningún reproductor/);
     // glob-12: the button is not only on the home
     expect(vineta).toMatch(/en la portada, en la ficha de cada luchador y en \/en-vivo/);
   });
@@ -318,8 +321,9 @@ describe("/privacidad cuenta lo que hace el reproductor de YouTube", () => {
     // El 8-dic [d-6], la rueda de prensa entra en la lista de vídeos. El
     // 10-dic [c3] vuelve el correo contacto@, que ya entrega (c8, ImprovMX),
     // junto al formulario en los puntos 5 y 6. El 14-dic [glob-12], fuera
-    // /videos (es una pestaña de /tendencias desde el 29-nov).
-    expect(texto).toContain("Última actualización: 14 de diciembre de 2026");
+    // /videos (es una pestaña de /tendencias desde el 29-nov). El 15-dic, el
+    // short se ve dentro del recuadro.
+    expect(texto).toContain("Última actualización: 15 de diciembre de 2026");
   });
 
   it("no nombra /videos, que ya no es una página: sus vídeos están en /tendencias (glob-12)", () => {
@@ -403,12 +407,13 @@ describe("/aviso-legal dice con qué reproductor van los vídeos", () => {
 
   // BEFORE it counted the shorts among the embedded videos. NOW (s22, tanda 5)
   // they open on YouTube: out of that list, and said apart.
-  it("los shorts de la portada ya no cuentan entre los vídeos incrustados: se abren en YouTube", () => {
+  it("los shorts van aparte de la lista de vídeos: el mismo reproductor, solo al pulsar", () => {
     const inicio = texto.indexOf("Los vídeos de YouTube que se ven aquí");
     const parrafo = texto.slice(inicio, texto.indexOf("reproductor oficial de YouTube", inicio));
     expect(inicio).toBeGreaterThan(-1);
     expect(parrafo).not.toMatch(/shorts/);
-    expect(texto).toMatch(/«▶ Shorts» de la cinta de la portada abre cada short en YouTube/);
+    expect(texto).toMatch(/«▶ Shorts» de la cinta de resultados usa ese mismo reproductor, y solo cuando pulsas/);
+    expect(texto).not.toContain("/videos");
   });
 
   it("cuenta las peleas del Salón de la Fama entre los vídeos incrustados", () => {
@@ -420,7 +425,8 @@ describe("/aviso-legal dice con qué reproductor van los vídeos", () => {
     // pasa del correo, que rebota, al formulario. El 8-dic [d-6], la rueda de
     // prensa entra en la lista de vídeos incrustados. El 10-dic [c3] vuelve el
     // correo contacto@ (ya entrega, c8) junto al formulario, puntos 1 y 7.
-    expect(texto).toContain("Última actualización: 10 de diciembre de 2026");
+    // El 15-dic, los shorts (se ven dentro) y fuera /videos.
+    expect(texto).toContain("Última actualización: 15 de diciembre de 2026");
   });
 });
 

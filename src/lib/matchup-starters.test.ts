@@ -30,9 +30,9 @@ const RIYADH: StarterCard = {
   location: "The Venue, Riyadh, Saudi Arabia",
   mainFightId: 10,
   bouts: [
-    { fightId: 10, weightClass: "Middleweight", red: who(7090, "Israel Adesanya"), blue: who(6914, "Shara Magomedov") },
-    { fightId: 11, weightClass: "Welterweight", red: who(3, "Ian Machado Garry"), blue: who(4, "Yaroslav Amosov") },
-    { fightId: 12, weightClass: "Women's Strawweight", red: who(5, "Tatiana Suarez"), blue: who(6, "Amanda Lemos") },
+    { fightId: 10, order: 1, weightClass: "Middleweight", red: who(7090, "Israel Adesanya"), blue: who(6914, "Shara Magomedov") },
+    { fightId: 11, order: 2, weightClass: "Welterweight", red: who(3, "Ian Machado Garry"), blue: who(4, "Yaroslav Amosov") },
+    { fightId: 12, order: 3, weightClass: "Women's Strawweight", red: who(5, "Tatiana Suarez"), blue: who(6, "Amanda Lemos") },
   ],
 };
 
@@ -60,6 +60,11 @@ describe("matchupStarters: the three bouts and the red button", () => {
     const view = matchupStarters({ ...RIYADH, mainFightId: null })!;
     expect(JSON.stringify(view)).not.toMatch(/estelar/);
     expect(view.main).toBeNull();
+  });
+
+  it("the third bout is not the «coestelar» when the second has a corner missing (Codex, 15-dic)", () => {
+    const view = matchupStarters({ ...RIYADH, bouts: [RIYADH.bouts[0], RIYADH.bouts[2]] })!;
+    expect(view.bouts[1].note).toBe("Sáb 5 dic · peso paja femenino");
   });
 
   it("no card, or a card without bouts → nothing to draw", () => {

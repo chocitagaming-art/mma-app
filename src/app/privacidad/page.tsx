@@ -90,13 +90,15 @@ export const metadata: Metadata = {
 // covers both channels.
 // 14-dic-2026 (glob-12): /videos is a tab of /tendencias since 29-nov (a 308), so
 // the text names only /tendencias; and the «▶ Shorts» button is not only on the home.
+// 15-dic-2026 (Codex): since 1-dic the short plays IN the box (ticker-shorts.tsx,
+// ClickToPlay); the text still said that no player was loaded there.
 
 export default function PrivacidadPage() {
   return (
     <LegalPage
       doc="privacidad"
       titulo="Privacidad"
-      actualizado="14 de diciembre de 2026"
+      actualizado="15 de diciembre de 2026"
       entradilla={
         <>
           Resumen: <strong>no hay cuentas, esta web no usa cookies y no se vende
@@ -326,9 +328,11 @@ export default function PrivacidadPage() {
             la cinta de resultados de arriba (en la portada, en la ficha de cada
             luchador y en /en-vivo) abre un recuadro con la miniatura
             del short más reciente de la UFC, que se descarga de un servidor de
-            YouTube (i.ytimg.com) al abrirlo. Aquí no se carga ningún reproductor:
-            al pulsar la miniatura, el short se abre en YouTube, en otra pestaña,
-            y desde ese momento se aplican sus condiciones.
+            YouTube (i.ytimg.com) al abrirlo. El reproductor solo se carga cuando
+            pulsas la miniatura, y el short se ve ahí mismo, quitando el que
+            hubiera en marcha; al cerrar el recuadro o pasar al siguiente, se
+            quita. El enlace «Ver en YouTube» lo abre en YouTube, en otra
+            pestaña, y desde ese momento se aplican sus condiciones.
           </li>
           <li>
             <strong>Lo que hace el reproductor al cargarse</strong> (medido el 29

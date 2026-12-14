@@ -43,7 +43,7 @@ export function matchupStarters(card: StarterCard | null): MatchupStarters | nul
     const role =
       index === mainAt
         ? city ? `estelar en ${city}` : "estelar"
-        : mainAt === 0 && index === 1
+        : mainAt === 0 && bout.order === 2
           ? ["coestelar", weight].filter(Boolean).join(", ")
           : weight;
     return {

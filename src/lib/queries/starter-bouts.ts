@@ -12,6 +12,8 @@ import type { FighterSearchResult } from "@/lib/types";
 
 export type StarterBout = {
   fightId: number;
+  /** Its place on the card, 1 = main event: the JOINs may leave a bout out, so the index does not say it. */
+  order: number | null;
   weightClass: string | null;
   red: FighterSearchResult;
   blue: FighterSearchResult;
@@ -73,6 +75,7 @@ async function getStarterCardUncached(): Promise<StarterCard | null> {
     mainFightId: isMain ? first.fight_id : null,
     bouts: rows.map((row) => ({
       fightId: row.fight_id,
+      order: row.bout_order,
       weightClass: row.weight_class,
       red: { id: row.red_id, name: row.red_name, headshotUrl: row.red_headshot, nationality: row.red_nationality },
       blue: { id: row.blue_id, name: row.blue_name, headshotUrl: row.blue_headshot, nationality: row.blue_nationality },
