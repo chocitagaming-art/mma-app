@@ -90,6 +90,8 @@ function aFila(l: Luchador, query: string): Fila {
     fight_count: conteo,
     ufc_fight_count: conteo,
     latest_weight_class: conHelper ? l.categoria.buena : l.categoria.vieja,
+    // juez-14: the snapshot's day, as text, only if the query asks for it.
+    ...(/from latest\)::text as ranking_date/.test(query) ? { ranking_date: "2026-12-10" } : {}),
   };
 }
 
@@ -158,6 +160,15 @@ describe("🔴 el plan B «los de más peleas» es SOLO del masculino", () => {
     // Y lo DICE: la portada no puede llamar «ranking oficial» a los de más
     // peleas (p4p-description.ts).
     expect(source).toBe("most-fights");
+  });
+});
+
+describe("juez-14 · la fecha de la clasificación es la de la foto, no la de hoy", () => {
+  it("con ranking, la fecha de su instantánea; con el plan B, ninguna", async () => {
+    expect((await getFeaturedFighters()).snapshotDate).toBe("2026-12-10");
+    rankingsVacia = true;
+    expect((await getFeaturedFighters()).snapshotDate).toBeNull();
+    expect((await getFeaturedFighters(6, "womens_pound_for_pound")).snapshotDate).toBeNull();
   });
 });
 

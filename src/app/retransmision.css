@@ -40,7 +40,7 @@
   --blue-fill:#0a5fc2;   /* blue fill, white on top 6.1:1 */
   --blue-hot:#5aa6f5;    /* blue as text/line on black 7.8:1 */
   --gold:#f4b740;        /* titles and belts only (#1c1300 on top 10.2:1) */
-  --win-hot:#4ade80;     /* a win as text on black: the tape's «Última pelea» 11.5:1 (8.8:1 on --air-plate-2) */
+  --win-hot:#4ade80;     /* a win as text on black: the live picks 11.5:1 (8.8:1 on --air-plate-2) */
   --nc-hot:#f0a868;      /* a no contest as text on black 10.0:1 (7.7:1 on --air-plate-2) */
 
   /* themed tokens: dark is the default signal */
@@ -1286,12 +1286,12 @@ textarea.inp{min-height:216px;resize:vertical}
 .fin__dl dd{margin:5px 0 0;font:700 1.02rem/1.15 var(--f-display);font-stretch:88%}
 .panel .rotulo--major{margin-bottom:var(--s3)}
 .panel .rotulo--major .rotulo__t{font-size:clamp(1.3rem,1.9vw,1.75rem)}
-/* the tape: words (guardia, última pelea) a size smaller so they fit; the last fight keeps its colour */
-.ctape__c .v.txt{font:600 .95rem/1.15 var(--f-text);white-space:normal;overflow-wrap:break-word}
-.ctape__c .v[data-tone="win"]{color:var(--win-hot)}
-.ctape__c .v[data-tone="loss"]{color:var(--tally-hot)}
-.ctape__c .v[data-tone="nc"]{color:var(--nc-hot)}
-.ctape__c .v[data-tone="draw"]{color:var(--ink-2)}
+/* the tape: the words (guardia, última pelea) in the figures' own letter; they may wrap, the figures not.
+   portada-5 (owner, 14-dic): the last fight in white and grey, like any other cell, no green or red */
+.ctape__c .v.txt{line-height:1.05;white-space:normal}
+.ctape__c .v[data-tone="win"]{color:var(--ink)}
+/* a 320 px phone: «Cambiante» was 3 px wider than its side */
+@container cara-foot (max-width:320px){.ctape--fit .ctape__c .v.txt{font-stretch:76%}}
 /* The face-off's tape takes its columns from ITS width (the container), not the window's: on
    29-nov /enfrentamiento sat in a narrower box and seven columns of minmax(0,1fr) clipped every
    value from 1101 to 1440 px. A cell needs ~210 px for its two values (the widest measured,
@@ -1649,9 +1649,10 @@ textarea.inp{min-height:216px;resize:vertical}
 .hres .acierto__n{margin:var(--s2) 0 0;font:800 var(--n-xl)/.9 var(--f-display);font-stretch:118%;color:var(--ink)}
 .hres .acierto__de{font-size:.45em;color:var(--ink-3)}
 .hres .acierto__t{margin:var(--s3) 0;font-size:.9rem;line-height:1.45;color:var(--ink-2)}
-.hres .acierto__cells{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}
-.hres .acierto__cells .res{width:1.6em;height:1.6em;font-size:.8rem}
-.hres .acierto__cells svg{width:.95em;height:.95em;fill:none;stroke:currentColor;stroke-width:3}
+/* juez-14: one row whatever the card has (13 left one cell alone below): equal columns, 20 px at most, that shrink */
+.hres .acierto__cells{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,20px);gap:4px;list-style:none;margin:0;padding:0}
+.hres .acierto__cells .res{display:grid;width:100%;height:auto;aspect-ratio:1;font-size:.8rem}
+.hres .acierto__cells svg{width:62%;height:62%;fill:none;stroke:currentColor;stroke-width:3}
 .hres .board>li{list-style:none}
 .hres .fr__go{position:absolute;inset:0;z-index:1}
 .hres .fr__go:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
@@ -1753,19 +1754,34 @@ textarea.inp{min-height:216px;resize:vertical}
   .p4r{grid-template-columns:40px 128px minmax(0,1fr) auto;gap:0 var(--s3)}
   .p4r__name{font-size:1.45rem}
 }
-/* DESIGN (clasificación): ≤ 700 px the gold plate says only «Campeón» / «Campeona» */
-@media (max-width:700px){.p4r__div{display:none}}
-/* phone: number and face span two lines; the record goes under the name, in one line */
+/* phone: number and face span two lines, the number beside the face; the record goes under the name, in
+   one line. portada-11 (owner, 14-dic): the plate keeps its division («Campeón · Wélter») and the stance
+   goes, so every row is the same four short lines: name, nickname + country, plate, record. */
 @media (max-width:600px){
-  .p4r{grid-template-columns:28px 80px minmax(0,1fr);gap:0 10px;min-height:0;padding:10px 0}
-  .p4r__n{grid-row:1/3;font-size:1.6rem}
-  .p4r__ph{grid-row:1/3;width:80px;height:50px;margin-bottom:-10px}
-  .p4r__who{grid-column:3}
-  .p4r__rec{grid-column:3;grid-row:2;flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:flex-start;gap:2px 12px;margin-top:6px;text-align:left}
+  .p4r{grid-template-columns:28px 80px minmax(0,1fr);gap:0 10px;min-height:0;padding:8px 0}
+  .p4r__n{grid-row:1/3;align-self:end;margin-bottom:8px;font-size:1.6rem}
+  .p4r__ph{grid-row:1/3;width:80px;height:50px;margin-bottom:-8px}
+  .p4r__who{grid-column:3;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+  .p4r__name{flex:0 0 100%}
+  .p4r__nick{margin:0;font-size:.82rem}
+  .p4r__sub{display:contents}
+  .p4r__sub .plate{order:2;font-stretch:104%;letter-spacing:.04em}
+  .p4r__who::after{content:"";order:1;flex:0 0 100%} /* the plate opens a line of its own */
+  .p4r__meta--stance{display:none}
+  .p4r__rec{grid-column:3;grid-row:2;flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:flex-start;gap:2px 12px;margin-top:2px;text-align:left}
   .p4r__name{font-size:1.25rem}
+  .p4r__cmp{margin-left:auto} /* at the right edge: off the plate above it */
   .p4tabs{display:grid}
   .p4p-foot .btn{width:100%}
 }
+@media (max-width:379px){
+  .p4r{grid-template-columns:24px 80px minmax(0,1fr);gap:0 8px}
+  .p4r__who{column-gap:8px}
+  .p4r__rec{column-gap:8px}
+  .p4r__sub .plate{font-stretch:96%;letter-spacing:.02em}
+  .p4r__sub .plate .ico,.p4r__sub .plate svg{display:none}
+}
+@media (max-width:340px){.p4r__cmp{margin-left:0}}
 @media (prefers-reduced-motion:reduce){.p4tabs__ink{transition:none}}
 
 /* ---------- d-1 Portada: esqueleto (app/(portada)/loading.tsx, final/v2/carga.html?vista=portada) ----------

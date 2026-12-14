@@ -123,6 +123,11 @@
   .hnews .story__img {
     aspect-ratio: 4 / 3;
   }
+  /* juez-14: the category's plate white, as the lead's and the mock-up's; /tendencias keeps its own */
+  .hnews .story .plate--dim {
+    background: var(--ink);
+    color: var(--bg);
+  }
   @media (hover: hover) {
     .hnews .story:hover .story__img img {
       transform: scale(1.06);
@@ -232,6 +237,13 @@
   }
   .hvids .tv__screen {
     position: relative;
+    z-index: 1;
+  }
+  /* portada-14: the poster's label, on the same plate and corner as the channel's card beside it */
+  .hvids .tv__screen .tv__bug {
+    position: absolute;
+    top: 10px;
+    left: 10px;
     z-index: 1;
   }
   /* The channel's card: a link over the arena photo, the plate on top. */
