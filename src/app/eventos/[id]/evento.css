@@ -181,22 +181,26 @@
     line-height: 1.45;
     color: var(--ink-2);
   }
+  /* juez-14: one row whatever the card has, like the home's (.hres .acierto__cells) */
   .evd .acierto__cells {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 20px);
     gap: 4px;
     list-style: none;
     margin: 0;
     padding: 0;
   }
   .evd .acierto__cells .res {
-    width: 1.6em;
-    height: 1.6em;
+    display: grid;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
     font-size: 0.8rem;
   }
   .evd .acierto__cells svg {
-    width: 0.95em;
-    height: 0.95em;
+    width: 62%;
+    height: 62%;
     fill: none;
     stroke: currentColor;
     stroke-width: 3;

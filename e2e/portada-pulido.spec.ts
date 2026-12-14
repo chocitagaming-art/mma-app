@@ -82,9 +82,17 @@ test("portada-5: «Última pelea» has the letter of the cells beside it, and it
 });
 
 test("juez-14: the squares of «Favorito de las casas» stay in one row, whatever the card", async ({ page }) => {
-  for (const width of [320, 390, 820, 1000, 1440]) {
-    await open(page, width);
-    const list = page.locator(".hres .acierto__cells");
+  await open(page, 1440);
+  // the same box lives in that card's own page, with its own CSS (evento.css)
+  const card = await page.locator('.hres a[href^="/eventos/"]').first().getAttribute("href");
+  for (const [where, width] of [null, card].flatMap((w) => [320, 390, 820, 1000, 1440].map((n) => [w, n] as const))) {
+    if (where === null) await open(page, width);
+    else {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(where.split("#")[0]);
+      await page.locator(".evd:not(.carga) h1").first().waitFor();
+    }
+    const list = page.locator(where === null ? ".hres .acierto__cells" : ".evd .acierto__cells");
     test.skip((await list.count()) === 0, "the last card has no favourites to count");
     const rows = await list.evaluate((el) => {
       const measure = () => {
