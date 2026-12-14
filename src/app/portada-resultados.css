@@ -73,6 +73,50 @@
     color: var(--ink-3);
   }
 
+  /* ---------- portada-8: the rest of the card, folded (final/v2/portada.html `.prel`) ---------- */
+  .hres .prel {
+    margin-top: var(--s5);
+  }
+  .hres .prel summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    min-height: 44px;
+    cursor: pointer;
+    list-style: none;
+    font: 700 1.08rem/1 var(--f-cond);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .hres .prel summary::-webkit-details-marker {
+    display: none;
+  }
+  .hres .prel summary:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 3px;
+  }
+  .hres .prel summary .ico {
+    transition: transform 250ms var(--ease-out);
+  }
+  .hres .prel[open] summary .ico {
+    transform: rotate(180deg);
+  }
+  .hres .prel__g {
+    margin-top: var(--s3);
+  }
+  .hres .prel__g + .prel__g {
+    margin-top: var(--s5);
+  }
+  .hres .prel__g .lbl {
+    margin: 0 0 var(--s2);
+  }
+  @media (hover: hover) {
+    .hres .prel summary:hover {
+      text-decoration: underline;
+      text-underline-offset: 0.22em;
+    }
+  }
+
   /* ---------- the main event winner, only from 901 px ---------- */
   .hres .rh__win {
     display: none;
@@ -223,6 +267,9 @@
   @media (prefers-reduced-motion: reduce) {
     .hres .rh__win .rh__ph {
       animation: none;
+    }
+    .hres .prel summary .ico {
+      transition: none;
     }
   }
 }
