@@ -273,6 +273,17 @@ test("el acordeón de la cartelera despliega la comparativa", async ({ page }, t
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("table", { name: /^Comparativa física/ })).toBeVisible();
+
+  // Y con el teclado (n-27, 14-dic): Enter la cierra y la barra la abre, sin
+  // irse al combate. Antes solo se pulsaba con el ratón.
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(panel).toBeHidden();
+  await page.keyboard.press("Space");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(panel.getByRole("table", { name: /^Comparativa física/ })).toBeVisible();
+  await expect(page).toHaveURL(/\/eventos\/357$/);
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
