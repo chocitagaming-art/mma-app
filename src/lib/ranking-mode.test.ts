@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { rankingHashTarget, rankingModeHash } from "@/lib/ranking-mode";
+import { rankingAnchorPrefix, rankingHashTarget, rankingModeHash } from "@/lib/ranking-mode";
 
 // [dat-1] /clasificacion#meta: el enlace directo al ranking Meta (el dueño,
 // 15-dic), #meta-<división> para ir a una división del Meta, y un enlace al
@@ -40,6 +40,17 @@ describe("rankingHashTarget", () => {
     expect(rankingHashTarget("#otra-cosa", anchors, "media")).toBeNull();
     expect(rankingHashTarget("#%", anchors, "media")).toBeNull();
     expect(rankingHashTarget("#META", anchors, "media")).toBeNull();
+  });
+});
+
+describe("rankingAnchorPrefix", () => {
+  it("lo que la barra pone delante de la tarjeta: «#» en «Periodistas», «#meta-» en el Meta (y rankingHashTarget lo entiende)", () => {
+    expect(rankingAnchorPrefix("media")).toBe("#");
+    expect(rankingAnchorPrefix("meta")).toBe("#meta-");
+    expect(rankingHashTarget(`${rankingAnchorPrefix("meta")}peso-ligero`, anchors, "media")).toEqual({
+      mode: "meta",
+      anchor: "peso-ligero",
+    });
   });
 });
 

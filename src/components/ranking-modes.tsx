@@ -16,6 +16,7 @@ import { RankingJumpBar } from "@/components/ranking-jump-bar";
 import {
   parseRankingMode,
   RANKING_MODE_COOKIE,
+  rankingAnchorPrefix,
   rankingHashTarget,
   rankingModeHash,
   type RankingHashTarget,
@@ -125,11 +126,33 @@ function writeMode(key: RankingModeKey): void {
   for (const listener of listeners) listener();
 }
 
-// Once per document, like the jump bar's arrival (ranking-jump-bar.tsx): only
-// the page's arrival may scroll to a #meta-… card. A later mount is a client
-// navigation back (Back from a fighter), where the browser restores the
-// visitor's position and nothing here may drag them to the card again.
+// The document's first mount is the page's arrival, which lands a #meta-… card
+// (or not, on a reload the browser restores). A later mount is a client
+// navigation, and there it depends on which one: Back or Forward (Back from a
+// fighter), where the browser restores the visitor's position and nothing here
+// may drag them to the card again; or a NEW link (Next's <Link>, same
+// document) to /clasificacion#meta-peso-ligero, which must land: the card has
+// no id «meta-peso-ligero», so Next's own hash scroll finds nothing there.
+// 🪤 Codex (15-dic): with `landed` alone, every later mount was taken for a
+// Back, and that link switched to the Meta but stayed at the top.
+// Which one is told by the last of two events, heard by the whole document
+// from when this module loads: a popstate is a Back/Forward; a click on a link
+// (mouse or Enter: both «click») starts a new one. 🪤 Not the Navigation
+// Timing entry: it is the document's first load, «navigate» for good.
 let landed = false;
+let traversed = false;
+if (typeof window !== "undefined") {
+  window.addEventListener("popstate", () => {
+    traversed = true;
+  });
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (event.target instanceof Element && event.target.closest("a[href]")) traversed = false;
+    },
+    true,
+  );
+}
 // The hash last acted on (or written by the switch): a «hashchange» that finds
 // the address still saying it is not news. 🪤 happy-dom fires one, late, even
 // for replaceState, which browsers never do; a browser never fires it twice.
@@ -139,6 +162,7 @@ let handledHash = "";
 export function forgetRankingModeForTests(): void {
   chosen = null;
   landed = false;
+  traversed = false;
   handledHash = "";
 }
 
@@ -214,6 +238,7 @@ export function RankingModes({
 
   // Each ranking's anchors, as one string so the effect below does not rerun
   // on every render: «media:libra-por-libra,peso-ligero|meta:peso-ligero».
+  const mountedRef = useRef(false);
   const anchorKey = views.map((v) => `${v.key}:${v.jumps.map((j) => j.anchor).join(",")}`).join("|");
   useEffect(() => {
     const anchors: Record<RankingModeKey, string[]> = { media: [], meta: [] };
@@ -227,19 +252,30 @@ export function RankingModes({
       const target = rankingHashTarget(window.location.hash, anchors, readMode() ?? initial);
       if (target) goRef.current(target, { scroll, smooth: false, focus: false });
     };
+    // Only this instance's mount may land: a rerun (new anchors from a
+    // refresh) finds the visitor reading and leaves them there.
+    const mounting = !mountedRef.current;
+    mountedRef.current = true;
     const first = !landed;
     landed = true;
+    const back = traversed;
+    if (mounting) traversed = false;
     // A shared link lands; a reload keeps the position the browser restores,
-    // unless it is still at the top (as the jump bar).
+    // unless it is still at the top (as the jump bar). Later, a new link lands
+    // and a Back does not (above, `traversed`).
     const arrival = performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined;
     const fresh = (arrival?.type ?? "navigate") === "navigate";
-    apply(first && (fresh || window.scrollY < 1));
+    apply(mounting && (first ? fresh || window.scrollY < 1 : !back));
     // A hash typed later in the address bar.
     const onHash = () => {
       if (window.location.hash !== handledHash) apply(true);
     };
     window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+    return () => {
+      window.removeEventListener("hashchange", onHash);
+      // Leaving (or rerunning): a popstate seen while here is not the next mount's.
+      traversed = false;
+    };
   }, [anchorKey, initial]);
 
   function select(index: number) {
@@ -327,7 +363,14 @@ export function RankingModes({
       {/* Its own instance per ranking: the cards it watches are other elements.
           🪤 Keys distinct from the panel's: they are siblings, and two equal
           keys left the journalists' bar mounted next to the Meta's. */}
-      <RankingJumpBar key={`bar-${view.key}`} jumps={view.jumps} />
+      {/* [dat-1] Its jumps write the ranking's own address (#meta-peso-ligero
+          in the Meta: shared, it opens the Meta), and moving on leaves #meta. */}
+      <RankingJumpBar
+        key={`bar-${view.key}`}
+        jumps={view.jumps}
+        anchorPrefix={rankingAnchorPrefix(view.key)}
+        restHash={rankingModeHash(view.key)}
+      />
 
       <div key={`panel-${view.key}`} id={`clasif-panel-${view.key}`} role="tabpanel" aria-labelledby={`clasif-tab-${view.key}`}>
         {view.body}

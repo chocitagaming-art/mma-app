@@ -160,13 +160,52 @@ test.describe("/clasificacion · el Meta enlatado del 12-dic", () => {
     });
   }
 
-  test("en «Meta», la barra lleva a la tarjeta del Meta", async ({ page }) => {
+  // 🪤 Codex (15-dic): en el Meta, el chip dejaba #peso-ligero en la dirección,
+  // y ese enlace, compartido, abría el ligero de PERIODISTAS a quien no tuviera
+  // la cookie del Meta. Ahora deja #meta-peso-ligero; y al moverse, como en
+  // «Periodistas», el hash de la tarjeta se va, pero queda #meta.
+  test("en «Meta», la barra lleva a la tarjeta del Meta y deja un enlace que abre el Meta", async ({ page, context }) => {
     await abrir(page, 390);
     await pestana(page, "Meta").click();
     const ligero = barra(page).getByRole("link", { name: "Peso Ligero" });
     await ligero.click();
     await expect(ligero).toHaveAttribute("aria-current", "location");
-    await expect(page).toHaveURL(/#peso-ligero$/);
+    await expect(page).toHaveURL(/\/clasificacion#meta-peso-ligero$/);
+    await expect(primeraDelLigero(page)).toBeInViewport();
+    const compartido = page.url();
+
+    // Se mueve por su cuenta: la tarjeta ya no es donde está, pero sigue en el Meta.
+    await page.mouse.move(200, 600);
+    await page.mouse.wheel(0, 300);
+    await expect(page).toHaveURL(/\/clasificacion#meta$/);
+
+    // El enlace compartido, en un navegador sin la cookie del Meta.
+    await context.clearCookies({ name: "clasif_ranking" });
+    await page.goto("about:blank");
+    await page.goto(compartido, { waitUntil: "load" });
+    await esperarHidratacion(page);
+    await expect(pestana(page, "Meta")).toHaveAttribute("aria-selected", "true");
+    await expect(primeraDelLigero(page)).toHaveText("Diego Lopes");
+    await expect(primeraDelLigero(page)).toBeInViewport();
+  });
+
+  // 🪤 Codex (15-dic): tras visitar /clasificacion, salir con un enlace interno
+  // (el <Link> de Next, el mismo documento) y volver por un enlace NUEVO a
+  // #meta-peso-ligero, el Meta se encendía pero la página no bajaba a la
+  // tarjeta: solo el primer montaje del documento podía aterrizar.
+  test("a 390, salir a una ficha y volver por un enlace nuevo a #meta-peso-ligero baja a su tarjeta", async ({ page }) => {
+    await abrir(page, 390);
+    await primeraDelLigero(page).click();
+    await expect(page).toHaveURL(/\/fighters\/\d+/);
+    await esperarHidratacion(page);
+    // Lo mismo que hace un <Link href="/clasificacion#meta-peso-ligero">.
+    await page.evaluate(() => {
+      const w = window as unknown as { next: { router: { push: (href: string) => void } } };
+      w.next.router.push("/clasificacion#meta-peso-ligero");
+    });
+    await expect(page).toHaveURL(/\/clasificacion#meta-peso-ligero$/);
+    await expect(pestana(page, "Meta")).toHaveAttribute("aria-selected", "true");
+    await expect(primeraDelLigero(page)).toHaveText("Diego Lopes");
     await expect(primeraDelLigero(page)).toBeInViewport();
   });
 

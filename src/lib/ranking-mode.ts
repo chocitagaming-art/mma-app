@@ -24,7 +24,18 @@ export function rankingModeHash(mode: RankingModeKey, anchor?: string | null): s
   return anchor ? `#${META_HASH}-${anchor}` : `#${META_HASH}`;
 }
 
-export type RankingHashTarget = { mode: RankingModeKey; anchor: string | null };
+/**
+ * What goes before a card's anchor in the address when the jump bar of that
+ * ranking jumps to it: «#» in the journalists' (#peso-ligero), «#meta-» in the
+ * Meta (#meta-peso-ligero). 🪤 Codex (15-dic): the Meta's bar left
+ * #peso-ligero, and that link, shared, opened the JOURNALISTS' lightweight for
+ * anyone without the Meta's cookie.
+ */
+export function rankingAnchorPrefix(mode: RankingModeKey): string {
+  return mode === "meta" ? `#${META_HASH}-` : "#";
+}
+
+export type RankingHashTarget ={ mode: RankingModeKey; anchor: string | null };
 
 /**
  * What a /clasificacion#… asks of the switch, or null for nothing.
