@@ -179,6 +179,54 @@ test.describe("/clasificacion · el Meta enlatado del 12-dic", () => {
     await expect(page.locator("#p4p-t")).toHaveCount(0);
   });
 
+  // 🪤 Juez de R2 (15-dic): el Meta se recordaba solo en la pestaña
+  // (sessionStorage), que el servidor no ve. Al recargar se pintaba el de
+  // periodistas, libra por libra incluido, y la página entera saltaba al Meta al
+  // hidratar. Ahora va en una cookie de sesión y el HTML ya llega en Meta. Se
+  // mira el HTML que manda el servidor (sin JavaScript no sirve: el contenido
+  // llega en streaming y sin JS se queda en «Cargando…») y, en la recarga de
+  // verdad, si el libra por libra llega a estar en la página aunque sea un
+  // instante.
+  test("al recargar con el Meta elegido, el servidor ya sirve el Meta (sin el salto al hidratar)", async ({
+    page,
+    context,
+  }) => {
+    await abrir(page, 390);
+    await pestana(page, "Meta").click();
+    await expect(pestana(page, "Meta")).toHaveAttribute("aria-selected", "true");
+
+    // El HTML tal cual sale del servidor, con las cookies de esta pestaña.
+    const html = await (await page.request.get("/clasificacion")).text();
+    expect(html, "el servidor pinta el de periodistas").toMatch(/role="tab" aria-selected="true"[^>]*>Meta</);
+    expect(html).not.toContain('id="p4p-t"');
+    expect(html).toContain("Ranking Meta de la UFC · actualizado el");
+
+    // La recarga de verdad: un vigía, desde antes de que llegue el HTML, apunta
+    // si la banda del libra por libra aparece en algún momento.
+    await context.addInitScript(() => {
+      const w = window as unknown as { __p4pVisto?: boolean };
+      w.__p4pVisto = false;
+      new MutationObserver(() => {
+        if (document.getElementById("p4p-t")) w.__p4pVisto = true;
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await page.reload({ waitUntil: "load" });
+    await esperarHidratacion(page);
+    await expect(pestana(page, "Meta")).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#p4p-t")).toHaveCount(0);
+    expect(
+      await page.evaluate(() => (window as unknown as { __p4pVisto?: boolean }).__p4pVisto),
+      "el libra por libra se vio un instante al recargar",
+    ).toBe(false);
+
+    // Volver a Periodistas también se recuerda al recargar.
+    await pestana(page, "Periodistas").click();
+    await page.reload({ waitUntil: "load" });
+    await esperarHidratacion(page);
+    await expect(pestana(page, "Periodistas")).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#p4p-t")).toHaveCount(1);
+  });
+
   test("Atrás desde la ficha de un luchador vuelve al Meta", async ({ page }) => {
     await abrir(page, 1440);
     await pestana(page, "Meta").click();

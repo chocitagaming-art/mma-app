@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 
 import { JaulaBand } from "@/components/broadcast/jaula-band";
 import { ListHeader } from "@/components/broadcast/list-header";
@@ -20,6 +21,7 @@ import {
   type RankingHeadline,
 } from "@/lib/ranking-headlines";
 import { divisionGroup, divisionJump } from "@/lib/ranking-jumps";
+import { parseRankingMode, RANKING_MODE_COOKIE, type RankingModeKey } from "@/lib/ranking-mode";
 import type { DivisionRanking } from "@/lib/types";
 
 import "./clasificacion.css";
@@ -175,6 +177,18 @@ const ABOUT_META = (
   </>
 );
 
+// [dat-1] The ranking the visitor chose last (the switch's session cookie), so
+// a reload paints it straight away instead of the journalists' first (juez de
+// R2, 15-dic). Reading cookies costs nothing here: the root layout already
+// reads headers() for the CSP nonce, so every page renders per request.
+async function rememberedRankingMode(): Promise<RankingModeKey> {
+  try {
+    return parseRankingMode((await cookies()).get(RANKING_MODE_COOKIE)?.value) ?? "media";
+  } catch {
+    return "media";
+  }
+}
+
 export default async function ClasificacionPage() {
   const [{ snapshotDate, divisions }, metaRankings] = await Promise.all([getRankings(), getRankingsMeta()]);
 
@@ -262,6 +276,7 @@ export default async function ClasificacionPage() {
   const metaMovement = metaMovementHeadline(metaDivisions);
   return (
     <RankingModes
+      initial={await rememberedRankingMode()}
       views={[
         {
           key: "media",

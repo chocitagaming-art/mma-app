@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import type { MetaRankings } from "@/lib/queries/rankings-meta";
+import { RANKING_MODE_COOKIE } from "@/lib/ranking-mode";
 import type { RankingEntry, RankingsResult } from "@/lib/types";
 
 // /clasificacion in the Retransmisión design (s22, final/clasificacion.html).
@@ -16,6 +17,14 @@ vi.mock("@/lib/queries/rankings", () => ({ getRankings: async () => data.current
 // unless a test sets it.
 const metaData: { current: MetaRankings | null } = { current: null };
 vi.mock("@/lib/queries/rankings-meta", () => ({ getRankingsMeta: async () => metaData.current }));
+// [dat-1] The ranking the visitor chose last (the switch's session cookie):
+// none unless a test sets it.
+const jar: { current: Record<string, string> } = { current: {} };
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) => (name in jar.current ? { name, value: jar.current[name] } : undefined),
+  }),
+}));
 
 const { default: ClasificacionPage } = await import("@/app/clasificacion/page");
 
@@ -39,9 +48,14 @@ function entry(name: string, extra: Partial<RankingEntry> = {}): RankingEntry {
   };
 }
 
-async function render(result: RankingsResult, meta: MetaRankings | null = null): Promise<string> {
+async function render(
+  result: RankingsResult,
+  meta: MetaRankings | null = null,
+  cookies: Record<string, string> = {},
+): Promise<string> {
   data.current = result;
   metaData.current = meta;
+  jar.current = cookies;
   return renderToStaticMarkup(await ClasificacionPage());
 }
 
@@ -177,5 +191,40 @@ describe("/clasificacion con el ranking Meta", () => {
     expect(html).toContain('href="#libra-por-libra"');
     expect(t).not.toContain("Diego Lopes");
     expect(html.match(/<h1\b/g)).toHaveLength(1);
+  });
+
+  // 🪤 Juez de R2 (15-dic): the switch was remembered only in the tab's
+  // sessionStorage, so on a reload (or typing /clasificacion again) the server
+  // painted the journalists' (pound for pound included) and the page swapped
+  // to the Meta when it hydrated. The choice now travels in a session cookie
+  // and the server paints the Meta straight away.
+  it("con el Meta elegido antes (su cookie), el servidor ya pinta el Meta: sin libra por libra ni el salto al hidratar", async () => {
+    const html = await render(media(), meta(), { [RANKING_MODE_COOKIE]: "meta" });
+    const t = texto(html);
+    expect(html).toMatch(/^<div class="clasif no-watermark" data-modo="meta">/);
+    const tabs = [...html.matchAll(/role="tab" aria-selected="(true|false)"[^>]*>([^<]+)</g)].map((m) => [m[2], m[1]]);
+    expect(tabs).toEqual([
+      ["Periodistas", "false"],
+      ["Meta", "true"],
+    ]);
+    expect(t).toContain("Ranking Meta de la UFC · actualizado el");
+    expect(t).toContain("Lo calcula un modelo de la UFC");
+    expect(t).toContain("Diego Lopes");
+    expect(html).not.toContain('id="p4p-t"');
+    expect(html).not.toContain('href="#libra-por-libra"');
+    expect(html.match(/id="peso-ligero"/g)).toHaveLength(1);
+  });
+
+  it("una cookie con un valor raro no rompe nada: se sirve el de periodistas", async () => {
+    const html = await render(media(), meta(), { [RANKING_MODE_COOKIE]: "otro" });
+    expect(html).toMatch(/^<div class="clasif no-watermark" data-modo="media">/);
+    expect(html).toContain('id="p4p-t"');
+  });
+
+  it("sin Meta, la cookie del Meta no cambia nada: la página de siempre", async () => {
+    const html = await render(media(), null, { [RANKING_MODE_COOKIE]: "meta" });
+    expect(html).toMatch(/^<div class="clasif no-watermark">/);
+    expect(html).not.toContain('role="tablist"');
+    expect(html).toContain('id="p4p-t"');
   });
 });

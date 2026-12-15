@@ -19,7 +19,12 @@ vi.mock("@/components/ranking-jump-bar", () => ({
   ),
 }));
 
-import { RANKING_MODE_KEY, RankingModes, type RankingModeView } from "./ranking-modes";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+
+import { RANKING_MODE_COOKIE } from "@/lib/ranking-mode";
+
+import { forgetRankingModeForTests, RankingModes, type RankingModeView } from "./ranking-modes";
 
 const P4P: DivisionJump = { anchor: "libra-por-libra", short: "P4P", name: "P4P, libra por libra", group: "p4p" };
 const LIGERO: DivisionJump = { anchor: "peso-ligero", short: "Ligero", name: "Peso Ligero", group: "men" };
@@ -56,7 +61,16 @@ const views: RankingModeView[] = [
   },
 ];
 
-beforeEach(() => window.sessionStorage.clear());
+// Each test is a fresh page load at /clasificacion (the cookie's path), with no
+// cookie and nothing clicked yet.
+function clearCookie(): void {
+  document.cookie = `${RANKING_MODE_COOKIE}=; path=/clasificacion; max-age=0`;
+}
+beforeEach(() => {
+  window.history.replaceState(null, "", "/clasificacion");
+  clearCookie();
+  forgetRankingModeForTests();
+});
 afterEach(cleanup);
 
 const tab = (name: string) => screen.getByRole("tab", { name });
@@ -111,27 +125,77 @@ it("con el teclado: ← y → cambian de ranking y llevan el foco (pestañas WAI
   expect(tab("Periodistas").getAttribute("aria-selected")).toBe("true");
 });
 
-it("se acuerda en la pestaña del navegador: al volver a la página (Atrás desde una ficha) sigue en el Meta", () => {
+it("se acuerda: al volver a la página (Atrás desde una ficha) sigue en el Meta, y lo apunta en su cookie de sesión", () => {
   const first = render(<RankingModes views={views} />);
   fireEvent.click(tab("Meta"));
-  expect(window.sessionStorage.getItem(RANKING_MODE_KEY)).toBe("meta");
+  expect(document.cookie).toContain(`${RANKING_MODE_COOKIE}=meta`);
   first.unmount();
-  render(<RankingModes views={views} />);
+  // Back restores the server's old payload (initial «media»): the click wins.
+  render(<RankingModes views={views} initial="media" />);
   expect(tab("Meta").getAttribute("aria-selected")).toBe("true");
   expect(screen.queryByRole("region", { name: "Libra por libra" })).toBeNull();
 });
 
-it("un valor raro guardado no rompe nada: se queda en «Periodistas»", () => {
-  window.sessionStorage.setItem(RANKING_MODE_KEY, "otro");
+// 🪤 Juez de R2 (15-dic): on a reload with the Meta remembered, the server
+// painted the journalists' and the page jumped to the Meta when it hydrated.
+it("al recargar con el Meta elegido, el servidor pinta el Meta y al hidratar no cambia nada", async () => {
+  document.cookie = `${RANKING_MODE_COOKIE}=meta; path=/clasificacion`;
+  const html = renderToString(<RankingModes views={views} initial="meta" />);
+  expect(html).toContain('data-modo="meta"');
+  expect(html).not.toContain("Libra por libra");
+
+  const container = document.createElement("div");
+  container.innerHTML = html;
+  document.body.appendChild(container);
+  const painted = container.querySelector('[data-modo="meta"]');
+  const recoverable = vi.fn();
+  const root = hydrateRoot(container, <RankingModes views={views} initial="meta" />, {
+    onRecoverableError: recoverable,
+  });
+  await act(async () => {});
+  expect(recoverable).not.toHaveBeenCalled();
+  // The same element the server sent, not a new tree: nothing was swapped.
+  expect(container.querySelector(".clasif")).toBe(painted);
+  expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe("Meta");
+  expect(container.textContent).toContain("Ligero 1: Diego Lopes");
+  act(() => root.unmount());
+  container.remove();
+});
+
+it("una cookie con un valor raro no rompe nada: se queda en lo que pintó el servidor", () => {
+  document.cookie = `${RANKING_MODE_COOKIE}=otro; path=/clasificacion`;
   render(<RankingModes views={views} />);
   expect(tab("Periodistas").getAttribute("aria-selected")).toBe("true");
 });
 
-it("otra instancia que cambia de ranking avisa a la montada (el almacén es uno)", () => {
+it("la cookie cambiada desde otra pestaña no le da la vuelta a esta mientras se lee", () => {
   render(<RankingModes views={views} />);
+  fireEvent.click(tab("Periodistas"));
   act(() => {
-    window.sessionStorage.setItem(RANKING_MODE_KEY, "meta");
+    document.cookie = `${RANKING_MODE_COOKIE}=meta; path=/clasificacion`;
   });
-  // sessionStorage alone does not notify: the switch's own writes do.
+  fireEvent.keyDown(tab("Periodistas"), { key: "Home" });
   expect(tab("Periodistas").getAttribute("aria-selected")).toBe("true");
+});
+
+it("con las cookies bloqueadas el interruptor funciona igual (solo no se recuerda al recargar)", () => {
+  const descriptor = Object.getOwnPropertyDescriptor(Document.prototype, "cookie");
+  Object.defineProperty(document, "cookie", {
+    configurable: true,
+    get: () => "",
+    set: () => {
+      throw new Error("SecurityError: cookies bloqueadas");
+    },
+  });
+  try {
+    render(<RankingModes views={views} />);
+    fireEvent.click(tab("Meta"));
+    expect(tab("Meta").getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("region", { name: "Libra por libra" })).toBeNull();
+  } finally {
+    delete (document as { cookie?: string }).cookie;
+    if (!Object.getOwnPropertyDescriptor(Document.prototype, "cookie") && descriptor) {
+      Object.defineProperty(Document.prototype, "cookie", descriptor);
+    }
+  }
 });

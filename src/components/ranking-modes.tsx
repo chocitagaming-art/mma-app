@@ -4,6 +4,7 @@ import { useRef, useSyncExternalStore, type CSSProperties, type KeyboardEvent, t
 
 import { ListHeader } from "@/components/broadcast/list-header";
 import { RankingJumpBar } from "@/components/ranking-jump-bar";
+import { parseRankingMode, RANKING_MODE_COOKIE, type RankingModeKey } from "@/lib/ranking-mode";
 import type { DivisionJump } from "@/lib/ranking-jumps";
 import { nextTabIndex } from "@/lib/tabs-keyboard";
 
@@ -20,13 +21,18 @@ import { nextTabIndex } from "@/lib/tabs-keyboard";
 // by id. It only exists when there is a Meta (page.tsx): without one the page
 // is the server's, exactly as before.
 //
-// The choice is kept for the tab's session (sessionStorage): a visitor reading
-// the Meta who opens a fighter and comes Back finds the Meta, where they were.
-// The server always renders the journalists' (the default; the server
-// snapshot below), so a page that loads with the Meta remembered switches
-// right after hydrating, without a hydration mismatch.
+// The choice is kept in a session cookie (lib/ranking-mode.ts) and the server
+// reads it (page.tsx → `initial`): a visitor who chose the Meta and reloads,
+// or types /clasificacion again, gets the Meta in the HTML itself.
+// 🪤 Juez de R2 (15-dic): it was kept in the tab's sessionStorage, which the
+// server cannot see, so a reload painted the journalists' (pound for pound
+// included) and the whole page jumped to the Meta when it hydrated.
+// In this page's lifetime the last click also stays in memory: Back from a
+// fighter finds the Meta even with cookies blocked, and another tab's choice
+// (the cookie is the browser's, not the tab's) does not flip this one under
+// the visitor's eyes.
 
-export type RankingModeKey = "media" | "meta";
+export type { RankingModeKey } from "@/lib/ranking-mode";
 
 export type RankingModeView = {
   key: RankingModeKey;
@@ -43,9 +49,8 @@ export type RankingModeView = {
   body: ReactNode;
 };
 
-export const RANKING_MODE_KEY = "clasificacion:ranking";
-
 const listeners = new Set<() => void>();
+let chosen: RankingModeKey | null = null;
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
@@ -54,28 +59,52 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-function readMode(): string | null {
+function readCookie(): RankingModeKey | null {
   try {
-    return window.sessionStorage.getItem(RANKING_MODE_KEY);
+    for (const part of document.cookie.split(";")) {
+      const [name, value] = part.trim().split("=");
+      if (name === RANKING_MODE_COOKIE) return parseRankingMode(value);
+    }
   } catch {
-    return null;
+    // No cookies here: the memory alone.
   }
+  return null;
+}
+
+function readMode(): RankingModeKey | null {
+  return chosen ?? readCookie();
 }
 
 function writeMode(key: RankingModeKey): void {
+  chosen = key;
   try {
-    window.sessionStorage.setItem(RANKING_MODE_KEY, key);
+    // No expiry: a session cookie. Only /clasificacion sends it.
+    document.cookie = `${RANKING_MODE_COOKIE}=${key}; path=/clasificacion; SameSite=Lax`;
   } catch {
-    // Private mode without storage: the switch still works, it just is not remembered.
+    // Cookies blocked: the switch still works, it just is not remembered on a reload.
   }
   for (const listener of listeners) listener();
 }
 
-export function RankingModes({ views }: { views: RankingModeView[] }) {
-  const stored = useSyncExternalStore(subscribe, readMode, () => null);
+/** Tests only: forget the click kept in memory (a new page load). */
+export function forgetRankingModeForTests(): void {
+  chosen = null;
+}
+
+export function RankingModes({
+  views,
+  initial = "media",
+}: {
+  views: RankingModeView[];
+  /** The ranking the server painted: the cookie's (page.tsx). */
+  initial?: RankingModeKey;
+}) {
+  // Hydrating, the server's choice (the HTML matches); then the memory or the
+  // cookie, which on a load are that same choice, so nothing moves.
+  const mode = useSyncExternalStore(subscribe, () => readMode() ?? initial, () => initial);
   const active = Math.max(
     0,
-    views.findIndex((view) => view.key === stored),
+    views.findIndex((view) => view.key === mode),
   );
   const view = views[active];
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
