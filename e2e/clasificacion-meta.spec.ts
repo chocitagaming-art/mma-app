@@ -4,6 +4,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { Pool } from "pg";
 
+import { ufcUpdatedDate } from "../src/lib/ufc-updated-date";
 import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
 
 // ── [dat-1] /clasificacion: «Periodistas | Meta» ────────────────────────────
@@ -64,6 +65,20 @@ async function numeroUnoLigeroDelMeta(): Promise<string | null> {
   }
 }
 
+// La fecha de la última foto del Meta y el «Last updated» de ufc.com que trae.
+async function fechasDelMeta(): Promise<{ snapshot: string; texto: string | null }> {
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: true }, max: 1 });
+  try {
+    const { rows } = await pool.query<{ snapshot: string; texto: string | null }>(
+      `SELECT snapshot_date::text AS snapshot, ufc_updated_text AS texto FROM rankings_meta
+        WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM rankings_meta) LIMIT 1`,
+    );
+    return rows[0];
+  } finally {
+    await pool.end();
+  }
+}
+
 async function abrir(page: Page, width: number): Promise<void> {
   await page.setViewportSize({ width, height: 900 });
   const res = await page.goto("/clasificacion", { waitUntil: "load" });
@@ -95,6 +110,13 @@ test.describe("/clasificacion · con la base de verdad", () => {
     await expect(pestana(page, "Meta")).toHaveAttribute("aria-selected", "true");
     await expect(primeraDelLigero(page)).toHaveText(numeroUno!);
     await expect(page.locator("#p4p-t")).toHaveCount(0);
+    // [dat-1] La fecha que dice ufc.com, no la del día en que se recogió.
+    const { snapshot, texto } = await fechasDelMeta();
+    const fecha = ufcUpdatedDate(texto, snapshot);
+    const enEspanol = new Intl.DateTimeFormat("es", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
+    await expect(page.locator(".lh .rotulo__m")).toContainText(
+      `Ranking Meta de la UFC · actualizado el ${enEspanol.format(new Date(fecha))}`,
+    );
   });
 });
 
@@ -145,7 +167,9 @@ test.describe("/clasificacion · el Meta enlatado del 12-dic", () => {
       await expect(page.locator('[data-division="lightweight"] .ch__name')).toHaveText("Justin Gaethje");
       await expect(page.locator(".lh__t")).toContainText("Lopes entra directo al #1 del ligero");
       await expect(page.locator(".lh__t")).toContainText("Lopes sigue, además, #2 del pluma.");
-      await expect(page.locator(".lh .rotulo__m")).toContainText("Ranking Meta de la UFC · actualizado el");
+      // La fecha de ufc.com («Last updated: Saturday, Dec. 12»), no la del día
+      // en que se recogió (el 15, como en producción).
+      await expect(page.locator(".lh .rotulo__m")).toContainText("Ranking Meta de la UFC · actualizado el 12 dic 2026");
       await expect(page.getByText("Lo calcula un modelo de la UFC con los datos de cada pelea.")).toBeVisible();
       await expect(page.locator(".legend")).toContainText("Respecto al Meta anterior");
       // Once cards: 8 masculinas y 3 femeninas, sin el peso pluma femenino.
@@ -160,13 +184,52 @@ test.describe("/clasificacion · el Meta enlatado del 12-dic", () => {
     });
   }
 
-  test("en «Meta», la barra lleva a la tarjeta del Meta", async ({ page }) => {
+  // 🪤 Codex (15-dic): en el Meta, el chip dejaba #peso-ligero en la dirección,
+  // y ese enlace, compartido, abría el ligero de PERIODISTAS a quien no tuviera
+  // la cookie del Meta. Ahora deja #meta-peso-ligero; y al moverse, como en
+  // «Periodistas», el hash de la tarjeta se va, pero queda #meta.
+  test("en «Meta», la barra lleva a la tarjeta del Meta y deja un enlace que abre el Meta", async ({ page, context }) => {
     await abrir(page, 390);
     await pestana(page, "Meta").click();
     const ligero = barra(page).getByRole("link", { name: "Peso Ligero" });
     await ligero.click();
     await expect(ligero).toHaveAttribute("aria-current", "location");
-    await expect(page).toHaveURL(/#peso-ligero$/);
+    await expect(page).toHaveURL(/\/clasificacion#meta-peso-ligero$/);
+    await expect(primeraDelLigero(page)).toBeInViewport();
+    const compartido = page.url();
+
+    // Se mueve por su cuenta: la tarjeta ya no es donde está, pero sigue en el Meta.
+    await page.mouse.move(200, 600);
+    await page.mouse.wheel(0, 300);
+    await expect(page).toHaveURL(/\/clasificacion#meta$/);
+
+    // El enlace compartido, en un navegador sin la cookie del Meta.
+    await context.clearCookies({ name: "clasif_ranking" });
+    await page.goto("about:blank");
+    await page.goto(compartido, { waitUntil: "load" });
+    await esperarHidratacion(page);
+    await expect(pestana(page, "Meta")).toHaveAttribute("aria-selected", "true");
+    await expect(primeraDelLigero(page)).toHaveText("Diego Lopes");
+    await expect(primeraDelLigero(page)).toBeInViewport();
+  });
+
+  // 🪤 Codex (15-dic): tras visitar /clasificacion, salir con un enlace interno
+  // (el <Link> de Next, el mismo documento) y volver por un enlace NUEVO a
+  // #meta-peso-ligero, el Meta se encendía pero la página no bajaba a la
+  // tarjeta: solo el primer montaje del documento podía aterrizar.
+  test("a 390, salir a una ficha y volver por un enlace nuevo a #meta-peso-ligero baja a su tarjeta", async ({ page }) => {
+    await abrir(page, 390);
+    await primeraDelLigero(page).click();
+    await expect(page).toHaveURL(/\/fighters\/\d+/);
+    await esperarHidratacion(page);
+    // Lo mismo que hace un <Link href="/clasificacion#meta-peso-ligero">.
+    await page.evaluate(() => {
+      const w = window as unknown as { next: { router: { push: (href: string) => void } } };
+      w.next.router.push("/clasificacion#meta-peso-ligero");
+    });
+    await expect(page).toHaveURL(/\/clasificacion#meta-peso-ligero$/);
+    await expect(pestana(page, "Meta")).toHaveAttribute("aria-selected", "true");
+    await expect(primeraDelLigero(page)).toHaveText("Diego Lopes");
     await expect(primeraDelLigero(page)).toBeInViewport();
   });
 
@@ -345,7 +408,38 @@ test.describe("/clasificacion · el Meta enlatado del 12-dic", () => {
       await expect(pestana(page, "Periodistas")).toHaveAttribute("aria-selected", "true");
       await expect(page.locator(`#${ancla}`)).toBeInViewport();
       await expect(page.locator("#p4p-t")).toHaveCount(1);
+      // Y la barra que queda enciende la del enlace, no la primera de su fila.
+      await expect(barra(page).locator('[aria-current="location"]')).toHaveAttribute("href", `#${ancla}`);
     });
+  }
+
+  // 🪤 Revisor de R2c (15-dic): a 1440, el enlace compartido
+  // #meta-peso-mosca-femenino abierto SIN la cookie del Meta caía en su
+  // tarjeta, pero la barra encendía «Paja (F)», la primera de su fila; con la
+  // cookie, «Mosca (F)». La barra de «Periodistas» se monta primero y gastaba
+  // el aterrizaje (uno por página) en un hash que no era suyo.
+  for (const width of [390, 1440]) {
+    for (const recordado of [false, true]) {
+      test(`a ${width}${recordado ? ", con el Meta recordado" : ", sin la cookie del Meta"}: /clasificacion#meta-peso-mosca-femenino enciende «Mosca (F)»`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 900 });
+        if (recordado) {
+          await abrir(page, width);
+          await pestana(page, "Meta").click();
+          await expect(pestana(page, "Meta")).toHaveAttribute("aria-selected", "true");
+          await page.goto("about:blank");
+        }
+        await page.goto("/clasificacion#meta-peso-mosca-femenino", { waitUntil: "load" });
+        await esperarHidratacion(page);
+        await expect(pestana(page, "Meta")).toHaveAttribute("aria-selected", "true");
+        await expect(page.locator("#peso-mosca-femenino")).toBeInViewport();
+        const activa = barra(page).locator('[aria-current="location"]');
+        await expect(activa).toHaveCount(1);
+        await expect(activa).toHaveAttribute("href", "#peso-mosca-femenino");
+        await expect(page).toHaveURL(/\/clasificacion#meta-peso-mosca-femenino$/);
+      });
+    }
   }
 
   test("Atrás desde la ficha de un luchador vuelve al Meta", async ({ page }) => {

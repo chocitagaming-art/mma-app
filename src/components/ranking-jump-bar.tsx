@@ -30,8 +30,8 @@ import {
 //     glued if the header ever changes);
 //   · which division is being read (aria-current="location") and the rest of
 //     its grid row (data-in-view), from an IntersectionObserver on a 1 px band
-//     under the bar: it runs only when a card crosses that band, never on
-//     every scrolled pixel;
+//     under the bar (when a card crosses it) and, since [dat-1], from the
+//     scroll itself, once per frame at most (a jump that crosses no line);
 //   · the phone row scrolling itself so the active link is in sight (that row
 //     only: the page never moves for it), and the fades that say there is more;
 //   · a smooth jump, unless the visitor asked for reduced motion;
@@ -103,7 +103,22 @@ type Jump = { id: string; arrived: boolean };
 // space-joined, so an unchanged row does not re-render).
 type View = { active: string | null; row: string };
 
-export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
+export function RankingJumpBar({
+  jumps,
+  anchorPrefix = "#",
+  restHash = "",
+}: {
+  jumps: DivisionJump[];
+  /**
+   * [dat-1] What a jump writes before the card's anchor in the address: «#»
+   * (#peso-ligero), or «#meta-» in the Meta's bar (ranking-modes.tsx), so the
+   * address, shared, opens the Meta at that card. The links' href stays the
+   * card's own id: a click before hydration is the browser's native jump.
+   */
+  anchorPrefix?: string;
+  /** [dat-1] The address once the visitor moves on: no hash, or «#meta» in the Meta. */
+  restHash?: string;
+}) {
   const listRef = useRef<HTMLUListElement>(null);
   const [view, setView] = useState<View>({ active: null, row: "" });
   // The jump in flight. While the page travels to it, it stays the active
@@ -133,10 +148,14 @@ export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
 
     // replaceState with the current state: it carries Next's __NA mark, so
     // the router lets it through untouched instead of re-rendering.
+    // [dat-1] In the Meta it goes back to «#meta», not to nothing: the address
+    // still says which ranking is on screen, as the switch left it.
     const clearHash = () => {
-      if (!window.location.hash) return;
-      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      if (window.location.hash === restHash) return;
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search + restHash);
     };
+    // The card a hash names: #peso-ligero, or #meta-peso-ligero in the Meta's bar.
+    const idOf = (hash: string) => (hash.startsWith(anchorPrefix) ? hash.slice(anchorPrefix.length) : hash.slice(1));
 
     let timer: number | undefined;
     let armed = false;
@@ -224,6 +243,23 @@ export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
     // screen always comes with such a jump; this observer runs only then.
     const screen = new IntersectionObserver(update);
     for (const target of targets) screen.observe(target);
+    // 🪤 [dat-1] And a jump that changes neither: with the Meta, the heading
+    // (switch, its line, the notice) puts the first card at ~970 px on an 844
+    // phone, so at the top NO card is on screen, and at the foot none either
+    // (the footer fills it). Top to bottom in one go (End, or WebKit's tap on
+    // the status bar the other way) crossed no line and changed no card's
+    // visibility: neither observer ran and nothing lit. So every scroll also
+    // re-reads where the cards are, once per frame at most (13 boxes, no
+    // writes; setView only when the answer changes).
+    let scrollFrame = 0;
+    const onScroll = () => {
+      if (scrollFrame) return;
+      scrollFrame = requestAnimationFrame(() => {
+        scrollFrame = 0;
+        update();
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
 
     // The header's own strip: from its top to the bottom of its first row,
     // plus its bottom border. 🪤 Not the whole <header>: the mobile menu opens
@@ -265,13 +301,21 @@ export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
     // decodeURIComponent threw a URIError on a broken %-escape (#%), and React
     // took the whole page down to error.tsx.
     const fromHash = () => {
-      const id = window.location.hash.slice(1);
+      const id = idOf(window.location.hash);
       if (ids.includes(id)) holdRef.current(id);
     };
-    const landing = window.location.hash.slice(1);
+    const landing = idOf(window.location.hash);
     const target = ids.includes(landing) ? document.getElementById(landing) : null;
     const first = !arrivalHandled;
-    arrivalHandled = true;
+    // 🪤 [dat-1] A hash for the OTHER ranking's bar (#meta-peso-mosca-femenino
+    // in «Periodistas», #libra-por-libra in the Meta) is not this bar's to
+    // spend: the switch (ranking-modes.tsx) is about to mount that other bar,
+    // and the arrival is its own. Spent here, at 1440 the Meta's bar lit
+    // «Paja (F)», the first of the card's row, and not «Mosca (F)» (revisor,
+    // 15-dic). No hash, or this bar's resting one, spends it as before.
+    const hash = window.location.hash;
+    const foreign = !target && hash !== "" && hash !== "#" && hash !== restHash;
+    if (!foreign) arrivalHandled = true;
     // (Without a hash, the observers' first callback marks the active link.)
     if (target && first) {
       const offset = () =>
@@ -301,6 +345,8 @@ export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
     return () => {
       disarm();
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(scrollFrame);
+      window.removeEventListener("scroll", onScroll);
       resizes?.disconnect();
       band?.disconnect();
       screen.disconnect();
@@ -309,7 +355,7 @@ export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
       root.style.removeProperty("--site-header-height");
       holdRef.current = () => {};
     };
-  }, [anchors]);
+  }, [anchors, anchorPrefix, restHash]);
 
   // The phone row follows the active link as the page is read. Not while the
   // keyboard is in the row: there the focused link is the one to keep in
@@ -394,8 +440,8 @@ export function RankingJumpBar({ jumps }: { jumps: DivisionJump[] }) {
     target.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
     // The address says where the visitor is, ready to share, until they move
     // on (MOVES). replaceState and not a push: ten jumps are not ten Back
-    // presses away from leaving.
-    window.history.replaceState(window.history.state, "", `#${id}`);
+    // presses away from leaving. In the Meta, #meta-<id> (anchorPrefix).
+    window.history.replaceState(window.history.state, "", `${anchorPrefix}${id}`);
     // Keyboard and screen-reader users carry on from the card, as after a
     // native jump: its heading (tabIndex -1) takes the focus, not the page.
     target.querySelector<HTMLElement>("[data-jump-heading]")?.focus({ preventScroll: true });

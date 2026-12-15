@@ -336,6 +336,42 @@ describe("metaNumberOneNotice", () => {
     );
     expect(n).toMatchObject({ fighterName: "Natalia Silva", inSentence: "mosca femenino", anchor: "peso-mosca-femenino", others: 1 });
   });
+  // Codex (15-dic): a snapshot that lacks a division's #1 (it starts at the
+  // #2) must not announce that #2 as «ya es nº1».
+  it("un Meta sin su puesto 1 en una división (empieza en el 2): no anuncia al nº 2 como nº 1", () => {
+    expect(
+      metaNumberOneNotice(
+        [division("lightweight", "Peso Ligero", [entry("Ilia Topuria", { fighterId: 1 })])],
+        [division("lightweight", "Peso Ligero", [entry("Arman Tsarukyan", { fighterId: 4, rankPosition: 2 })])],
+      ),
+    ).toBeNull();
+    // Y la que sí lo trae, en el mismo Meta, cuenta sola (others: 0).
+    const n = metaNumberOneNotice(
+      [
+        division("lightweight", "Peso Ligero", [entry("Ilia Topuria", { fighterId: 1 })]),
+        division("welterweight", "Peso Wélter", [entry("Ian Machado Garry", { fighterId: 5 })]),
+      ],
+      [
+        division("lightweight", "Peso Ligero", [entry("Arman Tsarukyan", { fighterId: 4, rankPosition: 2 })]),
+        division("welterweight", "Peso Wélter", [entry("Carlos Prates", { fighterId: 6 })]),
+      ],
+    );
+    expect(n).toMatchObject({ fighterName: "Carlos Prates", division: "welterweight", others: 0 });
+  });
+  it("con la división en «Periodistas» pero su lista vacía (o sin su nº 1): no hay noticia", () => {
+    expect(
+      metaNumberOneNotice(
+        [division("lightweight", "Peso Ligero", [])],
+        [division("lightweight", "Peso Ligero", [entry("Diego Lopes", { rankChange: 999 })])],
+      ),
+    ).toBeNull();
+    expect(
+      metaNumberOneNotice(
+        [division("lightweight", "Peso Ligero", [entry("Arman Tsarukyan", { rankPosition: 2 })])],
+        [division("lightweight", "Peso Ligero", [entry("Diego Lopes", { rankChange: 999 })])],
+      ),
+    ).toBeNull();
+  });
   it("el campeón no cuenta: solo el nº 1 de la lista", () => {
     expect(
       metaNumberOneNotice(

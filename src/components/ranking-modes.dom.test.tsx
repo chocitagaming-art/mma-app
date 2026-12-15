@@ -8,8 +8,8 @@ import type { DivisionJump } from "@/lib/ranking-jumps";
 // is replaced by its links only: what it does with them (observers, jumps) is
 // e2e/clasificacion.spec.ts; here, WHICH links it gets.
 vi.mock("@/components/ranking-jump-bar", () => ({
-  RankingJumpBar: ({ jumps }: { jumps: DivisionJump[] }) => (
-    <nav aria-label="Divisiones">
+  RankingJumpBar: ({ jumps, anchorPrefix, restHash }: { jumps: DivisionJump[]; anchorPrefix?: string; restHash?: string }) => (
+    <nav aria-label="Divisiones" data-prefix={anchorPrefix} data-rest={restHash}>
       {jumps.map((jump) => (
         <a key={jump.anchor} href={`#${jump.anchor}`}>
           {jump.short}
@@ -309,6 +309,18 @@ it("al pulsar el interruptor, la dirección dice el ranking (#meta, y sin hash e
   expect(scrolled).toEqual([]);
 });
 
+// Codex (15-dic): the Meta's bar left #peso-ligero, which, shared, opened the
+// journalists' lightweight. Each bar is told its ranking's address.
+it("la barra de cada ranking escribe su dirección: #peso-ligero en «Periodistas», #meta-peso-ligero en el Meta", () => {
+  render(<RankingModes views={views} />);
+  const nav = () => screen.getByRole("navigation", { name: "Divisiones" });
+  expect(nav().getAttribute("data-prefix")).toBe("#");
+  expect(nav().getAttribute("data-rest")).toBe("");
+  fireEvent.click(tab("Meta"));
+  expect(nav().getAttribute("data-prefix")).toBe("#meta-");
+  expect(nav().getAttribute("data-rest")).toBe("#meta");
+});
+
 it("un #meta escrito luego en la dirección (hashchange) también cambia al Meta", async () => {
   render(<RankingModes views={views} />);
   await act(async () => {
@@ -325,6 +337,38 @@ it("al volver Atrás a la página con #meta-peso-ligero no la arrastra otra vez 
   await act(async () => {});
   expect(scrolled).toEqual(["peso-ligero"]);
   first.unmount();
+  // Back: the browser's popstate, then Next mounts the page again.
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  render(<RankingModes views={views} />);
+  await act(async () => {});
+  expect(tab("Meta").getAttribute("aria-selected")).toBe("true");
+  expect(scrolled).toEqual(["peso-ligero"]);
+});
+
+// Codex (15-dic): out of /clasificacion by an internal link (Next's <Link>,
+// same document), and back by a NEW link to #meta-peso-ligero: the Meta came
+// on but the page stayed where Next left it, because only the document's
+// first mount could land. A new link is not a Back: it lands.
+it("tras salir con un enlace interno, un enlace nuevo a #meta-peso-ligero sí baja a la tarjeta", async () => {
+  const first = render(<RankingModes views={views} />);
+  await act(async () => {});
+  // A click on a link elsewhere (the fighter's), then the page goes.
+  const out = document.createElement("a");
+  out.href = "/fighters/1";
+  out.addEventListener("click", (event) => event.preventDefault());
+  document.body.appendChild(out);
+  fireEvent.click(out);
+  out.remove();
+  first.unmount();
+  // A Back on the way (another page's history) does not count: the new link's click wins.
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  const link = document.createElement("a");
+  link.href = "/clasificacion#meta-peso-ligero";
+  link.addEventListener("click", (event) => event.preventDefault());
+  document.body.appendChild(link);
+  fireEvent.click(link);
+  link.remove();
+  at("#meta-peso-ligero");
   render(<RankingModes views={views} />);
   await act(async () => {});
   expect(tab("Meta").getAttribute("aria-selected")).toBe("true");

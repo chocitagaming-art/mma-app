@@ -150,7 +150,9 @@ describe("/clasificacion con el ranking Meta", () => {
     ],
   });
   const meta = (): MetaRankings => ({
-    snapshotDate: "2026-12-12",
+    // Collected on the 15th; ufc.com says «Last updated: Saturday, Dec. 12».
+    snapshotDate: "2026-12-15",
+    updatedDate: "2026-12-12",
     divisions: [
       {
         division: "lightweight",
@@ -248,6 +250,9 @@ describe("/clasificacion con el ranking Meta", () => {
       ["Meta", "true"],
     ]);
     expect(t).toContain("Ranking Meta de la UFC · actualizado el");
+    // ufc.com's date, not the day we collected it.
+    expect(t).toContain("Ranking Meta de la UFC · actualizado el 12 dic 2026");
+    expect(t).not.toContain("15 dic 2026");
     expect(t).toContain("Lo calcula un modelo de la UFC");
     expect(t).toContain("Diego Lopes");
     expect(html).not.toContain('id="p4p-t"');

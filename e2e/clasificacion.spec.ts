@@ -1198,6 +1198,87 @@ for (const motor of ["chromium", "webkit"] as const) {
       await pagina.context().close();
     });
 
+    // 🪤 [dat-1] Con el Meta, la cabecera (interruptor, su explicación y el
+    // aviso) baja la primera tarjeta a ~970 px en una pantalla de 844: arriba
+    // del todo no se ve NINGUNA tarjeta, y al final tampoco (el pie lo llena).
+    // Un salto de golpe de un extremo al otro no cambiaba la visibilidad de
+    // ninguna ni cruzaba la línea: los observadores de la barra no avisaban y
+    // no se encendía nada. Saltos de golpe a sitios que no pasan por la línea,
+    // en los dos rankings y en cuatro anchos: tras cada uno, la activa es la de
+    // la fila que se lee (la primera de su fila, sin salto de la barra).
+    for (const ancho of [360, 390, 768, 1440]) {
+      test(`saltos de golpe en ${ancho} (arriba, final, una tarjeta, arriba), en «Periodistas» y en «Meta»: la barra siempre acierta`, async ({
+        abrir,
+      }) => {
+        test.setTimeout(90_000);
+        const { pagina } = await abrir({ width: ancho, height: ancho < 700 ? 844 : 900, dpr: 1 });
+        await pagina.goto("/clasificacion");
+        await esperarListas(pagina, `[${motor} ${ancho}]`);
+        await esperarBarraHidratada(pagina, `[${motor} ${ancho}]`);
+        const modos = (await pagina.getByRole("tab", { name: "Meta", exact: true }).count()) > 0 ? ["Periodistas", "Meta"] : ["Periodistas"];
+        for (const modo of modos) {
+          const donde = `[${motor} ${ancho} ${modo}]`;
+          if (modo === "Meta") {
+            await pagina.getByRole("tab", { name: "Meta", exact: true }).click();
+            await expect(pagina.getByRole("tab", { name: "Meta", exact: true })).toHaveAttribute("aria-selected", "true");
+            await esperarBarraHidratada(pagina, donde);
+          }
+          // Lo que la barra debe encender con la página en `y`, medido aparte:
+          // la tarjeta que cruza la línea (bajo la barra pegada) o, en un hueco,
+          // la siguiente; al final, la última fila; por encima de todas, ninguna.
+          // Siempre la primera de su fila (sin un salto de la barra que prefiera otra).
+          const saltar = (y: number | "final" | string) =>
+            pagina.evaluate(
+              ({ y, barra }) => {
+                const nav = document.querySelector(barra)!;
+                const ids = [...nav.querySelectorAll("a")].map((a) => a.getAttribute("href")!.slice(1));
+                const tarjetas = ids.map((id) => document.getElementById(id)!);
+                let destino: number;
+                if (y === "final") destino = document.documentElement.scrollHeight;
+                else if (typeof y === "number") destino = y;
+                else {
+                  const t = document.getElementById(y)!;
+                  destino = t.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(t).scrollMarginTop) + 40;
+                }
+                window.scrollTo(0, destino);
+                // La línea de lectura: donde cae la cabecera de una tarjeta tras un
+                // salto (su scroll-margin-top) y 8 px más.
+                const linea = parseFloat(getComputedStyle(tarjetas[0]).scrollMarginTop) + 8;
+                const cajas = tarjetas.map((t) => {
+                  const r = t.getBoundingClientRect();
+                  return { id: t.id, top: r.top, bottom: r.bottom };
+                });
+                const fila = (id: string) => {
+                  const c = cajas.find((b) => b.id === id)!;
+                  return cajas.filter((b) => Math.abs(b.top - c.top) < 1)[0].id;
+                };
+                const cruza = cajas.find((b) => b.top <= linea + 1 && b.bottom >= linea);
+                if (cruza) return fila(cruza.id);
+                if (!cajas.some((b) => b.bottom < linea)) return null;
+                const sig = cajas.find((b) => b.top > linea + 1);
+                return fila(sig ? sig.id : cajas[cajas.length - 1].id);
+              },
+              { y, barra: BARRA },
+            );
+          const activa = async () => (await situacion(pagina, null)).activos.map((h) => h.slice(1));
+          const mitad = await pagina.evaluate(
+            (barra) => {
+              const ids = [...document.querySelectorAll(`${barra} a`)].map((a) => a.getAttribute("href")!.slice(1));
+              return ids[Math.floor(ids.length / 2)];
+            },
+            BARRA,
+          );
+          for (const y of [0, "final", 0, mitad, "final", mitad, 0] as const) {
+            const esperada = await saltar(y);
+            await expect
+              .poll(activa, { message: `${donde} tras el salto a ${y}` })
+              .toEqual(esperada ? [esperada] : []);
+          }
+        }
+        await pagina.context().close();
+      });
+    }
+
     // clas-4 (14-dic): al volver arriba, la fila se quedaba en «Pesado». Con el
     // dedo puesto en ella no se mueve: manda el dedo.
     test("de vuelta arriba, la fila de divisiones vuelve a su principio, salvo con el dedo en ella", async ({ abrir }) => {

@@ -194,16 +194,24 @@ const WEIGHT_LB: Record<string, number> = {
   womens_featherweight: 145,
 };
 
+function numberOne(division: DivisionRanking): RankingEntry | undefined {
+  return division.ranked.find((entry) => entry.rankPosition === 1 && !entry.isChampion);
+}
+
 export function metaNumberOneNotice(media: DivisionRanking[], meta: DivisionRanking[]): MetaNotice | null {
   const found: { division: DivisionRanking; entry: RankingEntry; isNew: boolean; weight: number }[] = [];
   for (const division of meta) {
     if (divisionGroup(division.division) === "p4p") continue;
-    const first = division.ranked[0];
-    // The journalists' same division: missing there, there is nothing to compare.
+    // The #1 by its position, never the list's first: a snapshot that lacks the
+    // #1 (it starts at the #2) would announce its #2 as «ya es nº1» (Codex,
+    // 15-dic). The champion (0) is not in `ranked`, and is not a #1 here.
+    const first = numberOne(division);
+    // The journalists' same #1: without it (no division, an empty list, a
+    // list without its #1) there is nothing to compare, so no news.
     const theirs = media.find((d) => d.division === division.division);
-    if (!first || !theirs) continue;
-    const theirFirst = theirs.ranked[0];
-    if (theirFirst && sameFighter(first, theirFirst)) continue;
+    const theirFirst = theirs ? numberOne(theirs) : undefined;
+    if (!first || !theirFirst) continue;
+    if (sameFighter(first, theirFirst)) continue;
     found.push({
       division,
       entry: first,
