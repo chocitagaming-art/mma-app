@@ -73,6 +73,45 @@
     color: var(--ink-3);
   }
 
+  /* ---------- juez-10: no loose «·» when the odds drop to a second line. The same rows and the
+     same strip cut out of the line as the event page (evento.css, [juez-10]: the why is there) ---------- */
+  .hres .fr__n small:has(> .fr__od) {
+    --dot: 0.85em;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0;
+  }
+  .hres .fr__n small:has(> .fr__od) > * {
+    position: relative;
+  }
+  .hres .fr__n small:has(> .fr__od) .fr__dot {
+    position: absolute;
+    top: 0;
+    width: var(--dot);
+    text-align: center;
+  }
+  .hres .fr__f--r .fr__n small:has(> .fr__od) {
+    margin-left: calc(-1 * var(--dot));
+    clip-path: inset(-4px -4px -4px var(--dot));
+  }
+  .hres .fr__f--r .fr__n small:has(> .fr__od) > * {
+    padding-left: var(--dot);
+  }
+  .hres .fr__f--r .fr__dot {
+    left: 0;
+  }
+  .hres .fr__f--b .fr__n small:has(> .fr__od) {
+    justify-content: flex-end;
+    margin-right: calc(-1 * var(--dot));
+    clip-path: inset(-4px var(--dot) -4px -4px);
+  }
+  .hres .fr__f--b .fr__n small:has(> .fr__od) > * {
+    padding-right: var(--dot);
+  }
+  .hres .fr__f--b .fr__dot {
+    right: 0;
+  }
+
   /* ---------- portada-8: the rest of the card, folded (final/v2/portada.html `.prel`) ---------- */
   .hres .prel {
     margin-top: var(--s5);

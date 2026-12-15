@@ -97,13 +97,19 @@ test("the next card at 390, 820 and 1440: panel on its axis, cage that fades, a 
 // 1100 (Prochazka vs. Stirling, 21-nov-2026): odds that wrap and odds that fit, at every width.
 const PAST = "/eventos/1100";
 
-test(`${PAST}: the odds that drop to a second line drop without their «·» (juez-10)`, async ({ page }) => {
+// The home's «Resultados» has the same rows with its own CSS (15-dic: the judge found the dot still loose there).
+for (const [where, scope] of [[PAST, ".evd"], ["/", ".hres"]] as const) test(`${where}: the odds that drop to a second line drop without their «·» (juez-10)`, async ({ page }) => {
   let wrapped = 0;
   let inline = 0;
   for (const width of [360, 390, 430, 1440]) {
-    await open(page, PAST, width);
-    const rows = await page.evaluate(() =>
-      [...document.querySelectorAll('[data-testid="card-row"] .fr__f')].flatMap((corner) => {
+    if (where === PAST) await open(page, where, width);
+    else {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(where);
+      await page.locator(".hres .fr__od").first().waitFor({ state: "attached" });
+    }
+    const rows = await page.evaluate((box) =>
+      [...document.querySelectorAll(`${box} [data-testid="card-row"] .fr__f`)].flatMap((corner) => {
         const line = corner.querySelector(".fr__n small");
         const odds = line?.querySelector(".fr__od, i:last-child");
         if (!line || !odds || !/[+−]\d/.test(odds.textContent ?? "") || line.getBoundingClientRect().width === 0) return [];
@@ -122,7 +128,7 @@ test(`${PAST}: the odds that drop to a second line drop without their «·» (ju
             dotSeen: dot ? Math.min(dot.right, visible.right) - Math.max(dot.left, visible.left) > 1 : true,
           },
         ];
-      }),
+      }), scope,
     );
     for (const row of rows) {
       if (row.wraps) wrapped += 1;
@@ -131,7 +137,7 @@ test(`${PAST}: the odds that drop to a second line drop without their «·» (ju
       expect(row.dotSeen, `${row.who} at ${width}: ${row.wraps ? "loose" : "missing"} «·»`).toBe(!row.wraps);
     }
   }
-  test.skip(wrapped + inline === 0, `${PAST} has no odds in this database`);
+  test.skip(wrapped + inline === 0, `${where} has no odds in this database`);
   expect(wrapped, "some odds wrap: otherwise nothing was checked").toBeGreaterThan(0);
   expect(inline, "and some fit").toBeGreaterThan(0);
 });
