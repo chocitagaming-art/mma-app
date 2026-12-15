@@ -1,10 +1,26 @@
 "use client";
 
-import { useRef, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 
+import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { ListHeader } from "@/components/broadcast/list-header";
 import { RankingJumpBar } from "@/components/ranking-jump-bar";
-import { parseRankingMode, RANKING_MODE_COOKIE, type RankingModeKey } from "@/lib/ranking-mode";
+import {
+  parseRankingMode,
+  RANKING_MODE_COOKIE,
+  rankingHashTarget,
+  rankingModeHash,
+  type RankingHashTarget,
+  type RankingModeKey,
+} from "@/lib/ranking-mode";
 import type { DivisionJump } from "@/lib/ranking-jumps";
 import { nextTabIndex } from "@/lib/tabs-keyboard";
 
@@ -32,9 +48,32 @@ import { nextTabIndex } from "@/lib/tabs-keyboard";
 // (the cookie is the browser's, not the tab's) does not flip this one under
 // the visitor's eyes.
 
+//
+// The address (owner, 15-dic): /clasificacion#meta opens the Meta and
+// #meta-peso-ligero its lightweight card; with the Meta on screen, a link to
+// #libra-por-libra goes back to «Periodistas» and lands there
+// (lib/ranking-mode.ts, rankingHashTarget). The server never sees a hash, so
+// this happens once hydrated: the page first paints the remembered ranking.
+// The switch keeps the address in step (replaceState: no jump, no history).
+// And in «Periodistas», a notice at the top when the Meta has another #1
+// (page.tsx builds it; he fears nobody presses the switch), whose «Ver» opens
+// the Meta at that division.
+
 export type { RankingModeKey } from "@/lib/ranking-mode";
 
+/** The line at the top of a view that sends to another ranking («Ver»). */
+export type RankingModeNotice = {
+  body: ReactNode;
+  to: RankingModeKey;
+  /** The card to land on there, or null for the top. */
+  anchor: string | null;
+  /** «Ver»'s accessible name: it must start with «Ver» (WCAG 2.5.3). */
+  label: string;
+};
+
 export type RankingModeView = {
+  /** Only in «Periodistas»: the Meta's #1 news. */
+  notice?: RankingModeNotice;
   key: RankingModeKey;
   /** The tab's label: «Periodistas», «Meta». */
   tab: string;
@@ -86,9 +125,47 @@ function writeMode(key: RankingModeKey): void {
   for (const listener of listeners) listener();
 }
 
-/** Tests only: forget the click kept in memory (a new page load). */
+// Once per document, like the jump bar's arrival (ranking-jump-bar.tsx): only
+// the page's arrival may scroll to a #meta-… card. A later mount is a client
+// navigation back (Back from a fighter), where the browser restores the
+// visitor's position and nothing here may drag them to the card again.
+let landed = false;
+// The hash last acted on (or written by the switch): a «hashchange» that finds
+// the address still saying it is not news. 🪤 happy-dom fires one, late, even
+// for replaceState, which browsers never do; a browser never fires it twice.
+let handledHash = "";
+
+/** Tests only: forget the click kept in memory and the arrival (a new page load). */
 export function forgetRankingModeForTests(): void {
   chosen = null;
+  landed = false;
+  handledHash = "";
+}
+
+// replaceState with the current state: it carries Next's __NA mark, so the
+// router lets it through untouched (as the jump bar does).
+function setHash(hash: string): void {
+  try {
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search + hash);
+    handledHash = window.location.hash;
+  } catch {
+    // An address that cannot change: the switch still works.
+  }
+}
+
+function reducedMotion(): boolean {
+  return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+type Landing = { mode: RankingModeKey; anchor: string; smooth: boolean; focus: boolean };
+
+// The card's top under the sticky bars (its scroll-margin-top, as the jump
+// bar's jumps); with `focus`, its heading takes the focus, as after a jump.
+function land({ anchor, smooth, focus }: Landing): void {
+  const target = document.getElementById(anchor);
+  if (!target) return;
+  target.scrollIntoView({ behavior: smooth && !reducedMotion() ? "smooth" : "auto", block: "start" });
+  if (focus) target.querySelector<HTMLElement>("[data-jump-heading]")?.focus({ preventScroll: true });
 }
 
 export function RankingModes({
@@ -109,9 +186,77 @@ export function RankingModes({
   const view = views[active];
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
+  // A card to land on once its ranking is on screen (a #meta-… link, «Ver»).
+  // 🪤 Declared BEFORE the effect that sets it: on the mount both run, and
+  // this one must not take a card of the ranking still on screen for the
+  // other's (#peso-ligero is in both).
+  const pending = useRef<Landing | null>(null);
+  useEffect(() => {
+    const next = pending.current;
+    if (!next || next.mode !== view.key) return;
+    pending.current = null;
+    land(next);
+  }, [view.key]);
+
+  function go(target: RankingHashTarget, how: { scroll: boolean; smooth: boolean; focus: boolean }) {
+    const current = readMode() ?? initial;
+    writeMode(target.mode);
+    if (!target.anchor || !how.scroll) return;
+    const landing = { mode: target.mode, anchor: target.anchor, smooth: how.smooth, focus: how.focus };
+    if (target.mode === current) land(landing);
+    else pending.current = landing;
+  }
+  // The latest `go` for the effect below, which runs once per set of anchors.
+  const goRef = useRef(go);
+  useEffect(() => {
+    goRef.current = go;
+  });
+
+  // Each ranking's anchors, as one string so the effect below does not rerun
+  // on every render: «media:libra-por-libra,peso-ligero|meta:peso-ligero».
+  const anchorKey = views.map((v) => `${v.key}:${v.jumps.map((j) => j.anchor).join(",")}`).join("|");
+  useEffect(() => {
+    const anchors: Record<RankingModeKey, string[]> = { media: [], meta: [] };
+    for (const part of anchorKey.split("|")) {
+      const [key, list] = part.split(":");
+      const mode = parseRankingMode(key);
+      if (mode) anchors[mode] = list ? list.split(",") : [];
+    }
+    const apply = (scroll: boolean) => {
+      handledHash = window.location.hash;
+      const target = rankingHashTarget(window.location.hash, anchors, readMode() ?? initial);
+      if (target) goRef.current(target, { scroll, smooth: false, focus: false });
+    };
+    const first = !landed;
+    landed = true;
+    // A shared link lands; a reload keeps the position the browser restores,
+    // unless it is still at the top (as the jump bar).
+    const arrival = performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined;
+    const fresh = (arrival?.type ?? "navigate") === "navigate";
+    apply(first && (fresh || window.scrollY < 1));
+    // A hash typed later in the address bar.
+    const onHash = () => {
+      if (window.location.hash !== handledHash) apply(true);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [anchorKey, initial]);
+
   function select(index: number) {
     const next = views[index];
-    if (next) writeMode(next.key);
+    if (!next) return;
+    writeMode(next.key);
+    setHash(rankingModeHash(next.key));
+  }
+
+  function onNotice(event: MouseEvent<HTMLAnchorElement>, notice: RankingModeNotice) {
+    // A new tab, a modified click: the browser's own, untouched.
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    setHash(rankingModeHash(notice.to, notice.anchor));
+    go({ mode: notice.to, anchor: notice.anchor }, { scroll: true, smooth: true, focus: true });
+    // No card to go to: the focus to the switch, not lost with the notice.
+    if (!notice.anchor) tabRefs.current[views.findIndex((v) => v.key === notice.to)]?.focus();
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
@@ -126,6 +271,20 @@ export function RankingModes({
 
   return (
     <div className="clasif no-watermark" data-modo={view.key}>
+      {view.notice ? (
+        <aside className="meta-aviso" aria-label="Novedad en el ranking Meta">
+          <p className="meta-aviso__lbl">Novedad</p>
+          <p className="meta-aviso__txt">{view.notice.body}</p>
+          <a
+            className="meta-aviso__ver"
+            href={rankingModeHash(view.notice.to, view.notice.anchor) || "#"}
+            aria-label={view.notice.label}
+            onClick={(event) => onNotice(event, view.notice!)}
+          >
+            Ver <ArrowIcon />
+          </a>
+        </aside>
+      ) : null}
       <ListHeader
         title="Clasificación"
         meta={view.rotuloMeta}

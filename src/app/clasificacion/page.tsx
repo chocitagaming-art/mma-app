@@ -14,6 +14,7 @@ import { getRankingsMeta } from "@/lib/queries/rankings-meta";
 import {
   championsById,
   metaMovementHeadline,
+  metaNumberOneNotice,
   movementHeadline,
   poundForPoundHeadline,
   rankedDivisionById,
@@ -274,6 +275,22 @@ export default async function ClasificacionPage() {
   // its band nor its chips in the bar.
   const metaDivisions = metaRankings.divisions;
   const metaMovement = metaMovementHeadline(metaDivisions);
+  // [dat-1] The owner (15-dic) fears nobody presses the switch: in
+  // «Periodistas», a line at the top when the Meta has another #1.
+  const news = metaNumberOneNotice(divisions, metaDivisions);
+  const notice = news
+    ? {
+        body: (
+          <>
+            En el ranking Meta de la UFC, <b>{news.fighterName}</b> ya es nº1 del {news.inSentence}
+            {news.others > 0 ? `, y ${news.others} más` : null}
+          </>
+        ),
+        to: "meta" as const,
+        anchor: news.anchor,
+        label: `Ver el peso ${news.inSentence} en el ranking Meta`,
+      }
+    : undefined;
   return (
     <RankingModes
       initial={await rememberedRankingMode()}
@@ -281,6 +298,7 @@ export default async function ClasificacionPage() {
         {
           key: "media",
           tab: "Periodistas",
+          notice,
           rotuloMeta: meta,
           about: ABOUT_MEDIA,
           headline,

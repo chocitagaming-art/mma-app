@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DivisionJump } from "@/lib/ranking-jumps";
 
@@ -39,7 +39,9 @@ const views: RankingModeView[] = [
     jumps: [P4P, LIGERO],
     body: (
       <>
-        <section aria-label="Libra por libra">P4P: Ilia Topuria</section>
+        <section id="libra-por-libra" aria-label="Libra por libra">
+          P4P: Ilia Topuria
+        </section>
         <section aria-label="Categorías de peso">
           <div id="peso-ligero">Ligero 1: Ilia Topuria</div>
         </section>
@@ -55,10 +57,34 @@ const views: RankingModeView[] = [
     jumps: [LIGERO],
     body: (
       <section aria-label="Categorías de peso">
-        <div id="peso-ligero">Ligero 1: Diego Lopes</div>
+        <div id="peso-ligero">
+          <h3 tabIndex={-1} data-jump-heading="">
+            Peso Ligero
+          </h3>
+          Ligero 1: Diego Lopes
+        </div>
       </section>
     ),
   },
+];
+
+// [dat-1] The notice at the top in «Periodistas» (owner, 15-dic), as page.tsx
+// builds it from the data.
+const withNotice: RankingModeView[] = [
+  {
+    ...views[0],
+    notice: {
+      body: (
+        <>
+          En el ranking Meta de la UFC, <b>Diego Lopes</b> ya es nº1 del ligero, y 5 más
+        </>
+      ),
+      to: "meta",
+      anchor: "peso-ligero",
+      label: "Ver el peso ligero en el ranking Meta",
+    },
+  },
+  views[1],
 ];
 
 // Each test is a fresh page load at /clasificacion (the cookie's path), with no
@@ -198,4 +224,149 @@ it("con las cookies bloqueadas el interruptor funciona igual (solo no se recuerd
       Object.defineProperty(Document.prototype, "cookie", descriptor);
     }
   }
+});
+
+// ── [dat-1] The direct link and the notice (owner, 15-dic) ──────────────────
+// /clasificacion#meta opens the Meta; #meta-peso-ligero its lightweight card;
+// with the Meta on screen, #libra-por-libra goes back to «Periodistas»; the
+// switch keeps the address in step (replaceState, no jump); and in
+// «Periodistas» a notice says when the Meta has a different #1, with «Ver».
+
+const scrolled: string[] = [];
+const original = Element.prototype.scrollIntoView;
+beforeEach(() => {
+  scrolled.length = 0;
+  Element.prototype.scrollIntoView = function (this: Element) {
+    scrolled.push(this.id);
+  };
+});
+afterEach(() => {
+  Element.prototype.scrollIntoView = original;
+});
+
+function at(hash: string): void {
+  window.history.replaceState(null, "", `/clasificacion${hash}`);
+}
+
+it("/clasificacion#meta abre en el Meta, y lo recuerda en su cookie", async () => {
+  at("#meta");
+  render(<RankingModes views={views} />);
+  await act(async () => {});
+  expect(tab("Meta").getAttribute("aria-selected")).toBe("true");
+  expect(screen.queryByRole("region", { name: "Libra por libra" })).toBeNull();
+  expect(document.cookie).toContain(`${RANKING_MODE_COOKIE}=meta`);
+  expect(scrolled).toEqual([]);
+});
+
+it("/clasificacion#meta-peso-ligero abre el Meta y va a su ligero", async () => {
+  at("#meta-peso-ligero");
+  const { container } = render(<RankingModes views={views} />);
+  await act(async () => {});
+  expect(tab("Meta").getAttribute("aria-selected")).toBe("true");
+  expect(container.textContent).toContain("Ligero 1: Diego Lopes");
+  expect(scrolled).toEqual(["peso-ligero"]);
+});
+
+it("ya en el Meta (su cookie), #meta-peso-ligero va igual a su ligero", async () => {
+  at("#meta-peso-ligero");
+  render(<RankingModes views={views} initial="meta" />);
+  await act(async () => {});
+  expect(tab("Meta").getAttribute("aria-selected")).toBe("true");
+  expect(scrolled).toEqual(["peso-ligero"]);
+});
+
+it("con el Meta recordado, un enlace a #libra-por-libra pasa a «Periodistas» y llega a su ancla", async () => {
+  at("#libra-por-libra");
+  render(<RankingModes views={views} initial="meta" />);
+  await act(async () => {});
+  expect(tab("Periodistas").getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByRole("region", { name: "Libra por libra" })).toBeTruthy();
+  expect(scrolled).toEqual(["libra-por-libra"]);
+  expect(document.cookie).toContain(`${RANKING_MODE_COOKIE}=media`);
+});
+
+it("un ancla que el ranking en pantalla ya tiene no cambia de ranking (es el salto del navegador)", async () => {
+  at("#peso-ligero");
+  render(<RankingModes views={views} initial="meta" />);
+  await act(async () => {});
+  expect(tab("Meta").getAttribute("aria-selected")).toBe("true");
+  expect(scrolled).toEqual([]);
+});
+
+it("al pulsar el interruptor, la dirección dice el ranking (#meta, y sin hash en «Periodistas»), sin saltar y sin apilar historial", () => {
+  render(<RankingModes views={views} />);
+  const before = window.history.length;
+  window.history.replaceState({ __NA: true }, "", "/clasificacion");
+  fireEvent.click(tab("Meta"));
+  expect(window.location.hash).toBe("#meta");
+  expect(window.history.state).toEqual({ __NA: true });
+  fireEvent.click(tab("Periodistas"));
+  expect(window.location.hash).toBe("");
+  expect(window.location.pathname).toBe("/clasificacion");
+  fireEvent.keyDown(tab("Periodistas"), { key: "ArrowRight" });
+  expect(window.location.hash).toBe("#meta");
+  expect(window.history.length).toBe(before);
+  expect(scrolled).toEqual([]);
+});
+
+it("un #meta escrito luego en la dirección (hashchange) también cambia al Meta", async () => {
+  render(<RankingModes views={views} />);
+  await act(async () => {
+    at("#meta-peso-ligero");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+  expect(tab("Meta").getAttribute("aria-selected")).toBe("true");
+  expect(scrolled).toEqual(["peso-ligero"]);
+});
+
+it("al volver Atrás a la página con #meta-peso-ligero no la arrastra otra vez a la tarjeta", async () => {
+  at("#meta-peso-ligero");
+  const first = render(<RankingModes views={views} />);
+  await act(async () => {});
+  expect(scrolled).toEqual(["peso-ligero"]);
+  first.unmount();
+  render(<RankingModes views={views} />);
+  await act(async () => {});
+  expect(tab("Meta").getAttribute("aria-selected")).toBe("true");
+  expect(scrolled).toEqual(["peso-ligero"]);
+});
+
+describe("el aviso del Meta, arriba en «Periodistas»", () => {
+  const aviso = () => screen.queryByRole("complementary", { name: "Novedad en el ranking Meta" });
+
+  it("en «Periodistas» se ve, con su «Ver» al ligero del Meta", () => {
+    render(<RankingModes views={withNotice} />);
+    expect(aviso()?.textContent).toContain("En el ranking Meta de la UFC, Diego Lopes ya es nº1 del ligero, y 5 más");
+    const ver = screen.getByRole("link", { name: "Ver el peso ligero en el ranking Meta" });
+    expect(ver.textContent).toContain("Ver");
+    expect(ver.getAttribute("href")).toBe("#meta-peso-ligero");
+    // Above the heading band.
+    const root = document.querySelector(".clasif")!;
+    expect(root.firstElementChild).toBe(aviso());
+  });
+
+  it("«Ver» cambia al Meta, deja #meta-peso-ligero en la dirección, va a su tarjeta y le da el foco", async () => {
+    render(<RankingModes views={withNotice} />);
+    const before = window.history.length;
+    await act(async () => {
+      fireEvent.click(screen.getByRole("link", { name: "Ver el peso ligero en el ranking Meta" }));
+    });
+    expect(tab("Meta").getAttribute("aria-selected")).toBe("true");
+    expect(window.location.hash).toBe("#meta-peso-ligero");
+    expect(window.history.length).toBe(before);
+    expect(scrolled).toEqual(["peso-ligero"]);
+    expect(document.activeElement?.textContent).toBe("Peso Ligero");
+    expect(document.cookie).toContain(`${RANKING_MODE_COOKIE}=meta`);
+    expect(aviso()).toBeNull();
+  });
+
+  it("en el Meta no sale", () => {
+    render(<RankingModes views={withNotice} initial="meta" />);
+    expect(aviso()).toBeNull();
+  });
+
+  it("sin aviso (los mismos nº 1, o sin datos del Meta), nada", () => {
+    render(<RankingModes views={views} />);
+    expect(aviso()).toBeNull();
+  });
 });

@@ -159,6 +159,71 @@ function movement(divisions: DivisionRanking[], meta: boolean): RankingHeadline 
   };
 }
 
+// [dat-1] The notice at the top of /clasificacion in «Periodistas» (owner,
+// 15-dic: he fears nobody presses the switch): a #1 of the Meta who is not the
+// journalists' #1 of that division. Several: the most striking one, then «y N
+// más». Most striking: a newcomer straight into the #1; otherwise the heavier
+// division; otherwise the first on the page (the Meta's order).
+export type MetaNotice = {
+  fighterName: string;
+  /** The division's slug. */
+  division: string;
+  /** «ligero», «mosca femenino». */
+  inSentence: string;
+  /** The card's id in the Meta (#meta-<anchor>). */
+  anchor: string;
+  isNew: boolean;
+  /** How many other divisions have a different #1. */
+  others: number;
+};
+
+// The weight limit in pounds, for «the heavier division». A division not here
+// weighs 0: it only wins as the first on the page.
+const WEIGHT_LB: Record<string, number> = {
+  flyweight: 125,
+  bantamweight: 135,
+  featherweight: 145,
+  lightweight: 155,
+  welterweight: 170,
+  middleweight: 185,
+  light_heavyweight: 205,
+  heavyweight: 265,
+  womens_strawweight: 115,
+  womens_flyweight: 125,
+  womens_bantamweight: 135,
+  womens_featherweight: 145,
+};
+
+export function metaNumberOneNotice(media: DivisionRanking[], meta: DivisionRanking[]): MetaNotice | null {
+  const found: { division: DivisionRanking; entry: RankingEntry; isNew: boolean; weight: number }[] = [];
+  for (const division of meta) {
+    if (divisionGroup(division.division) === "p4p") continue;
+    const first = division.ranked[0];
+    // The journalists' same division: missing there, there is nothing to compare.
+    const theirs = media.find((d) => d.division === division.division);
+    if (!first || !theirs) continue;
+    const theirFirst = theirs.ranked[0];
+    if (theirFirst && sameFighter(first, theirFirst)) continue;
+    found.push({
+      division,
+      entry: first,
+      isNew: (first.rankChange ?? 0) >= NEW_ENTRY,
+      weight: WEIGHT_LB[division.division] ?? 0,
+    });
+  }
+  if (found.length === 0) return null;
+  // Stable sort: equal ones keep the page's order.
+  const [top] = [...found].sort((a, b) => Number(b.isNew) - Number(a.isNew) || b.weight - a.weight);
+  return {
+    fighterName: top.entry.fighterName,
+    division: top.division.division,
+    inSentence: divisionInSentence(top.division),
+    anchor: divisionJump(top.division.division, top.division.label).anchor,
+    isNew: top.isNew,
+    others: found.length - 1,
+  };
+}
+
 /** Every current champion's fighter id, with the division they hold. */
 export function championsById(divisions: DivisionRanking[]): Map<number, DivisionRanking> {
   const map = new Map<number, DivisionRanking>();

@@ -227,6 +227,94 @@ test.describe("/clasificacion · el Meta enlatado del 12-dic", () => {
     await expect(page.locator("#p4p-t")).toHaveCount(1);
   });
 
+  // ── El aviso, el enlace directo y la dirección (el dueño, 15-dic) ─────────
+  // Teme que la gente no pulse el interruptor: en «Periodistas», un aviso
+  // arriba cuando el Meta trae otro nº1 (el 12-dic, Lopes entra directo al nº1
+  // del ligero); /clasificacion#meta abre en el Meta y #meta-peso-ligero en su
+  // ligero; con el Meta recordado, #libra-por-libra vuelve a «Periodistas».
+  const aviso = (page: Page) => page.getByRole("complementary", { name: "Novedad en el ranking Meta" });
+
+  for (const width of [390, 1440]) {
+    test(`a ${width}: el aviso del Meta arriba en «Periodistas», y su «Ver» lleva al ligero del Meta`, async ({
+      page,
+    }) => {
+      await abrir(page, width);
+      await expect(aviso(page), "sin el aviso (el servidor no sirve el Meta enlatado)").toBeVisible();
+      await expect(aviso(page)).toContainText("En el ranking Meta de la UFC, Diego Lopes ya es nº1 del ligero");
+      // Lo más llamativo y solo eso: los demás nº1 distintos, contados.
+      await expect(aviso(page)).toContainText(/, y \d+ más/);
+      // Arriba del todo: antes del h1.
+      const encima = await page.evaluate(
+        () =>
+          document.querySelector(".meta-aviso")!.getBoundingClientRect().bottom <=
+          document.querySelector("h1")!.getBoundingClientRect().top,
+      );
+      expect(encima, "el aviso, encima del título").toBe(true);
+      // Ni monoespaciada ni otra letra fuera de las tres del diseño.
+      const letras = await page.evaluate(() =>
+        [...document.querySelectorAll(".meta-aviso, .meta-aviso *")].map((el) => getComputedStyle(el).fontFamily),
+      );
+      for (const f of letras) expect(f).not.toMatch(/mono/i);
+      await expectNoHorizontalOverflow(page, `/clasificacion con el aviso a ${width}`);
+
+      await aviso(page).getByRole("link", { name: "Ver el peso ligero en el ranking Meta" }).click();
+      await expect(pestana(page, "Meta")).toHaveAttribute("aria-selected", "true");
+      await expect(page).toHaveURL(/\/clasificacion#meta-peso-ligero$/);
+      await expect(primeraDelLigero(page)).toHaveText("Diego Lopes");
+      await expect(primeraDelLigero(page)).toBeInViewport();
+      await expect(aviso(page)).toHaveCount(0);
+      await expect(page.locator('[data-division="lightweight"] [data-jump-heading]')).toBeFocused();
+    });
+  }
+
+  test("/clasificacion#meta abre directamente en el Meta", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/clasificacion#meta", { waitUntil: "load" });
+    await esperarHidratacion(page);
+    await expect(pestana(page, "Meta")).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#p4p-t")).toHaveCount(0);
+    await expect(primeraDelLigero(page)).toHaveText("Diego Lopes");
+    // Y se recuerda: recargar sin el hash sigue en el Meta.
+    await page.goto("/clasificacion", { waitUntil: "load" });
+    await esperarHidratacion(page);
+    await expect(pestana(page, "Meta")).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("a 390, /clasificacion#meta-peso-ligero abre el Meta en su ligero", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto("/clasificacion#meta-peso-ligero", { waitUntil: "load" });
+    await esperarHidratacion(page);
+    await expect(pestana(page, "Meta")).toHaveAttribute("aria-selected", "true");
+    await expect(primeraDelLigero(page)).toHaveText("Diego Lopes");
+    await expect(primeraDelLigero(page)).toBeInViewport();
+  });
+
+  test("al pulsar el interruptor, la dirección dice el ranking, sin saltar", async ({ page }) => {
+    await abrir(page, 1440);
+    await page.evaluate(() => window.scrollTo(0, 120));
+    const y = await page.evaluate(() => window.scrollY);
+    await pestana(page, "Meta").click();
+    await expect(page).toHaveURL(/\/clasificacion#meta$/);
+    await pestana(page, "Periodistas").click();
+    await expect(page).toHaveURL(/\/clasificacion$/);
+    expect(await page.evaluate(() => window.scrollY)).toBe(y);
+  });
+
+  for (const ancla of ["libra-por-libra", "libra-por-libra-femenino"]) {
+    test(`con el Meta recordado, /clasificacion#${ancla} pasa a «Periodistas» y llega a su ancla`, async ({ page }) => {
+      await abrir(page, 1440);
+      await pestana(page, "Meta").click();
+      await expect(pestana(page, "Meta")).toHaveAttribute("aria-selected", "true");
+      // Una carga nueva (el servidor pinta el Meta, el recordado), no un salto en la misma página.
+      await page.goto("about:blank");
+      await page.goto(`/clasificacion#${ancla}`, { waitUntil: "load" });
+      await esperarHidratacion(page);
+      await expect(pestana(page, "Periodistas")).toHaveAttribute("aria-selected", "true");
+      await expect(page.locator(`#${ancla}`)).toBeInViewport();
+      await expect(page.locator("#p4p-t")).toHaveCount(1);
+    });
+  }
+
   test("Atrás desde la ficha de un luchador vuelve al Meta", async ({ page }) => {
     await abrir(page, 1440);
     await pestana(page, "Meta").click();

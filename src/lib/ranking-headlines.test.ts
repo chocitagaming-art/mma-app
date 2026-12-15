@@ -6,6 +6,7 @@ import {
   divisionInSentence,
   joinNames,
   metaMovementHeadline,
+  metaNumberOneNotice,
   movementHeadline,
   poundForPoundHeadline,
   unbeatenHeadline,
@@ -250,5 +251,97 @@ describe("rankedDivisionById", () => {
       division("middleweight", "Peso Medio", [{ ...doble, rankPosition: 3 }]),
     ]);
     expect(mapa.get(doble.fighterId!)?.division).toBe("middleweight");
+  });
+});
+
+// [dat-1] El aviso de arriba de /clasificacion en «Periodistas» (el dueño,
+// 15-dic: teme que nadie pulse el interruptor): un nº 1 del Meta que en el de
+// periodistas no es nº 1 de esa división. Si hay varios, el más llamativo: el
+// que entra nuevo directo al nº 1; si no, la división de más peso; si empatan,
+// la primera de la página.
+describe("metaNumberOneNotice", () => {
+  const lopes = { fighterId: 6682 };
+  it("el nº 1 nuevo del Meta (12-dic): Lopes, que entra directo al nº 1 del ligero", () => {
+    const n = metaNumberOneNotice(
+      [
+        division("mens_pound_for_pound", "Libra por libra", [entry("Islam Makhachev")]),
+        division("lightweight", "Peso Ligero", [entry("Ilia Topuria", { fighterId: 5828 })]),
+      ],
+      [division("lightweight", "Peso Ligero", [entry("Diego Lopes", { ...lopes, rankChange: 999 }), entry("Ilia Topuria", { fighterId: 5828 })])],
+    );
+    expect(n).toEqual({ fighterName: "Diego Lopes", division: "lightweight", inSentence: "ligero", anchor: "peso-ligero", isNew: true, others: 0 });
+  });
+  it("los mismos nº 1 en los dos (por id, aunque el nombre se escriba distinto): ningún aviso", () => {
+    expect(
+      metaNumberOneNotice(
+        [division("lightweight", "Peso Ligero", [entry("Ilia Topuria", { fighterId: 5828 })])],
+        [division("lightweight", "Peso Ligero", [entry("Ilia Topuria Jr", { fighterId: 5828 })])],
+      ),
+    ).toBeNull();
+  });
+  it("sin id, por el nombre", () => {
+    expect(
+      metaNumberOneNotice(
+        [division("lightweight", "Peso Ligero", [entry("Ilia Topuria", { fighterId: null })])],
+        [division("lightweight", "Peso Ligero", [entry("Ilia Topuria", { fighterId: null })])],
+      ),
+    ).toBeNull();
+  });
+  it("sin Meta, o sin la división en el de periodistas, o una lista vacía: nada", () => {
+    const media = [division("lightweight", "Peso Ligero", [entry("Ilia Topuria")])];
+    expect(metaNumberOneNotice(media, [])).toBeNull();
+    expect(metaNumberOneNotice(media, [division("welterweight", "Peso Wélter", [entry("Carlos Prates")])])).toBeNull();
+    expect(metaNumberOneNotice(media, [division("lightweight", "Peso Ligero", [])])).toBeNull();
+  });
+  it("varios: manda el que entra nuevo al nº 1 aunque sea más ligero, y cuenta los demás", () => {
+    const n = metaNumberOneNotice(
+      [
+        division("flyweight", "Peso Mosca", [entry("Alexandre Pantoja")]),
+        division("lightweight", "Peso Ligero", [entry("Ilia Topuria")]),
+        division("heavyweight", "Peso Pesado", [entry("Tom Aspinall")]),
+      ],
+      [
+        division("flyweight", "Peso Mosca", [entry("Manel Kape")]),
+        division("lightweight", "Peso Ligero", [entry("Diego Lopes", { rankChange: 999 })]),
+        division("heavyweight", "Peso Pesado", [entry("Otro Pesado", { rankChange: 2 })]),
+      ],
+    );
+    expect(n).toMatchObject({ fighterName: "Diego Lopes", division: "lightweight", isNew: true, others: 2 });
+  });
+  it("sin nadie nuevo: la división de más peso (el pesado masculino pesa más que cualquier femenina)", () => {
+    const n = metaNumberOneNotice(
+      [
+        division("welterweight", "Peso Wélter", [entry("Ian Machado Garry")]),
+        division("light_heavyweight", "Peso Semipesado", [entry("Magomed Ankalaev")]),
+        division("womens_bantamweight", "Peso Gallo (F)", [entry("Amanda Nunes")]),
+      ],
+      [
+        division("welterweight", "Peso Wélter", [entry("Carlos Prates")]),
+        division("light_heavyweight", "Peso Semipesado", [entry("Alex Pereira")]),
+        division("womens_bantamweight", "Peso Gallo (F)", [entry("Joselyne Edwards")]),
+      ],
+    );
+    expect(n).toMatchObject({ fighterName: "Alex Pereira", division: "light_heavyweight", inSentence: "semipesado", anchor: "peso-semipesado", isNew: false, others: 2 });
+  });
+  it("mismo peso (mosca y mosca femenino): la primera de la página", () => {
+    const n = metaNumberOneNotice(
+      [
+        division("flyweight", "Peso Mosca", [entry("Alexandre Pantoja")]),
+        division("womens_flyweight", "Peso Mosca (F)", [entry("Valentina Shevchenko")]),
+      ],
+      [
+        division("womens_flyweight", "Peso Mosca (F)", [entry("Natalia Silva")]),
+        division("flyweight", "Peso Mosca", [entry("Manel Kape")]),
+      ],
+    );
+    expect(n).toMatchObject({ fighterName: "Natalia Silva", inSentence: "mosca femenino", anchor: "peso-mosca-femenino", others: 1 });
+  });
+  it("el campeón no cuenta: solo el nº 1 de la lista", () => {
+    expect(
+      metaNumberOneNotice(
+        [division("lightweight", "Peso Ligero", [entry("Ilia Topuria", { fighterId: 1 })], entry("Justin Gaethje", { fighterId: 2 }))],
+        [division("lightweight", "Peso Ligero", [entry("Ilia Topuria", { fighterId: 1 })], entry("Otro Campeon", { fighterId: 3 }))],
+      ),
+    ).toBeNull();
   });
 });

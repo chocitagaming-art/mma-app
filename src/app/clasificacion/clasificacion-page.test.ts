@@ -189,8 +189,42 @@ describe("/clasificacion con el ranking Meta", () => {
     expect(t).toContain("Rankings oficiales de la UFC · actualizados el");
     expect(html).toContain('id="p4p-t"'); // the P4P band's title
     expect(html).toContain('href="#libra-por-libra"');
-    expect(t).not.toContain("Diego Lopes");
+    // The Meta's lists are not in the page: Lopes only in the notice at the top.
+    const sinAviso = html.replace(/<aside class="meta-aviso"[\s\S]*?<\/aside>/, "");
+    expect(texto(sinAviso)).not.toContain("Diego Lopes");
     expect(html.match(/<h1\b/g)).toHaveLength(1);
+  });
+
+  // [dat-1] The owner (15-dic) fears nobody presses the switch: in
+  // «Periodistas», a line at the top when the Meta has another #1.
+  it("con otro nº1 en el Meta: el aviso arriba, en español sencillo, con «Ver» al ligero del Meta", async () => {
+    const html = await render(media(), meta());
+    expect(html).toMatch(/^<div class="clasif no-watermark" data-modo="media"><aside class="meta-aviso" aria-label="Novedad en el ranking Meta">/);
+    const aviso = /<aside class="meta-aviso"[\s\S]*?<\/aside>/.exec(html)?.[0] ?? "";
+    expect(texto(aviso)).toBe("Novedad En el ranking Meta de la UFC, Diego Lopes ya es nº1 del ligero Ver");
+    expect(aviso).toContain('href="#meta-peso-ligero"');
+    expect(aviso).toContain('aria-label="Ver el peso ligero en el ranking Meta"');
+  });
+
+  it("varios nº1 distintos: uno solo, el más llamativo, y «y N más»", async () => {
+    const m = media();
+    m.divisions.push({ division: "heavyweight", label: "Peso Pesado", champion: null, ranked: [entry("Tom Aspinall")] });
+    const mt = meta();
+    mt.divisions.push({ division: "heavyweight", label: "Peso Pesado", champion: null, ranked: [entry("Otro Pesado")] });
+    const html = await render(m, mt);
+    const aviso = /<aside class="meta-aviso"[\s\S]*?<\/aside>/.exec(html)?.[0] ?? "";
+    expect(texto(aviso)).toBe("Novedad En el ranking Meta de la UFC, Diego Lopes ya es nº1 del ligero, y 1 más Ver");
+  });
+
+  it("los mismos nº1, o ya en el Meta: sin aviso", async () => {
+    const same = meta();
+    same.divisions[0].ranked = [{ ...media().divisions[1].ranked[0] }];
+    // Same fighter, by name (the made-up ids differ on each call).
+    same.divisions[0].ranked[0].fighterId = null;
+    const m = media();
+    m.divisions[1].ranked[0].fighterId = null;
+    expect(await render(m, same)).not.toContain("meta-aviso");
+    expect(await render(media(), meta(), { [RANKING_MODE_COOKIE]: "meta" })).not.toContain("meta-aviso");
   });
 
   // 🪤 Juez de R2 (15-dic): the switch was remembered only in the tab's
