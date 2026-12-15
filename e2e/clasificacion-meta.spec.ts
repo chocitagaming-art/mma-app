@@ -242,7 +242,7 @@ test.describe("/clasificacion · el Meta enlatado del 12-dic", () => {
       await expect(aviso(page), "sin el aviso (el servidor no sirve el Meta enlatado)").toBeVisible();
       await expect(aviso(page)).toContainText("En el ranking Meta de la UFC, Diego Lopes ya es nº1 del ligero");
       // Lo más llamativo y solo eso: los demás nº1 distintos, contados.
-      await expect(aviso(page)).toContainText(/, y \d+ más/);
+      await expect(aviso(page)).toContainText(/, y hay otro nº1 en \d+ divisi(ón|ones) más/);
       // En la cabecera, bajo el interruptor y su línea, antes del titular.
       // 🪤 Juez de R2b (15-dic): encima del interruptor lo hacía saltar.
       const sitio = await page.evaluate(() => {

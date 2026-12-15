@@ -76,7 +76,7 @@ const withNotice: RankingModeView[] = [
     notice: {
       body: (
         <>
-          En el ranking Meta de la UFC, <b>Diego Lopes</b> ya es nº1 del ligero, y 5 más
+          En el ranking Meta de la UFC, <b>Diego Lopes</b> ya es nº1 del ligero, y hay otro nº1 en 5 divisiones más
         </>
       ),
       to: "meta",
@@ -336,7 +336,7 @@ describe("el aviso del Meta, bajo el interruptor en «Periodistas»", () => {
 
   it("en «Periodistas» se ve, con su «Ver» al ligero del Meta", () => {
     render(<RankingModes views={withNotice} />);
-    expect(aviso()?.textContent).toContain("En el ranking Meta de la UFC, Diego Lopes ya es nº1 del ligero, y 5 más");
+    expect(aviso()?.textContent).toContain("En el ranking Meta de la UFC, Diego Lopes ya es nº1 del ligero, y hay otro nº1 en 5 divisiones más");
     const ver = screen.getByRole("link", { name: "Ver el peso ligero en el ranking Meta" });
     expect(ver.textContent).toContain("Ver");
     expect(ver.getAttribute("href")).toBe("#meta-peso-ligero");

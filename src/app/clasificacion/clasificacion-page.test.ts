@@ -219,7 +219,7 @@ describe("/clasificacion con el ranking Meta", () => {
     mt.divisions.push({ division: "heavyweight", label: "Peso Pesado", champion: null, ranked: [entry("Otro Pesado")] });
     const html = await render(m, mt);
     const aviso = /<aside class="meta-aviso"[\s\S]*?<\/aside>/.exec(html)?.[0] ?? "";
-    expect(texto(aviso)).toBe("Novedad En el ranking Meta de la UFC, Diego Lopes ya es nº1 del ligero, y 1 más Ver");
+    expect(texto(aviso)).toBe("Novedad En el ranking Meta de la UFC, Diego Lopes ya es nº1 del ligero, y hay otro nº1 en 1 división más Ver");
   });
 
   it("los mismos nº1, o ya en el Meta: sin aviso", async () => {

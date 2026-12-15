@@ -283,7 +283,9 @@ export default async function ClasificacionPage() {
         body: (
           <>
             En el ranking Meta de la UFC, <b>{news.fighterName}</b> ya es nº1 del {news.inSentence}
-            {news.others > 0 ? `, y ${news.others} más` : null}
+            {news.others > 0
+              ? `, y hay otro nº1 en ${news.others} ${news.others === 1 ? "división" : "divisiones"} más`
+              : null}
           </>
         ),
         to: "meta" as const,
