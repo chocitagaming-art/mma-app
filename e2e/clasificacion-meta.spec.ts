@@ -1,0 +1,193 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import { expect, test, type Page } from "@playwright/test";
+import { Pool } from "pg";
+
+import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
+
+// ── [dat-1] /clasificacion: «Periodistas | Meta» ────────────────────────────
+//
+// ufc.com tiene desde diciembre dos rankings: el de siempre, votado por
+// periodistas, y el «Meta», que calcula un modelo de la UFC (11 divisiones, sin
+// libra por libra). El dueño eligió el 15-dic la opción A de la maqueta
+// (maqueta-pub/a.html): un interruptor bajo el subtítulo que cambia TODA la
+// página. Lo que se vigila:
+//   · Sin `rankings_meta` en la base (hoy, 15-dic: la migración 040 de
+//     mma-ingesta sin aplicar), la página es la de siempre: sin interruptor.
+//   · Con ella, en «Meta» el ligero lo encabeza el nº 1 del Meta de la base
+//     (se salta, con su motivo, mientras la tabla no exista).
+//   · Con el Meta enlatado del 12-dic (EN_VIVO_FIXTURE=1 + cookie
+//     ranking_meta_fixture=1, src/lib/queries/rankings-meta.ts), siempre: a 390 y
+//     a 1440, en «Meta» desaparecen la banda del libra por libra y sus dos
+//     chips, el ligero lo encabeza Diego Lopes con «Nuevo», el titular y la
+//     fecha son los del Meta, la barra salta a las tarjetas del Meta, el
+//     teclado mueve el interruptor y, al volver Atrás desde una ficha, sigue en
+//     el Meta.
+
+const FOTO = readFileSync(path.join(__dirname, "fixtures", "luchadores-headshot-256x160.png"));
+const MOTIVO_SIN_TABLA =
+  "La base aún no tiene rankings_meta (migración 040 de mma-ingesta sin aplicar): la página sale sin interruptor, como antes.";
+
+// Una sola vez: cada test fija sus anchos.
+test.use({ serviceWorkers: "block" });
+
+test.beforeEach(async ({ page, baseURL }, testInfo) => {
+  test.skip(testInfo.project.name !== "escritorio-dark", "un proyecto: cada test fija sus anchos");
+  await page.route("**/*", (route) => {
+    const req = route.request();
+    if (req.url().startsWith(baseURL ?? "http://localhost")) return route.continue();
+    return req.resourceType() === "image"
+      ? route.fulfill({ status: 200, contentType: "image/png", body: FOTO })
+      : route.abort();
+  });
+});
+
+// El nº 1 del ligero en la última foto del Meta de la base REAL (solo lectura,
+// la misma DATABASE_URL que el servidor de la prueba). null: sin tabla o vacía.
+async function numeroUnoLigeroDelMeta(): Promise<string | null> {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("Falta DATABASE_URL: esta prueba compara la página con la base real.");
+  const pool = new Pool({ connectionString: url, ssl: { rejectUnauthorized: true }, max: 1 });
+  try {
+    const { rows } = await pool.query<{ fighter_name: string }>(
+      `SELECT fighter_name FROM rankings_meta
+        WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM rankings_meta)
+          AND division = 'lightweight' AND rank_position = 1 AND NOT is_champion`,
+    );
+    return rows[0]?.fighter_name ?? null;
+  } catch (error) {
+    if ((error as { code?: string }).code === "42P01") return null;
+    throw error;
+  } finally {
+    await pool.end();
+  }
+}
+
+async function abrir(page: Page, width: number): Promise<void> {
+  await page.setViewportSize({ width, height: 900 });
+  const res = await page.goto("/clasificacion", { waitUntil: "load" });
+  expect(res?.status()).toBeLessThan(400);
+  await esperarHidratacion(page);
+}
+
+const interruptor = (page: Page) => page.getByRole("tablist", { name: "Qué ranking ver" });
+const pestana = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
+const barra = (page: Page) => page.getByRole("navigation", { name: "Divisiones" });
+const primeraDelLigero = (page: Page) =>
+  page.locator('[data-division="lightweight"] [data-testid="ranking-row"]').first().locator(".rk__name");
+
+test.describe("/clasificacion · con la base de verdad", () => {
+  test("sin rankings_meta en la base: la página de siempre, sin interruptor", async ({ page }) => {
+    const numeroUno = await numeroUnoLigeroDelMeta();
+    test.skip(numeroUno !== null, "la base ya tiene el Meta: lo mide la prueba siguiente");
+    await abrir(page, 1440);
+    await expect(page.locator('[data-testid="ranking-card"]').first()).toBeVisible();
+    await expect(interruptor(page)).toHaveCount(0);
+    await expect(barra(page).getByRole("link", { name: /^P4P, libra por libra$/ })).toHaveCount(1);
+  });
+
+  test("con rankings_meta: en «Meta», el ligero lo encabeza el nº 1 del Meta", async ({ page }) => {
+    const numeroUno = await numeroUnoLigeroDelMeta();
+    test.skip(numeroUno === null, MOTIVO_SIN_TABLA);
+    await abrir(page, 1440);
+    await pestana(page, "Meta").click();
+    await expect(pestana(page, "Meta")).toHaveAttribute("aria-selected", "true");
+    await expect(primeraDelLigero(page)).toHaveText(numeroUno!);
+    await expect(page.locator("#p4p-t")).toHaveCount(0);
+  });
+});
+
+test.describe("/clasificacion · el Meta enlatado del 12-dic", () => {
+  test.beforeEach(async ({ context, baseURL }) => {
+    await context.addCookies([{ name: "ranking_meta_fixture", value: "1", url: baseURL! }]);
+  });
+
+  for (const width of [390, 1440]) {
+    test(`a ${width}: «Meta» cambia toda la página, sin libra por libra`, async ({ page }) => {
+      await abrir(page, width);
+      // Rojo y no saltado: sin el modo enlatado no hay interruptor que pulsar.
+      await expect(interruptor(page), "el servidor no sirve el Meta enlatado (EN_VIVO_FIXTURE=1)").toBeVisible();
+      await expect(pestana(page, "Periodistas")).toHaveAttribute("aria-selected", "true");
+      await expect(page.locator("#p4p-t")).toHaveCount(1);
+      await expect(page.getByText("El de siempre: lo votan periodistas de MMA.")).toBeVisible();
+      await expect(barra(page).getByRole("link", { name: /^P4P/ })).toHaveCount(2);
+      const periodistasUno = (await primeraDelLigero(page).textContent())?.trim();
+      expect(periodistasUno, "el de periodistas no pone a Lopes primero del ligero").not.toBe("Diego Lopes");
+
+      // Bajo el subtítulo, antes del titular.
+      const orden = await page.evaluate(() => {
+        const lh = document.querySelector(".lh")!;
+        const y = (sel: string) => lh.querySelector(sel)!.getBoundingClientRect().top;
+        return [y(".rotulo__m"), y('[role="tablist"]'), y(".meta-que"), y(".lh__t")];
+      });
+      expect([...orden].sort((a, b) => a - b)).toEqual(orden);
+      // 12 px (--s3) bajo el interruptor, como la maqueta. 🪤 Salía 24: la regla
+      // de .p4tabs queda fuera de capa en la build y le ganaba (clasificacion.css).
+      const hueco = await page.evaluate(() => {
+        const lh = document.querySelector(".lh")!;
+        return (
+          lh.querySelector(".meta-que")!.getBoundingClientRect().top -
+          lh.querySelector('[role="tablist"]')!.getBoundingClientRect().bottom
+        );
+      });
+      expect(hueco, "el hueco entre el interruptor y su explicación").toBeCloseTo(12, 0);
+
+      await pestana(page, "Meta").click();
+      await expect(pestana(page, "Meta")).toHaveAttribute("aria-selected", "true");
+      await expect(page.locator("#p4p-t")).toHaveCount(0);
+      await expect(barra(page).getByRole("link", { name: /^P4P/ })).toHaveCount(0);
+      await expect(barra(page).getByRole("link")).toHaveCount(11);
+      await expect(primeraDelLigero(page)).toHaveText("Diego Lopes");
+      await expect(
+        page.locator('[data-division="lightweight"] [data-testid="ranking-row"]').first().locator(".mv--new"),
+      ).toHaveCount(1);
+      await expect(page.locator('[data-division="lightweight"] .ch__name')).toHaveText("Justin Gaethje");
+      await expect(page.locator(".lh__t")).toContainText("Lopes entra directo al #1 del ligero");
+      await expect(page.locator(".lh__t")).toContainText("Lopes sigue, además, #2 del pluma.");
+      await expect(page.locator(".lh .rotulo__m")).toContainText("Ranking Meta de la UFC · actualizado el");
+      await expect(page.getByText("Lo calcula un modelo de la UFC con los datos de cada pelea.")).toBeVisible();
+      await expect(page.locator(".legend")).toContainText("Respecto al Meta anterior");
+      // Once cards: 8 masculinas y 3 femeninas, sin el peso pluma femenino.
+      await expect(page.locator('[data-testid="ranking-card"]')).toHaveCount(11);
+      await expect(page.locator("#peso-ligero")).toHaveCount(1);
+      await expectNoHorizontalOverflow(page, `/clasificacion en Meta a ${width}`);
+
+      // Y vuelta: el de periodistas entero otra vez.
+      await pestana(page, "Periodistas").click();
+      await expect(page.locator("#p4p-t")).toHaveCount(1);
+      await expect(primeraDelLigero(page)).toHaveText(periodistasUno!);
+    });
+  }
+
+  test("en «Meta», la barra lleva a la tarjeta del Meta", async ({ page }) => {
+    await abrir(page, 390);
+    await pestana(page, "Meta").click();
+    const ligero = barra(page).getByRole("link", { name: "Peso Ligero" });
+    await ligero.click();
+    await expect(ligero).toHaveAttribute("aria-current", "location");
+    await expect(page).toHaveURL(/#peso-ligero$/);
+    await expect(primeraDelLigero(page)).toBeInViewport();
+  });
+
+  test("con el teclado: Tab llega al interruptor y → pasa al Meta", async ({ page }) => {
+    await abrir(page, 1440);
+    await pestana(page, "Periodistas").focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(pestana(page, "Meta")).toBeFocused();
+    await expect(pestana(page, "Meta")).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#p4p-t")).toHaveCount(0);
+  });
+
+  test("Atrás desde la ficha de un luchador vuelve al Meta", async ({ page }) => {
+    await abrir(page, 1440);
+    await pestana(page, "Meta").click();
+    await primeraDelLigero(page).click();
+    await expect(page).toHaveURL(/\/fighters\/\d+/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/clasificacion/);
+    await expect(pestana(page, "Meta")).toHaveAttribute("aria-selected", "true");
+    await expect(primeraDelLigero(page)).toHaveText("Diego Lopes");
+    await expect(page.locator("#p4p-t")).toHaveCount(0);
+  });
+});

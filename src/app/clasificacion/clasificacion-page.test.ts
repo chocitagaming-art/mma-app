@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+import type { MetaRankings } from "@/lib/queries/rankings-meta";
 import type { RankingEntry, RankingsResult } from "@/lib/types";
 
 // /clasificacion in the Retransmisión design (s22, final/clasificacion.html).
@@ -11,6 +12,10 @@ import type { RankingEntry, RankingsResult } from "@/lib/types";
 
 const data: { current: RankingsResult } = { current: { snapshotDate: null, divisions: [] } };
 vi.mock("@/lib/queries/rankings", () => ({ getRankings: async () => data.current }));
+// [dat-1] The Meta ranking: null (the table missing, as in production on 15-dic)
+// unless a test sets it.
+const metaData: { current: MetaRankings | null } = { current: null };
+vi.mock("@/lib/queries/rankings-meta", () => ({ getRankingsMeta: async () => metaData.current }));
 
 const { default: ClasificacionPage } = await import("@/app/clasificacion/page");
 
@@ -34,8 +39,9 @@ function entry(name: string, extra: Partial<RankingEntry> = {}): RankingEntry {
   };
 }
 
-async function render(result: RankingsResult): Promise<string> {
+async function render(result: RankingsResult, meta: MetaRankings | null = null): Promise<string> {
   data.current = result;
+  metaData.current = meta;
   return renderToStaticMarkup(await ClasificacionPage());
 }
 
@@ -112,5 +118,64 @@ describe("/clasificacion", () => {
     expect(html).toMatch(/^<div class="clasif no-watermark">/);
     expect(html).not.toMatch(/class="group[ "]/);
     expect(html.match(/class="cl-group"/g)).toHaveLength(2);
+  });
+});
+
+// [dat-1] The «Periodistas | Meta» switch (maqueta-pub/a.html, option A).
+describe("/clasificacion con el ranking Meta", () => {
+  const media = (): RankingsResult => ({
+    snapshotDate: "2026-12-10",
+    divisions: [
+      { division: "mens_pound_for_pound", label: "Libra por libra", champion: null, ranked: [entry("Ilia Topuria")] },
+      {
+        division: "lightweight",
+        label: "Peso Ligero",
+        champion: entry("Justin Gaethje"),
+        ranked: [entry("Ilia Topuria"), entry("Arman Tsarukyan")],
+      },
+    ],
+  });
+  const meta = (): MetaRankings => ({
+    snapshotDate: "2026-12-12",
+    divisions: [
+      {
+        division: "lightweight",
+        label: "Peso Ligero",
+        champion: entry("Justin Gaethje"),
+        ranked: [entry("Diego Lopes", { rankChange: 999 }), entry("Ilia Topuria", { rankChange: -1 })],
+      },
+    ],
+  });
+
+  it("sin Meta (la tabla aún no existe): ni interruptor ni rastro, la página de siempre", async () => {
+    const html = await render(media(), null);
+    expect(html).not.toContain('role="tablist"');
+    expect(html).not.toContain("Periodistas");
+    expect(html).not.toContain("data-modo");
+    expect(html).not.toContain("clasif-panel");
+    expect(html).toMatch(/^<div class="clasif no-watermark">/);
+  });
+
+  it("con Meta: el interruptor bajo el subtítulo, y se sirve el de periodistas con su libra por libra", async () => {
+    const html = await render(media(), meta());
+    const t = texto(html);
+    expect(html).toMatch(/^<div class="clasif no-watermark" data-modo="media">/);
+    expect(html).toContain('role="tablist" aria-label="Qué ranking ver"');
+    const tabs = [...html.matchAll(/role="tab" aria-selected="(true|false)"[^>]*>([^<]+)</g)].map((m) => [m[2], m[1]]);
+    expect(tabs).toEqual([
+      ["Periodistas", "true"],
+      ["Meta", "false"],
+    ]);
+    // In the heading band: after the date line, before the headline.
+    const header = /<section[^>]*class="band jaula[^"]* lh"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+    expect(header.indexOf('class="rotulo__m"')).toBeLessThan(header.indexOf('role="tablist"'));
+    expect(header.indexOf('role="tablist"')).toBeLessThan(header.indexOf('class="meta-que"'));
+    expect(header.indexOf('class="meta-que"')).toBeLessThan(header.indexOf("lh__t"));
+    expect(t).toContain("El de siempre: lo votan periodistas de MMA. Trae el libra por libra.");
+    expect(t).toContain("Rankings oficiales de la UFC · actualizados el");
+    expect(html).toContain('id="p4p-t"'); // the P4P band's title
+    expect(html).toContain('href="#libra-por-libra"');
+    expect(t).not.toContain("Diego Lopes");
+    expect(html.match(/<h1\b/g)).toHaveLength(1);
   });
 });

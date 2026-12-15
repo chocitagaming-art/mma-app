@@ -32,6 +32,26 @@
    without overlapping the line below (see .ch__name and .rk__name). */
 
 @layer components {
+  /* ---------- 1. the «Periodistas | Meta» switch [dat-1] ----------
+     ranking-modes.tsx, only when there is a Meta ranking. The mock-up's own
+     rules (maqueta-pub/a.html, option A, chosen by the owner 15-dic): the home's
+     tabs (.p4tabs, retransmision.css) under the heading, and one line saying
+     what the ranking on screen is. */
+  /* (its margin, below the layer: see there) */
+  .clasif .meta-sw button {
+    min-width: 9.5em;
+  }
+  .clasif .meta-que {
+    margin: 0 0 var(--s6);
+    max-width: 62ch;
+    font: 400 0.95rem/1.5 var(--f-text);
+    color: var(--ink-2);
+  }
+  .clasif .meta-que b {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
   /* ---------- 2. pound for pound ---------- */
   .clasif .p4pband .titular {
     margin-bottom: var(--s6);
@@ -721,4 +741,13 @@
   .cl-load .sk-rec {
     width: 70px;
   }
+}
+
+/* [dat-1] The «Periodistas | Meta» switch's margin, OUTSIDE the layer on
+   purpose. 🪤 The home's tabs it borrows (.p4tabs, retransmision.css) end up
+   unlayered in the build, and an unlayered rule beats any layered one whatever
+   its specificity: inside @layer components this 12 px under the switch came
+   out as .p4tabs's 24 (measured against maqueta-pub/a.html at 1440, 15-dic). */
+.clasif .meta-sw {
+  margin: var(--s5) 0 var(--s3);
 }

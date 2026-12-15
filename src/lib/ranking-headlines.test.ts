@@ -5,6 +5,7 @@ import {
   rankedDivisionById,
   divisionInSentence,
   joinNames,
+  metaMovementHeadline,
   movementHeadline,
   poundForPoundHeadline,
   unbeatenHeadline,
@@ -88,6 +89,59 @@ describe("movementHeadline", () => {
   });
   it("sin divisiones, nada", () => {
     expect(movementHeadline([])).toBeNull();
+  });
+});
+
+// [dat-1] The «Meta» ranking's headline (maqueta-pub/a.html, option A, chosen
+// by the owner 15-dic): the same facts, «del Meta» in the lede, and a newcomer
+// straight into a place at least as high as the biggest climb reaches is the
+// headline (Diego Lopes, #1 of the lightweights on 12-dic, without a fight).
+describe("metaMovementHeadline", () => {
+  const lopes = { fighterId: 6682, fighterName: "Diego Lopes" };
+  it("el que entra directo arriba es el titular, y si está en otra división se dice (el 12-dic)", () => {
+    const h = metaMovementHeadline([
+      division("featherweight", "Peso Pluma", [
+        entry("Alexander Volkanovski"),
+        entry("Diego Lopes", { ...lopes }),
+        entry("Movsar Evloev", { rankChange: 2 }),
+      ]),
+      division("lightweight", "Peso Ligero", [
+        entry("Diego Lopes", { ...lopes, rankChange: 999 }),
+        entry("Ilia Topuria", { rankChange: -1 }),
+        entry("Arman Tsarukyan", { rankChange: -1 }),
+      ]),
+    ]);
+    expect(h && text(h)).toBe("Lopes entra directo al [#1] del ligero");
+    expect(segText(h?.lede ?? null)).toBe(
+      "En la última actualización del Meta, [1] sube, [2] bajan y [1] entra en el top 15 (Lopes). Lopes sigue, además, [#2] del pluma.",
+    );
+  });
+  it("una subida que llega más arriba que el que entra gana, como en el de periodistas", () => {
+    const h = metaMovementHeadline([
+      division("featherweight", "Peso Pluma", [entry("A Uno"), entry("Jean Silva", { rankChange: 3 }), entry("C Tres"), entry("Nuevo Cuatro", { rankChange: 999 })]),
+    ]);
+    expect(h && text(h)).toBe("Silva sube [3] puestos, hasta el [#2] del pluma");
+    expect(segText(h?.lede ?? null)).toBe("En la última actualización del Meta, [1] sube, [0] bajan y [1] entra en el top 15 (Cuatro).");
+  });
+  it("sin nadie nuevo: el titular de siempre, con «del Meta»", () => {
+    const h = metaMovementHeadline([division("featherweight", "Peso Pluma", [entry("A Uno"), entry("Jean Silva", { rankChange: 1 })])]);
+    expect(h && text(h)).toBe("Silva sube [1] puesto, hasta el [#2] del pluma");
+    expect(segText(h?.lede ?? null)).toBe("En la última actualización del Meta, [1] sube y [0] bajan.");
+  });
+  it("sin movimientos: lo dice, del Meta", () => {
+    const h = metaMovementHeadline([division("flyweight", "Peso Mosca", [entry("A B")])]);
+    expect(h && text(h)).toBe("[1] división, sin cambios en la última actualización del Meta");
+  });
+  it("el que entra y no está en otra división: sin la frase de «además»", () => {
+    const h = metaMovementHeadline([division("lightweight", "Peso Ligero", [entry("Nuevo Uno", { rankChange: 999 })])]);
+    expect(h && text(h)).toBe("Uno entra directo al [#1] del ligero");
+    expect(segText(h?.lede ?? null)).toBe("En la última actualización del Meta, [0] suben, [0] bajan y [1] entra en el top 15 (Uno).");
+  });
+  it("el de periodistas no cambia: movementHeadline sigue igual (la prueba de arriba)", () => {
+    const divisions = [division("lightweight", "Peso Ligero", [entry("Nuevo Uno", { rankChange: 999 })])];
+    expect(movementHeadline(divisions) && text(movementHeadline(divisions)!)).toBe(
+      "[1] división, sin cambios en la última actualización",
+    );
   });
 });
 

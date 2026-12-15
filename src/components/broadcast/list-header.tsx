@@ -16,6 +16,7 @@ export function ListHeader({
   controls,
   className,
   children,
+  beforeHeadline,
 }: {
   title: ReactNode;
   meta?: ReactNode;
@@ -24,10 +25,13 @@ export function ListHeader({
   controls?: ReactNode;
   className?: string;
   children?: ReactNode;
+  /** Between the heading and the headline: /clasificacion's «Periodistas | Meta» switch. */
+  beforeHeadline?: ReactNode;
 }) {
   return (
     <JaulaBand className={className ? `lh ${className}` : "lh"} labelledBy="h1">
       <Rotulo title={title} meta={meta} as="h1" id="h1" />
+      {beforeHeadline}
       <Titular className="lh__t" lede={lede}>
         {headline}
       </Titular>

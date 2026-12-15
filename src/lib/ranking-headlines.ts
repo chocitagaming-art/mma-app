@@ -51,19 +51,63 @@ function plural(n: number, one: string, many: string): string {
   return n === 1 ? one : many;
 }
 
+type Placed = { entry: RankingEntry; rank: number; division: DivisionRanking };
+
 /** The page's headline: the biggest climb of the last update, with the whole movement in the lede. */
 export function movementHeadline(divisions: DivisionRanking[]): RankingHeadline | null {
+  return movement(divisions, false);
+}
+
+/**
+ * [dat-1] The same for the «Meta» ranking (/clasificacion, «Periodistas | Meta»):
+ * «del Meta» in the lede; a newcomer straight into a place at least as high as
+ * the biggest climb reaches is the headline («Lopes entra directo al #1 del
+ * ligero», 12-dic); and when the headline's fighter is in another division of
+ * the same ranking, the lede says where («Lopes sigue, además, #2 del pluma»).
+ * The journalists' headline (movementHeadline) does not change.
+ */
+export function metaMovementHeadline(divisions: DivisionRanking[]): RankingHeadline | null {
+  return movement(divisions, true);
+}
+
+function sameFighter(a: RankingEntry, b: RankingEntry): boolean {
+  return a.fighterId != null && b.fighterId != null ? a.fighterId === b.fighterId : a.fighterName === b.fighterName;
+}
+
+// «Lopes sigue, además, #2 del pluma.»: the headline's fighter in another
+// division of the page, or nothing.
+function alsoIn(weightClasses: DivisionRanking[], top: Placed): HeadSeg[] {
+  for (const division of weightClasses) {
+    if (division === top.division) continue;
+    const index = division.ranked.findIndex((entry) => sameFighter(entry, top.entry));
+    if (index < 0) continue;
+    const isNew = (division.ranked[index].rankChange ?? 0) >= NEW_ENTRY;
+    return [
+      ` ${lastName(top.entry.fighterName)} ${isNew ? "entra, además, al" : "sigue, además,"} `,
+      { b: `#${index + 1}` },
+      ` del ${divisionInSentence(division)}.`,
+    ];
+  }
+  return [];
+}
+
+function movement(divisions: DivisionRanking[], meta: boolean): RankingHeadline | null {
   const weightClasses = divisions.filter((d) => divisionGroup(d.division) !== "p4p");
   if (weightClasses.length === 0) return null;
-  let best: { entry: RankingEntry; rank: number; division: DivisionRanking } | null = null;
+  const update = meta ? "la última actualización del Meta" : "la última actualización";
+  let best: Placed | null = null;
+  // The newcomer who lands highest (ties: the first in page order).
+  let newcomer: Placed | null = null;
   let ups = 0;
   let downs = 0;
   const news: string[] = [];
   for (const division of weightClasses) {
     division.ranked.forEach((entry, index) => {
       const change = entry.rankChange ?? 0;
-      if (change >= NEW_ENTRY) news.push(entry.fighterName);
-      else if (change > 0) {
+      if (change >= NEW_ENTRY) {
+        news.push(entry.fighterName);
+        if (!newcomer || index + 1 < newcomer.rank) newcomer = { entry, rank: index + 1, division };
+      } else if (change > 0) {
         ups += 1;
         // Ties: the first in page order (the lighter division, the higher rank).
         if (!best || change > (best.entry.rankChange ?? 0)) best = { entry, rank: index + 1, division };
@@ -71,14 +115,15 @@ export function movementHeadline(divisions: DivisionRanking[]): RankingHeadline 
     });
   }
   const total = weightClasses.length;
-  if (!best) {
+  const climb = best as Placed | null;
+  const arrival = meta ? (newcomer as Placed | null) : null;
+  const headlineNew = arrival != null && (climb == null || arrival.rank <= climb.rank);
+  if (!climb && !headlineNew) {
     return {
-      segs: [{ b: String(total) }, ` ${plural(total, "división", "divisiones")}, sin cambios en la última actualización`],
+      segs: [{ b: String(total) }, ` ${plural(total, "división", "divisiones")}, sin cambios en ${update}`],
       lede: news.length > 0 ? [`Solo ${plural(news.length, "entra", "entran")} en el top 15 ${joinNames(news)}.`] : null,
     };
   }
-  const top = best as { entry: RankingEntry; rank: number; division: DivisionRanking };
-  const change = top.entry.rankChange ?? 0;
   const parts: HeadSeg[][] = [
     [{ b: String(ups) }, ` ${plural(ups, "sube", "suben")}`],
     [{ b: String(downs) }, ` ${plural(downs, "baja", "bajan")}`],
@@ -87,6 +132,20 @@ export function movementHeadline(divisions: DivisionRanking[]): RankingHeadline 
     const names = news.length <= 3 ? ` (${joinNames(news.map(lastName))})` : "";
     parts.push([{ b: String(news.length) }, ` ${plural(news.length, "entra", "entran")} en el top 15${names}`]);
   }
+  const top = (headlineNew ? arrival : climb) as Placed;
+  const lede: HeadSeg[] = [`En ${update}, `, ...joinSegs(parts), "."];
+  if (meta) lede.push(...alsoIn(weightClasses, top));
+  if (headlineNew) {
+    return {
+      segs: [
+        `${lastName(top.entry.fighterName)} entra directo al `,
+        { b: `#${top.rank}` },
+        ` del ${divisionInSentence(top.division)}`,
+      ],
+      lede,
+    };
+  }
+  const change = top.entry.rankChange ?? 0;
   // Two key figures, as in the mock-up: the climb and the place it reaches.
   return {
     segs: [
@@ -96,7 +155,7 @@ export function movementHeadline(divisions: DivisionRanking[]): RankingHeadline 
       { b: `#${top.rank}` },
       ` del ${divisionInSentence(top.division)}`,
     ],
-    lede: ["En la última actualización, ", ...joinSegs(parts), "."],
+    lede,
   };
 }
 
