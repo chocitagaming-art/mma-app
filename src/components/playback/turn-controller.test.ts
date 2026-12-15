@@ -1757,15 +1757,31 @@ describe("source guards of the turn manager", () => {
   // and e2e/hero-shorts.spec.ts checks it in a real browser.
   it("pagehide is a hidden tab and nothing more (the back/forward cache), and pageshow brings the automatic player back", () => {
     const provider = files[1][1];
-    expect(provider).toMatch(/const onPageHide = \(\) => controller\.setPageVisible\(false\);/);
+    expect(provider).toMatch(/const onPageHide = \(\) => afterEvent\(false\);/);
     expect(provider).toMatch(/window\.addEventListener\("pagehide", onPageHide\);/);
     expect(provider).toMatch(
-      /const onPageShow = \(\) => \{\s*if \(document\.visibilityState === "visible"\) controller\.setPageVisible\(true\);\s*\};/,
+      /const onPageShow = \(\) => \{\s*if \(document\.visibilityState === "visible"\) afterEvent\(true\);\s*\};/,
     );
     expect(provider).toMatch(/window\.addEventListener\("pageshow", onPageShow\);/);
     // One pagehide listener in the whole turn manager: no second one that
     // takes the players away behind this one's back.
     const listeners = files.flatMap(([, source]) => source.match(/addEventListener\("pagehide"/g) ?? []);
     expect(listeners).toHaveLength(1);
+  });
+
+  // Megatest, 15-dic-2026: inside pagehide or the visibilitychange of a page
+  // being left, the poster's <img> mounted by the change went out as a
+  // keepalive ping (connect-src) and the CSP blocked it. The visibility reaches
+  // the controller one task later, the three events through one queue, and the
+  // pending ones go with the provider. e2e/salir-con-video.spec.ts is the browser half.
+  it("visibilitychange, pagehide and pageshow reach the controller a task later, in order, never inside the event", () => {
+    const provider = files[1][1];
+    expect(provider).toMatch(
+      /const afterEvent = \(visible: boolean\) => \{\s*const handle = setTimeout\(\(\) => \{\s*pending\.delete\(handle\);\s*controller\.setPageVisible\(visible\);\s*\}, 0\);\s*pending\.add\(handle\);\s*\};/,
+    );
+    expect(provider).toMatch(/const onVisibility = \(\) => afterEvent\(document\.visibilityState === "visible"\);/);
+    // Only afterEvent tells the controller about the page's visibility.
+    expect(provider.match(/controller\.setPageVisible\(/g)).toHaveLength(1);
+    expect(provider).toMatch(/for \(const handle of pending\) clearTimeout\(handle\);/);
   });
 });

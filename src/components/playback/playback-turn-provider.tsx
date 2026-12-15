@@ -133,13 +133,34 @@ export function PlaybackTurnProvider({
   useEffect(() => {
     controller.start();
 
-    const onVisibility = () => controller.setPageVisible(document.visibilityState === "visible");
+    // 🪤 The page's visibility reaches the controller one task LATER, never
+    // inside the event (megatest, 15-dic-2026). Leaving the page (a reload, a
+    // close, a full navigation) fires pagehide and then visibilitychange; done
+    // in there, the automatic player went back to its poster and React mounted
+    // the poster's <img> (the video's thumbnail, i.ytimg.com) while the page
+    // was being dismissed. Chromium sends an image asked for then as a
+    // keepalive ping, which is connect-src, not img-src: «Connecting to
+    // 'https://i.ytimg.com/…' violates … connect-src 'self'» on every exit
+    // with UFC TV or the live broadcast on (e2e/salir-con-video.spec.ts).
+    // A task later, a real unload has nothing left to run, and a page going
+    // into the back/forward cache runs it when it comes back. The three go
+    // through the same queue (equal timeouts run in order), so a pageshow
+    // never overtakes the pagehide before it.
+    const pending = new Set<ReturnType<typeof setTimeout>>();
+    const afterEvent = (visible: boolean) => {
+      const handle = setTimeout(() => {
+        pending.delete(handle);
+        controller.setPageVisible(visible);
+      }, 0);
+      pending.add(handle);
+    };
+    const onVisibility = () => afterEvent(document.visibilityState === "visible");
     // pagehide may be the page going into the back/forward cache, to come
     // back as it was: like a hidden tab, only the automatic player goes and
     // the visitor's stays mounted. On a real unload nothing is left to stop.
-    const onPageHide = () => controller.setPageVisible(false);
+    const onPageHide = () => afterEvent(false);
     const onPageShow = () => {
-      if (document.visibilityState === "visible") controller.setPageVisible(true);
+      if (document.visibilityState === "visible") afterEvent(true);
     };
     const onBlur = () => controller.windowBlurred();
     // Capture phase: it runs before the tap moves the focus out of an iframe.
@@ -167,6 +188,8 @@ export function PlaybackTurnProvider({
     if (header) headerObserver?.observe(header);
 
     return () => {
+      for (const handle of pending) clearTimeout(handle);
+      pending.clear();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", onPageHide);
       window.removeEventListener("pageshow", onPageShow);
