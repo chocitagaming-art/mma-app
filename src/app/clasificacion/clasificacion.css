@@ -52,24 +52,28 @@
     font-weight: 700;
   }
 
-  /* The Meta's notice at the top, in «Periodistas» [dat-1] (owner, 15-dic: he
-     fears nobody presses the switch). The home's ticker strip («cinta»,
-     retransmision.css §8): its on-air background and hairline, its slanted
-     label plate, its reading text with the name in the display face, and its
-     red «Shorts» bug as the «Ver». Text wraps on a phone: no fixed height. */
+  /* The Meta's notice in «Periodistas» [dat-1] (owner, 15-dic: he fears nobody
+     presses the switch), in the heading under the switch's line and before the
+     headline. 🪤 Juez de R2b (15-dic): at the very top, above the switch, it
+     made the switch jump 59 px on every press (it only exists in «Periodistas»).
+     The home's ticker strip («cinta», retransmision.css §8), inset in the
+     heading's column: its on-air background and hairlines, its slanted label
+     plate, its reading text with the name in the display face, and its red
+     «Shorts» bug as the «Ver». Text wraps on a phone: no fixed height. */
   .clasif .meta-aviso {
     display: flex;
     align-items: stretch;
     min-height: 45px;
+    margin: 0 0 var(--s6);
     background: var(--air-bg-2);
-    border-bottom: 1px solid var(--air-rule);
+    border-block: 1px solid var(--air-rule);
   }
   .clasif .meta-aviso__lbl {
     flex: none;
     display: flex;
     align-items: center;
     margin: 0;
-    padding: 0 28px 0 var(--gut);
+    padding: 0 28px 0 18px;
     background: var(--air-plate-2);
     color: var(--air-ink);
     font: 800 0.8rem/1 var(--f-display);
@@ -101,7 +105,7 @@
     align-items: center;
     gap: 0.5em;
     min-width: 44px;
-    padding: 0 var(--gut) 0 26px;
+    padding: 0 18px 0 26px;
     color: #fff;
     background: var(--tally-fill);
     clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%);
@@ -131,10 +135,10 @@
       display: none;
     }
     .clasif .meta-aviso__txt {
-      padding-left: var(--gut);
+      padding: 10px 12px 10px 14px;
     }
     .clasif .meta-aviso__ver {
-      padding: 0 var(--gut) 0 22px;
+      padding: 0 14px 0 22px;
     }
   }
 

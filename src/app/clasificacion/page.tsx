@@ -276,7 +276,7 @@ export default async function ClasificacionPage() {
   const metaDivisions = metaRankings.divisions;
   const metaMovement = metaMovementHeadline(metaDivisions);
   // [dat-1] The owner (15-dic) fears nobody presses the switch: in
-  // «Periodistas», a line at the top when the Meta has another #1.
+  // «Periodistas», a line in the heading (under the switch) when the Meta has another #1.
   const news = metaNumberOneNotice(divisions, metaDivisions);
   const notice = news
     ? {

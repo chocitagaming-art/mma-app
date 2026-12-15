@@ -228,14 +228,14 @@ test.describe("/clasificacion · el Meta enlatado del 12-dic", () => {
   });
 
   // ── El aviso, el enlace directo y la dirección (el dueño, 15-dic) ─────────
-  // Teme que la gente no pulse el interruptor: en «Periodistas», un aviso
-  // arriba cuando el Meta trae otro nº1 (el 12-dic, Lopes entra directo al nº1
+  // Teme que la gente no pulse el interruptor: en «Periodistas», un aviso en
+  // la cabecera, bajo el interruptor, cuando el Meta trae otro nº1 (el 12-dic, Lopes entra directo al nº1
   // del ligero); /clasificacion#meta abre en el Meta y #meta-peso-ligero en su
   // ligero; con el Meta recordado, #libra-por-libra vuelve a «Periodistas».
   const aviso = (page: Page) => page.getByRole("complementary", { name: "Novedad en el ranking Meta" });
 
   for (const width of [390, 1440]) {
-    test(`a ${width}: el aviso del Meta arriba en «Periodistas», y su «Ver» lleva al ligero del Meta`, async ({
+    test(`a ${width}: el aviso del Meta bajo el interruptor en «Periodistas», y su «Ver» lleva al ligero del Meta`, async ({
       page,
     }) => {
       await abrir(page, width);
@@ -243,13 +243,19 @@ test.describe("/clasificacion · el Meta enlatado del 12-dic", () => {
       await expect(aviso(page)).toContainText("En el ranking Meta de la UFC, Diego Lopes ya es nº1 del ligero");
       // Lo más llamativo y solo eso: los demás nº1 distintos, contados.
       await expect(aviso(page)).toContainText(/, y \d+ más/);
-      // Arriba del todo: antes del h1.
-      const encima = await page.evaluate(
-        () =>
-          document.querySelector(".meta-aviso")!.getBoundingClientRect().bottom <=
-          document.querySelector("h1")!.getBoundingClientRect().top,
-      );
-      expect(encima, "el aviso, encima del título").toBe(true);
+      // En la cabecera, bajo el interruptor y su línea, antes del titular.
+      // 🪤 Juez de R2b (15-dic): encima del interruptor lo hacía saltar.
+      const sitio = await page.evaluate(() => {
+        const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+        return {
+          bajoInterruptor: r(".meta-aviso").top >= r(".meta-que").bottom,
+          antesDelTitular: r(".meta-aviso").bottom <= r(".lh__t").top,
+        };
+      });
+      expect(sitio, "el aviso, entre la línea del interruptor y el titular").toEqual({
+        bajoInterruptor: true,
+        antesDelTitular: true,
+      });
       // Ni monoespaciada ni otra letra fuera de las tres del diseño.
       const letras = await page.evaluate(() =>
         [...document.querySelectorAll(".meta-aviso, .meta-aviso *")].map((el) => getComputedStyle(el).fontFamily),
@@ -264,6 +270,33 @@ test.describe("/clasificacion · el Meta enlatado del 12-dic", () => {
       await expect(primeraDelLigero(page)).toBeInViewport();
       await expect(aviso(page)).toHaveCount(0);
       await expect(page.locator('[data-division="lightweight"] [data-jump-heading]')).toBeFocused();
+    });
+  }
+
+  // 🪤 Juez de R2b (15-dic): con el aviso encima, el interruptor bajaba 59 px
+  // en «Periodistas» y subía en «Meta» (45 a 1440): el botón se movía bajo el
+  // dedo y un segundo toque caía en otra cosa. Medido arriba-abajo-arriba.
+  for (const width of [360, 390, 768, 1440]) {
+    test(`a ${width}: pulsar el interruptor no lo mueve de sitio`, async ({ page }) => {
+      await abrir(page, width);
+      await pestana(page, "Periodistas").click();
+      await expect(aviso(page), "sin el aviso (el servidor no sirve el Meta enlatado)").toBeVisible();
+      const arriba = async () => {
+        const box = await pestana(page, "Meta").boundingBox();
+        return Math.round((box!.y + (await page.evaluate(() => window.scrollY))) * 10) / 10;
+      };
+      const tops = [await arriba()];
+      await pestana(page, "Meta").click();
+      await expect(pestana(page, "Meta")).toHaveAttribute("aria-selected", "true");
+      tops.push(await arriba());
+      await pestana(page, "Periodistas").click();
+      await expect(aviso(page)).toBeVisible();
+      tops.push(await arriba());
+      expect(tops, "la parte de arriba del interruptor en Periodistas, Meta, Periodistas").toEqual([
+        tops[0],
+        tops[0],
+        tops[0],
+      ]);
     });
   }
 

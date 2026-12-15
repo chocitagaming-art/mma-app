@@ -68,7 +68,7 @@ const views: RankingModeView[] = [
   },
 ];
 
-// [dat-1] The notice at the top in «Periodistas» (owner, 15-dic), as page.tsx
+// [dat-1] The notice under the switch in «Periodistas» (owner, 15-dic), as page.tsx
 // builds it from the data.
 const withNotice: RankingModeView[] = [
   {
@@ -331,7 +331,7 @@ it("al volver Atrás a la página con #meta-peso-ligero no la arrastra otra vez 
   expect(scrolled).toEqual(["peso-ligero"]);
 });
 
-describe("el aviso del Meta, arriba en «Periodistas»", () => {
+describe("el aviso del Meta, bajo el interruptor en «Periodistas»", () => {
   const aviso = () => screen.queryByRole("complementary", { name: "Novedad en el ranking Meta" });
 
   it("en «Periodistas» se ve, con su «Ver» al ligero del Meta", () => {
@@ -340,9 +340,30 @@ describe("el aviso del Meta, arriba en «Periodistas»", () => {
     const ver = screen.getByRole("link", { name: "Ver el peso ligero en el ranking Meta" });
     expect(ver.textContent).toContain("Ver");
     expect(ver.getAttribute("href")).toBe("#meta-peso-ligero");
-    // Above the heading band.
-    const root = document.querySelector(".clasif")!;
-    expect(root.firstElementChild).toBe(aviso());
+  });
+
+  // 🪤 Juez de R2b (15-dic): above the switch it pushed the switch 59 px down
+  // in «Periodistas» and up again in «Meta», under the finger that had just
+  // pressed it. Below the switch and its line, before the headline: nothing
+  // above the switch changes with the ranking.
+  it("va debajo del interruptor y de su línea, antes del titular: nada encima del interruptor cambia", () => {
+    const { container } = render(<RankingModes views={withNotice} />);
+    const switchEl = screen.getByRole("tablist", { name: "Qué ranking ver" });
+    const about = container.querySelector(".meta-que")!;
+    const headline = container.querySelector(".lh__t")!;
+    const notice = aviso()!;
+    expect(switchEl.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(about.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(notice.compareDocumentPosition(headline) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // What precedes the switch is the same markup in both rankings but for the date line.
+    const before = () => {
+      const header = container.querySelector(".lh")!;
+      const html = header.innerHTML;
+      return html.slice(0, html.indexOf('role="tablist"')).replace(/<p class="rotulo__m"[\s\S]*?<\/p>/, "");
+    };
+    const inMedia = before();
+    fireEvent.click(tab("Meta"));
+    expect(before()).toBe(inMedia);
   });
 
   it("«Ver» cambia al Meta, deja #meta-peso-ligero en la dirección, va a su tarjeta y le da el foco", async () => {

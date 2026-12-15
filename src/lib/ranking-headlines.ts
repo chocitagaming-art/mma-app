@@ -159,7 +159,7 @@ function movement(divisions: DivisionRanking[], meta: boolean): RankingHeadline 
   };
 }
 
-// [dat-1] The notice at the top of /clasificacion in «Periodistas» (owner,
+// [dat-1] The notice in the heading of /clasificacion in «Periodistas» (owner,
 // 15-dic: he fears nobody presses the switch): a #1 of the Meta who is not the
 // journalists' #1 of that division. Several: the most striking one, then «y N
 // más». Most striking: a newcomer straight into the #1; otherwise the heavier

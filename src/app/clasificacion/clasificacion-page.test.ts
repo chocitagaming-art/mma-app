@@ -189,17 +189,23 @@ describe("/clasificacion con el ranking Meta", () => {
     expect(t).toContain("Rankings oficiales de la UFC · actualizados el");
     expect(html).toContain('id="p4p-t"'); // the P4P band's title
     expect(html).toContain('href="#libra-por-libra"');
-    // The Meta's lists are not in the page: Lopes only in the notice at the top.
+    // The Meta's lists are not in the page: Lopes only in the notice.
     const sinAviso = html.replace(/<aside class="meta-aviso"[\s\S]*?<\/aside>/, "");
     expect(texto(sinAviso)).not.toContain("Diego Lopes");
     expect(html.match(/<h1\b/g)).toHaveLength(1);
   });
 
   // [dat-1] The owner (15-dic) fears nobody presses the switch: in
-  // «Periodistas», a line at the top when the Meta has another #1.
-  it("con otro nº1 en el Meta: el aviso arriba, en español sencillo, con «Ver» al ligero del Meta", async () => {
+  // «Periodistas», a line under the switch when the Meta has another #1.
+  it("con otro nº1 en el Meta: el aviso bajo el interruptor, en español sencillo, con «Ver» al ligero del Meta", async () => {
     const html = await render(media(), meta());
-    expect(html).toMatch(/^<div class="clasif no-watermark" data-modo="media"><aside class="meta-aviso" aria-label="Novedad en el ranking Meta">/);
+    expect(html).toMatch(/^<div class="clasif no-watermark" data-modo="media">/);
+    // 🪤 Juez de R2b (15-dic): above the switch it made the switch jump on
+    // every press. In the heading band, after the switch's line, before the headline.
+    const header = /<section[^>]*class="band jaula[^"]* lh"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+    expect(header.indexOf('class="meta-que"')).toBeGreaterThan(header.indexOf('role="tablist"'));
+    expect(header.indexOf('<aside class="meta-aviso"')).toBeGreaterThan(header.indexOf('class="meta-que"'));
+    expect(header.indexOf('<aside class="meta-aviso"')).toBeLessThan(header.indexOf("lh__t"));
     const aviso = /<aside class="meta-aviso"[\s\S]*?<\/aside>/.exec(html)?.[0] ?? "";
     expect(texto(aviso)).toBe("Novedad En el ranking Meta de la UFC, Diego Lopes ya es nº1 del ligero Ver");
     expect(aviso).toContain('href="#meta-peso-ligero"');

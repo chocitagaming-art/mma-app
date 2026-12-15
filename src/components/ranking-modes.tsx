@@ -55,7 +55,7 @@ import { nextTabIndex } from "@/lib/tabs-keyboard";
 // (lib/ranking-mode.ts, rankingHashTarget). The server never sees a hash, so
 // this happens once hydrated: the page first paints the remembered ranking.
 // The switch keeps the address in step (replaceState: no jump, no history).
-// And in «Periodistas», a notice at the top when the Meta has another #1
+// And in «Periodistas», a notice in the heading, under the switch, when the Meta has another #1
 // (page.tsx builds it; he fears nobody presses the switch), whose «Ver» opens
 // the Meta at that division.
 
@@ -271,20 +271,6 @@ export function RankingModes({
 
   return (
     <div className="clasif no-watermark" data-modo={view.key}>
-      {view.notice ? (
-        <aside className="meta-aviso" aria-label="Novedad en el ranking Meta">
-          <p className="meta-aviso__lbl">Novedad</p>
-          <p className="meta-aviso__txt">{view.notice.body}</p>
-          <a
-            className="meta-aviso__ver"
-            href={rankingModeHash(view.notice.to, view.notice.anchor) || "#"}
-            aria-label={view.notice.label}
-            onClick={(event) => onNotice(event, view.notice!)}
-          >
-            Ver <ArrowIcon />
-          </a>
-        </aside>
-      ) : null}
       <ListHeader
         title="Clasificación"
         meta={view.rotuloMeta}
@@ -317,6 +303,23 @@ export function RankingModes({
               })}
             </div>
             <p className="meta-que">{view.about}</p>
+            {/* 🪤 Juez de R2b (15-dic): BELOW the switch, never above it. Above,
+                it pushed the switch 59 px down in «Periodistas» and let it rise
+                again in «Meta», under the finger that had just pressed it. */}
+            {view.notice ? (
+              <aside className="meta-aviso" aria-label="Novedad en el ranking Meta">
+                <p className="meta-aviso__lbl">Novedad</p>
+                <p className="meta-aviso__txt">{view.notice.body}</p>
+                <a
+                  className="meta-aviso__ver"
+                  href={rankingModeHash(view.notice.to, view.notice.anchor) || "#"}
+                  aria-label={view.notice.label}
+                  onClick={(event) => onNotice(event, view.notice!)}
+                >
+                  Ver <ArrowIcon />
+                </a>
+              </aside>
+            ) : null}
           </>
         }
       />

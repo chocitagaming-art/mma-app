@@ -72,7 +72,7 @@ const ROUTES = [
   // [dat-1] /clasificacion with the «Meta» ranking on: the canned Meta of 12-dic
   // (src/lib/queries/rankings-meta.ts, EN_VIVO_FIXTURE=1 + cookie), switched to.
   "/clasificacion · Meta",
-  // [dat-1] «Periodistas» with the canned Meta: the notice at the top (owner, 15-dic).
+  // [dat-1] «Periodistas» with the canned Meta: the notice under the switch (owner, 15-dic).
   "/clasificacion · aviso del Meta",
 ];
 const CLASIFICACION_META = "/clasificacion · Meta";
