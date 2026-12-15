@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 
 import { JaulaBand } from "@/components/broadcast/jaula-band";
 import { ListHeader } from "@/components/broadcast/list-header";
@@ -6,10 +7,14 @@ import { Rotulo } from "@/components/broadcast/rotulo";
 import { HeadlineSegs, Titular } from "@/components/broadcast/titular";
 import { RankingDivisionCard } from "@/components/ranking-division-card";
 import { RankingJumpBar } from "@/components/ranking-jump-bar";
+import { RankingModes } from "@/components/ranking-modes";
 import { formatDate } from "@/lib/format";
 import { getRankings } from "@/lib/queries/rankings";
+import { getRankingsMeta } from "@/lib/queries/rankings-meta";
 import {
   championsById,
+  metaMovementHeadline,
+  metaNumberOneNotice,
   movementHeadline,
   poundForPoundHeadline,
   rankedDivisionById,
@@ -17,6 +22,7 @@ import {
   type RankingHeadline,
 } from "@/lib/ranking-headlines";
 import { divisionGroup, divisionJump } from "@/lib/ranking-jumps";
+import { parseRankingMode, RANKING_MODE_COOKIE, type RankingModeKey } from "@/lib/ranking-mode";
 import type { DivisionRanking } from "@/lib/types";
 
 import "./clasificacion.css";
@@ -104,7 +110,7 @@ function WeightClassGroup({
   );
 }
 
-function Legend() {
+function Legend({ against = "Respecto a la clasificación anterior" }: { against?: string }) {
   return (
     <ul className="legend" aria-label="Cómo leer los movimientos">
       <li>
@@ -137,13 +143,55 @@ function Legend() {
         </span>
         Sin cambios
       </li>
-      <li>Respecto a la clasificación anterior</li>
+      <li>{against}</li>
     </ul>
   );
 }
 
+// The weight classes' band: men, women and the legend. The same for both
+// rankings; `against` is what the arrows compare with.
+function WeightClassesBand({ divisions, against }: { divisions: DivisionRanking[]; against?: string }) {
+  const men = divisions.filter((d) => divisionGroup(d.division) === "men");
+  const women = divisions.filter((d) => divisionGroup(d.division) === "women");
+  return (
+    <section className="band divs" aria-label="Categorías de peso">
+      <div className="wrap">
+        <WeightClassGroup id="gm-t" title="Categorías masculinas" divisions={men} female={false} />
+        <WeightClassGroup id="gf-t" title="Categorías femeninas" divisions={women} female />
+        <Legend against={against} />
+      </div>
+    </section>
+  );
+}
+
+// [dat-1] The two lines under the «Periodistas | Meta» switch
+// (maqueta-pub/a.html, option A, chosen by the owner 15-dic).
+const ABOUT_MEDIA = (
+  <>
+    El de siempre: lo <b>votan periodistas</b> de MMA. Trae el libra por libra.
+  </>
+);
+const ABOUT_META = (
+  <>
+    Lo <b>calcula un modelo de la UFC</b> con los datos de cada pelea. Es el que ufc.com enseña primero, y no tiene
+    libra por libra.
+  </>
+);
+
+// [dat-1] The ranking the visitor chose last (the switch's session cookie), so
+// a reload paints it straight away instead of the journalists' first (juez de
+// R2, 15-dic). Reading cookies costs nothing here: the root layout already
+// reads headers() for the CSP nonce, so every page renders per request.
+async function rememberedRankingMode(): Promise<RankingModeKey> {
+  try {
+    return parseRankingMode((await cookies()).get(RANKING_MODE_COOKIE)?.value) ?? "media";
+  } catch {
+    return "media";
+  }
+}
+
 export default async function ClasificacionPage() {
-  const { snapshotDate, divisions } = await getRankings();
+  const [{ snapshotDate, divisions }, metaRankings] = await Promise.all([getRankings(), getRankingsMeta()]);
 
   const meta = snapshotDate ? (
     <>
@@ -178,23 +226,10 @@ export default async function ClasificacionPage() {
   const womenP4p = p4p.find((d) => d.division.startsWith("womens_"));
   const p4pHeadline = poundForPoundHeadline(menP4p, womenP4p, champions);
 
-  return (
-    // .clasif: the root every rule of clasificacion.css hangs from (it stays
-    // loaded after a client-side navigation; see its header). .no-watermark: the
-    // avatar watermark (globals.css) is covered by the bands on every pixel here
-    // (0 pixels differ, 30-nov), so it is not downloaded for nothing.
-    <div className="clasif no-watermark">
-      <ListHeader
-        title="Clasificación"
-        meta={meta}
-        headline={
-          movement ? <HeadlineSegs segs={movement.segs} /> : "Libra por libra y por división"
-        }
-        lede={movement?.lede ? <HeadlineSegs segs={movement.lede} /> : undefined}
-      />
-
-      <RankingJumpBar jumps={jumps} />
-
+  const headline = movement ? <HeadlineSegs segs={movement.segs} /> : "Libra por libra y por división";
+  const lede = movement?.lede ? <HeadlineSegs segs={movement.lede} /> : undefined;
+  const body = (
+    <>
       {p4p.length > 0 ? (
         <JaulaBand className="p4pband" labelledBy="p4p-t">
           <Rotulo id="p4p-t" title="Libra por libra" meta="Los mejores sin mirar el peso" />
@@ -214,13 +249,80 @@ export default async function ClasificacionPage() {
         </JaulaBand>
       ) : null}
 
-      <section className="band divs" aria-label="Categorías de peso">
-        <div className="wrap">
-          <WeightClassGroup id="gm-t" title="Categorías masculinas" divisions={men} female={false} />
-          <WeightClassGroup id="gf-t" title="Categorías femeninas" divisions={women} female />
-          <Legend />
-        </div>
-      </section>
-    </div>
+      <WeightClassesBand divisions={divisions} />
+    </>
+  );
+
+  // [dat-1] No Meta ranking (the table missing, empty or failing): the page
+  // exactly as before, no switch.
+  if (!metaRankings) {
+    return (
+      // .clasif: the root every rule of clasificacion.css hangs from (it stays
+      // loaded after a client-side navigation; see its header). .no-watermark: the
+      // avatar watermark (globals.css) is covered by the bands on every pixel here
+      // (0 pixels differ, 30-nov), so it is not downloaded for nothing.
+      <div className="clasif no-watermark">
+        <ListHeader title="Clasificación" meta={meta} headline={headline} lede={lede} />
+
+        <RankingJumpBar jumps={jumps} />
+
+        {body}
+      </div>
+    );
+  }
+
+  // The Meta: its own lists, headline and date; no pound for pound, so neither
+  // its band nor its chips in the bar.
+  const metaDivisions = metaRankings.divisions;
+  const metaMovement = metaMovementHeadline(metaDivisions);
+  // [dat-1] The owner (15-dic) fears nobody presses the switch: in
+  // «Periodistas», a line in the heading (under the switch) when the Meta has another #1.
+  const news = metaNumberOneNotice(divisions, metaDivisions);
+  const notice = news
+    ? {
+        body: (
+          <>
+            En el ranking Meta de la UFC, <b>{news.fighterName}</b> ya es nº1 del {news.inSentence}
+            {news.others > 0
+              ? `, y hay otro nº1 en ${news.others} ${news.others === 1 ? "división" : "divisiones"} más`
+              : null}
+          </>
+        ),
+        to: "meta" as const,
+        anchor: news.anchor,
+        label: `Ver el peso ${news.inSentence} en el ranking Meta`,
+      }
+    : undefined;
+  return (
+    <RankingModes
+      initial={await rememberedRankingMode()}
+      views={[
+        {
+          key: "media",
+          tab: "Periodistas",
+          notice,
+          rotuloMeta: meta,
+          about: ABOUT_MEDIA,
+          headline,
+          lede,
+          jumps,
+          body,
+        },
+        {
+          key: "meta",
+          tab: "Meta",
+          rotuloMeta: (
+            <>
+              Ranking Meta de la UFC · actualizado el <b>{formatDate(metaRankings.snapshotDate)}</b>
+            </>
+          ),
+          about: ABOUT_META,
+          headline: metaMovement ? <HeadlineSegs segs={metaMovement.segs} /> : "Por división, sin libra por libra",
+          lede: metaMovement?.lede ? <HeadlineSegs segs={metaMovement.lede} /> : undefined,
+          jumps: metaDivisions.map((d) => divisionJump(d.division, d.label)),
+          body: <WeightClassesBand divisions={metaDivisions} against="Respecto al Meta anterior" />,
+        },
+      ]}
+    />
   );
 }

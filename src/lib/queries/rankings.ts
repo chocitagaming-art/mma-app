@@ -9,7 +9,7 @@ import type {
   RankingsResult,
 } from "@/lib/types";
 
-type RankingRow = {
+export type RankingRow = {
   division: string;
   rank_position: number;
   is_champion: boolean;
@@ -107,8 +107,13 @@ async function getRankingsUncached(): Promise<RankingsResult> {
     return { snapshotDate: null, divisions: [] };
   }
 
-  const snapshotDate = rows[0]?.snapshot_date ?? null;
+  return { snapshotDate: rows[0]?.snapshot_date ?? null, divisions: rowsToDivisions(rows) };
+}
 
+// The rows of one snapshot, one card per division: the known ones in the
+// canonical order, then any the backend adds that is not mapped yet. Shared with
+// the Meta ranking (queries/rankings-meta.ts), which has the same columns.
+export function rowsToDivisions(rows: RankingRow[]): DivisionRanking[] {
   const byDivision = new Map<string, RankingRow[]>();
   for (const row of rows) {
     const list = byDivision.get(row.division) ?? [];
@@ -131,7 +136,7 @@ async function getRankingsUncached(): Promise<RankingsResult> {
     divisions.push(buildDivision(slug, slug, list));
   }
 
-  return { snapshotDate, divisions };
+  return divisions;
 }
 
 // Cacheada 1 h (la ventana del ISR anterior de /clasificacion). El try/catch va FUERA

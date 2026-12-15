@@ -69,7 +69,14 @@ const ROUTES = [
   "/tendencias",
   "/tendencias?tipo=canales",
   "/ufc-hoy",
+  // [dat-1] /clasificacion with the «Meta» ranking on: the canned Meta of 12-dic
+  // (src/lib/queries/rankings-meta.ts, EN_VIVO_FIXTURE=1 + cookie), switched to.
+  "/clasificacion · Meta",
+  // [dat-1] «Periodistas» with the canned Meta: the notice under the switch (owner, 15-dic).
+  "/clasificacion · aviso del Meta",
 ];
+const CLASIFICACION_META = "/clasificacion · Meta";
+const CLASIFICACION_AVISO = "/clasificacion · aviso del Meta";
 
 // /en-vivo with a night on: the canned states of src/lib/live-snapshot.ts
 // (EN_VIVO_FIXTURE=1 + cookie, like directo-estados.spec.ts).
@@ -233,6 +240,10 @@ async function abrir(page: Page, ruta: string, baseURL?: string): Promise<string
     // skipped, and nobody saw that it was not being measured. With none, it throws.
     url = `/eventos/${(await combateAnunciado()).eventId}`;
   }
+  if (ruta === CLASIFICACION_META || ruta === CLASIFICACION_AVISO) {
+    url = "/clasificacion";
+    await page.context().addCookies([{ name: "ranking_meta_fixture", value: "1", url: baseURL }]);
+  }
   const res = await page.goto(url, { waitUntil: "load" });
   expect(res?.status(), `HTTP en ${url}`).toBeLessThan(400);
   // A redirect answers 200 too, and this would measure another page under this name.
@@ -246,6 +257,22 @@ async function abrir(page: Page, ruta: string, baseURL?: string): Promise<string
     ).toHaveCount(1);
   }
   await esperarHidratacion(page);
+  if (ruta === CLASIFICACION_META) {
+    // Red, not skipped: without the canned Meta there is no switch to press.
+    const meta = page.getByRole("tab", { name: "Meta" });
+    await expect(meta, "el servidor no sirve el Meta enlatado (EN_VIVO_FIXTURE=1)").toHaveCount(1);
+    await meta.click();
+    await expect(meta).toHaveAttribute("aria-selected", "true");
+  }
+  if (ruta === CLASIFICACION_AVISO) {
+    // Red, not skipped: the canned Meta's #1 of the lightweight is not the journalists'.
+    // «Periodistas» chosen explicitly: the switch's cookie may have stayed on the Meta.
+    await page.getByRole("tab", { name: "Periodistas" }).click();
+    await expect(
+      page.getByRole("complementary", { name: "Novedad en el ranking Meta" }),
+      "sin el aviso del Meta (EN_VIVO_FIXTURE=1 y el nº1 del ligero de periodistas)",
+    ).toBeVisible();
+  }
   await page.evaluate(() => document.fonts.ready);
   return url;
 }

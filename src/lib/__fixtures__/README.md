@@ -12,6 +12,7 @@ con `import x from "@/lib/__fixtures__/…json"` (ver
 | `predict-response.json` | Respuesta del servicio de predicción, byte a byte |
 | `grip-live-*.json` | Series de muestras del directo para T3 (variante B del reparto de agarre) |
 | `ufc-tv-2026-09-28.json` | Vídeos de los canales UFC y UFC Español (videos.list) + los eventos de esas semanas, para UFC TV |
+| `rankings-meta-2026-12-12.json` | El ranking «Meta» de ufc.com del 12-dic (176 filas, 11 divisiones) con la forma de la tabla `rankings_meta` (migración 040) y los `fighter_id` resueltos contra la base. Lo usa el modo enlatado de `queries/rankings-meta.ts` (EN_VIVO_FIXTURE=1 + cookie `ranking_meta_fixture=1`): aquí, a propósito, filas de la tabla y no la salida del código, porque la consulta de verdad corre sobre ellas |
 | `en-vivo-estados.ts` | Los estados de /en-vivo con datos fijos (`combate`, `previa`, `sin`, `sellando`) para el modo `EN_VIVO_FIXTURE` y la e2e `directo-sin-recarga` |
 
 ---
