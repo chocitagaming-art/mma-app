@@ -35,7 +35,7 @@ export function rankingAnchorPrefix(mode: RankingModeKey): string {
   return mode === "meta" ? `#${META_HASH}-` : "#";
 }
 
-export type RankingHashTarget ={ mode: RankingModeKey; anchor: string | null };
+export type RankingHashTarget = { mode: RankingModeKey; anchor: string | null };
 
 /**
  * What a /clasificacion#… asks of the switch, or null for nothing.

@@ -313,7 +313,7 @@ export default async function ClasificacionPage() {
           tab: "Meta",
           rotuloMeta: (
             <>
-              Ranking Meta de la UFC · actualizado el <b>{formatDate(metaRankings.snapshotDate)}</b>
+              Ranking Meta de la UFC · actualizado el <b>{formatDate(metaRankings.updatedDate)}</b>
             </>
           ),
           about: ABOUT_META,

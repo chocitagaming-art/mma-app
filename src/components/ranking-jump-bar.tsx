@@ -30,8 +30,8 @@ import {
 //     glued if the header ever changes);
 //   · which division is being read (aria-current="location") and the rest of
 //     its grid row (data-in-view), from an IntersectionObserver on a 1 px band
-//     under the bar: it runs only when a card crosses that band, never on
-//     every scrolled pixel;
+//     under the bar (when a card crosses it) and, since [dat-1], from the
+//     scroll itself, once per frame at most (a jump that crosses no line);
 //   · the phone row scrolling itself so the active link is in sight (that row
 //     only: the page never moves for it), and the fades that say there is more;
 //   · a smooth jump, unless the visitor asked for reduced motion;
@@ -243,6 +243,23 @@ export function RankingJumpBar({
     // screen always comes with such a jump; this observer runs only then.
     const screen = new IntersectionObserver(update);
     for (const target of targets) screen.observe(target);
+    // 🪤 [dat-1] And a jump that changes neither: with the Meta, the heading
+    // (switch, its line, the notice) puts the first card at ~970 px on an 844
+    // phone, so at the top NO card is on screen, and at the foot none either
+    // (the footer fills it). Top to bottom in one go (End, or WebKit's tap on
+    // the status bar the other way) crossed no line and changed no card's
+    // visibility: neither observer ran and nothing lit. So every scroll also
+    // re-reads where the cards are, once per frame at most (13 boxes, no
+    // writes; setView only when the answer changes).
+    let scrollFrame = 0;
+    const onScroll = () => {
+      if (scrollFrame) return;
+      scrollFrame = requestAnimationFrame(() => {
+        scrollFrame = 0;
+        update();
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
 
     // The header's own strip: from its top to the bottom of its first row,
     // plus its bottom border. 🪤 Not the whole <header>: the mobile menu opens
@@ -290,7 +307,15 @@ export function RankingJumpBar({
     const landing = idOf(window.location.hash);
     const target = ids.includes(landing) ? document.getElementById(landing) : null;
     const first = !arrivalHandled;
-    arrivalHandled = true;
+    // 🪤 [dat-1] A hash for the OTHER ranking's bar (#meta-peso-mosca-femenino
+    // in «Periodistas», #libra-por-libra in the Meta) is not this bar's to
+    // spend: the switch (ranking-modes.tsx) is about to mount that other bar,
+    // and the arrival is its own. Spent here, at 1440 the Meta's bar lit
+    // «Paja (F)», the first of the card's row, and not «Mosca (F)» (revisor,
+    // 15-dic). No hash, or this bar's resting one, spends it as before.
+    const hash = window.location.hash;
+    const foreign = !target && hash !== "" && hash !== "#" && hash !== restHash;
+    if (!foreign) arrivalHandled = true;
     // (Without a hash, the observers' first callback marks the active link.)
     if (target && first) {
       const offset = () =>
@@ -320,6 +345,8 @@ export function RankingJumpBar({
     return () => {
       disarm();
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(scrollFrame);
+      window.removeEventListener("scroll", onScroll);
       resizes?.disconnect();
       band?.disconnect();
       screen.disconnect();

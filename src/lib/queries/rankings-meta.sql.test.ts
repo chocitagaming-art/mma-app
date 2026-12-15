@@ -47,6 +47,7 @@ type Row = {
   fighter_name: string;
   fighter_id: number | null;
   snapshot_date: string;
+  ufc_updated_text?: string | null;
 };
 
 function row(division: string, rank: number, name: string, extra: Partial<Row> = {}) {
@@ -143,6 +144,29 @@ describe("getRankingsMeta", () => {
     expect(meta?.divisions.map((d) => d.division)).toEqual(["lightweight"]);
   });
 
+  // [dat-1] The page said «actualizado el 15 dic» (the day we collected it)
+  // while ufc.com says «Last updated: Saturday, Dec. 12».
+  it("la fecha de ufc.com (ufc_updated_text), no la del día en que se recogió", async () => {
+    sqlMock.mockResolvedValue([
+      row("lightweight", 1, "Diego Lopes", { snapshot_date: "2026-12-15", ufc_updated_text: "Last updated: Saturday, Dec. 12" }),
+    ] as never);
+    const meta = await getRankingsMeta();
+    expect(meta?.snapshotDate).toBe("2026-12-15");
+    expect(meta?.updatedDate).toBe("2026-12-12");
+  });
+
+  it("sin texto de ufc.com, o ilegible: la fecha en que se recogió", async () => {
+    sqlMock.mockResolvedValue([
+      row("lightweight", 1, "Diego Lopes", { snapshot_date: "2026-12-15", ufc_updated_text: null }),
+    ] as never);
+    expect((await getRankingsMeta())?.updatedDate).toBe("2026-12-15");
+    kept.clear();
+    sqlMock.mockResolvedValue([
+      row("lightweight", 1, "Diego Lopes", { snapshot_date: "2026-12-15", ufc_updated_text: "Last updated: soon" }),
+    ] as never);
+    expect((await getRankingsMeta())?.updatedDate).toBe("2026-12-15");
+  });
+
   it("solo filas de libra por libra: null, como vacía", async () => {
     sqlMock.mockResolvedValue([row("womens_pound_for_pound", 1, "Zhang Weili")] as never);
     await expect(getRankingsMeta()).resolves.toBeNull();
@@ -156,6 +180,9 @@ describe("la consulta", () => {
     expect(text).toMatch(/MAX\(snapshot_date\)[^)]*FROM rankings_meta/);
     expect(text).not.toMatch(/FROM rankings\b(?!_meta)/);
     expect(text).toMatch(/LEFT JOIN fighters f ON f\.id = r\.fighter_id/);
+    // ufc.com's own «Last updated» line, for the date the page shows.
+    expect(text).toMatch(/r\.ufc_updated_text\b/);
+    expect(metaRankingsSql(true)).toMatch(/ufc_updated_text text/);
   });
 
   it("la enlatada es la MISMA consulta, con la tabla sustituida por las filas del 12-dic", () => {
@@ -180,6 +207,9 @@ describe("el modo enlatado (e2e)", () => {
     const ligero1 = rows.find((r) => r.division === "lightweight" && r.rank_position === 1);
     expect(ligero1?.fighter_name).toBe("Diego Lopes");
     expect(rows.some((r) => r.division.endsWith("pound_for_pound"))).toBe(false);
+    // As production: collected on the 15th, «Last updated: Saturday, Dec. 12» on ufc.com.
+    expect(rows.every((r) => r.snapshot_date === "2026-12-15")).toBe(true);
+    expect(rows.every((r) => r.ufc_updated_text === "Last updated: Saturday, Dec. 12")).toBe(true);
     expect(kept.size).toBe(0);
   });
 

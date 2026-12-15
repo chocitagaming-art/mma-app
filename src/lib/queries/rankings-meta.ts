@@ -5,6 +5,7 @@ import cannedRows from "@/lib/__fixtures__/rankings-meta-2026-12-12.json";
 import { sql } from "@/lib/db";
 import { rowsToDivisions, type RankingRow } from "@/lib/queries/rankings";
 import { divisionGroup } from "@/lib/ranking-jumps";
+import { ufcUpdatedDate } from "@/lib/ufc-updated-date";
 import type { DivisionRanking } from "@/lib/types";
 
 // [dat-1] The «Meta» ranking of ufc.com: a model of the UFC's own, the tab
@@ -22,7 +23,19 @@ import type { DivisionRanking } from "@/lib/types";
 //     hide the Meta for an hour.
 //   · Empty, or only pound-for-pound rows: null.
 
-export type MetaRankings = { snapshotDate: string; divisions: DivisionRanking[] };
+export type MetaRankings = {
+  /** The day we collected it (rankings_meta.snapshot_date). */
+  snapshotDate: string;
+  /**
+   * The day ufc.com says it was updated («Last updated: Saturday, Dec. 12»,
+   * rankings_meta.ufc_updated_text), or snapshotDate when that cannot be read
+   * (lib/ufc-updated-date.ts). The page shows this one.
+   */
+  updatedDate: string;
+  divisions: DivisionRanking[];
+};
+
+type MetaRow = RankingRow & { ufc_updated_text?: string | null };
 
 const SCHEMA_ERRORS = new Set(["42P01", "42501"]);
 
@@ -43,6 +56,7 @@ export function metaRankingsSql(canned: boolean): string {
               r.fighter_name,
               r.fighter_id,
               r.snapshot_date::text AS snapshot_date,
+              r.ufc_updated_text,
               f.headshot_url,
               f.full_body_url,
               f.nationality,
@@ -58,21 +72,23 @@ export function metaRankingsSql(canned: boolean): string {
   return `WITH rankings_meta AS (
          SELECT * FROM jsonb_to_recordset($1::jsonb) AS x(
            id int, division text, rank_position int, fighter_id int, fighter_name text,
-           is_champion boolean, rank_change int, snapshot_date date)
+           is_champion boolean, rank_change int, snapshot_date date, ufc_updated_text text)
        ), ${query.replace(/^WITH /, "")}`;
 }
 
-function toMeta(rows: RankingRow[]): MetaRankings | null {
+function toMeta(rows: MetaRow[]): MetaRankings | null {
   const divisions = rowsToDivisions(rows).filter((d) => divisionGroup(d.division) !== "p4p");
   const snapshotDate = rows[0]?.snapshot_date;
   if (divisions.length === 0 || !snapshotDate) return null;
-  return { snapshotDate, divisions };
+  // One snapshot, one line from ufc.com: the first row's that has it.
+  const updatedText = rows.find((row) => row.ufc_updated_text)?.ufc_updated_text ?? null;
+  return { snapshotDate, updatedDate: ufcUpdatedDate(updatedText, snapshotDate), divisions };
 }
 
 async function getRankingsMetaUncached(): Promise<MetaRankings | null> {
-  let rows: RankingRow[];
+  let rows: MetaRow[];
   try {
-    rows = await sql<RankingRow>(metaRankingsSql(false));
+    rows = await sql<MetaRow>(metaRankingsSql(false));
   } catch (error) {
     if (isSchemaError(error)) return null;
     throw error;
@@ -90,7 +106,8 @@ const getRankingsMetaCached = unstable_cache(getRankingsMetaUncached, ["rankings
 // ── Canned mode (e2e) ───────────────────────────────────────────────────────
 // rankings_meta does not exist in the base the e2e reads (15-dic), so the e2e
 // asks for the Meta of 12-dic (src/lib/__fixtures__/rankings-meta-2026-12-12.json:
-// ufc.com's rows, fighter ids resolved against the base) with the cookie
+// ufc.com's rows, fighter ids resolved against the base; collected on the
+// 15th with ufc.com's «Last updated: Saturday, Dec. 12», as in production) with the cookie
 // `ranking_meta_fixture=1`. Only with the canned mode of the e2e server on
 // (EN_VIVO_FIXTURE=1, as previews.ts) and never in production: there the
 // cookie is not even read.
@@ -110,7 +127,7 @@ async function cannedRequested(): Promise<boolean> {
 export async function getRankingsMeta(): Promise<MetaRankings | null> {
   try {
     if (await cannedRequested()) {
-      return toMeta(await sql<RankingRow>(metaRankingsSql(true), [JSON.stringify(cannedRows)]));
+      return toMeta(await sql<MetaRow>(metaRankingsSql(true), [JSON.stringify(cannedRows)]));
     }
     return await getRankingsMetaCached();
   } catch (error) {
