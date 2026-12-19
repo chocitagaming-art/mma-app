@@ -42,9 +42,13 @@ describe("robot · arguments", () => {
 
 describe("robot · a site that does not answer", () => {
   it("is «could not run» (exit 2), not N faults of the web (19-dic review)", async () => {
-    // Port 9 (discard) is closed on any normal machine: nothing listens there.
-    await expect(run({ web: "http://127.0.0.1:9", guardar: false, rutas: ["/"], anchos: [390] })).rejects.toThrow(
-      /no responde/,
+    // A real "server off": take a free port, then close it, so nothing listens there.
+    const probe = createServer();
+    await new Promise((resolve) => probe.listen(0, "127.0.0.1", resolve));
+    const { port } = probe.address();
+    await new Promise((resolve) => probe.close(resolve));
+    await expect(run({ web: `http://127.0.0.1:${port}`, guardar: false, rutas: ["/"], anchos: [390] })).rejects.toThrow(
+      /no responde.*ECONNREFUSED/,
     );
   });
 });
