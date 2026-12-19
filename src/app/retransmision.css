@@ -1257,8 +1257,10 @@ textarea.inp{min-height:216px;resize:vertical}
 .plate--win{background:var(--air-ink);color:var(--air-bg)}
 .l3--lose .l3__name{background:var(--air-plate-2);color:var(--air-ink-2)}
 /* pel-6: on a phone the two plates start level, so the loser's corner keeps the room of the winner's
-   «Gana …» (.plate at .7rem: the icon's 1.1em plus .72em of padding) and the two names end level. */
-@media (max-width:900px){.cara--res .l3--lose::before{content:"";height:1.82em;font-size:.7rem}}
+   «Gana …» (the icon's 1.1em plus .72em of padding) and the two names end level. Its font size is
+   the plate's own (--cara-plate-fs, set below): on 14-dic the plate went from .7rem to 12px
+   (45928be) while this stayed at .7rem, and the names ended 1.4 px apart (megatest, 19-dic). */
+@media (max-width:900px){.cara--res .l3--lose::before{content:"";height:1.82em;font-size:var(--cara-plate-fs)}}
 .cara__ph--lose>img,.cara__ph--lose [data-testid="face-off-photo"]{opacity:.5;filter:saturate(.25)}
 /* Solid surfaces under the text that sits over the cage photo: the panel and the foot (the velo
    already darkens the foot to 92 %, so the seam does not show). A contrast checker cannot compose
@@ -1339,7 +1341,9 @@ textarea.inp{min-height:216px;resize:vertical}
   .cara__c .l3{position:static;margin-top:-44px;max-width:100%}
   .cara__c--b .l3{align-items:flex-end}
   .cara__c .l3__name{font-size:1.25rem}
-  .cara__c .l3 .plate{font-size:.75rem}
+  /* one size for the corner plate AND the loser's spacer of pel-6 (above), so they cannot drift */
+  .cara__c .l3{--cara-plate-fs:.75rem}
+  .cara__c .l3 .plate{font-size:var(--cara-plate-fs)}
   /* r-6 (30-nov-2026): on phones the data plate carries ONLY the record, as in
      final/v2/portada.html (≤ 900: .l3__nk hidden). An unscoped
      `.cara__c .l3__nk{display:inline}` (tanda 4) showed nickname and country:
