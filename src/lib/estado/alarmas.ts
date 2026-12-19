@@ -82,10 +82,15 @@ export const ISSUES_URL =
 /** «🧪 ENSAYO del despertador» and «[ENSAYO] …» are rehearsals: they do not count. */
 const esEnsayo = (i: IssueGh) =>
   i.title.includes("🧪") || /\[ENSAYO\]/i.test(i.title);
-/** The drill: «🔴 Cron fallando — Alert self-test (canario)» (alert-selftest.yml). */
-const esCanario = (i: IssueGh) => /alert self-test/i.test(i.title);
+/**
+ * The drill: «🔴 Cron fallando — Alert self-test (canario)» (alert-selftest.yml). WITH an alarm
+ * label: the repo is public and anyone may open an Issue with that title, but only a maintainer
+ * (or the workflow) can put a label on it (Codex, 19-dic).
+ */
+const esCanario = (i: IssueGh) => /alert self-test/i.test(i.title) && nivelDe(i) !== null;
 const nivelDe = (i: IssueGh): "mal" | "aviso" | null => {
-  const niveles = i.labels.map((l) => ETIQUETAS[l]).filter(Boolean);
+  // own keys only: a label called «constructor» is not an alarm (Codex, 19-dic)
+  const niveles = i.labels.filter((l) => Object.hasOwn(ETIQUETAS, l)).map((l) => ETIQUETAS[l]);
   if (niveles.length === 0) return null;
   return niveles.includes("mal") ? "mal" : "aviso";
 };
@@ -97,6 +102,12 @@ export function origen(title: string): string {
     .replace(/^Cron fallando\s*[—–-]\s*/i, "")
     .trim();
 }
+
+/** Whether `fecha` fell in the last `ms` before `t`. A date in the future does not (Codex, 19-dic). */
+const enVentana = (fecha: string, t: number, ms: number) => {
+  const d = t - new Date(fecha).getTime();
+  return d >= 0 && d <= ms;
+};
 
 /** «hace 10 min», «hace 3 h», «hace 2 días». */
 export function hace(desde: string, ahora: Date): string {
@@ -111,12 +122,14 @@ function filaAbierta(
   nivel: "mal" | "aviso",
   ahora: Date,
 ): FilaAlarma {
+  // Each later failure is a comment of the workflow. 🪤 A comment by hand counts
+  // too (the API does not say who wrote them without one more call per Issue).
   const veces = 1 + i.comments;
   const titulo =
     veces > 1 ? `${origen(i.title)} · falló ${veces} veces` : origen(i.title);
   const extra =
     veces > 1
-      ? ` El último aviso, ${hace(i.updatedAt, ahora)}. Solo el primero te mandó correo: los demás entraron como comentarios.`
+      ? ` Última actividad, ${hace(i.updatedAt, ahora)}. Solo el primer aviso te mandó correo: los demás entraron como comentarios.`
       : "";
   return {
     titulo,
@@ -147,7 +160,7 @@ export function resumirAlarmas(issues: IssueGh[] | null, ahora: Date): Alarmas {
       !esCanario(i) &&
       nivelDe(i) &&
       i.closedAt &&
-      t - new Date(i.closedAt).getTime() <= 7 * DIA,
+      enVentana(i.closedAt, t, 7 * DIA),
   );
   const porOrigen = new Map<string, number>();
   for (const i of calladas)
@@ -173,13 +186,14 @@ export function resumirAlarmas(issues: IssueGh[] | null, ahora: Date): Alarmas {
 
   // The drill. Open: grey for 24 h («mira tu correo»), then amber. Confirmed only
   // when closed WITH the label: closing it is not proof (it closes from the web).
+  // Only the NEWEST canary can be «en marcha»: an old one left open does not hide
+  // a later drill that was confirmed (Codex, 19-dic).
   const canarios = reales.filter(esCanario);
-  const abierto = canarios
-    .filter((i) => i.state === "open")
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const ultimo = [...canarios].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const abierto = ultimo?.state === "open" ? ultimo : undefined;
+  const viejo = abierto ? t - new Date(abierto.createdAt).getTime() >= DIA : false;
   let canario: FilaAlarma | null = null;
   if (abierto) {
-    const viejo = t - new Date(abierto.createdAt).getTime() >= DIA;
     canario = {
       titulo: viejo
         ? "Simulacro sin confirmar: ¿te llegó el correo?"
@@ -200,16 +214,22 @@ export function resumirAlarmas(issues: IssueGh[] | null, ahora: Date): Alarmas {
     .sort((a, b) => (b.closedAt ?? "").localeCompare(a.closedAt ?? ""))[0];
   let simulacro: Frase & { ambar: boolean };
   if (abierto)
-    simulacro = {
-      antes: "",
-      fuerte: "Simulacro del correo: en marcha",
-      despues: `, ${hace(abierto.createdAt, ahora)}.`,
-      ambar: false,
-    };
+    simulacro = viejo
+      ? {
+          antes: "",
+          fuerte: "Simulacro del correo: sin confirmar",
+          despues: ` (lanzado ${hace(abierto.createdAt, ahora)}).`,
+          ambar: true,
+        }
+      : {
+          antes: "",
+          fuerte: "Simulacro del correo: en marcha",
+          despues: `, ${hace(abierto.createdAt, ahora)}.`,
+          ambar: false,
+        };
   else if (
     confirmado &&
-    t - new Date(confirmado.closedAt as string).getTime() <=
-      DIAS_SIMULACRO * DIA
+    enVentana(confirmado.closedAt as string, t, DIAS_SIMULACRO * DIA)
   )
     simulacro = {
       antes: "",

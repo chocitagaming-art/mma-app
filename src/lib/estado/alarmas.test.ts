@@ -215,7 +215,66 @@ describe("resumirAlarmas", () => {
       valor: "hace 25 h",
       nivel: "aviso",
     });
+    // the footer says it too, in amber (Codex, 19-dic: it said «en marcha»)
+    expect(viejo.simulacro).toMatchObject({
+      fuerte: "Simulacro del correo: sin confirmar",
+      despues: " (lanzado hace 25 h).",
+      ambar: true,
+    });
     expect(frase(viejo.historia)).not.toContain("Alert self-test");
+  });
+
+  it("canario_viejo_abierto: an old canary left open does not hide a later confirmed drill (Codex, 19-dic)", () => {
+    const a = leidas([
+      issue({
+        title: "🔴 Cron fallando — Alert self-test (canario)",
+        state: "open",
+        closedAt: null,
+        createdAt: "2026-12-01T10:00:00Z",
+      }),
+      issue({
+        title: "🔴 Cron fallando — Alert self-test (canario)",
+        labels: ["cron-failure", "correo-recibido"],
+        createdAt: "2026-12-17T10:00:00Z",
+        closedAt: "2026-12-17T19:00:00Z",
+      }),
+    ]);
+    expect(a.canario).toBeNull();
+    expect(a.simulacro).toMatchObject({ fuerte: "Simulacro del correo: confirmado", ambar: false });
+  });
+
+  it("canario_sin_etiqueta: anyone can open an Issue titled «Alert self-test» in a public repo; without an alarm label it is nothing", () => {
+    const a = leidas([
+      issue({
+        title: "Alert self-test",
+        labels: ["correo-recibido"],
+        closedAt: "2026-12-19T10:00:00Z",
+      }),
+      issue({ title: "Alert self-test (canario)", labels: [], state: "open", closedAt: null }),
+    ]);
+    expect(a.canario).toBeNull();
+    expect(a.simulacro.fuerte).toBe("Simulacro del correo: toca hacerlo");
+  });
+
+  it("etiquetas_raras: a label called «constructor» or «toString» is not an alarm (Codex, 19-dic)", () => {
+    const a = leidas([
+      issue({ labels: ["constructor"], state: "open", closedAt: null }),
+      issue({ labels: ["toString", "__proto__"], state: "open", closedAt: null }),
+    ]);
+    expect(a.abiertas).toEqual([]);
+  });
+
+  it("fecha_futura: a closing date in the future (a wrong clock) counts neither as quiet nor as confirmed (Codex, 19-dic)", () => {
+    const a = leidas([
+      issue({ closedAt: "2026-12-20T10:00:00Z" }),
+      issue({
+        title: "🔴 Cron fallando — Alert self-test (canario)",
+        labels: ["cron-failure", "correo-recibido"],
+        closedAt: "2026-12-21T10:00:00Z",
+      }),
+    ]);
+    expect(a.historia.fuerte).toBe("ninguna ha sonado y se ha callado sola");
+    expect(a.simulacro.fuerte).toBe("Simulacro del correo: toca hacerlo");
   });
 
   it("simulacro_confirmado: last canary closed WITH «correo-recibido» 2 days ago → confirmed", () => {
