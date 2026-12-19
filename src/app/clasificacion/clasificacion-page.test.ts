@@ -273,3 +273,46 @@ describe("/clasificacion con el ranking Meta", () => {
     expect(html).toContain('id="p4p-t"');
   });
 });
+
+// [dat-5] «actualizados el 10 dic» (the day we collected it) while ufc.com
+// updated the journalists' ranking on the 8th.
+describe("/clasificacion · la fecha de Periodistas (dat-5)", () => {
+  const periodistas = (updatedDate: string | null): RankingsResult => ({
+    snapshotDate: "2026-12-10",
+    updatedDate,
+    divisions: [
+      {
+        division: "lightweight",
+        label: "Peso Ligero",
+        champion: entry("Justin Gaethje"),
+        ranked: [entry("Arman Tsarukyan")],
+      },
+    ],
+  });
+
+  it("Periodistas: la fecha de ufc.com, no la del día en que se recogió", async () => {
+    // getRankings turned «Last updated: Tuesday, Dec. 8» + snapshot 2026-12-10 into 2026-12-08.
+    const t = texto(await render(periodistas("2026-12-08")));
+    expect(t).toContain("Rankings oficiales de la UFC · actualizados el 8 dic 2026");
+    expect(t).not.toContain("10 dic 2026");
+
+    // The same with the switch (Meta present, Periodistas served first): the
+    // Periodistas heading keeps ufc.com's date.
+    const meta: MetaRankings = {
+      snapshotDate: "2026-12-15",
+      updatedDate: "2026-12-12",
+      divisions: [
+        { division: "lightweight", label: "Peso Ligero", champion: entry("Justin Gaethje"), ranked: [entry("Diego Lopes")] },
+      ],
+    };
+    const both = texto(await render(periodistas("2026-12-08"), meta));
+    expect(both).toContain("Periodistas");
+    expect(both).toContain("Rankings oficiales de la UFC · actualizados el 8 dic 2026");
+    expect(both).not.toContain("10 dic 2026");
+  });
+
+  it("sin texto de ufc.com (foto anterior a la migración 041): la fecha en que se recogió", async () => {
+    const t = texto(await render(periodistas(null)));
+    expect(t).toContain("Rankings oficiales de la UFC · actualizados el 10 dic 2026");
+  });
+});

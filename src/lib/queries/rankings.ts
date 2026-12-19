@@ -2,6 +2,7 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 
 import { sql } from "@/lib/db";
+import { ufcUpdatedDate } from "@/lib/ufc-updated-date";
 import type {
   DivisionRanking,
   FighterRankingHistoryEntry,
@@ -80,9 +81,16 @@ function buildDivision(slug: string, label: string, rows: RankingRow[]): Divisio
   };
 }
 
-async function getRankingsUncached(): Promise<RankingsResult> {
-  const rows = await sql<RankingRow>(
-      `WITH latest AS (SELECT MAX(snapshot_date) AS d FROM rankings)
+type MediaRow = RankingRow & { ufc_updated_text?: string | null };
+
+// [dat-5] ufc.com's «Last updated» line of the journalists' tab lives in
+// rankings.ufc_updated_text (migration 041 in mma-ingesta). It is read through
+// to_jsonb(r) and NOT as r.ufc_updated_text on purpose: without the column
+// (the web deployed before the migration is applied) a key that is not there
+// is NULL, while naming the column would fail the WHOLE ranking with 42703 and
+// leave /clasificacion empty. Measured on a real Postgres in rankings.pg.test.ts.
+export function rankingsSql(): string {
+  return `WITH latest AS (SELECT MAX(snapshot_date) AS d FROM rankings)
        SELECT r.division,
               r.rank_position,
               r.is_champion,
@@ -90,6 +98,7 @@ async function getRankingsUncached(): Promise<RankingsResult> {
               r.fighter_name,
               r.fighter_id,
               r.snapshot_date::text AS snapshot_date,
+              to_jsonb(r) ->> 'ufc_updated_text' AS ufc_updated_text,
               f.headshot_url,
               f.full_body_url,
               f.nationality,
@@ -100,14 +109,24 @@ async function getRankingsUncached(): Promise<RankingsResult> {
        FROM rankings r
        LEFT JOIN fighters f ON f.id = r.fighter_id
        WHERE r.snapshot_date = (SELECT d FROM latest)
-       ORDER BY r.division, r.is_champion DESC, r.rank_position, r.id`,
-  );
+       ORDER BY r.division, r.is_champion DESC, r.rank_position, r.id`;
+}
 
-  if (rows.length === 0) {
-    return { snapshotDate: null, divisions: [] };
+async function getRankingsUncached(): Promise<RankingsResult> {
+  const rows = await sql<MediaRow>(rankingsSql());
+
+  const snapshotDate = rows[0]?.snapshot_date ?? null;
+  if (rows.length === 0 || !snapshotDate) {
+    return { snapshotDate: null, updatedDate: null, divisions: rowsToDivisions(rows) };
   }
 
-  return { snapshotDate: rows[0]?.snapshot_date ?? null, divisions: rowsToDivisions(rows) };
+  // One snapshot, one line from ufc.com: the first row's that has it.
+  const updatedText = rows.find((row) => row.ufc_updated_text)?.ufc_updated_text ?? null;
+  return {
+    snapshotDate,
+    updatedDate: ufcUpdatedDate(updatedText, snapshotDate),
+    divisions: rowsToDivisions(rows),
+  };
 }
 
 // The rows of one snapshot, one card per division: the known ones in the
@@ -153,7 +172,7 @@ export async function getRankings(): Promise<RankingsResult> {
   } catch (error) {
     // La tabla `rankings` puede no estar migrada/poblada todavía (backend en curso).
     console.error("getRankings: la tabla rankings aún no está lista:", error);
-    return { snapshotDate: null, divisions: [] };
+    return { snapshotDate: null, updatedDate: null, divisions: [] };
   }
 }
 
