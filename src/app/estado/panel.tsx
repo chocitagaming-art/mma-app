@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import "@/app/estado/despacho.css";
 import { AutoRefresco } from "@/app/estado/auto-refresco";
 import { EnlacePanel } from "@/app/estado/enlace-panel";
+import { FranjaAlarmas } from "@/app/estado/franja-alarmas";
+import type { Alarmas } from "@/lib/estado/alarmas";
 import type { Estado } from "@/lib/estado/consulta";
 import { agruparPorDia } from "@/lib/estado/registro";
 import type { Bloque, Comprobacion, Nivel } from "@/lib/estado/veredicto";
@@ -89,7 +91,7 @@ function consultado(iso: string): string {
   return `Consultado ${semana} ${dia}-${mes} · ${hhmm} · ${iso.slice(11, 16)}Z`;
 }
 
-export function PanelEstado({ estado, clave }: { estado: Estado; clave: string }) {
+export function PanelEstado({ estado, clave, alarmas }: { estado: Estado; clave: string; alarmas?: Alarmas }) {
   const v = VEREDICTO[estado.nivel];
   const problemas = estado.bloques.flatMap((b) =>
     b.comprobaciones.filter((c) => c.nivel !== "ok").map((c) => ({ c, de: b.titulo })),
@@ -114,6 +116,9 @@ export function PanelEstado({ estado, clave }: { estado: Estado; clave: string }
             <AutoRefresco enVelada={estado.veladaEnMarcha} />
           </div>
         </div>
+
+        {/* [sola-5] The GitHub alarms: their own strip, OUTSIDE the verdict (the guardian reads the verdict). */}
+        {alarmas ? <FranjaAlarmas alarmas={alarmas} /> : null}
 
         <div className="dp-dos">
           <div className="dp-col-a">
