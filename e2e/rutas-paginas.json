@@ -1,0 +1,27 @@
+{
+  "_nota": "Las rutas de página que recorren el juez del diseño viejo (e2e/diseno-viejo.spec.ts) y el usuario robot (scripts/robot.mjs). Las de e2e/routes.spec.ts sin los destinos de sus dos redirecciones, más un evento pasado (1100), el próximo evento (cada uno lo resuelve a su manera: la spec desde la base, el robot desde /eventos), la página de cookies y un luchador con peleas en Bellator y el Contender Series (6310). Una ruta nueva aquí la miran los dos.",
+  "proximo": "el próximo evento",
+  "rutas": [
+    "/",
+    "/aviso-legal",
+    "/clasificacion",
+    "/como-predecimos",
+    "/contacto",
+    "/creditos",
+    "/en-vivo",
+    "/enfrentamiento",
+    "/eventos",
+    "/eventos/1100",
+    "/eventos/357",
+    "el próximo evento",
+    "/fighters",
+    "/fighters/6310",
+    "/fighters/6493",
+    "/fights/3821",
+    "/privacidad",
+    "/salon-de-la-fama",
+    "/tendencias",
+    "/tendencias?tipo=canales",
+    "/ufc-hoy"
+  ]
+}
