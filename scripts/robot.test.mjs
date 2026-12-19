@@ -1,9 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { dedupe, internalLink, parseArgs, renderReport, requestPolicy, run, sharedRoutes } from "./robot.mjs";
+import { dedupe, exitCode, internalLink, parseArgs, renderReport, requestPolicy, run, sharedRoutes } from "./robot.mjs";
 
 const ORIGIN = "http://localhost:3100";
 
@@ -37,6 +37,47 @@ describe("robot · arguments", () => {
     const file = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "e2e", "rutas-paginas.json"), "utf8"));
     expect(sharedRoutes()).toEqual({ rutas: file.rutas, proximo: file.proximo });
     expect(file.rutas).toContain(file.proximo);
+  });
+});
+
+describe("robot · its safety rests on «reading never writes» in this web", () => {
+  // The robot lets GET and HEAD through. That is only safe while no GET of the
+  // web writes anything (Codex, 19-dic: «GET is not harmless by itself»). Today
+  // the one write is POST /api/contacto. A new importer of db-write, or any
+  // GET/HEAD next to it, turns this red and makes someone decide.
+  const SRC = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..", "src");
+  const files = (dir) =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? files(path.join(dir, e.name)) : /\.(ts|tsx)$/.test(e.name) && !/\.test\./.test(e.name) ? [path.join(dir, e.name)] : [],
+    );
+  const all = files(SRC);
+  const rel = (f) => path.relative(path.join(SRC, ".."), f).split(path.sep).join("/");
+
+  it("only POST /api/contacto writes to the database", () => {
+    const writers = all.filter((f) => /from ["']@\/lib\/db-write["']/.test(readFileSync(f, "utf8"))).map(rel);
+    expect(writers).toEqual(["src/app/api/contacto/route.ts"]);
+  });
+
+  it("no module that writes answers GET or HEAD", () => {
+    const bad = all
+      .filter((f) => {
+        const s = readFileSync(f, "utf8");
+        return /from ["']@\/lib\/db-write["']|\b(INSERT INTO|DELETE FROM)\b|\bUPDATE \w+ SET\b/i.test(s) && /export (async )?function (GET|HEAD)\b|export const (GET|HEAD)\b/.test(s);
+      })
+      .map(rel);
+    expect(bad).toEqual([]);
+  });
+});
+
+describe("robot · exit code", () => {
+  const base = { averias: [], paginasSinRecorrer: 0, controles: { sinPulsar: 0 } };
+  it("0 when all was walked and nothing broke; 1 with faults; 3 when time ran out (Codex, 19-dic)", () => {
+    expect(exitCode(base)).toBe(0);
+    expect(exitCode({ ...base, averias: [{ tipo: "error-js" }] })).toBe(1);
+    expect(exitCode({ ...base, paginasSinRecorrer: 2 })).toBe(3);
+    expect(exitCode({ ...base, controles: { sinPulsar: 4 } })).toBe(3);
+    // A fault weighs more than an unfinished walk: the web is broken.
+    expect(exitCode({ ...base, averias: [{ tipo: "no-clic" }], paginasSinRecorrer: 2 })).toBe(1);
   });
 });
 
