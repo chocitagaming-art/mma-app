@@ -2,8 +2,10 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
 import { PanelEstado } from "@/app/estado/panel";
+import { resumirAlarmas } from "@/lib/estado/alarmas";
 import { claveValidaDirecta } from "@/lib/estado/clave";
 import { obtenerEstado } from "@/lib/estado/consulta";
+import { leerAlarmasGithub } from "@/lib/estado/github";
 
 // Un estado cacheado miente sobre el estado. Mismo criterio que /api/health.
 export const dynamic = "force-dynamic";
@@ -33,5 +35,17 @@ export default async function EstadoPage({
     notFound();
   }
 
-  return <PanelEstado estado={await obtenerEstado()} clave={clave} />;
+  // [sola-5] The GitHub alarms in parallel with the base. Never throws: GitHub
+  // down = «No se pudo comprobar», and the rest of the panel the same.
+  const [estado, issues] = await Promise.all([
+    obtenerEstado(),
+    leerAlarmasGithub(),
+  ]);
+  return (
+    <PanelEstado
+      estado={estado}
+      clave={clave}
+      alarmas={resumirAlarmas(issues, new Date())}
+    />
+  );
 }

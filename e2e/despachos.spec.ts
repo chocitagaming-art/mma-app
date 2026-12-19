@@ -115,6 +115,24 @@ test("/estado pinta primero lo que falla, los bloques plegados y el registro por
   await expect(page.getByText("hora de España", { exact: true })).toBeVisible();
   await expectNoHorizontalOverflow(page, "/estado");
 
+  // [sola-5] The strip «Alarmas de GitHub» (option B): its own section between
+  // the plate and the verdict. It reads the REAL GitHub, so it accepts what it
+  // finds: sounding, quiet, or «No se pudo comprobar» — never an empty strip.
+  const franja = page.locator('section.dp-al[aria-label="Alarmas de GitHub"]');
+  await expect(franja).toHaveCount(1);
+  await expect(franja.locator("h2")).toHaveText("Alarmas de GitHub");
+  await expect(franja.locator(".dp-al__h .plate")).toHaveText(/^(\d+ sonando|Ninguna sonando|No se pudo comprobar)$/);
+  const [yChapa, yFranja, yVer] = await Promise.all(
+    [".dp-chapa", "section.dp-al", ".dp-ver"].map((s) => page.locator(s).evaluate((el) => el.getBoundingClientRect().top)),
+  );
+  expect(yChapa).toBeLessThan(yFranja);
+  expect(yFranja).toBeLessThan(yVer);
+  for (const enlace of await franja.locator("a.dp-ir").all()) {
+    await expect(enlace).toHaveAttribute("href", /^https:\/\/github\.com\/chocitagaming-art\//);
+    await expect(enlace).toHaveAttribute("target", "_blank");
+    expect((await enlace.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+
   await page.locator(`a[href="/directo?k=${encodeURIComponent(CLAVE!)}"]`).click();
   await expect(page.locator(".dp h1")).toHaveText("Control del directo");
   expect(errores).toEqual([]);
