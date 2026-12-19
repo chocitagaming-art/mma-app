@@ -41,7 +41,12 @@
 //   --tope-min  time budget for the whole run (routes, then links), default 9 minutes;
 //               what is left is said in the report, never silently dropped
 // Output: <tmp>/robot-<timestamp>/ with a screenshot per route × width, informe.md
-// and informe.json. Exit code 1 when there are faults, 2 when it could not run.
+// and informe.json. Exit code 1 when there are faults, 2 when it could not run,
+// 3 when time ran out before the walk ended (no faults, but not a pass either).
+// Known limits (Codex, 19-dic; accepted for now): controls that only appear
+// after another click (a dropdown's items) are not clicked, nor are <select>
+// options chosen; a fault that needs two clicks in a row ends in Notas; a JS
+// error more than ~3 s after its click may be blamed on a later one.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -732,6 +737,17 @@ export async function run(options) {
   return result;
 }
 
+/**
+ * 1: faults (the web is broken) · 3: no faults, but time ran out before the
+ * walk ended, so «0 faults» is not a pass (Codex, 19-dic) · 0: all walked, all fine.
+ * 2 (could not run) is main()'s, when run() throws.
+ */
+export function exitCode(r) {
+  if (r.averias.length) return 1;
+  if (r.paginasSinRecorrer || r.controles?.sinPulsar) return 3;
+  return 0;
+}
+
 async function main(argv) {
   const opts = parseArgs(argv);
   console.log(`Robot contra ${opts.web}${opts.corto ? " (corto)" : ""}${opts.sabotaje ? " CON SABOTAJE" : ""} · ${opts.rutas.length} rutas × ${opts.anchos.join(" y ")}`);
@@ -739,7 +755,7 @@ async function main(argv) {
   const r = await run({ ...opts, progreso: (line) => console.error(line) });
   console.log(r.carpeta);
   console.log(summaryLine(r));
-  process.exitCode = r.averias.length ? 1 : 0;
+  process.exitCode = exitCode(r);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
