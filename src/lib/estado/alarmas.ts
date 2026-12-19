@@ -14,7 +14,8 @@
 // mma-docs (the backup) is private and /estado reads without a key (owner,
 // 19-dic: one password less): its alarm is seen at session start, not here.
 
-export type Repo = "mma-ingesta" | "mma-app";
+/** mma-docs only from the session hook (docs/hooks/alarmas-al-empezar), which reads with the owner's `gh`. */
+export type Repo = "mma-ingesta" | "mma-app" | "mma-docs";
 
 /** One Issue as github.ts leaves it (pull requests already out). */
 export type IssueGh = {
@@ -38,6 +39,7 @@ export const ETIQUETAS: Record<string, "mal" | "aviso"> = {
   "data-quality": "mal", // qa-data-coverage.yml (mma-ingesta)
   "produccion-rota": "mal", // smoke-prod.yml (mma-app)
   "despliegue-sin-verificar": "aviso", // smoke-prod.yml (mma-app): amber
+  "backup-failure": "mal", // the database backup (mma-docs, private: session hook only)
 };
 
 /** Closing the canary's Issue with this label is the proof that the mail arrived. */
