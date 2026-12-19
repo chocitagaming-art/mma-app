@@ -4,6 +4,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import { combateAnunciado } from "./combate-anunciado";
+import RUTAS_PAGINAS from "./rutas-paginas.json";
 import { esperarHidratacion, fakeYouTubeEmbeds } from "./helpers";
 
 // [n-28] «¿QUEDA ALGO DEL DISEÑO VIEJO?» — the judge that needs no mock-up.
@@ -45,38 +46,15 @@ const FOTO = readFileSync(path.join(__dirname, "fixtures", "luchadores-headshot-
 // The route list of e2e/routes.spec.ts without its two redirects' targets, plus
 // a past card (1100), the next event (read from the base), the cookies' page and a
 // fighter with fights in Bellator and the Contender Series (6310: their chips
-// were this judge's false alarm).
-const PROXIMO = "el próximo evento";
-const ROUTES = [
-  "/",
-  "/aviso-legal",
-  "/clasificacion",
-  "/como-predecimos",
-  "/contacto",
-  "/creditos",
-  "/en-vivo",
-  "/enfrentamiento",
-  "/eventos",
-  "/eventos/1100",
-  "/eventos/357",
-  PROXIMO,
-  "/fighters",
-  "/fighters/6310",
-  "/fighters/6493",
-  "/fights/3821",
-  "/privacidad",
-  "/salon-de-la-fama",
-  "/tendencias",
-  "/tendencias?tipo=canales",
-  "/ufc-hoy",
-  // [dat-1] /clasificacion with the «Meta» ranking on: the canned Meta of 12-dic
-  // (src/lib/queries/rankings-meta.ts, EN_VIVO_FIXTURE=1 + cookie), switched to.
-  "/clasificacion · Meta",
-  // [dat-1] «Periodistas» with the canned Meta: the notice under the switch (owner, 15-dic).
-  "/clasificacion · aviso del Meta",
-];
+// were this judge's false alarm). [n-29] It lives in e2e/rutas-paginas.json,
+// shared with the robot user (scripts/robot.mjs): a new route is seen by both.
+const PROXIMO = RUTAS_PAGINAS.proximo;
+// [dat-1] /clasificacion with the «Meta» ranking on: the canned Meta of 12-dic
+// (src/lib/queries/rankings-meta.ts, EN_VIVO_FIXTURE=1 + cookie), switched to.
 const CLASIFICACION_META = "/clasificacion · Meta";
+// [dat-1] «Periodistas» with the canned Meta: the notice under the switch (owner, 15-dic).
 const CLASIFICACION_AVISO = "/clasificacion · aviso del Meta";
+const ROUTES = [...RUTAS_PAGINAS.rutas, CLASIFICACION_META, CLASIFICACION_AVISO];
 
 // /en-vivo with a night on: the canned states of src/lib/live-snapshot.ts
 // (EN_VIVO_FIXTURE=1 + cookie, like directo-estados.spec.ts).
