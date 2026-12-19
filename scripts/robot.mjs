@@ -636,10 +636,24 @@ async function resolveNext(browser, opts, state) {
  * control may take to accept the click), `guardar` (screenshots and reports on
  * disk) and `dir`.
  */
+/**
+ * Throws when the site does not answer at all (server off, wrong port): that is
+ * "could not run" (exit 2), not one «no-carga» fault per route (19-dic review).
+ * Any HTTP answer, even a 500, counts as answering: that one is the web's fault.
+ */
+async function preflight(web) {
+  try {
+    await fetch(web, { method: "HEAD", redirect: "manual", headers: { "user-agent": USER_AGENT }, signal: AbortSignal.timeout(15_000) });
+  } catch (error) {
+    throw new Error(`La web no responde en ${web} (${error?.cause?.code ?? error?.cause?.errors?.[0]?.code ?? error?.cause?.message ?? error?.message ?? "sin respuesta"}): ¿está encendido el servidor?`);
+  }
+}
+
 export async function run(options) {
   const started = Date.now();
   const opts = { clicMs: 2500, guardar: true, topeMin: 9, ...options };
   opts.origin = new URL(opts.web).origin;
+  await preflight(opts.web);
   // One budget for the whole run, routes and links alike (19-dic review: only
   // the links had one, and a covered page ate the 10 minutes in the routes).
   opts.deadline = started + opts.topeMin * 60_000;

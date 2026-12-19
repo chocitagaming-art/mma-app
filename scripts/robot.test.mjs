@@ -40,6 +40,15 @@ describe("robot · arguments", () => {
   });
 });
 
+describe("robot · a site that does not answer", () => {
+  it("is «could not run» (exit 2), not N faults of the web (19-dic review)", async () => {
+    // Port 9 (discard) is closed on any normal machine: nothing listens there.
+    await expect(run({ web: "http://127.0.0.1:9", guardar: false, rutas: ["/"], anchos: [390] })).rejects.toThrow(
+      /no responde/,
+    );
+  });
+});
+
 describe("robot · what may leave the browser", () => {
   const ask = (url, method = "GET", resourceType = "document") => requestPolicy({ url, method, resourceType }, ORIGIN);
 
