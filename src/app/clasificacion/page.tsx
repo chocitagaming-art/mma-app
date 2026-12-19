@@ -191,11 +191,17 @@ async function rememberedRankingMode(): Promise<RankingModeKey> {
 }
 
 export default async function ClasificacionPage() {
-  const [{ snapshotDate, divisions }, metaRankings] = await Promise.all([getRankings(), getRankingsMeta()]);
+  const [{ snapshotDate, updatedDate, divisions }, metaRankings] = await Promise.all([
+    getRankings(),
+    getRankingsMeta(),
+  ]);
 
-  const meta = snapshotDate ? (
+  // [dat-5] ufc.com's own date («Last updated»), not the day we collected it;
+  // the collection day only when ufc.com's line is missing or unreadable.
+  const shownDate = updatedDate ?? snapshotDate;
+  const meta = shownDate ? (
     <>
-      Rankings oficiales de la UFC · actualizados el <b>{formatDate(snapshotDate)}</b>
+      Rankings oficiales de la UFC · actualizados el <b>{formatDate(shownDate)}</b>
     </>
   ) : (
     "Rankings oficiales de la UFC"

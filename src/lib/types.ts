@@ -416,7 +416,15 @@ export type DivisionRanking = {
 };
 
 export type RankingsResult = {
+  /** The day we collected the latest snapshot (rankings.snapshot_date). */
   snapshotDate: string | null;
+  /**
+   * [dat-5] The day ufc.com says it updated it («Last updated: Tuesday, Dec. 8»,
+   * rankings.ufc_updated_text), or snapshotDate when that cannot be read
+   * (lib/ufc-updated-date.ts). The page shows this one. Optional so hand-built
+   * results (tests, mocks) need not carry it: readers fall back to snapshotDate.
+   */
+  updatedDate?: string | null;
   divisions: DivisionRanking[];
 };
 
