@@ -138,6 +138,11 @@ const PAGES = {
     <img src="/rota.png" width="10" height="10" alt="">
     <button onclick="throw new Error('fallo al pulsar')">Romper</button>
     <a href="/no-existe">muerto</a>`),
+  // Faults that arrive late, as a Neon-backed RSC fetch does in production (19-dic review).
+  "/lenta-ultimo": doc(`<button>Primero</button><button onclick="fetch('/lenta')">Cargar lento</button>`),
+  "/lenta-medio": doc(`<button onclick="fetch('/lenta')">Cargar lento</button><button>Otro</button>`),
+  "/tarde": doc(`<button onclick="setTimeout(()=>{throw new Error('error tardío')},1000)">Tarde</button>`),
+  "/muchos": doc(Array.from({ length: 10 }, (_, i) => `<button>Botón ${i}</button>`).join("")),
 };
 
 async function chromiumInstalled() {
@@ -159,6 +164,7 @@ describe.skipIf(skipBrowser)("robot · in a real browser", () => {
       seen.push(`${req.method} ${req.url}`);
       const url = new URL(req.url, "http://x");
       if (url.pathname === "/foto.png") return res.writeHead(200, { "content-type": "image/png" }).end(pngOk);
+      if (url.pathname === "/lenta") return void setTimeout(() => res.writeHead(500, { "content-type": "text/plain" }).end("x"), 700);
       const html = PAGES[url.pathname];
       if (!html) return res.writeHead(404, { "content-type": "text/plain" }).end("no");
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(html);
@@ -175,7 +181,8 @@ describe.skipIf(skipBrowser)("robot · in a real browser", () => {
     const r = await robot({ rutas: ["/", "/b"] });
     expect(r.averias).toEqual([]);
     // «/»: Uno, 2 tabs, Más, Elegir, Guardar, Enviar; «/b»: Solo uno.
-    expect(r.controles).toEqual({ vistos: 8, pulsados: 8 });
+    expect(r.controles).toEqual({ vistos: 8, pulsados: 8, sinPulsar: 0 });
+    expect(r.paginasSinRecorrer).toBe(0);
     // /b and / are routes already walked: no link is left to visit.
     expect(r.enlaces).toMatchObject({ distintos: 2, visitados: 0, sinVisitar: 0 });
     expect(r.bloqueadas.escritura).toBeGreaterThanOrEqual(1);
@@ -203,6 +210,48 @@ describe.skipIf(skipBrowser)("robot · in a real browser", () => {
     expect(kinds["http 404 /no-existe"]).toEqual(["enlace /no-existe @390"]);
     expect(Object.keys(kinds).some((k) => /^error-js .*fallo al pulsar/.test(k))).toBe(true);
     expect(r.enlaces).toMatchObject({ distintos: 1, visitados: 1 });
+  }, 60_000);
+
+  it("a 500 that comes 700 ms after the click of the LAST control is a fault of that control", async () => {
+    const r = await robot({ rutas: ["/lenta-ultimo"], corto: true, paralelo: 1 });
+    const f = r.averias.find((a) => a.tipo === "http" && a.detalle === "500 /lenta");
+    expect(f, JSON.stringify(r)).toBeDefined();
+    expect(f.que.join(" ")).toContain("«Cargar lento»");
+  }, 60_000);
+
+  it("a slow 500 with another control behind is blamed on the control that asked for it, not on the next one", async () => {
+    const r = await robot({ rutas: ["/lenta-medio"], corto: true, paralelo: 1 });
+    const f = r.averias.find((a) => a.tipo === "http" && a.detalle === "500 /lenta");
+    expect(f, JSON.stringify(r)).toBeDefined();
+    expect(f.que.join(" ")).toContain("«Cargar lento»");
+    expect(f.que.join(" ")).not.toContain("«Otro»");
+    expect(r.notas.join(" ")).not.toContain("/lenta");
+  }, 60_000);
+
+  it("an error thrown 1 s after the click of the last control is a fault, not lost when the page closes", async () => {
+    const r = await robot({ rutas: ["/tarde"], corto: true, paralelo: 1 });
+    const f = r.averias.find((a) => a.tipo === "error-js" && /error tardío/.test(a.detalle));
+    expect(f, JSON.stringify(r)).toBeDefined();
+    expect(f.que.join(" ")).toContain("«Tarde»");
+  }, 60_000);
+
+  it("a layer over the whole page does not eat the time budget: 10 covered buttons in well under the 53 s it took", async () => {
+    const t = Date.now();
+    const r = await robot({ rutas: ["/muchos"], corto: true, paralelo: 1, sabotaje: true, clicMs: 2500 });
+    const ms = Date.now() - t;
+    expect(r.averias.filter((a) => a.tipo === "no-recibe-clic")).toHaveLength(10);
+    expect(ms, `${ms} ms`).toBeLessThan(20_000);
+  }, 90_000);
+
+  it("--tope-min stops the walk of routes too, and says what was left", async () => {
+    const t = Date.now();
+    // 0.05 min = 3 s: not even the first page can finish its 10 covered buttons at 2.5 s each.
+    const r = await robot({ rutas: ["/muchos", "/b", "/"], corto: true, paralelo: 1, sabotaje: true, clicMs: 2500, topeMin: 0.05 });
+    const ms = Date.now() - t;
+    expect(ms, `${ms} ms`).toBeLessThan(15_000);
+    expect(r.controles.sinPulsar, JSON.stringify(r.controles)).toBeGreaterThan(0);
+    expect(r.paginasSinRecorrer).toBeGreaterThan(0);
+    expect(renderReport(r)).toMatch(/sin recorrer por tiempo/);
   }, 60_000);
 
   it("--corto clicks but does not visit links", async () => {

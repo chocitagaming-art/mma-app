@@ -10,9 +10,14 @@
 // every distinct internal link it saw along the whole run. A fault is:
 //   · no-recibe-clic: a control that does not get the click, and WHAT covers it
 //     (document.elementFromPoint at its centre). A failure on a page that already
-//     had other clicks is retried on a fresh one before it counts;
+//     had other clicks is retried on a fresh one before it counts; once a cover
+//     has stolen a full click, other controls under the same cover fail at once;
 //   · error-js: an uncaught exception or a console.error, on load or after a click;
-//   · http: a response >= 400 from our own origin;
+//   · http: a response >= 400 from our own origin, blamed on the click that sent
+//     the request however late it answers.
+// After each click it waits for the requests that click sent (≥ 350 ms, ≤ 3 s);
+// what still arrives later is a fault of its click «(llegó tarde)», and each
+// page waits ≥ 1.2 s after its last click before it closes;
 //   · desborde: the page wider than the screen, on load or after a click;
 //   · foto-rota: an image of ours that finished loading with naturalWidth 0;
 //   · no-carga: a page that does not even load.
@@ -33,7 +38,7 @@
 //   --paralelo  pages at a time, default 2 (polite with production and with Neon)
 //   --sabotaje  the negative control: an invisible layer over the whole page and
 //               an injected error, on every page; the run MUST come out with faults
-//   --tope-min  time budget for the link visits, default 9 minutes from the start;
+//   --tope-min  time budget for the whole run (routes, then links), default 9 minutes;
 //               what is left is said in the report, never silently dropped
 // Output: <tmp>/robot-<timestamp>/ with a screenshot per route × width, informe.md
 // and informe.json. Exit code 1 when there are faults, 2 when it could not run.
@@ -177,7 +182,10 @@ export function summaryLine(r) {
     `${n} ${n === 1 ? "avería" : "averías"} · ${r.controles.pulsados} de ${r.controles.vistos} controles pulsados` +
     ` · ${r.enlaces.visitados} de ${r.enlaces.distintos} enlaces internos visitados` +
     `${r.enlaces.sinVisitar ? ` (${r.enlaces.sinVisitar} sin visitar por tiempo)` : ""}` +
-    ` · ${r.paginas} páginas × ancho · ${r.segundos} s`
+    ` · ${r.paginas} páginas × ancho · ${r.segundos} s` +
+    (r.paginasSinRecorrer || r.controles.sinPulsar
+      ? ` · ⚠ sin recorrer por tiempo: ${r.paginasSinRecorrer ?? 0} páginas × ancho y ${r.controles.sinPulsar ?? 0} controles`
+      : "")
   );
 }
 
@@ -329,24 +337,59 @@ async function safeContext(browser, opts, width, counts) {
   return ctx;
 }
 
-/** Listens to one page: errors, our own >= 400, cut forms. `log` is emptied by the caller. */
+/**
+ * Listens to one page: errors, our own >= 400, cut forms. Every entry carries
+ * `causa`, the click it belongs to ({ id: 0 } = the load): for a response, the
+ * click that was current when its REQUEST left (so a slow 500 is blamed on the
+ * control that asked for it, however late it comes); for an error, the click
+ * current when it fired. `log` is emptied by the caller.
+ */
 function watch(page, origin, counts) {
   const log = [];
-  page.on("pageerror", (e) => log.push({ tipo: "error-js", detalle: String(e?.message ?? e).split("\n")[0].slice(0, 200) }));
+  const click = { id: 0, label: null };
+  const asked = new WeakMap();
+  const inflight = new Map();
+  const now = () => ({ id: click.id, label: click.label });
+  page.on("pageerror", (e) => log.push({ tipo: "error-js", detalle: String(e?.message ?? e).split("\n")[0].slice(0, 200), causa: now() }));
   page.on("console", (m) => {
     if (m.type() === "debug" && m.text() === FORM_MARK) counts.formularios++;
     if (m.type() !== "error" || OWN_NOISE.test(m.text())) return;
-    log.push({ tipo: "error-js", detalle: m.text().split("\n")[0].slice(0, 200) });
+    log.push({ tipo: "error-js", detalle: m.text().split("\n")[0].slice(0, 200), causa: now() });
   });
+  page.on("request", (req) => {
+    if (!req.url().startsWith(origin + "/")) return;
+    asked.set(req, now());
+    inflight.set(req, Date.now());
+  });
+  const done = (req) => inflight.delete(req);
+  page.on("requestfinished", done);
+  page.on("requestfailed", done);
   page.on("response", (res) => {
     if (res.status() < 400) return;
     const u = new URL(res.url());
     if (u.origin !== origin) return;
     u.searchParams.delete("_rsc");
-    log.push({ tipo: "http", detalle: `${res.status()} ${u.pathname}${u.search}` });
+    log.push({ tipo: "http", detalle: `${res.status()} ${u.pathname}${u.search}`, causa: asked.get(res.request()) ?? now() });
   });
   page.on("dialog", (d) => d.dismiss().catch(() => {}));
-  return log;
+  /**
+   * Waits until at least `min` ms have passed since `since` and none of our
+   * requests that left after `since` is still open (for 250 ms in a row), at most
+   * `cap` ms. A fixed 350 ms lost every 500 that took longer (19-dic review).
+   */
+  const quiet = async (since, { min = 350, cap = 3000 } = {}) => {
+    let calmSince = null;
+    for (;;) {
+      const t = Date.now();
+      if (t - since >= cap) return;
+      const open = [...inflight.values()].some((started) => started >= since);
+      if (open) calmSince = null;
+      else calmSince ??= t;
+      if (t - since >= min && calmSince !== null && t - calmSince >= 250) return;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  };
+  return { log, click, quiet };
 }
 
 async function walkRoute(browser, opts, job, state) {
@@ -356,11 +399,31 @@ async function walkRoute(browser, opts, job, state) {
   const page = await ctx.newPage();
   // Something a button opens in a new tab is not followed.
   ctx.on("page", (p) => p.close().catch(() => {}));
-  const log = watch(page, opts.origin, state.bloqueadas);
+  const { log, click, quiet } = watch(page, opts.origin, state.bloqueadas);
   const fault = (f) => state.faults.push({ ...f, donde: where, orden: job.orden });
   const keyOf = (f) => `${f.tipo}\u0000${f.detalle}`;
+  // What has not been read from the log yet starts here.
+  let read = 0;
+  const take = () => {
+    const out = log.slice(read);
+    read = log.length;
+    return out;
+  };
+  let onLoad = new Set();
+  /**
+   * What came in after its own click had been read: it is still a fault, of the
+   * click it belongs to (a response knows which click asked for it).
+   */
+  const late = (entries) => {
+    for (const { causa, ...f } of entries) {
+      if (onLoad.has(keyOf(f))) continue;
+      fault({ ...f, que: causa?.id ? `tras pulsar ${causa.label} (llegó tarde)` : "al cargar (llegó tarde)" });
+    }
+  };
   const open = async () => {
+    late(take());
     log.length = 0;
+    read = 0;
     const res = await page.goto(url, { waitUntil: "load", timeout: 45_000 });
     await settle(page);
     return res;
@@ -396,13 +459,20 @@ async function walkRoute(browser, opts, job, state) {
       const link = internalLink(href, page.url(), opts.origin);
       if (link) state.links.add(link);
     }
-    const onLoad = new Set(log.map(keyOf));
-    for (const f of log) fault({ ...f, que: "al cargar" });
+    const loaded = take();
+    onLoad = new Set(loaded.map(keyOf));
+    // (an extra `causa` field is harmless: dedupe keeps only tipo, detalle, que and donde)
+    for (const f of loaded) fault({ ...f, que: "al cargar" });
 
     // ----- every control, one at a time
     await relist();
     const wanted = controls.map(({ index, name, tag }) => ({ index, name, tag }));
     state.controles.vistos += wanted.length;
+    // Covers that already stole a full click on this route × width: a control
+    // under the same one fails at once, not after clicMs plus a reload. A layer
+    // over the whole page (13-dic) cost 5 s a control and ate the budget (19-dic).
+    const knownCovers = new Set();
+    let lastClickAt = 0;
     let pristine = true;
     let homeUrl = page.url();
     const reopen = async () => {
@@ -416,15 +486,24 @@ async function walkRoute(browser, opts, job, state) {
       return same ?? controls.find((c) => c.name === w.name && c.tag === w.tag);
     };
     const usable = async (c) => !!c && (await c.handle.evaluate((el) => el.isConnected && el.checkVisibility()).catch(() => false));
-    // Where the log stood just before the last click: what the click causes comes after.
-    let mark = 0;
-    const tryClick = async (c) => {
-      mark = log.length;
+    const coverOf = async (c) => {
+      await c.handle.scrollIntoViewIfNeeded({ timeout: 1000 }).catch(() => {});
+      return c.handle.evaluate(whatCovers).catch(() => "no se pudo mirar");
+    };
+    const tryClick = async (c, label) => {
+      late(take());
+      if (knownCovers.size) {
+        const cover = await coverOf(c);
+        if (knownCovers.has(cover)) return { cover };
+      }
+      click.id++;
+      click.label = label;
+      lastClickAt = Date.now();
       try {
         await c.handle.click({ timeout: opts.clicMs });
         return null;
       } catch (e) {
-        return e;
+        return { error: e };
       }
     };
     /** Clicks `w`; returns the faults it caused, or a no-click fault. */
@@ -439,23 +518,26 @@ async function walkRoute(browser, opts, job, state) {
         return null;
       }
       const label = `«${w.name}» (${w.tag})`;
-      let error = await tryClick(c);
-      if (error && !pristine) {
+      let failed = await tryClick(c, label);
+      if (failed?.error && !pristine) {
         await reopen();
         c = find(w);
-        error = (await usable(c)) ? await tryClick(c) : error;
+        failed = (await usable(c)) ? await tryClick(c, label) : failed;
       }
-      pristine = false;
-      if (error) {
-        await c.handle.scrollIntoViewIfNeeded({ timeout: 1000 }).catch(() => {});
-        const cover = await c.handle.evaluate(whatCovers).catch(() => "no se pudo mirar");
+      if (failed) {
+        // The click did not happen: the page is as it was.
+        const cover = failed.cover ?? (await coverOf(c));
+        if (cover.startsWith("lo tapa ")) knownCovers.add(cover);
         return { clicked: false, faults: [{ tipo: "no-recibe-clic", detalle: label, que: cover }] };
       }
-      await page.waitForTimeout(350);
-      const found = log
-        .slice(mark)
-        .filter((f) => !onLoad.has(keyOf(f)))
-        .map((f) => ({ ...f, que: `tras pulsar ${label}` }));
+      pristine = false;
+      const id = click.id;
+      await quiet(lastClickAt);
+      const mine = [];
+      const others = [];
+      for (const e of take()) (e.causa?.id === id ? mine : others).push(e);
+      late(others);
+      const found = mine.filter((f) => !onLoad.has(keyOf(f))).map((f) => ({ ...f, que: `tras pulsar ${label}` }));
       const px = await overflow(page);
       if (px > 1 && !wideOnLoad) found.push({ tipo: "desborde", detalle: `${ruta} tras pulsar ${label}`, que: `${px} px de más` });
       // It took us somewhere else: the next control starts from the route again.
@@ -463,7 +545,13 @@ async function walkRoute(browser, opts, job, state) {
       await page.keyboard.press("Escape").catch(() => {});
       return { clicked: true, faults: found };
     };
-    for (const w of wanted) {
+    for (const [i, w] of wanted.entries()) {
+      if (Date.now() > opts.deadline) {
+        const left = wanted.length - i;
+        state.controles.sinPulsar += left;
+        state.notas.push(`${where}: ${left} controles sin pulsar por tiempo (--tope-min ${opts.topeMin})`);
+        break;
+      }
       if (homeUrl === null) await reopen();
       const startedPristine = pristine;
       let result = await press(w);
@@ -480,6 +568,12 @@ async function walkRoute(browser, opts, job, state) {
       }
       for (const f of result.faults) fault(f);
     }
+    // What the last clicks set off may still be on its way: a slow 500 or a
+    // timer's error would be lost when the page closes (19-dic review).
+    if (lastClickAt) {
+      await quiet(lastClickAt, { min: 1200, cap: 3000 });
+      late(take());
+    }
   } finally {
     await ctx.close().catch(() => {});
   }
@@ -492,7 +586,7 @@ async function visitLinks(browser, opts, links, state, deadline, firstOrder) {
   const worker = async () => {
     const ctx = await safeContext(browser, opts, width, state.bloqueadas);
     const page = await ctx.newPage();
-    const log = watch(page, opts.origin, state.bloqueadas);
+    const { log } = watch(page, opts.origin, state.bloqueadas);
     try {
       while (queue.length) {
         if (Date.now() > deadline) return;
@@ -546,6 +640,9 @@ export async function run(options) {
   const started = Date.now();
   const opts = { clicMs: 2500, guardar: true, topeMin: 9, ...options };
   opts.origin = new URL(opts.web).origin;
+  // One budget for the whole run, routes and links alike (19-dic review: only
+  // the links had one, and a covered page ate the 10 minutes in the routes).
+  opts.deadline = started + opts.topeMin * 60_000;
   if (opts.guardar) {
     opts.dir ??= path.join(tmpdir(), `robot-${new Date().toISOString().replace(/[:.]/g, "-")}`);
     mkdirSync(opts.dir, { recursive: true });
@@ -555,13 +652,14 @@ export async function run(options) {
     notas: [],
     capturas: [],
     links: new Set(),
-    controles: { vistos: 0, pulsados: 0 },
+    controles: { vistos: 0, pulsados: 0, sinPulsar: 0 },
     enlaces: { distintos: 0, visitados: 0, sinVisitar: 0 },
     bloqueadas: { escritura: 0, terceros: 0, formularios: 0 },
   };
   const { chromium } = await import("playwright");
   const browser = await chromium.launch();
   let paginas = 0;
+  let paginasSinRecorrer = 0;
   try {
     const { proximo } = sharedRoutes();
     const rutas = [];
@@ -576,16 +674,24 @@ export async function run(options) {
     const jobs = rutas.flatMap((r) => opts.anchos.map((width) => ({ ...r, width }))).map((job, orden) => ({ ...job, orden }));
     paginas = jobs.length;
     const queue = [...jobs];
+    let hechas = 0;
     const worker = async () => {
-      while (queue.length) await walkRoute(browser, opts, queue.shift(), state);
+      while (queue.length && Date.now() <= opts.deadline) {
+        const job = queue.shift();
+        await walkRoute(browser, opts, job, state);
+        opts.progreso?.(`[${++hechas}/${jobs.length}] ${job.ruta} @${job.width} · ${Math.round((Date.now() - started) / 1000)} s`);
+      }
     };
     await Promise.all(Array.from({ length: Math.min(opts.paralelo, queue.length) }, worker));
+    paginasSinRecorrer = queue.length;
+    if (paginasSinRecorrer)
+      state.notas.push(`${paginasSinRecorrer} páginas × ancho sin recorrer por tiempo (--tope-min ${opts.topeMin}): ${queue.map((j) => `${j.ruta} @${j.width}`).join(", ")}`);
 
     const walked = new Set(rutas.map((r) => r.ruta));
     const links = [...state.links].filter((l) => !walked.has(l)).sort();
     state.enlaces.distintos = state.links.size;
     if (opts.corto) state.notas.push(`corto: ${links.length} enlaces internos sin visitar a propósito`);
-    else await visitLinks(browser, opts, links, state, started + opts.topeMin * 60_000, jobs.length);
+    else await visitLinks(browser, opts, links, state, opts.deadline, jobs.length);
   } finally {
     await browser.close();
   }
@@ -595,6 +701,7 @@ export async function run(options) {
     sabotaje: opts.sabotaje,
     segundos: Math.round((Date.now() - started) / 1000),
     paginas,
+    paginasSinRecorrer,
     controles: state.controles,
     enlaces: state.enlaces,
     bloqueadas: state.bloqueadas,
@@ -614,7 +721,8 @@ export async function run(options) {
 async function main(argv) {
   const opts = parseArgs(argv);
   console.log(`Robot contra ${opts.web}${opts.corto ? " (corto)" : ""}${opts.sabotaje ? " CON SABOTAJE" : ""} · ${opts.rutas.length} rutas × ${opts.anchos.join(" y ")}`);
-  const r = await run(opts);
+  // A run takes minutes: say how it goes, page by page (on stderr, so stdout stays the folder + summary).
+  const r = await run({ ...opts, progreso: (line) => console.error(line) });
   console.log(r.carpeta);
   console.log(summaryLine(r));
   process.exitCode = r.averias.length ? 1 : 0;
