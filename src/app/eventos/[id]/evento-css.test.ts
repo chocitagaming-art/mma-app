@@ -94,9 +94,16 @@ describe("evento.css: the card rows' bust (caras-busto)", () => {
     expect(cardRow).toMatch(/min-\[1101px\]:h-\[80px\]/);
   });
 
-  it("the foot: a 1 px rule, the winner's 3 px in white, over the photo", () => {
+  it("the foot: a 1 px rule; the winner's, 2 px and faded at the sides like the photo (v-4, B)", () => {
     expect(css).toMatch(/\.evd \.fr__av--bust::after \{[^}]*height:\s*1px[^}]*background:\s*var\(--rule\)/);
-    expect(css).toMatch(/\.evd \.fr__f\.win \.fr__av--bust::after \{[^}]*height:\s*3px[^}]*background:\s*var\(--ink\)/);
+    const win = css.match(/\.evd \.fr__f\.win \.fr__av--bust::after \{([^}]*)\}/)?.[1] ?? "";
+    expect(win).toMatch(/height:\s*2px/);
+    expect(win).toMatch(/background:\s*var\(--ink\)/);
+    expect(win).toMatch(/(?<!-webkit-)mask-image:\s*linear-gradient\(90deg, transparent 0, #000 24%, #000 76%, transparent 100%\)/);
+  });
+
+  it("«Pelea de la noche» breaks inside the division column (v-4, P1)", () => {
+    expect(css).toMatch(/\.evd \.fr__div \.plate--bono \{[^}]*white-space:\s*normal[^}]*max-width:\s*100%/);
   });
 });
 

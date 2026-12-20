@@ -78,9 +78,19 @@
   }
   /* in a row the plate reads «Actuación» (the full name stays for screen
      readers): «Actuación de la noche» does not fit a phone's corner nor the
-     desktop column, and the plate never breaks in two */
+     desktop column, and that plate never breaks in two */
   .evd .plate--bono .b-l {
     display: none;
+  }
+  /* v-4 (the owner chose P1, 21-dic): «Pelea de la noche» in the division
+     column breaks inside it. On desktop the column is 96 px and the plate,
+     never broken, spilled ~83 px over the red corner's mark and photo */
+  .evd .fr__div .plate--bono {
+    white-space: normal;
+    max-width: 100%;
+    line-height: 1.15;
+    letter-spacing: 0.04em;
+    align-items: flex-start;
   }
 
   /* ---------- 1a · past: headline, the main event winner, the bookmakers' box ---------- */
@@ -951,9 +961,15 @@
       height: 80px;
     }
   }
+  /* v-4 (the owner chose B, 21-dic): the winner's foot rule is thinner and
+     fades at the sides with the photo's own mask; the hard 3 px bar under a
+     fading photo read as a white box */
   .evd .fr__f.win .fr__av--bust::after {
-    height: 3px;
+    height: 2px;
     background: var(--ink);
+    opacity: 0.55;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 24%, #000 76%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 24%, #000 76%, transparent 100%);
   }
   .evd .fr__div .plate {
     margin-top: 7px;
