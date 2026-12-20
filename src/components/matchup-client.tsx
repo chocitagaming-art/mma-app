@@ -33,7 +33,7 @@ import { JaulaBand } from "@/components/broadcast/jaula-band";
 import { FaceOff, type FaceOffFighter } from "@/components/broadcast/face-off";
 import { MirrorTable } from "@/components/broadcast/mirror-table";
 import { Rotulo } from "@/components/broadcast/rotulo";
-import { requestPredictionPatient } from "@/components/market-model-comparison";
+import { requestPredictionPatient, useWaitedLong } from "@/components/market-model-comparison";
 import { EmptyMatchup } from "@/components/matchup/empty-matchup";
 import { PickHead } from "@/components/matchup/empty-matchup-head";
 import { PredictionSection } from "@/components/matchup/prediction-section";
@@ -97,6 +97,9 @@ export function MatchupClient({
   // Separate, non-destructive state for a 503 (service down) so we can show a
   // calm "unavailable" message and stop users hammering a dead service.
   const [unavailable, setUnavailable] = useState(false);
+  // [pred-1] After a few seconds of «Prediciendo…», the note «Despertando el
+  // modelo…» (the same timer and words as the fight page).
+  const waking = useWaitedLong(loading);
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -268,7 +271,8 @@ export function MatchupClient({
     // limit, a 503 or a timeout as «unavailable», and only our API's Spanish
     // message or a fixed one on screen. Until 29-nov this page parsed the body
     // itself and could show a parser's English message.
-    // [d-19] One more try by itself after a timeout (the model's cold start).
+    // [pred-1] One long try (up to PREDICT_TIMEOUT_MS, ~65 s): the server
+    // already retries against the model's cold start.
     const result = await requestPredictionPatient(
       buildPredictRequestBody(redFighter.id, blueFighter.id),
     );
@@ -457,6 +461,7 @@ export function MatchupClient({
             <div className="wrap">
               <PredictionSection
                 loading={loading}
+                waking={waking}
                 unavailable={unavailable}
                 error={error}
                 prediction={prediction}

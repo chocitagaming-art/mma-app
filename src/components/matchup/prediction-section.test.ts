@@ -59,21 +59,23 @@ describe("PredictionSection (/enfrentamiento)", () => {
   });
 });
 
-// [d-19] Inventory of 8-dic-2026, finding 1: the waiting note promised «hasta
-// un minuto» while the client gave up at 15 s. Now it retries once by itself
-// after a timeout (two tries of PREDICT_TIMEOUT_MS), and the note says so.
 describe("PredictionSection: «¿Cómo lo calculamos?» [p-5]", () => {
   it("one link to the page, beside the button", () => {
     expect(render().match(/href="\/como-predecimos"/g)).toHaveLength(1);
   });
 });
 
+// [pred-1] (diagnosis of 20-dic-2026) Two tries of 15 s still gave up before
+// the model woke (~50 s). Now one try of PREDICT_TIMEOUT_MS (~65 s), and the
+// note says «hasta un minuto», the same words as the fight page. It comes
+// after a few seconds (`waking`, the page's timer): a warm answer does not
+// flash it. The three bars are there from the first instant, as before.
 describe("PredictionSection: the wait says what the client really waits", () => {
-  it("«hasta medio minuto», never «un minuto»", async () => {
-    const { PREDICT_TIMEOUT_MS } = await import("@/components/market-model-comparison");
-    const html = renderToStaticMarkup(
+  const renderWait = (loading: boolean, waking: boolean) =>
+    renderToStaticMarkup(
       createElement(PredictionSection, {
-        loading: true,
+        loading,
+        waking,
         unavailable: false,
         error: null,
         prediction: null,
@@ -82,10 +84,36 @@ describe("PredictionSection: the wait says what the client really waits", () => 
         handlePredict: () => {},
       }),
     );
-    expect(texto(html)).toContain("la primera vez puede tardar hasta medio minuto");
-    expect(texto(html)).not.toContain("un minuto");
-    // two tries of 15 s = 30 s: «medio minuto» is the truth
-    expect(2 * PREDICT_TIMEOUT_MS).toBe(30_000);
+
+  it("after a few seconds: «Despertando el modelo… hasta un minuto», never «medio minuto»", async () => {
+    const { PREDICT_TIMEOUT_MS, PREDICT_WAKING_NOTE } = await import("@/components/market-model-comparison");
+    const html = renderWait(true, true);
+    expect(texto(html)).toContain("Despertando el modelo… la primera vez puede tardar hasta un minuto.");
+    expect(texto(html)).toContain(PREDICT_WAKING_NOTE);
+    expect(texto(html)).not.toContain("medio minuto");
+    expect(html).toMatch(/<p class="pr__wait" role="status">/);
+    // One try of PREDICT_TIMEOUT_MS: a little over a minute is «hasta un minuto».
+    expect(PREDICT_TIMEOUT_MS).toBeGreaterThan(60_000);
+    expect(PREDICT_TIMEOUT_MS).toBeLessThanOrEqual(70_000);
+  });
+
+  it("the first seconds: the bars, without the note", () => {
+    const html = renderWait(true, false);
+    expect(html).toContain('class="bars3"');
+    expect(texto(html)).not.toContain("Despertando");
+  });
+
+  it("not loading: no wait at all, even if `waking` stayed on", () => {
+    const html = renderWait(false, true);
+    expect(html).not.toContain("pr__wait");
+    expect(texto(html)).not.toContain("Despertando");
+  });
+
+  it("/enfrentamiento feeds `waking` from the same timer as the fight page", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/components/matchup-client.tsx", "utf8");
+    expect(src).toMatch(/useWaitedLong\(loading\)/);
+    expect(src).toMatch(/waking=\{/);
   });
 });
 

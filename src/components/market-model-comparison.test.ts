@@ -1,6 +1,8 @@
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   FightPredictionProvider,
@@ -427,9 +429,76 @@ describe("requestPrediction (the call behind «Predecir con el modelo»)", () =>
       init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
     })) as typeof fetch;
 
-  it("waits about 15 s, no more", () => {
-    expect(PREDICT_TIMEOUT_MS).toBe(15_000);
+  // [pred-1] (diagnosis of 20-dic-2026) The model sleeps on Render's free plan
+  // and takes ~50 s to wake. The browser gave up at 15 s while /api/predict
+  // keeps going and always answers before its maxDuration (route.ts limits
+  // itself: 25+1+30 s against Render, the explanation with what is left). So
+  // the browser must wait LONGER than the server, never cut it short: the two
+  // figures are tied here. Read from the file's text: importing route.ts would
+  // pull the server (rate limit, Anthropic) into this test.
+  it("waits longer than the server's maxDuration, and not much more (~65 s)", () => {
+    const route = readFileSync("src/app/api/predict/route.ts", "utf8");
+    const match = route.match(/export const maxDuration = (\d+);/);
+    expect(match, "route.ts no exporta maxDuration como número").not.toBeNull();
+    const maxDurationMs = Number(match![1]) * 1000;
+    expect(PREDICT_TIMEOUT_MS).toBeGreaterThan(maxDurationMs);
+    expect(PREDICT_TIMEOUT_MS).toBeLessThanOrEqual(maxDurationMs + 10_000);
   });
+
+  describe("with the clock under control", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    // [pred-1] The cold start: the answer arrives at ~50 s. Until 21-dic the
+    // browser had aborted at 15 s and said «no disponible».
+    it("an answer at 50 s (the model waking up) is the prediction, not «unavailable»", async () => {
+      vi.useFakeTimers();
+      const p = prediction();
+      const tarda = ((_url: string, init?: RequestInit) =>
+        new Promise<Response>((resolve, reject) => {
+          const t = setTimeout(() => resolve(new Response(JSON.stringify(p), { status: 200 })), 50_000);
+          init?.signal?.addEventListener("abort", () => {
+            clearTimeout(t);
+            reject(new DOMException("aborted", "AbortError"));
+          });
+        })) as typeof fetch;
+      const result = requestPrediction(body, { fetchImpl: tarda });
+      await vi.advanceTimersByTimeAsync(50_000);
+      await expect(result).resolves.toEqual({ kind: "ok", prediction: p });
+    });
+
+    it("a service that never answers gives up at PREDICT_TIMEOUT_MS, as «unavailable»", async () => {
+      vi.useFakeTimers();
+      let settled = false;
+      const result = requestPrediction(body, { fetchImpl: colgado }).finally(() => {
+        settled = true;
+      });
+      await vi.advanceTimersByTimeAsync(PREDICT_TIMEOUT_MS - 1);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(result).resolves.toEqual({ kind: "unavailable" });
+    });
+  });
+
+  // [pred-1] Vercel's own 504 (the function ran out of time) or a 502 from
+  // the proxy are an HTML page, not our API: the service is not there right
+  // now, so the calm note and «Reintentar», not «No se pudo calcular…».
+  for (const status of [502, 504]) {
+    it(`${status} with an HTML page is «unavailable», not an error`, async () => {
+      const f = (async () =>
+        new Response("<!DOCTYPE html><html><body>Gateway Timeout</body></html>", {
+          status,
+          headers: { "Content-Type": "text/html" },
+        })) as typeof fetch;
+      await expect(requestPrediction(body, { fetchImpl: f, timeoutMs: 1000 })).resolves.toEqual({ kind: "unavailable" });
+    });
+
+    it(`${status} with a JSON body is «unavailable» too`, async () => {
+      const f = (async () => new Response(JSON.stringify({ error: "x" }), { status })) as typeof fetch;
+      await expect(requestPrediction(body, { fetchImpl: f, timeoutMs: 1000 })).resolves.toEqual({ kind: "unavailable" });
+    });
+  }
 
   it("a service that does not answer in time is «unavailable», not an endless «Calculando…»", async () => {
     await expect(requestPrediction(body, { fetchImpl: colgado, timeoutMs: 20 })).resolves.toEqual({ kind: "unavailable" });
