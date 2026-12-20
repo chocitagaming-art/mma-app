@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Route } from "@playwright/test";
 
 import { combateAnunciadoCuotas, sinPrevia } from "./combate-anunciado";
 import { fakeYouTubeEmbeds } from "./helpers";
@@ -186,6 +186,36 @@ test("si el servicio de predicción está caído, lo dice y ofrece reintentar", 
   // Y no se pinta ninguna probabilidad: el banner sustituye a la predicción, no
   // convive con ella.
   await expect(page.getByText("Probabilidad de victoria")).toHaveCount(0);
+});
+
+// pred-1 (revisión del 21-dic): la predicción ya puede tardar ~65 s (el modelo
+// despertando). Si mientras tanto se cambia una esquina, la respuesta vieja no se
+// pinta sobre la pareja nueva, y la nueva se puede predecir sin esperar.
+test("al cambiar de esquina mientras espera, la respuesta vieja no cae en la pareja nueva", async ({ page }) => {
+  const pendientes: Route[] = [];
+  await page.route("**/api/predict", (route) => {
+    pendientes.push(route);
+  });
+  await page.route("**/api/fighters/search*", (route) =>
+    route.fulfill({
+      json: [{ id: TERCERO.id, name: TERCERO.nombre, headshotUrl: null, nationality: "Australia" }],
+    }),
+  );
+
+  await page.goto(PAREJA);
+  await page.getByRole("button", { name: "Predecir resultado" }).click();
+  await expect.poll(() => pendientes.length, { message: "la predicción no llegó a pedirse" }).toBe(1);
+
+  await page.getByRole("combobox", { name: "Esquina azul" }).fill(TERCERO.nombre);
+  await page.getByRole("option", { name: new RegExp(TERCERO.nombre) }).click();
+  await expect(page.getByRole("combobox", { name: "Esquina azul" })).toHaveValue(TERCERO.nombre);
+  await expect(page.getByRole("button", { name: "Predecir resultado" })).toBeEnabled();
+
+  // Llega por fin la respuesta de la pareja vieja: no se pinta.
+  await pendientes[0].fulfill({ status: 503, json: { error: "no disponible" } });
+  await page.waitForTimeout(500);
+  await expect(page.getByText("Predicción no disponible por ahora.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Predecir resultado" })).toBeEnabled();
 });
 
 test("con predicción, pinta las probabilidades y la esquina favorita", async ({ page }) => {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { FighterSearchCombobox } from "@/components/fighter-search-combobox";
 import { FoldOnPhone } from "@/components/fight/fold-on-phone";
@@ -123,16 +123,25 @@ export function MatchupClient({
   // Changing a corner invalidates the previous outcome: re-enable the Predecir
   // button and clear any stale error / unavailable banner. Done in the select
   // handlers (not an effect) to avoid a cascading setState-in-effect.
+  // [pred-1] A prediction can take ~65 s now (the model waking up): changing a
+  // corner meanwhile drops the pending answer, so it never lands on the new
+  // pair (a stale «no disponible», or a button stuck in «Prediciendo…»).
+  const requestSeq = useRef(0);
+
   function handleSelectRed(next: FighterSearchResult | null) {
+    requestSeq.current += 1;
     setRedFighter(next);
     setError(null);
     setUnavailable(false);
+    setLoading(false);
   }
 
   function handleSelectBlue(next: FighterSearchResult | null) {
+    requestSeq.current += 1;
     setBlueFighter(next);
     setError(null);
     setUnavailable(false);
+    setLoading(false);
   }
 
   const canMatchup = Boolean(
@@ -273,9 +282,11 @@ export function MatchupClient({
     // itself and could show a parser's English message.
     // [pred-1] One long try (up to PREDICT_TIMEOUT_MS, ~65 s): the server
     // already retries against the model's cold start.
+    const seq = ++requestSeq.current;
     const result = await requestPredictionPatient(
       buildPredictRequestBody(redFighter.id, blueFighter.id),
     );
+    if (seq !== requestSeq.current) return; // a corner changed: not this pair's answer
     setPrediction(result.kind === "ok" ? result.prediction : null);
     setUnavailable(result.kind === "unavailable");
     setError(result.kind === "error" ? result.message : null);
