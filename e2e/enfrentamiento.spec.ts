@@ -211,11 +211,17 @@ test("al cambiar de esquina mientras espera, la respuesta vieja no cae en la par
   await expect(page.getByRole("combobox", { name: "Esquina azul" })).toHaveValue(TERCERO.nombre);
   await expect(page.getByRole("button", { name: "Predecir resultado" })).toBeEnabled();
 
-  // Llega por fin la respuesta de la pareja vieja: no se pinta.
-  await pendientes[0].fulfill({ status: 503, json: { error: "no disponible" } });
+  // Llega por fin la respuesta (buena) de la pareja vieja: no se pinta nada.
+  await pendientes[0].fulfill({ status: 200, json: PREDICCION });
   await page.waitForTimeout(500);
-  await expect(page.getByText("Predicción no disponible por ahora.")).toHaveCount(0);
+  await expect(page.getByText("Probabilidad de victoria")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Predecir resultado" })).toBeEnabled();
+
+  // Y la pareja nueva se predice entera: su respuesta (aquí, el servicio caído) sí se pinta.
+  await page.getByRole("button", { name: "Predecir resultado" }).click();
+  await expect.poll(() => pendientes.length, { message: "la pareja nueva no llegó a pedirse" }).toBe(2);
+  await pendientes[1].fulfill({ status: 503, json: { error: "no disponible" } });
+  await expect(page.getByText("Predicción no disponible por ahora.")).toBeVisible();
 });
 
 test("con predicción, pinta las probabilidades y la esquina favorita", async ({ page }) => {

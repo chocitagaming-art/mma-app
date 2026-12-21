@@ -47,6 +47,13 @@ function mount() {
 }
 
 describe("ModelPanel while the model wakes up", () => {
+  // Codex (21-dic): the tests below count from the constant itself, so pin it:
+  // a few seconds, not a flash on every click nor most of the minute.
+  it("the note waits a few seconds (2-10 s) before it shows", () => {
+    expect(PREDICT_WAKING_AFTER_MS).toBeGreaterThanOrEqual(2_000);
+    expect(PREDICT_WAKING_AFTER_MS).toBeLessThanOrEqual(10_000);
+  });
+
   it("says «Despertando el modelo… hasta un minuto» only after a few seconds of «Calculando…»", async () => {
     mount();
     fireEvent.click(screen.getByRole("button", { name: "Predecir con el modelo" }));
