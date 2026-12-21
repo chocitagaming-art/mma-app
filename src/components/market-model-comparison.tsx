@@ -74,6 +74,8 @@ type PredictionState = {
   /** This morning's provisional forecast (fight_previews): below the frozen one, over the button. */
   preview: ClientPreview | null;
   loading: boolean;
+  /** [pred-1] «Calculando…» has lasted PREDICT_WAKING_AFTER_MS: the waiting note shows. */
+  waking: boolean;
   error: string | null;
   /** 503 (service down): a calm «unavailable» note, the odds stay (6.7). */
   unavailable: boolean;
@@ -88,9 +90,39 @@ function usePrediction(): PredictionState {
   return state;
 }
 
-/** Holds the one /api/predict call the face-off and the band share. */
-/** How long «Calculando…» may last before it is treated as the service down. */
-export const PREDICT_TIMEOUT_MS = 15_000;
+/**
+ * How long «Calculando…» may last before it is treated as the service down.
+ * [pred-1] (diagnosis of 20-dic-2026) It was 15 s, while the model sleeps on
+ * Render's free plan and takes ~50 s to wake: the first press in the cold
+ * always said «no disponible». /api/predict limits itself and always answers
+ * before its maxDuration (60 s, route.ts), so the browser waits a little
+ * LONGER than that and never cuts a good answer short. The two figures are
+ * tied by a test (market-model-comparison.test.ts).
+ */
+export const PREDICT_TIMEOUT_MS = 65_000;
+
+/** [pred-1] After this long in «Calculando…», the waiting note comes (a warm answer does not flash it). */
+export const PREDICT_WAKING_AFTER_MS = 4_000;
+
+/** [pred-1] The waiting note, the same words on the fight page and /enfrentamiento. */
+export const PREDICT_WAKING_NOTE = "Despertando el modelo… la primera vez puede tardar hasta un minuto.";
+
+/**
+ * [pred-1] Whether `active` has lasted at least `afterMs`: true from then on,
+ * false again as soon as it stops (and the count starts over on the next one).
+ */
+export function useWaitedLong(active: boolean, afterMs: number = PREDICT_WAKING_AFTER_MS): boolean {
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    if (!active) return;
+    const timer = setTimeout(() => setLong(true), afterMs);
+    return () => {
+      clearTimeout(timer);
+      setLong(false);
+    };
+  }, [active, afterMs]);
+  return active && long;
+}
 
 /** The notice for any failure that does not bring our API's own message. */
 export const PREDICT_FAILED = "No se pudo calcular la predicción. Inténtalo de nuevo.";
@@ -103,7 +135,9 @@ export type PredictionResult =
 /**
  * POST /api/predict with a time limit (review of 29-nov: without one, a hung
  * service left the button in «Calculando…» with no notice and no retry). A 503
- * or a timeout is «unavailable»: the calm note and «Reintentar».
+ * or a timeout is «unavailable»: the calm note and «Reintentar». [pred-1] So
+ * are a 502 and a 504 (Vercel's own page when the function runs out of time,
+ * or a proxy's): the service is not there now, it is not our API's error.
  */
 export async function requestPrediction(
   body: unknown,
@@ -119,8 +153,12 @@ export async function requestPrediction(
       signal: controller.signal,
     });
 
-    // 503 = service not deployed / unreachable.
-    if (response.status === 503) return { kind: "unavailable" };
+    // 503 = service not deployed / unreachable; 502/504 = a gateway with no
+    // answer behind it (HTML, not our API). The body is never read for them.
+    if (response.status === 502 || response.status === 503 || response.status === 504) {
+      await response.body?.cancel().catch(() => {});
+      return { kind: "unavailable" };
+    }
 
     // Review of 29-nov: a 500 that is an HTML page made `response.json()`
     // throw and the parser's English message reached the notice. A body that
@@ -152,21 +190,20 @@ export async function requestPrediction(
 }
 
 /**
- * [d-19] /enfrentamiento's call: one more try by itself after an «unavailable»
- * (the model's cold start, inventory of 8-dic-2026: the first press timed out,
- * the second answered in 265 ms). Never more than two tries, and an error with
- * its message is not retried. Two tries of PREDICT_TIMEOUT_MS = «hasta medio
- * minuto», what the waiting note says.
+ * /enfrentamiento's call. [d-19] (8-dic-2026) it tried twice, 15 s each, for
+ * the model's cold start. [pred-1] (20-dic-2026) Two of 15 s still gave up
+ * before the model woke (~50 s), and /api/predict already retries against
+ * Render by itself: now ONE long try of PREDICT_TIMEOUT_MS (two would be more
+ * than two minutes). Kept as its own function so the page says what it waits.
  */
 export async function requestPredictionPatient(
   body: unknown,
   { request = (b: unknown) => requestPrediction(b) }: { request?: (body: unknown) => Promise<PredictionResult> } = {},
 ): Promise<PredictionResult> {
-  const first = await request(body);
-  if (first.kind !== "unavailable") return first;
   return request(body);
 }
 
+/** Holds the one /api/predict call the face-off and the band share. */
 export function FightPredictionProvider({
   fightId,
   redFighterId,
@@ -185,6 +222,7 @@ export function FightPredictionProvider({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
+  const waking = useWaitedLong(loading);
 
   async function predict() {
     if (loading) return;
@@ -202,7 +240,9 @@ export function FightPredictionProvider({
   }
 
   return (
-    <PredictionContext.Provider value={{ prediction, frozen, frozenCasas, preview, loading, error, unavailable, predict: () => void predict() }}>
+    <PredictionContext.Provider
+      value={{ prediction, frozen, frozenCasas, preview, loading, waking, error, unavailable, predict: () => void predict() }}
+    >
       {children}
     </PredictionContext.Provider>
   );
@@ -403,7 +443,7 @@ function readingOf(
  * «Predecir con el modelo»; once it answers, the model's own bar.
  */
 export function ModelPanel({ redName, blueName, market }: { redName: string; blueName: string; market: MarketFavorite }) {
-  const { prediction: live, frozen, frozenCasas, preview, loading, error, unavailable, predict } = usePrediction();
+  const { prediction: live, frozen, frozenCasas, preview, loading, waking, error, unavailable, predict } = usePrediction();
   // [prox-1] The frozen forecast wins: it is THE forecast, said before the night;
   // this morning's preview only when nothing else is there.
   const { reading: prediction, showingPreview } = readingOf(frozen, live, preview);
@@ -470,6 +510,12 @@ export function ModelPanel({ redName, blueName, market }: { redName: string; blu
             </button>
           </div>
         )}
+        {/* [pred-1] A long wait (the model waking on Render) says so, after a few seconds. */}
+        {loading && waking ? (
+          <p role="status" className="mm__note mm__p">
+            {PREDICT_WAKING_NOTE}
+          </p>
+        ) : null}
         {unavailable ? (
           <p role="status" className="mm__note mm__p">
             <b>Modelo no disponible por ahora.</b> El servicio de predicción está fuera de línea temporalmente. El

@@ -435,6 +435,14 @@ async function medirTarjeta(page: Page): Promise<MedidaTarjeta> {
           if (rFoto.height > rCara.height + 0.5)
             fallos.push(`${donde}: la foto (${rFoto.height} px) es más alta que su columna (${rCara.height} px)`);
         }
+        // v-4 (the owner chose B, 21-dic): the winner's foot rule is thin and
+        // fades at the sides like the photo; the hard 3 px bar read as a box.
+        if (esquina.classList.contains("win") && cara.classList.contains("fr__av--bust")) {
+          const pie = getComputedStyle(cara, "::after");
+          const mascara = pie.maskImage || pie.getPropertyValue("-webkit-mask-image");
+          if (parseFloat(pie.height) > 2.5) fallos.push(`${donde}: la raya del ganador mide ${pie.height} (máx. 2 px)`);
+          if (!mascara || mascara === "none") fallos.push(`${donde}: la raya del ganador no se difumina como la foto`);
+        }
         if (esquina.querySelector(":scope > .res")) marcas += 1;
         const img = cara.querySelector("img");
         if (!img) fallos.push(`${donde}: la cara sin <img> (ni foto ni silueta)`);
@@ -446,6 +454,23 @@ async function medirTarjeta(page: Page): Promise<MedidaTarjeta> {
           gris: img ? getComputedStyle(img).filter.includes("grayscale") : false,
           gana: esquina.classList.contains("win") ? true : esquina.classList.contains("lose") ? false : null,
         });
+      }
+      // v-4 (the owner, 20-dic): on desktop «Pelea de la noche» never broke
+      // and spilled out of its 96 px column, over the red corner's mark and
+      // photo. Every plate of the division column stays inside it.
+      const div = fila.querySelector<HTMLElement>(".fr__div");
+      if (div) {
+        const rDiv = caja(div);
+        for (const placa of div.querySelectorAll<HTMLElement>(".plate")) {
+          if (!placa.checkVisibility()) continue;
+          const rPlaca = caja(placa);
+          const nombre = placa.textContent?.trim() ?? "placa";
+          if (rPlaca.left < rDiv.left - tolerancia || rPlaca.right > rDiv.right + tolerancia)
+            fallos.push(`${combate}: la placa «${nombre}» se sale de su columna`);
+          for (const esquina of esquinas)
+            if (pisa(rPlaca, caja(esquina)))
+              fallos.push(`${combate}: la placa «${nombre}» pisa la esquina ${esquina.dataset.corner}`);
+        }
       }
       const tog = fila.querySelector<HTMLElement>(".tog");
       if (tog) {

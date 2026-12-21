@@ -3,6 +3,7 @@ import { Rotulo } from "@/components/broadcast/rotulo";
 import { SplitBar } from "@/components/broadcast/split-bar";
 import { ComoCalculamos } from "@/components/como-calculamos";
 import { HowItEnds, WhatWeighed } from "@/components/forecast/forecast-board";
+import { PREDICT_WAKING_NOTE } from "@/components/market-model-comparison";
 import { ProOnly } from "@/components/pro-only";
 import { formatModelDate, formatWeightClass } from "@/lib/format";
 import { LOW_CONFIDENCE_NOTE } from "@/lib/low-confidence";
@@ -21,6 +22,11 @@ import { METHOD_ACCURACY_LABEL, MODEL_ACCURACY_LABEL } from "./helpers";
 
 type PredictionSectionProps = {
   loading: boolean;
+  /**
+   * [pred-1] The wait has lasted a few seconds (useWaitedLong, the same timer
+   * as the fight page): the note «Despertando el modelo…» joins the bars.
+   */
+  waking?: boolean;
   unavailable: boolean;
   error: string | null;
   prediction: PredictionResponse | null;
@@ -44,6 +50,7 @@ function pct(value: number): string {
 
 export function PredictionSection({
   loading,
+  waking = false,
   unavailable,
   error,
   prediction,
@@ -108,7 +115,7 @@ export function PredictionSection({
               <i />
               <i />
             </span>
-            <span>Despertando el motor… la primera vez puede tardar hasta medio minuto.</span>
+            {waking ? <span>{PREDICT_WAKING_NOTE}</span> : null}
           </p>
         ) : null}
         {unavailable ? (

@@ -1681,6 +1681,8 @@ textarea.inp{min-height:216px;resize:vertical}
 .hres .plate--bono{background:none;clip-path:none;color:var(--gold-ink);box-shadow:inset 0 0 0 1px currentColor;padding:.38em .7em .34em;white-space:nowrap}
 .hres .plate--bono svg{width:1.05em;height:1.05em;fill:none;stroke:currentColor;stroke-width:2.2}
 .hres .plate--bono .b-l{display:none}
+/* v-4: «Pelea de la noche» breaks inside its 110 px column, as in the event page */
+.hres .fr__div .plate--bono{white-space:normal;max-width:100%;line-height:1.15;letter-spacing:.04em;align-items:flex-start}
 .hres .res-foot{display:flex;flex-wrap:wrap;gap:var(--s5);justify-content:space-between;align-items:center;margin-top:var(--s6)}
 .hres .res-foot .meta{max-width:62ch;margin:0}
 @media (max-width:1100px){
