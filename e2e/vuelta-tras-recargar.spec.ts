@@ -26,8 +26,13 @@ import { aislarDeTerceros, fakeYouTubeEmbeds } from "./helpers";
 // built yet — this spec does NOT ask for it.
 //
 // The skeleton is forced locally: every RSC request (header `rsc: 1`) of the
-// way back is held 1.5 s, as production's MISS + no-store makes it slow. The
-// spec checks it did paint (`.cl-load`): without that phase it proves nothing.
+// way back is held 1.5 s, as production's MISS + no-store makes it slow.
+//
+// What the spec demands is the CAUSE, not the skeleton itself: that the page was
+// for a moment too short to hold the saved scroll. Up to Next 16.2 that phase
+// always ended in the skeleton; since 16.4 WebKit empties <main> first and the
+// skeleton lasts an instant or never paints [seg-3]. Same clamp, and the reader
+// ends at the same height in 16.2.12, 16.4.6 and 16.5.3 (1752 of 10326, 22-dic).
 //
 // Only the two cases that reach the END in production are tested. WebKit
 // 1280x800 is left out on purpose: it already stopped at 1544 without the
@@ -150,11 +155,29 @@ for (const { motor, width, height } of CASES) {
         await route.fallback();
       });
 
+      // Every frame of the way back, from inside the page: the short phase can
+      // last less than Playwright's polling. A soft navigation keeps `window`; a
+      // full page load would lose the record and fail below, as it should.
+      await page.evaluate((real) => {
+        const w = window as unknown as { __shortest?: number };
+        w.__shortest = Infinity;
+        const look = () => {
+          if (location.pathname === "/clasificacion") {
+            if (document.querySelector(real)) return;
+            w.__shortest = Math.min(w.__shortest!, document.documentElement.scrollHeight - innerHeight);
+          }
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      }, REAL_LIST);
+
       await page.goBack();
       await page.waitForURL((url) => url.pathname === "/clasificacion");
-      // First the skeleton (the phase that clamps the scroll), then the real
-      // list: never the fighter page that is still there when the URL changes.
-      await expect(page.locator(SKELETON), "the way back did not paint loading.tsx: the bug is not reproduced").toBeAttached();
+      // The real list, never the fighter page still there when the URL changes.
+      await expect(page.locator(REAL_LIST)).toBeAttached();
+      const shortest = await page.evaluate(() => (window as unknown as { __shortest?: number }).__shortest ?? null);
+      expect(shortest, "the way back was a full page load: the bug is not reproduced").not.toBeNull();
+      expect(shortest!, "the page was never too short for the saved scroll: the bug is not reproduced").toBeLessThan(before);
       await expect(page.locator(SKELETON)).toHaveCount(0);
       await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
       await expect(page.locator(`${REAL_LIST} a[href^="/fighters/"]`).first()).toBeAttached();
