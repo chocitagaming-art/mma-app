@@ -16,8 +16,8 @@ import { fakeYouTubeEmbeds } from "./helpers";
 // it is the FIRST host node of the new segment. Next's scroll handler
 // (InnerScrollAndFocusHandlerOld in layout-router.js) starts from that node,
 // skips it (zero rect), walks its siblings through <head>, runs out of them and
-// returns WITHOUT scrolling. Next's own source names the fix:
-// experimental.appNewScrollHandler (next.config.ts).
+// returns WITHOUT scrolling. The fix was experimental.appNewScrollHandler; since
+// Next 16.4 that handler is the only one and there is no flag to set [seg-3].
 //
 // The guards below pin what must NOT change with that fix: «Cargar más» of
 // /tendencias is a Link with scroll={false} (an accumulative feed must not jump
