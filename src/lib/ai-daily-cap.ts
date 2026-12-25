@@ -10,7 +10,8 @@ import { Redis } from "@upstash/redis";
 // With Upstash configured the counter is shared by every instance. If Redis then
 // fails or is slow the call is REFUSED, unlike the per-IP limiter: here failing
 // open costs money, and failing closed only swaps the AI text for the local
-// summary. Without Upstash (dev, tests) it counts in memory.
+// summary. Without Upstash it counts in memory, but only outside production:
+// there every instance would have its own 300, so missing credentials refuse too.
 
 export const DEFAULT_AI_DAILY_CAP = 300;
 
@@ -110,6 +111,9 @@ export async function reserveAiCall(): Promise<boolean> {
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   try {
+    if (!(url && token) && process.env.NODE_ENV === "production") {
+      throw new Error("Upstash is not configured");
+    }
     const verdict =
       url && token ? await takeFromRedis(url, token, day, cap) : takeFromMemory(day, cap);
     if (verdict === REFUSED_FIRST) {
@@ -122,7 +126,7 @@ export async function reserveAiCall(): Promise<boolean> {
     const now = Date.now();
     if (lastFailureLogAt === undefined || now - lastFailureLogAt >= FAILURE_LOG_INTERVAL_MS) {
       lastFailureLogAt = now;
-      console.error("[ai-daily-cap] Redis no responde; se usa el resumen local", error);
+      console.error("[ai-daily-cap] sin contador compartido (Redis); se usa el resumen local", error);
     }
     return false;
   }

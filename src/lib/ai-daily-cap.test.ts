@@ -167,6 +167,17 @@ describe("reserveAiCall — without Redis", () => {
     expect(warn).toHaveBeenCalledTimes(2); // one per day, not one per refusal
   });
 
+  it.each([
+    ["", ""],
+    ["https://redis.test", ""],
+    ["", "test-token"],
+  ])("refuses in production when a credential is missing (%j, %j)", async (url, token) => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", url);
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", token);
+    expect(await reserveAiCall()).toBe(false);
+  });
+
   it("logs the cap once, however many requests it refuses", async () => {
     vi.stubEnv("PREDICT_AI_DAILY_CAP", "1");
     await reserveMany(20);
