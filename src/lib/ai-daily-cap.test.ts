@@ -14,23 +14,82 @@ const fetchMock = vi.fn();
 
 type StoredValue = { value: string; ttlSeconds: number };
 
-// Does what CAP_SCRIPT does, in one synchronous step as Redis runs a script.
+// Runs the script text that was really sent, so a mistake in CAP_SCRIPT fails here.
+// There is no Lua in the repo: this turns the few forms the script uses into
+// JavaScript. Anything else throws; if the script grows, extend this on purpose.
+function runScript(
+  script: string,
+  keys: string[],
+  args: string[],
+  call: (...command: unknown[]) => unknown,
+): unknown {
+  const body = script
+    .trim()
+    .split("\n")
+    .map((raw) => {
+      const line = raw.trim().replaceAll("redis.call(", "call(").replaceAll(" or ", " || ");
+      const comparison = /^if (.+) (<=?|>=?) (.+) then$/u.exec(line);
+      if (comparison) return `if (compare(${comparison[1]}, "${comparison[2]}", ${comparison[3]})) {`;
+      const condition = /^if (call\(.+\)) then$/u.exec(line);
+      if (condition) return `if (${condition[1]}) {`;
+      if (line === "end") return "}";
+      const assignment = /^local (\w+ = .+)$/u.exec(line);
+      if (assignment) return `const ${assignment[1]};`;
+      if (/^(?:call\(.+\)|return -?\d+)$/u.test(line)) return `${line};`;
+      throw new Error(`Unsupported Lua line: ${raw}`);
+    })
+    .join("\n");
+  // As in Lua, comparing a number with a string is an error.
+  const compare = (left: unknown, operator: string, right: unknown) => {
+    if (typeof left !== "number" || typeof right !== "number") throw new Error("attempt to compare");
+    if (operator === "<") return left < right;
+    if (operator === "<=") return left <= right;
+    return operator === ">" ? left > right : left >= right;
+  };
+  // Lua tables start at 1 and Redis passes every argument as a string.
+  return new Function("KEYS", "ARGV", "call", "tonumber", "compare", body)(
+    [undefined, ...keys],
+    [undefined, ...args],
+    call,
+    Number,
+    compare,
+  );
+}
+
+// GET and SET as Redis answers them to a script: a missing value is `false`.
+function redisCommand(store: Map<string, StoredValue>) {
+  return (name: unknown, key: unknown, ...rest: unknown[]): unknown => {
+    const id = String(key);
+    if (name === "GET" && rest.length === 0) return store.get(id)?.value ?? false;
+    if (name !== "SET") throw new Error(`Unsupported Redis command: ${String(name)}`);
+    const [value, ...options] = rest.map(String);
+    const nx = options[0] === "NX";
+    if (nx) options.shift();
+    if (options.length !== 2 || options[0] !== "EX") throw new Error("SET without expiry");
+    if (nx && store.has(id)) return false;
+    store.set(id, { value: value!, ttlSeconds: Number(options[1]) });
+    return "OK";
+  };
+}
+
+// One synchronous step per request, as Redis runs a script.
 function fakeUpstash(store: Map<string, StoredValue>) {
   return async (_url: string, init: RequestInit) => {
-    const [command, , keyCount, usedKey, noticeKey, limit, ttl] = JSON.parse(
-      init.body as string,
-    ) as [string, string, number, string, string, number, number];
+    const [command, script, keyCount, ...params] = JSON.parse(init.body as string) as [
+      string,
+      string,
+      number,
+      ...(string | number)[],
+    ];
     expect(command).toBe("eval");
     expect(keyCount).toBe(2);
-    const used = Number(store.get(usedKey)?.value ?? "0");
-    let result = 0;
-    if (used < limit) {
-      store.set(usedKey, { value: String(used + 1), ttlSeconds: ttl });
-      result = 1;
-    } else if (!store.has(noticeKey)) {
-      store.set(noticeKey, { value: "1", ttlSeconds: ttl });
-      result = -1;
-    }
+    const values = params.map(String);
+    const result = runScript(
+      script,
+      values.slice(0, keyCount),
+      values.slice(keyCount),
+      redisCommand(store),
+    );
     return new Response(JSON.stringify({ result }), { status: 200 });
   };
 }
@@ -131,6 +190,15 @@ describe("reserveAiCall — with Redis", () => {
 
     expect(allowed).toBe(5);
     expect(warn).toHaveBeenCalledTimes(1); // once across instances
+  });
+
+  it("the script counts exactly up to the default cap of 300", async () => {
+    const store = new Map<string, StoredValue>();
+    fetchMock.mockImplementation(fakeUpstash(store));
+    useRedis();
+    expect(await reserveMany(350)).toBe(300);
+    expect([...store.values()].map(({ value }) => value)).toEqual(["300", "1"]);
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 
   it("uses one key per UTC day, with an expiry and no visitor data", async () => {
