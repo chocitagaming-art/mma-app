@@ -115,6 +115,9 @@ describe("generatePredictionExplanation", () => {
     vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "");
     vi.stubEnv("PREDICT_AI_DAILY_CAP", undefined);
     _resetAiDailyCap();
+    // Frozen clock for every test: the time spent on the daily cap is subtracted
+    // from the timeout, and one real millisecond turned 10000 into 9999.
+    vi.useFakeTimers({ toFake: ["Date"] });
   });
 
   afterEach(() => {
