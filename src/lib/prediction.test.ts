@@ -17,6 +17,7 @@ vi.mock("@anthropic-ai/sdk", () => ({
 
 import { Anthropic } from "@anthropic-ai/sdk";
 
+import { _resetAiDailyCap, reserveAiCall } from "./ai-daily-cap";
 import { generatePredictionExplanation } from "./prediction";
 
 type RawPrediction = Omit<PredictionResponse, "explanation" | "explanationSource">;
@@ -109,9 +110,17 @@ describe("generatePredictionExplanation", () => {
     createMock.mockReset();
     vi.mocked(Anthropic).mockClear();
     process.env.ANTHROPIC_API_KEY = "test-key";
+    // The daily cap counts in memory here, never in a real Redis.
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "");
+    vi.stubEnv("PREDICT_AI_DAILY_CAP", undefined);
+    _resetAiDailyCap();
   });
 
   afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
@@ -165,6 +174,8 @@ describe("generatePredictionExplanation", () => {
   });
 
   it("acota el timeout de Anthropic al presupuesto restante que pasa la ruta", async () => {
+    // Frozen clock: the time spent on the daily cap is subtracted (see below).
+    vi.useFakeTimers({ toFake: ["Date"] });
     createMock.mockResolvedValueOnce({
       content: [{ type: "text", text: "Análisis IA del combate." }],
     });
@@ -203,6 +214,39 @@ describe("generatePredictionExplanation", () => {
     expect(vi.mocked(Anthropic)).not.toHaveBeenCalled();
     expect(createMock).not.toHaveBeenCalled();
   });
+
+  it("resta del timeout de Anthropic lo que tardó el tope diario en contestar", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime("2026-12-25T10:00:00Z");
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://redis.test");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "test-token");
+    vi.stubGlobal("fetch", async () => {
+      vi.setSystemTime("2026-12-25T10:00:00.800Z");
+      return new Response('{"result":1}');
+    });
+    createMock.mockResolvedValueOnce({
+      content: [{ type: "text", text: "Análisis IA del combate." }],
+    });
+
+    await generatePredictionExplanation(buildRawPrediction(), { timeoutMs: 6_000 });
+
+    expect(vi.mocked(Anthropic)).toHaveBeenCalledWith(
+      expect.objectContaining({ timeout: 5_200 }),
+    );
+  });
+
+  // A unit spent and then no time left for the call would be a unit thrown away:
+  // the budget must cover the longest wait for the cap plus the shortest call.
+  it.each([1_000, 2_499])(
+    "con un presupuesto de %i ms no gasta una unidad del tope diario",
+    async (timeoutMs) => {
+      vi.stubEnv("PREDICT_AI_DAILY_CAP", "1");
+      const result = await generatePredictionExplanation(buildRawPrediction(), { timeoutMs });
+      expect(result.explanationSource).toBe("fallback");
+      expect(createMock).not.toHaveBeenCalled();
+      expect(await reserveAiCall()).toBe(true);
+    },
+  );
 
   // El servicio manda value null cuando el valor de un factor no es finito.
   // Interpolado tal cual, el prompt diría «Takedowns=null» y la IA podría
