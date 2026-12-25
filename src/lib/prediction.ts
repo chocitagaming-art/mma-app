@@ -1,5 +1,6 @@
 import { Anthropic } from "@anthropic-ai/sdk";
 
+import { AI_CAP_WAIT_MS, reserveAiCall } from "@/lib/ai-daily-cap";
 import { formatPercentage } from "@/lib/format";
 import type { PredictionAnchor } from "@/lib/prediction-schema";
 
@@ -128,11 +129,7 @@ export type PredictionResponse = {
 const DEFAULT_EXPLANATION_TIMEOUT_MS = 10_000;
 const MIN_EXPLANATION_TIMEOUT_MS = 1_500;
 
-function getAnthropicClient(timeoutMs: number) {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
-    return null;
-  }
+function getAnthropicClient(apiKey: string, timeoutMs: number) {
   // Sin reintentos y con timeout acotado por el llamante: /api/predict tiene
   // maxDuration=60 (tope Hobby de Vercel) y, tras un arranque en frío de
   // Render (~50s medido), sus reintentos pueden haber consumido ~56s, así que
@@ -210,16 +207,18 @@ export async function generatePredictionExplanation(
 
   // Presupuesto restante demasiado pequeño (arranque en frío que apuró los
   // reintentos): ir directo al resumen local en vez de arriesgar el 504.
-  if (timeoutMs < MIN_EXPLANATION_TIMEOUT_MS) {
+  // It also covers the longest wait for the daily cap, so a unit is never spent
+  // and then left without time for its call.
+  if (timeoutMs < MIN_EXPLANATION_TIMEOUT_MS + AI_CAP_WAIT_MS) {
     return {
       explanation: buildFallbackExplanation(data),
       explanationSource: "fallback" as const,
     };
   }
 
-  const anthropic = getAnthropicClient(timeoutMs);
+  const apiKey = process.env.ANTHROPIC_API_KEY;
 
-  if (!anthropic) {
+  if (!apiKey) {
     return {
       explanation: buildFallbackExplanation(data),
       explanationSource: "fallback" as const,
@@ -259,7 +258,17 @@ export async function generatePredictionExplanation(
     `Stats azul: ${JSON.stringify(data.fighters.blue.aggregate_stats)}`,
   ].join("\n");
 
+  // Global daily cap, last thing before the call: from here on it is paid for.
+  const capStartedAt = Date.now();
+  if (!(await reserveAiCall())) {
+    return {
+      explanation: buildFallbackExplanation(data),
+      explanationSource: "fallback" as const,
+    };
+  }
+
   try {
+    const anthropic = getAnthropicClient(apiKey, timeoutMs - (Date.now() - capStartedAt));
     const response = await anthropic.messages.create({
       model: "claude-sonnet-4-6",
       // Un párrafo corto: presupuesto ajustado (antes 1024 para 2 párrafos).
