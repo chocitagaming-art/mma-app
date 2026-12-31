@@ -8,6 +8,7 @@ import {
   silhouetteHeadshot,
 } from "@/lib/fighter-silhouette";
 import { HdImg } from "@/components/hd-img";
+import { retryUrl, useStuckPhoto } from "@/components/use-stuck-photo";
 import { headshotSrcSet } from "@/lib/headshot-hd";
 import { localHeadshot, localHeadshotOverride } from "@/lib/local-headshots";
 import { cn } from "@/lib/utils";
@@ -102,7 +103,12 @@ export function FighterHeadshot({
     wantsHd && override == null && headshotUrl && resolvedUrl === headshotUrl
       ? headshotSrcSet(headshotUrl)
       : undefined;
-  const useSrcSet = srcSet != null && hdFailedFor !== resolvedUrl;
+  // [base-7] A photo that neither loads nor fails: the silhouette stands in and
+  // the photo is asked for again, without the heavier original.
+  const { boxRef, waiting, attempt } = useStuckPhoto(imageFailed ? null : resolvedUrl);
+  // Never half a photo over the silhouette.
+  const pendingClass = waiting ? "opacity-0" : undefined;
+  const useSrcSet = srcSet != null && hdFailedFor !== resolvedUrl && attempt === 0;
   // Sin foto: silueta oficial de UFC (gender-aware) en vez de iniciales; las
   // iniciales quedan como último recurso si la propia silueta fallara.
   const silhouetteSrc = silhouetteHeadshot(inferFighterGender(name, division));
@@ -131,6 +137,7 @@ export function FighterHeadshot({
   return (
     <div
       key={resolvedUrl ?? name}
+      ref={boxRef}
       className={cn(
         isCutout
           ? "relative"
@@ -145,23 +152,26 @@ export function FighterHeadshot({
           sizes={srcSetSizes}
           alt={`Foto de ${name}`}
           priority={priority}
-          className={cn("absolute inset-0 h-full w-full text-transparent", photoFitClass, imageClassName)}
+          className={cn("absolute inset-0 h-full w-full text-transparent", photoFitClass, imageClassName, pendingClass)}
           onHdFail={() => setHdFailedFor(resolvedUrl)}
         />
       ) : resolvedUrl && !imageFailed ? (
         <Image
-          src={resolvedUrl}
+          src={retryUrl(resolvedUrl, attempt)}
           alt={`Foto de ${name}`}
           fill
           preload={priority}
           sizes={imageSizes}
-          className={cn(photoFitClass, imageClassName)}
+          className={cn(photoFitClass, imageClassName, pendingClass)}
           onError={() => setImageFailedFor(resolvedUrl)}
         />
-      ) : !silhouetteFailed ? (
+      ) : null}
+      {resolvedUrl && !imageFailed && !waiting ? null : !silhouetteFailed ? (
         <Image
           src={silhouetteSrc}
-          alt={`Silueta de ${name} (sin foto)`}
+          // Standing in for a photo still on its way, which already has the name.
+          alt={waiting ? "" : `Silueta de ${name} (sin foto)`}
+          data-stand-in={waiting ? "" : undefined}
           fill
           preload={priority}
           sizes={imageSizes}
