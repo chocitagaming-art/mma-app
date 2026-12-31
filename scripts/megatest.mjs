@@ -35,7 +35,10 @@
 //        que estar arrancado desde el build de este worktree y con el commit:
 //          npx next build && VERCEL_GIT_COMMIT_SHA=$(git rev-parse HEAD) \
 //            UFC_TV_FIXTURE=loop UFC_SHORTS_FIXTURE=list EN_VIVO_FIXTURE=1 \
-//            npx next start -p 3110
+//            <BLOCKED_KEYS_ENV, scripts/megatest-lib.mjs> npx next start -p 3110
+//        Sin esas claves anuladas, ese server lee las de verdad de .env.local:
+//        el formulario de contacto escribe en producción y la IA se paga. El
+//        megatest imprime la orden entera al empezar; el suyo ya las lleva.
 //        Ese server no tiene la clave de /directo y /estado que el megatest da
 //        al suyo: e2e/despachos.spec.ts se salta salvo que arranques el server
 //        con ESTADO_KEY=<x> y exportes E2E_ESTADO_KEY=<x>.
@@ -56,6 +59,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
+  BLOCKED_KEYS_ENV,
   despachosKeyEnv,
   e2eVerdict,
   parsePort,
@@ -207,7 +211,9 @@ if (!RAPIDO && BASE_URL) {
       "Arráncalo así:\n" +
       "    npx next build && VERCEL_GIT_COMMIT_SHA=$(git rev-parse HEAD) \\\n" +
       "      UFC_TV_FIXTURE=loop UFC_SHORTS_FIXTURE=list EN_VIVO_FIXTURE=1 \\\n" +
+      `      ${Object.entries(BLOCKED_KEYS_ENV).map(([name, value]) => `${name}=${value}`).join(" \\\n      ")} \\\n` +
       "      npx next start -p <puerto>\n" +
+      "  Las tres últimas anulan las claves de .env.local que escriben en producción o cuestan dinero.\n" +
       "  Sirve para iterar: el verde de aceptación es la corrida sin PLAYWRIGHT_BASE_URL.\n",
   );
 }
