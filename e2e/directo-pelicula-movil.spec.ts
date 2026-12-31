@@ -311,6 +311,26 @@ test("los números del eje salen enteros con tres cifras, y la gráfica no pisa 
   }
 });
 
+test("en el ordenador la película ocupa todo el ancho y va antes que la tabla", async ({ page, context, baseURL }) => {
+  await openCombate(page, context, baseURL);
+  for (const width of [901, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const m = await settled(() =>
+      page.evaluate(() => {
+        const box = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+        const film = box(".dir .datos__b");
+        return {
+          first: film.bottom <= box(".dir .datos__a").top,
+          gap: Math.abs(film.width - box(".dir .datos__g").width),
+          // shown before the table but after it in the page: fine only while nothing there takes the focus
+          stops: document.querySelectorAll(".dir .datos__a :is(a, button, input, [tabindex])").length,
+        };
+      }),
+    );
+    expect(m, `${width} px`).toEqual({ first: true, gap: 0, stops: 0 });
+  }
+});
+
 test("por encima de 600 px la película va en «Combate a combate» y la tira no se ve", async ({ page, context, baseURL }) => {
   test.setTimeout(120_000);
   await openCombate(page, context, baseURL);
