@@ -121,6 +121,22 @@ describe("film-player · rótulos", () => {
   it("el final dice cómo y quién, con la hora del acta aunque la última muestra llegue un segundo tarde", () => {
     const late = modelOf([...FIGHT.slice(0, 4), [401, { ssl: 50, tdl: 1, kd: 2 }, { ssl: 25 }]]);
     expect(filmFrame(late, late.duration).caption).toMatchObject({ title: "KO, gana Vera", when: "Asalto 2, minuto 1:40", opacity: 1 });
+    // the judge, 31-dic: during the whole close the scoreboard said 1:41 over a plate that said 1:40
+    for (let p = late.duration - late.endHold + 0.01; p < late.duration; p += 0.1) {
+      expect(filmFrame(late, p)).toMatchObject({ round: 2, clock: "1:40", t: 401 });
+    }
+  });
+
+  it("la línea llega al aro de la caída aunque ESPN corrija en ese mismo segundo", () => {
+    const m = modelOf([
+      [100, { ssl: 10 }, { ssl: 5 }],
+      [200, { ssl: 26, kd: 1 }, { ssl: 9 }],
+      [200, { ssl: 30, kd: 1 }, { ssl: 9 }],
+      [400, { ssl: 50, kd: 1 }, { ssl: 12 }],
+    ]);
+    expect(m.points.red).toEqual([[100, 10], [200, 30], [400, 50]]);
+    // the pulse still counts 16 strikes in that stretch, not 20
+    expect(m.bars.find((b) => b.to === 200)?.red).toBeCloseTo(9.6);
   });
 
   it("sin resultado oficial no hay placa ni bloque final", () => {

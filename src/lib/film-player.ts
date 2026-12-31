@@ -65,7 +65,10 @@ export type FilmModel = {
   /** The three rules of the chart (0, half and top) and the value its upper edge stands for. */
   ticks: number[];
   ymax: number;
+  /** What is drawn and counted on screen: one value per second (onePerSecond). */
   points: Record<FilmCorner, FilmPoint[]>;
+  /** ESPN's samples as they came, for the pulse and the light: they must not count a recount as strikes. */
+  raw: Record<FilmCorner, FilmPoint[]>;
   stops: FilmStop[];
   notes: FilmNote[];
   groups: FilmGroup[];
@@ -168,6 +171,17 @@ function pulseBars(red: readonly FilmPoint[], blue: readonly FilmPoint[]): FilmB
   return bars;
 }
 
+/**
+ * Two samples on one second in the middle of the fight are ESPN redoing its
+ * count: only the good one is drawn, or the line has a step and does not reach
+ * the ring of the knockdown there (the owner's mock-up draws it whole). In the
+ * LAST second both stay: a big recount at the close is a jump, not a climb.
+ */
+function onePerSecond(points: readonly FilmPoint[]): FilmPoint[] {
+  const end = points[points.length - 1]?.[0];
+  return points.filter((p, i) => p[0] === end || points[i + 1]?.[0] !== p[0]);
+}
+
 const landedIn = (points: readonly FilmPoint[], from: number, to: number) =>
   (arrivingAt(points, to) ?? 0) - (filmValueAt(points, from) ?? 0);
 
@@ -184,7 +198,8 @@ export function buildFilmModel(input: {
   const { timeline, marks, names, finish } = input;
   const total = Math.max(1, input.domainSeconds, timeline.totalSeconds);
   const series = (corner: FilmCorner): FilmPoint[] => timeline[corner].points.map((p) => [p.seconds, p.value]);
-  const points = { red: series("red"), blue: series("blue") };
+  const raw = { red: series("red"), blue: series("blue") };
+  const points = { red: onePerSecond(raw.red), blue: onePerSecond(raw.blue) };
 
   const groups = new Map<string, FilmGroup>();
   const notes: FilmNote[] = [];
@@ -207,11 +222,12 @@ export function buildFilmModel(input: {
     rounds: Math.max(1, input.roundsFought),
     ...filmAxis(timeline.maxValue),
     points,
+    raw,
     stops,
     notes,
     groups: [...groups.values()],
     grips: timeline.control.map(({ from, to, owner }) => ({ from, to, owner })),
-    bars: pulseBars(points.red, points.blue),
+    bars: pulseBars(raw.red, raw.blue),
     finish,
     run,
     endHold,
@@ -277,16 +293,17 @@ export type FilmFrame = {
 /** `still`: not playing. A plate is then whole, never half way in: the arrows land on its very first instant. */
 export function filmFrame(model: FilmModel, p: number, still = false): FilmFrame {
   const now = instantAt(model, p);
-  const { round, clock } = filmClock(now.t);
   const stop = now.stop >= 0 ? model.stops[now.stop] : null;
   const finish = now.ending ? model.finish : null;
+  // the last sample may come a second after the official end: scoreboard, plate and voice say the record's
+  const { round, clock } = finish ?? filmClock(now.t);
 
   // Who is hitting more. The last sample often brings ESPN's recount in one go:
   // it is not a flurry, so the light only reads as far as the pulse does.
   const readable = model.bars.length > 0 ? model.bars[model.bars.length - 1].to : 0;
   const a = Math.min(readable, Math.max(0, now.t - LIGHT_WINDOW));
   const b = Math.min(readable, now.t);
-  const landed = (corner: FilmCorner) => landedIn(model.points[corner], a, b);
+  const landed = (corner: FilmCorner) => landedIn(model.raw[corner], a, b);
   // with one corner without data there is nothing to compare
   const known = model.points.red.length > 0 && model.points.blue.length > 0;
   let light = known ? clamp(0.5 + (landed("red") - landed("blue")) / (2 * LIGHT_FULL)) : 0.5;
@@ -295,8 +312,7 @@ export function filmFrame(model: FilmModel, p: number, still = false): FilmFrame
   const hit = !hitBy ? 0 : still ? 1 : finish ? easeOut(now.held * 5) : Math.min(easeOut(now.held * 5), clamp((FILM_HOLD - now.held) * 5));
   light += ((hitBy === "blue" ? 0 : 1) - light) * hit;
 
-  // the last sample may come a second after the official end: the plate says the record's
-  const when = finish ? `Asalto ${finish.round}, minuto ${finish.clock}` : `Asalto ${round}, minuto ${clock}`;
+  const when = `Asalto ${round}, minuto ${clock}`;
   const caption = stop
     ? {
         title: stop.title,
@@ -380,8 +396,7 @@ export function filmSpoken(model: FilmModel, p: number, rest?: string): string {
     ...model.notes.filter((n) => near(n.seconds)).map((n) => n.text),
     ...(model.finish && f.ended ? [model.finish.caption] : []),
   ];
-  const record = f.ended ? model.finish : null;
-  const when = rest ?? `Asalto ${record?.round ?? f.round}, ${record?.clock ?? f.clock}`;
+  const when = rest ?? `Asalto ${f.round}, ${f.clock}`;
   return `${when}: ${strikes("red")}, ${strikes("blue")}.${events.map((e) => ` ${e}.`).join("")}`;
 }
 

@@ -2030,7 +2030,7 @@ textarea.inp{min-height:216px;resize:vertical}
   .pfilm__plot{left:28px;right:14px;top:calc(55% + 34px);bottom:10px}
 }
 .pfilm__plot b,.pfilm__pulse b{font:800 12px/1 var(--f-display);font-stretch:110%;color:var(--ink-2);font-variant-numeric:tabular-nums}
-.pfilm__tick{position:absolute;left:0;right:0;border-top:1px dashed var(--rule)}
+.pfilm__tick{position:absolute;left:0;right:0;height:1px;background:repeating-linear-gradient(90deg,var(--rule) 0 2px,transparent 2px 6px)}
 .pfilm__tick b{position:absolute;right:calc(100% + 7px);top:-6px;font-weight:600;color:var(--ink-3)}
 .pfilm__rd{position:absolute;top:-22px;bottom:0;border-left:1px solid var(--ink-3)}
 .pfilm__rd[data-first],.pfilm__pr[data-first]{border-color:transparent}
@@ -2084,8 +2084,8 @@ textarea.inp{min-height:216px;resize:vertical}
 .pfilm__q{position:absolute}
 .pfilm__q--r{bottom:61px;background:var(--acc)}
 .pfilm__q--b{top:69px;background:var(--blue)}
-.pfilm__pr{position:absolute;top:16px;bottom:0;border-left:1px solid var(--ink-3)}
-.pfilm__pr b{position:absolute;left:5px;bottom:0}
+.pfilm__pr{position:absolute;top:16px;bottom:12px;border-left:1px solid var(--ink-3)}
+.pfilm__pr b{position:absolute;left:5px;bottom:-12px}
 .pfilm__pr[data-first] b{left:0}
 .pfilm__pm{top:20px}
 .pfilm__pm.pfilm__fm--b{top:auto;bottom:14px}

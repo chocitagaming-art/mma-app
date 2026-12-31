@@ -163,6 +163,8 @@ function Plot({ model, frame, atEnd }: { model: FilmModel; frame: FilmFrame; atE
         const points = model.points[s.corner];
         const value = points.filter((p) => p[0] <= s.seconds).pop()?.[1] ?? 0;
         const ripple = i === frame.downs - 1 ? frame.ripple : 1;
+        // the ring grows by its size and not by scale(): that thickened its line up to 27 px
+        const wave = 19 * (1 + (1 - (1 - ripple) ** 3) * 8);
         return (
           <span
             key={i}
@@ -170,7 +172,7 @@ function Plot({ model, frame, atEnd }: { model: FilmModel; frame: FilmFrame; atE
             data-mark="kd"
             style={{ left: pct(x(s.seconds)), top: pct(y(value)), opacity: i < frame.downs ? 1 : 0 }}
           >
-            <i className="pfilm__wave" style={{ transform: `scale(${1 + (1 - (1 - ripple) ** 3) * 8})`, opacity: (1 - ripple) * 0.9 }} />
+            <i className="pfilm__wave" style={{ width: wave, height: wave, margin: -wave / 2, opacity: (1 - ripple) * 0.9 }} />
             <i className="pfilm__o" />
           </span>
         );

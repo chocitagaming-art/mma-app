@@ -163,6 +163,12 @@ test("e2e película: no arranca sola; «Ver» la reproduce hasta el final con el
   await expect(boton).toHaveText("Pausa");
   await expect.poll(async () => Number((await cifras(figura))[0]), { message: "al darle a Ver no vuelve al principio" }).toBeLessThan(10);
   await expect(placa, "la primera caída no saca su placa").toHaveText("Lo tumba", { timeout: 15_000 });
+  const onda = await figura.locator(".pfilm__wave").first().evaluate((el) => {
+    const css = getComputedStyle(el);
+    return { trazo: parseFloat(css.borderTopWidth), transform: css.transform, ancho: el.getBoundingClientRect().width };
+  });
+  expect(onda, "la onda de la caída engorda al crecer").toMatchObject({ trazo: 3, transform: "none" });
+  expect(onda.ancho).toBeGreaterThan(19);
 
   await boton.click();
   await expect(boton).toHaveText("Seguir");
