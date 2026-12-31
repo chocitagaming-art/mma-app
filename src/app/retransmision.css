@@ -1933,10 +1933,6 @@ textarea.inp{min-height:216px;resize:vertical}
   .pelea-film--dos .grip{padding:0 0 0 var(--s6);border-top:0;border-left:1px solid var(--rule)}
 }
 
-/* the old film's header and canvases (fight-timeline.tsx) were retired on 6-dic with the component.
-   This one rule stays: the /en-vivo film (live-film.tsx) is a <figure class="film"> and inherits it. */
-.film svg text{font-family:var(--f-display);font-stretch:112%;letter-spacing:.03em}
-
 /* the grip */
 .grip__h{margin:0;font:800 1.35rem/1.05 var(--f-display);font-stretch:74%;text-transform:uppercase;text-wrap:balance;color:var(--ink)}
 .grip__s{margin:6px 0 0;font-size:.92rem;color:var(--ink-2)}

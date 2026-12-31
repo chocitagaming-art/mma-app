@@ -534,17 +534,17 @@ describe("/en-vivo · the page around the states", () => {
   });
 
   // s22 (option D): the phone strip says «La película»; the block below hides its own
-  // h3 by CSS (directo-pelicula.css, `.blk-h:has(+ .film) > h3`), so it must be the
+  // h3 by CSS (directo-pelicula.css, `.blk-h:has(+ .pfilm) > h3`), so it must be the
   // film's heading followed RIGHT AWAY by the film, and only when there is a film.
-  it("«La película» once on phones: the strip's heading, and the block below is blk-h + figure.film", async () => {
+  it("«La película» once on phones: the strip's heading, and the block below is blk-h + figure.pfilm", async () => {
     const html = await render("combate");
     expect(html).toContain('<div class="fstrip"><div class="blk-h"><h3>La película</h3>');
-    expect(html).toMatch(/<div class="blk-h" id="pelicula-detalle"><h3>La película<\/h3><p>[^<]*<\/p><\/div><figure class="film">/);
+    expect(html).toMatch(/<div class="blk-h" id="pelicula-detalle"><h3>La película<\/h3><p>[^<]*<\/p><\/div><figure class="pfilm">/);
     // no samples: no strip, no film, and the heading below stays (the selector does not match)
     fixture.tweak = (s) => ({ ...s, sampleSeries: new Map() });
     const bare = await render("combate");
     expect(bare).not.toContain('class="fstrip"');
-    expect(bare).not.toMatch(/id="pelicula-detalle"><h3>La película<\/h3>(?:<p>[^<]*<\/p>)?<\/div><figure class="film"/);
+    expect(bare).not.toMatch(/id="pelicula-detalle"><h3>La película<\/h3>(?:<p>[^<]*<\/p>)?<\/div><figure class="pfilm"/);
   });
 
   // [n-18] 601-900 px: the rounds' line does not fit beside the pills, so it goes whole under the

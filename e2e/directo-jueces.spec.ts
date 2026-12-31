@@ -152,7 +152,7 @@ test("b-descanso: «Asalto 2 · Descanso» en el marcador, la película y la fil
       readBoxes(page, {
         espn: ".dir .st .espn",
         espnValue: ".dir .st .espn .num",
-        clk: ".dir .film__clk",
+        clk: ".dir .pfilm__clk",
         row: `.dir li[data-fight="${FOCUS}"] .fr__st`,
       }),
     );
@@ -161,7 +161,7 @@ test("b-descanso: «Asalto 2 · Descanso» en el marcador, la película y la fil
     expect(m.espn?.text, `${label}: sin «quedan» en el descanso`).not.toMatch(/quedan/i);
     expect(m.espn?.text, `${label}: el «—» de antes`).not.toContain("—");
     expect(m.espnValue!.cut, `${label}: «${m.espnValue!.text}» sale cortada`).toBe(false);
-    expect(m.clk?.text.toLowerCase(), label).toMatch(/r2\s*descanso/);
+    expect(m.clk?.text.toLowerCase(), label).toMatch(/asalto 2\s*descanso/);
     expect(m.clk!.cut, `${label}: «${m.clk!.text}» sale cortada`).toBe(false);
     expect(m.row?.text.toLowerCase(), label).toMatch(/asalto 2 · descanso$/);
     expect(m.row!.cut, `${label}: «${m.row!.text}» sale cortada`).toBe(false);
@@ -196,7 +196,7 @@ test("b-quedan-filas: la fila del combate dice «Asalto 2 · quedan 1:59», como
 // [b-descanso] «R2 DESCANSO» on one line reached the blue figure at 320 (seen in the first capture,
 // 7-dic): on the phone the strip stacks it. Measured as d-15's «el reloj no pisa»: the figures at
 // three digits (the widest a fight reaches), by their text box.
-test("b-descanso: en la tira del móvil, «Descanso» no pisa las cifras ni las caras (320 y 390)", async ({
+test("b-descanso: en la tira del móvil, «Descanso» no pisa las cifras ni las marcas (320 y 390)", async ({
   context,
   baseURL,
 }) => {
@@ -208,8 +208,8 @@ test("b-descanso: en la tira del móvil, «Descanso» no pisa las cifras ni las 
     await page.setViewportSize({ width, height: 900 });
     const m = await settled(() =>
       page.evaluate(() => {
-        const strip = document.querySelector(".dir .fstrip .film__now") as HTMLElement;
-        const nums = [...strip.querySelectorAll(".num")];
+        const strip = document.querySelector(".dir .fstrip .pfilm__now") as HTMLElement;
+        const nums = [...strip.querySelectorAll(".pfilm__num")];
         const undo = nums.map((el) => {
           const node = el.firstChild as Text;
           const before = node.data;
@@ -223,14 +223,14 @@ test("b-descanso: en la tira del móvil, «Descanso» no pisa las cifras ni las 
           range.selectNodeContents(el);
           return range.getBoundingClientRect();
         };
-        const clock = strip.querySelector(".film__clk") as HTMLElement;
+        const clock = strip.querySelector(".pfilm__clk") as HTMLElement;
         const c = clock.getBoundingClientRect();
         const overlap = (b: DOMRect) =>
           Math.min(c.right, b.right) - Math.max(c.left, b.left) > 0.5 &&
           Math.min(c.bottom, b.bottom) - Math.max(c.top, b.top) > 0.5;
         const hits = [
           ...nums.map((el) => ({ what: `cifra «${el.textContent}»`, box: textBox(el) })),
-          ...[...strip.querySelectorAll(".film__av")].map((el, i) => ({ what: `cara ${i}`, box: el.getBoundingClientRect() })),
+          ...[...strip.querySelectorAll(".pfilm__mk")].map((el, i) => ({ what: `marca ${i}`, box: el.getBoundingClientRect() })),
         ]
           .filter((p) => overlap(p.box))
           .map((p) => p.what);
@@ -239,7 +239,7 @@ test("b-descanso: en la tira del móvil, «Descanso» no pisa las cifras ni las 
         return { text, hits };
       }),
     );
-    expect(m.text.toLowerCase(), `${width} px`).toBe("r2 descanso");
+    expect(m.text.toLowerCase(), `${width} px`).toBe("asalto 2 descanso");
     expect(m.hits, `${width} px: «${m.text}» pisa ${m.hits.join(", ")}`).toEqual([]);
   }
   await page.close();

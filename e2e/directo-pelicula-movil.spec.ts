@@ -4,12 +4,9 @@ import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } fro
 
 // d-15 (4-dic) · the film's score line on the phone (/en-vivo, LiveFilm part="strip").
 //
-// Before: retransmision.css's /fights rules for .film__now/__sd/__av/__nm were not
-// scoped, so on /en-vivo the 399 px rule hid BOTH faces of the live strip, the 3 px
-// border-bottom doubled the faces' own rule (an ::after), and «Daniyalbekov» came out
-// as «DANIYAL…». Now those rules hang from :where(.pelea-film), and at ≤ 600 px each
-// corner of the strip's score line is a small grid: the surname on top across its half,
-// under it face + mark + figure, the clock between the two figures.
+// Since 31-dic-2026 the film is the one of /fights/[id] (.pfilm): the surname on top across its
+// half and, under it, mark + figure, the clock between the two figures. No faces in the score
+// line: the two fighters stand whole in the cage right below.
 //
 // The night is the canned 1100 (EN_VIVO_FIXTURE=1 on the server + the `en_vivo_fixture`
 // cookie, src/lib/__fixtures__/en-vivo-estados.ts), state «combate»: the focus is 18724,
@@ -38,7 +35,7 @@ async function openCombate(page: Page, context: BrowserContext, baseURL: string 
   ).toHaveCount(1, { timeout: 90_000 });
   await esperarHidratacion(page);
   await page.evaluate(() => document.fonts.ready);
-  await expect(page.locator(".dir .fstrip .film__now"), "«combate» sin la tira de la película").toHaveCount(1);
+  await expect(page.locator(".dir .fstrip .pfilm__now"), "«combate» sin la tira de la película").toHaveCount(1);
 }
 
 /** The same reading twice in a row, 150 ms apart (after a resize, a media query may re-render). */
@@ -65,39 +62,35 @@ const LONG_PAIRS = [
 // One line from 320 px for every one of these; «Hernández-Rodríguez» may take two.
 const TWO_LINES_OK = new Set(["Hernández-Rodríguez"]);
 
-test("d-15 · las dos caras de la tira se ven en el móvil", async ({ page, context, baseURL }) => {
+test("los dos luchadores de la tira salen enteros en el móvil: ni cabeza ni pies cortados", async ({ page, context, baseURL }) => {
   test.setTimeout(120_000);
   await openCombate(page, context, baseURL);
   for (const width of PHONE_WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
-    const faces = await settled(() =>
-      page.locator(".dir .fstrip .film__now .film__av").evaluateAll((els) => {
-        const viewport = document.documentElement.clientWidth;
-        return els.map((el) => {
-          const cs = getComputedStyle(el);
-          const r = el.getBoundingClientRect();
-          return {
-            display: cs.display,
-            visibility: cs.visibility,
-            width: Math.round(r.width * 10) / 10,
-            height: Math.round(r.height * 10) / 10,
-            inWindow: r.left >= -0.5 && r.right <= viewport + 0.5,
-            borderBottom: cs.borderBottomWidth,
-          };
-        });
+    await page.locator(".dir .fstrip .pfilm__stage").scrollIntoViewIfNeeded();
+    const m = await settled(() =>
+      page.evaluate(() => {
+        const stage = document.querySelector(".dir .fstrip .pfilm__stage")!.getBoundingClientRect();
+        return {
+          players: [...document.querySelectorAll(".dir .pfilm__player")].filter((el) => el.getClientRects().length > 0).length,
+          men: [...document.querySelectorAll(".dir .fstrip .pfilm__man")].map((el) => {
+            const fig = (el.querySelector("img, svg") ?? el).getBoundingClientRect();
+            return {
+              height: Math.round(fig.height),
+              head: fig.top >= stage.top - 0.5,
+              sides: fig.left >= stage.left - 0.5 && fig.right <= stage.right + 0.5,
+            };
+          }),
+        };
       }),
     );
-    expect(faces, `${width} px: la tira no tiene las dos caras`).toHaveLength(2);
-    faces.forEach((face, i) => {
-      const label = `${width} px, cara ${i === 0 ? "roja" : "azul"}`;
-      expect(face.display, `${label}: está oculta (display:none)`).not.toBe("none");
-      expect(face.visibility, `${label}: está oculta (visibility)`).toBe("visible");
-      // the bust's plate (.pf) is 1.02 times as wide as it is tall
-      expect(Math.abs(face.width - 32 * 1.02), `${label}: mide ${face.width} px de ancho, no 32 × 1,02`).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(face.height - 32), `${label}: mide ${face.height} px de alto, no 32`).toBeLessThanOrEqual(0.5);
-      expect(face.inWindow, `${label}: se sale de la ventana`).toBe(true);
-      // nothing is drawn over the bust: no rule at its foot (owner, 13-dic)
-      expect(face.borderBottom, `${label}: lleva una raya al pie del busto`).toBe("0px");
+    expect(m.players, `${width} px: un solo reproductor a la vista`).toBe(1);
+    expect(m.men, `${width} px: faltan luchadores`).toHaveLength(2);
+    m.men.forEach((man, i) => {
+      const label = `${width} px, ${i === 0 ? "rojo" : "azul"}`;
+      expect(man.height, `${label}: sin figura`).toBeGreaterThan(100);
+      expect(man.head, `${label}: la cabeza se sale por arriba`).toBe(true);
+      expect(man.sides, `${label}: se sale por un lado`).toBe(true);
     });
   }
 });
@@ -108,7 +101,7 @@ test("d-15 · el apellido sale entero, sin «…»", async ({ page, context, bas
   for (const width of PHONE_WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
     const names = await settled(() =>
-      page.locator(".dir .fstrip .film__nm").evaluateAll((els) =>
+      page.locator(".dir .fstrip .pfilm__nm").evaluateAll((els) =>
         els.map((el) => {
           const cs = getComputedStyle(el);
           return {
@@ -142,8 +135,8 @@ test("d-15 · apellidos largos", async ({ page, context, baseURL }) => {
     for (const pair of LONG_PAIRS) {
       const m = await settled(() =>
         page.evaluate((pair) => {
-          const els = [...document.querySelectorAll(".dir .fstrip .film__nm")] as HTMLElement[];
-          const now = document.querySelector(".dir .fstrip .film__now") as HTMLElement;
+          const els = [...document.querySelectorAll(".dir .fstrip .pfilm__nm")] as HTMLElement[];
+          const now = document.querySelector(".dir .fstrip .pfilm__now") as HTMLElement;
           const undo: (() => void)[] = [];
           els.forEach((el, i) => {
             const node = el.firstChild as Text;
@@ -214,7 +207,7 @@ test("d-15 · el reloj no pisa cifras, caras ni apellidos", async ({ page, conte
   for (const pair of LONG_PAIRS) {
     const m = await settled(() =>
       page.evaluate((pair) => {
-        const strip = document.querySelector(".dir .fstrip .film__now") as HTMLElement;
+        const strip = document.querySelector(".dir .fstrip .pfilm__now") as HTMLElement;
         const undo: (() => void)[] = [];
         const put = (el: Element, text: string) => {
           const node = el.firstChild as Text;
@@ -224,8 +217,8 @@ test("d-15 · el reloj no pisa cifras, caras ni apellidos", async ({ page, conte
             node.data = before;
           });
         };
-        const names = [...strip.querySelectorAll(".film__nm")];
-        const nums = [...strip.querySelectorAll(".num")];
+        const names = [...strip.querySelectorAll(".pfilm__nm")];
+        const nums = [...strip.querySelectorAll(".pfilm__num")];
         names.forEach((el, i) => put(el, pair[i]));
         // three digits: the widest figure a fight's significant strikes reach
         nums.forEach((el) => put(el, "119"));
@@ -238,15 +231,15 @@ test("d-15 · el reloj no pisa cifras, caras ni apellidos", async ({ page, conte
         const overlap = (a: Box, b: Box) =>
           Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
           Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
-        const clock = strip.querySelector(".film__clk") as HTMLElement;
+        const clock = strip.querySelector(".pfilm__clk") as HTMLElement;
         const c = clock.getBoundingClientRect();
         // the figures and the surnames by their text (their grid cells stretch to the middle);
         // the faces by their box
         const pieces = [
           ...nums.map((el) => ({ what: `cifra «${el.textContent}»`, box: textBox(el) })),
           ...names.map((el) => ({ what: `apellido «${el.textContent}»`, box: textBox(el) })),
-          ...[...strip.querySelectorAll(".film__av")].map((el, i) => ({
-            what: `cara ${i === 0 ? "roja" : "azul"}`,
+          ...[...strip.querySelectorAll(".pfilm__mk")].map((el, i) => ({
+            what: `marca ${i === 0 ? "roja" : "azul"}`,
             box: el.getBoundingClientRect(),
           })),
         ];
@@ -269,45 +262,13 @@ test("d-15 · el reloj no pisa cifras, caras ni apellidos", async ({ page, conte
   }
 });
 
-test("d-15 · por encima de 600 px el marcador sigue en una fila", async ({ page, context, baseURL }) => {
+test("por encima de 600 px la película va en «Combate a combate» y la tira no se ve", async ({ page, context, baseURL }) => {
   test.setTimeout(120_000);
   await openCombate(page, context, baseURL);
-  for (const width of [768, 1280] as const) {
+  for (const width of [601, 768, 1280] as const) {
     await page.setViewportSize({ width, height: 900 });
-    const m = await settled(() =>
-      page.evaluate(() => {
-        const now = document.querySelector(".dir .datos__b .film__now") as HTMLElement | null;
-        const strip = document.querySelector(".dir .fstrip") as HTMLElement | null;
-        return {
-          found: now != null,
-          display: now ? getComputedStyle(now).display : null,
-          stripDisplay: strip ? getComputedStyle(strip).display : null,
-          faces: now
-            ? [...now.querySelectorAll(".film__av")].map((el) => {
-                const cs = getComputedStyle(el);
-                const r = el.getBoundingClientRect();
-                return {
-                  shown: cs.display !== "none" && cs.visibility === "visible" && el.getClientRects().length > 0,
-                  width: Math.round(r.width * 10) / 10,
-                  height: Math.round(r.height * 10) / 10,
-                  borderBottom: cs.borderBottomWidth,
-                };
-              })
-            : [],
-        };
-      }),
-    );
-    expect(m.found, `${width} px: no está la película de «Combate a combate»`).toBe(true);
-    expect(m.display, `${width} px: el marcador de la película no es una fila (flex)`).toBe("flex");
-    expect(m.stripDisplay, `${width} px: la tira del móvil se ve también aquí`).toBe("none");
-    expect(m.faces, `${width} px: la película no tiene las dos caras`).toHaveLength(2);
-    m.faces.forEach((face, i) => {
-      const label = `${width} px, cara ${i === 0 ? "roja" : "azul"}`;
-      expect(face.shown, `${label}: no se ve`).toBe(true);
-      // the bust's plate (.pf) is 1.02 times as wide as it is tall
-      expect(Math.abs(face.width - 40 * 1.02), `${label}: mide ${face.width} px de ancho, no 40 × 1,02`).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(face.height - 40), `${label}: mide ${face.height} px de alto, no 40`).toBeLessThanOrEqual(0.5);
-      expect(face.borderBottom, `${label}: lleva una raya al pie del busto`).toBe("0px");
-    });
+    await expect(page.locator(".dir .fstrip"), `${width} px: la tira del móvil se ve también aquí`).toBeHidden();
+    await expect(page.locator(".dir .datos__b .pfilm__player"), `${width} px`).toBeVisible();
+    await expectNoHorizontalOverflow(page, `/en-vivo «combate» a ${width} px`);
   }
 });
