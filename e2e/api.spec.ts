@@ -36,15 +36,17 @@ test("GET /api/health → 200 sin consultar la BD", async ({ request }) => {
   expect(body.db).toBe("skipped");
 });
 
-// PRESUPUESTO DEL LIMITADOR (fase 13). El freno es 5 peticiones/10 s + 20/60 s
-// POR BUCKET Y POR IP (src/lib/request-security.ts:71-74), los buckets son
-// independientes por ruta, y este fichero es el ÚNICO consumidor de cupo de toda
-// la suite: seo.spec.ts no toca ninguna /api/, y las ~190 navegaciones de
-// routes.spec.ts tampoco, porque sin tecleo no hay fetch a los buscadores y sin
-// favoritos en localStorage no hay fetch a /api/fighters/upcoming.
-// Gasto tras la fase 13A: search 1 · fighters-search 1 · eventos-search 1 ·
-// upcoming 1 · contacto 4 · predict 0. (gyms y maestro se quitaron el
-// 11-oct-2026; sus 404 no llegan a ningún limitador.)
+// RATE LIMITER BUDGET (phase 13). The brake is 5 requests/10 s + 20/60 s PER
+// BUCKET AND PER IP (src/lib/request-security.ts:71-74), one bucket per route.
+// This file is NOT its only consumer: contacto.spec.ts sends one real POST to
+// /api/contacto ([banco-1], from an IP of its own, so it takes nothing from the
+// 4 here), and buscadores.spec.ts and favoritos.spec.ts make real requests to
+// the searches and to /api/fighters/upcoming from this same IP. Plain
+// navigations (routes.spec.ts, seo.spec.ts) spend none: no typing, no search
+// fetch; no favourites in localStorage, no upcoming fetch.
+// Spent by THIS file: search 1 · fighters-search 1 · eventos-search 1 ·
+// upcoming 1 · contacto 4 · predict 0. (gyms and maestro were removed on
+// 11-oct-2026; their 404s never reach a limiter.)
 // (predict gasta CERO: Playwright no manda Origin ni Referer, así que ese POST
 // muere en el guard de origen ANTES del limitador. Ver más abajo.)
 //
