@@ -4,6 +4,28 @@ import { sql } from "@/lib/db";
 import { sinRellenoRetiradoSql } from "@/lib/event-tier";
 import { SITE_URL as SITE } from "@/lib/site-url";
 
+// [crece-1] Real dates only: Google stops trusting every lastmod of a site that
+// lies in some. `fighters.updated_at` is NOT one: a clean-up job stamped 1,498
+// fighters on the same day (measured 31-dic-2026). What does change these pages:
+//  · a fighter: the last finished bout;
+//  · a past event: the night it ended (the day after `event_date`, UTC);
+//  · a future event: the last change in its card or its odds.
+// Without one of those the page goes without a date, never with an invented one.
+const FIGHTERS_SQL = `
+  SELECT f.id, to_char(max(e.event_date) + 1, 'YYYY-MM-DD') AS changed
+  FROM fighters f
+  LEFT JOIN fights x ON f.id IN (x.fighter_red_id, x.fighter_blue_id)
+    AND x.status IS DISTINCT FROM 'cancelled'
+  LEFT JOIN events e ON e.id = x.event_id AND e.event_date < CURRENT_DATE
+  GROUP BY f.id ORDER BY f.id`;
+const EVENTS_SQL = `
+  SELECT e.id, to_char(CASE WHEN e.event_date < CURRENT_DATE THEN e.event_date + 1
+    ELSE (SELECT max(x.updated_at)::date FROM fights x WHERE x.event_id = e.id) END, 'YYYY-MM-DD') AS changed
+  FROM events e WHERE ${sinRellenoRetiradoSql("e")} ORDER BY e.id`;
+
+type Row = { id: number; changed: string | null };
+const dated = (row: Row) => (row.changed ? { lastModified: row.changed } : {});
+
 // Páginas estáticas + un nodo por cada perfil de luchador y cada evento (leídos en vivo
 // de Neon). Si la BD no responde, degradamos a solo las rutas estáticas para que
 // /sitemap.xml nunca rompa.
@@ -50,21 +72,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     const [fighters, events] = await Promise.all([
-      sql<{ id: number }>("SELECT id FROM fighters ORDER BY id"),
+      sql<Row>(FIGHTERS_SQL),
       // [d-relleno] Sin las veladas de relleno que ufc.com retira (pasadas y
       // sin un combate activo): su ficha sigue abriendo, pero no se anuncia.
-      sql<{ id: number }>(
-        `SELECT e.id FROM events e WHERE ${sinRellenoRetiradoSql("e")} ORDER BY e.id`,
-      ),
+      sql<Row>(EVENTS_SQL),
     ]);
 
     const fighterRoutes: MetadataRoute.Sitemap = fighters.map((row) => ({
       url: `${SITE}/fighters/${row.id}`,
+      ...dated(row),
       changeFrequency: "weekly",
       priority: 0.6,
     }));
     const eventRoutes: MetadataRoute.Sitemap = events.map((row) => ({
       url: `${SITE}/eventos/${row.id}`,
+      ...dated(row),
       changeFrequency: "weekly",
       priority: 0.5,
     }));
