@@ -8,12 +8,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 // Found on 31-dic-2026 by stopping the base with the live page open.
 
 const pools: EventEmitter[] = [];
+const configs: { query_timeout?: number }[] = [];
 
 vi.mock("pg", () => ({
   Pool: class extends EventEmitter {
-    constructor() {
+    constructor(config: { query_timeout?: number }) {
       super();
       pools.push(this);
+      configs.push(config);
     }
     async query() {
       return { rows: [] };
@@ -23,6 +25,7 @@ vi.mock("pg", () => ({
 
 beforeEach(() => {
   pools.length = 0;
+  configs.length = 0;
   global.__mmaPool = undefined;
   global.__mmaWritePool = undefined;
   vi.stubEnv("DATABASE_URL", "postgres://x@localhost/x");
@@ -34,6 +37,11 @@ afterEach(() => {
   vi.restoreAllMocks();
   global.__mmaPool = undefined;
   global.__mmaWritePool = undefined;
+});
+
+it("una consulta sin respuesta se da por perdida a los 12 s, después de los 8 de Postgres", async () => {
+  await (await import("@/lib/db")).sql("SELECT 1");
+  expect(configs[0].query_timeout).toBe(12_000);
 });
 
 it.each([

@@ -42,6 +42,11 @@ function createPool() {
     // min), que es el umbral que de verdad importa no cruzar.
     idleTimeoutMillis: 60_000,
     connectionTimeoutMillis: 10_000,
+    // [seg-5] El mismo tope, contado aquí: si el cable se corta sin avisar, los
+    // 8 s de Postgres no llegan nunca y la consulta se quedaría colgada, con
+    // todos los que comparten esa lectura. Lo cuenta el cliente: no viaja a la
+    // base, así que PgBouncer no lo ve (no es un parámetro de arranque).
+    query_timeout: STATEMENT_TIMEOUT_MS + 4_000,
     // Corta en Postgres cualquier consulta que pase de 8 s. Sin esto no había
     // tope en NINGUNA capa: una consulta lenta retiene 1 de las 3 conexiones de
     // la instancia hasta que Postgres se canse, y con tres así la instancia se
