@@ -269,6 +269,48 @@ test("d-15 · el reloj no pisa cifras, caras ni apellidos", async ({ page, conte
   }
 });
 
+// The judge of 31-dic: with 100 strikes or more the axis lost its first figure, and at 768 px the
+// line ran over the blue fighter.
+test("los números del eje salen enteros con tres cifras, y la gráfica no pisa a los luchadores", async ({ page, context, baseURL }) => {
+  test.setTimeout(120_000);
+  await openCombate(page, context, baseURL);
+  for (const width of [320, 390, 600, 601, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const m = await settled(() =>
+      page.evaluate(() => {
+        const player = [...document.querySelectorAll(".dir .pfilm__player")].find((el) => el.getClientRects().length > 0)!;
+        const box = (sel: string) => player.querySelector(sel)!.getBoundingClientRect();
+        const stage = box(".pfilm__stage");
+        const plot = box(".pfilm__plot");
+        // the figure as painted: the photo is «contain» inside a wider, transparent box
+        const body = (sel: string) => {
+          const man = player.querySelector(sel)!;
+          const img = (man.matches("img") ? man : man.querySelector("img")) as HTMLImageElement;
+          const r = img.getBoundingClientRect();
+          const w = Math.min(r.width, (r.height * img.naturalWidth) / img.naturalHeight);
+          const mid = (r.left + r.right) / 2;
+          return { left: mid - w / 2, right: mid + w / 2, bottom: r.bottom, loaded: img.naturalWidth > 0 };
+        };
+        const red = body(".pfilm__man--r");
+        const blue = body(".pfilm__man--b");
+        const ticks = [...player.querySelectorAll(".pfilm__tick b")];
+        ticks.forEach((el) => ((el.firstChild as Text).data = "200"));
+        return {
+          cut: ticks.filter((el) => el.getBoundingClientRect().left < stage.left).length,
+          ticks: ticks.length,
+          loaded: red.loaded && blue.loaded,
+          // side by side (8 px: half of the last mark), or the chart under the figures (phone)
+          clear: plot.top >= Math.max(red.bottom, blue.bottom) - 60 || (plot.right + 8 <= blue.left && plot.left >= red.right),
+        };
+      }),
+    );
+    expect(m.loaded, `${width} px: las fotos no han cargado`).toBe(true);
+    expect(m.ticks, `${width} px: sin números en el eje`).toBeGreaterThan(1);
+    expect(m.cut, `${width} px: números del eje cortados`).toBe(0);
+    expect(m.clear, `${width} px: la gráfica pisa a un luchador`).toBe(true);
+  }
+});
+
 test("por encima de 600 px la película va en «Combate a combate» y la tira no se ve", async ({ page, context, baseURL }) => {
   test.setTimeout(120_000);
   await openCombate(page, context, baseURL);

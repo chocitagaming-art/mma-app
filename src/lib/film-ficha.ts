@@ -42,9 +42,12 @@ import { ENDED_WAIT, REST_WORD } from "@/lib/live-clock";
 export type FichaFilmTotals = { red: FilmCornerTotals; blue: FilmCornerTotals };
 
 /**
- * filmTotals, with the submission attempts read like the takedowns: ESPN's LAST
- * figure for the corner, not the running maximum of the live samples. Never
- * above what the marks add up to (the cap only takes away).
+ * filmTotals, with the submission attempts and the knockdowns read like the
+ * takedowns: ESPN's LAST figure for the corner, not the running maximum of the
+ * live samples. Never above what the marks add up to (the cap only takes away).
+ * Knockdowns since 31-dic: in 18724 ESPN gave Topuria one and withdrew it; the
+ * film said «Caída: 1» beside a table with 0, and the record says 0. Of the 128
+ * corners with one, that is the only one withdrawn: the last figure is right.
  */
 export function fichaFilmTotals(
   samples: readonly FightTimelineSample[],
@@ -53,7 +56,7 @@ export function fichaFilmTotals(
   timeline: FightTimeline,
 ): FichaFilmTotals {
   const live = filmTotals(samples, redId, blueId, timeline);
-  const lastOf = (id: number | null, key: "sub" | "tdl"): number | null => {
+  const lastOf = (id: number | null, key: "sub" | "tdl" | "kd"): number | null => {
     if (id == null) return null;
     for (let i = samples.length - 1; i >= 0; i--) {
       const value = samples[i].byFighter[String(id)]?.[key];
@@ -69,6 +72,7 @@ export function fichaFilmTotals(
     ...t,
     td: cap(t.td, lastOf(id, "tdl")),
     sub: cap(t.sub, lastOf(id, "sub")),
+    kd: cap(t.kd, lastOf(id, "kd")),
   });
   return { red: corner(live.red, redId), blue: corner(live.blue, blueId) };
 }
@@ -76,23 +80,19 @@ export function fichaFilmTotals(
 const MARK_ID = /^(red|blue)-(?:kd|td|sub)-(\d+)$/;
 
 /**
- * The marks of the fight page: takedowns and submission attempts capped, per
+ * The marks of the fight page: takedowns, attempts and knockdowns capped, per
  * corner, at the final figure. The FIRST ones stay (a correction always
  * withdraws the last one credited). A mark ×2 over budget keeps its id and
  * drops to ×1. Glyphs stacked on the same point close the gap a withdrawn one
  * leaves (the knockdown ring, level 0, never moves).
  */
 export function fichaFilmMarks(marks: readonly FilmMark[], totals: FichaFilmTotals): FilmMark[] {
-  const budget: Record<FilmCorner, { td: number; sub: number }> = {
-    red: { td: totals.red.td, sub: totals.red.sub },
-    blue: { td: totals.blue.td, sub: totals.blue.sub },
+  const budget: Record<FilmCorner, { td: number; sub: number; kd: number }> = {
+    red: { td: totals.red.td, sub: totals.red.sub, kd: totals.red.kd },
+    blue: { td: totals.blue.td, sub: totals.blue.sub, kd: totals.blue.kd },
   };
   const kept: FilmMark[] = [];
   for (const mark of marks) {
-    if (mark.kind === "kd") {
-      kept.push(mark);
-      continue;
-    }
     const left = budget[mark.corner][mark.kind];
     const count = Math.min(mark.count, Math.max(0, left));
     if (count <= 0) continue;

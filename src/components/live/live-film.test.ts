@@ -212,6 +212,14 @@ describe("LiveFilm · la tira del móvil (opción D)", () => {
     expect(cssFontSizePx(css, ".dir .fstrip__more", 390)).toBeGreaterThanOrEqual(12);
   });
 
+  it("CSS: en el ordenador (≥ 901 px) la película va a todo lo ancho y delante de las cifras", () => {
+    for (const w of [901, 1440]) {
+      expect(cssDecl(css, ".dir .datos__g:has(> .datos__b > .pfilm)", "grid-template-columns", w), `a ${w}`).toBe("minmax(0,1fr)");
+      expect(cssDecl(css, ".dir .datos__g > .datos__b:has(> .pfilm)", "order", w), `a ${w}`).toBe("-1");
+    }
+    expect(cssDecl(css, ".dir .datos__g > .datos__b:has(> .pfilm)", "order", 600)).toBeNull();
+  });
+
   it("CSS: a ≤ 600 px «La película» sale UNA vez: el título del bloque de abajo se oculta si lleva la película", () => {
     const sel = ".dir .datos__b > .blk-h:has(+ .pfilm) > h3";
     for (const w of [600, 390, 360]) expect(cssDecl(css, sel, "display", w), `a ${w}`).toBe("none");

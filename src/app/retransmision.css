@@ -2017,13 +2017,14 @@ textarea.inp{min-height:216px;resize:vertical}
 /* no body photo: the bust stands on the cage too, without the little framed square */
 .pfilm__fig[data-photo-kind="headshot"] [data-testid="face-off-photo"]{width:100%}
 .pfilm__fig[data-photo-kind="headshot"] [data-testid="face-off-photo"]>div{width:100%;height:auto;aspect-ratio:1;border:0;border-radius:0;background:none;-webkit-mask:linear-gradient(currentColor 70%,transparent);mask:linear-gradient(currentColor 70%,transparent)}
-.pfilm__plot{position:absolute;z-index:2;left:calc(18% + 28px);right:calc(18% + 14px);top:calc(20% + 34px);bottom:calc(3% + 10px)}
+/* never under 162 px a side: the figures stop shrinking at 180 (below 900 px the line ran over the blue one) */
+.pfilm__plot{position:absolute;z-index:2;left:calc(max(18%,162px) + 28px);right:calc(max(18%,162px) + 14px);top:calc(20% + 34px);bottom:calc(3% + 10px)}
 @container (width < 640px){
   .pfilm__stage{height:480px}
   .pfilm__stage::after{background:linear-gradient(transparent 30%,var(--bg) 58%)}
   /* room over the head: the one who wins grows 3 % from the feet */
   .pfilm__man{width:34%;height:51%;bottom:44%}
-  .pfilm__plot{left:28px;right:14px;top:calc(55% + 34px);bottom:10px}
+  .pfilm__plot{left:38px;right:14px;top:calc(55% + 34px);bottom:10px}
 }
 .pfilm__plot b,.pfilm__pulse b{font:800 12px/1 var(--f-display);font-stretch:110%;color:var(--ink-2);font-variant-numeric:tabular-nums}
 .pfilm__tick{position:absolute;left:0;right:0;height:1px;background:repeating-linear-gradient(90deg,var(--rule) 0 2px,transparent 2px 6px)}
