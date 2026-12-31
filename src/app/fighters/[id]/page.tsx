@@ -16,6 +16,7 @@ import { getFighterRankingHistory, getRankings } from "@/lib/queries/rankings";
 import { getSkillRadarEntries } from "@/lib/queries/skill-radar";
 import { buildResultsTicker } from "@/lib/results-ticker";
 import { parseId } from "@/lib/route-params";
+import { fighterMeta } from "@/lib/seo-meta";
 import { buildFighterJsonLd, serializeJsonLd } from "@/lib/structured-data";
 import { getUfcShorts } from "@/lib/ufc-shorts";
 
@@ -81,8 +82,7 @@ export async function generateMetadata({
   // «Bruno Silva · Peso Medio».
   const displayName = fighterDisplayName(detail.fighter.name, detail.homonymWeightClass);
   return {
-    title: displayName,
-    description: `Historial de peleas y estadísticas agregadas de rendimiento de ${displayName}.`,
+    ...fighterMeta(detail, displayName),
     // Canónica con el id NUMÉRICO ya parseado, no con el texto de la ruta:
     // /fighters/06493 y /fighters/006493 sirven la MISMA ficha con un 200
     // (comprobado en producción el 28-jul-2026), y sin esto Google ve varias

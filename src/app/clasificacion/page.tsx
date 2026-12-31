@@ -33,8 +33,9 @@ import "./clasificacion.css";
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  title: "Clasificación",
-  description: "Rankings oficiales de UFC: libra por libra y clasificación por cada división.",
+  title: "Ranking UFC: campeones y top 15 por división",
+  description:
+    "Los rankings oficiales de la UFC: el libra por libra y la clasificación de cada división, con su campeón y su top 15, masculina y femenina.",
   alternates: { canonical: "/clasificacion" },
 };
 

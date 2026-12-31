@@ -6,7 +6,7 @@ import { CONTACTO_EMAIL, CONTACTO_MAILTO, LegalPage, LegalSection } from "@/comp
 export const metadata: Metadata = {
   title: "Privacidad",
   description:
-    "Qué datos trata MMA STATUS y cuáles no: sin cuentas, esta web no pone cookies y no hay publicidad. Qué se guarda en tu navegador, qué hace el reproductor de YouTube de los vídeos, qué servidores de imágenes intervienen y cómo borrarlo.",
+    "Sin cuentas ni publicidad, y esta web no pone cookies: qué se guarda en tu navegador, qué hace el reproductor de YouTube de los vídeos y cómo borrarlo.",
   alternates: { canonical: "/privacidad" },
 };
 

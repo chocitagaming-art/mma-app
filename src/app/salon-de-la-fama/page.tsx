@@ -10,9 +10,9 @@ import { getHallOfFame, type HofInductee } from "@/lib/queries/hall-of-fame";
 import "./salon.css";
 
 export const metadata: Metadata = {
-  title: "Salón de la Fama",
+  title: "Salón de la Fama de la UFC: las leyendas",
   description:
-    "El UFC Hall of Fame: las leyendas del octágono por alas (Moderna, Pionera, Contribuidora y de Combate).",
+    "Quién está en el UFC Hall of Fame: las leyendas del octágono con su año de ingreso, por alas (Moderna, Pionera, Contribuidora y de Combate).",
   alternates: { canonical: "/salon-de-la-fama" },
 };
 

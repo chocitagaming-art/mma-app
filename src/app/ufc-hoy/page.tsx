@@ -53,7 +53,7 @@ import "./ufc-hoy.css";
 // 🪤 ufc-hoy.css hangs from .uh (a route's CSS stays loaded after a client
 // navigation).
 export const metadata: Metadata = {
-  title: "¿Hay UFC hoy?",
+  title: "¿Hay UFC hoy? Hora en España y dónde verlo",
   description:
     "Si hay UFC hoy, a qué hora empieza en España y dónde verlo. Cartelera completa, horarios peninsulares y cuenta atrás para la próxima velada.",
   alternates: { canonical: "/ufc-hoy" },
