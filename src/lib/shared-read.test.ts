@@ -55,6 +55,19 @@ describe("sharedRead", () => {
     expect(await Promise.all(waiting)).toEqual(Array(8).fill("ok"));
   });
 
+  it("🔴 a read that never comes back does not hang the rest: after 10 s they ask again", async () => {
+    const read = vi.fn<() => Promise<string>>().mockReturnValueOnce(new Promise(() => {})).mockResolvedValue("ok");
+    const shared = sharedRead(TTL, read);
+    void shared();
+    await vi.advanceTimersByTimeAsync(9_999);
+    void shared();
+    expect(read).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await shared()).toBe("ok");
+    expect(await shared()).toBe("ok");
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   it("a failure reaches everybody waiting, is not kept, and the next one asks again", async () => {
     const read = vi.fn<() => Promise<string>>().mockRejectedValueOnce(new Error("base caída")).mockResolvedValue("ok");
     const shared = sharedRead(TTL, read);

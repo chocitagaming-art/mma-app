@@ -96,6 +96,12 @@ export function getPool(): Pool {
           console.error("[db] no se pudo fijar statement_timeout", error);
         });
     });
+    // [seg-5] Una conexión en reposo que corta la base (un reinicio, Neon al
+    // dormirse) llega aquí. Sin nadie escuchando, Node la lanza como
+    // uncaughtException. El pool ya la descarta y abre otra.
+    pool.on("error", (error) => {
+      console.error("[db] conexión en reposo cortada", error.message);
+    });
     global.__mmaPool = pool;
   }
   return global.__mmaPool;

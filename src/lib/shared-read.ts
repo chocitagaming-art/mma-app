@@ -15,13 +15,20 @@
 //
 // 🪤 What it returns is SHARED between requests: never change it.
 
+/**
+ * Nobody joins a read that has been out this long: on a dead socket it may never
+ * come back (statement_timeout is the server's, 8 s), and without this one hung
+ * read would leave everybody waiting for ever, not just whoever asked.
+ */
+const JOIN_MAX_MS = 10_000;
+
 type Entry<T> = { key: string; at: number; pending: boolean; value: Promise<T> };
 
 /**
  * `read` for one key at a time (the night's event): another key takes its place,
  * so it never grows. The window counts from the moment the read STARTED: nobody
  * gets data older than `ttlMs` plus what the read took. While one is in flight
- * everybody waits for that one, however slow it is.
+ * everybody waits for that one, up to JOIN_MAX_MS.
  *
  * With `ttlMs` 0 it keeps nothing, it only joins those who ask at the same time.
  * For the reads behind unstable_cache: when its entry expires, EVERY request that
@@ -36,7 +43,7 @@ export function sharedRead<A extends unknown[], T>(
 
   const shared = (...args: A): Promise<T> => {
     const key = JSON.stringify(args);
-    if (entry && entry.key === key && (entry.pending || Date.now() - entry.at < ttlMs)) {
+    if (entry?.key === key && Date.now() - entry.at < (entry.pending ? JOIN_MAX_MS : ttlMs)) {
       return entry.value;
     }
     const mine: Entry<T> = { key, at: Date.now(), pending: true, value: read(...args) };

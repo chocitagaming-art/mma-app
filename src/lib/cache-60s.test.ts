@@ -79,6 +79,17 @@ describe("cache-60s: the TTL of the event and fight detail", () => {
   });
 });
 
+// [seg-5] unstable_cache does not join those who arrive as the entry expires:
+// with 5,000 people, 596 reads of the event's page in 25 s instead of one.
+describe("cache-60s: when they expire, one read for everybody", () => {
+  it.each([
+    ["lib/queries/events.ts", "getEventDetailUncached", "event-detail"],
+    ["lib/queries/live.ts", "getLiveEventCandidateUncached", "live-event-candidate"],
+  ])("🔴 %s: unstable_cache(sharedRead(0, %s), [\"%s\"])", (path, reader, key) => {
+    expect(code(path).replace(/\s+/g, "")).toContain(`unstable_cache(sharedRead(0,${reader}),["${key}"]`);
+  });
+});
+
 // ── /en-vivo's server chain ────────────────────────────────────────────────
 
 const SRC = fileURLToPath(new URL("..", import.meta.url));
