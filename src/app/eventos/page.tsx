@@ -32,7 +32,7 @@ import "./eventos.css";
 export const metadata: Metadata = {
   title: "Cartelera UFC: próximos eventos y resultados",
   description:
-    "Calendario de la UFC: los próximos eventos con su cartelera, el día y la hora en España, y los resultados de todas las veladas anteriores.",
+    "Calendario de la UFC: la próxima velada con su horario en España, los eventos que vienen con su fecha y su cartelera, y los resultados de los pasados.",
   alternates: { canonical: "/eventos" },
 };
 
