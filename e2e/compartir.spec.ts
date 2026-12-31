@@ -17,6 +17,8 @@ for (const path of PAGES) {
     const meta = (key: string) =>
       page.locator(`meta[property="${key}"], meta[name="${key}"]`).first().getAttribute("content");
     const url = new URL((await meta("og:image"))!);
+    // the chat asks for this address as it is, so the domain counts too
+    expect(url.origin).toBe("https://mmastatus.app");
     expect(url.pathname).toBe(`${path}/opengraph-image`);
     expect(await meta("og:title")).toBeTruthy();
     expect(await meta("twitter:card")).toBe("summary_large_image");
