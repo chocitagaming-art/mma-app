@@ -1,5 +1,7 @@
 import { defineConfig, type ReporterDescription } from "@playwright/test";
 
+import { BLOCKED_KEYS_ENV } from "./scripts/megatest-lib.mjs";
+
 // F6 (Tanda 4): suite E2E de aceptación. Barre las 18 rutas de página en 3
 // viewports (3 proyectos, «*-dark») + smoke de las 9 rutas API. Hasta d-9
 // («todo negro», 8-dic-2026) eran 3 × 2 temas; el tema claro ya no existe. Asertos DUROS:
@@ -102,7 +104,10 @@ export default defineConfig({
           // /en-vivo's canned live states (src/lib/live-snapshot.ts): the
           // cookie en_vivo_fixture picks one; e2e/directo-sin-recarga.spec.ts
           // goes red without it.
-          env: { UFC_TV_FIXTURE: "loop", UFC_SHORTS_FIXTURE: "list", EN_VIVO_FIXTURE: "1" },
+          //
+          // BLOCKED_KEYS_ENV: the contact form's write URL and the Anthropic key,
+          // dead, so that Next does not take the real ones from .env.local.
+          env: { ...BLOCKED_KEYS_ENV, UFC_TV_FIXTURE: "loop", UFC_SHORTS_FIXTURE: "list", EN_VIVO_FIXTURE: "1" },
         },
       }
     : {}),

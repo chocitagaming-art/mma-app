@@ -1,13 +1,16 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
+import { BLOCKED_KEYS_ENV } from "../scripts/megatest-lib.mjs";
 import { esperarHidratacion, expectNoHorizontalOverflow } from "./helpers";
 
 // Remodelación s22 (Tanda 3, «páginas tranquilas»): /contacto in the design of
 // final/contacto.html and its four states: writing, error, sending and sent.
 //
-// 🛑 /api/contacto is ALWAYS answered here by page.route: the e2e suite runs
-// against the REAL Neon and a real POST would leave rubbish in the owner's
-// inbox (routes.spec.ts). The API contract lives in api.spec.ts.
+// 🛑 /api/contacto is answered here by page.route: the e2e suite runs against
+// the REAL Neon and a real POST would leave rubbish in the owner's inbox
+// (routes.spec.ts). The one exception is the last describe, which only sends
+// when the server is known to have no write key. The API contract lives in
+// api.spec.ts.
 
 const OK_MAIL = "carlos@correo.es";
 const OK_MSG = "Echo de menos poder comparar dos eventos entre sí.";
@@ -130,4 +133,35 @@ test("/contacto: a 768 px todo enlace y botón de la página mide al menos 32 ×
   );
   expect(pequenos, "táctiles por debajo de 32 px").toEqual([]);
   await expectNoHorizontalOverflow(page, "/contacto a 768 px");
+});
+
+// [banco-1] The only REAL submission of the suite: the test server has no write
+// key (BLOCKED_KEYS_ENV), so it must fail, with its message.
+test.describe("sin-clave-de-escritura", () => {
+  // An address of its own, so that it does not eat into the 5 POSTs per 10 s
+  // that api.spec.ts spends on the same route.
+  test.use({ serviceWorkers: "block", extraHTTPHeaders: { "x-real-ip": "192.0.2.1" } });
+
+  test("/contacto: en el servidor de pruebas, un envío de verdad falla y no llega a la base real", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "escritorio-dark", "one real submission is enough");
+    // Only the megatest's flags prove whose server answers: started by
+    // Playwright, never reused (playwright.config.ts), and this build at HEAD
+    // (e2e/global-setup.ts). smoke-prod.yml or a server left alive: skipped.
+    test.skip(
+      process.env.E2E_FRESH_SERVER !== "1" || !process.env.E2E_EXPECT_VERSION || !testInfo.config.webServer,
+      "el servidor no lo ha arrancado esta corrida: un envío podría llegar a la base real",
+    );
+    // BEFORE sending anything: without the block, this test would write there.
+    expect(testInfo.config.webServer?.env).toMatchObject(BLOCKED_KEYS_ENV);
+
+    await abrir(page);
+    await page.locator("#email").fill("prueba@example.invalid");
+    await page.locator("#mensaje").fill("Prueba automática: este mensaje no debe guardarse.");
+    const answer = page.waitForResponse("**/api/contacto");
+    await page.getByRole("button", { name: /Enviar mensaje/ }).click();
+    expect((await answer).status()).toBe(500);
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText(/No se pudo enviar el mensaje/);
+  });
 });
