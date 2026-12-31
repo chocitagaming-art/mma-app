@@ -77,6 +77,49 @@ describe("eventMeta", () => {
     expect(a.title.absolute).toBe("UFC Fight Night: Rivales por anunciar · Sáb 20 feb");
     expect(b.title.absolute).not.toBe(a.title.absolute);
     expect(a.description).not.toMatch(/TBD|dónde verlo/);
+    expect(a.description).toMatch(/ y los horarios en cuanto se anuncien\.$/);
+  });
+
+  describe("no rivals yet, and the card starts after midnight in Spain", () => {
+    // 01:00 UTC is 02:00 in Spain, already on the Sunday: the night takes two days to name
+    const tbd = (eventDate: string, nextDay: string, bouts: EventDetail["bouts"] = []) =>
+      eventMeta(
+        event({
+          ...NO_TIMES,
+          name: "UFC Fight Night: TBD vs. TBD",
+          eventDate,
+          startTime: `${nextDay} 01:00:00+00`,
+          bouts,
+        }),
+        BEFORE,
+      );
+
+    it("each one has its own title, with the short day when the whole night does not fit", () => {
+      expect(tbd("2027-03-06", "2027-03-07").title.absolute).toBe(
+        "UFC Fight Night: Rivales por anunciar · Sáb 6 mar | MMA STATUS",
+      );
+      expect(tbd("2027-02-20", "2027-02-21").title.absolute).toBe(
+        "UFC Fight Night: Rivales por anunciar · Sáb 20 feb",
+      );
+    });
+
+    it("the description fits, and does not leave for later the hour it has just given", () => {
+      const { description } = tbd("2027-03-06", "2027-03-07");
+      expect(description).toBe(
+        "UFC Fight Night: Rivales por anunciar, la noche del sáb 6 al dom 7 mar, a las 02:00 (hora de España). Aquí saldrá la cartelera en cuanto se anuncie.",
+      );
+      // the longest one: the night crosses the month
+      const longest = tbd("2027-02-27", "2027-02-28").description.length;
+      expect(Math.max(description.length, longest, tbd("2027-07-31", "2027-08-01").description.length)).toBeLessThanOrEqual(160);
+    });
+
+    it("with bouts already on the card, it does not say the card is still to come", () => {
+      const meta = tbd("2027-03-06", "2027-03-07", PENDING);
+      expect(meta.title.absolute).toContain("Sáb 6 mar");
+      expect(meta.description).toBe(
+        "Cartelera de UFC Fight Night, la noche del sáb 6 al dom 7 mar, a las 02:00 (hora de España). Los combates anunciados hasta ahora y dónde verlo.",
+      );
+    });
   });
 });
 
@@ -131,6 +174,7 @@ describe("fightTitle", () => {
     red: { name: "Charles Oliveira" },
     blue: { name: "Diego Lopes" },
     eventName: "UFC 335: Oliveira vs. Lopes",
+    eventDate: null as string | null,
     status: null as string | null,
     winnerId: null as number | null,
     method: null as string | null,
@@ -143,6 +187,26 @@ describe("fightTitle", () => {
     // a draw has a method and no winner: it is a result too
     expect(fightTitle({ ...fight, method: "Decision - Split" }, { card: null, withModel: false }).absolute).toBe(
       "Charles Oliveira vs Diego Lopes: resultado | MMA STATUS",
+    );
+  });
+
+  it("finished, and the card's name does not fit: the date tells a rematch apart, or at least the year", () => {
+    const title = (red: string, blue: string, eventDate: string) =>
+      fightTitle(
+        { ...fight, red: { name: red }, blue: { name: blue }, winnerId: 1, eventDate },
+        { card: "UFC Las Vegas · 14 jun", withModel: false },
+      ).absolute;
+    // 34 characters the pair
+    expect(title("Deiveson Figueiredo", "Brandon Moreno", "2020-12-12")).toBe(
+      "Deiveson Figueiredo vs Brandon Moreno: resultado (12 dic 2020)",
+    );
+    // 43 characters: only the year fits
+    expect(title("Antonio Rodrigo Nogueira", "Mauricio Rua Jr", "2009-02-07")).toBe(
+      "Antonio Rodrigo Nogueira vs Mauricio Rua Jr: resultado (2009)",
+    );
+    // no room even for the year
+    expect(title("Antonio Rodrigo Nogueira", "Fabricio Werdum Silva", "2009-02-07")).toBe(
+      "Antonio Rodrigo Nogueira vs Fabricio Werdum Silva: resultado",
     );
   });
 

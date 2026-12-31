@@ -1,7 +1,8 @@
-import { eventDisplayName } from "@/lib/eventos-lista";
+import { eventDisplayName, splitEventName } from "@/lib/eventos-lista";
 import { formatRecord, formatWeightClass } from "@/lib/format";
 import { isMainEventFinished, resolveLivePhase } from "@/lib/live-event";
 import type { EventDetail, FighterDetail } from "@/lib/types";
+import { diaLogicoDeVelada } from "@/lib/ufc-today";
 import { pastDayText, veladaWhen, veladaWhenSentence } from "@/lib/velada-when";
 
 // [crece-1] What Google shows of the pages with an id: the name first, then the
@@ -52,11 +53,21 @@ export function eventMeta(event: EventMetaInput, now: Date): { title: SeoTitle; 
   const sentence = veladaWhenSentence(event)?.replace(/\u00a0/g, " ");
   const date = sentence ? `, ${sentence}${when?.time ? " (hora de España)" : ""}` : "";
   // ufc.com announces several «TBD vs. TBD» cards at once: without the day,
-  // their titles are all the same.
-  if (name !== event.name || event.bouts.length === 0) {
+  // their titles are all the same. «Noche del sáb 6 al dom 7 mar» does not fit
+  // after a Fight Night's name: there, the card's own day alone («Sáb 6 mar»).
+  const tbd = name !== event.name;
+  if (tbd || event.bouts.length === 0) {
+    const short = veladaWhen({ eventDate: diaLogicoDeVelada(event) });
+    const later = when?.time
+      ? "Aquí saldrá la cartelera en cuanto se anuncie."
+      : "Aquí saldrán la cartelera y los horarios en cuanto se anuncien.";
     return {
-      title: seoTitle(name, when ? [` · ${when.day}`] : []),
-      description: `${name}${date}. Aquí saldrá la cartelera con sus horarios en cuanto se anuncie.`,
+      title: seoTitle(name, when && short ? [` · ${when.day}`, ` · ${short.day}`] : []),
+      // The main event may still be open with other bouts already announced.
+      description:
+        event.bouts.length > 0
+          ? `Cartelera de ${splitEventName(event.name).brand ?? "la UFC"}${date}. Los combates anunciados hasta ahora y dónde verlo.`
+          : `${name}${date}. ${later}`,
     };
   }
   return {

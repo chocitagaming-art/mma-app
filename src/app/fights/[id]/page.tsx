@@ -72,13 +72,14 @@ export async function generateMetadata({
     };
   }
 
+  const withModel = showsModelBlock(fight);
   return {
     title: fightTitle(fight, {
       card: cardShortName(fight.eventName, fight.location, fight.eventDate),
-      withModel: showsModelBlock(fight),
+      withModel,
     }),
     // [d-19] By state: an upcoming bout is a preview, not a «resultado».
-    description: fightDescription(fight),
+    description: fightDescription(fight, { withModel }),
     // Canónica con el id NUMÉRICO ya parseado, no con el texto de la ruta:
     // /fights/03821 sirve el mismo combate con un 200. Estas fichas NO llevan
     // datos estructurados todavía (son 8.800 páginas y ni siquiera están en el
