@@ -1933,10 +1933,6 @@ textarea.inp{min-height:216px;resize:vertical}
   .pelea-film--dos .grip{padding:0 0 0 var(--s6);border-top:0;border-left:1px solid var(--rule)}
 }
 
-/* the old film's header and canvases (fight-timeline.tsx) were retired on 6-dic with the component.
-   This one rule stays: the /en-vivo film (live-film.tsx) is a <figure class="film"> and inherits it. */
-.film svg text{font-family:var(--f-display);font-stretch:112%;letter-spacing:.03em}
-
 /* the grip */
 .grip__h{margin:0;font:800 1.35rem/1.05 var(--f-display);font-stretch:74%;text-transform:uppercase;text-wrap:balance;color:var(--ink)}
 .grip__s{margin:6px 0 0;font-size:.92rem;color:var(--ink-2)}
@@ -2018,16 +2014,22 @@ textarea.inp{min-height:216px;resize:vertical}
 .pfilm__man--r{left:0}
 .pfilm__man--b{right:0}
 .pfilm__fig{width:100%;height:100%}
-/* no body photo: the bust stands on the cage too, without the little framed square */
+/* no body photo: the bust stands on the cage too, without the little framed square. !important: the square
+   comes from Tailwind utilities, a later layer that beats this one (31-dic: it had never applied) */
 .pfilm__fig[data-photo-kind="headshot"] [data-testid="face-off-photo"]{width:100%}
-.pfilm__fig[data-photo-kind="headshot"] [data-testid="face-off-photo"]>div{width:100%;height:auto;aspect-ratio:1;border:0;border-radius:0;background:none;-webkit-mask:linear-gradient(currentColor 70%,transparent);mask:linear-gradient(currentColor 70%,transparent)}
-.pfilm__plot{position:absolute;z-index:2;left:calc(18% + 28px);right:calc(18% + 14px);top:calc(20% + 34px);bottom:calc(3% + 10px)}
+.pfilm__fig[data-photo-kind="headshot"] [data-testid="face-off-photo"]>div{width:100%!important;height:auto!important;aspect-ratio:1;border:0!important;border-radius:0!important;background:none!important;-webkit-mask:linear-gradient(currentColor 70%,transparent);mask:linear-gradient(currentColor 70%,transparent)}
+/* never under 162 px a side: the figures stop shrinking at 180 (below 900 px the line ran over the blue one) */
+.pfilm__plot{position:absolute;z-index:2;left:calc(max(18%,162px) + 28px);right:calc(max(18%,162px) + 14px);top:calc(20% + 34px);bottom:calc(3% + 10px)}
+/* a bust fills its whole box (a body does not): the chart leaves it free, also when it steps in 14 px */
+@container (width >= 640px){
+  .pfilm__stage:has([data-photo-kind="headshot"]) .pfilm__plot{left:calc(max(20%,180px) + 48px);right:calc(max(20%,180px) + 28px)}
+}
 @container (width < 640px){
   .pfilm__stage{height:480px}
   .pfilm__stage::after{background:linear-gradient(transparent 30%,var(--bg) 58%)}
   /* room over the head: the one who wins grows 3 % from the feet */
   .pfilm__man{width:34%;height:51%;bottom:44%}
-  .pfilm__plot{left:28px;right:14px;top:calc(55% + 34px);bottom:10px}
+  .pfilm__plot{left:38px;right:14px;top:calc(55% + 34px);bottom:10px}
 }
 .pfilm__plot b,.pfilm__pulse b{font:800 12px/1 var(--f-display);font-stretch:110%;color:var(--ink-2);font-variant-numeric:tabular-nums}
 .pfilm__tick{position:absolute;left:0;right:0;height:1px;background:repeating-linear-gradient(90deg,var(--rule) 0 2px,transparent 2px 6px)}

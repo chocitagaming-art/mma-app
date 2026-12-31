@@ -4,12 +4,9 @@ import { esperarHidratacion, expectNoHorizontalOverflow, fakeYouTubeEmbeds } fro
 
 // d-15 (4-dic) · the film's score line on the phone (/en-vivo, LiveFilm part="strip").
 //
-// Before: retransmision.css's /fights rules for .film__now/__sd/__av/__nm were not
-// scoped, so on /en-vivo the 399 px rule hid BOTH faces of the live strip, the 3 px
-// border-bottom doubled the faces' own rule (an ::after), and «Daniyalbekov» came out
-// as «DANIYAL…». Now those rules hang from :where(.pelea-film), and at ≤ 600 px each
-// corner of the strip's score line is a small grid: the surname on top across its half,
-// under it face + mark + figure, the clock between the two figures.
+// Since 31-dic-2026 the film is the one of /fights/[id] (.pfilm): the surname on top across its
+// half and, under it, mark + figure, the clock between the two figures. No faces in the score
+// line: the two fighters stand whole in the cage right below.
 //
 // The night is the canned 1100 (EN_VIVO_FIXTURE=1 on the server + the `en_vivo_fixture`
 // cookie, src/lib/__fixtures__/en-vivo-estados.ts), state «combate»: the focus is 18724,
@@ -38,7 +35,7 @@ async function openCombate(page: Page, context: BrowserContext, baseURL: string 
   ).toHaveCount(1, { timeout: 90_000 });
   await esperarHidratacion(page);
   await page.evaluate(() => document.fonts.ready);
-  await expect(page.locator(".dir .fstrip .film__now"), "«combate» sin la tira de la película").toHaveCount(1);
+  await expect(page.locator(".dir .fstrip .pfilm__now"), "«combate» sin la tira de la película").toHaveCount(1);
 }
 
 /** The same reading twice in a row, 150 ms apart (after a resize, a media query may re-render). */
@@ -65,39 +62,43 @@ const LONG_PAIRS = [
 // One line from 320 px for every one of these; «Hernández-Rodríguez» may take two.
 const TWO_LINES_OK = new Set(["Hernández-Rodríguez"]);
 
-test("d-15 · las dos caras de la tira se ven en el móvil", async ({ page, context, baseURL }) => {
+test("los dos luchadores de la tira salen enteros en el móvil: ni cabeza ni pies cortados", async ({ page, context, baseURL }) => {
   test.setTimeout(120_000);
   await openCombate(page, context, baseURL);
   for (const width of PHONE_WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
-    const faces = await settled(() =>
-      page.locator(".dir .fstrip .film__now .film__av").evaluateAll((els) => {
-        const viewport = document.documentElement.clientWidth;
-        return els.map((el) => {
-          const cs = getComputedStyle(el);
-          const r = el.getBoundingClientRect();
-          return {
-            display: cs.display,
-            visibility: cs.visibility,
-            width: Math.round(r.width * 10) / 10,
-            height: Math.round(r.height * 10) / 10,
-            inWindow: r.left >= -0.5 && r.right <= viewport + 0.5,
-            borderBottom: cs.borderBottomWidth,
-          };
-        });
+    await page.locator(".dir .fstrip .pfilm__stage").scrollIntoViewIfNeeded();
+    const m = await settled(() =>
+      page.evaluate(() => {
+        const stage = document.querySelector(".dir .fstrip .pfilm__stage")!.getBoundingClientRect();
+        return {
+          players: [...document.querySelectorAll(".dir .pfilm__player")].filter((el) => el.getClientRects().length > 0).length,
+          men: [...document.querySelectorAll(".dir .fstrip .pfilm__man")].map((el) => {
+            const figure = el.querySelector("img, svg");
+            const fig = (figure ?? document.createElement("i")).getBoundingClientRect();
+            return {
+              // no figure, a photo that did not load or a hidden one measure 0
+              height:
+                figure && getComputedStyle(figure).visibility === "visible" && (!(figure instanceof HTMLImageElement) || figure.naturalWidth > 0)
+                  ? Math.round(fig.height)
+                  : 0,
+              head: fig.top >= stage.top - 0.5,
+              feet: fig.bottom <= stage.bottom + 0.5,
+              sides: fig.left >= stage.left - 0.5 && fig.right <= stage.right + 0.5,
+            };
+          }),
+        };
       }),
     );
-    expect(faces, `${width} px: la tira no tiene las dos caras`).toHaveLength(2);
-    faces.forEach((face, i) => {
-      const label = `${width} px, cara ${i === 0 ? "roja" : "azul"}`;
-      expect(face.display, `${label}: está oculta (display:none)`).not.toBe("none");
-      expect(face.visibility, `${label}: está oculta (visibility)`).toBe("visible");
-      // the bust's plate (.pf) is 1.02 times as wide as it is tall
-      expect(Math.abs(face.width - 32 * 1.02), `${label}: mide ${face.width} px de ancho, no 32 × 1,02`).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(face.height - 32), `${label}: mide ${face.height} px de alto, no 32`).toBeLessThanOrEqual(0.5);
-      expect(face.inWindow, `${label}: se sale de la ventana`).toBe(true);
-      // nothing is drawn over the bust: no rule at its foot (owner, 13-dic)
-      expect(face.borderBottom, `${label}: lleva una raya al pie del busto`).toBe("0px");
+    expect(m.players, `${width} px: un solo reproductor a la vista`).toBe(1);
+    expect(m.men, `${width} px: faltan luchadores`).toHaveLength(2);
+    m.men.forEach((man, i) => {
+      const label = `${width} px, ${i === 0 ? "rojo" : "azul"}`;
+      // 80: a bust (no body photo) is as tall as its box is wide, 98 px at 320
+      expect(man.height, `${label}: sin figura`).toBeGreaterThan(80);
+      expect(man.head, `${label}: la cabeza se sale por arriba`).toBe(true);
+      expect(man.feet, `${label}: los pies se salen por abajo`).toBe(true);
+      expect(man.sides, `${label}: se sale por un lado`).toBe(true);
     });
   }
 });
@@ -108,7 +109,7 @@ test("d-15 · el apellido sale entero, sin «…»", async ({ page, context, bas
   for (const width of PHONE_WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
     const names = await settled(() =>
-      page.locator(".dir .fstrip .film__nm").evaluateAll((els) =>
+      page.locator(".dir .fstrip .pfilm__nm").evaluateAll((els) =>
         els.map((el) => {
           const cs = getComputedStyle(el);
           return {
@@ -142,8 +143,8 @@ test("d-15 · apellidos largos", async ({ page, context, baseURL }) => {
     for (const pair of LONG_PAIRS) {
       const m = await settled(() =>
         page.evaluate((pair) => {
-          const els = [...document.querySelectorAll(".dir .fstrip .film__nm")] as HTMLElement[];
-          const now = document.querySelector(".dir .fstrip .film__now") as HTMLElement;
+          const els = [...document.querySelectorAll(".dir .fstrip .pfilm__nm")] as HTMLElement[];
+          const now = document.querySelector(".dir .fstrip .pfilm__now") as HTMLElement;
           const undo: (() => void)[] = [];
           els.forEach((el, i) => {
             const node = el.firstChild as Text;
@@ -214,7 +215,7 @@ test("d-15 · el reloj no pisa cifras, caras ni apellidos", async ({ page, conte
   for (const pair of LONG_PAIRS) {
     const m = await settled(() =>
       page.evaluate((pair) => {
-        const strip = document.querySelector(".dir .fstrip .film__now") as HTMLElement;
+        const strip = document.querySelector(".dir .fstrip .pfilm__now") as HTMLElement;
         const undo: (() => void)[] = [];
         const put = (el: Element, text: string) => {
           const node = el.firstChild as Text;
@@ -224,8 +225,8 @@ test("d-15 · el reloj no pisa cifras, caras ni apellidos", async ({ page, conte
             node.data = before;
           });
         };
-        const names = [...strip.querySelectorAll(".film__nm")];
-        const nums = [...strip.querySelectorAll(".num")];
+        const names = [...strip.querySelectorAll(".pfilm__nm")];
+        const nums = [...strip.querySelectorAll(".pfilm__num")];
         names.forEach((el, i) => put(el, pair[i]));
         // three digits: the widest figure a fight's significant strikes reach
         nums.forEach((el) => put(el, "119"));
@@ -238,15 +239,15 @@ test("d-15 · el reloj no pisa cifras, caras ni apellidos", async ({ page, conte
         const overlap = (a: Box, b: Box) =>
           Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
           Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
-        const clock = strip.querySelector(".film__clk") as HTMLElement;
+        const clock = strip.querySelector(".pfilm__clk") as HTMLElement;
         const c = clock.getBoundingClientRect();
         // the figures and the surnames by their text (their grid cells stretch to the middle);
         // the faces by their box
         const pieces = [
           ...nums.map((el) => ({ what: `cifra «${el.textContent}»`, box: textBox(el) })),
           ...names.map((el) => ({ what: `apellido «${el.textContent}»`, box: textBox(el) })),
-          ...[...strip.querySelectorAll(".film__av")].map((el, i) => ({
-            what: `cara ${i === 0 ? "roja" : "azul"}`,
+          ...[...strip.querySelectorAll(".pfilm__mk")].map((el, i) => ({
+            what: `marca ${i === 0 ? "roja" : "azul"}`,
             box: el.getBoundingClientRect(),
           })),
         ];
@@ -269,45 +270,99 @@ test("d-15 · el reloj no pisa cifras, caras ni apellidos", async ({ page, conte
   }
 });
 
-test("d-15 · por encima de 600 px el marcador sigue en una fila", async ({ page, context, baseURL }) => {
+// The judge of 31-dic: with 100 strikes or more the axis lost its first figure, and at 768 px the
+// line ran over the blue fighter.
+test("los números del eje salen enteros con tres cifras, y la gráfica no pisa a los luchadores", async ({ page, context, baseURL }) => {
   test.setTimeout(120_000);
   await openCombate(page, context, baseURL);
-  for (const width of [768, 1280] as const) {
+  for (const width of [320, 390, 600, 601, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const m = await settled(() =>
       page.evaluate(() => {
-        const now = document.querySelector(".dir .datos__b .film__now") as HTMLElement | null;
-        const strip = document.querySelector(".dir .fstrip") as HTMLElement | null;
+        const player = [...document.querySelectorAll(".dir .pfilm__player")].find((el) => el.getClientRects().length > 0)!;
+        const box = (sel: string) => player.querySelector(sel)!.getBoundingClientRect();
+        const stage = box(".pfilm__stage");
+        const plot = box(".pfilm__plot");
+        // the figure as painted: the photo is «contain» inside a wider, transparent box
+        const body = (sel: string) => {
+          const man = player.querySelector(sel)!;
+          const img = (man.matches("img") ? man : man.querySelector("img")) as HTMLImageElement;
+          const r = img.getBoundingClientRect();
+          const w = Math.min(r.width, (r.height * img.naturalWidth) / img.naturalHeight);
+          const mid = (r.left + r.right) / 2;
+          return { left: mid - w / 2, right: mid + w / 2, bottom: r.bottom, loaded: img.naturalWidth > 0 };
+        };
+        const red = body(".pfilm__man--r");
+        const blue = body(".pfilm__man--b");
+        const ticks = [...player.querySelectorAll(".pfilm__tick b")];
+        ticks.forEach((el) => ((el.firstChild as Text).data = "200"));
         return {
-          found: now != null,
-          display: now ? getComputedStyle(now).display : null,
-          stripDisplay: strip ? getComputedStyle(strip).display : null,
-          faces: now
-            ? [...now.querySelectorAll(".film__av")].map((el) => {
-                const cs = getComputedStyle(el);
-                const r = el.getBoundingClientRect();
-                return {
-                  shown: cs.display !== "none" && cs.visibility === "visible" && el.getClientRects().length > 0,
-                  width: Math.round(r.width * 10) / 10,
-                  height: Math.round(r.height * 10) / 10,
-                  borderBottom: cs.borderBottomWidth,
-                };
-              })
-            : [],
+          cut: ticks.filter((el) => el.getBoundingClientRect().left < stage.left).length,
+          ticks: ticks.length,
+          loaded: red.loaded && blue.loaded,
+          // side by side (8 px: half of the last mark), or the chart under the figures (phone)
+          clear: plot.top >= Math.max(red.bottom, blue.bottom) - 60 || (plot.right + 8 <= blue.left && plot.left >= red.right),
         };
       }),
     );
-    expect(m.found, `${width} px: no está la película de «Combate a combate»`).toBe(true);
-    expect(m.display, `${width} px: el marcador de la película no es una fila (flex)`).toBe("flex");
-    expect(m.stripDisplay, `${width} px: la tira del móvil se ve también aquí`).toBe("none");
-    expect(m.faces, `${width} px: la película no tiene las dos caras`).toHaveLength(2);
-    m.faces.forEach((face, i) => {
-      const label = `${width} px, cara ${i === 0 ? "roja" : "azul"}`;
-      expect(face.shown, `${label}: no se ve`).toBe(true);
-      // the bust's plate (.pf) is 1.02 times as wide as it is tall
-      expect(Math.abs(face.width - 40 * 1.02), `${label}: mide ${face.width} px de ancho, no 40 × 1,02`).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(face.height - 40), `${label}: mide ${face.height} px de alto, no 40`).toBeLessThanOrEqual(0.5);
-      expect(face.borderBottom, `${label}: lleva una raya al pie del busto`).toBe("0px");
-    });
+    expect(m.loaded, `${width} px: las fotos no han cargado`).toBe(true);
+    expect(m.ticks, `${width} px: sin números en el eje`).toBeGreaterThan(1);
+    expect(m.cut, `${width} px: números del eje cortados`).toBe(0);
+    expect(m.clear, `${width} px: la gráfica pisa a un luchador`).toBe(true);
+  }
+});
+
+// 31-dic: the rule lost to Tailwind's utilities and two framed squares floated over the cage.
+test("sin foto de cuerpo sale el busto sobre la jaula, sin recuadro", async ({ page, context, baseURL }) => {
+  await openCombate(page, context, baseURL);
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const m = await settled(() =>
+      page.evaluate(() => {
+        const player = [...document.querySelectorAll(".dir .pfilm__player")].find((el) => el.getClientRects().length > 0)!;
+        return [...player.querySelectorAll<HTMLElement>('.pfilm__fig[data-photo-kind="headshot"]')].map((fig) => {
+          const frame = fig.querySelector('[data-testid="face-off-photo"] > div')!;
+          const s = getComputedStyle(frame);
+          return {
+            border: s.borderTopWidth,
+            back: s.backgroundColor,
+            fills: Math.abs(frame.clientWidth - fig.clientWidth) <= 1,
+          };
+        });
+      }),
+    );
+    test.skip(m.length === 0, "los dos tienen foto de cuerpo en este entorno");
+    for (const bust of m) expect(bust, `${width} px`).toEqual({ border: "0px", back: "rgba(0, 0, 0, 0)", fills: true });
+  }
+});
+
+test("en el ordenador la película ocupa todo el ancho y va antes que la tabla", async ({ page, context, baseURL }) => {
+  await openCombate(page, context, baseURL);
+  for (const width of [901, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const m = await settled(() =>
+      page.evaluate(() => {
+        const box = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+        const film = box(".dir .datos__b");
+        return {
+          first: film.bottom <= box(".dir .datos__a").top,
+          gap: Math.abs(film.width - box(".dir .datos__g").width),
+          // shown before the table but after it in the page: fine only while nothing there takes the focus
+          stops: document.querySelectorAll(".dir .datos__a :is(a, button, input, [tabindex])").length,
+        };
+      }),
+    );
+    expect(m, `${width} px`).toEqual({ first: true, gap: 0, stops: 0 });
+  }
+});
+
+test("por encima de 600 px la película va en «Combate a combate» y la tira no se ve", async ({ page, context, baseURL }) => {
+  test.setTimeout(120_000);
+  await openCombate(page, context, baseURL);
+  for (const width of [601, 768, 1280] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.locator(".dir .fstrip"), `${width} px: la tira del móvil se ve también aquí`).toBeHidden();
+    await expect(page.locator(".dir .datos__b .pfilm__player"), `${width} px`).toBeVisible();
+    await expectNoHorizontalOverflow(page, `/en-vivo «combate» a ${width} px`);
   }
 });

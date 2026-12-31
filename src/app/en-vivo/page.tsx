@@ -349,12 +349,17 @@ export default async function LivePage() {
   const filmProps =
     focus && ON_STAGE.has(view.state)
       ? {
+          fightId: focus.bout.fightId,
           samples: sampleSeries.get(focus.bout.fightId) ?? [],
+          bodies: extras.bodies,
           red: focus.bout.red,
           blue: focus.bout.blue,
           scheduledRounds: focus.bout.scheduledRounds,
           live: view.state === "combate",
           weightClass: focus.bout.weightClass,
+          // [crece-6] how it ends, once ESPN gives it: «KO, gana Vera»
+          method: focus.bout.method,
+          winnerId: focus.bout.winnerId,
           // [reloj] once over, the film's clock is the record's, as the scoreboard
           endRound: focus.bout.endRound,
           endTime: focus.bout.endTime,

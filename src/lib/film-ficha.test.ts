@@ -144,6 +144,32 @@ describe("fichaFilmTotals", () => {
     expect(fichaFilmMarks(filmMarks(timeline), t).filter((m) => m.kind === "sub")).toHaveLength(1);
   });
 
+  // 18724 (Topuria vs. Luna): the film said «Caída: 1 de Topuria» beside a table with KD 0.
+  it("caídas: la que ESPN retira (1 → 0) no sale ni en la cifra ni en la gráfica; la buena se queda", () => {
+    const samples = [
+      sample(1, "4:30", { ssl: 3, kd: 0 }, { ssl: 2, kd: 0 }),
+      sample(1, "3:00", { ssl: 6, kd: 1 }, { ssl: 4, kd: 1 }),
+      sample(1, "2:00", { ssl: 8, kd: 0 }, { ssl: 5, kd: 1 }),
+    ];
+    const timeline = buildFightTimeline(samples, RED, BLUE)!;
+    const t = fichaFilmTotals(samples, RED, BLUE, timeline);
+    expect([t.red.kd, t.blue.kd]).toEqual([0, 1]);
+    const downs = fichaFilmMarks(filmMarks(timeline), t).filter((m) => m.kind === "kd");
+    expect(downs.map((m) => m.corner)).toEqual(["blue"]);
+  });
+
+  it("caídas: 1 → 0 → 1 (corrección de ida y vuelta) es una sola, donde cayó", () => {
+    const samples = [
+      sample(1, "4:00", { ssl: 3, kd: 1 }, { ssl: 2 }),
+      sample(1, "3:00", { ssl: 6, kd: 0 }, { ssl: 4 }),
+      sample(1, "2:00", { ssl: 8, kd: 1 }, { ssl: 5 }),
+    ];
+    const timeline = buildFightTimeline(samples, RED, BLUE)!;
+    const t = fichaFilmTotals(samples, RED, BLUE, timeline);
+    expect(t.red.kd).toBe(1);
+    expect(fichaFilmMarks(filmMarks(timeline), t).filter((m) => m.kind === "kd").map((m) => m.clock)).toEqual(["R1 1:00"]);
+  });
+
   // Codex (3-dic): buildCornerSeries skips a sample without `ssl`, so tdTotal missed the closing correction.
   it("derribos: la última muestra trae tdl y NO ssl (1 → 2 → 1) → 1 derribo y una sola marca", () => {
     const samples = [

@@ -75,6 +75,11 @@ export type FightFilmProps = {
    * Whole → the bars are the record's; missing or partial → ESPN's live count.
    */
   acta?: readonly FichaActaRound[];
+  /**
+   * The page already knows whether the fight is on (/en-vivo: ESPN closes it before the record comes, and its last
+   * sample still says 'in'). Left out, the last sample decides.
+   */
+  live?: boolean;
   /** [e-ko-mitad] The time to measure against how long ESPN has held a round ended with time left (stoppageHeld); default now. */
   now?: Date;
   /** [e-ko-mitad] The writer's last pass (live_fight_stats.updated_at): «held» is measured no later (heldUntil). */
@@ -120,6 +125,7 @@ export function FightFilm({
   winnerId = null,
   beside = false,
   acta = [],
+  live,
   now,
   lastPass,
   pause,
@@ -141,7 +147,7 @@ export function FightFilm({
   // [reloj] 6-dic: still on (no record, ESPN's last sample 'in') → the time left, «quedan», as /en-vivo
   // (in the break, ESPN's «-»: «R2 —», as /en-vivo's scoreboard)
   const last = samples[samples.length - 1];
-  const ongoing = last?.state === "in" ? pausedSample(last, pause) : false;
+  const ongoing = last && (live ?? last.state === "in") ? pausedSample(last, pause) : false;
   const clock = fichaFilmClock(
     timeline.totalSeconds,
     endRound,

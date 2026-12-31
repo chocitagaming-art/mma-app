@@ -18,7 +18,6 @@ import { BROADCAST_STATE_LABEL } from "@/lib/broadcast-state";
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 const RETRANSMISION = read("src/app/retransmision.css");
-const PELICULA = read("src/app/en-vivo/directo-pelicula.css");
 const PAGINA = read("src/app/en-vivo/directo-pagina.css");
 
 const noComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -56,19 +55,6 @@ function cssRules(css: string): CssRule[] {
   };
   walk(noComments(css), null, false);
   return rules;
-}
-
-/** The font size (px) the cascade gives `selector` at a screen width, from its own rules only. */
-function cssFontSizePx(css: string, selector: string, screen: number): number {
-  let size = NaN;
-  for (const rule of cssRules(css)) {
-    if (rule.otherMedia || !rule.selectors.includes(selector)) continue;
-    if (rule.maxWidth != null && screen > rule.maxWidth) continue;
-    const decl =
-      /font-size:\s*([\d.]+)(px|rem)/.exec(rule.body) ?? /(?:^|;)\s*font:[^;]*?\s([\d.]+)(px|rem)/.exec(rule.body);
-    if (decl) size = Number(decl[1]) * (decl[2] === "rem" ? 16 : 1);
-  }
-  return size;
 }
 
 /** The last value the sheet gives `prop` on `selector` at a screen width, from its own rules only. */
@@ -118,8 +104,6 @@ function everySelector(css: string): { selector: string; body: string; media: st
 const areas = (selector: string, screen: number) =>
   (cssDecl(PAGINA, selector, "grid-template-areas", screen) ?? "").match(/"[^"]*"/g)?.map((a) => a.replace(/"/g, ""));
 
-const PHONES = [320, 360, 390, 430, 600];
-const WIDER = [601, 768, 1280];
 
 describe("d-15 · la película del directo en el móvil", () => {
   it("d-15 · ninguna regla global de la película vieja alcanza a la película del directo", () => {
@@ -137,53 +121,6 @@ describe("d-15 · la película del directo en el móvil", () => {
       ({ selector, body }) => /\.film__av\b/.test(selector) && /(?:^|;|\s)display:\s*none/.test(body),
     );
     expect(hidden.map((r) => r.selector)).toEqual([]);
-  });
-
-  it("d-15 · en el móvil el apellido va arriba y entero", () => {
-    for (const w of PHONES) {
-      expect(cssDecl(PELICULA, ".dir .film__sd", "display", w), `marcador a ${w}`).toBe("grid");
-      expect(cssDecl(PELICULA, ".dir .film__now", "display", w), `línea a ${w}`).toBe("grid");
-      // surname on top across the whole half, face + mark + figure under it (mirrored for blue)
-      expect(cssDecl(PELICULA, ".dir .film__sd", "grid-template-areas", w)).toBe('"nm nm nm" "av mk num"');
-      expect(cssDecl(PELICULA, ".dir .film__sd--b", "grid-template-areas", w)).toBe('"nm nm nm" "num mk av"');
-      const nm = ".dir .film__sd > .film__nm";
-      expect(cssDecl(PELICULA, nm, "grid-area", w)).toBe("nm");
-      expect(cssDecl(PELICULA, nm, "white-space", w), `apellido a ${w}`).toBe("normal");
-      expect(cssDecl(PELICULA, nm, "text-overflow", w), `«…» a ${w}`).toBe("clip");
-      expect(cssDecl(PELICULA, nm, "overflow", w)).toBe("visible");
-      expect(cssDecl(PELICULA, ".dir .film__sd > .film__av", "grid-area", w)).toBe("av");
-      // the clock between both corners, across the two columns
-      expect(cssDecl(PELICULA, ".dir .film__clk", "grid-column", w), `reloj a ${w}`).toBe("1 / -1");
-      // the face is NOT hidden on the live film
-      expect(cssDecl(PELICULA, ".dir .film__av", "display", w)).not.toBe("none");
-      expect(cssDecl(PELICULA, ".dir .film__sd > .film__av", "display", w)).not.toBe("none");
-    }
-    for (const w of WIDER) {
-      expect(cssDecl(PELICULA, ".dir .film__sd", "display", w), `marcador a ${w}`).toBe("flex");
-      expect(cssDecl(PELICULA, ".dir .film__now", "display", w)).toBe("flex");
-      expect(cssDecl(PELICULA, ".dir .film__nm", "white-space", w), `apellido a ${w}`).toBe("nowrap");
-      expect(cssDecl(PELICULA, ".dir .film__sd > .film__nm", "white-space", w)).toBeNull();
-      expect(cssDecl(PELICULA, ".dir .film__clk", "grid-column", w)).toBeNull();
-    }
-    // the narrowest phones: less width per letter, only below 360
-    for (const w of [320, 359]) {
-      expect(cssDecl(PELICULA, ".dir .film__sd > .film__nm", "font-stretch", w), `a ${w}`).toBe("100%");
-      expect(cssDecl(PELICULA, ".dir .film__sd > .film__nm", "letter-spacing", w)).toBe(".02em");
-    }
-    for (const w of [360, 390, 600]) {
-      expect(cssDecl(PELICULA, ".dir .film__sd > .film__nm", "font-stretch", w), `a ${w}`).toBeNull();
-    }
-  });
-
-  it("d-15 · el apellido no baja de 12 px", () => {
-    for (let w = 320; w <= 600; w += 10) {
-      expect(cssFontSizePx(PELICULA, ".dir .film__sd", w), `.film__sd a ${w} px`).toBeGreaterThanOrEqual(12);
-      // the surname inherits it: no rule of its own shrinks it
-      for (const nm of [".dir .film__nm", ".dir .film__sd > .film__nm", ".dir .film__sd--b > .film__nm"]) {
-        const own = cssFontSizePx(PELICULA, nm, w);
-        if (!Number.isNaN(own)) expect(own, `${nm} a ${w} px`).toBeGreaterThanOrEqual(12);
-      }
-    }
   });
 });
 

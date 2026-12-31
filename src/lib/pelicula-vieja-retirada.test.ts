@@ -48,11 +48,11 @@ describe("la película vieja de /fights, retirada", () => {
     }
   });
 
-  it("y conserva lo que sigue vivo: el texto del SVG de /en-vivo", () => {
-    const css = sinComentarios(leer("src/app/retransmision.css"));
-    // live-film.tsx is a <figure class="film">: it inherits this one
-    expect(css).toContain(".film svg text{font-family:var(--f-display);font-stretch:112%;letter-spacing:.03em}");
-    expect(leer("src/components/live/live-film.tsx")).toContain('<figure className="film">');
+  it("31-dic: ni la de /en-vivo: una sola película en toda la web (.pfilm)", () => {
+    for (const hoja of ["src/app/retransmision.css", "src/app/en-vivo/directo-pelicula.css"]) {
+      expect(sinComentarios(leer(hoja)), hoja).not.toMatch(/\.film(?![\w-])|\.film__/);
+    }
+    expect(leer("src/components/live/live-film.tsx")).toContain('from "@/components/fight/fight-film"');
   });
 
   it("ningún comentario dice ya que la película vieja sigue en el repo", () => {
