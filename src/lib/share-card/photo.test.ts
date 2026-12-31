@@ -75,6 +75,51 @@ describe("loadFigure", () => {
     expect(fetched).not.toHaveBeenCalled();
   });
 
+  it("a redirect is followed only to another of our hosts", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const photo = new Uint8Array(await picture(200, 200, { width: 100, height: 100, left: 50, top: 50 }));
+    const asked: string[] = [];
+    let target = "https://evil.test/x.png";
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      asked.push(url);
+      // what the real fetch does on its own when nobody tells it not to
+      if (init?.redirect !== "manual") asked.push(target);
+      return url.startsWith("https://ufc.com/") ? new Response(null, { status: 301, headers: { location: target } }) : new Response(photo);
+    });
+    const load = () => loadFigure({ name: "Nobody Known", headshotUrl: "https://ufc.com/face.png" }, OPTS);
+
+    expect((await load())?.kind).toBe("half");
+    expect(asked.filter((url) => url.includes("evil.test"))).toEqual([]);
+
+    target = "https://www.ufc.com/face.png";
+    expect((await load())?.kind).toBe("bust");
+
+    // round and round: it gives up
+    target = "https://ufc.com/again.png";
+    asked.length = 0;
+    expect((await load())?.kind).toBe("half");
+    expect(asked.length).toBeLessThanOrEqual(8);
+  });
+
+  it("a photo too heavy is dropped on the way, whatever its content-length says", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let sent = 0;
+    vi.stubGlobal("fetch", async () => {
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          sent += 1;
+          if (sent > 40) controller.close();
+          else controller.enqueue(new Uint8Array(1_000_000));
+        },
+      });
+      return new Response(body, { headers: { "content-length": "10" } });
+    });
+    // one candidate only: ESPN's address has no bigger version
+    const figure = await loadFigure({ name: "Nobody Known", headshotUrl: "https://a.espncdn.com/face.png" }, OPTS);
+    expect(figure?.kind).toBe("half");
+    expect(sent, "it stops at 8 MB instead of reading the 40").toBeLessThan(25);
+  });
+
   it("a photo that fails, or is no photo, ends in the silhouette; the bot gives its name and nothing else", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const headers: unknown[] = [];

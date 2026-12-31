@@ -65,6 +65,7 @@ export function photoCandidates(
 
 const PHOTO_TIMEOUT_MS = 4_000;
 const PHOTO_MAX_BYTES = 8_000_000;
+const PHOTO_MAX_REDIRECTS = 3;
 /** Where every photo of the base comes from (31-dic-2026): our server asks nobody else. */
 const PHOTO_HOSTS = new Set(["ufc.com", "www.ufc.com", "a.espncdn.com"]);
 const PUBLIC_FIGHTERS = path.join(process.cwd(), "public", "fighters");
@@ -73,19 +74,46 @@ async function readPhoto(src: string): Promise<Buffer> {
   if (src.startsWith("/fighters/")) {
     return readFile(path.join(PUBLIC_FIGHTERS, path.basename(src)));
   }
-  const url = URL.canParse(src) ? new URL(src) : null;
-  if (url?.protocol !== "https:" || !PHOTO_HOSTS.has(url.hostname)) throw new Error("not one of our photo hosts");
-  const response = await fetch(src, {
-    signal: AbortSignal.timeout(PHOTO_TIMEOUT_MS),
-    headers: { "User-Agent": "MMAStatusBot/1.0 (+https://mmastatus.app)" },
-    // the card itself is what is kept (Cache-Control in draw.tsx)
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error(`photo ${response.status}`);
-  if (Number(response.headers.get("content-length")) > PHOTO_MAX_BYTES) throw new Error("photo too big");
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.length > PHOTO_MAX_BYTES) throw new Error("photo too big");
-  return bytes;
+  const signal = AbortSignal.timeout(PHOTO_TIMEOUT_MS);
+  let address = src;
+  // Redirects are followed by hand: each stop has to be one of our hosts too.
+  for (let hop = 0; hop <= PHOTO_MAX_REDIRECTS; hop++) {
+    const url = URL.canParse(address) ? new URL(address) : null;
+    if (url?.protocol !== "https:" || !PHOTO_HOSTS.has(url.hostname)) throw new Error("not one of our photo hosts");
+    const response = await fetch(address, {
+      signal,
+      headers: { "User-Agent": "MMAStatusBot/1.0 (+https://mmastatus.app)" },
+      redirect: "manual",
+      // the card itself is what is kept (Cache-Control in draw.tsx)
+      cache: "no-store",
+    });
+    const next = response.status >= 300 && response.status < 400 ? response.headers.get("location") : null;
+    if (next) {
+      await response.body?.cancel();
+      address = URL.canParse(next, address) ? new URL(next, address).href : "";
+      continue;
+    }
+    if (!response.ok) throw new Error(`photo ${response.status}`);
+    return readUpTo(response, PHOTO_MAX_BYTES);
+  }
+  throw new Error("too many redirects");
+}
+
+/** The body, counted as it arrives: content-length may be missing, or lie. */
+async function readUpTo(response: Response, max: number): Promise<Buffer> {
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("photo without a body");
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (let part = await reader.read(); !part.done; part = await reader.read()) {
+    size += part.value.length;
+    if (size > max) {
+      await reader.cancel();
+      throw new Error("photo too big");
+    }
+    chunks.push(part.value);
+  }
+  return Buffer.concat(chunks);
 }
 
 /** Bottom fade for a bust. */

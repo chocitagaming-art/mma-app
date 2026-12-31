@@ -40,7 +40,20 @@ describe("ShareButton", () => {
     const share = vi.fn<(data: ShareData) => Promise<void>>().mockRejectedValue(new DOMException("closed", "AbortError"));
     define("share", share);
     await press();
-    expect(share.mock.calls[0][0]).toMatchObject({ title: "Vera vs Jourdain" });
+    expect(share).toHaveBeenCalledWith({
+      title: "Vera vs Jourdain",
+      url: new URL("/fights/14940", window.location.origin).href,
+    });
+    expect(writeText).not.toHaveBeenCalled();
+    expect(words()).toBe("Compartir");
+  });
+
+  it("sent from the sheet, it does not copy as well", async () => {
+    pointer(true);
+    const share = vi.fn().mockResolvedValue(undefined);
+    define("share", share);
+    await press();
+    expect(share).toHaveBeenCalledOnce();
     expect(writeText).not.toHaveBeenCalled();
     expect(words()).toBe("Compartir");
   });
