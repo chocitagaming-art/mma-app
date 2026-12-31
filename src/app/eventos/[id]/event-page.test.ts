@@ -342,8 +342,11 @@ describe("/eventos/[id]: a card with no poster and no rivals yet (ev-10)", () =>
 
   it("the tab says it too", async () => {
     bare("UFC Fight Night: TBD vs. TBD");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
     const meta = await generateMetadata({ params: Promise.resolve({ id: "1105" }) });
-    expect(meta.title).toBe("UFC Fight Night: Rivales por anunciar");
+    // [crece-1] with its day: three cards with no rivals shared one title
+    expect(meta.title).toEqual({ absolute: "UFC Fight Night: Rivales por anunciar · Sáb 5 dic | MMA STATUS" });
     expect(meta.description).not.toContain("TBD");
   });
 });

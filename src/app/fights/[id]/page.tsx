@@ -25,7 +25,7 @@ import {
 } from "@/components/market-model-comparison";
 import { actaGripRounds, buildActaFilm } from "@/lib/acta-film";
 import { stickyBarCorner } from "@/lib/fight-frame";
-import { fightDescription } from "@/lib/fight-meta";
+import { fightDescription, fightTitle } from "@/lib/fight-meta";
 import { buildFightGripView } from "@/lib/fight-grip-view";
 import { buildFightTimeline } from "@/lib/fight-timeline";
 import { fighterRankNote } from "@/lib/fighter-rank";
@@ -73,7 +73,10 @@ export async function generateMetadata({
   }
 
   return {
-    title: `${fight.red.name} vs ${fight.blue.name}`,
+    title: fightTitle(fight, {
+      card: cardShortName(fight.eventName, fight.location, fight.eventDate),
+      withModel: showsModelBlock(fight),
+    }),
     // [d-19] By state: an upcoming bout is a preview, not a «resultado».
     description: fightDescription(fight),
     // Canónica con el id NUMÉRICO ya parseado, no con el texto de la ruta:

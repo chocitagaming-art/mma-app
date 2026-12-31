@@ -183,7 +183,7 @@ afterEach(() => {
 
 describe("/en-vivo · estados-directo (the seven states, canned 1100)", () => {
   it("the metadata says «En directo», never «En vivo»", () => {
-    expect(page.metadata.title).toBe("En directo");
+    expect(page.metadata.title).toBe("UFC en directo: resultados y estadísticas");
     expect(String(page.metadata.description)).not.toMatch(/en vivo/i);
   });
 

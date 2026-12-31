@@ -27,7 +27,7 @@ const fueraDelPlegado = (html: string) => html.replace(plegado(html), "");
 describe("/como-predecimos", () => {
   it("is published: indexable, with its own title, description and canonical", () => {
     expect(metadata.robots).toBeUndefined();
-    expect(metadata.title).toBe("Cómo predecimos");
+    expect(metadata.title).toBe("Cómo predecimos los combates de la UFC");
     expect(metadata.description).toBe(TEXTO.entradilla.replaceAll("**", ""));
     expect(metadata.alternates?.canonical).toBe("/como-predecimos");
     expect(texto(render())).not.toMatch(/borrador|pendiente de revisión/i);

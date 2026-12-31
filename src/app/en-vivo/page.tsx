@@ -78,9 +78,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "En directo",
+  title: "UFC en directo: resultados y estadísticas",
   description:
-    "Sigue la velada de UFC en directo: el combate en curso, sus estadísticas y los resultados provisionales al momento.",
+    "Sigue la velada de la UFC en directo: el combate en curso, sus estadísticas y los resultados provisionales al momento. Entre semana, revive la última.",
   alternates: { canonical: "/en-vivo" },
 };
 
