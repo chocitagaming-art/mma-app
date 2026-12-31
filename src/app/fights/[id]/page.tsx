@@ -25,7 +25,7 @@ import {
 } from "@/components/market-model-comparison";
 import { actaGripRounds, buildActaFilm } from "@/lib/acta-film";
 import { stickyBarCorner } from "@/lib/fight-frame";
-import { fightDescription } from "@/lib/fight-meta";
+import { fightDescription, fightTitle } from "@/lib/fight-meta";
 import { buildFightGripView } from "@/lib/fight-grip-view";
 import { buildFightTimeline } from "@/lib/fight-timeline";
 import { fighterRankNote } from "@/lib/fighter-rank";
@@ -72,10 +72,14 @@ export async function generateMetadata({
     };
   }
 
+  const withModel = showsModelBlock(fight);
   return {
-    title: `${fight.red.name} vs ${fight.blue.name}`,
+    title: fightTitle(fight, {
+      card: cardShortName(fight.eventName, fight.location, fight.eventDate),
+      withModel,
+    }),
     // [d-19] By state: an upcoming bout is a preview, not a «resultado».
-    description: fightDescription(fight),
+    description: fightDescription(fight, { withModel }),
     // Canónica con el id NUMÉRICO ya parseado, no con el texto de la ruta:
     // /fights/03821 sirve el mismo combate con un 200. Estas fichas NO llevan
     // datos estructurados todavía (son 8.800 páginas y ni siquiera están en el
@@ -438,6 +442,9 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
                 weightClass={fight.weightClass}
                 endRound={fight.endRound}
                 endTime={fight.endTime}
+                // [crece-6] how the film ends: «KO, gana Vera»
+                method={fight.method}
+                winnerId={fight.winnerId}
                 // [b-acta] the bars per round use the official record when it is whole
                 acta={roundStats}
                 // [e-ko-mitad] a held «End» is measured no later than the writer's last pass;

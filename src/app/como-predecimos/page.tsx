@@ -30,7 +30,7 @@ import { CURIOSOS_ID, TEXTO, type Seccion } from "./texto";
 // texto.ts, with the sources of every claim: change them there.
 
 export const metadata: Metadata = {
-  title: TEXTO.titulo,
+  title: "Cómo predecimos los combates de la UFC",
   description: TEXTO.entradilla.replaceAll("**", ""),
   alternates: { canonical: "/como-predecimos" },
 };

@@ -6,7 +6,6 @@ import {
   type FightTimelineSample,
 } from "@/lib/fight-timeline";
 import {
-  FICHA_FILM_TEXT,
   fichaFilmClock,
   fichaFilmCorrected,
   fichaFilmDomain,
@@ -406,7 +405,6 @@ describe("fichaFilmCorrected", () => {
 
 describe("textos de la ficha", () => {
   const all = [
-    FICHA_FILM_TEXT.legendGrip,
     fichaFilmNote(null, false),
     fichaFilmNote(null, true),
     fichaFilmNote("cierre", true),
@@ -421,10 +419,6 @@ describe("textos de la ficha", () => {
       expect(text).not.toMatch(/en vivo/i);
       expect(text).not.toContain("Son los números del directo");
     }
-  });
-
-  it("la leyenda del agarre dice «Agarre, del color de quien sujeta»", () => {
-    expect(FICHA_FILM_TEXT.legendGrip).toBe("Agarre, del color de quien sujeta");
   });
 
   it("la nota dice de dónde sale cada número", () => {

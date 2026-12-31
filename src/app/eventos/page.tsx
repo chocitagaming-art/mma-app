@@ -30,8 +30,9 @@ import "./eventos.css";
 // after a client navigation, and .ev, .month, .seg, .year… would reach others.
 
 export const metadata: Metadata = {
-  title: "Eventos",
-  description: "Cartelera de eventos UFC: próximos y resultados de eventos pasados.",
+  title: "Cartelera UFC: próximos eventos y resultados",
+  description:
+    "Calendario de la UFC: la próxima velada con su horario en España, los eventos que vienen con su fecha y su cartelera, y los resultados de los pasados.",
   alternates: { canonical: "/eventos" },
 };
 

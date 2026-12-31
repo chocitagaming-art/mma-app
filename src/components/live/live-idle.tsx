@@ -361,12 +361,14 @@ function mainFilm(bout: EventBout, sala: NonNullable<SalaExtras["last"]>): React
     return (
       <FightFilm
         samples={sala.samples}
-        red={bout.red}
-        blue={bout.blue}
+        red={{ ...bout.red, ...sala.bodies?.red }}
+        blue={{ ...bout.blue, ...sala.bodies?.blue }}
         scheduledRounds={bout.scheduledRounds}
         weightClass={bout.weightClass}
         endRound={bout.endRound}
         endTime={bout.endTime}
+        method={bout.method}
+        winnerId={bout.winnerId}
         acta={sala.acta}
       />
     );

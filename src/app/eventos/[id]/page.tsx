@@ -48,10 +48,11 @@ import { getLiveFightStats } from "@/lib/queries/live";
 import { getMainFightFigures } from "@/lib/queries/main-fight-figures";
 import { getEventForecasts, getForecastHistory } from "@/lib/queries/model-forecasts";
 import { parseId } from "@/lib/route-params";
+import { eventMeta } from "@/lib/seo-meta";
 import { buildEventJsonLd, serializeJsonLd } from "@/lib/structured-data";
 import { getLivePick, needsLiveDetection, resolveEventVideo } from "@/lib/ufc-tv";
 import { fightsLabel } from "@/lib/eventos-lista";
-import { eventBadge, eventDisplayName } from "@/lib/eventos-lista";
+import { eventBadge } from "@/lib/eventos-lista";
 import { sedeEs } from "@/lib/sede";
 import { pastDayText, veladaWhen, veladaWhenText } from "@/lib/velada-when";
 
@@ -74,8 +75,7 @@ export async function generateMetadata({ params }: EventDetailPageProps): Promis
   }
 
   return {
-    title: eventDisplayName(event.name),
-    description: `Cartelera, resultados y horarios de ${eventDisplayName(event.name)}.`,
+    ...eventMeta(event, new Date()),
     // Canónica con el id NUMÉRICO ya parseado, no con el texto de la ruta:
     // /eventos/0357 sirve el mismo evento con un 200, y sin esto Google ve dos
     // páginas idénticas compitiendo. Relativa a propósito: el metadataBase del

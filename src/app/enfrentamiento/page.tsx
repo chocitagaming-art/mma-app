@@ -22,9 +22,9 @@ type EnfrentamientoPageProps = {
 };
 
 export const metadata: Metadata = {
-  title: "Enfrentamiento",
+  title: "Comparador de luchadores UFC y predicción",
   description:
-    "Arma cualquier enfrentamiento UFC: compara récords, físico, golpeo y grappling lado a lado, y dispara una predicción de IA con probabilidades por esquina.",
+    "Elige dos luchadores de la UFC y compáralos lado a lado: récord, físico, golpeo y grappling. Después, la predicción del modelo con la probabilidad de cada uno.",
   alternates: { canonical: "/enfrentamiento" },
 };
 

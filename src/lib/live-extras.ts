@@ -9,7 +9,7 @@ import { getMainFightFigures } from "@/lib/queries/main-fight-figures";
 import { getEventForecasts } from "@/lib/queries/model-forecasts";
 import { getFighterBody, type WinnerBody } from "@/lib/queries/event-form";
 import { getEventDetail, getEventWeighIns, getLastEventResults, getNextEventHero } from "@/lib/queries/events";
-import type { LastEventResults, NextEventHero, NextEventHeroFighter } from "@/lib/types";
+import type { EventBout, LastEventResults, NextEventHero, NextEventHeroFighter } from "@/lib/types";
 
 // What /en-vivo shows besides the card (T6b, B2). LiveSnapshot does not grow
 // (live-snapshot.test pins its order of queries); these reads go here:
@@ -33,8 +33,9 @@ async function quietly<T>(label: string, read: () => Promise<T>): Promise<T | nu
   }
 }
 
-async function focusBodies(view: LiveView): Promise<LiveExtras["bodies"]> {
-  const bout = view.focus?.bout;
+const focusBodies = (view: LiveView) => boutBodies(view.focus?.bout);
+
+async function boutBodies(bout: EventBout | null | undefined): Promise<LiveExtras["bodies"]> {
   if (!bout) {
     return null;
   }
@@ -103,14 +104,16 @@ async function loadSala(
     // cached now. The live film elsewhere keeps its uncached readers.
     // [d-20] «Revive la última»: the record per round of the whole card, ONE
     // cached read (lib/queries/card-round-stats.ts); failing → null, no player.
-    const [mainRaw, recap, forecasts, cardRounds] = await Promise.all([
+    const [mainRaw, recap, forecasts, cardRounds, bodies] = await Promise.all([
       main ? quietly("getMainFightFigures", () => getMainFightFigures(main.fightId)) : Promise.resolve(null),
       main ? quietly("getFinishedFightRecap", () => getFinishedFightRecap(main.fightId)) : Promise.resolve(null),
       quietly("getEventForecasts (last)", () => getEventForecasts(lastEvent.id)),
       quietly("getCardRoundStats (last)", () => getCardRoundStats(lastEvent.id)),
+      // [crece-6] the film's two figures: the card's bouts carry only the face
+      boutBodies(main),
     ]);
     return {
-      last: { mainRaw, samples: recap?.samples ?? [], acta: recap?.acta ?? [], forecasts, cardRounds },
+      last: { mainRaw, samples: recap?.samples ?? [], acta: recap?.acta ?? [], forecasts, cardRounds, bodies },
       next: null,
     };
   }

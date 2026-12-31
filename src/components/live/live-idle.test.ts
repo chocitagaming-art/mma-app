@@ -260,6 +260,29 @@ describe("LiveIdle · «revive»: «Así acabó la última», told as the live p
     expect(out).not.toContain("La película del estelar");
   });
 
+  it("[crece-6] the film draws the two whole figures, not a face in a little square", () => {
+    const main = LAST.bouts[0];
+    const stats = (n: number) => ({ kd: 0, tsl: n, tsa: n, ssl: n, ssa: n, hl: n, ha: n, bl: 0, ba: 0, ll: 0, la: 0, tdl: 0, tda: 0, sub: 0, ctrl: 0 });
+    const samples = [1, 2, 3].map((i) => ({
+      sampledAt: `2026-11-21 20:0${i}:00+00`,
+      statusName: "STATUS_IN_PROGRESS_2",
+      period: 1,
+      displayClock: `${5 - i}:00`,
+      state: "in",
+      byFighter: { [String(main.red.id)]: stats(i * 3), [String(main.blue.id)]: stats(i * 5) },
+    })) as unknown as NonNullable<SalaExtras["last"]>["samples"];
+    const body = (who: string) => ({ fullBodyUrl: null, standingBodyUrl: null, standingBodyUrlL: `https://example.test/${who}_L.png`, standingBodyUrlR: `https://example.test/${who}_R.png` });
+    const last = { mainRaw: null, samples, acta: [], forecasts: null };
+    const html = render({ hero: hero(), last: LAST, sala: { last: { ...last, bodies: { red: body("rojo"), blue: body("azul") } }, next: null } });
+    expect(html).toContain("pfilm__stage");
+    expect(html).toContain("https://example.test/rojo_L.png");
+    expect(html).toContain("https://example.test/azul_R.png");
+    expect(html).not.toContain('data-photo-kind="headshot"');
+    // The read failed: the film stays, with the faces.
+    const faces = render({ hero: hero(), last: LAST, sala: { last: { ...last, bodies: null }, next: null } });
+    expect(faces).toContain("pfilm__stage");
+  });
+
   it("with nothing frozen, no tally: a plain note", () => {
     const html = render({ hero: hero(), last: LAST, sala: { last: { mainRaw: null, samples: [], acta: [], forecasts: null }, next: null } });
     expect(text(html)).not.toContain("El modelo acertó");

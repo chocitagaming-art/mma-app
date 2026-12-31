@@ -1,12 +1,15 @@
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
+import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  BLOCKED_KEYS_ENV,
   checkServerIdentity,
   despachosKeyEnv,
   e2eVerdict,
@@ -286,5 +289,68 @@ describe("despachosKeyEnv · the megatest opens the door of /directo and /estado
 
   it("against PLAYWRIGHT_BASE_URL it invents nothing: that server has its own key", () => {
     expect(despachosKeyEnv({ ownServer: false, randomHex: () => "ab12" })).toEqual({});
+  });
+});
+
+// [banco-1] .env.local holds the contact form's write URL (the REAL database)
+// and the Anthropic key, and `next start` reads it: on 4-nov-2026 a local copy
+// left 2 test messages in production.
+describe("BLOCKED_KEYS_ENV · the e2e server can neither write nor spend", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  const SENSITIVE = ["DATABASE_URL_WRITE", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"];
+
+  async function webServerEnv() {
+    vi.stubEnv("PLAYWRIGHT_BASE_URL", "");
+    vi.stubEnv("E2E_PORT", "");
+    vi.resetModules();
+    return (await import("../playwright.config.ts")).default.webServer.env;
+  }
+
+  // What Next ends up with: a .env.local full of keys, and `env` over the shell's
+  // own, through a shell as Playwright does (on Windows that is what loses the
+  // empty variables).
+  function seenByNext(env) {
+    const dir = tempDir();
+    writeFileSync(join(dir, ".env.local"), SENSITIVE.map((name) => `${name}=from-env-local\n`).join(""));
+    const script = join(dir, "print-env.cjs");
+    const nextEnv = createRequire(import.meta.url).resolve("@next/env");
+    writeFileSync(
+      script,
+      `require(${JSON.stringify(nextEnv)}).loadEnvConfig(__dirname, false, { info() {}, error: console.error });\n` +
+        `console.log(JSON.stringify(${JSON.stringify(SENSITIVE)}.map((name) => process.env[name])));\n`,
+    );
+    const base = { ...process.env, NODE_ENV: "production" };
+    for (const name of SENSITIVE) delete base[name];
+    const run = spawnSync(`"${process.execPath}" "${script}"`, {
+      shell: true,
+      encoding: "utf8",
+      env: { ...base, ...env },
+    });
+    expect(run.status, run.stderr).toBe(0);
+    return JSON.parse(run.stdout);
+  }
+
+  it("Playwright's server gets them all, and the canned data is still there", async () => {
+    const env = await webServerEnv();
+    expect(Object.keys(BLOCKED_KEYS_ENV).sort()).toEqual([...SENSITIVE].sort());
+    expect(env).toMatchObject({ ...BLOCKED_KEYS_ENV, UFC_TV_FIXTURE: "loop" });
+  });
+
+  it("they win over .env.local (which does win when nothing is set)", async () => {
+    expect(seenByNext({})).toEqual(SENSITIVE.map(() => "from-env-local"));
+    expect(seenByNext(await webServerEnv())).toEqual(SENSITIVE.map((name) => BLOCKED_KEYS_ENV[name]));
+  });
+
+  it("with them the contact form's insert finds nobody at the other end", async () => {
+    vi.stubEnv("DATABASE_URL_WRITE", BLOCKED_KEYS_ENV.DATABASE_URL_WRITE);
+    expect(new URL(BLOCKED_KEYS_ENV.DATABASE_URL_WRITE).hostname).toBe("127.0.0.1");
+    const { insertarMensajeDeContacto } = await import("../src/lib/db-write.ts");
+    await expect(
+      insertarMensajeDeContacto({ nombre: null, email: "prueba@example.invalid", mensaje: "banco de pruebas" }),
+    ).rejects.toThrow(/ECONNREFUSED/);
   });
 });

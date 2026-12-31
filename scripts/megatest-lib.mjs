@@ -26,6 +26,23 @@ export function despachosKeyEnv({ ownServer, randomHex = () => randomBytes(16).t
   return { ESTADO_KEY: key, E2E_ESTADO_KEY: key };
 }
 
+/**
+ * [banco-1] The keys that write to the real database or cost money, dead, for
+ * any server the e2e suite runs against (playwright.config.ts). Next loads
+ * .env.local but never overwrites a variable that is already set.
+ *
+ * Invalid values and not empty ones: on Windows the shell drops the empty
+ * variables on the way, and Next would load the real ones again. Port 1 of this
+ * PC listens to nobody, so nothing leaves the machine either.
+ */
+export const BLOCKED_KEYS_ENV = {
+  // The contact form (src/lib/db-write.ts), the only writer of the site.
+  DATABASE_URL_WRITE: "postgresql://blocked:blocked@127.0.0.1:1/blocked",
+  // The AI explanation of /api/predict (src/lib/prediction.ts), paid per call.
+  ANTHROPIC_API_KEY: "blocked-in-e2e",
+  ANTHROPIC_BASE_URL: "http://127.0.0.1:1",
+};
+
 /** "3110" -> 3110; anything that is not a TCP port -> null. */
 export function parsePort(raw) {
   const port = Number(raw);

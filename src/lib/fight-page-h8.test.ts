@@ -221,14 +221,12 @@ describe("estilo nuevo: sin tarjetas ni letra mono", () => {
   // the face is <Face> (PlateFace, a span with FighterHeadshot's <div>): neither
   // it nor any block element may sit inside a <p> (the clock and the note are
   // the only paragraphs).
-  it("🪤 d-14: ningún <p> de fight-film.tsx ni de fight-film-chart.tsx mete una cara ni un bloque (<div>)", () => {
+  it("🪤 d-14: ningún <p> de fight-film.tsx ni de fight-film-player.tsx mete una cara ni un bloque (<div>)", () => {
     const film = leer("../components/fight/fight-film.tsx");
-    // not vacuous: the film paints faces and has paragraphs
-    expect(film).toContain("PlateFace");
-    expect(film).toMatch(/<Face\b/);
+    // not vacuous: the film has paragraphs
     const parrafos = [...film.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)];
     expect(parrafos.length, "fight-film.tsx sin ningún <p>: la guarda no mira nada").toBeGreaterThan(0);
-    for (const file of ["fight-film.tsx", "fight-film-chart.tsx"]) {
+    for (const file of ["fight-film.tsx", "fight-film-player.tsx"]) {
       const src = leer(`../components/fight/${file}`);
       for (const m of src.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)) {
         expect(m[1], `${file}: un <p> con una cara o un bloque dentro: ${m[0].slice(0, 60)}`).not.toMatch(
