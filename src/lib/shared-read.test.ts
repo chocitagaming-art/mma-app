@@ -64,6 +64,22 @@ describe("sharedRead", () => {
     expect(await shared()).toBe("ok");
   });
 
+  it("with 0 it only joins those who ask at once: the next one reads again", async () => {
+    const read = vi.fn(async function getSomething() {
+      return "ok";
+    });
+    const joined = sharedRead(0, read);
+    await Promise.all([joined(), joined(), joined()]);
+    expect(read).toHaveBeenCalledTimes(1);
+    await joined();
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the reader's name", () => {
+    async function getSomething() {}
+    expect(sharedRead(0, getSomething).name).toBe("getSomething");
+  });
+
   it("another key never gets this one's answer, and a late failure of the old one does not drop it", async () => {
     const read = vi.fn((id: number) =>
       id === 1

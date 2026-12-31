@@ -27,6 +27,7 @@ import type {
   NextEventHeroFighter,
   UpcomingEventItem,
 } from "@/lib/types";
+import { sharedRead } from "@/lib/shared-read";
 import { veladaWhenText } from "@/lib/velada-when";
 
 const PAGE_SIZE = 24;
@@ -830,7 +831,8 @@ async function getEventDetailUncached(
 // "events" al sellar cada combate. Si se sube sin eso, la web se queda muda en
 // mitad de una velada, que es el peor momento posible.
 const getEventDetailCached = unstable_cache(
-  getEventDetailUncached,
+  // [seg-5] Joined, not kept: the 60 s are the same.
+  sharedRead(0, getEventDetailUncached),
   ["event-detail"],
   { revalidate: 60, tags: ["events"] },
 );

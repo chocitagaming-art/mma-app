@@ -22,6 +22,11 @@ type Entry<T> = { key: string; at: number; pending: boolean; value: Promise<T> }
  * so it never grows. The window counts from the moment the read STARTED: nobody
  * gets data older than `ttlMs` plus what the read took. While one is in flight
  * everybody waits for that one, however slow it is.
+ *
+ * With `ttlMs` 0 it keeps nothing, it only joins those who ask at the same time.
+ * For the reads behind unstable_cache: when its entry expires, EVERY request that
+ * comes in before the new one is written asks the base again (measured on
+ * 31-dic-2026 with 5,000 people: 596 reads of the event's page in 25 s).
  */
 export function sharedRead<A extends unknown[], T>(
   ttlMs: number,
@@ -29,7 +34,7 @@ export function sharedRead<A extends unknown[], T>(
 ): (...args: A) => Promise<T> {
   let entry: Entry<T> | null = null;
 
-  return (...args) => {
+  const shared = (...args: A): Promise<T> => {
     const key = JSON.stringify(args);
     if (entry && entry.key === key && (entry.pending || Date.now() - entry.at < ttlMs)) {
       return entry.value;
@@ -46,4 +51,6 @@ export function sharedRead<A extends unknown[], T>(
     );
     return mine.value;
   };
+  // The reader keeps its name (cache-60s.test.ts checks which one each cache wraps).
+  return Object.defineProperty(shared, "name", { value: read.name });
 }
