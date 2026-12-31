@@ -10,6 +10,11 @@ const nextConfig: NextConfig = {
   // the only one and the flag is gone [seg-3]. e2e/scroll-al-navegar.spec.ts
   // still guards it.
   serverExternalPackages: ["@anthropic-ai/sdk"],
+  // [crece-2] The share cards read these from disk when they are drawn: without
+  // this, a deploy could leave them out and only production would notice.
+  outputFileTracingIncludes: {
+    "/**/opengraph-image*": ["./src/lib/share-card/assets/*", "./public/fighters/*"],
+  },
   images: {
     // Servimos las imágenes SIN pasar por el optimizador de Vercel (/_next/image).
     // Con ~1.000+ fotos externas (ufc.com/espn) el plan Hobby agota su cuota de

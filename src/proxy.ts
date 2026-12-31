@@ -109,7 +109,7 @@ export const config = {
     "/api/estado",
     {
       source:
-        "/((?!api|_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|opengraph-image.png|sitemap.xml|robots.txt|manifest.webmanifest|sw.js).*)",
+        "/((?!api|_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|opengraph-image.png|(?:fights|fighters|eventos)/[^/]+/opengraph-image|sitemap.xml|robots.txt|manifest.webmanifest|sw.js).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },
