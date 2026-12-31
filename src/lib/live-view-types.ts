@@ -142,6 +142,8 @@ export type SalaExtras = {
      * the recap stays). Optional: a `last` built by hand has none.
      */
     cardRounds?: CardRoundRow[] | null;
+    /** [crece-6] The main event's body photos, for the two figures of its film. Optional, as cardRounds. */
+    bodies?: LiveExtras["bodies"];
   } | null;
   next: {
     event: EventDetail;

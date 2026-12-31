@@ -438,6 +438,9 @@ export default async function FightDetailPage({ params }: FightDetailPageProps) 
                 weightClass={fight.weightClass}
                 endRound={fight.endRound}
                 endTime={fight.endTime}
+                // [crece-6] how the film ends: «KO, gana Vera»
+                method={fight.method}
+                winnerId={fight.winnerId}
                 // [b-acta] the bars per round use the official record when it is whole
                 acta={roundStats}
                 // [e-ko-mitad] a held «End» is measured no later than the writer's last pass;

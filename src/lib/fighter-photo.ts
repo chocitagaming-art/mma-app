@@ -67,6 +67,18 @@ export function halfBodyPair<T extends BodyUrls>(red: T, blue: T): [T, T] {
   return [toHalfBody(red), toHalfBody(blue)];
 }
 
+/**
+ * [crece-6] Both corners whole, from head to feet, and with the SAME kind of
+ * photo: the standing one when both have it; the bio cut when only one stands
+ * and both have a bio. With no kind in common, each keeps the best it has.
+ */
+export function fullBodyPair<T extends BodyUrls>(red: T, blue: T): [T, T] {
+  const standing = (f: T) => Boolean(f.standingBodyUrl ?? f.standingBodyUrlL ?? f.standingBodyUrlR);
+  if (standing(red) === standing(blue)) return [red, blue];
+  if (!isBioCut(red.fullBodyUrl) || !isBioCut(blue.fullBodyUrl)) return [red, blue];
+  return [toHalfBody(red), toHalfBody(blue)];
+}
+
 // --- F1 Tanda 4: espejo DEFINITIVO del cara a cara ---------------------------
 // La foto standing de ufc.com mira a un lado según la ESQUINA en la que el
 // luchador combatió (token en la URL): roja -> _L_ (mira a la DERECHA), azul ->

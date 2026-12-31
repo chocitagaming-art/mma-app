@@ -1,29 +1,25 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { expectNoHorizontalOverflow } from "./helpers";
-
-// d-14 (3-dic-2026) · «La película del combate» of /fights/[id] with the design
-// of the live mock-up (docs/experiments/2026-11-26-remodelacion/final/v2/
-// directo.html, block .film): fight-film.tsx (server: scoreboard, legend,
-// note) + fight-film-chart.tsx (client: the SVG drawn at the column's REAL
-// width, like the mock-up's buildFilm). The unit tests prove the geometry and
-// the markup; this proves what a reader gets in a real browser: the width,
-// the real size of the letters, the colours of the theme, the keyboard label
-// (d-5) and reduced motion.
+// «La película del combate» of /fights/[id], the one that plays ([crece-6],
+// mock-up the owner picked on 31-dic-2026:
+// docs/experiments/2026-12-31-pelicula-wow/index.html): fight-film.tsx (server)
+// + fight-film-player.tsx (client). The unit tests prove the model
+// (film-player.test.ts) and the markup; this proves what a reader gets in a
+// real browser: it fits, the server's picture is already the final one, the
+// button, the pointer and the keyboard move it, and reduced motion holds.
 //
 // Fixed ids, as pelea.spec.ts and reparto-agarre.spec.ts:
+//   · 14940 Vera vs Jourdain (finished, KO R3 2:02, 3 knockdowns, 3 takedowns): the mock-up's.
 //   · 14232 Sousa vs Miranda (finished, U-DEC, 3 rounds, with film AND grip).
 //   · 3821 Dvalishvili vs O'Malley (finished, NO film: «la película del acta»).
-// Both depend on the real database: if one stops having what it needs, the
+// They depend on the real database: if one stops having what it needs, the
 // test says so in its message instead of failing on a missing locator.
 //
 // 🪤 Never read the green of this spec through a pipe (| tail, | tee).
 
+const MAQUETA = 14940;
 const CON_PELICULA = 14232;
 const SIN_PELICULA = 3821;
-
-/** The measured canvas (after hydrating): ONE svg, class pfilm__svg--m. */
-const lienzo = (page: Page) => page.locator("#pelicula figure.pfilm svg.pfilm__svg--m");
 
 async function abrirFicha(page: Page, id: number) {
   await page.route("**/api/live/now", (route) => route.fulfill({ status: 200, json: { phase: "none" } }));
@@ -43,63 +39,47 @@ async function abrirFicha(page: Page, id: number) {
   });
 }
 
-/** Waits until the client has measured the column and drawn ONE canvas at its width. */
-async function esperarLienzoMedido(page: Page): Promise<Locator> {
+/** The film, on screen. */
+async function pelicula(page: Page): Promise<Locator> {
   const figura = page.locator("#pelicula figure.pfilm");
-  await expect(figura, `/fights/${CON_PELICULA} ya no pinta la película (¿cambió la BD?)`).toHaveCount(1);
-  const svg = lienzo(page);
-  await expect(svg, "el cliente no llegó a medir la columna (sigue el lienzo del servidor)").toHaveCount(1);
-  await svg.scrollIntoViewIfNeeded();
-  await expect(svg).toBeVisible();
-  // The server canvases are gone once it measures.
-  await expect(page.locator("#pelicula svg.pfilm__svg:not(.pfilm__svg--m)")).toHaveCount(0);
-  return svg;
+  await expect(figura, "esta ficha ya no pinta la película (¿cambió la BD?)").toHaveCount(1);
+  await figura.locator(".pfilm__ctl").scrollIntoViewIfNeeded();
+  return figura;
 }
 
-/**
- * How far (px) the drawing is from its column: the larger of |svg box − column| and
- * |viewBox width − column|. The ResizeObserver redraws at most every 120 ms.
- *
- * 🪤 The svg box alone is NOT enough: the svg is `width:100%`, so its box follows
- * the column the moment the viewport changes, while the viewBox is still the old
- * width's until the client redraws. That is what made the 3-dic megatest read
- * 13,10 px at 390: the test went 360 → 390, the box already measured 358 and the
- * viewBox was still 328 (12 × 358 / 328 = 13,10). Only the viewBox says it redrew.
- */
-function desajusteDeAncho(page: Page): Promise<number> {
-  return page.evaluate(() => {
-    const svg = document.querySelector<SVGSVGElement>("#pelicula svg.pfilm__svg--m");
-    const caja = svg?.closest<HTMLElement>(".pfilm__chart");
-    if (!svg || !caja) return Number.POSITIVE_INFINITY;
-    const columna = caja.clientWidth;
-    const caja2 = Math.abs(svg.getBoundingClientRect().width - columna);
-    // filmBox rounds the width and never draws below 280 (a column under 280 px stretches it)
-    const dibujo = Math.abs(svg.viewBox.baseVal.width - Math.max(280, Math.round(columna)));
-    return Math.max(caja2, dibujo);
-  });
-}
-
-/** Real px of every <text> of the visible film svg: CSS font-size × the svg's screen scale. */
-function letrasReales(page: Page, selector: string): Promise<{ min: number; max: number; n: number }> {
-  return page.evaluate((sel) => {
-    const svgs = Array.from(document.querySelectorAll<SVGSVGElement>(sel)).filter(
-      (s) => s.getClientRects().length > 0,
-    );
-    const tamanos: number[] = [];
-    for (const svg of svgs) {
-      const escala = svg.getScreenCTM()?.a ?? 0;
-      for (const t of Array.from(svg.querySelectorAll("text"))) {
-        if (t.getClientRects().length === 0) continue;
-        tamanos.push(parseFloat(getComputedStyle(t).fontSize) * escala);
-      }
-    }
+/** Everything that has to be readable or whole, measured against its stage. */
+const medir = (page: Page) =>
+  page.evaluate(() => {
+    const box = (el: Element) => el.getBoundingClientRect();
+    const fig = document.querySelector("#pelicula figure.pfilm")!;
+    const stage = box(fig.querySelector(".pfilm__stage")!);
+    const player = box(fig.querySelector(".pfilm__player")!);
+    const visible = (el: Element) => el.getClientRects().length > 0;
+    const texts = [...fig.querySelectorAll(".pfilm__plot b, .pfilm__pulse b, .pfilm__cap b, .pfilm__cap span, .pfilm__fin")].filter(visible);
     return {
-      min: tamanos.length ? Math.min(...tamanos) : 0,
-      max: tamanos.length ? Math.max(...tamanos) : 0,
-      n: tamanos.length,
+      stage: { width: stage.width, height: stage.height },
+      player: player.width,
+      clock: (() => {
+        const b = box(fig.querySelector(".pfilm__clk")!);
+        return (b.left + b.right) / 2 - (player.left + player.right) / 2;
+      })(),
+      // the word of the finish has to fit in its block, not only the block in the bar
+      finish: (() => {
+        const fin = fig.querySelector(".pfilm__fin")!;
+        const word = document.createRange();
+        word.selectNodeContents(fin);
+        return box(fin).width - word.getBoundingClientRect().width;
+      })(),
+      outside: texts
+        .filter((el) => box(el).left < player.left - 1 || box(el).right > player.right + 1)
+        .map((el) => el.textContent),
+      small: texts.filter((el) => parseFloat(getComputedStyle(el).fontSize) < 12).map((el) => el.textContent),
+      men: [...fig.querySelectorAll(".pfilm__man")].map((el) => ({ width: box(el).width, height: box(el).height })),
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     };
-  }, selector);
-}
+  });
+
+const cifras = (figura: Locator) => figura.locator(".pfilm__num").allInnerTexts();
 
 test.beforeEach(({}, testInfo) => {
   test.skip(
@@ -108,177 +88,249 @@ test.beforeEach(({}, testInfo) => {
   );
 });
 
-test(`e2e 1280: la película de ${CON_PELICULA} ocupa su columna, roja continua y azul discontinua 7 4, agarre en color`, async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await abrirFicha(page, CON_PELICULA);
-  const svg = await esperarLienzoMedido(page);
-
-  await expect.poll(() => desajusteDeAncho(page), { message: "el svg no mide lo que su columna (±1 px)" }).toBeLessThanOrEqual(1);
-
-  // The colours, resolved by the browser in THIS theme: a probe line with
-  // stroke var(--acc)/var(--blue) inside the same figure serialises the same
-  // way as the film's lines (whatever the token's colour space).
-  const colores = await svg.evaluate((el) => {
-    const ns = "http://www.w3.org/2000/svg";
-    const sonda = (v: string) => {
-      const line = document.createElementNS(ns, "line");
-      line.style.stroke = `var(${v})`;
-      el.appendChild(line);
-      const c = getComputedStyle(line).stroke;
-      line.remove();
-      return c;
-    };
-    const roja = el.querySelector<SVGPolylineElement>(".pfilm__line--r");
-    const azul = el.querySelector<SVGPolylineElement>(".pfilm__line--b");
-    const bandas = Array.from(el.querySelectorAll<SVGRectElement>(".pfilm__band")).map(
-      (b) => getComputedStyle(b).fill,
-    );
-    return {
-      acc: sonda("--acc"),
-      blue: sonda("--blue"),
-      roja: roja ? getComputedStyle(roja).stroke : null,
-      rojaDash: roja ? getComputedStyle(roja).strokeDasharray : null,
-      azul: azul ? getComputedStyle(azul).stroke : null,
-      azulDashAttr: azul?.getAttribute("stroke-dasharray") ?? null,
-      azulDash: azul ? getComputedStyle(azul).strokeDasharray : null,
-      bandas,
-    };
+for (const id of [MAQUETA, CON_PELICULA]) {
+  test(`e2e película ${id}: cabe entera de 320 a 1440 px, con los dos luchadores y letras de 12 px o más`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 320, height: 900 });
+    await abrirFicha(page, id);
+    await pelicula(page);
+    for (const width of [320, 360, 390, 640, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const que = `/fights/${id} a ${width} px`;
+      const m = await medir(page);
+      expect(m.outside, `${que}: textos que se salen`).toEqual([]);
+      expect(m.finish, `${que}: el final no cabe en su bloque del pulso`).toBeGreaterThanOrEqual(2);
+      expect(m.small, `${que}: letra de menos de 12 px`).toEqual([]);
+      expect(m.stage.width, `${que}: la escena no ocupa su columna`).toBeCloseTo(m.player, 0);
+      expect(Math.abs(m.clock), `${que}: el reloj no está en el centro`).toBeLessThanOrEqual(1.5);
+      expect(m.men, `${que}: faltan los luchadores`).toHaveLength(2);
+      for (const man of m.men) expect(Math.min(man.width, man.height), que).toBeGreaterThan(80);
+      expect(m.overflow, `${que}: la página desborda de lado`).toBeLessThanOrEqual(1);
+    }
   });
+}
 
-  expect(colores.roja, "falta la línea roja").not.toBeNull();
-  expect(colores.azul, "falta la línea azul").not.toBeNull();
-  expect(colores.roja, "la roja no es --acc").toBe(colores.acc);
-  expect(colores.azul, "la azul no es --blue").toBe(colores.blue);
-  expect(colores.rojaDash, "la roja es continua").toMatch(/^(none|0(px)?)$/);
-  expect(colores.azulDashAttr).toBe("7 4");
-  expect(colores.azulDash, "la azul es discontinua 7 4").toMatch(/^7(px)?,?\s+4(px)?$/);
-  expect(colores.bandas.length, `${CON_PELICULA} ya no tiene tramos de agarre en la película (¿cambió la BD?)`).toBeGreaterThan(0);
-  for (const fill of colores.bandas) {
-    // the trap of an SVG rect with no CSS fill: black
-    expect(fill, "un tramo de agarre se pinta negro (sin su color)").not.toMatch(/^(rgb\(0, 0, 0\)|#000|black)$/);
-    expect([colores.acc, colores.blue], "el agarre va del color de quien sujeta").toContain(fill);
-  }
-
-  // decision 1 of the owner: a red ● and a blue ◆ at the end, no face
-  await expect(svg.locator(".pfilm__head--r circle:not(.pfilm__pulse)")).toHaveCount(1);
-  await expect(svg.locator(".pfilm__head--b rect")).toHaveCount(1);
-  await expect(svg.locator("image, foreignObject")).toHaveCount(0);
-});
-
-test("e2e letra: tras hidratar, el texto del svg mide entre 12 y 13 px reales de 360 a 1440", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 800 });
-  await abrirFicha(page, CON_PELICULA);
-  await esperarLienzoMedido(page);
-
-  for (const ancho of [360, 390, 640, 900, 1280, 1440]) {
-    await page.setViewportSize({ width: ancho, height: 800 });
-    await expect
-      .poll(() => desajusteDeAncho(page), { message: `a ${ancho} px el svg no se redibujó al ancho de su columna` })
-      .toBeLessThanOrEqual(1);
-    const letras = await letrasReales(page, "#pelicula svg.pfilm__svg--m");
-    expect(letras.n, `a ${ancho} px no hay ningún texto visible en la película`).toBeGreaterThan(0);
-    expect(letras.min, `a ${ancho} px hay texto de ${letras.min.toFixed(2)} px`).toBeGreaterThanOrEqual(11.95);
-    expect(letras.max, `a ${ancho} px hay texto de ${letras.max.toFixed(2)} px`).toBeLessThanOrEqual(13.05);
-  }
-});
-
-// The meta of d-14: before hydrating, the server canvas the CSS shows reads
-// 12-15 real px. Simulated by never loading React's chunks: the HTML (and its
-// inline streaming scripts) arrives, nothing hydrates. Only the SCRIPTS are
-// cut: with Turbopack the stylesheets are served from /_next/static/chunks/
-// too, and a real first paint has its CSS.
-test("e2e letra antes de hidratar: el lienzo de servidor que enseña el CSS, entre 12 y 15 px", async ({ page }) => {
-  await page.route("**/_next/static/chunks/**", (route) =>
-    route.request().resourceType() === "script" ? route.abort() : route.continue(),
-  );
-  for (const ancho of [360, 390, 640, 900, 1280, 1440]) {
-    await page.setViewportSize({ width: ancho, height: 800 });
-    await page.goto(`/fights/${CON_PELICULA}`);
-    // The CSS did load: the widest server canvas is hidden below its breakpoint
-    // (and the narrowest above it), whatever the width.
-    const oculto = ancho >= 1143 ? "pfilm__svg--w288" : "pfilm__svg--w1096";
-    await expect
-      .poll(
-        () =>
-          page.evaluate(
-            (cls) => {
-              const el = document.querySelector(`#pelicula svg.${cls}`);
-              return el ? getComputedStyle(el).display : "missing";
-            },
-            oculto,
-          ),
-        { message: `a ${ancho} px no cargó el CSS (.${oculto} no está oculto)` },
-      )
-      .toBe("none");
-    const visibles = page.locator("#pelicula svg.pfilm__svg:visible");
-    await expect(visibles, `a ${ancho} px el CSS no enseña UN lienzo de servidor`).toHaveCount(1);
-    await expect(page.locator("#pelicula svg.pfilm__svg--m"), "sin JS no puede haber lienzo medido").toHaveCount(0);
-    const letras = await letrasReales(page, "#pelicula svg.pfilm__svg");
-    expect(letras.n, `a ${ancho} px no hay texto visible`).toBeGreaterThan(0);
-    expect(letras.min, `a ${ancho} px hay texto de ${letras.min.toFixed(2)} px antes de hidratar`).toBeGreaterThanOrEqual(11.95);
-    expect(letras.max, `a ${ancho} px hay texto de ${letras.max.toFixed(2)} px antes de hidratar`).toBeLessThanOrEqual(15.05);
+// The owner, 31-dic: on the phone the winner's head was cut, because whoever wins grows from the feet.
+test("e2e película: a ninguno se le corta la cabeza en ningún momento, a ningún ancho", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await abrirFicha(page, MAQUETA);
+  const figura = await pelicula(page);
+  const rango = figura.getByRole("slider", { name: "Momento del combate" });
+  for (const width of [320, 390, 640, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const aire = await rango.evaluate(async (el) => {
+      const input = el as HTMLInputElement;
+      const stage = document.querySelector("#pelicula .pfilm__stage")!;
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      let min = Infinity;
+      let heads = Infinity;
+      const strikes = new Set<string>();
+      for (let i = 0; i <= 60; i += 1) {
+        set.call(input, String((Number(input.max) * i) / 60));
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const top = stage.getBoundingClientRect().top;
+        const imgs = [...stage.querySelectorAll<HTMLImageElement>(".pfilm__man img")].filter((img) => img.naturalWidth > 0 && img.clientHeight > 0);
+        heads = Math.min(heads, imgs.length);
+        for (const img of imgs) min = Math.min(min, img.getBoundingClientRect().top - top);
+        strikes.add(document.querySelector("#pelicula .pfilm__num")!.textContent ?? "");
+      }
+      return { min, heads, moments: strikes.size };
+    });
+    // without these two, a page with no pictures or a film that does not move would pass
+    expect(aire.heads, `a ${width} px no están las dos fotos`).toBe(2);
+    expect(aire.moments, `a ${width} px la película no se movió`).toBeGreaterThan(20);
+    expect(aire.min, `a ${width} px la cabeza se sale por arriba`).toBeGreaterThanOrEqual(4);
   }
 });
 
-test("e2e arriba: las placas R1…Rn quedan por encima del área del gráfico", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await abrirFicha(page, CON_PELICULA);
-  const svg = await esperarLienzoMedido(page);
+test("e2e película: no arranca sola; «Ver» la reproduce hasta el final con el KO, y se puede parar", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await abrirFicha(page, MAQUETA);
+  const figura = await pelicula(page);
+  const boton = figura.locator(".pfilm__play");
+  const placa = figura.locator(".pfilm__cap b");
+  const final = await cifras(figura);
 
-  const medida = await svg.evaluate((el) => {
-    const placas = Array.from(el.querySelectorAll(".pfilm__rsep rect")).map((r) => r.getBoundingClientRect());
-    const rayas = Array.from(el.querySelectorAll(".pfilm__grid line")).map((l) => l.getBoundingClientRect());
-    const textos = Array.from(el.querySelectorAll(".pfilm__rl")).map((t) => (t.textContent ?? "").trim());
-    return {
-      textos,
-      fondoPlacas: Math.max(...placas.map((r) => r.bottom)),
-      techoGrafico: Math.min(...rayas.map((r) => r.top)),
-      rayas: rayas.length,
-    };
+  // at rest: the final picture, and nothing moves by itself
+  await expect(placa).toHaveText("KO, gana Vera");
+  await page.waitForTimeout(600);
+  expect(await cifras(figura), "se movió sin pulsar nada").toEqual(final);
+
+  await boton.click();
+  await expect(boton).toHaveText("Pausa");
+  await expect.poll(async () => Number((await cifras(figura))[0]), { message: "al darle a Ver no vuelve al principio" }).toBeLessThan(10);
+  await expect(placa, "la primera caída no saca su placa").toHaveText("Lo tumba", { timeout: 15_000 });
+
+  await boton.click();
+  await expect(boton).toHaveText("Seguir");
+  const parada = await cifras(figura);
+  await page.waitForTimeout(400);
+  expect(await cifras(figura), "en pausa sigue corriendo").toEqual(parada);
+
+  await boton.click();
+  await expect(boton).toHaveText("Ver otra vez", { timeout: 25_000 });
+  await expect(placa).toHaveText("KO, gana Vera");
+  expect(await cifras(figura)).toEqual(final);
+});
+
+test("e2e película: el pulso se arrastra con el ratón y el dedo deja bajar por la página", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await abrirFicha(page, MAQUETA);
+  const figura = await pelicula(page);
+  const barra = figura.locator(".pfilm__bar");
+  await expect(barra).toHaveCSS("touch-action", "pan-y");
+  const caja = (await barra.boundingBox())!;
+  const y = caja.y + caja.height / 2;
+  const golpes = async () => Number((await cifras(figura))[0]);
+
+  await page.mouse.move(caja.x + caja.width * 0.8, y);
+  await page.mouse.down();
+  await expect(figura.locator(".pfilm__play")).toHaveText("Seguir");
+  const alto = await golpes();
+  await page.mouse.move(caja.x + caja.width * 0.2, y, { steps: 5 });
+  await expect.poll(golpes, { message: "al arrastrar hacia atrás no baja la cuenta" }).toBeLessThan(alto);
+  // out of the bar by the left: the very start, never below
+  await page.mouse.move(caja.x - 30, y);
+  await expect.poll(golpes).toBe(0);
+  await page.mouse.up();
+  await page.mouse.move(caja.x + caja.width * 0.6, y);
+  expect(await golpes(), "sin pulsar, pasar por encima no la mueve").toBe(0);
+});
+
+test("e2e película: bajar por la página con el dedo encima del pulso no la mueve; un toque, sí", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await abrirFicha(page, MAQUETA);
+  const figura = await pelicula(page);
+  const barra = figura.locator(".pfilm__bar");
+  const caja = (await barra.boundingBox())!;
+  const x = caja.x + caja.width * 0.4;
+  const y = caja.y + caja.height / 2;
+  const final = await cifras(figura);
+  const cdp = await page.context().newCDPSession(page);
+  const dedo = (type: "touchStart" | "touchMove" | "touchEnd", px: number, py: number) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: px, y: py }] });
+
+  const antes = await page.evaluate(() => window.scrollY);
+  await dedo("touchStart", x, y);
+  for (let i = 1; i <= 12; i += 1) await dedo("touchMove", x, y - i * 15);
+  await dedo("touchEnd", x, y);
+  await expect.poll(() => page.evaluate(() => window.scrollY), { message: "la página no baja" }).toBeGreaterThan(antes + 50);
+  expect(await cifras(figura), "bajar por la página movió la película").toEqual(final);
+
+  await barra.scrollIntoViewIfNeeded();
+  const ahora = (await barra.boundingBox())!;
+  await dedo("touchStart", x, ahora.y + ahora.height / 2);
+  await dedo("touchEnd", x, ahora.y + ahora.height / 2);
+  await expect.poll(() => cifras(figura), { message: "un toque no lleva a ese momento" }).not.toEqual(final);
+});
+
+// Codex, 31-dic: the plates were measured only at the end, when the takedowns' are gone.
+test("e2e película: con las flechas cada placa se ve entera, también a 320 px y con apellidos largos", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 320, height: 900 });
+  await abrirFicha(page, MAQUETA);
+  const figura = await pelicula(page);
+  await figura.getByRole("slider", { name: "Momento del combate" }).focus();
+  await page.keyboard.press("Home");
+  const placas = new Set<string>();
+  for (let i = 0; i < 120 && (await figura.locator(".pfilm__play").innerText()).toLowerCase() !== "ver"; i += 1) {
+    await page.keyboard.press("ArrowRight");
+    const placa = await page.evaluate(() => {
+      const cap = document.querySelector<HTMLElement>("#pelicula .pfilm__cap");
+      if (!cap) return null;
+      const stage = document.querySelector("#pelicula .pfilm__stage")!.getBoundingClientRect();
+      const text = cap.innerText;
+      const first = cap.firstElementChild!;
+      const old = first.textContent;
+      first.textContent = cap.classList.contains("pfilm__cap--note")
+        ? "2 derribos de Magomedsharipov · Intento de sumisión de Magomedsharipov"
+        : "Descalificación, gana Magomedsharipov";
+      const fits = [cap, ...cap.children].every((el) => {
+        const b = el.getBoundingClientRect();
+        return b.left >= stage.left - 0.5 && b.right <= stage.right + 0.5 && el.scrollWidth <= el.clientWidth + 1;
+      });
+      first.textContent = old;
+      return { text, fits, opacity: getComputedStyle(cap).opacity };
+    });
+    if (!placa) continue;
+    expect(placa.opacity, `«${placa.text}» no se ve`).toBe("1");
+    expect(placa.fits, `«${placa.text}» no cabe con apellidos largos`).toBe(true);
+    placas.add(placa.text.split("\n")[0].toLowerCase());
+  }
+  expect([...placas]).toEqual(expect.arrayContaining(["lo tumba", "otra vez al suelo", "derribo de vera", "ko, gana vera"]));
+});
+
+// d-5 and Codex (3-dic): what happens was only in a <title> nobody reads. The voice must CHANGE on every key.
+test("e2e película: con Tab se llega; flechas, Inicio y Fin la mueven y el lector oye cada golpe, caída y derribo", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await abrirFicha(page, MAQUETA);
+  const figura = await pelicula(page);
+  const rango = figura.getByRole("slider", { name: "Momento del combate" });
+  await figura.locator(".pfilm__play").focus();
+  await page.keyboard.press("Tab");
+  await expect(rango).toBeFocused();
+  expect(await figura.locator(".pfilm__bar").evaluate((el) => getComputedStyle(el).outlineStyle), "el foco no se ve").not.toBe("none");
+
+  const voz = async () => (await rango.getAttribute("aria-valuetext")) ?? "";
+  const final = await voz();
+  expect(final).toContain("KO, gana Vera.");
+  await page.keyboard.press("Home");
+  await expect.poll(voz).toMatch(/^Asalto 1, 0:00: Vera 0 golpes, Jourdain 0 golpes\.$/);
+  const oido: string[] = [];
+  let antes = await voz();
+  for (let i = 0; i < 120 && antes !== final; i += 1) {
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(voz, { message: `la voz no cambió en la tecla ${i + 1}` }).not.toBe(antes);
+    antes = await voz();
+    oido.push(antes);
+  }
+  expect(antes, "con la flecha derecha no se llega al final").toBe(final);
+  const todo = oido.join(" ");
+  expect(todo.match(/Vera tumba a Jourdain/g), "las tres caídas").toHaveLength(3);
+  expect(todo.match(/Derribo de Vera/g), "los tres derribos").toHaveLength(3);
+  expect(todo.toLowerCase()).not.toContain("control");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("End");
+  await expect.poll(voz).toBe(final);
+});
+
+test("e2e película: con movimiento reducido avanza, pero la jaula y los luchadores no se mueven", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await abrirFicha(page, MAQUETA);
+  const figura = await pelicula(page);
+  const golpes = async () => Number((await cifras(figura))[0]);
+  const final = await golpes();
+  await figura.locator(".pfilm__play").click();
+  await expect.poll(golpes, { message: "no vuelve al principio" }).toBeLessThan(final / 2);
+  const antes = await golpes();
+  await expect.poll(golpes, { message: "no avanza" }).toBeGreaterThan(antes);
+  // on a knockdown, when everything would shake
+  await expect(figura.locator(".pfilm__cap b")).toHaveText("Lo tumba", { timeout: 15_000 });
+  for (const sel of [".pfilm__cage", ".pfilm__man--r", ".pfilm__man--b"]) {
+    expect(await figura.locator(sel).evaluate((el) => getComputedStyle(el).transform), sel).toBe("none");
+  }
+  await expect(figura.locator(".pfilm__wave").first()).toBeHidden();
+});
+
+test.describe("sin JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+  test("e2e película: el servidor ya pinta el final, con las líneas, las marcas y la placa", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/fights/${MAQUETA}`);
+    const html = await page.content();
+    expect(html).toContain("KO, gana Vera");
+    expect(html.match(/class="pfilm__line /g)).toHaveLength(2);
+    expect(html.match(/class="pfilm__kd /g)).toHaveLength(3);
   });
-  // 14232 went the distance: three rounds fought, three plates (decision 3).
-  expect(medida.textos, `${CON_PELICULA}: las placas de los asaltos disputados`).toEqual(["R1", "R2", "R3"]);
-  expect(medida.rayas, "tres rayas: 0, la mitad y el máximo").toBe(3);
-  expect(
-    medida.fondoPlacas,
-    `las placas acaban en y=${medida.fondoPlacas.toFixed(1)} y el gráfico empieza en y=${medida.techoGrafico.toFixed(1)}`,
-  ).toBeLessThanOrEqual(medida.techoGrafico + 0.5);
 });
 
-test("e2e 375: dos caras en el marcador, apellidos enteros y sin desbordar la página", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await abrirFicha(page, CON_PELICULA);
-  await esperarLienzoMedido(page);
-
-  const marcador = page.locator("#pelicula .pfilm__now");
-  await marcador.scrollIntoViewIfNeeded();
-  await expect(marcador.locator(".pfilm__av")).toHaveCount(2);
-  for (const cara of await marcador.locator(".pfilm__av").all()) await expect(cara).toBeVisible();
-
-  const nombres = await marcador.locator(".pfilm__nm").evaluateAll((els) =>
-    els.map((el) => ({
-      texto: (el.textContent ?? "").trim(),
-      scroll: el.scrollWidth,
-      client: el.clientWidth,
-      elipsis: getComputedStyle(el).textOverflow,
-    })),
-  );
-  expect(nombres).toHaveLength(2);
-  for (const n of nombres) {
-    expect(n.texto, "un apellido vacío en el marcador").not.toBe("");
-    expect(n.texto).not.toContain("…");
-    expect(n.scroll, `«${n.texto}» no cabe: ${n.scroll} > ${n.client}`).toBeLessThanOrEqual(n.client);
-    expect(n.elipsis, `«${n.texto}» lleva puntos suspensivos`).not.toBe("ellipsis");
-  }
-
-  await expectNoHorizontalOverflow(page, `/fights/${CON_PELICULA} a 375 px`);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-});
-
-// d-15's layout on the fight page (4-dic): the surname across its whole half, face + mark + figure under it,
-// the clock between the figures. With d-5's face beside a name-over-figure stack «HOLLOWAY» split at 320 px.
+// d-15's layout on the fight page (4-dic): the surname across its whole half, mark + figure under it,
+// the clock between the figures (the faces left with [crece-6]: the fighters stand under it).
 // The surnames are swapped in the DOM (only the text node), as directo-pelicula-movil.spec.ts does.
 const APELLIDOS_LARGOS = [
   ["Holloway", "Magomedsharipov"],
@@ -291,8 +343,10 @@ test("e2e móvil 320-600: marcador de d-15, apellidos enteros en una línea y el
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 320, height: 800 });
   await abrirFicha(page, CON_PELICULA);
-  await esperarLienzoMedido(page);
+  await pelicula(page);
   await page.locator("#pelicula .pfilm__now").scrollIntoViewIfNeeded();
+  // a fight that is on has a third line under the clock, «quedan»: the worst case for the surnames
+  await page.locator("#pelicula .pfilm__clk").evaluate((el) => el.insertAdjacentHTML("beforeend", "<small>quedan</small>"));
 
   for (const ancho of [320, 360, 390, 430, 600]) {
     await page.setViewportSize({ width: ancho, height: 800 });
@@ -311,11 +365,11 @@ test("e2e móvil 320-600: marcador de d-15, apellidos enteros en una línea y el
           r.selectNodeContents(el);
           return r.getBoundingClientRect();
         };
-        const reloj = caja(now.querySelector(".pfilm__clk b")!);
+        const reloj = caja(now.querySelector(".pfilm__clk")!);
         // The figure's box stretches across its grid cell (up to the clock at ≤ 640 px): what must
         // stay clear of the clock is its TEXT, measured like the surnames.
         const resto = [
-          ...[...now.querySelectorAll(".pfilm__av, .pfilm__mk")].map(caja),
+          ...[...now.querySelectorAll(".pfilm__mk")].map(caja),
           ...[...now.querySelectorAll(".pfilm__num")].map(texto),
         ];
         const nowBox = caja(now);
@@ -335,7 +389,6 @@ test("e2e móvil 320-600: marcador de d-15, apellidos enteros en una línea y el
           }),
           nombresAparte: !pisan(texto(nms[0]), texto(nms[1])),
           relojLibre: [...nms.map(texto), ...resto].every((b) => !pisan(reloj, b)),
-          caras: [...now.querySelectorAll<HTMLElement>(".pfilm__av")].map((el) => getComputedStyle(el).display),
           desborde: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         };
         nms.forEach((el, i) => ((el.firstChild as Text).data = antes[i]));
@@ -343,10 +396,9 @@ test("e2e móvil 320-600: marcador de d-15, apellidos enteros en una línea y el
       }, pareja);
       const que = `${ancho} px, «${pareja[0]}» contra «${pareja[1]}»`;
       expect(m.nombres, `${que}: el marcador no tiene los dos apellidos`).toHaveLength(2);
-      expect(m.caras, `${que}: falta una cara`).toEqual(["block", "block"]);
       expect(m.desborde, `${que}: la página desborda de lado`).toBeLessThanOrEqual(1);
       expect(m.nombresAparte, `${que}: los dos apellidos se pisan`).toBe(true);
-      expect(m.relojLibre, `${que}: el reloj pisa un apellido, una cifra o una cara`).toBe(true);
+      expect(m.relojLibre, `${que}: el reloj pisa un apellido, una cifra o una marca`).toBe(true);
       for (const n of m.nombres) {
         const quien = `${que}, «${n.texto}»`;
         expect(n.entero, `${quien}: sale cortado`).toBe(true);
@@ -359,151 +411,12 @@ test("e2e móvil 320-600: marcador de d-15, apellidos enteros en una línea y el
   }
 });
 
-test("e2e d-5: Tab abre la etiqueta y la lee el lector; Inicio y flecha derecha la mueven; Escape la cierra", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await abrirFicha(page, CON_PELICULA);
-  await esperarLienzoMedido(page);
-
-  const isla = page.locator("#pelicula .pfilm__chart .film__plot");
-  await expect(isla).toHaveAttribute("tabindex", "0");
-  const etiqueta = isla.locator(".film__tip");
-  const voz = isla.locator('[aria-live="polite"]');
-
-  // The real keyboard path: Tab from the top until the film's group has the focus.
-  let llego = false;
-  for (let i = 0; i < 120 && !llego; i += 1) {
-    await page.keyboard.press("Tab");
-    llego = await isla.evaluate((el) => document.activeElement === el);
-  }
-  expect(llego, "con Tab no se llega a la película").toBe(true);
-
-  // A keyboard focus opens it at the final result.
-  await expect(etiqueta).toHaveClass(/\bon\b/);
-  await expect(etiqueta).not.toHaveText("");
-  await expect(voz).not.toHaveText("");
-
-  await page.keyboard.press("Home");
-  await expect(etiqueta).toHaveClass(/\bon\b/);
-  const alPrincipio = (await etiqueta.textContent()) ?? "";
-  await page.keyboard.press("ArrowRight");
-  await expect(etiqueta, "la flecha derecha no movió la etiqueta").not.toHaveText(alPrincipio);
-  await expect(voz).not.toHaveText("");
-  // House words (decision 5): never «control» on screen nor in what is read aloud.
-  expect(((await etiqueta.textContent()) ?? "").toLowerCase()).not.toContain("control");
-  expect(((await voz.textContent()) ?? "").toLowerCase()).not.toContain("control");
-
-  await page.keyboard.press("Escape");
-  await expect(etiqueta).not.toHaveClass(/\bon\b/);
-});
-
-// Codex (3-dic): the hour of each mark lived only in a <title> inside role="img", which nobody reads.
-// Now each stop says its marks: the label shows them (.pfilm__ev) and the live region reads them. The
-// voice must CHANGE on every key (checking it is «not empty» passed with the first announcement kept).
-test("e2e d-5: con el teclado se oyen las marcas de cada muestra y la voz cambia en cada tecla", async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await abrirFicha(page, CON_PELICULA);
-  await esperarLienzoMedido(page);
-
-  const isla = page.locator("#pelicula .pfilm__chart .film__plot");
-  const voz = isla.locator('[aria-live="polite"]');
-  const eventos = isla.locator(".film__tip .pfilm__ev");
-  await isla.focus();
-  // the last stop's announcement: the walk below ends there
-  await page.keyboard.press("End");
-  await expect(voz).not.toHaveText("");
-  const final = (await voz.textContent()) ?? "";
-  await page.keyboard.press("Home");
-  await expect(voz, "Inicio no cambió la voz").not.toHaveText(final);
-  let antes = (await voz.textContent()) ?? "";
-  let conMarcas = /Derribo de|Intento de sumisión|Caída \(KD\)/.test(antes) ? 1 : 0;
-  for (let i = 0; i < 300 && antes !== final; i += 1) {
-    await page.keyboard.press("ArrowRight");
-    await expect(voz, `la voz no cambió en la tecla ${i + 1}`).not.toHaveText(antes);
-    const ahora = (await voz.textContent()) ?? "";
-    if (/Derribo de|Intento de sumisión|Caída \(KD\)/.test(ahora)) {
-      conMarcas += 1;
-      // the label says the same marks on its third line
-      await expect(eventos).toHaveCount(1);
-      const linea = ((await eventos.textContent()) ?? "").split(" · ")[0];
-      expect(ahora, "la etiqueta y la voz no dicen la misma marca").toContain(linea);
-    }
-    expect(ahora.toLowerCase()).not.toContain("control");
-    antes = ahora;
-  }
-  expect(antes, "con la flecha derecha no se llegó a la última parada").toBe(final);
-  expect(conMarcas, `${CON_PELICULA} tiene marcas: alguna tecla debía anunciarlas`).toBeGreaterThan(0);
-});
-
-test("e2e d-5: la película se dibuja al entrar en pantalla; con movimiento reducido, ninguna animación", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  // `soloLineas`: count only the 1.1 s draw of `.pfilm__lines`, not the 300 ms
-  // CSS pulse of the heads, which starts only once the island sets [data-drawn] at the end of the draw
-  // and would make the control green even if the lines never drew.
-  const animacionesDeLaPelicula = (soloLineas = false) =>
-    page.evaluate(
-      (soloLineas) =>
-        document.getAnimations().filter((a) => {
-          const target = (a.effect as KeyframeEffect | null)?.target;
-          if (!(target instanceof Element) || target.closest("#pelicula") == null) return false;
-          return soloLineas ? target.matches(".pfilm__lines") : true;
-        }).length,
-      soloLineas,
-    );
-
-  // Control: without the preference the LINES do draw in when the film enters
-  // the screen, so «none» below is the media query and not a film that never
-  // moves. This also proves drawTarget finds the measured canvas's group when
-  // the IntersectionObserver fires (the canvas changes when it measures).
-  await page.route("**/api/live/now", (route) => route.fulfill({ status: 200, json: { phase: "none" } }));
-  await page.goto(`/fights/${CON_PELICULA}`);
-  const chart = page.locator("#pelicula .pfilm__chart");
-  await expect(lienzo(page), "el cliente no llegó a medir la columna").toHaveCount(1);
-  await chart.scrollIntoViewIfNeeded();
-  await expect
-    .poll(() => animacionesDeLaPelicula(true), {
-      message: "sin movimiento reducido las líneas de la película no se dibujaron al entrar",
-    })
-    .toBeGreaterThan(0);
-  // once, and finite: it ends (the e2e that wait on document.getAnimations() rely on it)
-  await expect.poll(() => animacionesDeLaPelicula(true), { timeout: 5_000 }).toBe(0);
-  await expect(page.locator("#pelicula [data-drawing]")).toHaveCount(0);
-
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto(`/fights/${CON_PELICULA}`);
-  await expect(lienzo(page)).toHaveCount(1);
-  await chart.scrollIntoViewIfNeeded();
-  // give the IntersectionObserver and the pulse their chance to (wrongly) start
-  await page.waitForTimeout(600);
-  expect(await animacionesDeLaPelicula(), "con movimiento reducido algo de la película se mueve").toBe(0);
-  await expect(page.locator("#pelicula [data-drawing]")).toHaveCount(0);
-
-  // Codex (3-dic): the preference switched on AFTER mounting, while the film is still below the fold.
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto(`/fights/${CON_PELICULA}`);
-  await expect(lienzo(page)).toHaveCount(1);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  const abajo = await chart.evaluate((el) => el.getBoundingClientRect().top > window.innerHeight);
-  expect(abajo, "a 1280×800 la película ya está a la vista al cargar: esta fase no mediría nada").toBe(true);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await chart.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(600);
-  expect(await animacionesDeLaPelicula(), "con movimiento reducido activado tarde, la película se dibujó igual").toBe(0);
-  await expect(page.locator("#pelicula [data-drawing]")).toHaveCount(0);
-  await expect(page.locator("#pelicula [data-drawn]")).toHaveCount(0);
-});
-
 // [pc-pelicula] 8-dic-2026: without samples, «La pelea» is «la película del acta» (acta-film.tsx).
 test(`e2e sin película: ${SIN_PELICULA} no pinta figure.pfilm y sí la película del acta`, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await abrirFicha(page, SIN_PELICULA);
   await expect(page.getByTestId("acta-film"), `${SIN_PELICULA} ya no tiene película del acta (¿cambió la BD?)`).toBeVisible();
   await expect(page.locator("figure.pfilm")).toHaveCount(0);
-  await expect(page.locator("#pelicula svg.pfilm__svg")).toHaveCount(0);
 });
 
 // [b-acta] 7-dic-2026: with the official record per round the bars are the

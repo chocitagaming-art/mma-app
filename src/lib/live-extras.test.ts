@@ -208,7 +208,7 @@ describe("loadLiveExtras · real path", () => {
 
   it("estado sin («revive»: no date on the next event): the next event, the last one and the room's reads of its main event", async () => {
     const extras = await loadLiveExtras(view("sin", null), snap());
-    expect(calls.sort()).toEqual(["cardrounds:1100", "figures:30001", "forecasts:1100", "hero", "last", "recap:30001"]);
+    expect(calls.sort()).toEqual(["body:4411", "body:4412", "cardrounds:1100", "figures:30001", "forecasts:1100", "hero", "last", "recap:30001"]);
     expect(extras).toEqual({
       bodies: null,
       nextHero: HERO,
@@ -221,6 +221,7 @@ describe("loadLiveExtras · real path", () => {
           acta: [],
           forecasts: null,
           cardRounds: CARD_ROUNDS,
+          bodies: { red: BODY, blue: BODY },
         },
         next: null,
       },
@@ -279,9 +280,19 @@ describe("loadLiveExtras · real path", () => {
     expect(calls).toContain("weighins:1106");
   });
 
-  it("estado sin: [d-20] the last winner's body photos are no longer asked for (the room draws no figure)", async () => {
-    await loadLiveExtras(view("sin", null), snap());
+  it("estado sin («semana»): no body photo is asked for (the film's two are of «revive» only)", async () => {
+    hero = HERO_SEMANA;
+    const extras = await loadLiveExtras(view("sin", null), snap());
     expect(calls.some((c) => c.startsWith("body:"))).toBe(false);
+    expect(extras.lastWinnerBody).toBeNull();
+  });
+
+  it("estado sin («revive»): [crece-6] the photos failing → bodies null, the film's samples stay", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fail.body = true;
+    const extras = await loadLiveExtras(view("sin", null), snap());
+    expect(extras.sala?.last?.bodies).toBeNull();
+    expect(extras.sala?.last?.samples).toEqual([]);
   });
 
   it("estado sin: one of the two failing leaves the other", async () => {

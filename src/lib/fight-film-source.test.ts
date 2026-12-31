@@ -79,11 +79,11 @@ describe("guardas de fuente de la película de la ficha (d-14)", () => {
     expect(liveScopeLeaks('<div className="directo pfilm">')).toEqual([]);
   });
 
-  // fight-film.tsx and fight-film-chart.tsx exist since d14-4 / d14-5: an empty
+  // fight-film.tsx and fight-film-player.tsx exist since d-14 / [crece-6]: an empty
   // list would mean the guards below silently guard nothing (a rename, a move).
   it("hay piezas que vigilar: components/fight/fight-film*.tsx no está vacío", () => {
     expect(filmFiles.length).toBeGreaterThan(0);
-    expect(filmFiles).toEqual(expect.arrayContaining(["fight-film.tsx", "fight-film-chart.tsx"]));
+    expect(filmFiles).toEqual(expect.arrayContaining(["fight-film.tsx", "fight-film-player.tsx"]));
   });
 
   it.each(filmFiles)("sin cruces: %s no importa components/live/live-film ni fight-grip-live", (file) => {

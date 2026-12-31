@@ -43,17 +43,13 @@ describe("la película vieja de /fights, retirada", () => {
 
   it("retransmision.css ya no tiene la cabecera ni los lienzos de la película vieja", () => {
     const css = sinComentarios(leer("src/app/retransmision.css"));
-    for (const clase of ["film__tit", "film__now", "film__sd", "film__av", "film__nm", "film__num", "film__c", "film__chart", "film__key", "film__note", "film__tx"]) {
+    for (const clase of ["film__tit", "film__now", "film__sd", "film__av", "film__nm", "film__num", "film__c", "film__chart", "film__key", "film__note", "film__tx", "film__plot", "film__hv", "film__tip"]) {
       expect(css, `.${clase}`).not.toMatch(new RegExp(`\\.${clase}(?![\\w-])`));
     }
   });
 
-  it("y conserva lo que sigue vivo: la etiqueta de la isla y el texto del SVG de /en-vivo", () => {
+  it("y conserva lo que sigue vivo: el texto del SVG de /en-vivo", () => {
     const css = sinComentarios(leer("src/app/retransmision.css"));
-    // film-chart-interactive.tsx, used by the film of /fights (fight-film-chart.tsx)
-    for (const regla of [".film__plot{", ".film__hv{", ".film__tip{", ".film__tip.on{"]) {
-      expect(css, regla).toContain(regla);
-    }
     // live-film.tsx is a <figure class="film">: it inherits this one
     expect(css).toContain(".film svg text{font-family:var(--f-display);font-stretch:112%;letter-spacing:.03em}");
     expect(leer("src/components/live/live-film.tsx")).toContain('<figure className="film">');

@@ -34,6 +34,9 @@ import {
   type FilmMark,
   type FilmRound,
 } from "@/lib/film-marks";
+import { methodKind } from "@/lib/event-figures";
+import type { FilmFinish } from "@/lib/film-player";
+import { formatControlTime, formatMethodCategory, isDecisionMethod } from "@/lib/format";
 import { ENDED_WAIT, REST_WORD } from "@/lib/live-clock";
 
 export type FichaFilmTotals = { red: FilmCornerTotals; blue: FilmCornerTotals };
@@ -341,10 +344,66 @@ export function fichaFilmActaMismatch(
   return (["red", "blue"] as const).some((corner) => finals[corner] != null && sum(corner) !== finals[corner]);
 }
 
-/** Visible texts of the fight-page film. House vocabulary: agarre / sujeta. */
-export const FICHA_FILM_TEXT = {
-  legendGrip: "Agarre, del color de quien sujeta",
+/**
+ * [crece-6] How the film ends: the plate over the cage («KO, gana Vera») and the
+ * short word of the block that closes the pulse. Only with the official end
+ * (round and time): a fight still on, or with no record, has no finish.
+ */
+export function fichaFilmFinish(input: {
+  method: string | null;
+  winner: FilmCorner | null;
+  names: { red: string; blue: string };
+  endRound: number | null;
+  endTime: string | null;
+}): FilmFinish | null {
+  const { method, winner, names } = input;
+  const end = fichaFilmEndSeconds(input.endRound, input.endTime);
+  if (!method?.trim() || end == null || input.endRound == null) return null;
+  const at = { round: input.endRound, clock: filmMmss(end - (input.endRound - 1) * 300) };
+  if (winner == null) {
+    return { kind: "other", winner, caption: isDecisionMethod(method) ? "Empate" : formatMethodCategory(method), short: "FIN", ...at };
+  }
+  const kind = methodKind(method, 1) ?? "other";
+  const how = { ko: "KO", sub: "Sumisión", dec: "Decisión", other: formatMethodCategory(method) }[kind];
+  const short = { ko: "KO", sub: "SUM", dec: "DEC", other: "FIN" }[kind];
+  return { kind, winner, caption: `${how}, gana ${names[winner]}`, short, ...at };
+}
+
+export type FilmLegendRow = { kind: FilmMark["kind"] | "grip"; corner: FilmCorner | null; text: string };
+
+const LEGEND_WORDS = {
+  kd: ["Caída", "Caídas"],
+  td: ["Derribo", "Derribos"],
+  sub: ["Intento de sumisión", "Intentos de sumisión"],
 } as const;
+
+/**
+ * [crece-6] The legend: only what this film has, with its count and whose
+ * («Caídas: 3 de Vera», «Derribos: 2 de Vera, 1 de Jourdain»). `corner` colours
+ * the glyph when all of them are of one corner; null = both. `gripSeconds`:
+ * the official seconds when the record has them, or ESPN's.
+ */
+export function fichaFilmLegend(
+  marks: readonly FilmMark[],
+  names: { red: string; blue: string },
+  gripSeconds: { red: number; blue: number },
+): FilmLegendRow[] {
+  const rows: FilmLegendRow[] = [];
+  const corners = ["red", "blue"] as const;
+  const cornerOf = (n: { red: number; blue: number }) => (n.red > 0 && n.blue > 0 ? null : n.red > 0 ? "red" : "blue");
+  for (const kind of ["kd", "td", "sub"] as const) {
+    const n = { red: 0, blue: 0 };
+    for (const m of marks) if (m.kind === kind) n[m.corner] += m.count;
+    if (n.red + n.blue === 0) continue;
+    const who = corners.filter((c) => n[c] > 0).map((c) => `${n[c]} de ${names[c]}`);
+    rows.push({ kind, corner: cornerOf(n), text: `${LEGEND_WORDS[kind][n.red + n.blue === 1 ? 0 : 1]}: ${who.join(", ")}` });
+  }
+  if (gripSeconds.red + gripSeconds.blue > 0) {
+    const who = corners.filter((c) => gripSeconds[c] > 0).map((c) => `${names[c]} sujeta ${formatControlTime(gripSeconds[c])}`);
+    rows.push({ kind: "grip", corner: cornerOf(gripSeconds), text: `Agarre: ${who.join(", ")} en total` });
+  }
+  return rows;
+}
 
 /**
  * The note under the film: where each figure comes from. `gripBeside`: the

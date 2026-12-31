@@ -1,17 +1,17 @@
 import { ActaGripRounds } from "@/components/fight/acta-film";
-import { FightFilmChart } from "@/components/fight/fight-film-chart";
+import { FightFilmPlayer, FilmGlyph } from "@/components/fight/fight-film-player";
+import { FighterFullBody } from "@/components/fighter/fighter-full-body";
 import { Titular } from "@/components/broadcast/titular";
-import { PlateFace } from "@/components/plate-face";
 import { FilmRounds, FilmRoundsKey, filmRoundsHaveTotals } from "@/components/live/film-rounds";
-import { FILM_SUB_PATH, FILM_TD_PATH } from "@/lib/film-geometry";
 import {
-  FICHA_FILM_TEXT,
   fichaFilmClock,
   fichaFilmActaMismatch,
   fichaFilmClockLead,
   fichaFilmCorrected,
   fichaFilmDomain,
+  fichaFilmFinish,
   fichaFilmLabel,
+  fichaFilmLegend,
   fichaFilmMarks,
   fichaFilmNote,
   fichaFilmRoundStrikes,
@@ -20,29 +20,28 @@ import {
   type FichaActaRound,
 } from "@/lib/film-ficha";
 import type { ActaGripRound } from "@/lib/acta-film";
-import { filmClockLeft, filmMarks, pausedSample } from "@/lib/film-marks";
+import { filmMarks, pausedSample } from "@/lib/film-marks";
+import { buildFilmModel } from "@/lib/film-player";
 import { filmHeadline } from "@/lib/fight-film-headline";
 import { displayLastName } from "@/lib/fight-headline";
+import { fullBodyPair } from "@/lib/fighter-photo";
+import { inferFighterGender } from "@/lib/fighter-silhouette";
 import { buildFightTimeline, type FightTimelineSample } from "@/lib/fight-timeline";
 import { ENDED_WAIT, REST_WORD } from "@/lib/live-clock";
 import { stoppageHeld } from "@/lib/live-event";
 import type { LivePause } from "@/lib/live-stats";
 import type { FightCompetitor } from "@/lib/types";
 
-// d-14 (d14-5) · «La película» of /fights/[id], the server piece (mock-up
-// final/v2/directo.html, .film: filmBlock + its CSS). Top to bottom:
-//   · the film's headline, the very one fight-timeline.tsx wrote (decision 9
-//     of the owner, 3-dic-2026: «Stirling conectó más del doble: 48 a 23»);
-//   · the v2 scoreboard: face + ●/◆ + surname + figure per corner, blue
-//     mirrored, and the OFFICIAL end of the fight in the centre (decision 8);
-//   · the chart (fight-film-chart.tsx, client: drawn at the column's width);
-//   · the legend in v2's order, faces of 24 px, ALWAYS its six rows, as v2
-//     (directo.html:1812-1816): it is the key to read any film, not a list of
-//     what this one has; and the note (lib/film-ficha.ts).
+// «La película» of /fights/[id], the server piece (d-14; since [crece-6] the
+// mock-up the owner picked on 31-dic-2026,
+// docs/experiments/2026-12-31-pelicula-wow/index.html). Top to bottom:
+//   · the film's headline, written from the data (decision 9 of the owner,
+//     3-dic-2026), and one line on how to use the pulse;
+//   · the player (fight-film-player.tsx, client): scoreboard, stage and pulse;
+//   · the legend: only the marks this film has, with whose they are;
+//   · the bars and the grip per round, as before; and the note.
 // Its CSS is the `.pfilm` block of retransmision.css (pfilm-css.test.ts).
 //
-// 🪤 PlateFace paints a div: never inside a paragraph (React error #418,
-// megatest of 3-dic). The scoreboard sides are divs, each face in its span.
 // 🪤 House words (decision 5): «agarre», «sujeta». Never «control» on screen
 // nor in the aria (fight-film.test.ts reads the HTML).
 
@@ -56,10 +55,13 @@ export type FightFilmProps = {
    * the bell of the LAST round the judges decide, it is no «Descanso».
    */
   scheduledRounds?: number | null;
-  /** Picks the silhouette (male/female) of a corner without a photo. */
+  /** Picks the silhouette (male/female) of a corner without a photo, and «Lo tumba» or «La tumba». */
   weightClass: string | null;
   endRound: number | null;
   endTime: string | null;
+  /** [crece-6] How it ended, for the last plate. Without a method there is no plate. */
+  method?: string | null;
+  winnerId?: number | null;
   /**
    * The page has the official grip block (FightGrip, page.tsx hasGrip): BESIDE
    * the film from 1100 px (`.pelea-film--dos`; the server canvas follows the
@@ -87,39 +89,22 @@ export type FightFilmProps = {
   grip?: readonly ActaGripRound[];
 };
 
-type Corner = "r" | "b";
-
-function Face({
-  corner,
-  small = false,
-  fighter,
-  division,
-}: {
-  corner: Corner;
-  small?: boolean;
-  fighter: FightCompetitor;
-  division: string | null;
-}) {
+/** A corner's whole figure: the standing photo that faces the other one, or what there is. */
+function Figure({ corner, fighter, division }: { corner: "red" | "blue"; fighter: FightCompetitor; division: string | null }) {
   return (
-    <PlateFace
+    <FighterFullBody
       name={fighter.name}
+      fullBodyUrl={fighter.fullBodyUrl ?? null}
+      standingBodyUrl={fighter.standingBodyUrl ?? null}
+      standingBodyUrlL={fighter.standingBodyUrlL ?? null}
+      standingBodyUrlR={fighter.standingBodyUrlR ?? null}
+      corner={corner}
       headshotUrl={fighter.headshotUrl}
       division={division}
-      corner={corner === "r" ? "red" : "blue"}
-      sizes={small ? "38px" : "64px"}
-      className={`pfilm__av pfilm__av--${corner}${small ? " pfilm__av--s" : ""}`}
+      preference="standing-first"
+      loading="lazy"
+      className="pfilm__fig"
     />
-  );
-}
-
-const Mark = ({ corner }: { corner: Corner }) => <span className={`pfilm__mk pfilm__mk--${corner}`} aria-hidden="true" />;
-
-/** A legend swatch of a line: red solid, blue dashed 7 4 (as the chart). */
-function LineKey({ corner }: { corner: Corner }) {
-  return (
-    <svg className={`pfilm__ln pfilm__ln--${corner}`} viewBox="0 0 22 6" aria-hidden="true">
-      <line x1="1" y1="3" x2="21" y2="3" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={corner === "b" ? "7 4" : undefined} />
-    </svg>
   );
 }
 
@@ -131,6 +116,8 @@ export function FightFilm({
   weightClass,
   endRound,
   endTime,
+  method = null,
+  winnerId = null,
   beside = false,
   acta = [],
   now,
@@ -148,7 +135,7 @@ export function FightFilm({
   const titular = filmHeadline(names.red, names.blue, timeline.red.final, timeline.blue.final);
 
   const totals = fichaFilmTotals(samples, red.id, blue.id, timeline);
-  const marksRaw = fichaFilmMarks(filmMarks(timeline), totals);
+  const marks = fichaFilmMarks(filmMarks(timeline), totals);
   const domainSeconds = fichaFilmDomain(timeline.totalSeconds, endRound, endTime);
   const roundsFought = fichaFilmRounds(domainSeconds, endRound, endTime);
   // [reloj] 6-dic: still on (no record, ESPN's last sample 'in') → the time left, «quedan», as /en-vivo
@@ -166,8 +153,6 @@ export function FightFilm({
   // [pelicula] 6-dic: the bars per round under the chart (film-rounds.tsx, shared with /en-vivo).
   // [b-acta] 7-dic: from the official record when the page has it whole; ESPN's live count otherwise.
   const { rounds: roundStrikes, source: roundSource } = fichaFilmRoundStrikes(samples, acta, red.id, blue.id, endRound);
-  // the marks' titles speak the scoreboard's clock: the time left while it is on
-  const marks = clock.left ? marksRaw.map((m) => ({ ...m, clock: filmClockLeft(m.seconds).label })) : marksRaw;
   const label = fichaFilmLabel(names, totals, clock, {
     red: timeline.red.final != null,
     blue: timeline.blue.final != null,
@@ -179,111 +164,87 @@ export function FightFilm({
     fichaFilmActaMismatch(roundStrikes, { red: timeline.red.final, blue: timeline.blue.final });
   // [pc-pelicula] the official grip is in the film now (bands per round), no longer beside it
   const note = fichaFilmNote(fichaFilmCorrected(timeline), beside || grip.length > 0, actaMismatch);
-  // One film per page: the ids of the fighters make its SVG ids unique.
-  const uid = `pfilm-${red.id ?? "r"}-${blue.id ?? "b"}`;
+
+  const winner = winnerId == null ? null : winnerId === red.id ? "red" : winnerId === blue.id ? "blue" : null;
+  const model = buildFilmModel({
+    timeline,
+    marks,
+    names,
+    domainSeconds,
+    roundsFought,
+    finish: fichaFilmFinish({ method, winner, names, endRound, endTime }),
+    women: inferFighterGender(red.name, weightClass) === "female",
+  });
+  // the official grip when the record has it whole, as the bands per round below; ESPN's figure otherwise
+  const official = gripTotals(grip);
+  const legend = fichaFilmLegend(marks, names, official ?? { red: totals.red.ctrl, blue: totals.blue.ctrl });
+  const [redBody, blueBody] = fullBodyPair(red, blue);
 
   return (
-    <figure className={beside ? "pfilm pfilm--beside" : "pfilm"}>
-      {titular ? (
-        <Titular secondary className="pfilm__tit">
-          {titular.lead} <b className={titular.hiCorner === "blue" ? "t-blue" : undefined}>{titular.hi}</b> a{" "}
-          <b className={titular.hiCorner === "blue" ? undefined : "t-blue"}>{titular.lo}</b>
-        </Titular>
-      ) : null}
-
-      <div className="pfilm__now">
-        <div className="pfilm__sd pfilm__sd--r">
-          <Face corner="r" fighter={red} division={weightClass} />
-          <Mark corner="r" />
-          <span className="pfilm__tx">
-            <span className="pfilm__nm">{names.red}</span> <span className="pfilm__num">{timeline.red.final ?? "—"}</span>
-          </span>
-        </div>
-        {/* [b-descanso] 7-dic: the break («R2 Descanso», filmClockOn) is smaller on the phone, as /en-vivo's strip */}
-        {/* [e-ko-mitad] 7-dic: a round ESPN ended with time left (a KO): «Fin del R2» / «esperando a ESPN» */}
-        <p className={clock.clock === REST_WORD || clock.ended ? "pfilm__clk pfilm__clk--rest" : "pfilm__clk"}>
-          <span className="sr-only">{fichaFilmClockLead(clock.official)}</span>
-          {clock.ended ? null : `R${clock.round} `}
-          <b>{clock.clock}</b>
-          {clock.left ? <small>quedan</small> : clock.ended ? <small>{ENDED_WAIT}</small> : null}
+    <figure className="pfilm">
+      <div className="pfilm__head-row">
+        {titular ? (
+          <Titular secondary className="pfilm__tit">
+            {titular.lead} <b className={titular.hiCorner === "blue" ? "t-blue" : undefined}>{titular.hi}</b> a{" "}
+            <b className={titular.hiCorner === "blue" ? undefined : "t-blue"}>{titular.lo}</b>
+          </Titular>
+        ) : null}
+        <p className="pfilm__how">
+          La barra de abajo es el pulso: los golpes de {names.red} hacia arriba y los de {names.blue} hacia abajo. Arrástrala para ir a
+          cualquier momento.
         </p>
-        <div className="pfilm__sd pfilm__sd--b">
-          <Face corner="b" fighter={blue} division={weightClass} />
-          <Mark corner="b" />
-          <span className="pfilm__tx">
-            <span className="pfilm__nm">{names.blue}</span> <span className="pfilm__num">{timeline.blue.final ?? "—"}</span>
-          </span>
-        </div>
       </div>
 
-      <FightFilmChart
-        timeline={timeline}
-        marks={marks}
-        names={names}
-        domainSeconds={domainSeconds}
-        roundsFought={roundsFought}
+      {/* [b-descanso] «Descanso» and [e-ko-mitad] «Fin del R2 · esperando a ESPN»: smaller, they are words */}
+      <FightFilmPlayer
+        model={model}
+        rest={{
+          lead: fichaFilmClockLead(clock.official),
+          top: clock.ended ? null : `Asalto ${clock.round}`,
+          clock: clock.clock,
+          note: clock.left ? "quedan" : clock.ended ? ENDED_WAIT : null,
+          small: clock.clock === REST_WORD || clock.ended === true,
+        }}
         label={label}
-        uid={uid}
+        redFigure={<Figure corner="red" fighter={redBody} division={weightClass} />}
+        blueFigure={<Figure corner="blue" fighter={blueBody} division={weightClass} />}
       />
 
+      {legend.length > 0 ? (
+        <ul className="pfilm__leg">
+          {legend.map((row) => (
+            <li key={row.kind}>
+              <span className={row.corner ? `pfilm__k--${row.corner === "red" ? "r" : "b"}` : undefined} aria-hidden="true">
+                {row.kind === "grip" ? <span className="pfilm__sw" /> : <FilmGlyph kind={row.kind} />}
+              </span>
+              {row.text}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
       <FilmRounds rounds={roundStrikes} names={names} prefix="pfilm" source={roundSource} />
+      {filmRoundsHaveTotals(roundStrikes) ? (
+        <p className="pfilm__rbl">
+          <FilmRoundsKey prefix="pfilm" />
+          barra llena = sig. · clara = totales
+        </p>
+      ) : null}
 
       <ActaGripRounds rounds={grip} names={names} />
-
-      <ul className="pfilm__leg">
-        <li className="pfilm__who">
-          <Face corner="r" small fighter={red} division={weightClass} />
-          <Mark corner="r" />
-          {names.red}
-          <LineKey corner="r" />
-          continua
-        </li>
-        <li className="pfilm__who">
-          <Face corner="b" small fighter={blue} division={weightClass} />
-          <Mark corner="b" />
-          {names.blue}
-          <LineKey corner="b" />
-          discontinua
-        </li>
-        <li>
-          <svg viewBox="-7 -7 14 14" aria-hidden="true">
-            <path d={FILM_TD_PATH} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          Derribo
-        </li>
-        <li>
-          <svg viewBox="-7 -7 14 14" aria-hidden="true">
-            <path d={FILM_SUB_PATH} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-            <rect x="-3.9" y="-.8" width="7.8" height="5.6" rx="1" fill="currentColor" />
-          </svg>
-          Intento de sumisión
-        </li>
-        <li>
-          <svg viewBox="-10 -10 20 20" aria-hidden="true">
-            <circle r="8.5" fill="none" stroke="currentColor" strokeWidth="2" />
-          </svg>
-          Caída (KD)
-        </li>
-        <li>
-          <span className="pfilm__sw" aria-hidden="true">
-            <svg className="pfilm__sw--r" viewBox="0 0 14 14">
-              <rect width="14" height="14" opacity=".22" />
-            </svg>
-            <svg className="pfilm__sw--b" viewBox="0 0 14 14">
-              <rect width="14" height="14" opacity=".22" />
-            </svg>
-          </span>
-          {FICHA_FILM_TEXT.legendGrip}
-        </li>
-        {filmRoundsHaveTotals(roundStrikes) ? (
-          <li>
-            <FilmRoundsKey prefix="pfilm" />
-            barra llena = sig. · clara = totales
-          </li>
-        ) : null}
-      </ul>
 
       <p className="pfilm__nota">{note}</p>
     </figure>
   );
+}
+
+/** The official seconds of grip of each corner, or null when a round of the record is missing its split. */
+function gripTotals(rounds: readonly ActaGripRound[]): { red: number; blue: number } | null {
+  if (rounds.length === 0) return null;
+  const sum = { red: 0, blue: 0 };
+  for (const { grip } of rounds) {
+    if (grip.kind !== "split") return null;
+    for (const s of grip.segments) if (s.corner !== "nobody") sum[s.corner] += s.seconds;
+  }
+  return sum;
 }

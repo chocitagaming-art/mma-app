@@ -1937,19 +1937,6 @@ textarea.inp{min-height:216px;resize:vertical}
    This one rule stays: the /en-vivo film (live-film.tsx) is a <figure class="film"> and inherits it. */
 .film svg text{font-family:var(--f-display);font-stretch:112%;letter-spacing:.03em}
 
-/* d-5 film animation (final/pelea.html: drawFilm(true), .pel__tip, #pel-tip).
-   The draw itself is WAAPI in film-chart-interactive.tsx (.film__lines grows
-   from the plot's left edge, 1100 ms, once); here only the label and its
-   hairline, which the film of /fights (fight-film-chart.tsx) still uses. */
-.film__plot{position:relative;touch-action:pan-y;outline-offset:4px}
-.film__plot svg{display:block}
-.film__hv{position:absolute;width:1px;margin-left:-.5px;background:var(--ink-2);pointer-events:none}
-.film__tip{position:absolute;left:50%;z-index:3;pointer-events:none;padding:8px 10px;background:var(--plate-2);
-  box-shadow:inset 0 0 0 1px var(--rule),0 12px 30px -10px rgba(0,0,0,.55);font:600 .82rem/1.35 var(--f-text);color:var(--ink);
-  white-space:nowrap;opacity:0;visibility:hidden;transform:translate(-50%,-120%);transition:opacity .15s,visibility .15s}
-.film__tip.on{opacity:1;visibility:visible}
-.film__tip b{font-family:var(--f-display);font-stretch:110%}
-@media (prefers-reduced-motion:reduce){.film__tip{transition:none}}
 /* the grip */
 .grip__h{margin:0;font:800 1.35rem/1.05 var(--f-display);font-stretch:74%;text-transform:uppercase;text-wrap:balance;color:var(--ink)}
 .grip__s{margin:6px 0 0;font-size:.92rem;color:var(--ink-2)}
@@ -1983,118 +1970,153 @@ textarea.inp{min-height:216px;resize:vertical}
 }
 @media (prefers-reduced-motion:no-preference){.rbr__tabs button{transition:color .15s,box-shadow .2s}}
 }
-/* d-14 · la película de la ficha (/fights/[id], fight-film.tsx + fight-film-chart.tsx; final/v2/directo.html
-   .film and buildFilm). Only `.pfilm*` selectors: the old film (.film__*) and /en-vivo (.dir) keep their own
-   rules, and nothing here reaches them (pfilm-css.test.ts). Colours by token, so the light and the dark
-   theme both read: lines, bands, marks and heads in --acc/--blue, halos in --bg (the band's own background).
-   SVG text at 12 px, never lowered: the canvas is drawn at the real width of the column after mounting; until
-   then the server paints one canvas per band of column widths (FILM_PRESETS, lib/film-geometry.ts) and the
-   container queries below show the one of the band (12-15 real px). The d-5 label (.film__tip…) keeps its global rules. */
+/* [crece-6] · la película de la ficha (/fights/[id], fight-film.tsx + fight-film-player.tsx; mock-up the owner
+   picked on 31-dic-2026: docs/experiments/2026-12-31-pelicula-wow/index.html). Only `.pfilm*` selectors: /en-vivo
+   (.dir, .film__*) keeps its own rules, and nothing here reaches them (pfilm-css.test.ts). Colours by token.
+   Everything is placed in % of its box, so the server's picture is the final one at any width. No text under 12 px. */
 @layer components {
 .pfilm{margin:0}
-.pfilm__tit{margin:0 0 var(--s4);max-width:30ch}
-/* the scoreboard: face + ●/◆ + surname + figure per corner, blue mirrored, the official clock in the centre */
-.pfilm__now{display:flex;align-items:flex-end;justify-content:space-between;gap:8px 16px;margin:0 0 6px;padding:6px 0 8px;border-bottom:1px solid var(--rule)}
-.pfilm__sd{display:flex;align-items:center;gap:.4em;min-width:0;margin:0;font:700 .8rem/1 var(--f-display);font-stretch:112%;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2)}
+.pfilm__head-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s2) var(--s5);margin:0 0 var(--s4)}
+.pfilm__tit{margin:0;max-width:30ch}
+.pfilm__how{margin:0;flex:1 1 320px;max-width:66ch;color:var(--ink-2)}
+/* the scoreboard: ●/◆ + surname + figure per corner, blue mirrored, the clock in the centre */
+.pfilm__now{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;gap:12px;padding:0 0 8px;border-bottom:1px solid var(--rule)}
+.pfilm__sd{display:flex;align-items:center;gap:.5em;min-width:0;font:700 .84rem/1 var(--f-display);font-stretch:112%;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2)}
 .pfilm__sd--b{flex-direction:row-reverse;text-align:right}
-.pfilm__tx{display:flex;align-items:center;gap:.4em;min-width:0}
-.pfilm__sd--b .pfilm__tx{flex-direction:row-reverse}
-.pfilm__nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pfilm__num{flex:none;min-width:2ch;font:800 2rem/.9 var(--f-display);font-stretch:118%;letter-spacing:0;color:var(--ink);font-variant-numeric:tabular-nums}
+.pfilm__nm{min-width:0;overflow-wrap:anywhere}
+.pfilm__num{flex:none;min-width:2ch;font:800 clamp(2rem,4vw,2.9rem)/.85 var(--f-display);font-stretch:118%;letter-spacing:0;color:var(--ink);font-variant-numeric:tabular-nums}
 .pfilm__mk{display:inline-block;flex:none;width:.62em;height:.62em;background:currentColor}
 .pfilm__mk--r{border-radius:50%;color:var(--acc)}
 .pfilm__mk--b{transform:rotate(45deg) scale(.86);color:var(--blue)}
-/* the faces: the bust on its corner's plate (.pf, §n-21) */
-.pfilm__av{--h:40px}
-.pfilm__av--s{--h:24px}
-.pfilm__clk{position:relative;display:flex;flex:none;flex-direction:column;align-items:center;gap:3px;margin:0;font:700 .75rem/1 var(--f-display);font-stretch:114%;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
-.pfilm__clk b{font:800 1.05rem/1 var(--f-display);font-stretch:112%;letter-spacing:.02em;color:var(--ink);font-variant-numeric:tabular-nums}
-@media (max-width:600px){
-  .pfilm__av:not(.pfilm__av--s){--h:32px}
-  /* the surname keeps its .8rem (12,8 px, as d-15's live strip): .72rem was 11,5 px, under DESIGN's 12 px floor */
-  .pfilm__num{font-size:1.7rem}
-}
-/* On the phone, the layout d-15 gave the live film's strip (en-vivo/directo-pelicula.css): each corner is a small
-   grid, the surname ON TOP across its whole half and, under it, face + mark + figure; the clock sits between the
-   two figures. Face beside a name-over-figure stack (d-5) left ~88 px for the surname at 320 and split «HOLLOWAY»
-   mid-word. .pfilm__tx steps aside (display:contents) so the surname and the figure are cells of the corner's grid.
-   From 640 px the surname sits centred on its figure (v2 .film__sd align-items:center). Range syntax: no hole. */
+.pfilm__clk{margin:0;text-align:center;font:700 .78rem/1 var(--f-display);font-stretch:114%;letter-spacing:.06em;color:var(--ink-3)}
+.pfilm__clk b{display:block;margin-top:4px;font:800 1.3rem/1 var(--f-display);font-stretch:112%;color:var(--ink);font-variant-numeric:tabular-nums}
+.pfilm__clk--rest b{font-size:1rem}
+.pfilm__clk small{display:block;margin-top:3px;font:600 .75rem/1 var(--f-display);font-stretch:112%;letter-spacing:.05em}
+/* on the phone the surname takes its whole half, over its figure, and the clock goes between the figures:
+   the second row is as tall as the clock, so it never reaches a surname */
 @media (width < 640px){
-  .pfilm__now{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:8px;align-items:end}
-  .pfilm__sd{grid-row:1;display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:"nm nm nm" "av mk num";gap:6px .4em;align-items:center}
-  .pfilm__sd--r{grid-column:1}
-  .pfilm__sd--b{grid-column:2;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"nm nm nm" "num mk av"}
-  .pfilm__tx{display:contents}
-  .pfilm__sd > .pfilm__av{grid-area:av}
-  .pfilm__sd > .pfilm__mk{grid-area:mk}
-  .pfilm__tx > .pfilm__num{grid-area:num}
-  .pfilm__sd--b .pfilm__num{justify-self:end}
-  .pfilm__nm{grid-area:nm;max-width:100%;overflow:visible;white-space:normal;text-overflow:clip;overflow-wrap:anywhere;line-height:1.1}
-  .pfilm__sd--b .pfilm__nm{justify-self:end;text-align:right}
-  .pfilm__clk{grid-row:1;grid-column:1 / -1;justify-self:center;align-self:end}
-  /* [reloj] 6-dic: «quedan» (a fight still on, no record) under «R2 1:59», not a third line that reaches the
-     surnames. The sr-only lead is absolutely positioned: no cell; «R2» is an anonymous one. */
-  .pfilm__clk:has(small){display:grid;grid-template-columns:auto auto;column-gap:.35em;row-gap:3px;align-items:baseline;justify-items:center}
-  .pfilm__clk small{grid-column:1 / -1}
-  /* [b-descanso] 7-dic: «DESCANSO» is three times «1:59»: smaller, under «R2» (as /en-vivo's strip) */
-  .pfilm__clk--rest b{font-size:.75rem}
+  .pfilm__now{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .pfilm__clk{grid-area:1/1/2/-1;justify-self:center}
+  .pfilm__sd{grid-area:1/1;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(38px,auto);grid-template-areas:"nm nm" "mk num";align-items:end;gap:9px .5em}
+  .pfilm__now:has(small) .pfilm__sd{grid-template-rows:auto minmax(52px,auto)}
+  .pfilm__sd--b{grid-column:2;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"nm nm" "num mk"}
+  .pfilm__nm{grid-area:nm;line-height:1.1}
+  .pfilm__sd > .pfilm__mk{grid-area:mk;margin-bottom:.5em}
+  .pfilm__num{grid-area:num}
 }
-/* the narrowest phones: a little less width per letter, so 13-15 letter surnames still fit on one line at 320 */
 @media (width < 360px){
-  .pfilm__nm{font-stretch:100%;letter-spacing:.02em}
+  .pfilm__nm{font-stretch:96%;letter-spacing:.02em}
 }
 
-/* the chart */
-.pfilm__svg{display:block;width:100%;height:auto;overflow:visible}
-.pfilm__svg text{font:600 12px var(--f-display);font-stretch:110%;fill:var(--ink-3);letter-spacing:.04em}
-.pfilm__svg .pfilm__rl{font:800 12px var(--f-display);font-stretch:118%;letter-spacing:.08em;fill:var(--ink-2)}
-.pfilm__svg .pfilm__n{font:800 12px var(--f-display);font-stretch:112%;letter-spacing:0;fill:currentColor;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
-.pfilm__grid line{stroke:var(--rule)}
-.pfilm__rsep line{stroke:var(--ink-3)}
-.pfilm__rsep rect{fill:var(--plate-2)}
+/* the stage: the cage, a fighter at each side and the chart between them */
+/* sized by the column and not by the window: the film also lives in a narrow box of /en-vivo */
+.pfilm__player{container-type:inline-size}
+.pfilm__stage{position:relative;overflow:hidden;height:clamp(400px,46cqw,560px)}
+.pfilm__stage::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,color-mix(in srgb,var(--bg) 85%,transparent) 78%,var(--bg))}
+.pfilm__cage{position:absolute;inset:0;background:var(--img-frente) 50% 30%/cover}
+.pfilm__man{position:absolute;bottom:0;z-index:1;width:max(20%,180px);height:94%;transform-origin:50% 100%;-webkit-mask:linear-gradient(currentColor 72%,transparent 99%);mask:linear-gradient(currentColor 72%,transparent 99%)}
+.pfilm__man--r{left:0}
+.pfilm__man--b{right:0}
+.pfilm__fig{width:100%;height:100%}
+/* no body photo: the bust stands on the cage too, without the little framed square */
+.pfilm__fig[data-photo-kind="headshot"] [data-testid="face-off-photo"]{width:100%}
+.pfilm__fig[data-photo-kind="headshot"] [data-testid="face-off-photo"]>div{width:100%;height:auto;aspect-ratio:1;border:0;border-radius:0;background:none;-webkit-mask:linear-gradient(currentColor 70%,transparent);mask:linear-gradient(currentColor 70%,transparent)}
+.pfilm__plot{position:absolute;z-index:2;left:calc(18% + 28px);right:calc(18% + 14px);top:calc(20% + 34px);bottom:calc(3% + 10px)}
+@container (width < 640px){
+  .pfilm__stage{height:480px}
+  .pfilm__stage::after{background:linear-gradient(transparent 30%,var(--bg) 58%)}
+  /* room over the head: the one who wins grows 3 % from the feet */
+  .pfilm__man{width:34%;height:51%;bottom:44%}
+  .pfilm__plot{left:28px;right:14px;top:calc(55% + 34px);bottom:10px}
+}
+.pfilm__plot b,.pfilm__pulse b{font:800 12px/1 var(--f-display);font-stretch:110%;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.pfilm__tick{position:absolute;left:0;right:0;border-top:1px dashed var(--rule)}
+.pfilm__tick b{position:absolute;right:calc(100% + 7px);top:-6px;font-weight:600;color:var(--ink-3)}
+.pfilm__rd{position:absolute;top:-22px;bottom:0;border-left:1px solid var(--ink-3)}
+.pfilm__rd[data-first],.pfilm__pr[data-first]{border-color:transparent}
+.pfilm__rd b{position:absolute;left:6px;top:0}
+.pfilm__rd--flip b,.pfilm__pr--flip b{left:auto;right:6px}
+.pfilm__shown{position:absolute;inset:0}
+.pfilm__svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}
+.pfilm__stop{stop-color:var(--acc)}
 .pfilm__line--r{stroke:var(--acc)}
 .pfilm__line--b{stroke:var(--blue)}
-.pfilm__band--r{fill:var(--acc)}
-.pfilm__band--b{fill:var(--blue)}
-.pfilm__fm--r,.pfilm__head--r{color:var(--acc)}
-.pfilm__fm--b,.pfilm__head--b{color:var(--blue)}
+.pfilm__grip,.pfilm__pg{position:absolute;top:0;bottom:0;opacity:.2}
+.pfilm__grip--r{background:var(--acc)}
+.pfilm__grip--b{background:var(--blue)}
+.pfilm__fm--r,.pfilm__kd--r,.pfilm__head--r{color:var(--acc)}
+.pfilm__fm--b,.pfilm__kd--b,.pfilm__head--b{color:var(--blue)}
+/* the glyphs */
+.pfilm__gl{display:block;flex:none;width:20px;height:20px;overflow:visible}
+.pfilm__ring{fill:var(--bg);stroke:currentColor}
 .pfilm__halo{stroke:var(--bg)}
 .pfilm__halo-fill{fill:var(--bg)}
-.pfilm__head circle,.pfilm__head rect{fill:currentColor}
-.pfilm__head .pfilm__pulse{fill:none;stroke:currentColor;opacity:0;transform-box:fill-box;transform-origin:center}
-/* the server canvases, one at a time (FILM_PRESETS), picked by the width of the COLUMN: .pfilm__chart is an
-   inline-size container. A viewport media query also counts a classic scrollbar the column does not have
-   (17 px: 11,43 px text at 393, Codex 3-dic) and needed its own canvas for the grip beside the film; the
-   column already says both. Two classes each: the old '.film__plot svg{display:block}' (0,1,1) must not show
-   them all. Range syntax (a <= width < b), bands that touch: a fractional column falls in exactly one.
-   Without container queries (Safari < 16) the middle one shows, stretched, until the client measures. */
-.pfilm__chart{container-type:inline-size}
-.pfilm__svg.pfilm__svg--w288,.pfilm__svg.pfilm__svg--w360,.pfilm__svg.pfilm__svg--w450,.pfilm__svg.pfilm__svg--w562,
-.pfilm__svg.pfilm__svg--w702,.pfilm__svg.pfilm__svg--w877,.pfilm__svg.pfilm__svg--w1096{display:none}
-@container (width < 360px){.pfilm__svg.pfilm__svg--w288{display:block}}
-@container (360px <= width < 450px){.pfilm__svg.pfilm__svg--w360{display:block}}
-@container (450px <= width < 562px){.pfilm__svg.pfilm__svg--w450{display:block}}
-@container (562px <= width < 702px){.pfilm__svg.pfilm__svg--w562{display:block}}
-@container (702px <= width < 877px){.pfilm__svg.pfilm__svg--w702{display:block}}
-@container (877px <= width < 1096px){.pfilm__svg.pfilm__svg--w877{display:block}}
-@container (width >= 1096px){.pfilm__svg.pfilm__svg--w1096{display:block}}
-@supports not (container-type:inline-size){.pfilm__svg.pfilm__svg--w562{display:block}}
+.pfilm__fm,.pfilm__pm{position:absolute;display:flex;flex-direction:column;transform:translateX(-50%)}
+.pfilm__fm--up{flex-direction:column-reverse}
+.pfilm__g{position:relative;display:block}
+.pfilm__g b{position:absolute;left:calc(100% + 1px);top:4px;color:currentColor}
+/* a knockdown: the white post and the ring */
+.pfilm__kd{position:absolute;bottom:0;width:2.5px;margin-left:-1.25px;background:var(--ink)}
+.pfilm__o,.pfilm__wave{position:absolute;left:50%;top:0;width:19px;height:19px;margin:-9.5px;border:3px solid currentColor;border-radius:50%}
+.pfilm__o{background:var(--bg)}
+.pfilm__head{position:absolute;box-sizing:content-box;width:12px;height:12px;margin:-8px;border:2px solid var(--bg);background:currentColor}
+.pfilm__head--r{border-radius:50%}
+.pfilm__head--b{transform:rotate(45deg) scale(.9)}
+/* the plates over the stage */
+/* two lines before leaving the stage: «Sumisión, gana» and a long surname on a phone */
+.pfilm__cap{position:absolute;z-index:5;left:50%;top:3%;width:max-content;max-width:calc(100% - 12px);text-align:center;text-wrap:balance;pointer-events:none}
+.pfilm__cap b{display:block;padding:.1em .62em .04em .5em;background:var(--plate-2);color:var(--air-ink);font:800 clamp(1.7rem,5cqw,3.7rem)/1 var(--f-display);font-stretch:70%;text-transform:uppercase;clip-path:var(--cut-plate)}
+.pfilm__cap--r b{background:var(--tally-fill)}
+.pfilm__cap--b b{background:var(--blue-fill)}
+.pfilm__cap span{display:inline-block;padding:.34em .9em .3em .7em;background:var(--ink);color:var(--bg);font:700 .84rem/1 var(--f-display);font-stretch:108%;clip-path:var(--cut-plate)}
+.pfilm__cap--note{top:8%}
+.pfilm__cap--note span{font-size:clamp(1rem,1.9cqw,1.35rem);line-height:1.15}
+@container (width < 640px){.pfilm__cap{top:20%}}
+
+/* the pulse: strikes per minute, red up and blue down; it is also the bar to move */
+.pfilm__ctl{display:flex;align-items:center;gap:24px;padding:14px 4px 0 8px}
+.pfilm__play{flex:none;min-width:158px;min-height:46px}
+.pfilm__bar{position:relative;flex:1;min-width:0;height:128px;cursor:pointer;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.pfilm__bar input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
+.pfilm__bar:has(:focus-visible){outline:2px solid var(--acc);outline-offset:4px}
+.pfilm__pulse{position:absolute;inset:0}
+.pfilm__pg{top:20px;bottom:12px}
+.pfilm__q{position:absolute}
+.pfilm__q--r{bottom:61px;background:var(--acc)}
+.pfilm__q--b{top:69px;background:var(--blue)}
+.pfilm__pr{position:absolute;top:16px;bottom:0;border-left:1px solid var(--ink-3)}
+.pfilm__pr b{position:absolute;left:5px;bottom:0}
+.pfilm__pr[data-first] b{left:0}
+.pfilm__pm{top:20px}
+.pfilm__pm.pfilm__fm--b{top:auto;bottom:14px}
+.pfilm__pk{position:absolute;top:20px;height:96px;width:5px;margin-left:-2.5px;background:var(--ink)}
+.pfilm__pk b{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);color:var(--ink)}
+.pfilm__fin{position:absolute;right:0;top:50px;height:36px;display:grid;place-items:center;background:var(--plate-2);color:var(--air-ink);font:800 14px/1 var(--f-display)}
+.pfilm__fin--r{background:var(--tally-fill)}
+.pfilm__fin--b{background:var(--blue-fill)}
+.pfilm__cur{position:absolute;top:16px;height:102px;width:2px;margin-left:-1px;background:var(--ink)}
+.pfilm__cur::before{content:"";position:absolute;left:-5px;top:42px;width:12px;height:20px;background:var(--ink);transform:skewX(-12deg)}
+@container (width < 640px){
+  .pfilm__ctl{flex-direction:column-reverse;align-items:stretch;gap:16px;padding-inline:0}
+  .pfilm__bar{flex:none}
+  .pfilm__play{align-self:center}
+}
+/* the film only plays when asked to; with reduced motion the chart advances but nothing shakes, zooms or ripples */
+@media (prefers-reduced-motion:reduce){
+  .pfilm__cage,.pfilm__man{transform:none !important}
+  .pfilm__cap{transform:translateX(-50%) !important}
+  .pfilm__wave{display:none}
+}
 
 /* the legend and the note */
-.pfilm__leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 0;padding:0;list-style:none;font-size:.84rem;color:var(--ink-2)}
-.pfilm__leg li{display:inline-flex;align-items:center;gap:.45em}
-.pfilm__leg .pfilm__who{font-weight:600;color:var(--ink)}
-.pfilm__leg svg{width:14px;height:14px;flex:none;overflow:visible}
-.pfilm__leg .pfilm__ln{width:22px;height:6px}
-.pfilm__ln--r line{stroke:var(--acc)}
-.pfilm__ln--b line{stroke:var(--blue)}
-.pfilm__sw{display:inline-flex;gap:2px}
-.pfilm__leg .pfilm__sw svg{width:10px}
-.pfilm__sw--r{fill:var(--acc)}
-.pfilm__sw--b{fill:var(--blue)}
-.pfilm__nota{margin:6px 0 0;max-width:62ch;font-size:.8rem;line-height:1.45;color:var(--ink-3)}
-/* [reloj] 6-dic (directo-3-reloj.html option 1): «quedan» under the clock while the fight is on, no record yet */
-.pfilm__clk small{display:block;font:600 .75rem/1 var(--f-display);font-stretch:112%;letter-spacing:.05em;text-transform:none;color:var(--ink-3)}
+.pfilm__leg{display:flex;flex-wrap:wrap;gap:8px 26px;margin:18px 0 var(--s5);padding:14px 0 0;border-top:1px solid var(--rule);list-style:none;font:600 .88rem/1.3 var(--f-display);color:var(--ink-2)}
+.pfilm__leg li{display:flex;align-items:center;gap:8px}
+.pfilm__k--r{color:var(--acc)}
+.pfilm__k--b{color:var(--blue)}
+.pfilm__sw{display:block;margin:0 2px;width:16px;height:18px;background:currentColor;opacity:.3}
+.pfilm__rbl{display:flex;align-items:center;gap:8px;margin:8px 0 0;font-size:.84rem;color:var(--ink-2)}
+.pfilm__rbk{flex:none;width:26px;height:8px}
+.pfilm__nota{margin:var(--s4) 0 0;max-width:78ch;font-size:.84rem;line-height:1.45;color:var(--ink-3)}
 /* [pelicula] 6-dic (directo-2-pelicula.html option 2, without its faint line): the bars per round under the
    chart (components/live/film-rounds.tsx, the same markup as /en-vivo's .film__rb*). Full bar = significant
    strikes, light one = totals; one scale per fight, width set inline by the server. */
@@ -2111,24 +2133,8 @@ textarea.inp{min-height:216px;resize:vertical}
 .pfilm__rbt i{position:absolute;inset:0 auto 0 0;background:currentColor}
 .pfilm__rbt--r{color:var(--acc)}
 .pfilm__rbt--b{color:var(--blue)}
-.pfilm__leg .pfilm__rbk{width:26px;height:8px}
-/* the d-5 label's third line on the fight page: the marks of that sample («Derribo de Sousa»). The label is
-   white-space:nowrap; this line wraps within 16em so a long pair never makes it wider than a 288 px column */
-.pfilm__ev{display:block;max-width:16em;margin-top:2px;white-space:normal;font-size:.78rem;color:var(--ink-2)}
-
-/* motion (d-5): while the island draws the lines (film-chart-interactive.tsx sets [data-drawing] on its
-   root), the marks and the heads wait, then fade in; each head pulses ONCE, when the island sets [data-drawn]
-   at the end of the draw (never on the server HTML nor when the measured canvas replaces the presets).
-   Reduced motion: the island never draws, so [data-drawn] never comes and nothing pulses. */
-@media (prefers-reduced-motion:no-preference){
-  .pfilm__fm,.pfilm__head{transition:opacity 240ms var(--ease-out)}
-  .pfilm__chart [data-drawing] .pfilm__fm,.pfilm__chart [data-drawing] .pfilm__head{opacity:0;transition:none}
-  .pfilm__chart [data-drawn] .pfilm__pulse{animation:pfilm-pulse 300ms var(--ease-out) 1}
 }
-@media (prefers-reduced-motion:reduce){.pfilm__head .pfilm__pulse{animation:none}}
-@keyframes pfilm-pulse{from{transform:scale(1);opacity:.5}to{transform:scale(2.2);opacity:0}}
-}
-/* fin d-14 · la película de la ficha */
+/* fin [crece-6] · la película de la ficha */
 
 /* ── «La pelea» · la película del acta (owner's pick 8-dic-2026, option A «Retransmisión»,
    maqueta-combate/opcion-a.html §HUECO 5: .reel .rnd .rr .sb .grip .ev). Own prefix `pacta`:
