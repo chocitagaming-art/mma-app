@@ -565,6 +565,12 @@
 .lh__ctl{margin-top:var(--s6)}
 @media (max-width:640px){.lh{padding:var(--s6) 0}.lh__ctl{margin-top:var(--s5)}}
 
+/* [crece-2] The first row of a fight, an event and a fighter: back on the left, «Compartir» on the right. */
+.volver{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);margin:0 0 var(--s2)}
+.volver .back{margin:0}
+.compartir{display:inline-flex;align-items:center;gap:.5em;min-height:44px;padding:0 var(--s2);margin-inline-end:calc(var(--s2) * -1);border:0;background:none;cursor:pointer;
+  color:var(--ink-2);font:700 1rem/1 var(--f-cond);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;transition:color var(--d-fast) var(--ease-out)}
+.compartir:hover{color:var(--ink)}
 /* DETAIL HEADER (.dh): evento próximo / pasado, pelea, enfrentamiento, ¿Hay UFC hoy?.
    The head of the page's hero (face-off, results band, answer band), always in this order:
    back link (optional) · TV heading with the meta line (optional) · H1 · subtitle (optional).

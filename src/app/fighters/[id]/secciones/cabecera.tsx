@@ -4,6 +4,7 @@ import { ExternalLink } from "lucide-react";
 
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { BackLink } from "@/components/broadcast/back-link";
+import { ShareButton } from "@/components/share-button";
 import { BroadcastLink } from "@/components/broadcast/broadcast-link";
 import { ResultMark } from "@/components/broadcast/result-mark";
 import { Pais } from "@/components/country-flag";
@@ -168,7 +169,10 @@ export function CabeceraSection({
       </div>
       <div className="wrap fh__in">
         <div className="fh__id">
-          <BackLink href="/fighters" label="Luchadores" />
+          <div className="volver">
+            <BackLink href="/fighters" label="Luchadores" />
+            <ShareButton path={`/fighters/${fighter.id}`} title={fighter.name} />
+          </div>
           <div className="tags">
             {detail.ranking ? (
               detail.ranking.isChampion ? (

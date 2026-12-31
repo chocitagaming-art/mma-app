@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { BackLink } from "@/components/broadcast/back-link";
+import { ShareButton } from "@/components/share-button";
 import { ArrowIcon } from "@/components/broadcast/arrow-icon";
 import { FaceOff, type FaceOffFighter } from "@/components/broadcast/face-off";
 import { Rotulo } from "@/components/broadcast/rotulo";
@@ -351,7 +352,10 @@ export function FightPageFaceOff({
       {/* «Volver a …» as its accessible name (BackLink, WCAG 2.5.3: it contains
           the visible label), so it is not one more link called «Cartelera».
           It names its card (final/pelea.html §1, «Cartelera · UFC Doha»). */}
-      <BackLink href={backHref} label={backLabel} />
+      <div className="volver">
+        <BackLink href={backHref} label={backLabel} />
+        <ShareButton path={`/fights/${fight.id}`} title={`${fight.red.name} vs ${fight.blue.name}`} />
+      </div>
       <Rotulo
         as="p"
         // Mock-up A: the big plate in every state («Resultado», «Previa»…).
