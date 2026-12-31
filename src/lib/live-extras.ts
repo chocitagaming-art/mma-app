@@ -1,5 +1,6 @@
 import { lastEventWinner, mainBoutOf } from "@/lib/event-card";
 import { salaPhase } from "@/lib/live-sala";
+import { sharedRead } from "@/lib/shared-read";
 import type { LiveSnapshot } from "@/lib/live-snapshot";
 import type { LiveExtras, LiveView, SalaExtras } from "@/lib/live-view-types";
 import { getFightPreview, type FightPreview } from "@/lib/previews";
@@ -35,15 +36,21 @@ async function quietly<T>(label: string, read: () => Promise<T>): Promise<T | nu
 
 const focusBodies = (view: LiveView) => boutBodies(view.focus?.bout);
 
+// [seg-5] Everybody watching asks for the same two photos on every refresh, and
+// they do not change in a night: one read a minute (lib/shared-read.ts).
+const sharedBodies = sharedRead(60_000, async (redId: number | null, blueId: number | null) => {
+  const bodyOf = (id: number | null): Promise<WinnerBody | null> =>
+    id == null ? Promise.resolve(null) : getFighterBody(id);
+  const [red, blue] = await Promise.all([bodyOf(redId), bodyOf(blueId)]);
+  return { red, blue };
+});
+
 async function boutBodies(bout: EventBout | null | undefined): Promise<LiveExtras["bodies"]> {
   if (!bout) {
     return null;
   }
-  const bodyOf = (id: number | null): Promise<WinnerBody | null> =>
-    id == null ? Promise.resolve(null) : getFighterBody(id);
   try {
-    const [red, blue] = await Promise.all([bodyOf(bout.red.id), bodyOf(bout.blue.id)]);
-    return { red, blue };
+    return await sharedBodies(bout.red.id, bout.blue.id);
   } catch (error) {
     console.error("loadLiveExtras: getFighterBody degraded to null:", (error as { message?: string })?.message);
     return null;

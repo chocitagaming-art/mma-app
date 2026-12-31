@@ -5,12 +5,8 @@ import { mapFightTimelineSample, type FightTimelineSample } from "@/lib/fight-ti
 import { resolveLivePhase, type LivePhase } from "@/lib/live-event";
 import { mapLiveFightStatsRow, type LiveFightStats } from "@/lib/live-stats";
 import { getEventDetail, getEventWeighIns } from "@/lib/queries/events";
-import {
-  getFightSampleSeries,
-  getLiveEventCandidate,
-  getLiveFightStats,
-  type LiveEventCandidate,
-} from "@/lib/queries/live";
+import { getLiveEventCandidate, type LiveEventCandidate } from "@/lib/queries/live";
+import { sharedRead } from "@/lib/shared-read";
 import type { EventDetail, EventWeighIn } from "@/lib/types";
 import type { UfcShortsList } from "@/lib/ufc-shorts";
 import type { EventVideo } from "@/lib/ufc-tv";
@@ -260,6 +256,31 @@ async function getFightSampleSeriesStrict(
   return map;
 }
 
+// ── Shared reads [seg-5] ────────────────────────────────────────────────────
+// Everybody watching asks for the same rows, and each refresh loads them twice
+// (the action's check and the page it paints): one read serves them all for a
+// few seconds. ESPN is 1-2 min behind the TV and the loop writes every ~20 s:
+// 5 s more are not seen.
+//
+// ONLY the throwing reads are shared, and painting degrades OUTSIDE: were the
+// empty map of a failure kept, everybody would see the night wiped for 5 s.
+// 🪤 getEventDetail is not here: its own 60 s cache is not touched.
+export const SHARED_READ_MS = 5_000;
+
+const probe = sharedRead(SHARED_READ_MS, () => sql("SELECT 1"));
+const sharedWeighIns = sharedRead(SHARED_READ_MS, (eventId: number) => getEventWeighIns(eventId));
+const sharedStats = sharedRead(SHARED_READ_MS, getLiveFightStatsStrict);
+const sharedSamples = sharedRead(SHARED_READ_MS, getFightSampleSeriesStrict);
+
+/** Strict, the failure goes up; painting, it degrades to `empty`. */
+function orEmpty<T>(strict: boolean, label: string, read: Promise<T>, empty: T): Promise<T> {
+  if (strict) return read;
+  return read.catch((error: unknown) => {
+    console.error(`${label} degraded to empty on /en-vivo:`, error);
+    return empty;
+  });
+}
+
 /** The canned snapshot the request's cookies ask for, or null (always null in production). */
 export async function cannedLiveSnapshot(now: Date): Promise<LiveSnapshot | null> {
   // The cookie is only read with the mode on: on the real path (production
@@ -296,7 +317,7 @@ export async function readLiveSnapshot(
   if (strict) {
     // A cheap probe: with no candidate (or a cached one) nothing below
     // touches the base, and «the base answers» is the least a refresh needs.
-    await sql("SELECT 1");
+    await probe();
   }
 
   const candidate = await getLiveEventCandidate();
@@ -308,12 +329,7 @@ export async function readLiveSnapshot(
   const [event, weighIns] = candidate
     ? await Promise.all([
         getEventDetail(candidate.id),
-        strict
-          ? getEventWeighIns(candidate.id)
-          : getEventWeighIns(candidate.id).catch((error: unknown) => {
-              console.error("getEventWeighIns degraded to [] on /en-vivo:", error);
-              return [] as EventWeighIn[];
-            }),
+        orEmpty(strict, "getEventWeighIns", sharedWeighIns(candidate.id), [] as EventWeighIn[]),
       ])
     : [null, [] as EventWeighIn[]];
 
@@ -324,11 +340,10 @@ export async function readLiveSnapshot(
   const fightIds = event?.bouts.map((bout) => bout.fightId) ?? [];
   const [liveStats, sampleSeries] =
     event && phase === "live"
-      ? await Promise.all(
-          strict
-            ? [getLiveFightStatsStrict(fightIds), getFightSampleSeriesStrict(fightIds)]
-            : [getLiveFightStats(fightIds), getFightSampleSeries(fightIds)],
-        )
+      ? await Promise.all([
+          orEmpty(strict, "live_fight_stats", sharedStats(fightIds), new Map<number, LiveFightStats>()),
+          orEmpty(strict, "live_fight_stat_samples", sharedSamples(fightIds), new Map<number, FightTimelineSample[]>()),
+        ])
       : [new Map<number, LiveFightStats>(), new Map<number, FightTimelineSample[]>()];
 
   return { fixture: null, now, candidate, phase, event, weighIns, liveStats, sampleSeries };

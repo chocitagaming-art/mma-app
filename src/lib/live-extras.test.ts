@@ -165,7 +165,12 @@ function snap(fixture: LiveSnapshot["fixture"] = null): LiveSnapshot {
   };
 }
 
+// [seg-5] The two bodies are shared for a minute: each test starts ten later.
+let clock = Date.parse("2026-12-05T23:30:00Z");
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime((clock += 600_000));
   calls.length = 0;
   fail.body = false;
   fail.hero = false;
@@ -177,6 +182,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -185,6 +191,16 @@ describe("loadLiveExtras · real path", () => {
     const extras = await loadLiveExtras(view("combate", { red: 6250, blue: 6693 }), snap());
     expect(calls.sort()).toEqual(["body:6250", "body:6693"]);
     expect(extras).toEqual({ bodies: { red: BODY, blue: BODY }, nextHero: null, lastEvent: null, lastWinnerBody: null, sala: null });
+  });
+
+  it("🔴 1,000 people on the same fight: two reads; the next fight, its own two [seg-5]", async () => {
+    await Promise.all(
+      Array.from({ length: 1000 }, () => loadLiveExtras(view("combate", { red: 6250, blue: 6693 }), snap())),
+    );
+    expect(calls.sort()).toEqual(["body:6250", "body:6693"]);
+    calls.length = 0;
+    await loadLiveExtras(view("combate", { red: 1, blue: 2 }), snap());
+    expect(calls.sort()).toEqual(["body:1", "body:2"]);
   });
 
   it("getFighterBody lanza → bodies: null, without throwing", async () => {
