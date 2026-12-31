@@ -94,7 +94,8 @@ test("los dos luchadores de la tira salen enteros en el móvil: ni cabeza ni pie
     expect(m.men, `${width} px: faltan luchadores`).toHaveLength(2);
     m.men.forEach((man, i) => {
       const label = `${width} px, ${i === 0 ? "rojo" : "azul"}`;
-      expect(man.height, `${label}: sin figura`).toBeGreaterThan(100);
+      // 80: a bust (no body photo) is as tall as its box is wide, 98 px at 320
+      expect(man.height, `${label}: sin figura`).toBeGreaterThan(80);
       expect(man.head, `${label}: la cabeza se sale por arriba`).toBe(true);
       expect(man.feet, `${label}: los pies se salen por abajo`).toBe(true);
       expect(man.sides, `${label}: se sale por un lado`).toBe(true);
@@ -308,6 +309,30 @@ test("los números del eje salen enteros con tres cifras, y la gráfica no pisa 
     expect(m.ticks, `${width} px: sin números en el eje`).toBeGreaterThan(1);
     expect(m.cut, `${width} px: números del eje cortados`).toBe(0);
     expect(m.clear, `${width} px: la gráfica pisa a un luchador`).toBe(true);
+  }
+});
+
+// 31-dic: the rule lost to Tailwind's utilities and two framed squares floated over the cage.
+test("sin foto de cuerpo sale el busto sobre la jaula, sin recuadro", async ({ page, context, baseURL }) => {
+  await openCombate(page, context, baseURL);
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const m = await settled(() =>
+      page.evaluate(() => {
+        const player = [...document.querySelectorAll(".dir .pfilm__player")].find((el) => el.getClientRects().length > 0)!;
+        return [...player.querySelectorAll<HTMLElement>('.pfilm__fig[data-photo-kind="headshot"]')].map((fig) => {
+          const frame = fig.querySelector('[data-testid="face-off-photo"] > div')!;
+          const s = getComputedStyle(frame);
+          return {
+            border: s.borderTopWidth,
+            back: s.backgroundColor,
+            fills: Math.abs(frame.clientWidth - fig.clientWidth) <= 1,
+          };
+        });
+      }),
+    );
+    test.skip(m.length === 0, "los dos tienen foto de cuerpo en este entorno");
+    for (const bust of m) expect(bust, `${width} px`).toEqual({ border: "0px", back: "rgba(0, 0, 0, 0)", fills: true });
   }
 });
 

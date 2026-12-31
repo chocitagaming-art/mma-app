@@ -2014,11 +2014,16 @@ textarea.inp{min-height:216px;resize:vertical}
 .pfilm__man--r{left:0}
 .pfilm__man--b{right:0}
 .pfilm__fig{width:100%;height:100%}
-/* no body photo: the bust stands on the cage too, without the little framed square */
+/* no body photo: the bust stands on the cage too, without the little framed square. !important: the square
+   comes from Tailwind utilities, a later layer that beats this one (31-dic: it had never applied) */
 .pfilm__fig[data-photo-kind="headshot"] [data-testid="face-off-photo"]{width:100%}
-.pfilm__fig[data-photo-kind="headshot"] [data-testid="face-off-photo"]>div{width:100%;height:auto;aspect-ratio:1;border:0;border-radius:0;background:none;-webkit-mask:linear-gradient(currentColor 70%,transparent);mask:linear-gradient(currentColor 70%,transparent)}
+.pfilm__fig[data-photo-kind="headshot"] [data-testid="face-off-photo"]>div{width:100%!important;height:auto!important;aspect-ratio:1;border:0!important;border-radius:0!important;background:none!important;-webkit-mask:linear-gradient(currentColor 70%,transparent);mask:linear-gradient(currentColor 70%,transparent)}
 /* never under 162 px a side: the figures stop shrinking at 180 (below 900 px the line ran over the blue one) */
 .pfilm__plot{position:absolute;z-index:2;left:calc(max(18%,162px) + 28px);right:calc(max(18%,162px) + 14px);top:calc(20% + 34px);bottom:calc(3% + 10px)}
+/* a bust fills its whole box (a body does not): the chart leaves it free, also when it steps in 14 px */
+@container (width >= 640px){
+  .pfilm__stage:has([data-photo-kind="headshot"]) .pfilm__plot{left:calc(max(20%,180px) + 48px);right:calc(max(20%,180px) + 28px)}
+}
 @container (width < 640px){
   .pfilm__stage{height:480px}
   .pfilm__stage::after{background:linear-gradient(transparent 30%,var(--bg) 58%)}
