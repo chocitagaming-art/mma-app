@@ -74,10 +74,16 @@ test("los dos luchadores de la tira salen enteros en el móvil: ni cabeza ni pie
         return {
           players: [...document.querySelectorAll(".dir .pfilm__player")].filter((el) => el.getClientRects().length > 0).length,
           men: [...document.querySelectorAll(".dir .fstrip .pfilm__man")].map((el) => {
-            const fig = (el.querySelector("img, svg") ?? el).getBoundingClientRect();
+            const figure = el.querySelector("img, svg");
+            const fig = (figure ?? document.createElement("i")).getBoundingClientRect();
             return {
-              height: Math.round(fig.height),
+              // no figure, a photo that did not load or a hidden one measure 0
+              height:
+                figure && getComputedStyle(figure).visibility === "visible" && (!(figure instanceof HTMLImageElement) || figure.naturalWidth > 0)
+                  ? Math.round(fig.height)
+                  : 0,
               head: fig.top >= stage.top - 0.5,
+              feet: fig.bottom <= stage.bottom + 0.5,
               sides: fig.left >= stage.left - 0.5 && fig.right <= stage.right + 0.5,
             };
           }),
@@ -90,6 +96,7 @@ test("los dos luchadores de la tira salen enteros en el móvil: ni cabeza ni pie
       const label = `${width} px, ${i === 0 ? "rojo" : "azul"}`;
       expect(man.height, `${label}: sin figura`).toBeGreaterThan(100);
       expect(man.head, `${label}: la cabeza se sale por arriba`).toBe(true);
+      expect(man.feet, `${label}: los pies se salen por abajo`).toBe(true);
       expect(man.sides, `${label}: se sale por un lado`).toBe(true);
     });
   }

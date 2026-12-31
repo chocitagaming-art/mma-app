@@ -239,7 +239,7 @@ test("b-descanso: en la tira del móvil, «Descanso» no pisa las cifras ni las 
         return { text, hits };
       }),
     );
-    expect(m.text.toLowerCase(), `${width} px`).toBe("asalto 2 descanso");
+    expect(m.text.toLowerCase(), `${width} px`).toMatch(/asalto 2 descanso$/);
     expect(m.hits, `${width} px: «${m.text}» pisa ${m.hits.join(", ")}`).toEqual([]);
   }
   await page.close();

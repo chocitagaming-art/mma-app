@@ -341,6 +341,8 @@ describe("LiveFilm · el reloj, el mismo que el marcador (1105, 21254)", () => {
   it("sellando (terminado, sin acta): el tiempo jugado, sin «quedan», aunque la última muestra siga en juego", () => {
     expect(first(35).at(-1)!.state).toBe("in");
     expect(clk(film(first(35), { live: false }))).toBe("Asalto 3 3:12");
+    // half a record: the round has come, the time has not
+    expect(clk(film(first(35), { live: false, endRound: 3, endTime: null }))).toBe("Asalto 3 3:12");
   });
 
   it("resultado: el tiempo del acta y la placa del final; en combate, ninguna, aunque llegue un acta suelta", () => {
