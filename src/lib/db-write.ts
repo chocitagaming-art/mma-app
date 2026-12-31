@@ -55,6 +55,10 @@ function getWritePool(): Pool {
           console.error("[db-write] no se pudo fijar statement_timeout", error);
         });
     });
+    // Sin esto, una conexión en reposo cortada es una uncaughtException (db.ts).
+    pool.on("error", (error) => {
+      console.error("[db-write] conexión en reposo cortada", error.message);
+    });
     global.__mmaWritePool = pool;
   }
   return global.__mmaWritePool;

@@ -62,14 +62,6 @@ vi.mock("@/lib/queries/live", () => ({
     calls.push("candidate");
     return state.candidate;
   },
-  getLiveFightStats: async () => {
-    calls.push("stats");
-    return new Map();
-  },
-  getFightSampleSeries: async () => {
-    calls.push("samples");
-    return new Map();
-  },
 }));
 
 vi.mock("@/lib/queries/events", () => ({
@@ -122,7 +114,13 @@ function candidate(phase: "live" | "pre" | "none"): LiveEventCandidate {
 const ENV_KEYS = ["EN_VIVO_FIXTURE", "VERCEL_ENV"] as const;
 const original = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
 
+// [seg-5] The reads are shared for 5 s in the server's memory: each test starts
+// ten minutes after the one before, with nothing left to share.
+let clock = NOW.getTime();
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime((clock += 600_000));
   calls.length = 0;
   state.cookie = undefined;
   state.rounds = undefined;
@@ -146,6 +144,7 @@ afterEach(() => {
     }
   }
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 describe("readEnVivoFixture", () => {
@@ -186,6 +185,55 @@ describe("readEnVivoFixtureOdds (the night's first result, P0-4)", () => {
   });
 });
 
+
+// `calls` keeps 40 characters of each query: the samples ask for the period where
+// the rows ask for ESPN's detail.
+const isStats = (call: string) => call.startsWith("sql:SELECT fight_id, state, status_name, s");
+const isSamples = (call: string) => call.startsWith("sql:SELECT fight_id, state, status_name, p");
+/** The queries of the night among the calls (the cached ones, out). */
+const reads = () => calls.filter((call) => call === "weighIns" || call.startsWith("sql:"));
+
+describe("loadLiveSnapshot · 1,000 people watching [seg-5]", () => {
+  it("🔴 their refreshes cost the base FOUR queries, not thousands", async () => {
+    state.candidate = candidate("live");
+    // What a refresh does: the action's strict check, and the page it paints.
+    await Promise.all(
+      Array.from({ length: 1000 }, async () => {
+        await loadLiveSnapshot(NOW, { strict: true });
+        await loadLiveSnapshot(NOW);
+      }),
+    );
+    expect(reads()).toHaveLength(4);
+    expect(reads().filter((call) => call === "sql:SELECT 1")).toHaveLength(1);
+    expect(reads().filter(isStats)).toHaveLength(1);
+    expect(reads().filter(isSamples)).toHaveLength(1);
+  });
+
+  it("5 s later they are read again: nobody is left with an old night", async () => {
+    state.candidate = candidate("live");
+    await loadLiveSnapshot(NOW);
+    vi.setSystemTime(clock + 4_999);
+    await loadLiveSnapshot(NOW);
+    expect(reads().filter(isStats)).toHaveLength(1);
+    vi.setSystemTime(clock + 5_000);
+    await loadLiveSnapshot(NOW);
+    expect(reads().filter(isStats)).toHaveLength(2);
+    expect(reads().filter(isSamples)).toHaveLength(2);
+    expect(reads().filter((call) => call === "weighIns")).toHaveLength(2);
+  });
+
+  it("🔴 a page painted empty by a failure does not make the strict check pass", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    state.candidate = candidate("live");
+    state.sqlFail = /FROM live_fight_stats\b/;
+    expect((await loadLiveSnapshot(NOW)).liveStats.size).toBe(0);
+    await expect(loadLiveSnapshot(NOW, { strict: true })).rejects.toThrow();
+    // And with the base back, the next one is right at once.
+    state.sqlFail = null;
+    await expect(loadLiveSnapshot(NOW, { strict: true })).resolves.toBeTruthy();
+  });
+});
+
 describe("loadLiveSnapshot · real path", () => {
   it("without the variable: today's order, and the cookie is not even read", async () => {
     state.cookie = "combate";
@@ -193,7 +241,9 @@ describe("loadLiveSnapshot · real path", () => {
     const snapshot = await loadLiveSnapshot(NOW);
     expect(snapshot.fixture).toBeNull();
     expect(snapshot.phase).toBe("live");
-    expect(calls).toEqual(["candidate", "detail", "weighIns", "stats", "samples"]);
+    expect(calls.slice(0, 3)).toEqual(["candidate", "detail", "weighIns"]);
+    expect(calls).toHaveLength(5);
+    expect(isStats(calls[3]) && isSamples(calls[4])).toBe(true);
   });
 
   it("stats and samples are only asked for in the 'live' phase", async () => {
@@ -243,8 +293,6 @@ describe("loadLiveSnapshot · strict (the refresh action's check)", () => {
     state.candidate = candidate("live");
     await loadLiveSnapshot(NOW, { strict: true });
     expect(calls[0]).toBe("sql:SELECT 1");
-    expect(calls).not.toContain("stats");
-    expect(calls).not.toContain("samples");
     expect(calls.some((call) => call.includes("FROM live_fight_stats ") || call.startsWith("sql:SELECT fight_id, state, status_name, s"))).toBe(true);
     expect(calls.filter((call) => call.startsWith("sql:SELECT fight_id")).length).toBe(2);
   });

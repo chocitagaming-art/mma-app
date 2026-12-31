@@ -10,6 +10,7 @@ import type { LiveEventTimes } from "@/lib/live-event";
 import { mapLiveFightStatsRow, type LiveFightStats } from "@/lib/live-stats";
 import { conCarteleraSql, eventoPrincipalSql } from "@/lib/event-tier";
 import { MAIN_EVENT_FINISHED_SQL } from "@/lib/queries/events";
+import { sharedRead } from "@/lib/shared-read";
 
 export type LiveEventCandidate = LiveEventTimes & {
   id: number;
@@ -90,7 +91,8 @@ async function getLiveEventCandidateUncached(): Promise<LiveEventCandidate | nul
 // único con resolución fina es mainEventFinished — que el chip se apague un
 // minuto más tarde al acabar la velada es imperceptible.
 const getLiveEventCandidateCached = unstable_cache(
-  getLiveEventCandidateUncached,
+  // [seg-5] Joined, not kept: the 60 s are the same.
+  sharedRead(0, getLiveEventCandidateUncached),
   ["live-event-candidate"],
   { revalidate: 60, tags: ["events"] },
 );

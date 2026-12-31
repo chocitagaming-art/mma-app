@@ -19,7 +19,8 @@ function walk(dir: string): string[] {
   return readdirSync(fileURLToPath(new URL(dir, SRC)), { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory()
       ? walk(`${dir}${entry.name}/`)
-      : entry.name.endsWith(".tsx")
+      : // A test that renders it is no screen (base-7).
+        entry.name.endsWith(".tsx") && !entry.name.endsWith(".test.tsx")
         ? [`${dir}${entry.name}`]
         : [],
   );
