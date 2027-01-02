@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 
 // [base-7] A photo whose request HANGS (a phone changing network, a socket the
 // server never answers) fires neither `load` nor `error`: the chain photo →
-// silhouette → initials never moved and the plate stayed empty (the owner's
-// screenshot of 31-dic, Pavlovich in /eventos/1097). This watches for it.
+// silhouette → initials never moved and the plate stayed empty. This watches for
+// it. It did not cure the empty plates on the owner's iPhone (still there on
+// 2-ene): those came from two nested filters (.pf--dim, retransmision.css).
 //
 // Only the time ON SCREEN counts: the photos are lazy, one that is far below has
 // not even been asked for, and scrolling past sixty faces must not ask again for

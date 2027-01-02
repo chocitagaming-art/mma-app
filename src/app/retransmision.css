@@ -2241,10 +2241,13 @@ textarea.inp{min-height:216px;resize:vertical}
    and not a class: the silhouette also comes in when a photo fails to load. */
 .pf:has(img[src*="silhouette"])::before{inset:0;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 88%,#fff),var(--c) 45%,var(--c2))}
 .pf:has(img[src*="silhouette"]) .pf__cut{clip-path:polygon(var(--d) 0,100% 0,calc(100% - var(--d)) 100%,0 100%)}
-/* the loser, or the one not picked: grey, the plate muted but still its corner's colour */
+/* the loser, or the one not picked: grey, the plate muted but still its corner's colour.
+   🪤 The grey goes on the <img>, in place of its shadow, and never on .pf__cut: with one
+   filter wrapping another, iOS lost the photo or painted it in another fighter's plate
+   (the owner's iPhone, 2-ene-2027). */
 .pf--dim{opacity:.75}
 .pf--dim::before{filter:saturate(.6) brightness(.72)}
-.pf--dim .pf__cut{filter:grayscale(.85) brightness(.82)}
+.pf--dim .pf__cut img{filter:grayscale(.85) brightness(.82)}
 }
 /* [cartel] The poster side of a box (cartel.tsx): the corner's slanted field at
    the right, behind the text, and the bust on the box's foot. */
