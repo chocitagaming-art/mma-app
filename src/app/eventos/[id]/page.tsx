@@ -16,6 +16,7 @@ import { EventWatchOptions } from "@/components/event-watch-options";
 import { BonusPlate, EventCardRow } from "@/components/evento/card-row";
 import { MainFightFiguresPanel, NightFiguresPanel } from "@/components/evento/event-figures";
 import { EventNav } from "@/components/evento/event-nav";
+import { EventRecap } from "@/components/evento/event-recap";
 import { FavoriteTallyBox } from "@/components/evento/favorite-tally";
 import { ForecastHistoryBand } from "@/components/evento/forecast-history";
 import { ForecastsBlock } from "@/components/evento/forecasts-block";
@@ -34,6 +35,7 @@ import {
   upcomingMainHeadline,
 } from "@/lib/event-card";
 import { buildMainFigures, buildNightFigures } from "@/lib/event-figures";
+import { buildEventRecap } from "@/lib/event-recap";
 import { buildEventVideos, madridToday } from "@/lib/event-videos";
 import { buildForecastBlock, type ForecastBlock } from "@/lib/forecasts";
 import { cardCount, groupBoutsBySegment } from "@/lib/event-sections";
@@ -43,6 +45,7 @@ import { rankPlate } from "@/lib/fighter-rank";
 import { isMainEventFinished, resolveLivePhase } from "@/lib/live-event";
 import { isCancelledLiveStatus, type LiveFightStats } from "@/lib/live-stats";
 import { getEventForm, getFighterBody } from "@/lib/queries/event-form";
+import { getEventRecapFacts } from "@/lib/queries/event-recap";
 import { getEventDetail, getEventNeighbours, getEventWeighIns } from "@/lib/queries/events";
 import { getFightDetail } from "@/lib/queries/fights";
 import { getLiveFightStats } from "@/lib/queries/live";
@@ -265,7 +268,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
   // t1/estelar-cifras (mock-up A, 6-dic): a past event's figures under the
   // headline. Not on the air: the live sample is not the final word yet.
   const withFigures = !isUpcoming && !liveCard;
-  const [form, winnerBody, mainFight, mainRaw, frozen, forecastHistory, neighbours] = await Promise.all([
+  const [form, winnerBody, mainFight, mainRaw, frozen, forecastHistory, neighbours, recapFacts] = await Promise.all([
     liveCard && !faceOffBout ? Promise.resolve(null) : getEventForm(event.id, fighterIds),
     winner?.id != null ? getFighterBody(winner.id) : Promise.resolve(null),
     faceOffBout ? getFightDetail(faceOffBout.fightId) : Promise.resolve(null),
@@ -280,6 +283,8 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
     // [n-30] «Otras veladas». It never throws, and it goes here and not in its
     // own <Suspense>: arriving later it would push the footer down.
     liveCard ? Promise.resolve(null) : getEventNeighbours(event.id),
+    // [crece-3] «La velada, contada». It never throws.
+    withFigures && mainBout?.boutOrder != null ? getEventRecapFacts(event.id) : Promise.resolve(null),
   ]);
   let forecastBlock: ForecastBlock | null = null;
   if (frozen) {
@@ -296,6 +301,9 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
       : null;
   const nightFigures = withFigures ? buildNightFigures(event.bouts) : null;
   const figures = mainFigures != null || nightFigures != null;
+  const recap = withFigures
+    ? buildEventRecap({ bouts: event.bouts, facts: recapFacts, eventDate: event.eventDate, now: new Date() })
+    : null;
   const withFaceOff = faceOffBout != null && mainFight != null;
   const nextHeadline = withFaceOff ? upcomingMainHeadline(faceOffBout, form) : null;
   // [b-esqueleto] (7-dic): with no odds yet the card still gets its headline
@@ -548,6 +556,9 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
           {liveCard ? null : actions}
         </JaulaBand>
       )}
+
+      {/* 1b · [crece-3] «La velada, contada»: over the card (mock-up B, 2-ene-2027). */}
+      {recap ? <EventRecap stories={recap} series={series} bonuses={bonuses != null} /> : null}
 
       {/* 2 · The card (5.10-5.21). */}
       <section className="band" aria-labelledby="card-t">

@@ -2315,4 +2315,90 @@
       animation: none;
     }
   }
+
+  /* ---------- 1b · past: «La velada, contada» (crece-3, mock-up B) ---------- */
+  .evd .rcp {
+    padding-bottom: 0;
+  }
+  .evd .rcp__grid {
+    display: grid;
+    grid-template-columns: repeat(var(--rcp-n), minmax(0, 1fr));
+    gap: var(--s3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .evd .rcp__box {
+    min-width: 0;
+    min-height: 330px;
+    /* the foot is the bust's: the words never run over it */
+    padding: 18px 18px 150px;
+    background: var(--bg);
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  .evd .rcp__box h3 {
+    margin: 0 0 10px;
+    font: 800 1.5rem/1 var(--f-display);
+    font-stretch: 70%;
+    text-transform: uppercase;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    color: var(--ink);
+  }
+  .evd .rcp__box h3 b {
+    font-stretch: 112%;
+    color: var(--acc);
+  }
+  .evd .rcp__box p {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    text-wrap: pretty;
+    color: var(--ink-2);
+  }
+  .evd .rcp__box p b {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .evd .rcp__nb {
+    white-space: nowrap;
+  }
+  .evd .rcp__box .afiche {
+    --bust: 138px;
+    inset: auto 1px 1px auto;
+    width: 62%;
+    height: 138px;
+  }
+  .evd .rcp__box .afiche:not(.afiche--full)::before {
+    top: 14px;
+  }
+  .evd .rcp__src {
+    margin: 20px 0 0;
+    font-size: 0.8rem;
+    color: var(--ink-3);
+  }
+  @media (max-width: 1000px) {
+    .evd .rcp__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .evd .rcp__box:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+      min-height: 0;
+    }
+  }
+  /* the phone: the bust beside the words, one story per row */
+  @media (max-width: 700px) {
+    .evd .rcp__grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .evd .rcp__box {
+      min-height: 150px;
+      padding: var(--s4) 148px var(--s4) var(--s4);
+    }
+    .evd .rcp__box .afiche {
+      --bust: 128px;
+      width: 140px;
+      height: 128px;
+    }
+  }
 }
