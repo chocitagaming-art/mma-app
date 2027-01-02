@@ -41,7 +41,26 @@ export const BLOCKED_KEYS_ENV = {
   // The AI explanation of /api/predict (src/lib/prediction.ts), paid per call.
   ANTHROPIC_API_KEY: "blocked-in-e2e",
   ANTHROPIC_BASE_URL: "http://127.0.0.1:1",
+  // [banco-2] The model's service on Render, which reads the real database.
+  PREDICTION_SERVICE_URL: "http://127.0.0.1:1",
 };
+
+/**
+ * [banco-2] The databases each gate gets, over whatever the shell brings. Only
+ * the e2e reads data: the photo of the bench, or the real database (read only)
+ * with --base-real. The ingest tests get an empty one, always: none of them
+ * needs real rows, and mma-ingesta/.env holds the owner's key, which
+ * load_dotenv() would pick up if it were not set here. The rest, nothing.
+ */
+export function databaseEnv({ banco, realUrl = null }) {
+  const dead = BLOCKED_KEYS_ENV.DATABASE_URL_WRITE;
+  const common = { DATABASE_URL: dead, DATABASE_URL_WRITE: dead, DATABASE_URL_OWNER: dead, TEST_DATABASE_URL: banco.testUrl };
+  return {
+    app: common,
+    ingesta: { ...common, DATABASE_URL: banco.testUrl },
+    e2e: { ...common, DATABASE_URL: realUrl ?? banco.photoUrl ?? dead, NODE_EXTRA_CA_CERTS: banco.cert },
+  };
+}
 
 /** "3110" -> 3110; anything that is not a TCP port -> null. */
 export function parsePort(raw) {

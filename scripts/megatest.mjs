@@ -16,11 +16,17 @@
 //                  saltaron (del informe JSON de Playwright), y la puerta FALLA
 //                  si no se ejecutó ninguno: un exit 0 sin tests no prueba nada.
 //
-// La suite E2E pega a Neon en runtime -> exporta DATABASE_URL antes de correr.
-// Uso:  DATABASE_URL=... node scripts/megatest.mjs
+// Uso:  npm run megatest
+//       [banco-2] No lee la base real: arranca un Postgres de usar y tirar en
+//       este PC con una foto de la base (scripts/banco.mjs) y lo borra al acabar.
+//       La foto caduca con su próximo evento; entonces se para y lo dice:
+//         npm run banco:renovar
+//       Contra la base REAL, en solo lectura, para ver los datos de hoy (antes de
+//       cada velada o tras un cambio grande de datos):
+//         npm run megatest -- --base-real
 //       Playwright compila y arranca su propio server en un puerto libre que el
 //       megatest elige al azar entre el 3101 y el 3999, o en E2E_PORT si lo
-//       fijas (E2E_PORT=3110 DATABASE_URL=... npm run megatest). Nunca mide un
+//       fijas (E2E_PORT=3110 npm run megatest). Nunca mide un
 //       server que no sea el suyo:
 //         - si fijas E2E_PORT y ya está ocupado, ABORTA antes de empezar y dice
 //           qué proceso lo tiene (el 16-oct-2026 el 3100 lo tenía una sesión de
@@ -30,8 +36,9 @@
 //           ajeno o viejo deja la puerta en ROJO aunque aparezca a mitad de la
 //           corrida, mientras dura el `next build`.
 //
-//       (o PLAYWRIGHT_BASE_URL=http://localhost:3110 para medir un server ya
-//        vivo y ahorrarte el build. Pasa la misma comprobación, así que tiene
+//       (o PLAYWRIGHT_BASE_URL=http://localhost:3110, con --base-real, para medir
+//        un server ya vivo y ahorrarte el build: lee la base real, la de su
+//        .env.local, y las pruebas han de comparar con la misma. Pasa la misma comprobación, así que tiene
 //        que estar arrancado desde el build de este worktree y con el commit:
 //          npx next build && VERCEL_GIT_COMMIT_SHA=$(git rev-parse HEAD) \
 //            UFC_TV_FIXTURE=loop UFC_SHORTS_FIXTURE=list EN_VIVO_FIXTURE=1 \
@@ -58,8 +65,10 @@ import { existsSync, rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { assertReadOnly, photoProblem, readPhoto, realUrl, startBanco } from "./banco.mjs";
 import {
   BLOCKED_KEYS_ENV,
+  databaseEnv,
   despachosKeyEnv,
   e2eVerdict,
   parsePort,
@@ -79,6 +88,7 @@ const PYTHON = existsSync(PY) ? PY : "python";
 const RAPIDO = process.argv.includes("--rapido") || process.argv.includes("--fast");
 
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL;
+const BASE_REAL = process.argv.includes("--base-real");
 // Playwright leaves its counts here (playwright.config.ts adds the json reporter
 // when E2E_JSON_REPORT is set). test-results/ is git-ignored.
 const E2E_REPORT = resolve(APP, "test-results", "megatest-e2e.json");
@@ -98,17 +108,26 @@ function describeHolders(port, why) {
     : `    (no se ha podido saber qué proceso es: netstat -ano | grep ":${port} ")`;
 }
 
-// Abortar ANTES de empezar, no a los diez minutos. La puerta E2E levanta un
-// servidor que pega a Neon en runtime: sin credenciales falla igual, pero lo
-// hacía al final y con un error confuso, después de haberte hecho esperar.
-if (!RAPIDO && !process.env.DATABASE_URL && !BASE_URL) {
+// Abortar ANTES de empezar, no a los diez minutos.
+if (!RAPIDO && BASE_URL && !BASE_REAL) {
   console.error(
-    "\n\x1b[31m✗ Falta DATABASE_URL.\x1b[0m La puerta E2E levanta un server que lee de Neon.\n" +
-      "\n  Arréglalo con una de estas:\n" +
-      "    DATABASE_URL=<el de mma-ingesta/.env> npm run megatest\n" +
-      "    npm run megatest -- --rapido     (salta el E2E)\n",
+    "\n\x1b[31m✗ Hay un PLAYWRIGHT_BASE_URL puesto: ese server lee la base REAL.\x1b[0m\n" +
+      "\n  Quítalo para usar la base de pruebas, o pídelo a propósito:\n" +
+      "    npm run megatest -- --base-real\n",
   );
   process.exit(1);
+}
+const photo = readPhoto();
+if (!RAPIDO && !BASE_REAL) {
+  const problem = photoProblem(photo);
+  if (problem) {
+    console.error(
+      `\n\x1b[31m✗ La base de pruebas no vale: ${problem}.\x1b[0m\n` +
+        "\n  Haz una foto nueva (unos 15 s, solo lee la base real):\n" +
+        "    npm run banco:renovar\n",
+    );
+    process.exit(1);
+  }
 }
 
 if (!RAPIDO && !HEAD) {
@@ -139,7 +158,7 @@ if (!RAPIDO && !BASE_URL) {
           "aprobarías lo que no es. Lo tiene:\n\n" +
           `${describeHolders(e2ePort, why)}\n\n` +
           "  No lo mates si no lo has arrancado tú. Sigue con otro puerto libre:\n" +
-          `    E2E_PORT=${free ?? 3110} DATABASE_URL=<el de mma-ingesta/.env> npm run megatest\n` +
+          `    E2E_PORT=${free ?? 3110} npm run megatest\n` +
           "  o sin E2E_PORT, y el megatest elige uno libre.\n",
       );
       process.exit(1);
@@ -155,12 +174,31 @@ if (!RAPIDO && !BASE_URL) {
   }
 }
 
+let db;
+try {
+  const real = BASE_REAL && !RAPIDO ? realUrl() : null;
+  if (real) await assertReadOnly(real);
+  // Stops itself when this process ends, whatever the way.
+  const banco = await startBanco({ photo: RAPIDO || BASE_REAL ? undefined : photo.ruta });
+  db = databaseEnv({ banco, realUrl: real });
+} catch (error) {
+  console.error(`\n\x1b[31m✗ No hay base de datos para las pruebas.\x1b[0m ${error.message}\n`);
+  process.exit(1);
+}
+if (!RAPIDO) {
+  console.log(
+    BASE_REAL
+      ? "\n\x1b[33m⚠ Con la base REAL, en solo lectura.\x1b[0m"
+      : `\n\x1b[1mBase de pruebas de este PC\x1b[0m: foto del ${photo.hecha.slice(0, 10)}, vale hasta el ${photo.proximoEvento}.`,
+  );
+}
+
 const steps = [
-  { name: "app · tsc --noEmit", cwd: APP, cmd: "npx tsc --noEmit" },
-  { name: "app · eslint", cwd: APP, cmd: "npm run lint" },
-  { name: "app · vitest", cwd: APP, cmd: "npm test" },
-  { name: "ingesta · pytest", cwd: ING, cmd: `"${PYTHON}" -m pytest tests/ -q` },
-  { name: "ingesta · ruff (bugs F)", cwd: ING, cmd: `"${PYTHON}" -m ruff check --select F src/ tests/` },
+  { name: "app · tsc --noEmit", cwd: APP, cmd: "npx tsc --noEmit", env: db.app },
+  { name: "app · eslint", cwd: APP, cmd: "npm run lint", env: db.app },
+  { name: "app · vitest", cwd: APP, cmd: "npm test", env: db.app },
+  { name: "ingesta · pytest", cwd: ING, cmd: `"${PYTHON}" -m pytest tests/ -q`, env: db.ingesta },
+  { name: "ingesta · ruff (bugs F)", cwd: ING, cmd: `"${PYTHON}" -m ruff check --select F src/ tests/`, env: db.ingesta },
   // Única puerta que necesita base de datos, y la que se lleva casi todo el reloj.
   {
     name: BASE_URL ? `app · e2e (playwright contra ${BASE_URL})` : `app · e2e (build + playwright, :${e2ePort})`,
@@ -168,6 +206,7 @@ const steps = [
     cmd: "npx playwright test",
     necesitaDb: true,
     env: {
+      ...db.e2e,
       // The home's canned UFC TV and shorts. The server Playwright starts gets
       // them from webServer.env anyway; these reach the SPECS, which skip the
       // home when PLAYWRIGHT_BASE_URL comes without them (21-oct-2026: all 78
@@ -213,7 +252,7 @@ if (!RAPIDO && BASE_URL) {
       "      UFC_TV_FIXTURE=loop UFC_SHORTS_FIXTURE=list EN_VIVO_FIXTURE=1 \\\n" +
       `      ${Object.entries(BLOCKED_KEYS_ENV).map(([name, value]) => `${name}=${value}`).join(" \\\n      ")} \\\n` +
       "      npx next start -p <puerto>\n" +
-      "  Las tres últimas anulan las claves de .env.local que escriben en producción o cuestan dinero.\n" +
+      "  Las últimas anulan las claves de .env.local que escriben en producción, la leen o cuestan dinero.\n" +
       "  Sirve para iterar: el verde de aceptación es la corrida sin PLAYWRIGHT_BASE_URL.\n",
   );
 }
@@ -238,6 +277,13 @@ for (const step of pendientes) {
       continue;
     }
   }
+  // The first gates take minutes: midnight may have passed over the photo.
+  const expired = step.necesitaDb && !BASE_REAL ? photoProblem(photo) : null;
+  if (expired) {
+    console.log(`\x1b[31m✗ ${step.name} NO SE HA CORRIDO — ${expired}\x1b[0m`);
+    results.push({ name: step.name, ok: false, detail: expired, seconds: 0 });
+    continue;
+  }
   const env = { ...process.env, PYTHONUTF8: "1", ...step.env };
   let status;
   let ok;
@@ -248,6 +294,10 @@ for (const step of pendientes) {
     for (let attempt = 1; ; attempt++) {
       // A report left by an earlier run (or try) must not vouch for this one.
       rmSync(step.report, { force: true });
+      // `next build` keeps the data it cached in the last one: answers of the
+      // real database must not show up in a run against the photo, or the other
+      // way round.
+      if (!BASE_URL) rmSync(resolve(APP, ".next", "cache", "fetch-cache"), { recursive: true, force: true });
       const run = await runTee(step.cmd, { cwd: step.cwd, env });
       status = run.status;
       const report = readE2eReport(step.report);
@@ -289,5 +339,7 @@ if (RAPIDO) {
       "últimos\n  cambios. Para dar algo por válido: `npm run megatest` sin PLAYWRIGHT_BASE_URL.",
   );
 } else {
-  console.log("\n\x1b[32mTodas las puertas verdes. ✅\x1b[0m");
+  console.log(
+    `\n\x1b[32mTodas las puertas verdes. ✅\x1b[0m  (${BASE_REAL ? "base real" : `foto del ${photo.hecha.slice(0, 10)}`})`,
+  );
 }

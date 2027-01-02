@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BLOCKED_KEYS_ENV,
   checkServerIdentity,
+  databaseEnv,
   despachosKeyEnv,
   e2eVerdict,
   netstatListeners,
@@ -292,6 +293,45 @@ describe("despachosKeyEnv · the megatest opens the door of /directo and /estado
   });
 });
 
+// [banco-2] Which database each gate of the megatest gets.
+describe("databaseEnv", () => {
+  const banco = {
+    testUrl: "postgresql://postgres@localhost:56100/mma_test",
+    photoUrl: "postgresql://banco_ro@localhost:56100/mma_banco",
+    cert: "C:/tmp/server.crt",
+  };
+  const real = "postgresql://lector:x@ep-real.neon.tech/neondb";
+
+  it("sin-la-real: by default no gate gets an address outside this PC", () => {
+    const gates = databaseEnv({ banco });
+    expect(gates.e2e.DATABASE_URL).toBe(banco.photoUrl);
+    expect(gates.e2e.NODE_EXTRA_CA_CERTS).toBe(banco.cert);
+    // --rapido starts the bench without the photo.
+    const quick = databaseEnv({ banco: { ...banco, photoUrl: undefined } });
+    for (const env of [...Object.values(gates), ...Object.values(quick)]) {
+      // All four set: one left out would keep the shell's or .env.local's.
+      for (const name of ["DATABASE_URL", "DATABASE_URL_WRITE", "DATABASE_URL_OWNER", "TEST_DATABASE_URL"]) {
+        expect(new URL(env[name]).hostname, name).toMatch(/^(localhost|127\.0\.0\.1)$/);
+      }
+    }
+  });
+
+  it("sin-llave-de-dueño: pytest gets the empty database and a dead owner's key, with --base-real too", () => {
+    for (const realUrl of [null, real]) {
+      const { ingesta } = databaseEnv({ banco, realUrl });
+      expect(ingesta).toEqual({
+        DATABASE_URL: banco.testUrl,
+        TEST_DATABASE_URL: banco.testUrl,
+        DATABASE_URL_OWNER: BLOCKED_KEYS_ENV.DATABASE_URL_WRITE,
+        DATABASE_URL_WRITE: BLOCKED_KEYS_ENV.DATABASE_URL_WRITE,
+      });
+    }
+    const withReal = databaseEnv({ banco, realUrl: real });
+    expect(withReal.e2e.DATABASE_URL).toBe(real);
+    expect(withReal.app.DATABASE_URL).toBe(BLOCKED_KEYS_ENV.DATABASE_URL_WRITE);
+  });
+});
+
 // [banco-1] .env.local holds the contact form's write URL (the REAL database)
 // and the Anthropic key, and `next start` reads it: on 4-nov-2026 a local copy
 // left 2 test messages in production.
@@ -301,7 +341,7 @@ describe("BLOCKED_KEYS_ENV · the e2e server can neither write nor spend", () =>
     vi.resetModules();
   });
 
-  const SENSITIVE = ["DATABASE_URL_WRITE", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"];
+  const SENSITIVE = ["DATABASE_URL_WRITE", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "PREDICTION_SERVICE_URL"];
 
   async function webServerEnv() {
     vi.stubEnv("PLAYWRIGHT_BASE_URL", "");
