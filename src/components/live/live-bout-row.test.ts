@@ -432,7 +432,7 @@ describe("directo-fila.css: the geometry of the row (D6, final/v2)", () => {
 
   it("the loser's face in grey is static (.pf--dim): no transition in the sheet touches it, and no rule frames a face", () => {
     const system = readFileSync(fileURLToPath(new URL("../../app/retransmision.css", import.meta.url)), "utf8");
-    expect(system).toMatch(/\.pf--dim \.pf__cut\{filter:grayscale/);
+    expect(system).toMatch(/\.pf--dim \.pf__cut img\{filter:grayscale/);
     expect(system).not.toMatch(/\.pf(?![a-z])[^{}]*\{[^}]*(?:transition|animation)/);
     expect(css).not.toMatch(/transition[^;]*filter/);
     for (const [, body] of css.matchAll(/\.fr__av[^{}]*\{([^}]*)\}/g)) expect(body).not.toMatch(/box-shadow|background|border/);

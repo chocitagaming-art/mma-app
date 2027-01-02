@@ -65,6 +65,19 @@ describe("PlateFace [n-21]", () => {
       expect(body, selector).not.toMatch(/(?<!drop-shadow[^;]*)\b(?:border|box-shadow|outline|z-index)\b/);
     }
   });
+
+  // The owner's iPhone, 2-ene-2027: the losers' faces went missing, or were painted in
+  // another fighter's plate. iOS loses the photo when a filter on .pf__cut wraps the
+  // filter of its <img>. Playwright's WebKit on Windows does not: this guards the cause.
+  it("one filter per face, on the photo itself: never one wrapping another", () => {
+    const css = readFileSync(fileURLToPath(new URL("../app/retransmision.css", import.meta.url)), "utf8");
+    const filtered = [...css.matchAll(/([^{}]*\.pf(?![a-z])[^{}]*)\{([^}]*)\}/g)]
+      .filter(([, , body]) => /(?:^|;)\s*(?:-webkit-)?(?:backdrop-)?filter\s*:(?!\s*none)/i.test(body))
+      .flatMap(([, selectors]) => selectors.replace(/\/\*[\s\S]*?\*\//g, "").split(","))
+      .map((selector) => selector.trim());
+    expect(filtered).toContain(".pf--dim .pf__cut img");
+    for (const selector of filtered) expect(selector).toMatch(/(?:[ >]img|::?before)$/);
+  });
 });
 
 describe("hasBackdrop", () => {

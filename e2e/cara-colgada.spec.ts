@@ -5,10 +5,10 @@ import { expect, test, type BrowserType, type Page } from "@playwright/test";
 
 import { esperarHidratacion, fakeYouTubeEmbeds } from "./helpers";
 
-// base-7: el dueño, el 31-dic-2026, en su móvil: «como que se borra uno de las
-// cabezas de los luchadores» (Pavlovich, /eventos/1097: la placa, vacía). Con la
-// foto rechazada salía la silueta; con la petición COLGADA no hay ni `load` ni
-// `error`, y se quedaba el hueco para siempre. Aquí se cuelga de verdad.
+// base-7: con la foto rechazada salía la silueta; con la petición COLGADA no hay
+// ni `load` ni `error`, y se quedaba el hueco para siempre. Aquí se cuelga de
+// verdad. Salió de buscar el «se borra una de las cabezas» del dueño (31-dic-2026),
+// pero no lo curó: el 2-ene seguía, por dos filtros anidados (plate-face.test.ts).
 //
 // La 1097 (12-dic-2026) es fija: si no sale Pavlovich, ROJO.
 
