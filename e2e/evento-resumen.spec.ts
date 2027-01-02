@@ -6,6 +6,7 @@ import { aislarDeTerceros, esperarHidratacion, expectNoHorizontalOverflow } from
 // crece-3, maqueta B (la que eligió el dueño el 2-ene-2027): entre la cabecera y
 // la cartelera, una caja por historia con la cara de su dueño. Lo que dice cada
 // una lo vigila src/lib/event-recap.test.ts; aquí, que se ve bien.
+// El mismo día pidió la caja más baja y la franja entera, de arriba abajo.
 // /eventos/1097 (UFC 335) tiene cuatro historias y sus datos ya son oficiales.
 
 test.use({ serviceWorkers: "block" });
@@ -19,7 +20,8 @@ for (const [width, columns] of [
   [320, 1],
   [390, 1],
   [768, 2],
-  [1024, 4],
+  [1024, 2],
+  [1280, 4],
   [1440, 4],
 ] as const) {
   test(`${width} px: cuatro historias en ${columns} columna(s), sin pisar la cara ni salirse`, async ({ page }) => {
@@ -37,6 +39,7 @@ for (const [width, columns] of [
         const range = document.createRange();
         const face = box.querySelector(".afiche")!.getBoundingClientRect();
         const frame = box.getBoundingClientRect();
+        const photo = box.querySelector(".afiche img")!.getBoundingClientRect();
         // the letters themselves, line by line: a box stretches, its text does not
         const lines = [...box.querySelectorAll("h3, p")].flatMap((el) => {
           range.selectNodeContents(el);
@@ -45,13 +48,17 @@ for (const [width, columns] of [
         return {
           left: Math.round(frame.left),
           face: face.width > 60 && face.height > 60,
+          // the field runs the whole height of the box, and no head is cut at its top
+          whole: face.height >= frame.height - 3 && getComputedStyle(box.querySelector(".afiche")!, "::before").top === "0px",
+          head: photo.height > 60 && photo.top >= frame.top,
+          low: frame.height <= 250,
           onFace: lines.some((r) => r.right > face.left + 1 && r.left < face.right && r.bottom > face.top + 1 && r.top < face.bottom),
           outside: lines.some((r) => r.right > frame.right + 1 || r.bottom > frame.bottom + 1),
         };
       }),
     );
     expect(new Set(seen.map((b) => b.left)).size).toBe(columns);
-    for (const box of seen) expect(box).toMatchObject({ face: true, onFace: false, outside: false });
+    for (const box of seen) expect(box).toMatchObject({ face: true, whole: true, head: true, low: true, onFace: false, outside: false });
     await expectNoHorizontalOverflow(page, `/eventos/1097 a ${width}`);
 
     // Over the card, as in the mock-up.

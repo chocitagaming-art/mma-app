@@ -2316,7 +2316,9 @@
     }
   }
 
-  /* ---------- 1b · past: «La velada, contada» (crece-3, mock-up B) ---------- */
+  /* ---------- 1b · past: «La velada, contada» (crece-3, mock-up B) ----------
+     The owner, 2-ene: a smaller box and the field from top to bottom, as in
+     «La noche, en N cifras» right above (option A of `franjas`). */
   .evd .rcp {
     padding-bottom: 0;
   }
@@ -2329,16 +2331,18 @@
     list-style: none;
   }
   .evd .rcp__box {
+    --bust-w: min(45%, 200px);
     min-width: 0;
-    min-height: 330px;
-    /* the foot is the bust's: the words never run over it */
-    padding: 18px 18px 150px;
+    /* the whole head, always: taller than the bust */
+    min-height: 152px;
+    /* the right side is the bust's: the words never run over it */
+    padding: var(--s4) calc(var(--bust-w) + 4px) var(--s4) var(--s4);
     background: var(--bg);
     box-shadow: inset 0 0 0 1px var(--rule);
   }
   .evd .rcp__box h3 {
     margin: 0 0 10px;
-    font: 800 1.5rem/1 var(--f-display);
+    font: 800 1.375rem/1 var(--f-display);
     font-stretch: 70%;
     text-transform: uppercase;
     text-wrap: balance;
@@ -2364,41 +2368,42 @@
     white-space: nowrap;
   }
   .evd .rcp__box .afiche {
-    --bust: 138px;
-    inset: auto 1px 1px auto;
-    width: 62%;
-    height: 138px;
-  }
-  .evd .rcp__box .afiche:not(.afiche--full)::before {
-    top: 14px;
+    --bust: 132px;
+    width: var(--bust-w);
   }
   .evd .rcp__src {
     margin: 20px 0 0;
     font-size: 0.8rem;
     color: var(--ink-3);
   }
-  @media (max-width: 1000px) {
+  /* four in a row need ~290 px each for words and bust side by side */
+  @media (max-width: 1240px) {
     .evd .rcp__grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .evd .rcp__box:last-child:nth-child(odd) {
       grid-column: 1 / -1;
-      min-height: 0;
     }
   }
-  /* the phone: the bust beside the words, one story per row */
+  /* the phone: one story per row */
   @media (max-width: 700px) {
     .evd .rcp__grid {
       grid-template-columns: minmax(0, 1fr);
     }
     .evd .rcp__box {
-      min-height: 150px;
-      padding: var(--s4) 148px var(--s4) var(--s4);
+      --bust-w: 150px;
+      min-height: 146px;
     }
     .evd .rcp__box .afiche {
       --bust: 128px;
-      width: 140px;
-      height: 128px;
+    }
+  }
+  @media (max-width: 360px) {
+    .evd .rcp__box {
+      --bust-w: 124px;
+    }
+    .evd .rcp__box .afiche {
+      --bust: 104px;
     }
   }
 }
