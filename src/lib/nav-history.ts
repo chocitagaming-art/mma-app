@@ -42,6 +42,8 @@ const listeners = new Set<() => void>();
 // traversal on its way), and whether the page on screen came that way.
 let poppedTo: string | null = null;
 let cameBack = false;
+// The page on screen was reached from another page of the site, without loading the document.
+let inSite = false;
 
 /** This full page load is a reload, or a back/forward that reloaded the document. */
 function loadedAgain(): boolean {
@@ -62,6 +64,15 @@ function onPopState() {
  */
 export function cameBackHere(): boolean {
   return loaded ? cameBack : loadedAgain();
+}
+
+/**
+ * Did the reader get here from another page of the site? Then the scroll a page
+ * finds when it mounts can still be the other page's, and says nothing about
+ * where he is in this one.
+ */
+export function arrivedFromTheSite(): boolean {
+  return inSite;
 }
 
 function read(): string[] {
@@ -103,6 +114,7 @@ export function trackVisit(path: string) {
       externalReferrer = !kept;
     }
   } else if (path !== current.at(-1)) {
+    inSite = true;
     cameBack = poppedTo === path;
     poppedTo = null;
   }

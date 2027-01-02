@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-import { cameBackHere } from "@/lib/nav-history";
+import { arrivedFromTheSite, cameBackHere } from "@/lib/nav-history";
 
 // What starts a scroll by hand, as in ranking-jump-bar.tsx.
 const MOVES = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
@@ -14,14 +14,18 @@ const MOVES = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
  * yet and both leave the reader at the top (measured 14-dic, Chromium and
  * WebKit). Once the real page mounts, this goes there.
  *
- * Only for a new arrival, and only from the first screen. Back, Forward and a
+ * Only for a new arrival and, when the document was loaded, only from the first
+ * screen. From another page of the site the scroll can still be that page's
+ * (the link sits 7,700 px down /como-predecimos at 390): with the same limit the
+ * reader was left halfway in 13 of 24 clicks (measured 2-ene-2027). Back, Forward and a
  * reload give the reader his own place back, which can be that first screen too
  * (review of 14-dic: he was dragged down again; e2e/atras-almohadilla.spec.ts).
  */
 export function ArriveAtHash({ id }: { id: string }) {
   useEffect(() => {
     // Not exactly 0: the router stops at the skeleton's first block (107 px at 390).
-    if (window.location.hash !== `#${id}` || cameBackHere() || window.scrollY > window.innerHeight) return;
+    if (window.location.hash !== `#${id}` || cameBackHere()) return;
+    if (!arrivedFromTheSite() && window.scrollY > window.innerHeight) return;
     document.getElementById(id)?.scrollIntoView({ behavior: "instant" });
   }, [id]);
 

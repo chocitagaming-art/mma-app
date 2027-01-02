@@ -28,6 +28,19 @@ beforeEach(async () => {
 });
 afterEach(() => vi.restoreAllMocks());
 
+describe("arrivedFromTheSite", () => {
+  it("not for the page the document loaded, nor for a jump inside it; yes after a link", () => {
+    loadAs("navigate");
+    expect(nav.arrivedFromTheSite()).toBe(false);
+    nav.trackVisit("/como-predecimos");
+    pop("/como-predecimos#punto-8");
+    nav.trackVisit("/como-predecimos");
+    expect(nav.arrivedFromTheSite()).toBe(false);
+    link("/eventos/1105#historial");
+    expect(nav.arrivedFromTheSite()).toBe(true);
+  });
+});
+
 describe("cameBackHere", () => {
   it("a link → a new arrival; Back to it → came back", () => {
     loadAs("navigate");
